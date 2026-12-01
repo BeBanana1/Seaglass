@@ -151,9 +151,16 @@ pub struct Blocked {
 /// All favorites, as identifiers (`likes` event). Each list is sorted.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct LikedIds {
     pub tracks: Vec<TrackId>,
+    #[cfg_attr(test, ts(type = "Array<number>"))]
     pub albums: Vec<u64>,
+    #[cfg_attr(test, ts(type = "Array<number>"))]
     pub artists: Vec<u64>,
     /// Followed playlists (and sometimes yours: `favorites/ids` mixes them).
     pub playlists: Vec<String>,

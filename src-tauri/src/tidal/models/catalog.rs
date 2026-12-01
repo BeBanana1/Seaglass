@@ -7,7 +7,13 @@ use super::{ArtistRef, Track, TrackEntry};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct AlbumSummary {
+    #[cfg_attr(test, ts(type = "number"))]
     pub id: u64,
     pub title: String,
     pub artists: Vec<ArtistRef>,
@@ -30,7 +36,13 @@ pub struct AlbumSummary {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct ArtistSummary {
+    #[cfg_attr(test, ts(type = "number"))]
     pub id: u64,
     pub name: String,
     pub picture_url: Option<String>,
@@ -38,6 +50,11 @@ pub struct ArtistSummary {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct PlaylistSummary {
     pub uuid: String,
     pub title: String,
@@ -55,6 +72,11 @@ pub struct PlaylistSummary {
 /// Playlist folder of the library (#331). A single level: no subfolders.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct PlaylistFolder {
     pub id: String,
     pub name: String,
@@ -66,6 +88,11 @@ pub struct PlaylistFolder {
 /// over time: it is never cached.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct MixSummary {
     pub id: String,
     pub title: String,
@@ -79,6 +106,11 @@ pub struct MixSummary {
 /// "Save for later" item (#196): a track (with the date it was added) or a card.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum LaterItem {
     Track(TrackEntry),
     Album(AlbumSummary),
@@ -89,6 +121,11 @@ pub enum LaterItem {
 /// Item shown as a card (home, results).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum MediaItem {
     Album(AlbumSummary),
     Artist(ArtistSummary),
@@ -98,6 +135,11 @@ pub enum MediaItem {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct HomeRow {
     /// Stable row identifier (used to hide or move it), see `catalog::row_key`.
     pub key: String,
@@ -108,8 +150,14 @@ pub struct HomeRow {
 /// Feed item: release of a followed artist (album) or monthly mix (mix).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct FeedItem {
     /// Release date, in UTC milliseconds.
+    #[cfg_attr(test, ts(type = "number | null"))]
     pub occurred_at: Option<i64>,
     /// Already seen in a TIDAL client (read state, never changed by the app).
     pub seen: bool,
@@ -118,6 +166,11 @@ pub struct FeedItem {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct AlbumPage {
     pub album: AlbumSummary,
     /// Large cover for the header.
@@ -129,6 +182,11 @@ pub struct AlbumPage {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct ArtistPage {
     pub artist: ArtistSummary,
     pub top_tracks: Vec<Track>,
@@ -140,6 +198,11 @@ pub struct ArtistPage {
 /// (deluxe, remaster…) and other albums of the artist, the album shown excluded.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct AlbumRelated {
     pub versions: Vec<AlbumSummary>,
     pub by_artist: Vec<AlbumSummary>,
@@ -148,6 +211,11 @@ pub struct AlbumRelated {
 /// Extras of the artist page (#205), loaded after it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct ArtistExtra {
     pub bio: Option<Bio>,
     pub similar: Vec<ArtistSummary>,
@@ -157,6 +225,11 @@ pub struct ArtistExtra {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct Bio {
     /// Provider of the text ("TiVo"), to credit.
     pub source: Option<String>,
@@ -167,14 +240,34 @@ pub struct Bio {
 /// Biography segment: text, or an internal TIDAL link to an artist or an album.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum BioPart {
-    Text { text: String },
-    Artist { text: String, id: u64 },
-    Album { text: String, id: u64 },
+    Text {
+        text: String,
+    },
+    Artist {
+        text: String,
+        #[cfg_attr(test, ts(type = "number"))]
+        id: u64,
+    },
+    Album {
+        text: String,
+        #[cfg_attr(test, ts(type = "number"))]
+        id: u64,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct PlaylistPage {
     pub playlist: PlaylistSummary,
     /// In playlist order.
@@ -186,6 +279,11 @@ pub struct PlaylistPage {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct MixPage {
     pub mix: MixSummary,
     /// 640×640 image for the header.
@@ -209,8 +307,14 @@ pub enum RadioSeed {
 /// Radio of a track or an artist: a list of close tracks, computed by the service.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct RadioPage {
     pub seed: RadioSeed,
+    #[cfg_attr(test, ts(type = "number"))]
     pub id: u64,
     /// Title of the starting track or name of the starting artist.
     pub title: String,
@@ -220,6 +324,11 @@ pub struct RadioPage {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct SearchResults {
     pub tracks: Vec<Track>,
     pub albums: Vec<AlbumSummary>,

@@ -189,6 +189,11 @@ pub async fn library_playlists(
 /// First page of the home, already laid out.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct HomeFeed {
     pub sections: Vec<HomeSection>,
     /// More pages exist: the UI then calls `home_rest` (#207).

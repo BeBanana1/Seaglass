@@ -4,57 +4,107 @@
 // player/state.rs…) until their group moves to `bindings/`.
 
 import { invoke, listen, type UnlistenFn } from "./transport";
+import type { AlbumCreditGroup } from "./bindings/AlbumCreditGroup";
+import type { AlbumPage } from "./bindings/AlbumPage";
 import type { AlbumRef } from "./bindings/AlbumRef";
+import type { AlbumRelated } from "./bindings/AlbumRelated";
+import type { AlbumSummary } from "./bindings/AlbumSummary";
+import type { ArtistExtra } from "./bindings/ArtistExtra";
+import type { ArtistPage } from "./bindings/ArtistPage";
 import type { ArtistRef } from "./bindings/ArtistRef";
+import type { ArtistSummary } from "./bindings/ArtistSummary";
 import type { AudioDevices } from "./bindings/AudioDevices";
 import type { AudioParams } from "./bindings/AudioParams";
+import type { ContributorPage } from "./bindings/ContributorPage";
 import type { EqProfile } from "./bindings/EqProfile";
+import type { FeedItem } from "./bindings/FeedItem";
 import type { GlobalAction } from "./bindings/GlobalAction";
 import type { GlobalShortcutsStatus } from "./bindings/GlobalShortcutsStatus";
+import type { HomeFeed } from "./bindings/HomeFeed";
 import type { HomeLayout } from "./bindings/HomeLayout";
+import type { HomeSection } from "./bindings/HomeSection";
 import type { Lang } from "./bindings/Lang";
 import type { LanguagePref } from "./bindings/LanguagePref";
+import type { LaterItem } from "./bindings/LaterItem";
+import type { LikedIds } from "./bindings/LikedIds";
 import type { ListSort } from "./bindings/ListSort";
+import type { Lyrics } from "./bindings/Lyrics";
+import type { MixPage } from "./bindings/MixPage";
+import type { MixSummary } from "./bindings/MixSummary";
 import type { Pin } from "./bindings/Pin";
 import type { PlaySource } from "./bindings/PlaySource";
 import type { PlaybackSettings } from "./bindings/PlaybackSettings";
 import type { PlayerState } from "./bindings/PlayerState";
+import type { PlaylistFolder } from "./bindings/PlaylistFolder";
+import type { PlaylistPage } from "./bindings/PlaylistPage";
+import type { PlaylistSummary } from "./bindings/PlaylistSummary";
 import type { QualityCap } from "./bindings/QualityCap";
 import type { QueuePart } from "./bindings/QueuePart";
 import type { QueueView } from "./bindings/QueueView";
+import type { RadioPage } from "./bindings/RadioPage";
 import type { RadioSeed } from "./bindings/RadioSeed";
 import type { Repeat } from "./bindings/Repeat";
+import type { SearchResults } from "./bindings/SearchResults";
 import type { SmartList } from "./bindings/SmartList";
 import type { StreamFormat } from "./bindings/StreamFormat";
 import type { Track } from "./bindings/Track";
+import type { TrackEntry } from "./bindings/TrackEntry";
 import type { TrackId } from "./bindings/TrackId";
+import type { TrackInfo } from "./bindings/TrackInfo";
 import type { TrackSort } from "./bindings/TrackSort";
 import type { UiSettings } from "./bindings/UiSettings";
 import type { Volume } from "./bindings/Volume";
 
+export type { AlbumContributor } from "./bindings/AlbumContributor";
+export type { AlbumCreditGroup } from "./bindings/AlbumCreditGroup";
+export type { AlbumPage } from "./bindings/AlbumPage";
 export type { AlbumRef } from "./bindings/AlbumRef";
+export type { AlbumRelated } from "./bindings/AlbumRelated";
+export type { AlbumSummary } from "./bindings/AlbumSummary";
+export type { ArtistExtra } from "./bindings/ArtistExtra";
+export type { ArtistPage } from "./bindings/ArtistPage";
 export type { ArtistRef } from "./bindings/ArtistRef";
+export type { ArtistSummary } from "./bindings/ArtistSummary";
 export type { AudioDevice } from "./bindings/AudioDevice";
 export type { AudioDevices } from "./bindings/AudioDevices";
 export type { AudioParams } from "./bindings/AudioParams";
 export type { AudioQuality } from "./bindings/AudioQuality";
+export type { Bio } from "./bindings/Bio";
+export type { BioPart } from "./bindings/BioPart";
 export type { CacheSize } from "./bindings/CacheSize";
 export type { CapReason } from "./bindings/CapReason";
 export type { CloseAction } from "./bindings/CloseAction";
 export type { ContentFilter } from "./bindings/ContentFilter";
+export type { Contribution } from "./bindings/Contribution";
+export type { Contributor } from "./bindings/Contributor";
+export type { ContributorPage } from "./bindings/ContributorPage";
+export type { CreditGroup } from "./bindings/CreditGroup";
 export type { EditionAlbum } from "./bindings/EditionAlbum";
 export type { EqFilter } from "./bindings/EqFilter";
 export type { EqFilterKind } from "./bindings/EqFilterKind";
 export type { EqProfile } from "./bindings/EqProfile";
 export type { EqSettings } from "./bindings/EqSettings";
+export type { FeedItem } from "./bindings/FeedItem";
 export type { GlobalAction } from "./bindings/GlobalAction";
 export type { GlobalShortcuts } from "./bindings/GlobalShortcuts";
 export type { GlobalShortcutsStatus } from "./bindings/GlobalShortcutsStatus";
+export type { HiresEdition } from "./bindings/HiresEdition";
 export type { HiresUpgrade } from "./bindings/HiresUpgrade";
+export type { HomeFeed } from "./bindings/HomeFeed";
 export type { HomeLayout } from "./bindings/HomeLayout";
+export type { HomeRow } from "./bindings/HomeRow";
+export type { HomeSection } from "./bindings/HomeSection";
 export type { Lang } from "./bindings/Lang";
 export type { LanguagePref } from "./bindings/LanguagePref";
+export type { LaterItem } from "./bindings/LaterItem";
+export type { LikedIds } from "./bindings/LikedIds";
 export type { ListSort } from "./bindings/ListSort";
+export type { LyricLine } from "./bindings/LyricLine";
+export type { Lyrics } from "./bindings/Lyrics";
+export type { LyricsText } from "./bindings/LyricsText";
+export type { MediaItem } from "./bindings/MediaItem";
+export type { MixPage } from "./bindings/MixPage";
+export type { MixSummary } from "./bindings/MixSummary";
 export type { MobileQuality } from "./bindings/MobileQuality";
 export type { Motion } from "./bindings/Motion";
 export type { MpvIssue } from "./bindings/MpvIssue";
@@ -64,18 +114,25 @@ export type { Pin } from "./bindings/Pin";
 export type { PlaySource } from "./bindings/PlaySource";
 export type { PlaybackSettings } from "./bindings/PlaybackSettings";
 export type { PlayerState } from "./bindings/PlayerState";
+export type { PlaylistFolder } from "./bindings/PlaylistFolder";
+export type { PlaylistPage } from "./bindings/PlaylistPage";
+export type { PlaylistSummary } from "./bindings/PlaylistSummary";
 export type { QualityCap } from "./bindings/QualityCap";
 export type { QueuePart } from "./bindings/QueuePart";
 export type { QueueView } from "./bindings/QueueView";
+export type { RadioPage } from "./bindings/RadioPage";
 export type { RadioSeed } from "./bindings/RadioSeed";
 export type { Repeat } from "./bindings/Repeat";
+export type { SearchResults } from "./bindings/SearchResults";
 export type { SleepState } from "./bindings/SleepState";
 export type { SmartList } from "./bindings/SmartList";
 export type { SortKey } from "./bindings/SortKey";
 export type { StreamFormat } from "./bindings/StreamFormat";
 export type { Theme } from "./bindings/Theme";
 export type { Track } from "./bindings/Track";
+export type { TrackEntry } from "./bindings/TrackEntry";
 export type { TrackId } from "./bindings/TrackId";
+export type { TrackInfo } from "./bindings/TrackInfo";
 export type { TrackSort } from "./bindings/TrackSort";
 export type { UiSettings } from "./bindings/UiSettings";
 export type { Volume } from "./bindings/Volume";
@@ -105,12 +162,6 @@ export interface ImportReport {
   ignored: string[];
 }
 
-/** A list entry (playlist or favorites) with the date it was added to that list. */
-export interface TrackEntry extends Track {
-  /** Milliseconds since the Unix epoch (UTC); `null` if the API does not give it. */
-  addedAt: number | null;
-}
-
 /** One library category, from newest to oldest (#91). */
 export interface LibraryList<T> {
   items: T[];
@@ -122,44 +173,6 @@ export interface LibraryList<T> {
 
 /** `commands::project::ProjectPage`: project page opened in the browser (#188, #517). */
 export type ProjectPage = "website" | "repo" | "newIssue" | "clientId";
-
-/** Detailed info of a track (#3), requested when the panel opens. */
-export interface TrackInfo {
-  track: Track;
-  /** `LOSSLESS`, `HIRES_LOSSLESS`, `DOLBY_ATMOS`… */
-  tags: string[];
-  /** Format served at maximum quality; `null` if refused (see `streamError`). */
-  stream: StreamFormat | null;
-  streamError: string | null;
-  /** ReplayGain in dB and peaks (full scale = 1), never applied by Seaglass. */
-  trackGain: number | null;
-  trackPeak: number | null;
-  albumGain: number | null;
-  albumPeak: number | null;
-  bpm: number | null;
-  /** Raw key from the API (`B`, `FSharp`, `Bb`…) and mode (`MAJOR`, `MINOR`). */
-  key: string | null;
-  keyScale: string | null;
-  copyright: string | null;
-  trackNumber: number | null;
-  volumeNumber: number | null;
-  /** Other hi-res edition of the same recording, if the track is not hi-res. */
-  hiresEdition: HiresEdition | null;
-  /** Credits grouped by role, sorted by the backend; empty if TIDAL has none (#84). */
-  credits: CreditGroup[];
-}
-
-export interface CreditGroup {
-  /** Free text in English (`Composer`, `Bass guitar`…), translated by `creditRole`. */
-  role: string;
-  contributors: Contributor[];
-}
-
-export interface Contributor {
-  name: string;
-  /** TIDAL artist (artist page), if there is one. */
-  artistId: number | null;
-}
 
 /** Page to open for a pasted TIDAL link (#203). */
 export type LinkTarget =
@@ -197,42 +210,6 @@ export interface ImportPreview {
 export interface ImportProgress {
   done: number;
   total: number;
-}
-
-/** Credits of a whole album (#206). */
-export interface AlbumCreditGroup {
-  role: string;
-  contributors: AlbumContributor[];
-}
-
-/** Tracks where a person is credited (#429), in batches. */
-export interface ContributorPage {
-  artist: ArtistSummary;
-  /** Number of tracks announced by the service. */
-  total: number;
-  tracks: Contribution[];
-  /** To pass back to `contributor` for the next batch; `null` at the end. */
-  nextOffset: number | null;
-}
-
-export interface Contribution {
-  track: Track;
-  /** English roles from the API (`Producer`, `Composer`…), translated by `creditRole`. */
-  roles: string[];
-}
-
-export interface AlbumContributor {
-  name: string;
-  artistId: number | null;
-  /** Tracks where they appear, in album order; empty = all. */
-  tracks: TrackId[];
-}
-
-export interface HiresEdition {
-  track: Track;
-  stream: StreamFormat | null;
-  /** Seaglass plays it instead of the track (setting on and better stream). */
-  played: boolean;
 }
 
 /** Blind test (#434): free typing or four choices. */
@@ -317,73 +294,6 @@ export interface BlindTestView {
 export type SleepRequest =
   { kind: "minutes"; minutes: number } | { kind: "endOfTrack" } | { kind: "endOfContext" };
 
-export interface AlbumSummary {
-  id: number;
-  title: string;
-  artists: ArtistRef[];
-  coverUrl: string | null;
-  /** 640×640 (#89). */
-  coverLargeUrl?: string | null;
-  color: string | null;
-  /** `YYYY-MM-DD`. */
-  releaseDate: string | null;
-  numberOfTracks: number | null;
-  /** `ALBUM`, `EP` or `SINGLE`. */
-  albumType: string | null;
-  explicit: boolean;
-  /** AI-generated according to the service (#369). */
-  ai: boolean;
-  hires: boolean;
-}
-
-export interface ArtistSummary {
-  id: number;
-  name: string;
-  pictureUrl: string | null;
-}
-
-export interface PlaylistSummary {
-  uuid: string;
-  title: string;
-  description: string | null;
-  imageUrl: string | null;
-  numberOfTracks: number | null;
-  duration: number | null;
-  editorial: boolean;
-  mine: boolean;
-}
-
-/** Playlist folder of the library (#331), a single level. */
-export interface PlaylistFolder {
-  id: string;
-  name: string;
-  /** Uuids of the stored playlists (yours and the ones you follow). */
-  playlists: string[];
-}
-
-/** Mix generated by the service (My Mix, Daily Discovery, artist mix…). */
-export interface MixSummary {
-  id: string;
-  title: string;
-  subtitle: string | null;
-  imageUrl: string | null;
-  /** `DAILY_MIX`, `DISCOVERY_MIX`, `ARTIST_MIX`, `TRACK_MIX`… */
-  mixType: string | null;
-}
-
-export type MediaItem =
-  | ({ kind: "album" } & AlbumSummary)
-  | ({ kind: "artist" } & ArtistSummary)
-  | ({ kind: "playlist" } & PlaylistSummary)
-  | ({ kind: "mix" } & MixSummary);
-
-/** "Save for later" item (#196): a track with its added date, or a card. */
-export type LaterItem =
-  | ({ kind: "track" } & TrackEntry)
-  | ({ kind: "album" } & AlbumSummary)
-  | ({ kind: "artist" } & ArtistSummary)
-  | ({ kind: "playlist" } & PlaylistSummary);
-
 /** What can be added to favorites (#4, #81). */
 export type LikeTarget =
   | { kind: "track"; id: TrackId }
@@ -401,63 +311,10 @@ export interface Blocked {
   artists: ArtistSummary[];
 }
 
-/** All favorites, as identifiers (`likes` event). */
 /** Position in a playlist (0 = first) and track expected at that position (#332). */
 export interface PlaylistItem {
   index: number;
   trackId: TrackId;
-}
-
-export interface LikedIds {
-  tracks: TrackId[];
-  albums: number[];
-  artists: number[];
-  /** Followed playlists. */
-  playlists: string[];
-  /** Saved mixes (#204). */
-  mixes: string[];
-}
-
-export interface HomeRow {
-  /** Stable identifier of the section (`moduleId` of the API), independent of the title. */
-  key: string;
-  title: string;
-  items: MediaItem[];
-}
-
-/** Home row in the chosen order; hidden ones are only shown while customizing. */
-export interface HomeSection extends HomeRow {
-  hidden: boolean;
-}
-
-/** First page of the home; `more`: the rest comes from `homeRest` (#207). */
-export interface HomeFeed {
-  sections: HomeSection[];
-  more: boolean;
-}
-
-/** News feed item: release by a followed artist (album) or monthly mix (mix). */
-export interface FeedItem {
-  /** Release date, in UTC milliseconds. */
-  occurredAt: number | null;
-  /** Already seen in the app (local state, #415; on first read, taken from TIDAL). */
-  seen: boolean;
-  item: MediaItem;
-}
-
-export interface AlbumPage {
-  album: AlbumSummary;
-  coverLargeUrl: string | null;
-  duration: number | null;
-  copyright: string | null;
-  tracks: Track[];
-}
-
-export interface ArtistPage {
-  artist: ArtistSummary;
-  topTracks: Track[];
-  albums: AlbumSummary[];
-  singles: AlbumSummary[];
 }
 
 /** Local listening history (#202). */
@@ -552,33 +409,6 @@ export const SMART_LISTS: SmartList[] = ["topMonth", "onRepeat", "forgotten", "n
 /** Key of the "Listened in Seaglass" home section. */
 export const PLAY_HISTORY_KEY = "SEAGLASS_RECENT";
 
-/** Biography segment: text or internal link (#205). */
-export type BioPart =
-  | { kind: "text"; text: string }
-  | { kind: "artist"; text: string; id: number }
-  | { kind: "album"; text: string; id: number };
-
-/** Bottom of the album page (#350), loaded after it: each list can be empty. */
-export interface AlbumRelated {
-  versions: AlbumSummary[];
-  byArtist: AlbumSummary[];
-}
-
-/** Extras of the artist page (#205), loaded after it. */
-export interface ArtistExtra {
-  bio: { source: string | null; paragraphs: BioPart[][] } | null;
-  similar: ArtistSummary[];
-  appearsOn: AlbumSummary[];
-}
-
-export interface PlaylistPage {
-  playlist: PlaylistSummary;
-  /** In playlist order. */
-  tracks: TrackEntry[];
-  /** Version of the playlist read (#152): hand back to `playlist` to know if it changed. */
-  revision: string | null;
-}
-
 /** Change proposed by "Clean up" (#382); `index` = position in the list read,
  *  `op` = what accepting it does (sent back as is). */
 export type CleanupItem = (
@@ -616,46 +446,6 @@ export interface ListOpsResult {
   /** What it takes to undo, to hand back as is. */
   undo: ListOp[];
   error: string | null;
-}
-
-/** Lyrics (`tidal/models.rs`: `Lyrics`). */
-export interface Lyrics {
-  trackId: TrackId;
-  /** Provider to credit ("MUSIXMATCH"). */
-  provider: string | null;
-  /** Right-to-left writing. */
-  rtl: boolean;
-  text: { kind: "synced"; lines: LyricLine[] } | { kind: "plain"; lines: string[] };
-}
-
-export interface LyricLine {
-  /** Start of the line, in milliseconds; empty text = instrumental passage. */
-  timeMs: number;
-  text: string;
-}
-
-export interface MixPage {
-  mix: MixSummary;
-  /** 640×640 image for the header. */
-  imageLargeUrl: string | null;
-  tracks: Track[];
-}
-
-/** Radio of a track or an artist. */
-export interface RadioPage {
-  seed: RadioSeed;
-  id: number;
-  /** Title of the starting track or name of the starting artist. */
-  title: string;
-  imageUrl: string | null;
-  tracks: Track[];
-}
-
-export interface SearchResults {
-  tracks: Track[];
-  albums: AlbumSummary[];
-  artists: ArtistSummary[];
-  playlists: PlaylistSummary[];
 }
 
 /** Version of the log (#340), entries already filtered for the platform. */

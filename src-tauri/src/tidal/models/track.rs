@@ -118,11 +118,17 @@ pub struct Track {
 /// The date only belongs to the list: it goes neither into the cache nor into the queue.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct TrackEntry {
     #[serde(flatten)]
     pub track: Track,
     /// Milliseconds since the Unix epoch (UTC): `dateAdded` of a playlist track, `created`
     /// of a favorite. `None` if the API does not give it or it cannot be read.
+    #[cfg_attr(test, ts(type = "number | null"))]
     pub added_at: Option<i64>,
 }
 
