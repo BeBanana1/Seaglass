@@ -6,7 +6,8 @@
 # - app: anything that the `linux` / `windows` jobs check (Rust, frontend, its tests and mock
 #   backend, dependencies). Conservative: a file is "app" unless it is in the list below.
 # - site: `site/`. relay: `relay/`, and the Jam guest page it embeds (`src-tauri/src/jam/page/`).
-# - The CI itself (this script, the workflow, the version check) runs everything.
+# - The CI itself (this script, the workflow, the version check, the accessibility audit) runs
+#   everything.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -22,7 +23,7 @@ fi
 
 files=$(git diff --name-only "$base" "$head")
 
-if grep -qxE '\.github/workflows/ci\.yml|scripts/ci-changes\.sh|scripts/check-version\.sh' <<<"$files"; then
+if grep -qxE '\.github/workflows/ci\.yml|scripts/ci-changes\.sh|scripts/check-version\.sh|scripts/a11y-audit\.mjs' <<<"$files"; then
   all
   exit 0
 fi
