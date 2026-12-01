@@ -319,7 +319,6 @@
   .count {
     margin-left: 4px;
     font-size: 11px;
-    opacity: 0.7;
   }
 
   /* Play / Shuffle of the liked tracks: styles of the `PageHeader` buttons. */

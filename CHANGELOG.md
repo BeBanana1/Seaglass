@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.158
+
+- Secondary text and accent colors are a little darker or lighter in twenty themes, so that every text reaches the WCAG AA contrast ratio (#113).
+
 ## 0.5.157
 
 - The active pinned item of the sidebar is readable again in the Générique, Hôtel and Onboard themes, and the "Up next" tracks of "Now playing" are announced by their visible title (#113).

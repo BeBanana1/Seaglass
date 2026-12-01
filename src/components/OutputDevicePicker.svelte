@@ -158,7 +158,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 12px;
-    opacity: 0.75;
+    opacity: 0.85;
+  }
+
+  /* On the selected item's accent background, full opacity keeps AA (#113). */
+  .selected .device-detail {
+    opacity: 1;
   }
 
   .missing .device-detail {
