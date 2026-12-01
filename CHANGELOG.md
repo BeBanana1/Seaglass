@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.151
+
+- Android: the linked computer can be set by scanning the QR code of the PC's remote (#115).
+
 ## 0.5.150
 
 - chore: the comments of the translation dictionaries and of the language module are in English too (#8).

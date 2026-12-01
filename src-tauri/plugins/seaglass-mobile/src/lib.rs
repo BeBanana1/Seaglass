@@ -64,8 +64,31 @@ struct LoginResult {
     url: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct ScanResult {
+    /// Text read, or absent if the user backed out.
+    #[serde(default)]
+    text: Option<String>,
+}
+
+/// Start of the error of [`Native::scan_qr`] when no scanner is available (Google Play
+/// services missing or too old): `QrScanner.UNAVAILABLE` on the Kotlin side.
+pub const SCANNER_UNAVAILABLE: &str = "scanner-unavailable";
+
 #[cfg(target_os = "android")]
 impl<R: Runtime> Native<R> {
+    /// Scans a QR code with Google's code scanner (#115): its own camera screen, no camera
+    /// permission in the app. `None` if the user backs out; an error containing
+    /// [`SCANNER_UNAVAILABLE`] without Play services.
+    pub async fn scan_qr(&self) -> Result<Option<String>, String> {
+        require_activity()?;
+        self.0
+            .run_mobile_plugin_async::<ScanResult>("scanQr", ())
+            .await
+            .map(|r| r.text)
+            .map_err(|e| e.to_string())
+    }
+
     /// Opens `url` in a full-screen WebView, without access to the app's IPC, and returns
     /// the URL of the first navigation that starts with `redirect_prefix` (blocked).
     /// `None` if the user closes the page (Back button).

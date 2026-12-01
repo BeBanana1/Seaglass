@@ -34,7 +34,38 @@ pub async fn linked_computer(state: State<'_, AppState>) -> CmdResult<Option<Lin
 /// `#`): verified with the PC before being kept.
 #[tauri::command]
 pub async fn link_computer(app: AppHandle, link: String) -> CmdResult<LinkInfo> {
-    let link = Link::parse(&link).ok_or_else(|| {
+    link_with(&app, &link).await
+}
+
+/// Scans the QR code of the PC's remote control (#115), then links it like
+/// [`link_computer`]. `null` if the user backed out of the scan.
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn scan_computer_link(app: AppHandle) -> CmdResult<Option<LinkInfo>> {
+    let scanned = tauri_plugin_seaglass_mobile::native(&app)
+        .scan_qr()
+        .await
+        .map_err(|e| {
+            if e.contains(tauri_plugin_seaglass_mobile::SCANNER_UNAVAILABLE) {
+                tracing::warn!("QR scanner unavailable: {e}");
+                tr(
+                    "scanner indisponible (services Google Play requis) : saisissez l'adresse à la main",
+                    "scanner unavailable (Google Play services required): type the address instead",
+                )
+                .to_owned()
+            } else {
+                e
+            }
+        })?;
+    match scanned {
+        Some(text) => link_with(&app, &text).await.map(Some),
+        None => Ok(None),
+    }
+}
+
+/// Parses `link` (`url#code`, or address and code), checks it with the PC, then keeps it.
+async fn link_with(app: &AppHandle, link: &str) -> CmdResult<LinkInfo> {
+    let link = Link::parse(link).ok_or_else(|| {
         tr(
             "adresse non reconnue : copiez-la depuis Réglages › Application › Télécommande sur l'ordinateur",
             "address not recognized: copy it from Settings › App › Remote on the computer",
@@ -49,7 +80,7 @@ pub async fn link_computer(app: AppHandle, link: String) -> CmdResult<LinkInfo> 
         None
     });
     handoff::save_relay(route.clone()).await?;
-    handoff::history::spawn(&app, None);
+    handoff::history::spawn(app, None);
     Ok(link.with_relay(route).info())
 }
 

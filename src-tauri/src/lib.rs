@@ -307,6 +307,8 @@ pub fn run() {
             commands::remote::set_handoff_accepted,
             commands::handoff::linked_computer,
             commands::handoff::link_computer,
+            #[cfg(target_os = "android")]
+            commands::handoff::scan_computer_link,
             commands::handoff::unlink_computer,
             commands::handoff::handoff_pull,
             commands::handoff::handoff_push,

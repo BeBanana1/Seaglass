@@ -76,6 +76,22 @@ class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** Scans a QR code (#115): `{text}`, or `{}` if the user backed out. */
+    @Command
+    fun scanQr(invoke: Invoke) {
+        activity.runOnUiThread {
+            QrScanner.scan(activity) { text, error ->
+                if (error != null) {
+                    invoke.reject(error)
+                } else {
+                    val result = JSObject()
+                    if (text != null) result.put("text", text)
+                    invoke.resolve(result)
+                }
+            }
+        }
+    }
+
     /** Drive mode (#193): the screen stays on while it is open. */
     @Command
     fun keepScreenOn(invoke: Invoke) {

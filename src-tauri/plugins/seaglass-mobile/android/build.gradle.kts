@@ -36,4 +36,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-exoplayer-dash:$media3")
     implementation("androidx.media3:media3-session:$media3")
+    // Scanning the PC remote's QR code (#115): Play services' own scanner screen, no camera
+    // permission in the app.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }
