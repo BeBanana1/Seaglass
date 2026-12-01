@@ -16,6 +16,11 @@ const MAX_MINUTES: u16 = 600;
 /// Request from the UI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum SleepRequest {
     Minutes { minutes: u16 },
     EndOfTrack,

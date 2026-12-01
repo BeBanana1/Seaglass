@@ -13,6 +13,11 @@ const WEBSITE: &str = "https://seaglass.bebanana.ch";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum ProjectPage {
     /// Project website: presentation and downloads.
     Website,

@@ -48,6 +48,11 @@ struct Contestant {
 /// Player as the host and the guests see them: never their key or their answer.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/", rename = "BlindPlayer")
+)]
 pub struct PlayerView {
     pub id: u32,
     /// First name given in the Jam; `None`: the UI shows "Guest <id>".
@@ -63,6 +68,15 @@ pub struct PlayerView {
 /// A player's result for a revealed round.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(
+        export,
+        export_to = "../../src/lib/bindings/",
+        rename = "BlindPlayerResult"
+    )
+)]
 pub struct PlayerResult {
     pub id: u32,
     pub name: Option<String>,

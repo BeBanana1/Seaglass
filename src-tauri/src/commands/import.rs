@@ -23,9 +23,15 @@ static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct ImportPreview {
     pub name: String,
     /// `deezer`, `spotify` or `apple`.
+    #[cfg_attr(test, ts(type = r#""deezer" | "spotify" | "apple""#))]
     pub service: &'static str,
     /// Tracks of the playlist at the service.
     pub total: usize,
@@ -37,6 +43,11 @@ pub struct ImportPreview {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct ImportItem {
     /// Title and artist at the original service.
     pub title: String,
@@ -46,6 +57,15 @@ pub struct ImportItem {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(
+        export,
+        export_to = "../../src/lib/bindings/",
+        rename = "ImportProgress"
+    )
+)]
 struct Progress {
     done: usize,
     total: usize,

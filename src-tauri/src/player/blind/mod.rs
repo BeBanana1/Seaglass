@@ -79,6 +79,11 @@ pub(super) struct BlindTest {
 /// it once revealed (`result`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct BlindTestView {
     pub title: String,
     pub mode: Mode,
@@ -98,6 +103,7 @@ pub struct BlindTestView {
     /// Ranking (#441); only the host in a solo game.
     pub players: Vec<PlayerView>,
     /// Planned automatic reveal (ms since the epoch), with several players.
+    #[cfg_attr(test, ts(type = "number | null"))]
     pub reveal_at: Option<i64>,
     /// The clip really plays (#445): the ring only starts then.
     pub clip_playing: bool,

@@ -22,14 +22,21 @@ const MAX_TEXT_LEN: usize = 2_000;
 /// Page to open for a link.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum LinkTarget {
     /// A track opens its album, with the track highlighted (`track`).
     #[serde(rename_all = "camelCase")]
     Album {
+        #[cfg_attr(test, ts(type = "number"))]
         id: u64,
         track: Option<TrackId>,
     },
     Artist {
+        #[cfg_attr(test, ts(type = "number"))]
         id: u64,
     },
     Playlist {

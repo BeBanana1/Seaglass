@@ -42,10 +42,20 @@ pub struct Link {
 /// What the UI shows of the linked computer (never the code).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(
+        export,
+        export_to = "../../src/lib/bindings/",
+        rename = "LinkedComputer"
+    )
+)]
 pub struct LinkInfo {
     /// `192.168.1.105:47801`.
     pub host: String,
     /// Last successful history sync (ms, #430).
+    #[cfg_attr(test, ts(type = "number | null"))]
     pub synced_at: Option<i64>,
     /// Also reachable through the relay, off the local network (#430).
     pub online: bool,

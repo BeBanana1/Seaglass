@@ -21,6 +21,11 @@ pub const ROUND_POINTS: u32 = TITLE_POINTS + ARTIST_POINTS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/", rename = "BlindMode")
+)]
 pub enum Mode {
     /// Free typing of the title and / or the artist.
     Typing,
@@ -30,6 +35,11 @@ pub enum Mode {
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/", rename = "BlindAnswer")
+)]
 pub enum Answer {
     Text {
         text: String,
@@ -43,6 +53,11 @@ pub enum Answer {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/", rename = "BlindPhase")
+)]
 pub enum Phase {
     /// Clip playing, answer awaited: the track is hidden everywhere.
     Guess,
@@ -53,6 +68,11 @@ pub enum Phase {
 /// One choice of the `Choices` mode.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/", rename = "BlindChoice")
+)]
 pub struct Choice {
     pub title: String,
     pub artist: String,
@@ -61,6 +81,15 @@ pub struct Choice {
 /// A revealed round: the host's answer (if they play) and everyone's result.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(
+        export,
+        export_to = "../../src/lib/bindings/",
+        rename = "BlindRoundResult"
+    )
+)]
 pub struct RoundResult {
     pub track: Track,
     pub title: bool,
@@ -79,6 +108,11 @@ pub struct RoundResult {
 /// Who plays: the host alone, or with the Jam guests (#441).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/", rename = "BlindParty")
+)]
 pub struct Party {
     pub jam: bool,
     /// The host answers too; otherwise they only run the game (with several players).

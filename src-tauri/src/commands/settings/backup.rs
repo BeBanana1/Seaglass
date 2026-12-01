@@ -49,6 +49,11 @@ struct Backup {
 
 /// Keys taken and ignored, per section (`ui.theme`, `playback.autoRadio`...).
 #[derive(Debug, Default, PartialEq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct ImportReport {
     pub applied: Vec<String>,
     pub ignored: Vec<String>,

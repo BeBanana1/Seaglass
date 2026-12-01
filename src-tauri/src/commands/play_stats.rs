@@ -30,6 +30,11 @@ const DAY_MS: i64 = 24 * 3600 * 1000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum StatsPeriod {
     Week,
     Month,
@@ -51,18 +56,32 @@ impl StatsPeriod {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct Counted<T> {
     pub item: T,
+    #[cfg_attr(test, ts(type = "number"))]
     pub plays: i64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct PlayStats {
+    #[cfg_attr(test, ts(type = "number"))]
     pub plays: i64,
     /// Approximate listening time: sum of the durations of the tracks played, in seconds.
+    #[cfg_attr(test, ts(type = "number"))]
     pub seconds: i64,
     /// Plays whose duration is unknown, missing from `seconds`.
+    #[cfg_attr(test, ts(type = "number"))]
     pub unknown: i64,
     pub tracks: Vec<Counted<Track>>,
     pub albums: Vec<Counted<AlbumSummary>>,

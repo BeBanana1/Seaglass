@@ -57,6 +57,15 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 /// State shown in Settings.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(
+        export,
+        export_to = "../../src/lib/bindings/",
+        rename = "ListenBrainzStatus"
+    )
+)]
 pub struct Status {
     /// Connected account, `None` if submission is off.
     pub user: Option<String>,

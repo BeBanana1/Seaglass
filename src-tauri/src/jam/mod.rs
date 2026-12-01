@@ -65,6 +65,11 @@ const STATUS_EVENT: &str = "jam-status";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum JamMode {
     Online,
     Local,
@@ -72,6 +77,15 @@ pub enum JamMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(
+        export,
+        export_to = "../../src/lib/bindings/",
+        rename = "JamConnection"
+    )
+)]
 pub enum Connection {
     Connecting,
     Online,
@@ -82,6 +96,11 @@ pub enum Connection {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct JamInfo {
     pub mode: JamMode,
     /// Address to give the guests; `None` until the relay has answered.
@@ -99,10 +118,16 @@ pub struct JamInfo {
 /// State of the Jam for the host's UI.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct JamStatus {
     #[serde(flatten)]
     pub info: JamInfo,
     /// Name of the guest on each track the Jam added.
+    #[cfg_attr(test, ts(type = "Record<string, string>"))]
     pub guests: HashMap<u64, String>,
     /// The host's rules (#222, #288), kept from one Jam to the next.
     pub rules: JamRules,
@@ -114,7 +139,17 @@ pub struct JamStatus {
 
 /// Payload of the `jam-guests` event.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(
+        export,
+        export_to = "../../src/lib/bindings/",
+        rename = "JamGuestsUpdate"
+    )
+)]
 struct GuestsUpdate {
+    #[cfg_attr(test, ts(type = "Record<string, string>"))]
     guests: HashMap<u64, String>,
     members: Vec<GuestInfo>,
 }
