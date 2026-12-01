@@ -56,6 +56,7 @@
       value={bar}
       disabled={!s.track || !s.duration}
       aria-label={t.player.position}
+      aria-valuetext={t.player.positionOf(shownText, formatTime(s.duration))}
       oninput={(e) => (dragging = e.currentTarget.valueAsNumber)}
       onchange={(e) => seekTo(e.currentTarget.valueAsNumber)}
     />

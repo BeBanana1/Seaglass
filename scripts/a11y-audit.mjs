@@ -9,6 +9,9 @@
 //   --themes=a,b       themes to audit (default: all of src/lib/bindings/Theme.ts)
 //   --routes=a,b       views to audit, names of VIEWS below (default: all)
 //   --contrast-only    only the `color-contrast` rule (fast pass over every theme)
+//   --keyboard         instead of axe: Tab through each view and report focus stops without a
+//                      visible indicator, focus on invisible elements, and traps
+//                      (A11Y_DEBUG=1 prints the first stops of each view)
 //   --json=<file>      also writes every violation, with its nodes, as JSON
 //   --fail             exit code 1 if a serious or critical violation is left
 //
@@ -64,6 +67,70 @@ const axeOptions = args["contrast-only"]
   : { resultTypes: ["violations"] };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Presses Tab up to 150 times from the top of the page. Returns, as axe-like violations, the
+ *  stops without a visible focus indicator (no outline and no box-shadow), the stops on an
+ *  invisible element, and a trap (Tab no longer moves focus). */
+async function tabThrough(send, evaluate) {
+  const key = (type) =>
+    send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+  // Late renders (covers, lists) can move the sequential focus starting point: wait, then start
+  // from the top of the document.
+  await sleep(1000);
+  await evaluate(`document.activeElement?.blur(); window.scrollTo(0, 0);
+    document.body.setAttribute("tabindex", "-1"); document.body.focus();
+    document.body.removeAttribute("tabindex"); true`);
+  const stops = [];
+  let previous = null;
+  let stuck = 0;
+  for (let i = 0; i < 150; i++) {
+    await key("keyDown");
+    await key("keyUp");
+    await sleep(30);
+    const stop = await evaluate(`(() => {
+      const e = document.activeElement;
+      if (!e || e === document.body) return null;
+      const s = getComputedStyle(e);
+      const r = e.getBoundingClientRect();
+      const label = (e.getAttribute("aria-label") || e.title || e.textContent || "").trim().slice(0, 40);
+      const path = [];
+      for (let n = e; n && n !== document.body && path.length < 3; n = n.parentElement)
+        path.unshift(n.tagName.toLowerCase() + [...n.classList].filter((c) => !c.startsWith("svelte-")).map((c) => "." + c).join(""));
+      let hidden = r.width === 0 || r.height === 0;
+      for (let n = e; n && !hidden; n = n.parentElement) {
+        const ns = getComputedStyle(n);
+        if (ns.visibility === "hidden" || ns.display === "none" || Number(ns.opacity) === 0) hidden = true;
+      }
+      return {
+        target: path.join(" > "),
+        label,
+        ring: s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0 || s.boxShadow !== "none",
+        hidden,
+      };
+    })()`);
+    if (!stop) continue;
+    if (previous && stop.target === previous.target && stop.label === previous.label) {
+      if (++stuck >= 3) {
+        stops.push({ ...stop, trap: true });
+        break;
+      }
+    } else stuck = 0;
+    if (stops.length && stop.target === stops[0].target && stop.label === stops[0].label) break;
+    stops.push(stop);
+    previous = stop;
+  }
+  if (process.env.A11Y_DEBUG) process.stderr.write(`  ${stops.length} stops: ${stops.slice(0, 6).map((s) => s.label || s.target).join(" | ")}
+`);
+  const out = [];
+  const pick = (id, impact, help, list) => {
+    if (list.length)
+      out.push({ id, impact, help, nodes: list.map((s) => ({ target: s.target, html: s.label })) });
+  };
+  pick("focus-no-indicator", "serious", "Focus stop without outline or box-shadow", stops.filter((s) => !s.ring && !s.hidden));
+  pick("focus-hidden", "serious", "Focus lands on an invisible element", stops.filter((s) => s.hidden));
+  pick("focus-trap", "critical", "Tab no longer moves focus", stops.filter((s) => s.trap));
+  return out;
+}
 
 const profile = mkdtempSync(join(tmpdir(), "seaglass-a11y-"));
 const browser = spawn(BROWSER, [
@@ -133,10 +200,28 @@ try {
     for (const view of views) {
       await send("Page.navigate", { url: `${PREVIEW}?${COMMON}&theme=${theme}&${VIEWS[view]}` });
       await sleep(SETTLE_MS);
-      // Frozen animations: contrast is read on a still frame.
-      await evaluate(`document.head.append(Object.assign(document.createElement("style"), {
-        textContent: "*,*::before,*::after{animation-play-state:paused!important;transition:none!important}",
-      })); true`);
+      // Entrance animations finish first (a view mounted late would otherwise be frozen at
+      // opacity 0, and skipped), then the looping ones are paused: a still frame.
+      await evaluate(`(async () => {
+        await sleep(0);
+        async function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+        for (let i = 0; i < 3; i++) {
+          const once = document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity);
+          await Promise.race([Promise.all(once.map((a) => a.finished.catch(() => {}))), sleep(3000)]);
+          await sleep(200);
+        }
+        for (const a of document.getAnimations()) a.pause();
+        document.head.append(Object.assign(document.createElement("style"), {
+          textContent: "*,*::before,*::after{transition:none!important}",
+        }));
+        return true;
+      })()`);
+      if (args.keyboard) {
+        for (const f of await tabThrough(send, evaluate)) found.push({ theme, view, ...f });
+        process.stderr.write(`${theme} ${view}: keyboard
+`);
+        continue;
+      }
       await evaluate(`${axeSource}; true`);
       const violations = await evaluate(`axe.run(document, ${JSON.stringify(axeOptions)}).then((r) =>
         r.violations.map((v) => ({

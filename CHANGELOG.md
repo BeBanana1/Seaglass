@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.159
+
+- Dialogs keep keyboard focus inside them and give it back to the button that opened them when they close, and screen readers read the playback position as "1:23 of 3:48" (#113).
+
 ## 0.5.158
 
 - Secondary text and accent colors are a little darker or lighter in twenty themes, so that every text reaches the WCAG AA contrast ratio (#113).
