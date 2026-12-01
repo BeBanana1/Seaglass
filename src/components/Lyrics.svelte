@@ -59,7 +59,7 @@
   $effect(() => {
     const lines = synced;
     if (!lines) return;
-    // 10 Hz on Android: the line changes at most 100 ms after its timestamp.
+    // 10 Hz: the line changes at most 100 ms after its timestamp.
     return followPosition((p) => {
       const next = lineAt(lines, p * 1000);
       if (next !== active) active = next;
