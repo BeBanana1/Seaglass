@@ -39,6 +39,11 @@ pub struct HomeLayout {
 /// (the UI needs the hidden sections to be able to show them again).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct HomeSection {
     #[serde(flatten)]
     pub row: HomeRow,

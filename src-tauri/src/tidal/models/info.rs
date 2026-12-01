@@ -7,6 +7,11 @@ use super::{ArtistSummary, StreamFormat, Track, TrackId};
 /// Lyrics of a track (`tracks/{id}/lyrics`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct Lyrics {
     pub track_id: TrackId,
     /// Provider to credit ("MUSIXMATCH").
@@ -18,6 +23,11 @@ pub struct Lyrics {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum LyricsText {
     /// Timed lines, sorted by time; an empty line marks an instrumental passage.
     Synced { lines: Vec<LyricLine> },
@@ -27,6 +37,11 @@ pub enum LyricsText {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct LyricLine {
     /// Start of the line, in milliseconds.
     pub time_ms: u32,
@@ -36,6 +51,11 @@ pub struct LyricLine {
 /// Detailed info of a track (#3), asked for when the panel opens.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct TrackInfo {
     pub track: Track,
     /// Availability tags (`LOSSLESS`, `HIRES_LOSSLESS`, `DOLBY_ATMOS`…).
@@ -66,6 +86,11 @@ pub struct TrackInfo {
 /// contributors.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct CreditGroup {
     pub role: String,
     pub contributors: Vec<Contributor>,
@@ -73,9 +98,15 @@ pub struct CreditGroup {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct Contributor {
     pub name: String,
     /// Matching TIDAL artist (artist page), if there is one.
+    #[cfg_attr(test, ts(type = "number | null"))]
     pub artist_id: Option<u64>,
 }
 
@@ -83,6 +114,11 @@ pub struct Contributor {
 /// appears on.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct AlbumCreditGroup {
     pub role: String,
     pub contributors: Vec<AlbumContributor>,
@@ -90,8 +126,14 @@ pub struct AlbumCreditGroup {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct AlbumContributor {
     pub name: String,
+    #[cfg_attr(test, ts(type = "number | null"))]
     pub artist_id: Option<u64>,
     /// Tracks they appear on, in album order; empty = every track. Identifiers rather than
     /// numbers: the UI places them in the list it shows.
@@ -101,6 +143,11 @@ pub struct AlbumContributor {
 /// Page of a contributor (#429): tracks a person is credited on, in batches.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct ContributorPage {
     pub artist: ArtistSummary,
     /// Number of tracks announced by the service, for the whole catalog.
@@ -112,6 +159,11 @@ pub struct ContributorPage {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct Contribution {
     pub track: Track,
     /// Roles on this track (`Producer`, `Composer`…, free English text from the API).
@@ -120,6 +172,11 @@ pub struct Contribution {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct HiresEdition {
     pub track: Track,
     pub stream: Option<StreamFormat>,
