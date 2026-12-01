@@ -9,8 +9,9 @@ export const fr = {
   linkLabel: "Adresse de l'ordinateur",
   linkPlaceholder: "192.168.1.20:47801 XXXX-XXXX-XXXX",
   linkHint:
-    "Tapez l'adresse et le code affichés sur l'ordinateur (Réglages › Application › Télécommande), séparés par un espace, ou collez l'adresse copiée là-bas.",
+    "Scannez le code QR affiché sur l'ordinateur (Réglages › Application › Télécommande), ou tapez l'adresse et le code affichés là-bas, séparés par un espace, ou collez l'adresse copiée.",
   link: "Lier",
+  scan: "Scanner le code QR",
   linked: "Ordinateur lié",
   linkedTo: (host: string) => `Lié à ${host}`,
   unlink: "Délier",
@@ -40,8 +41,9 @@ export const en: typeof fr = {
   linkLabel: "Computer address",
   linkPlaceholder: "192.168.1.20:47801 XXXX-XXXX-XXXX",
   linkHint:
-    "Type the address and code shown on the computer (Settings › App › Remote), separated by a space, or paste the address copied there.",
+    "Scan the QR code shown on the computer (Settings › App › Remote), or type the address and code shown there, separated by a space, or paste the address copied there.",
   link: "Link",
+  scan: "Scan QR code",
   linked: "Computer linked",
   linkedTo: (host: string) => `Linked to ${host}`,
   unlink: "Unlink",

@@ -1052,6 +1052,9 @@ export const commands = {
   linkedComputer: () => invoke<LinkedComputer | null>("linked_computer"),
   /** Address of the PC's remote control with its code after `#`, checked before being kept. */
   linkComputer: (link: string) => invoke<LinkedComputer>("link_computer", { link }),
+  /** #115, Android: scans the PC remote's QR code, then links like `linkComputer`;
+   *  `null` if the scan was cancelled. */
+  scanComputerLink: () => invoke<LinkedComputer | null>("scan_computer_link"),
   unlinkComputer: () => invoke<void>("unlink_computer"),
   /** "Resume here": playback of the PC moves to the phone, the PC pauses. */
   handoffPull: () => invoke<void>("handoff_pull"),

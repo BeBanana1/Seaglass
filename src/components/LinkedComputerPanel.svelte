@@ -2,7 +2,8 @@
      remote-control code of the PC, then "Resume here" / "Continue on the computer"
      (also in "Now playing") and synced listening history (#430). `.setting-row`
      and `.update-check` classes reused from Settings: the themes already style them;
-     propres : `.handoff-link`, `.handoff-input`, `.handoff-actions`, `.handoff-history`. -->
+     own: `.handoff-link`, `.handoff-input`, `.handoff-buttons`, `.handoff-actions`,
+     `.handoff-history`. QR code scan (#115) next to "Link". -->
 <script lang="ts">
   import { onMount } from "svelte";
   import { commands } from "../lib/ipc";
@@ -38,6 +39,23 @@
       handoff.linked = await commands.linkComputer(text);
       text = "";
       pushToast({ level: "info", message: t.handoff.linked });
+    } catch (err) {
+      pushToast({ level: "error", message: String(err) });
+    } finally {
+      linking = false;
+    }
+  }
+
+  /** #115: Google's scanner reads the PC's QR code, Rust links it; `null` = cancelled. */
+  async function scan() {
+    if (linking) return;
+    linking = true;
+    try {
+      const linked = await commands.scanComputerLink();
+      if (linked) {
+        handoff.linked = linked;
+        pushToast({ level: "info", message: t.handoff.linked });
+      }
     } catch (err) {
       pushToast({ level: "error", message: String(err) });
     } finally {
@@ -109,9 +127,14 @@
         />
         <span class="hint">{t.handoff.linkHint}</span>
       </label>
-      <button class="update-check" type="submit" disabled={linking || !text.trim()}>
-        {t.handoff.link}
-      </button>
+      <div class="handoff-buttons">
+        <button class="update-check" type="button" disabled={linking} onclick={scan}>
+          {t.handoff.scan}
+        </button>
+        <button class="update-check" type="submit" disabled={linking || !text.trim()}>
+          {t.handoff.link}
+        </button>
+      </div>
     </form>
   {/if}
 </div>
@@ -160,8 +183,11 @@
     align-items: stretch;
   }
 
-  form.handoff-link .update-check {
-    align-self: flex-end;
+  .handoff-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
   }
 
   .handoff-input {
