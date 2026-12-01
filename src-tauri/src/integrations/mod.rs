@@ -18,6 +18,8 @@ pub mod media_session;
 #[cfg(any(target_os = "linux", test))]
 pub mod mpris;
 pub mod notify;
+#[cfg(desktop)]
+pub mod page_visibility;
 #[cfg(windows)]
 pub mod smtc;
 #[cfg(windows)]

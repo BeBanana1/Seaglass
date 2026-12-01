@@ -15,7 +15,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, Tray
 use tauri::{AppHandle, Manager, Wry};
 use tokio::sync::mpsc;
 
-use super::{NowPlaying, PlaybackStatus};
+use super::{NowPlaying, PlaybackStatus, page_visibility};
 use crate::commands::mini_player;
 use crate::i18n::{self, tr};
 use crate::player::{Cmd, PlayerState};
@@ -61,6 +61,7 @@ fn toggle_main(app: &AppHandle) {
     );
     if hides {
         let _ = window.hide();
+        page_visibility::sync(&window);
     } else {
         show_main(app);
     }
@@ -102,6 +103,7 @@ pub fn reveal_main(app: &AppHandle) {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
+        page_visibility::sync(&window);
     }
 }
 

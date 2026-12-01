@@ -117,7 +117,10 @@ pub fn run() {
             // The window is created hidden (`visible: false`): shown here, except at launch at
             // startup if the notification area icon exists.
             #[cfg(desktop)]
-            if !tray::start_hidden(std::env::args()) {
+            if tray::start_hidden(std::env::args()) {
+                // The hidden window's page does not draw until it is shown (#121).
+                integrations::page_visibility::sync_main(app.handle());
+            } else {
                 tray::show_main(app.handle());
             }
             spawn_session_watch(app.handle().clone(), Arc::clone(&tidal));
@@ -410,6 +413,7 @@ fn platform_builder(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
             {
                 api.prevent_close();
                 let _ = window.hide();
+                integrations::page_visibility::sync_main(window.app_handle());
             }
             // Mini player (#384): closing it brings the main window back.
             WindowEvent::CloseRequested { .. }
@@ -420,7 +424,13 @@ fn platform_builder(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
             // Click on the notification area icon: hide if in the foreground (#226).
             WindowEvent::Focused(focused) if window.label() == "main" => tray::note_focus(*focused),
             // Fullscreen (#131) changes the size: the UI follows the window's actual state.
-            WindowEvent::Resized(_) => commands::window::on_resized(window),
+            // Minimize and restore come as a resize: the page stops drawing while minimized (#121).
+            WindowEvent::Resized(_) => {
+                if window.label() == "main" {
+                    integrations::page_visibility::sync_main(window.app_handle());
+                }
+                commands::window::on_resized(window)
+            }
             _ => {}
         })
 }
