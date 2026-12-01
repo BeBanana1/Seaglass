@@ -5,6 +5,7 @@
   import { t } from "../lib/i18n.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import Icon from "./Icon.svelte";
+  import { modal } from "../lib/modal";
 
   let {
     playlist,
@@ -86,6 +87,7 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="playlist-editor-title"
+    use:modal
     tabindex="-1"
     onkeydown={onKeydown}
     bind:this={dialog}

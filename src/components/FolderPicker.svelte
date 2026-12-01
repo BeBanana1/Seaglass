@@ -13,6 +13,7 @@
     movePlaylists,
   } from "../lib/stores/folders.svelte";
   import Icon from "./Icon.svelte";
+  import { modal } from "../lib/modal";
 
   let creating = $state(false);
   let newName = $state("");
@@ -79,6 +80,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="folder-picker-title"
+      use:modal
       tabindex="-1"
       bind:this={dialog}
       onkeydown={onKeydown}

@@ -5,6 +5,7 @@
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
   import JamPanel from "./JamPanel.svelte";
+  import { modal } from "../lib/modal";
 
   let dialog = $state<HTMLDivElement>();
 
@@ -28,6 +29,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="jam-dialog-title"
+      use:modal
       tabindex="-1"
       onkeydown={onKeydown}
       bind:this={dialog}

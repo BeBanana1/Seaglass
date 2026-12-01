@@ -22,6 +22,7 @@
   import { closeTrackInfo, trackInfo } from "../lib/stores/trackInfo.svelte";
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
+  import { modal } from "../lib/modal";
 
   let info = $state<TrackInfo | null>(null);
   let error = $state<string | null>(null);
@@ -111,6 +112,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="track-info-title"
+      use:modal
       tabindex="-1"
       onkeydown={onKeydown}
       bind:this={dialog}

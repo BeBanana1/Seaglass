@@ -12,6 +12,7 @@
   import { folders, loadFolders } from "../lib/stores/folders.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import Icon from "./Icon.svelte";
+  import { modal } from "../lib/modal";
 
   let playlists = $state<PlaylistSummary[] | null>(null);
   let error = $state<string | null>(null);
@@ -136,6 +137,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="picker-title"
+      use:modal
       tabindex="-1"
       onkeydown={onKeydown}
     >
