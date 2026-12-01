@@ -80,7 +80,7 @@
   }
 
   :global(:root[data-playing="true"]) .ruler {
-    animation: slide 6s linear infinite;
+    animation: slide 6s steps(60) infinite;
   }
 
   @keyframes slide {

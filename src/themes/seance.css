@@ -84,7 +84,7 @@
   inset: 0;
   background: conic-gradient(currentColor 0 90deg, transparent 90deg);
   opacity: 0.35;
-  animation: se-sweep 1s linear infinite;
+  animation: se-sweep 1s steps(10) infinite;
 }
 
 :root[data-theme="seance"] .spinner::after {

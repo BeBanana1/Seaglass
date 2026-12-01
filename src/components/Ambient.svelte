@@ -44,7 +44,7 @@
     opacity: calc(0.55 * var(--intensity));
     animation:
       fade 1.2s ease-out,
-      drift 40s ease-in-out infinite alternate;
+      drift 40s steps(400) infinite alternate;
   }
 
   .veil {

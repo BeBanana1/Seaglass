@@ -199,7 +199,7 @@
 /* During playback, the needles sway gently (decoration: no real measurement).
    Frozen on Android (#158) and with reduced animations (rule in app.css). */
 :root[data-theme="cassette"][data-playing="true"] .signal .path:not(.dense) .node::after {
-  animation: cs-needle 1.7s ease-in-out infinite alternate;
+  animation: cs-needle 1.7s steps(17) infinite alternate;
 }
 
 :root[data-theme="cassette"][data-playing="true"]

@@ -148,7 +148,7 @@
   background: currentColor;
   -webkit-mask: var(--ds-wave) 0 50% / 8px 4px repeat-x;
   mask: var(--ds-wave) 0 50% / 8px 4px repeat-x;
-  animation: ds-ripple 1.2s linear infinite;
+  animation: ds-ripple 1.2s steps(12) infinite;
 }
 
 @keyframes ds-ripple {

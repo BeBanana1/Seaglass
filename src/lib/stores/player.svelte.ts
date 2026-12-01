@@ -130,29 +130,31 @@ if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => (page.visible = !document.hidden));
 }
 
-/** Follows the estimated position: `cb` on every frame while playback advances and the page
- *  is shown, otherwise once per state received (pause, loading, stop, hidden page: no
- *  animation loop). To be called in an `$effect`, which restarts it on every state and when the
- *  page comes back; returns the loop's cleanup.
- *  On Android, `mobileHz` times per second rather than on every frame (#146): a bar moving
- *  2 px/s does not need 120 updates per second on a 120 Hz screen. */
-export function followPosition(
-  cb: (position: number) => void,
-  mobileHz = 4,
-): (() => void) | undefined {
+/** Lowest rate on desktop: a 1,500 px bar on a 4 min track then moves ~1.5 px per step. */
+const DESKTOP_MIN_HZ = 4;
+
+/** Updates per second of `followPosition`: `hz` on Android, at least `DESKTOP_MIN_HZ` on desktop
+ *  (wider bars). Pure logic, tested. */
+export function followRate(hz: number, mobile: boolean): number {
+  return mobile ? hz : Math.max(hz, DESKTOP_MIN_HZ);
+}
+
+/** Follows the estimated position: `cb` `hz` times per second while playback advances and the
+ *  page is shown, otherwise once per state received (pause, loading, stop, hidden page: no
+ *  timer). To be called in an `$effect`, which restarts it on every state and when the page
+ *  comes back; returns the timer's cleanup.
+ *  No frame loop, on any platform: a bar moving a few pixels per second does not need one update
+ *  per frame (#146 on Android). On desktop it cost 57 to 75 % of a core and most of the GPU
+ *  during playback, each repaint of the bar making the panel's `backdrop-filter` blur again
+ *  (#120); at least `DESKTOP_MIN_HZ` there. */
+export function followPosition(cb: (position: number) => void, hz = 4): (() => void) | undefined {
   void player.state;
   const visible = page.visible;
   const position = estimatedPosition(performance.now());
   // What `cb` reads (current lyrics line…) must not restart the loop.
   untrack(() => cb(position));
   if (!player.advancing || !visible) return;
-  if (platform.mobile) {
-    const timer = setInterval(() => cb(estimatedPosition(performance.now())), 1000 / mobileHz);
-    return () => clearInterval(timer);
-  }
-  let frame = requestAnimationFrame(function tick(now) {
-    cb(estimatedPosition(now));
-    frame = requestAnimationFrame(tick);
-  });
-  return () => cancelAnimationFrame(frame);
+  const rate = followRate(hz, platform.mobile);
+  const timer = setInterval(() => cb(estimatedPosition(performance.now())), 1000 / rate);
+  return () => clearInterval(timer);
 }

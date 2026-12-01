@@ -54,7 +54,7 @@
   }
 
   :global(:root[data-playing="true"]) .turn {
-    animation: turn 80s linear infinite;
+    animation: turn 80s steps(800) infinite;
   }
 
   @keyframes turn {

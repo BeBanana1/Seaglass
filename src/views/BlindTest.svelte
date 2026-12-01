@@ -571,7 +571,7 @@
   }
 
   .disc.spinning .mystery {
-    animation: pulse 1.6s ease-in-out infinite;
+    animation: pulse 1.6s steps(16) infinite;
   }
 
   @keyframes pulse {

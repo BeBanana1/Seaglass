@@ -14,11 +14,10 @@
   /** Value being dragged: the bar no longer follows playback while it is held. */
   let dragging = $state<number | null>(null);
 
-  // Frame loop only during playback (#88). On Android, once per second
-  // (#473): the displayed time only changes every second, and the "Now playing" bar advances
-  // by one or two pixels per second. The themes style `.fill` by its width (gradients,
-  // Cassette reels): no compositor animation here, unlike the
-  // mini-lecteur.
+  // Timer only during playback (#88): once per second on Android (#473), 4 Hz on desktop (#120).
+  // The displayed time only changes every second, and the bar advances by a few pixels per
+  // second. The themes style `.fill` by its width (gradients, Cassette reels): no compositor
+  // animation here, unlike the Android mini player.
   $effect(() => followPosition((p) => (position = p), 1));
 
   const s = $derived(player.state);
