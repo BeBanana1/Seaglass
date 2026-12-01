@@ -377,7 +377,7 @@
                         <button
                           class="next-item"
                           onclick={() => playUpNext(i, next)}
-                          aria-label={t.views.row.play(fullTitle(next))}
+                          title={t.views.row.play(fullTitle(next))}
                         >
                           {#if next.album.coverUrl}<img src={coverSmall(next.album)} alt="" />{/if}
                           <span class="t">{fullTitle(next)}</span>

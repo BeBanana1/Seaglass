@@ -162,6 +162,7 @@
   }
 
   .pin.active {
+    color: var(--text);
     background: var(--bg-raised);
   }
 
@@ -179,8 +180,9 @@
     background: none;
   }
 
+  /* The row's color, which themes with an accent background set (#113). */
   .pin.active .pin-open {
-    color: var(--text);
+    color: inherit;
   }
 
   .pin-remove {
