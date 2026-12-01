@@ -36,6 +36,11 @@ pub const INIT_FAILED: &str = "audio output initialization failed";
 /// Output device: mpv identifier (`wasapi/{guid}`) and the name Windows shows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawDevice")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct AudioDevice {
     pub id: String,
     pub name: String,

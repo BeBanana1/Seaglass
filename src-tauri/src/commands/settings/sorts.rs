@@ -15,6 +15,11 @@ const LIKED_TRACKS: &str = "likedTracks";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum SortKey {
     /// Playlist order.
     Position,
@@ -28,6 +33,11 @@ pub enum SortKey {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct TrackSort {
     pub key: SortKey,
     pub descending: bool,
@@ -35,6 +45,11 @@ pub struct TrackSort {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct ListSort {
     /// Playlist uuid (lowercase), or `likedTracks`.
     pub list: String,

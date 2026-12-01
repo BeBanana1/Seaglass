@@ -27,6 +27,11 @@ static HIDE_AI: AtomicBool = AtomicBool::new(true);
 /// "Content" setting: what is hidden from what the service offers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct ContentFilter {
     /// Hides the tracks and albums marked explicit (`explicit`). Off by default.
     pub hide_explicit: bool,

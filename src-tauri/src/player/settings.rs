@@ -14,6 +14,11 @@ const KEY: &str = "playback.settings";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct PlaybackSettings {
     /// Size of mpv's cache, in MiB (#16).
     pub cache_size: CacheSize,
@@ -77,6 +82,11 @@ impl Default for PlaybackSettings {
 /// Ascending order: `Ord` is used to cap (#365).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum MobileQuality {
     Low,
     High,
@@ -101,6 +111,11 @@ impl MobileQuality {
 /// What to do with a hi-res edition found for a track that has none.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum HiresUpgrade {
     /// Play it instead, without asking (shown in the signal path).
     #[default]

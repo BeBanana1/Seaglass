@@ -14,6 +14,15 @@ const MIB: u64 = 1024 * 1024;
 /// deserialization (bounds checked on the Rust side).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u32", into = "u32")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(
+        export,
+        export_to = "../../src/lib/bindings/",
+        type = "32 | 64 | 128 | 256"
+    )
+)]
 pub enum CacheSize {
     Mib32,
     /// Former value of `seaglass.conf`.

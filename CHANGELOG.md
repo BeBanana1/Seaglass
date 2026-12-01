@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.152
+
+- chore: the settings IPC types (`UiSettings`, `PlaybackSettings` and the types they hold, `AudioDevices`, `GlobalShortcutsStatus`, `QualityCap`, `Lang`) are now generated from Rust, with no change in behavior (#112).
+
 ## 0.5.151
 
 - Android: the linked computer can be set by scanning the QR code of the PC's remote (#115).

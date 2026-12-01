@@ -12,6 +12,11 @@ use crate::mpv::device::{self, AUTO, AudioDevice};
 /// List sent to Settings (`audio_devices`, `audio-devices` event).
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct AudioDevices {
     /// WASAPI devices known to mpv.
     pub devices: Vec<AudioDevice>,
