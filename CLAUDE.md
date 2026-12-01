@@ -21,7 +21,7 @@ This file only keeps what matters for every task. Implementation notes live in `
 |---|---|
 | App | Tauri 2 |
 | Backend | Rust stable, `tokio`, `serde`, `reqwest` (rustls), `thiserror` + `anyhow`, `tracing` |
-| Frontend | Svelte 5 + TypeScript + Vite, `pnpm`, `vitest` tests, Prettier (+ `prettier-plugin-svelte`) |
+| Frontend | Svelte 5 + TypeScript + Vite, `pnpm`, `vitest` tests, Prettier (+ `prettier-plugin-svelte`), `axe-core` (dev only: accessibility audit, #113) |
 | Audio | mpv driven over JSON IPC (named pipe), eventually a Tauri sidecar |
 | Storage | SQLite (`rusqlite`) for the queue, settings and metadata cache |
 | Secrets | `keyring` (Credential Manager on Windows) |
