@@ -33,3 +33,33 @@ Seaglass implementation notes, read on demand (index in [`CLAUDE.md`](../CLAUDE.
 - **Report**: at launch, `crash.txt` and/or the Android exit become `last-crash.txt`, with the last 300 lines of `seaglass.old.log` (the log of the launch that crashed). `take_crash_notice` reports it once to the UI, which shows a clickable toast (15 s) copying the report. Settings › Application › Logs: "Copy log" (last 500 lines of this launch, useful for a bug without a crash, especially on Android where the folder is inaccessible), "Copy last crash report", "Open folder" (desktop, `tauri-plugin-opener` from Rust). Copied through `navigator.clipboard` (refused in the built-in browser's preview pane, not in the app's WebView).
 - **Desktop, limitations**: a native crash of the app (other than a Rust panic) or of WebView2 leaves no report, only the end of the log (Tauri does not expose `ProcessFailed`). An mpv that stops on its own leaves its exit code in the log on relaunch (`ProcessGuard::set`); its standard output stays ignored (`--no-terminal`, and an mpv log would contain the signed URLs).
 - Preview: `?route=settings&tab=app&crash=1` (toast and fake report).
+
+## Performance measurements (desktop, #110)
+
+2026-12-01, the maintainer's PC: Ryzen 7 7800X3D, RTX 3080 (driver 32.0.16.2140), 63 GB RAM, Windows 11 26H2 (26300.10075, fr-CH), WebView2 158.0.4370.45. Installed release 0.5.150 (NSIS), Acidwave theme, window at its usual size on a 2560 × 1440 screen at 144 Hz, output a Focusrite USB interface, FLAC 16/44.1 to 24/192 as the queue came (not separated: mpv's cost is too small for it to matter).
+
+**Method** (`scripts/windows-perf.ps1`, counterpart of `scripts/android-perf.sh`): the process tree is found by parentage, not by name (other apps run `msedgewebview2.exe` too): `seaglass.exe` → its WebView2 browser process and `mpv.exe` → the renderer, GPU and utility processes. CPU = `TotalProcessorTime` delta over the window, in % of one core, per process; working set and private bytes at the end; GPU = `Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine` summed over the tree's PIDs, sampled every 2 s (CIM, because `Get-Counter` paths are localized). `-Mode cold-start`: kills the tree, waits until every process has exited, launches, then times the log's first line, the main window found **by title** (the single-instance plugin first shows its own `dev.seaglass.app-siw` window, which `MainWindowHandle` returns), the log's `queue restored`, and "quiet" (whole tree below 5 % of one core for 1 s: home page drawn, nothing left to load). The maintainer drove the app by hand (play, views, scrolling, minimize, notification area) while the script measured.
+
+| Scenario | Duration | CPU total (renderer + GPU process) | GPU engines | Memory |
+|---|---|---|---|---|
+| Cold start (10 launches) | | | | log open ~210 ms, window ~235 ms, queue restored ~340 ms, quiet 2.35–3.5 s (median ~2.4 s) |
+| Home page, paused, in front | 60 s | 0.2 % | 0 % | working set 737 MB, private 518 MB (GPU process 379 MB, renderer 49 MB) |
+| Home page, playing | 2 min | **57 %** (21 + 35) | ~74 % | |
+| "Now playing" open, playing | 5 min | **75 %** (33 + 41) | ~74 % | renderer 73 MB private |
+| Window covered, playing | 5 min | **77 %** | ~71 % | |
+| Minimized, playing (shared mode) | 10 min | **71 %** | ~71 % | renderer 74 → **540 MB** private |
+| Notification area, playing | 30 min | **~60 %**, steady in each 5 min window | ~77 % | renderer ~535 MB, steady |
+| Minimized, playing, **exclusive mode** | 10 min | 51 % | ~75 % | |
+| Fast scrolling, 495-track playlist, paused | 30 s | 55 % (35 + 15) | ~84 % | GPU process up to ~1 GB private |
+| Fast scrolling, liked tracks (444), paused | 30 s | 60 % (39 + 18) | ~79 % | |
+| 10 rounds of navigation, paused | 2 min | 19 % | ~19 % | private: renderer 430 → 327 MB, GPU 974 → 747 MB 30 s later: no leak; 0 % CPU once idle |
+
+**Findings**:
+
+- **mpv is not the cost**: 0.3 to 1.2 % of one core in every playing scenario, the same in exclusive and shared mode. The app process stays below 0.3 %.
+- **The UI during playback** costs 57 to 75 % of one core and most of the GPU, against 0.2 % when paused: the progress bar is redrawn on every frame on desktop (`followPosition`, `requestAnimationFrame`), the cost Android removed in #473. #120.
+- **Nothing stops when the window is hidden**: covered, minimized or in the notification area, the page keeps rendering, and the renderer grows by ~460 MB while minimized before levelling off. The WebView never learns it is hidden (`document.hidden` stays false), so the `visibilitychange` guard of `followPosition` never fires. #121.
+
+**Ruled out**: a memory leak on navigation (memory comes back); exclusive mode costing more (same mpv cost); a slow cold start (window in ~235 ms, queue restored in ~340 ms).
+
+**Limits**: the network column counts every adapter of the PC, not the app (the script prints it, it is not used here). mpv's under-runs cannot be read: its standard output is ignored (`--no-terminal`), and the app log showed no playback error. Frames and JS-level work (long tasks, `player-state` per second) were not measured: no DevTools in the release build. **Not done**: the multi-hour session (memory drift), the comparison with the official desktop client, and the "after" numbers once #120 and #121 are fixed.
