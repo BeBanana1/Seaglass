@@ -127,7 +127,7 @@
 
 /* During playback, the button's glow pulses. */
 :root[data-theme="acidwave"][data-playing="true"] .transport .play {
-  animation: acid-pulse 1.6s ease-in-out infinite;
+  animation: acid-pulse 1.6s steps(16) infinite;
 }
 
 /* Android (#158): no pulsing, no looping animated decoration. */

@@ -112,13 +112,13 @@
   }
 
   .float {
-    animation: float 9s ease-in-out infinite alternate;
+    animation: float 9s steps(90) infinite alternate;
   }
 
   .shadow {
     transform-box: fill-box;
     transform-origin: center;
-    animation: shadow 9s ease-in-out infinite alternate;
+    animation: shadow 9s steps(90) infinite alternate;
   }
 
   .slow {
@@ -130,7 +130,7 @@
   }
 
   .cloud {
-    animation: cloud 60s linear infinite alternate;
+    animation: cloud 60s steps(600) infinite alternate;
   }
 
   .cloud.slow {
@@ -138,7 +138,7 @@
   }
 
   .sun {
-    animation: sun 30s ease-in-out infinite alternate;
+    animation: sun 30s steps(300) infinite alternate;
   }
 
   @keyframes float {

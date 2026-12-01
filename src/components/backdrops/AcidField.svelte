@@ -30,7 +30,7 @@
     filter: blur(80px);
     opacity: 0.34;
     mix-blend-mode: screen;
-    animation: drift 18s ease-in-out infinite alternate;
+    animation: drift 18s steps(180) infinite alternate;
   }
 
   .intense .blob {
@@ -81,7 +81,7 @@
     transform-origin: bottom;
     mask-image: linear-gradient(to top, black 10%, transparent 85%);
     opacity: 0.35;
-    animation: scroll 2.4s linear infinite;
+    animation: scroll 2.4s steps(24) infinite;
   }
 
   .scan {

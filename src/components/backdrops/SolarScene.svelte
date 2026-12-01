@@ -244,7 +244,7 @@
   }
 
   :global(:root[data-playing="true"]) .sway {
-    animation: sway 7s ease-in-out infinite alternate;
+    animation: sway 7s steps(70) infinite alternate;
   }
 
   :global(:root[data-playing="true"]) .sway.slow {
@@ -252,7 +252,7 @@
   }
 
   :global(:root[data-playing="true"]) .blades {
-    animation: spin 14s linear infinite;
+    animation: spin 14s steps(140) infinite;
   }
 
   @keyframes sway {

@@ -32,7 +32,7 @@
 }
 
 :root[data-theme="surreal"] header .image {
-  animation: surreal-float 8s ease-in-out infinite alternate;
+  animation: surreal-float 8s steps(80) infinite alternate;
 }
 
 :root[data-theme="surreal"] .row:hover {
@@ -129,7 +129,7 @@
   overflow: visible;
   background: transparent;
   box-shadow: none;
-  animation: surreal-float 9s ease-in-out infinite alternate;
+  animation: surreal-float 9s steps(90) infinite alternate;
 }
 
 :root[data-theme="surreal"] .now-playing .art img {
@@ -146,7 +146,7 @@
   border-radius: 50%;
   background: rgb(61 42 77 / 0.22);
   filter: blur(6px);
-  animation: surreal-shadow 9s ease-in-out infinite alternate;
+  animation: surreal-shadow 9s steps(90) infinite alternate;
 }
 
 :root[data-theme="surreal"] .now-playing .close,
@@ -178,7 +178,7 @@
 
 :root[data-theme="surreal"] .hero .cover {
   border-radius: 50%;
-  animation: surreal-float 7s ease-in-out infinite alternate;
+  animation: surreal-float 7s steps(70) infinite alternate;
 }
 
 /* Android (#158): static covers, no looping animated decoration. */

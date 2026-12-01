@@ -244,7 +244,7 @@
     height: 2px;
     background: linear-gradient(90deg, var(--border), var(--tone), var(--border));
     background-size: 200% 100%;
-    animation: flow 2.4s linear infinite;
+    animation: flow 2.4s steps(24) infinite;
   }
 
   .verdict {

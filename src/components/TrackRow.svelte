@@ -432,7 +432,7 @@
     border-radius: 1px;
     background: currentColor;
     transform-origin: bottom;
-    animation: now-bars 0.9s ease-in-out infinite alternate;
+    animation: now-bars 0.9s steps(9) infinite alternate;
   }
 
   .now-bars i:nth-child(2) {

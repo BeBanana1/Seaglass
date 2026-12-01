@@ -170,7 +170,7 @@
   }
 
   :global(:root[data-playing="true"]) .rain line {
-    animation: rain 1.2s linear infinite;
+    animation: rain 1.2s steps(12) infinite;
   }
 
   :global(:root[data-playing="true"]) .blink {
