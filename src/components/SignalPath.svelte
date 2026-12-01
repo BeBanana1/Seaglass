@@ -221,7 +221,6 @@
     left: 0;
     font-size: 10px;
     color: var(--text-muted);
-    opacity: 0.75;
     white-space: nowrap;
   }
 

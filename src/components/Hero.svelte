@@ -187,6 +187,12 @@
     color: var(--text-muted);
   }
 
+  /* The background takes the album's color: the accent as text no longer reaches AA on every
+     cover (#113). */
+  :global([data-theme="atelier"]) .badge {
+    color: var(--text);
+  }
+
   :global([data-theme="atelier"]) .cover {
     box-shadow: 12px 12px 0 color-mix(in oklab, var(--tint) 45%, var(--bg));
     transform: none;
