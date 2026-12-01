@@ -87,6 +87,16 @@ jobs:
           pnpm test
           pnpm build
 
+      # Accessibility (#113, docs/interface.md): axe-core on the UI preview with the invented
+      # catalog, in the runner's Chrome. Every rule in the default theme, contrast in every theme
+      # on three views. Fails on a serious or critical violation.
+      - name: Accessibility
+        run: |
+          pnpm vite --port 1420 --strictPort > /tmp/vite.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:1420/ > /dev/null && break; sleep 1; done
+          node scripts/a11y-audit.mjs --themes=seaglass --fail
+          node scripts/a11y-audit.mjs --contrast-only --routes=home,album,nowplaying --fail
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
