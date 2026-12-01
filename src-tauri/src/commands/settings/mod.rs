@@ -34,6 +34,11 @@ const KEY_UI: &str = "ui.settings";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum Theme {
     /// Frosted glass over the cover, colors tuned to the album.
     #[default]
@@ -93,6 +98,11 @@ pub enum Theme {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct UiSettings {
     pub theme: Theme,
     /// Order and hidden sections of the home page (#21, #22).
@@ -106,6 +116,7 @@ pub struct UiSettings {
     /// Former single color (before 0.4.104): only read, stored in `accents` under `theme` by
     /// `migrate_accent`.
     #[serde(skip_serializing, deserialize_with = "accent::legacy")]
+    #[cfg_attr(test, ts(skip))]
     accent: Option<String>,
     /// Favorite themes (#390), family ids, at the top of the settings gallery.
     #[serde(deserialize_with = "favorites::favorites")]
@@ -118,7 +129,7 @@ pub struct UiSettings {
     pub close_action: CloseAction,
     /// Discord presence (#215): show the current track to one's contacts. Off by default.
     pub discord: bool,
-    /// Interface size in percent (#337), specific to each device.
+    /// Interface size in percent (#337), specific to each device; one value of `zoom::LEVELS`.
     pub zoom: Zoom,
     /// Interface animations (#351): follow the system, reduce them or keep them.
     pub motion: Motion,
@@ -140,6 +151,11 @@ pub struct UiSettings {
 /// `System` follows the system's "reduce animations" (`prefers-reduced-motion`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum Motion {
     #[default]
     System,
@@ -149,6 +165,11 @@ pub enum Motion {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum CloseAction {
     #[default]
     Quit,
@@ -247,6 +268,11 @@ fn store_and_apply(app: &AppHandle, state: &AppState, settings: &UiSettings) -> 
 /// combination could not be registered (taken by another app).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct GlobalShortcutsStatus {
     available: bool,
     failed: Vec<global_shortcuts::GlobalAction>,

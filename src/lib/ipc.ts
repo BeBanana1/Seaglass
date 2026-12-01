@@ -6,9 +6,20 @@
 import { invoke, listen, type UnlistenFn } from "./transport";
 import type { AlbumRef } from "./bindings/AlbumRef";
 import type { ArtistRef } from "./bindings/ArtistRef";
+import type { AudioDevices } from "./bindings/AudioDevices";
 import type { AudioParams } from "./bindings/AudioParams";
+import type { EqProfile } from "./bindings/EqProfile";
+import type { GlobalAction } from "./bindings/GlobalAction";
+import type { GlobalShortcutsStatus } from "./bindings/GlobalShortcutsStatus";
+import type { HomeLayout } from "./bindings/HomeLayout";
+import type { Lang } from "./bindings/Lang";
+import type { LanguagePref } from "./bindings/LanguagePref";
+import type { ListSort } from "./bindings/ListSort";
+import type { Pin } from "./bindings/Pin";
 import type { PlaySource } from "./bindings/PlaySource";
+import type { PlaybackSettings } from "./bindings/PlaybackSettings";
 import type { PlayerState } from "./bindings/PlayerState";
+import type { QualityCap } from "./bindings/QualityCap";
 import type { QueuePart } from "./bindings/QueuePart";
 import type { QueueView } from "./bindings/QueueView";
 import type { RadioSeed } from "./bindings/RadioSeed";
@@ -17,26 +28,56 @@ import type { SmartList } from "./bindings/SmartList";
 import type { StreamFormat } from "./bindings/StreamFormat";
 import type { Track } from "./bindings/Track";
 import type { TrackId } from "./bindings/TrackId";
+import type { TrackSort } from "./bindings/TrackSort";
+import type { UiSettings } from "./bindings/UiSettings";
 import type { Volume } from "./bindings/Volume";
 
 export type { AlbumRef } from "./bindings/AlbumRef";
 export type { ArtistRef } from "./bindings/ArtistRef";
+export type { AudioDevice } from "./bindings/AudioDevice";
+export type { AudioDevices } from "./bindings/AudioDevices";
 export type { AudioParams } from "./bindings/AudioParams";
 export type { AudioQuality } from "./bindings/AudioQuality";
+export type { CacheSize } from "./bindings/CacheSize";
+export type { CapReason } from "./bindings/CapReason";
+export type { CloseAction } from "./bindings/CloseAction";
+export type { ContentFilter } from "./bindings/ContentFilter";
 export type { EditionAlbum } from "./bindings/EditionAlbum";
+export type { EqFilter } from "./bindings/EqFilter";
+export type { EqFilterKind } from "./bindings/EqFilterKind";
+export type { EqProfile } from "./bindings/EqProfile";
+export type { EqSettings } from "./bindings/EqSettings";
+export type { GlobalAction } from "./bindings/GlobalAction";
+export type { GlobalShortcuts } from "./bindings/GlobalShortcuts";
+export type { GlobalShortcutsStatus } from "./bindings/GlobalShortcutsStatus";
+export type { HiresUpgrade } from "./bindings/HiresUpgrade";
+export type { HomeLayout } from "./bindings/HomeLayout";
+export type { Lang } from "./bindings/Lang";
+export type { LanguagePref } from "./bindings/LanguagePref";
+export type { ListSort } from "./bindings/ListSort";
+export type { MobileQuality } from "./bindings/MobileQuality";
+export type { Motion } from "./bindings/Motion";
 export type { MpvIssue } from "./bindings/MpvIssue";
+export type { Normalization } from "./bindings/Normalization";
 export type { OutputDevice } from "./bindings/OutputDevice";
+export type { Pin } from "./bindings/Pin";
 export type { PlaySource } from "./bindings/PlaySource";
+export type { PlaybackSettings } from "./bindings/PlaybackSettings";
 export type { PlayerState } from "./bindings/PlayerState";
+export type { QualityCap } from "./bindings/QualityCap";
 export type { QueuePart } from "./bindings/QueuePart";
 export type { QueueView } from "./bindings/QueueView";
 export type { RadioSeed } from "./bindings/RadioSeed";
 export type { Repeat } from "./bindings/Repeat";
 export type { SleepState } from "./bindings/SleepState";
 export type { SmartList } from "./bindings/SmartList";
+export type { SortKey } from "./bindings/SortKey";
 export type { StreamFormat } from "./bindings/StreamFormat";
+export type { Theme } from "./bindings/Theme";
 export type { Track } from "./bindings/Track";
 export type { TrackId } from "./bindings/TrackId";
+export type { TrackSort } from "./bindings/TrackSort";
+export type { UiSettings } from "./bindings/UiSettings";
 export type { Volume } from "./bindings/Volume";
 
 /** Result of a settings import (#352). */
@@ -192,19 +233,6 @@ export interface HiresEdition {
   stream: StreamFormat | null;
   /** Seaglass plays it instead of the track (setting on and better stream). */
   played: boolean;
-}
-
-/** WASAPI output device (#79): mpv identifier (`wasapi/{guid}`) and Windows name. */
-export interface AudioDevice {
-  id: string;
-  name: string;
-}
-
-/** Devices known to mpv (`audio_devices` command, `audio-devices` event). */
-export interface AudioDevices {
-  devices: AudioDevice[];
-  /** Identifier of the Windows default device, if known. */
-  systemDefault: string | null;
 }
 
 /** Blind test (#434): free typing or four choices. */
@@ -415,14 +443,6 @@ export interface FeedItem {
   /** Already seen in the app (local state, #415; on first read, taken from TIDAL). */
   seen: boolean;
   item: MediaItem;
-}
-
-/** Saved home layout (keys of `HomeRow`). */
-export interface HomeLayout {
-  order: string[];
-  hidden: string[];
-  /** "Featured" banner hidden (#185). */
-  featuredHidden: boolean;
 }
 
 export interface AlbumPage {
@@ -638,95 +658,12 @@ export interface SearchResults {
   playlists: PlaylistSummary[];
 }
 
-export type Theme =
-  | "seaglass"
-  | "studio"
-  | "atelier"
-  | "acidwave"
-  | "surreal"
-  | "solarpunk"
-  | "cyberpunk"
-  | "neumorph"
-  | "neumorph-dark"
-  | "terminal"
-  | "riso"
-  | "bauhaus"
-  | "aero"
-  | "alloy"
-  | "alloy-dark"
-  | "midnight"
-  | "estampe"
-  | "artdeco"
-  | "cassette"
-  | "seance"
-  | "onboard"
-  | "noir"
-  | "hotel"
-  | "desert"
-  | "generique";
-
-/** Sidebar shortcut (desktop) or driving mode tile (Android, #193); the title of a playlist
- *  or a mix is kept to display it without a request. */
-export type Pin =
-  | { kind: "playlist"; uuid: string; title: string }
-  | { kind: "mix"; id: string; title: string }
-  | { kind: "likedTracks" }
-  | { kind: "later" }
-  | { kind: "smart"; list: SmartList };
-
-/** Sort criteria of a track list (#1, #2). */
-export type SortKey = "position" | "added" | "title" | "artist" | "album" | "duration";
-
-export interface TrackSort {
-  key: SortKey;
-  descending: boolean;
-}
-
-/** Remembered sort of a list (#93): playlist uuid, or `likedTracks`. */
-export interface ListSort extends TrackSort {
-  list: string;
-}
-
 /** Version of the log (#340), entries already filtered for the platform. */
 export interface Release {
   version: string;
   /** `YYYY-MM-DD` for a published version. */
   published: string | null;
   entries: string[];
-}
-
-export interface UiSettings {
-  theme: Theme;
-  home: HomeLayout;
-  pins: Pin[];
-  /** `#rrggbb` accent color of each theme (#250); theme absent: the one from its CSS. */
-  accents: Partial<Record<Theme, string>>;
-  /** Favorite theme families (#390), at the top of the gallery; see `lib/themes.ts`. */
-  favoriteThemes: Theme[];
-  /** Chosen language (#7); `system` follows the Windows display language. */
-  language: LanguagePref;
-  /** Closing the window: quit, or minimize to the notification area (#83). */
-  closeAction: CloseAction;
-  /** Discord presence (#215), off by default. */
-  discord: boolean;
-  /** Remembered sorts, most recent first (#93). */
-  sorts: ListSort[];
-  /** Interface size in percent (#337), one value of `ZOOM_LEVELS`. */
-  zoom: number;
-  /** Interface animations (#351). */
-  motion: Motion;
-  /** Interface winks (#399), on by default; see `lib/eggs/`. */
-  easterEggs: boolean;
-  /** Content hidden in what the service offers (#368); filtered on the Rust side. */
-  content: ContentFilter;
-  /** Global keyboard shortcuts (#413, desktop). */
-  globalShortcuts: GlobalShortcuts;
-  /** Periodic check for updates (#452), on by default. */
-  autoUpdates: boolean;
-  /** Jam (#452): when off, it disappears from the UI. */
-  jam: boolean;
-  /** Notification of new releases by followed artists (#435), off by default. */
-  releaseNotifications: boolean;
 }
 
 /** Sending listens to ListenBrainz (#431). The token is never sent back to the UI. */
@@ -758,129 +695,9 @@ export interface RelayChange {
   key?: string | null;
 }
 
-/** Action of a global shortcut (#413). */
-export type GlobalAction =
-  "playPause" | "next" | "previous" | "volumeUp" | "volumeDown" | "like" | "showWindow";
-
-/** Combinations written `Ctrl+Alt+Space` (modifiers then `KeyboardEvent.code`); action
- *  without a combination: absent. */
-export interface GlobalShortcuts {
-  enabled: boolean;
-  bindings: Partial<Record<GlobalAction, string>>;
-}
-
-export interface GlobalShortcutsStatus {
-  /** The system offers global shortcuts (false on Android, or without an X server). */
-  available: boolean;
-  /** Combinations not registered: taken by another app, or unknown key. */
-  failed: GlobalAction[];
-}
-
-/** What the backend removes from the offered lists (not from favorites or own playlists). */
-export interface ContentFilter {
-  hideExplicit: boolean;
-  /** Hidden by default (#369). */
-  hideAi: boolean;
-}
-
-export type CloseAction = "quit" | "tray";
-
-/** `system` follows the system's "reduce animations". */
-export type Motion = "system" | "reduced" | "full";
-
-/** Effective language of the app, decided by the backend. */
-export type Lang = "fr" | "en";
-
-/** Platform of the app, decided at compile time on the Rust side. */
+/** Platform of the app, decided at compile time on the Rust side. Hand-written: its Rust
+ *  variants are `cfg`-gated, so a desktop `cargo test` would only generate `"desktop"`. */
 export type Platform = "desktop" | "android";
-
-export type LanguagePref = "system" | Lang;
-
-/** Size of the mpv cache in MiB: only these values are accepted by the backend. */
-export type CacheSize = 32 | 64 | 128 | 256;
-
-export type HiresUpgrade = "auto" | "ask" | "off";
-
-/**
- * Playback quality on Android (#325, #366), TIDAL tiers: AAC 96 and 320 kbit/s, FLAC
- * 16/44.1, hi-res FLAC up to 24/192.
- */
-export type MobileQuality = "low" | "high" | "lossless" | "max";
-
-/** Volume normalization through ReplayGain (#82). */
-export type Normalization = "off" | "track" | "album";
-
-/** Parametric equalizer (#428). Bounds checked on the Rust side (`player::eq`). */
-export type EqFilterKind = "peaking" | "lowShelf" | "highShelf";
-
-export interface EqFilter {
-  kind: EqFilterKind;
-  /** Hz, 20 to 20,000. */
-  freq: number;
-  /** dB, ±20. */
-  gain: number;
-  /** 0.1 to 10. */
-  q: number;
-}
-
-export interface EqProfile {
-  id: number;
-  name: string;
-  /** dB; `null` = automatic (compensates the strongest positive gain). */
-  preamp: number | null;
-  filters: EqFilter[];
-}
-
-export interface EqSettings {
-  /** Off by default. */
-  enabled: boolean;
-  active: number | null;
-  profiles: EqProfile[];
-}
-
-/** Playback settings, stored apart from the UI settings. */
-export interface PlaybackSettings {
-  cacheSize: CacheSize;
-  /** Hi-res edition of a track that has none (same recording): play it instead,
-   *  offer it (#59) or ignore it. */
-  hiresUpgrade: HiresUpgrade;
-  /** Off by default: the only mode that leaves the signal intact. */
-  normalization: Normalization;
-  equalizer: EqSettings;
-  /** Chosen output device (#79); `null` = system default device.
-   *  Kept even when unplugged: the player falls back to the default then returns to it. */
-  audioDevice: AudioDevice | null;
-  /** WASAPI exclusive mode (#245), off by default: normalization suspended, other
-   *  apps have no sound during playback. No effect on Android. */
-  exclusive: boolean;
-  /** End of queue: continue with the radio of the last track (#78). */
-  autoRadio: boolean;
-  /** Desktop: pause when the output device in use is unplugged (#348). On
-   *  by default. */
-  pauseOnUnplug: boolean;
-  /** Desktop: resume playback when the app launches (#353). Off by default. */
-  resumeOnLaunch: boolean;
-  /** Desktop: volume, normalization and exclusive mode kept per output device
-   *  (#416). Off by default. */
-  deviceProfiles: boolean;
-  /** Android: requested quality (#325), Lossless by default. No effect on desktop. */
-  /** Android (#365): unmetered network (Wi-Fi) and metered (mobile data). */
-  wifiQuality: MobileQuality;
-  cellularQuality: MobileQuality;
-  /** Android (#365): cap when the battery is low. */
-  lowBatteryQuality: boolean;
-}
-
-/** Android (#492): quality lowered by the battery right now. */
-export interface QualityCap {
-  /** Quality requested for now. */
-  quality: MobileQuality;
-  /** The one from the setting for the current network. */
-  chosen: MobileQuality;
-  reason: "powerSave" | "batteryLow";
-  /** Level in %, if known. */
-  battery: number | null;
-}
 
 export interface UpdateInfo {
   version: string;

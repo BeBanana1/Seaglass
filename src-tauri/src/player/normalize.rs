@@ -22,6 +22,11 @@ const MAX_GAIN: f64 = 12.0;
 /// Setting Settings › Playback › Volume normalization.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum Normalization {
     /// Untouched signal (the only mode compatible with a bit-perfect output).
     #[default]

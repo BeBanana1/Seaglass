@@ -25,6 +25,11 @@ pub const FREQ_RANGE: (f64, f64) = (20.0, 20_000.0);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/", rename = "EqFilterKind")
+)]
 pub enum FilterKind {
     /// Peak (bell) centered on `freq`.
     Peaking,
@@ -36,6 +41,11 @@ pub enum FilterKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/", rename = "EqFilter")
+)]
 pub struct Filter {
     pub kind: FilterKind,
     /// Center frequency (peak) or cutoff (shelf), in Hz.
@@ -86,6 +96,11 @@ impl Filter {
 /// Equalizer profile: preamp then filters, in order.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", try_from = "RawProfile")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct EqProfile {
     pub id: u32,
     pub name: String,
@@ -170,6 +185,11 @@ impl EqProfile {
 /// Setting Settings › Playback › Equalizer.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", try_from = "RawSettings")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct EqSettings {
     /// Off by default: the signal stays untouched.
     pub enabled: bool,

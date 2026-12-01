@@ -8,6 +8,11 @@ use serde::{Deserialize, Deserializer, Serialize};
 pub const LEVELS: [u16; 6] = [80, 90, 100, 110, 125, 150];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct Zoom(u16);
 
 impl Default for Zoom {

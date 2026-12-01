@@ -20,6 +20,11 @@ pub const MAX_KEY_LEN: usize = 200;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct HomeLayout {
     /// Keys in the chosen order. Empty = feed order.
     pub order: Vec<String>,
