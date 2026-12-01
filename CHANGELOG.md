@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.155
+
+- Windows: minimized or hidden in the notification area, the window no longer keeps redrawing during playback, which used about two thirds of a processor core and the graphics card for nothing (#121).
+
 ## 0.5.154
 
 - chore: the remaining IPC types (library, history and recap, blind test, Jam, remote control, linked computer, import, relay, ListenBrainz) are now generated from Rust, with no change in behavior (#112).

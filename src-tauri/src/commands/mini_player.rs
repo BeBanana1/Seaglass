@@ -146,6 +146,7 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
     }
     if let Some(main) = app.get_webview_window("main") {
         main.hide()?;
+        crate::integrations::page_visibility::sync(&main);
     }
     Ok(())
 }
