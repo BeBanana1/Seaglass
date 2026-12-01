@@ -17,7 +17,13 @@ use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct SessionInfo {
+    #[cfg_attr(test, ts(type = "number"))]
     pub user_id: u64,
     pub country_code: String,
 }

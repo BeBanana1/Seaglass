@@ -33,6 +33,11 @@ struct Member {
 /// Guest as the host's UI shows them; the key does not leave the module.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/", rename = "JamGuest")
+)]
 pub struct GuestInfo {
     pub id: u32,
     pub name: Option<String>,

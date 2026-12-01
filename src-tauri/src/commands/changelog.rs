@@ -26,6 +26,11 @@ const CURRENT: Platform = if cfg!(target_os = "android") {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct Release {
     pub version: String,
     /// Publication date (`YYYY-MM-DD`) of a tagged version.

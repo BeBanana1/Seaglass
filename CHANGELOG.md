@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.154
+
+- chore: the remaining IPC types (library, history and recap, blind test, Jam, remote control, linked computer, import, relay, ListenBrainz) are now generated from Rust, with no change in behavior (#112).
+
 ## 0.5.153
 
 - chore: the catalog page IPC types (album, artist, playlist, mix, radio, search, home and feed, lyrics, track info and credits) are now generated from Rust, with no change in behavior (#112).

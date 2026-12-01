@@ -58,6 +58,11 @@ pub async fn set_tracks_liked(
 /// A position in a playlist and the track expected at that position.
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct PlaylistItem {
     index: usize,
     track_id: TrackId,

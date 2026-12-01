@@ -25,6 +25,15 @@ static CANCELLED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(
+        export,
+        export_to = "../../src/lib/bindings/",
+        rename = "LibraryExportProgress"
+    )
+)]
 struct Progress {
     done: usize,
     total: usize,
@@ -33,6 +42,15 @@ struct Progress {
 /// Result shown to the user.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(
+        export,
+        export_to = "../../src/lib/bindings/",
+        rename = "LibraryExportReport"
+    )
+)]
 pub struct ExportReport {
     /// Folder written (already open in the file explorer).
     pub dir: String,

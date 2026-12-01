@@ -136,6 +136,11 @@ pub struct TrackEntry {
 /// at the loading cap (#91).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct LibraryList<T> {
     pub items: Vec<T>,
     /// Cut at the cap: only the newest are there, more follow.

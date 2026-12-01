@@ -20,6 +20,11 @@ const TOP_LIMIT: usize = 10;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct PlayHistory {
     /// Albums played, from most recent to oldest.
     pub recent: Vec<AlbumSummary>,

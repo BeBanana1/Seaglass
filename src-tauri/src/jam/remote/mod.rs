@@ -54,6 +54,11 @@ pub fn is_code(code: &str) -> bool {
 /// Running remote control, for Settings › Application.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct RemoteStatus {
     /// Remote control page and commands served.
     pub remote: bool,
@@ -67,6 +72,7 @@ pub struct RemoteStatus {
     pub qr_svg: Option<String>,
     /// End of the last pairing window, ms since the Unix epoch (#62): a phone can learn
     /// the relay route until then. `None` before the first "Link a phone".
+    #[cfg_attr(test, ts(type = "number | null"))]
     pub pairing_until: Option<i64>,
     /// A relay is set up (#62): handoffs also work away from home, and "Link a phone" is
     /// worth offering. Read again each time the status is given (Settings › Relay).

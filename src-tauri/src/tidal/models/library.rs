@@ -8,6 +8,15 @@ use super::{ArtistSummary, Track, TrackId};
 /// (0 = first track).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(
+        export,
+        export_to = "../../src/lib/bindings/",
+        rename = "CleanupProposal"
+    )
+)]
 pub enum CleanupItem {
     /// Copy of a track already at `kept_index`: same track (`same_track`) or same song in
     /// another edition.
@@ -57,6 +66,11 @@ impl CleanupItem {
 /// Proposed change, with the operation that applies it (the UI sends it back as is).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/", rename = "CleanupItem")
+)]
 pub struct CleanupChange {
     #[serde(flatten)]
     pub item: CleanupItem,
@@ -85,6 +99,11 @@ impl From<CleanupItem> for CleanupChange {
 /// What "Clean up" proposes for a list, in list order.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct CleanupReport {
     pub items: Vec<CleanupChange>,
     /// Tracks read.
@@ -95,6 +114,11 @@ pub struct CleanupReport {
 /// applies; favorites ignore it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum ListOp {
     #[serde(rename_all = "camelCase")]
     Remove { index: usize, track_id: TrackId },
@@ -112,6 +136,11 @@ pub enum ListOp {
 /// Result of a series of changes: stopped at the first error.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct ListOpsResult {
     pub applied: usize,
     /// Skipped operations: a track the service refuses to add back (removed from the catalog).
@@ -124,25 +153,57 @@ pub struct ListOpsResult {
 /// What can be added to favorites (#4, #81), mixes included (#204).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum LikeTarget {
-    Track { id: TrackId },
-    Album { id: u64 },
-    Artist { id: u64 },
-    Playlist { uuid: String },
-    Mix { id: String },
+    Track {
+        id: TrackId,
+    },
+    Album {
+        #[cfg_attr(test, ts(type = "number"))]
+        id: u64,
+    },
+    Artist {
+        #[cfg_attr(test, ts(type = "number"))]
+        id: u64,
+    },
+    Playlist {
+        uuid: String,
+    },
+    Mix {
+        id: String,
+    },
 }
 
 /// What can be blocked (#334): offered neither by mixes nor by radios.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub enum BlockTarget {
-    Track { id: TrackId },
-    Artist { id: u64 },
+    Track {
+        id: TrackId,
+    },
+    Artist {
+        #[cfg_attr(test, ts(type = "number"))]
+        id: u64,
+    },
 }
 
 /// Blocked tracks and artists, newest first.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct Blocked {
     pub tracks: Vec<Track>,
     pub artists: Vec<ArtistSummary>,

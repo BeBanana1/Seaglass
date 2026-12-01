@@ -1,7 +1,6 @@
 // Typed wrappers for the Tauri commands and events.
 // Types generated from Rust by ts-rs live in `bindings/` (#44, `cargo test` writes them) and are
-// re-exported here; the others are still copied by hand from Rust (tidal/models.rs,
-// player/state.rs…) until their group moves to `bindings/`.
+// re-exported here (#44, #112). The few written by hand below say why in their comment.
 
 import { invoke, listen, type UnlistenFn } from "./transport";
 import type { AlbumCreditGroup } from "./bindings/AlbumCreditGroup";
@@ -15,6 +14,12 @@ import type { ArtistRef } from "./bindings/ArtistRef";
 import type { ArtistSummary } from "./bindings/ArtistSummary";
 import type { AudioDevices } from "./bindings/AudioDevices";
 import type { AudioParams } from "./bindings/AudioParams";
+import type { BlindAnswer } from "./bindings/BlindAnswer";
+import type { BlindMode } from "./bindings/BlindMode";
+import type { BlindTestView } from "./bindings/BlindTestView";
+import type { BlockTarget } from "./bindings/BlockTarget";
+import type { Blocked } from "./bindings/Blocked";
+import type { CleanupReport } from "./bindings/CleanupReport";
 import type { ContributorPage } from "./bindings/ContributorPage";
 import type { EqProfile } from "./bindings/EqProfile";
 import type { FeedItem } from "./bindings/FeedItem";
@@ -23,29 +28,58 @@ import type { GlobalShortcutsStatus } from "./bindings/GlobalShortcutsStatus";
 import type { HomeFeed } from "./bindings/HomeFeed";
 import type { HomeLayout } from "./bindings/HomeLayout";
 import type { HomeSection } from "./bindings/HomeSection";
+import type { ImportPreview } from "./bindings/ImportPreview";
+import type { ImportProgress } from "./bindings/ImportProgress";
+import type { ImportReport } from "./bindings/ImportReport";
+import type { JamGuestsUpdate } from "./bindings/JamGuestsUpdate";
+import type { JamMode } from "./bindings/JamMode";
+import type { JamRules } from "./bindings/JamRules";
+import type { JamStatus } from "./bindings/JamStatus";
 import type { Lang } from "./bindings/Lang";
 import type { LanguagePref } from "./bindings/LanguagePref";
 import type { LaterItem } from "./bindings/LaterItem";
+import type { LibraryExportProgress } from "./bindings/LibraryExportProgress";
+import type { LibraryExportReport } from "./bindings/LibraryExportReport";
+import type { LibraryList } from "./bindings/LibraryList";
+import type { LikeTarget } from "./bindings/LikeTarget";
 import type { LikedIds } from "./bindings/LikedIds";
+import type { LinkTarget } from "./bindings/LinkTarget";
+import type { LinkedComputer } from "./bindings/LinkedComputer";
+import type { ListOp } from "./bindings/ListOp";
+import type { ListOpsResult } from "./bindings/ListOpsResult";
 import type { ListSort } from "./bindings/ListSort";
+import type { ListenBrainzStatus } from "./bindings/ListenBrainzStatus";
 import type { Lyrics } from "./bindings/Lyrics";
 import type { MixPage } from "./bindings/MixPage";
 import type { MixSummary } from "./bindings/MixSummary";
 import type { Pin } from "./bindings/Pin";
+import type { PlayHistory } from "./bindings/PlayHistory";
 import type { PlaySource } from "./bindings/PlaySource";
+import type { PlayStats } from "./bindings/PlayStats";
 import type { PlaybackSettings } from "./bindings/PlaybackSettings";
 import type { PlayerState } from "./bindings/PlayerState";
 import type { PlaylistFolder } from "./bindings/PlaylistFolder";
+import type { PlaylistItem } from "./bindings/PlaylistItem";
 import type { PlaylistPage } from "./bindings/PlaylistPage";
 import type { PlaylistSummary } from "./bindings/PlaylistSummary";
+import type { ProjectPage } from "./bindings/ProjectPage";
 import type { QualityCap } from "./bindings/QualityCap";
 import type { QueuePart } from "./bindings/QueuePart";
 import type { QueueView } from "./bindings/QueueView";
 import type { RadioPage } from "./bindings/RadioPage";
 import type { RadioSeed } from "./bindings/RadioSeed";
+import type { Recap } from "./bindings/Recap";
+import type { RecapPeriod } from "./bindings/RecapPeriod";
+import type { RelayChange } from "./bindings/RelayChange";
+import type { RelayView } from "./bindings/RelayView";
+import type { Release } from "./bindings/Release";
+import type { RemoteStatus } from "./bindings/RemoteStatus";
 import type { Repeat } from "./bindings/Repeat";
 import type { SearchResults } from "./bindings/SearchResults";
+import type { SessionInfo } from "./bindings/SessionInfo";
+import type { SleepRequest } from "./bindings/SleepRequest";
 import type { SmartList } from "./bindings/SmartList";
+import type { StatsPeriod } from "./bindings/StatsPeriod";
 import type { StreamFormat } from "./bindings/StreamFormat";
 import type { Track } from "./bindings/Track";
 import type { TrackEntry } from "./bindings/TrackEntry";
@@ -69,15 +103,29 @@ export type { AudioDevice } from "./bindings/AudioDevice";
 export type { AudioDevices } from "./bindings/AudioDevices";
 export type { AudioParams } from "./bindings/AudioParams";
 export type { AudioQuality } from "./bindings/AudioQuality";
+export type { AudioRecap } from "./bindings/AudioRecap";
 export type { Bio } from "./bindings/Bio";
 export type { BioPart } from "./bindings/BioPart";
+export type { BlindAnswer } from "./bindings/BlindAnswer";
+export type { BlindChoice } from "./bindings/BlindChoice";
+export type { BlindMode } from "./bindings/BlindMode";
+export type { BlindParty } from "./bindings/BlindParty";
+export type { BlindPlayer } from "./bindings/BlindPlayer";
+export type { BlindPlayerResult } from "./bindings/BlindPlayerResult";
+export type { BlindRoundResult } from "./bindings/BlindRoundResult";
+export type { BlindTestView } from "./bindings/BlindTestView";
+export type { BlockTarget } from "./bindings/BlockTarget";
+export type { Blocked } from "./bindings/Blocked";
 export type { CacheSize } from "./bindings/CacheSize";
 export type { CapReason } from "./bindings/CapReason";
+export type { CleanupItem } from "./bindings/CleanupItem";
+export type { CleanupReport } from "./bindings/CleanupReport";
 export type { CloseAction } from "./bindings/CloseAction";
 export type { ContentFilter } from "./bindings/ContentFilter";
 export type { Contribution } from "./bindings/Contribution";
 export type { Contributor } from "./bindings/Contributor";
 export type { ContributorPage } from "./bindings/ContributorPage";
+export type { Counted } from "./bindings/Counted";
 export type { CreditGroup } from "./bindings/CreditGroup";
 export type { EditionAlbum } from "./bindings/EditionAlbum";
 export type { EqFilter } from "./bindings/EqFilter";
@@ -94,11 +142,30 @@ export type { HomeFeed } from "./bindings/HomeFeed";
 export type { HomeLayout } from "./bindings/HomeLayout";
 export type { HomeRow } from "./bindings/HomeRow";
 export type { HomeSection } from "./bindings/HomeSection";
+export type { ImportItem } from "./bindings/ImportItem";
+export type { ImportPreview } from "./bindings/ImportPreview";
+export type { ImportProgress } from "./bindings/ImportProgress";
+export type { ImportReport } from "./bindings/ImportReport";
+export type { JamConnection } from "./bindings/JamConnection";
+export type { JamGuest } from "./bindings/JamGuest";
+export type { JamGuestsUpdate } from "./bindings/JamGuestsUpdate";
+export type { JamMode } from "./bindings/JamMode";
+export type { JamRules } from "./bindings/JamRules";
+export type { JamStatus } from "./bindings/JamStatus";
 export type { Lang } from "./bindings/Lang";
 export type { LanguagePref } from "./bindings/LanguagePref";
 export type { LaterItem } from "./bindings/LaterItem";
+export type { LibraryExportProgress } from "./bindings/LibraryExportProgress";
+export type { LibraryExportReport } from "./bindings/LibraryExportReport";
+export type { LibraryList } from "./bindings/LibraryList";
+export type { LikeTarget } from "./bindings/LikeTarget";
 export type { LikedIds } from "./bindings/LikedIds";
+export type { LinkTarget } from "./bindings/LinkTarget";
+export type { LinkedComputer } from "./bindings/LinkedComputer";
+export type { ListOp } from "./bindings/ListOp";
+export type { ListOpsResult } from "./bindings/ListOpsResult";
 export type { ListSort } from "./bindings/ListSort";
+export type { ListenBrainzStatus } from "./bindings/ListenBrainzStatus";
 export type { LyricLine } from "./bindings/LyricLine";
 export type { Lyrics } from "./bindings/Lyrics";
 export type { LyricsText } from "./bindings/LyricsText";
@@ -111,22 +178,36 @@ export type { MpvIssue } from "./bindings/MpvIssue";
 export type { Normalization } from "./bindings/Normalization";
 export type { OutputDevice } from "./bindings/OutputDevice";
 export type { Pin } from "./bindings/Pin";
+export type { PlayHistory } from "./bindings/PlayHistory";
 export type { PlaySource } from "./bindings/PlaySource";
+export type { PlayStats } from "./bindings/PlayStats";
 export type { PlaybackSettings } from "./bindings/PlaybackSettings";
+export type { PlayedFormat } from "./bindings/PlayedFormat";
 export type { PlayerState } from "./bindings/PlayerState";
 export type { PlaylistFolder } from "./bindings/PlaylistFolder";
+export type { PlaylistItem } from "./bindings/PlaylistItem";
 export type { PlaylistPage } from "./bindings/PlaylistPage";
 export type { PlaylistSummary } from "./bindings/PlaylistSummary";
+export type { ProjectPage } from "./bindings/ProjectPage";
 export type { QualityCap } from "./bindings/QualityCap";
 export type { QueuePart } from "./bindings/QueuePart";
 export type { QueueView } from "./bindings/QueueView";
 export type { RadioPage } from "./bindings/RadioPage";
 export type { RadioSeed } from "./bindings/RadioSeed";
+export type { Recap } from "./bindings/Recap";
+export type { RecapPeriod } from "./bindings/RecapPeriod";
+export type { RelayChange } from "./bindings/RelayChange";
+export type { RelayView } from "./bindings/RelayView";
+export type { Release } from "./bindings/Release";
+export type { RemoteStatus } from "./bindings/RemoteStatus";
 export type { Repeat } from "./bindings/Repeat";
 export type { SearchResults } from "./bindings/SearchResults";
+export type { SessionInfo } from "./bindings/SessionInfo";
+export type { SleepRequest } from "./bindings/SleepRequest";
 export type { SleepState } from "./bindings/SleepState";
 export type { SmartList } from "./bindings/SmartList";
 export type { SortKey } from "./bindings/SortKey";
+export type { StatsPeriod } from "./bindings/StatsPeriod";
 export type { StreamFormat } from "./bindings/StreamFormat";
 export type { Theme } from "./bindings/Theme";
 export type { Track } from "./bindings/Track";
@@ -136,359 +217,25 @@ export type { TrackInfo } from "./bindings/TrackInfo";
 export type { TrackSort } from "./bindings/TrackSort";
 export type { UiSettings } from "./bindings/UiSettings";
 export type { Volume } from "./bindings/Volume";
+export type { BlindPhase } from "./bindings/BlindPhase";
+export type { CleanupProposal } from "./bindings/CleanupProposal";
+export type { JamInfo } from "./bindings/JamInfo";
+export type { RecapTopDay } from "./bindings/RecapTopDay";
 
-/** Result of a settings import (#352). */
-/** #330: library export finished (folder already opened). */
-export interface LibraryExportReport {
-  dir: string;
-  tracks: number;
-  albums: number;
-  artists: number;
-  playlists: number;
-  /** Titles of the unreadable playlists, left out. */
-  failed: string[];
-  /** At least one list is cut at the loading cap. */
-  truncated: boolean;
-}
-
-/** #330: playlists read out of the total. */
-export interface LibraryExportProgress {
-  done: number;
-  total: number;
-}
-
-export interface ImportReport {
-  applied: string[];
-  ignored: string[];
-}
-
-/** One library category, from newest to oldest (#91). */
-export interface LibraryList<T> {
-  items: T[];
-  /** Cut at the loading cap: only the most recent ones are there. */
-  truncated: boolean;
-  /** Count announced by TIDAL (unavailable ones included), if known. */
-  total: number | null;
-}
-
-/** `commands::project::ProjectPage`: project page opened in the browser (#188, #517). */
-export type ProjectPage = "website" | "repo" | "newIssue" | "clientId";
-
-/** Page to open for a pasted TIDAL link (#203). */
-export type LinkTarget =
-  | { kind: "album"; id: number; track: TrackId | null }
-  | { kind: "artist"; id: number }
-  | { kind: "playlist"; uuid: string }
-  | { kind: "mix"; id: string }
-  /** Playlist from another service to import (#328): clean address, re-read by `importPlaylist`. */
-  | { kind: "import"; link: string }
-  /** News feed: grouped notification of new releases (#435). */
-  | { kind: "feed" };
-
-/** Import of a playlist from another service (#328): a source track and its match. */
-export interface ImportItem {
-  title: string;
-  artist: string | null;
-  /** `null`: nothing similar on TIDAL. */
-  track: Track | null;
-  /** Title, artist and duration match (or same ISRC); otherwise to be checked. */
-  sure: boolean;
-}
-
-export type ImportService = "deezer" | "spotify" | "apple";
-
-export interface ImportPreview {
-  name: string;
-  service: ImportService;
-  /** Tracks of the playlist at the service. */
-  total: number;
-  /** Tracks read: fewer than `total` if the service only shows part of them (Spotify: 100). */
-  read: number;
-  items: ImportItem[];
-}
-
-export interface ImportProgress {
-  done: number;
-  total: number;
-}
-
-/** Blind test (#434): free typing or four choices. */
-export type BlindMode = "typing" | "choices";
-
-export type BlindAnswer =
-  { kind: "text"; text: string } | { kind: "choice"; index: number } | { kind: "pass" };
-
-export interface BlindChoice {
-  title: string;
-  artist: string;
-}
-
-/** Player of a game (#441): the host (`id` 0) or a Jam guest. */
-export interface BlindPlayer {
-  id: number;
-  /** First name given in the Jam; `null`: "Guest <id>". */
-  name: string | null;
-  host: boolean;
-  score: number;
-  streak: number;
-  bestStreak: number;
-  /** Has answered the current round. */
-  answered: boolean;
-}
-
-export interface BlindPlayerResult {
-  id: number;
-  name: string | null;
-  host: boolean;
-  answered: boolean;
-  title: boolean;
-  artist: boolean;
-  points: number;
-  /** First to find the title (bonus included in `points`). */
-  fastest: boolean;
-}
-
-export interface BlindParty {
-  jam: boolean;
-  hostPlays: boolean;
-}
-
-export interface BlindRoundResult {
-  track: Track;
-  title: boolean;
-  artist: boolean;
-  points: number;
-  answer: string | null;
-  chosen: number | null;
-  correct: number | null;
-  /** All players, from most to fewest points (#441). */
-  players: BlindPlayerResult[];
-}
-
-/** Game held by the backend (`blind-test` event); the round's track is only there once
- *  revealed, in `results`. */
-export interface BlindTestView {
-  title: string;
-  mode: BlindMode;
-  phase: "guess" | "revealed" | "finished";
-  /** Current round, starting at 1. */
-  round: number;
-  rounds: number;
-  score: number;
-  maxScore: number;
-  streak: number;
-  bestStreak: number;
-  clipStart: number;
-  clipLength: number;
-  choices: BlindChoice[];
-  results: BlindRoundResult[];
-  party: BlindParty;
-  /** Ranking; the host alone in solo. */
-  players: BlindPlayer[];
-  /** Automatic reveal planned (ms since the epoch), with several players. */
-  revealAt: number | null;
-  /** The clip is really playing (#445): before that, the engine is still loading the track. */
-  clipPlaying: boolean;
-}
-
-export type SleepRequest =
-  { kind: "minutes"; minutes: number } | { kind: "endOfTrack" } | { kind: "endOfContext" };
-
-/** What can be added to favorites (#4, #81). */
-export type LikeTarget =
-  | { kind: "track"; id: TrackId }
-  | { kind: "album"; id: number }
-  | { kind: "artist"; id: number }
-  | { kind: "playlist"; uuid: string }
-  | { kind: "mix"; id: string };
-
-/** What can be blocked (#334): suggested neither by mixes nor by radios. */
-export type BlockTarget = { kind: "track"; id: TrackId } | { kind: "artist"; id: number };
-
-/** Blocked tracks and artists, from newest to oldest. */
-export interface Blocked {
-  tracks: Track[];
-  artists: ArtistSummary[];
-}
-
-/** Position in a playlist (0 = first) and track expected at that position (#332). */
-export interface PlaylistItem {
-  index: number;
-  trackId: TrackId;
-}
-
-/** Local listening history (#202). */
-export interface PlayHistory {
-  /** Albums listened to, from newest to oldest. */
-  recent: AlbumSummary[];
-  /** Most listened albums over the last 30 days (at least two listens). */
-  top: AlbumSummary[];
-}
-
-/** Period of the listening statistics (#326): sliding windows of 7, 30, 365 days. */
-export type StatsPeriod = "week" | "month" | "year" | "all";
-
-export interface Counted<T> {
-  item: T;
-  plays: number;
-}
-
-/** Local listening statistics (#326), specific to this device. */
-export interface PlayStats {
-  plays: number;
-  /** Approximate listening time (sum of the durations of the tracks listened), in seconds. */
-  seconds: number;
-  /** Listens of unknown duration (before 0.5.33), absent from `seconds`. */
-  unknown: number;
-  tracks: Counted<Track>[];
-  albums: Counted<AlbumSummary>[];
-  /** Picture requested once from TIDAL, then kept with the history. */
-  artists: Counted<ArtistSummary>[];
-}
-
-/** Period of the recap (#417): calendar month, or whole year without `month`. */
-export interface RecapPeriod {
-  year: number;
-  month: number | null;
-}
-
-/** Recap of a month or a year (#417), computed over this device's history. */
-export interface Recap {
-  plays: number;
-  seconds: number;
-  unknown: number;
-  /** Days with at least one listen. */
-  days: number;
-  tracks: Counted<Track>[];
-  albums: Counted<AlbumSummary>[];
-  artists: Counted<ArtistSummary>[];
-  /** Artists with no listen at all before the period. */
-  newArtists: Counted<ArtistSummary>[];
-  newArtistCount: number;
-  newTrackCount: number;
-  /** Listens per weekday, Monday first. */
-  weekdays: number[];
-  /** Listens per local hour, from 0 to 23. */
-  hours: number[];
-  /** 0 = Monday. */
-  topWeekday: number | null;
-  topHour: number | null;
-  /** Plays per month for a year, per day for a month (#521). */
-  timeline: number[];
-  /** Plays by weekday (Monday first) then local hour: 7 rows of 24. */
-  grid: number[][];
-  /** Longest run of consecutive listening days. */
-  streak: number;
-  /** Track played the most times in a single day (at least twice). */
-  topDay: { track: Track; plays: number; date: string } | null;
-  firstTrack: Track | null;
-  /** Audio side (#524), over the listens recorded with their format; null when none has one. */
-  audio: AudioRecap | null;
-}
-
-export interface AudioRecap {
-  /** Listens with a known format: the shares below are out of this number. */
-  known: number;
-  hires: number;
-  lossless: number;
-  lossy: number;
-  bitPerfect: number;
-  bitPerfectSeconds: number;
-  formats: PlayedFormat[];
-}
-
-export interface PlayedFormat {
-  codec: string;
-  bitDepth: number | null;
-  sampleRate: number | null;
-  plays: number;
-}
+/** Service of an imported playlist (#328); Rust sends it as a plain string. */
+export type ImportService = ImportPreview["service"];
 
 export const SMART_LISTS: SmartList[] = ["topMonth", "onRepeat", "forgotten", "neverPlayed"];
 
 /** Key of the "Listened in Seaglass" home section. */
 export const PLAY_HISTORY_KEY = "SEAGLASS_RECENT";
 
-/** Change proposed by "Clean up" (#382); `index` = position in the list read,
- *  `op` = what accepting it does (sent back as is). */
-export type CleanupItem = (
-  | {
-      kind: "duplicate";
-      index: number;
-      track: Track;
-      keptIndex: number;
-      kept: Track;
-      sameTrack: boolean;
-    }
-  | { kind: "unavailable"; index: number; track: Track; replacement: Track | null }
-) & {
-  op: ListOp;
-  /** Checked by default (not an unavailable track without replacement: its removal is final). */
-  suggested: boolean;
-};
-
-export interface CleanupReport {
-  items: CleanupItem[];
-  /** Tracks read. */
-  scanned: number;
-}
-
-/** Change to a list (#382); favorites ignore `index`. */
-export type ListOp =
-  | { op: "remove"; index: number; trackId: TrackId }
-  | { op: "insert"; index: number; trackId: TrackId }
-  | { op: "replace"; index: number; trackId: TrackId; with: TrackId };
-
-export interface ListOpsResult {
-  applied: number;
-  /** Tracks the service refuses to add back (removed from the catalog). */
-  skipped: number;
-  /** What it takes to undo, to hand back as is. */
-  undo: ListOp[];
-  error: string | null;
-}
-
-/** Version of the log (#340), entries already filtered for the platform. */
-export interface Release {
-  version: string;
-  /** `YYYY-MM-DD` for a published version. */
-  published: string | null;
-  entries: string[];
-}
-
-/** Sending listens to ListenBrainz (#431). The token is never sent back to the UI. */
-export interface ListenBrainzStatus {
-  /** Connected account; `null`: sending disabled. */
-  user: string | null;
-  /** ListenBrainz refused the token on a send: a new one must be pasted. */
-  refused: boolean;
-  /** Listens not sent yet. */
-  pending: number;
-}
-
-/** Relay of the online Jam and of the transfers (#452). The key is never sent back. */
-export interface RelayView {
-  enabled: boolean;
-  /** Chosen address; `null`: the compiled one (`defaultUrl`). */
-  url: string | null;
-  defaultUrl: string | null;
-  /** A key specific to this relay is saved. */
-  customKey: boolean;
-  /** Address and key known: the relay is usable. */
-  usable: boolean;
-}
-
-/** Empty `url`: compiled relay. `key` absent: unchanged; empty: compiled key. */
-export interface RelayChange {
-  enabled: boolean;
-  url: string | null;
-  key?: string | null;
-}
-
 /** Platform of the app, decided at compile time on the Rust side. Hand-written: its Rust
  *  variants are `cfg`-gated, so a desktop `cargo test` would only generate `"desktop"`. */
 export type Platform = "desktop" | "android";
 
+/** Hand-written: two Rust structs share this shape, updater::UpdateInfo (desktop) and
+ *  pk_update::UpdateInfo (Android, with size), each compiled on its platform only. */
 export interface UpdateInfo {
   version: string;
   currentVersion: string;
@@ -499,105 +246,13 @@ export interface UpdateInfo {
   downloading?: boolean;
 }
 
-export interface SessionInfo {
-  userId: number;
-  countryCode: string;
-}
-
+/** Hand-written: each sender builds its own local Toast struct (player, Jam, links,
+ *  ListenBrainz), with no shared Rust type to generate from. */
 export interface Toast {
   level: "error" | "info";
   message: string;
   /** Player refusal (wink #399), which the UI can dress up according to the theme. */
   kind?: "unplayable" | "stopped";
-}
-
-/** Jam (#25): online through the relay, or on the local network. */
-export type JamMode = "online" | "local";
-export type JamConnection = "connecting" | "online" | "reconnecting" | "failed";
-
-/** Remote control server (#336) running, desktop only: remote control and / or
- *  playback transfers (#414). */
-export interface RemoteStatus {
-  /** Remote control page and commands served. */
-  remote: boolean;
-  /** Playback transfers accepted from the Android app. */
-  handoff: boolean;
-  url: string;
-  /** Owner code, 12 characters. */
-  code: string;
-  /** False if no local network address was found. */
-  lan: boolean;
-  qrSvg: string | null;
-  /** End of the last pairing window (ms since the epoch, #62), `null` before any. */
-  pairingUntil: number | null;
-  /** A relay is set up: handoffs also work away from home, "Link a phone" is offered. */
-  relay: boolean;
-}
-
-/** Computer linked for playback transfers (#414), phone side. */
-export interface LinkedComputer {
-  /** `192.168.1.105:47801`. */
-  host: string;
-  /** Last successful sync of the listening history (ms, #430). */
-  syncedAt: number | null;
-  /** Reachable also away from the local network, through the relay (#430). */
-  online: boolean;
-}
-
-/** Jam (#25): address and code to give to the guests. */
-export interface JamStatus {
-  mode: JamMode;
-  /** `null` until the relay has answered. */
-  url: string | null;
-  code: string;
-  /** Local network: false if no network address was found (`127.0.0.1`). */
-  lan: boolean;
-  /** QR code of the address with the code, as black-on-white SVG (generated by the backend). */
-  qrSvg: string | null;
-  connection: JamConnection;
-  /** Reason for a reconnection or a failure, already translated. */
-  reason: string | null;
-  /** Name of the guest of each track added by the Jam, by track identifier. */
-  guests: Record<string, string>;
-  /** Host rules (#222, #288), kept from one Jam to the next. */
-  rules: JamRules;
-  /** Guests can add (suspension specific to the Jam, #288). */
-  addsOpen: boolean;
-  /** Guests who added during the Jam, banned ones included (#288). */
-  members: JamGuest[];
-}
-
-/** Host rules for the Jam (#288). */
-export interface JamRules {
-  /** Guests can pause and resume (#222). */
-  guestControls: boolean;
-  /** Pending tracks at most per guest; `null` = no limit. */
-  maxPending: number | null;
-  /** Guests can add a whole album. */
-  albums: boolean;
-  /** Guests can set the volume (#449). */
-  guestVolume: boolean;
-  /** Highest volume a guest can request (1 to 100). */
-  guestVolumeMax: number;
-  /** Guests can vote to skip the current track (#433). */
-  skipVote: boolean;
-  /** Votes that skip the track (2 to 10). */
-  skipVotes: number;
-}
-
-/** Jam guest as seen by the host (#288). */
-export interface JamGuest {
-  id: number;
-  name: string | null;
-  /** Tracks added during the Jam. */
-  added: number;
-  banned: boolean;
-}
-
-/** `jam-guests` event: names of the tracks and guests. */
-export interface JamGuestsUpdate {
-  guests: Record<string, string>;
-  members: JamGuest[];
 }
 
 export const commands = {

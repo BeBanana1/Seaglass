@@ -20,6 +20,11 @@ const LIMIT: usize = 10;
 /// Period that has plays. `month` absent: the whole year.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct RecapPeriod {
     pub year: i32,
     pub month: Option<u32>,
@@ -27,32 +32,48 @@ pub struct RecapPeriod {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct Recap {
+    #[cfg_attr(test, ts(type = "number"))]
     pub plays: i64,
     /// Approximate listening time, in seconds (see `PlayStats`).
+    #[cfg_attr(test, ts(type = "number"))]
     pub seconds: i64,
+    #[cfg_attr(test, ts(type = "number"))]
     pub unknown: i64,
     /// Days with at least one play.
+    #[cfg_attr(test, ts(type = "number"))]
     pub days: i64,
     pub tracks: Vec<Counted<Track>>,
     pub albums: Vec<Counted<AlbumSummary>>,
     pub artists: Vec<Counted<ArtistSummary>>,
     /// Artists with no play before the period, most played first.
     pub new_artists: Vec<Counted<ArtistSummary>>,
+    #[cfg_attr(test, ts(type = "number"))]
     pub new_artist_count: i64,
+    #[cfg_attr(test, ts(type = "number"))]
     pub new_track_count: i64,
     /// Plays per weekday, Monday first.
+    #[cfg_attr(test, ts(type = "Array<number>"))]
     pub weekdays: Vec<i64>,
     /// Plays per local hour, from 0 to 23.
+    #[cfg_attr(test, ts(type = "Array<number>"))]
     pub hours: Vec<i64>,
     /// Most played day (0 = Monday), absent without plays.
     pub top_weekday: Option<usize>,
     pub top_hour: Option<usize>,
     /// Plays per month for a year, per day for a month.
+    #[cfg_attr(test, ts(type = "Array<number>"))]
     pub timeline: Vec<i64>,
     /// Plays by weekday (Monday first) then local hour.
+    #[cfg_attr(test, ts(type = "Array<Array<number>>"))]
     pub grid: Vec<Vec<i64>>,
     /// Longest run of consecutive listening days.
+    #[cfg_attr(test, ts(type = "number"))]
     pub streak: i64,
     /// Track played the most times in a single day (at least twice).
     pub top_day: Option<TopDay>,
@@ -64,23 +85,40 @@ pub struct Recap {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct AudioRecap {
     /// Listens with a known format: the shares below are out of this number.
+    #[cfg_attr(test, ts(type = "number"))]
     pub known: i64,
+    #[cfg_attr(test, ts(type = "number"))]
     pub hires: i64,
+    #[cfg_attr(test, ts(type = "number"))]
     pub lossless: i64,
+    #[cfg_attr(test, ts(type = "number"))]
     pub lossy: i64,
+    #[cfg_attr(test, ts(type = "number"))]
     pub bit_perfect: i64,
+    #[cfg_attr(test, ts(type = "number"))]
     pub bit_perfect_seconds: i64,
     pub formats: Vec<PlayedFormat>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct PlayedFormat {
     pub codec: String,
     pub bit_depth: Option<u8>,
     pub sample_rate: Option<u32>,
+    #[cfg_attr(test, ts(type = "number"))]
     pub plays: i64,
 }
 
@@ -109,8 +147,14 @@ impl AudioRecap {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/", rename = "RecapTopDay")
+)]
 pub struct TopDay {
     pub track: Track,
+    #[cfg_attr(test, ts(type = "number"))]
     pub plays: i64,
     /// Local day, `YYYY-MM-DD`.
     pub date: String,

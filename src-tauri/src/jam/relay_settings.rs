@@ -193,6 +193,11 @@ async fn check_health(base: &str) -> Result<(), String> {
 /// Relay setting for the UI. The key is never returned.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct RelayView {
     pub enabled: bool,
     /// Chosen address; `None`: the built-in one (`default_url`).
@@ -219,9 +224,16 @@ pub fn view() -> RelayView {
 /// `key`: `None` keeps the key, empty goes back to the built-in key.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct RelayChange {
     pub enabled: bool,
     pub url: Option<String>,
+    /// Absent: unchanged (serde reads a missing `Option` as `None`).
+    #[cfg_attr(test, ts(optional = nullable))]
     pub key: Option<String>,
 }
 

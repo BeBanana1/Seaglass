@@ -23,6 +23,11 @@ pub const MAX_SKIP_VOTES: u8 = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct JamRules {
     /// Guests can pause and resume (#222).
     pub guest_controls: bool,
