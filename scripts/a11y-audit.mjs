@@ -172,7 +172,8 @@ async function openBrowser() {
         });
         const closed = new Promise((resolve) => b.addEventListener("close", resolve));
         b.send(JSON.stringify({ id: 1, method: "Browser.close" }));
-        await Promise.race([closed, sleep(5000)]);
+        // Unref'd: once the browser is gone, this timer must not keep Node running 5 s more.
+        await Promise.race([closed, new Promise((r) => setTimeout(r, 5000).unref())]);
       } catch {
         // Already gone.
       }
