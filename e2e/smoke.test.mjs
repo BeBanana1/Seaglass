@@ -1,0 +1,142 @@
+// End-to-end smoke tests (#111): the real app (Rust backend, IPC, ACL, CSP, WebView2) against
+// the fake TIDAL server and the fake engine. A handful of paths a user takes on every launch,
+// not a UI test suite: `docs/release.md`, "End-to-end tests".
+//
+//   pnpm --dir e2e build    (the `e2e` build of the app)
+//   pnpm --dir e2e test
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+
+import { startHarness } from "./harness.mjs";
+
+let harness;
+/** WebdriverIO session of the running app. */
+let app;
+/** Console errors of every session, read before it closes. */
+const consoleErrors = [];
+
+before(async () => {
+  harness = await startHarness();
+  app = await harness.launch();
+});
+
+after(async () => {
+  await app?.deleteSession().catch(() => {});
+  await harness?.stop();
+});
+
+const until = (check, message, timeout = 10_000) =>
+  app.waitUntil(check, { timeout, timeoutMsg: message });
+
+const texts = async (selector) => {
+  const all = [];
+  for (const el of await app.$$(selector)) all.push(await el.getText());
+  return all;
+};
+
+/** Title shown in the player bar, `""` when nothing is loaded. */
+const nowPlaying = async () => {
+  const title = await app.$("footer .now .title");
+  return (await title.isExisting()) ? title.getText() : "";
+};
+
+/** Position slider of the player bar, in seconds. */
+const position = async () => Number(await app.$("footer .center input[type=range]").getValue());
+
+/** Transport buttons: shuffle, previous, play, next, repeat. */
+const transport = async (i) => (await app.$$("footer .center button"))[i];
+
+const row = async (title) => {
+  const rows = await app.$$("main .row");
+  for (const r of rows) {
+    if ((await r.$(".title").getText()).startsWith(title)) return r;
+  }
+  throw new Error(`no row "${title}"`);
+};
+
+async function collectConsoleErrors() {
+  const logs = await app.getLogs("browser");
+  consoleErrors.push(...logs.filter((l) => l.level === "SEVERE").map((l) => l.message));
+}
+
+test("starts signed in on home, with the catalog", async () => {
+  const hero = await app.$("main .hero");
+  await hero.waitForDisplayed({ timeout: 20_000 });
+  await until(
+    async () => (await hero.getText()).includes("Low Tide Sessions"),
+    "home without the fixture album",
+  );
+});
+
+test("a setting changes from the Settings page", async () => {
+  await app.keys(["Control", ","]);
+  const english = await app.$('button.language[lang="en"]');
+  await english.waitForClickable();
+  await english.click();
+  await until(async () => (await texts("nav button"))[0] === "Home", "language not applied");
+  assert.equal(await english.getAttribute("aria-checked"), "true");
+});
+
+test("a search returns results", async () => {
+  for (const button of await app.$$("nav button")) {
+    if ((await button.getText()) === "Search") {
+      await button.click();
+      break;
+    }
+  }
+  const input = await app.$('main input[type="search"]');
+  await input.waitForDisplayed();
+  await input.setValue("tide");
+  await until(
+    async () => (await texts("main .row .title")).some((t) => t.startsWith("Sea Glass")),
+    "no track in the search results",
+  );
+});
+
+test("playing a track fills the player bar and the position moves", async () => {
+  // On the title: in a narrow window (CI), the middle of the row is the album link.
+  await (await row("Sea Glass")).$(".title").doubleClick();
+  await until(async () => (await nowPlaying()) === "Sea Glass", "player bar not updated");
+  await until(async () => (await position()) > 0.5, "position does not move");
+});
+
+test("next, previous and seek", async () => {
+  await (await transport(3)).click();
+  await until(async () => (await nowPlaying()) === "Undertow", "next did not advance");
+  await (await transport(1)).click();
+  await until(async () => (await nowPlaying()) === "Sea Glass", "previous did not go back");
+  // Click at three quarters of the position slider: 2 min tracks (fake engine).
+  const slider = await app.$("footer .center input[type=range]");
+  const { width } = await slider.getSize();
+  await slider.click({ x: Math.round(width / 4) });
+  await until(async () => (await position()) > 60, "seek not applied");
+});
+
+test('"Add to queue" shows the track in the queue', async () => {
+  const brine = await row("Brine");
+  await brine.moveTo();
+  const [, addToQueue] = await brine.$$(".queue-action");
+  await addToQueue.click();
+  await (await app.$('footer button[title="Queue"]')).click();
+  await until(
+    async () => (await texts(".queue-manual .queue-item")).some((t) => t.includes("Brine")),
+    "track missing from the queue",
+  );
+});
+
+test("the setting and the queue survive a restart", async () => {
+  // The queue is saved after 2 s (`docs/player.md`, persistence).
+  await new Promise((r) => setTimeout(r, 3_000));
+  await collectConsoleErrors();
+  await app.deleteSession();
+  app = await harness.launch();
+  await (await app.$("nav")).waitForDisplayed({ timeout: 20_000 });
+  await until(async () => (await texts("nav button"))[0] === "Home", "language lost");
+  await until(async () => (await nowPlaying()) === "Sea Glass", "queue not restored");
+});
+
+test("no console error and no unknown TIDAL route", async () => {
+  await collectConsoleErrors();
+  assert.deepEqual(consoleErrors, []);
+  assert.deepEqual(harness.server.unknown, []);
+});

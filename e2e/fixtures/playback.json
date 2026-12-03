@@ -1,0 +1,14 @@
+{
+  "trackId": 0,
+  "assetPresentation": "FULL",
+  "audioMode": "STEREO",
+  "audioQuality": "LOSSLESS",
+  "manifestMimeType": "application/vnd.tidal.bts",
+  "manifest": "eyJtaW1lVHlwZSI6ICJhdWRpby9mbGFjIiwgImNvZGVjcyI6ICJmbGFjIiwgImVuY3J5cHRpb25UeXBlIjogIk5PTkUiLCAidXJscyI6IFsiaHR0cHM6Ly9lMmUuaW52YWxpZC9zdHJlYW0uZmxhYyJdfQ==",
+  "bitDepth": 16,
+  "sampleRate": 44100,
+  "trackReplayGain": -6.5,
+  "trackPeakAmplitude": 0.98,
+  "albumReplayGain": -6.5,
+  "albumPeakAmplitude": 0.98
+}

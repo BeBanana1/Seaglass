@@ -146,15 +146,17 @@ const browser = spawn(BROWSER, [
 /** Violations, one entry per rule, view and theme. */
 const found = [];
 try {
-  let targets;
-  for (let i = 0; i < 50 && !targets; i++) {
+  // Until the page target exists: DevTools can answer with an empty list first (seen in CI).
+  let page;
+  for (let i = 0; i < 100 && !page; i++) {
     try {
-      targets = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json();
+      const targets = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json();
+      page = targets.find((t) => t.type === "page");
     } catch {
-      await sleep(200);
+      // Not listening yet.
     }
+    if (!page) await sleep(200);
   }
-  const page = targets?.find((t) => t.type === "page");
   if (!page) throw new Error(`the browser did not start (${BROWSER})`);
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {

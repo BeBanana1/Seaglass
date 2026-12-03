@@ -1,0 +1,5 @@
+# Their install scripts download browser drivers: not needed, the WebView2 driver comes from
+# driver.mjs.
+allowBuilds:
+  edgedriver: false
+  geckodriver: false

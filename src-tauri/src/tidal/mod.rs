@@ -14,6 +14,8 @@ mod collection;
 mod contributor;
 mod credits;
 mod date;
+/// Fake TIDAL server of the end-to-end tests (#111), only with the `e2e` feature.
+mod e2e;
 mod feed;
 mod folders;
 mod hires;

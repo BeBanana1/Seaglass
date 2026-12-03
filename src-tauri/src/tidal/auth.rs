@@ -31,6 +31,14 @@ pub struct ClientCredentials {
 
 impl ClientCredentials {
     pub fn load() -> Result<Self> {
+        // End-to-end tests (#111): the fake server needs no client, and the real one is never
+        // sent to it (nor needed in CI, which has no `.env`).
+        if cfg!(feature = "e2e") {
+            return Ok(Self {
+                id: "e2e-client".to_owned(),
+                secret: None,
+            });
+        }
         let read = |runtime: &str, embedded: Option<&'static str>| {
             std::env::var(runtime)
                 .ok()
@@ -156,7 +164,11 @@ pub async fn refresh(
 }
 
 async fn token_request(http: &reqwest::Client, form: &[(&str, &str)]) -> Result<Tokens> {
-    let resp = http.post(TOKEN_URL).form(form).send().await?;
+    let resp = http
+        .post(super::e2e::route(TOKEN_URL.to_owned()))
+        .form(form)
+        .send()
+        .await?;
     let status = resp.status();
     if !status.is_success() {
         let body: TokenErrorBody = resp.json().await.unwrap_or_default();

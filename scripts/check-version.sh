@@ -33,7 +33,8 @@ fi
 # What does not change the shipped app: documentation (including the README screenshots
 # in `docs/images/`), CI, tooling, mock backend (removed from the production build),
 # frontend tests (#264, outside the bundle), Jam relay (deployed separately on the server),
-# project website (#517, published by scripts/publish-site.ps1).
+# project website (#517, published by scripts/publish-site.ps1), end-to-end tests (#111, their
+# own package; the `e2e` feature they build is in `src-tauri/` and does count).
 changed=$(git diff --name-only "$tag" HEAD -- . \
   ':(exclude,glob)**/*.md' \
   ':(exclude)docs/' \

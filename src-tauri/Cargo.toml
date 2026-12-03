@@ -1,6 +1,6 @@
 [package]
 name = "seaglass"
-version = "0.5.160"
+version = "0.5.161"
 description = "Seaglass, client de streaming non officiel"
 authors = ["Seaglass contributors"]
 edition = "2024"
@@ -12,6 +12,11 @@ name = "seaglass_lib"
 # `cdylib` for Android, `rlib` for the desktop binary. No `staticlib` (iOS only): each library
 # type redoes link-time optimization in release.
 crate-type = ["cdylib", "rlib"]
+
+[features]
+# End-to-end test build (#111, `e2e/`): fake TIDAL server, fake engine, secrets in memory.
+# Never in a release.
+e2e = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

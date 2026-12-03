@@ -89,7 +89,10 @@ impl TidalClient {
     pub(super) async fn send(&self, access: &str, call: &Call<'_>) -> Result<reqwest::Response> {
         let mut req = self
             .http
-            .request(call.method.clone(), format!("{}{}", call.base, call.path))
+            .request(
+                call.method.clone(),
+                super::e2e::route(format!("{}{}", call.base, call.path)),
+            )
             .query(call.query)
             .bearer_auth(access)
             .header("x-tidal-client-version", CLIENT_VERSION);

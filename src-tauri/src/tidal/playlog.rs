@@ -184,7 +184,7 @@ impl TidalClient {
             let headers = headers_attribute(&self.creds.id, &token, now);
             let resp = self
                 .http
-                .post(EVENT_BATCH_URL)
+                .post(super::e2e::route(EVENT_BATCH_URL.to_owned()))
                 .bearer_auth(&token)
                 .form(&batch_form(events, &headers))
                 .send()
