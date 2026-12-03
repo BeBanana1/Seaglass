@@ -1,7 +1,8 @@
 // Modal dialogs (#113): `aria-modal` tells a screen reader to stay inside, but the browser does
 // not keep keyboard focus there. `use:modal` on the `role="dialog"` element keeps Tab and
 // Shift+Tab inside it, and gives focus back to what had it before the dialog opened (the button
-// that opened it), when it closes.
+// that opened it), when it closes. A dialog that does not move focus inside by itself gets it on
+// the dialog element, so that a screen reader announces it and Tab starts from it.
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -45,9 +46,18 @@ export function modal(node: HTMLElement) {
     }
   }
 
+  // After the dialog's own effects (a field it focuses), in the next task: "Now playing" left
+  // focus on the player bar's cover, behind it.
+  const initial = setTimeout(() => {
+    if (!node.isConnected || node.contains(document.activeElement)) return;
+    if (!node.hasAttribute("tabindex")) node.tabIndex = -1;
+    node.focus({ preventScroll: true });
+  });
+
   node.addEventListener("keydown", onKeydown);
   return {
     destroy() {
+      clearTimeout(initial);
       node.removeEventListener("keydown", onKeydown);
       // After the dialog is gone; only if nothing else took focus meanwhile (a menu, another
       // dialog) and the opener still exists.

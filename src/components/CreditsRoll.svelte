@@ -3,6 +3,7 @@
   // acknowledgements and licenses like end credits. A click or Escape closes it, it
   // closes by itself at the end. Reduced motion: a static list.
   import { t } from "../lib/i18n.svelte";
+  import { modal } from "../lib/modal";
 
   let { onClose }: { onClose: () => void } = $props();
 
@@ -31,6 +32,7 @@
   tabindex="-1"
   onclick={onClose}
   use:portal
+  use:modal
 >
   <div class="roll" onanimationend={onClose}>
     <p class="title display">Seaglass</p>

@@ -3,6 +3,7 @@
 // re-exported here (#44, #112). The few written by hand below say why in their comment.
 
 import { invoke, listen, type UnlistenFn } from "./transport";
+import { expectTrackChange } from "./trackChange";
 import type { AlbumCreditGroup } from "./bindings/AlbumCreditGroup";
 import type { AlbumPage } from "./bindings/AlbumPage";
 import type { AlbumRef } from "./bindings/AlbumRef";
@@ -468,7 +469,10 @@ export const commands = {
     startIndex: number,
     shuffle: boolean | null = null,
     source: PlaySource | null = null,
-  ) => invoke<void>("play_tracks", { trackIds, startIndex, shuffle, source }),
+  ) => {
+    expectTrackChange();
+    return invoke<void>("play_tracks", { trackIds, startIndex, shuffle, source });
+  },
   /** Android: true once after the `seaglass://drive` link or the app shortcut (#193). */
   takeDriveRequest: () => invoke<boolean>("take_drive_request"),
   /** Android: pin requested by an icon shortcut or the `seaglass://pin/…` link
@@ -490,14 +494,22 @@ export const commands = {
   restoreQueue: () => invoke<boolean>("restore_queue"),
   /** Plays the track `index` of `QueueView.manual` or `.upcoming` (#167); no effect if it is no
    *  longer `trackId` (queue changed since the display). */
-  playFromQueue: (part: QueuePart, index: number, trackId: TrackId) =>
-    invoke<void>("play_from_queue", { part, index, trackId }),
+  playFromQueue: (part: QueuePart, index: number, trackId: TrackId) => {
+    expectTrackChange();
+    return invoke<void>("play_from_queue", { part, index, trackId });
+  },
   /** Answer to the "Hi-res edition available" banner, valid for the whole album (#59). */
   answerHiresOffer: (accept: boolean) => invoke<void>("answer_hires_offer", { accept }),
   /** Pause after a duration or at the end of the current track; `null` cancels (#85). */
   setSleepTimer: (timer: SleepRequest | null) => invoke<void>("set_sleep_timer", { timer }),
-  next: () => invoke<void>("next"),
-  previous: () => invoke<void>("previous"),
+  next: () => {
+    expectTrackChange();
+    return invoke<void>("next");
+  },
+  previous: () => {
+    expectTrackChange();
+    return invoke<void>("previous");
+  },
   togglePause: () => invoke<void>("toggle_pause"),
   seek: (seconds: number) => invoke<void>("seek", { seconds }),
   setShuffle: (enabled: boolean) => invoke<void>("set_shuffle", { enabled }),

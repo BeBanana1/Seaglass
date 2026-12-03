@@ -218,7 +218,7 @@
       {t.views.homeEditor.reset}
     </button>
   </div>
-  <p class="visually-hidden" aria-live="polite">{announce}</p>
+  <p class="sr-only" aria-live="polite">{announce}</p>
 </div>
 
 <style>
@@ -417,15 +417,6 @@
   .home-editor-reset:disabled {
     opacity: 0.4;
     cursor: default;
-  }
-
-  .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   /* Phone (#135): thumbnails and the toggle label left no room for the title and pushed

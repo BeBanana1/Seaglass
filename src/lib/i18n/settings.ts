@@ -44,6 +44,18 @@ export const fr = {
   accentTheme: "Celle du thème",
   accentOther: "Autre couleur",
   accentOtherShort: "Autre…",
+  /** Names of `ACCENT_PRESETS`, in the same order: read by a screen reader instead of the hex
+   *  code (#113). */
+  accentNames: [
+    "Citron vert",
+    "Menthe",
+    "Bleu ciel",
+    "Pervenche",
+    "Lavande",
+    "Rose",
+    "Orange",
+    "Ambre",
+  ],
 
   ...playback.fr,
   ...app.fr,
@@ -88,6 +100,7 @@ export const en: typeof fr = {
   accentTheme: "Theme default",
   accentOther: "Other color",
   accentOtherShort: "Other…",
+  accentNames: ["Lime", "Mint", "Sky blue", "Periwinkle", "Lavender", "Pink", "Orange", "Amber"],
 
   ...playback.en,
   ...app.en,

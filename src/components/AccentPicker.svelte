@@ -33,15 +33,15 @@
   >
     {t.settings.accentTheme}
   </button>
-  {#each ACCENT_PRESETS as color (color)}
+  {#each ACCENT_PRESETS as color, i (color)}
     <button
       class="accent-swatch"
       class:selected={current === color}
       style:--swatch={color}
       role="radio"
       aria-checked={current === color}
-      aria-label={color}
-      title={color}
+      aria-label={t.settings.accentNames[i] ?? color}
+      title={t.settings.accentNames[i] ?? color}
       onclick={() => choose(color)}
     ></button>
   {/each}

@@ -36,6 +36,7 @@
   import { t } from "../lib/i18n.svelte";
   import { closeMenu, menu, openMenu } from "../lib/stores/menu.svelte";
   import { trackMenu } from "../lib/trackMenu";
+  import { modal } from "../lib/modal";
 
   let { onClose }: { onClose: () => void } = $props();
 
@@ -172,6 +173,7 @@
   role="dialog"
   aria-modal="true"
   aria-label={t.views.nowPlaying.title}
+  use:modal
 >
   <Backdrop context="nowplaying" />
   <!-- #399, #11: hand-picked soundtrack (backend list), the view goes widescreen. The bars stay

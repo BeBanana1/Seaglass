@@ -52,6 +52,7 @@
   import SelectionBar from "./components/SelectionBar.svelte";
   import { selection } from "./lib/stores/selection.svelte";
   import Toasts from "./components/Toasts.svelte";
+  import TrackAnnouncer from "./components/TrackAnnouncer.svelte";
   import DemoBanner from "./components/DemoBanner.svelte";
   import UpdatePrompt from "./components/UpdatePrompt.svelte";
   import ContextMenu from "./components/ContextMenu.svelte";
@@ -340,6 +341,7 @@
   <SelectionBar />
 {/if}
 <Toasts />
+<TrackAnnouncer />
 {#if __DEMO__}<DemoBanner />{/if}
 <UpdatePrompt />
 <ContextMenu />
