@@ -1,9 +1,9 @@
 // What the smoke tests run against (#111): the fake TIDAL server, tauri-driver with the
 // WebView2 driver, and the `e2e` build of the app in its own data folders.
 import { spawn } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { remote } from "webdriverio";
 
 import { edgeDriver } from "./driver.mjs";
@@ -39,6 +39,18 @@ async function waitForPort(port, timeoutMs) {
   throw new Error(`nothing listening on port ${port}`);
 }
 
+/**
+ * With `SEAGLASS_E2E_DRIVER_LOG=<file>`, the WebView2 driver writes a verbose log there
+ * (through a wrapper: tauri-driver passes it no option). For a session that will not start.
+ */
+function withLog(exe) {
+  const log = process.env.SEAGLASS_E2E_DRIVER_LOG;
+  if (!log) return exe;
+  const wrapper = join(dirname(exe), "msedgedriver-verbose.cmd");
+  writeFileSync(wrapper, `@"${exe}" %* --verbose "--log-path=${log}"\r\n`);
+  return wrapper;
+}
+
 /** Starts everything but the app, from empty data folders. */
 export async function startHarness() {
   if (!existsSync(APP)) {
@@ -46,7 +58,7 @@ export async function startHarness() {
   }
   for (const dir of dataDirs()) rmSync(dir, { recursive: true, force: true });
   const server = await startServer();
-  const nativeDriver = await edgeDriver();
+  const nativeDriver = withLog(await edgeDriver());
   const driver = spawn(
     "tauri-driver",
     ["--port", String(DRIVER_PORT), "--native-driver", nativeDriver],
@@ -66,6 +78,8 @@ export async function startHarness() {
         logLevel: "warn",
         capabilities: {
           browserName: "wry",
+          // Classic WebDriver only: tauri-driver does not proxy WebDriver BiDi's WebSocket.
+          "wdio:enforceWebDriverClassic": true,
           "tauri:options": { application: APP },
         },
       }),
