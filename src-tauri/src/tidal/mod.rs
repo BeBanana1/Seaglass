@@ -52,6 +52,7 @@ mod rank;
 mod raw;
 mod releases;
 mod request;
+pub mod rewind;
 mod session;
 pub mod soundtracks;
 mod twin;

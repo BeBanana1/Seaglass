@@ -161,6 +161,7 @@ fn home_rows_emptied_by_the_filter_disappear() {
         key: key.into(),
         title: key.into(),
         items,
+        rewind: None,
     };
     let mut rows = vec![
         row("explicit", vec![MediaItem::Album(album(1, true))]),

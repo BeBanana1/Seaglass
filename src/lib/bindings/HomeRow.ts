@@ -5,4 +5,9 @@ export type HomeRow = {
 /**
  * Stable row identifier (used to hide or move it), see `catalog::row_key`.
  */
-key: string, title: string, items: Array<MediaItem>, };
+key: string, title: string, items: Array<MediaItem>, 
+/**
+ * Title of the TIDAL Rewind card ("Rewind 2026", #129), on the Shortcuts row only and
+ * while TIDAL offers it. The link itself stays in the backend (`open_rewind`).
+ */
+rewind?: string, };

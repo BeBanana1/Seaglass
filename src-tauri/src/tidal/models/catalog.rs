@@ -145,6 +145,11 @@ pub struct HomeRow {
     pub key: String,
     pub title: String,
     pub items: Vec<MediaItem>,
+    /// Title of the TIDAL Rewind card ("Rewind 2026", #129), on the Shortcuts row only and
+    /// while TIDAL offers it. The link itself stays in the backend (`open_rewind`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub rewind: Option<String>,
 }
 
 /// Feed item: release of a followed artist (album) or monthly mix (mix).

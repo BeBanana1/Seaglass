@@ -5,6 +5,7 @@
   import PageHeader from "../components/PageHeader.svelte";
   import TrackList from "../components/TrackList.svelte";
   import { platform } from "../lib/platform.svelte";
+  import { openRewind, YEARLY_MIX } from "../lib/rewind";
 
   /** A mix from the service, or the radio of a track or an artist: same presentation. */
   type Source = { mix: string } | { seed: RadioSeed; id: number };
@@ -16,6 +17,8 @@
     image: string | null;
     round: boolean;
     tracks: Track[];
+    /** The year's mix, the one TIDAL Rewind is about (#129). */
+    yearly: boolean;
   }
 
   let { source }: { source: Source } = $props();
@@ -33,6 +36,7 @@
         image: p.imageLargeUrl ?? p.mix.imageUrl,
         round: false,
         tracks: p.tracks,
+        yearly: p.mix.mixType === YEARLY_MIX,
       };
     }
     const p = await commands.radio(s.seed, s.id);
@@ -43,6 +47,7 @@
       image: p.imageUrl,
       round: s.seed === "artist",
       tracks: p.tracks,
+      yearly: false,
     };
   }
 
@@ -83,6 +88,7 @@
       favorite={"mix" in source ? { kind: "mix", id: source.mix } : undefined}
       pin={"mix" in source ? { kind: "mix", id: source.mix, title: view.title } : undefined}
       queueable
+      external={view.yearly ? { label: t.views.mix.openRewind, onclick: openRewind } : undefined}
     >
       {#snippet meta()}
         {t.common.tracks(view?.tracks.length ?? 0)}

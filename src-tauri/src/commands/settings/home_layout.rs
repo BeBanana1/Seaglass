@@ -173,6 +173,7 @@ mod tests {
             key: key.into(),
             title: key.to_lowercase(),
             items: Vec::new(),
+            rewind: None,
         }
     }
 

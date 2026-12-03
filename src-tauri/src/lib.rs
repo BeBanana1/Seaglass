@@ -234,6 +234,7 @@ pub fn run() {
             commands::later::save_for_later,
             commands::later::set_saved_for_later,
             commands::project::open_project_page,
+            commands::rewind::open_rewind,
             commands::player::play_tracks,
             commands::blind_test::blind_test_start,
             commands::blind_test::blind_test_answer,

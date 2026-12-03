@@ -12,6 +12,9 @@ export const fr = {
     skipFeatured: "Passer",
     skipFeaturedHint: "Mettre un autre album à la une",
     mostPlayed: "Vos plus écoutés",
+    // TIDAL Rewind card (#129).
+    rewindSub: "Votre année en musique",
+    rewindHint: "Ouvrir votre Rewind dans le navigateur",
   },
   homeEditor: {
     hint:
@@ -178,6 +181,7 @@ export const fr = {
     trackRadio: "Des titres proches de ce morceau.",
     artistRadio: "Des titres proches de cet artiste.",
     empty: "Aucun titre disponible.",
+    openRewind: "Voir mon Rewind",
   },
   // Local smart playlists (#383).
   smart: {
@@ -257,6 +261,8 @@ export const en: typeof fr = {
     skipFeatured: "Skip",
     skipFeaturedHint: "Feature another album",
     mostPlayed: "Your most played",
+    rewindSub: "Your year in music",
+    rewindHint: "Open your Rewind in the browser",
   },
   homeEditor: {
     hint: "Hide the sections you don't use and choose their order. New sections appear in their usual place.",
@@ -418,6 +424,7 @@ export const en: typeof fr = {
     trackRadio: "Tracks similar to this song.",
     artistRadio: "Tracks similar to this artist.",
     empty: "No tracks available.",
+    openRewind: "See my Rewind",
   },
   smart: {
     title: "Smart lists",

@@ -165,6 +165,12 @@ export const settingsHandlers: Handlers = {
     } else console.info("open_project_page", page);
     return null;
   },
+  // TIDAL Rewind (#129): the generic page (the personal link is only known to the backend).
+  open_rewind: () => {
+    if (__DEMO__) window.open("https://rewind.tidal.com/", "_blank", "noopener");
+    else console.info("open_rewind");
+    return null;
+  },
   // #192: `?crash=1` simulates a crash on the previous launch (toast and report).
   take_crash_notice: () => params.get("crash") === "1",
   last_crash_report: () =>

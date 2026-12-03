@@ -11,6 +11,8 @@
 //! - `cargo test live_hires_twin_album -- --ignored --nocapture`: hi-res twin album (#59).
 //! - `cargo test live_locale -- --ignored --nocapture`: home titles in English (#7).
 //! - `cargo test live_home_pages -- --ignored --nocapture`: all the home pages (#207).
+//! - `cargo test live_rewind -- --ignored --nocapture`: TIDAL Rewind on home (#129), only
+//!   while TIDAL runs it (December).
 //! - `cargo test live_blocks -- --ignored --nocapture`: blocks, in `live_blocks.rs`
 //!   (**modifies the account**, then restores it).
 //! - `cargo test live_cleanup -- --ignored --nocapture`: list cleanup (#382), in
@@ -41,6 +43,35 @@ pub(super) async fn client() -> TidalClient {
         "no session"
     );
     client
+}
+
+/// While Rewind runs: the Shortcuts row has the Rewind card and the year's mix first, and
+/// the personal link is remembered (never printed).
+#[tokio::test]
+#[ignore = "network and TIDAL session required, December only"]
+async fn live_rewind() {
+    let client = client().await;
+    let start = client.home_start().await.unwrap();
+    let shortcuts = start
+        .rows
+        .iter()
+        .find(|r| r.key == super::rewind::SHORTCUTS_KEY)
+        .expect("no Shortcuts row");
+    let rewind = shortcuts
+        .rewind
+        .as_deref()
+        .expect("no Rewind link in the feed");
+    let first = match &shortcuts.items[0] {
+        MediaItem::Mix(m) => m,
+        other => panic!("first shortcut is not a mix: {other:?}"),
+    };
+    println!(
+        "{rewind}: first shortcut \"{}\" {:?}",
+        first.title, first.mix_type
+    );
+    assert_eq!(first.mix_type.as_deref(), Some("HISTORY_YEARLY_MIX"));
+    let url = client.rewind_url();
+    assert!(url.starts_with("https://rewind.tidal.com/") && url != super::rewind::REWIND_HOME);
 }
 
 /// Home follows `page.cursor`: more rows than the first page (11 on 2026-11-05), unique

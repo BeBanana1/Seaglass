@@ -25,6 +25,7 @@
     description,
     onRadio,
     onEdit,
+    external,
   }: {
     image: string | null;
     /** Page type ("Album", "Playlist"...). */
@@ -49,6 +50,8 @@
     onRadio?: () => void;
     /** "Edit" button (your own playlist, #201). */
     onEdit?: () => void;
+    /** Button opening a page in the browser (TIDAL Rewind on the yearly mix, #129). */
+    external?: { label: string; onclick: () => void };
   } = $props();
 
   async function play(shuffle: boolean) {
@@ -78,7 +81,7 @@
     <h1>{title}</h1>
     {#if meta}<div class="meta">{@render meta()}</div>{/if}
     {#if description}<p class="description">{description}</p>{/if}
-    {#if trackIds.length > 0 || favorite || later || onEdit}
+    {#if trackIds.length > 0 || favorite || later || onEdit || external}
       <div class="actions">
         {#if trackIds.length > 0}
           <button class="primary" onclick={() => play(false)}>
@@ -138,6 +141,16 @@
           <button class="secondary" onclick={onRadio}>
             <Icon name="radio" size={16} />
             {t.views.header.radio}
+          </button>
+        {/if}
+        {#if external}
+          <button
+            class="secondary icon"
+            onclick={external.onclick}
+            title={external.label}
+            aria-label={external.label}
+          >
+            <Icon name="external" size={18} />
           </button>
         {/if}
       </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import type { MediaItem } from "../lib/ipc";
   import Card from "./Card.svelte";
 
@@ -8,6 +9,7 @@
     row = false,
     notes,
     more,
+    insert,
   }: {
     items: MediaItem[];
     title?: string;
@@ -17,6 +19,8 @@
     notes?: string[];
     /** Link on the right of the title ("View artist", #350). */
     more?: { label: string; onclick: () => void };
+    /** Extra card placed before `items[at]` (TIDAL Rewind card, #129). */
+    insert?: { at: number; card: Snippet };
   } = $props();
 </script>
 
@@ -30,6 +34,7 @@
     {:else if title}<h2>{title}</h2>{/if}
     <div class="items" class:row>
       {#each items as item, i (`${item.kind}-${i}`)}
+        {#if insert && insert.at === i}{@render insert.card()}{/if}
         {#if notes}
           <div class="noted">
             <Card {item} />
@@ -39,6 +44,7 @@
           <Card {item} />
         {/if}
       {/each}
+      {#if insert && insert.at >= items.length}{@render insert.card()}{/if}
     </div>
   </section>
 {/if}

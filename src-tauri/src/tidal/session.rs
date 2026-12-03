@@ -83,6 +83,8 @@ impl TidalClient {
         self.availability.clear();
         self.playlists.clear();
         self.versions.clear();
+        // Personal Rewind link (#129): another account must not open it.
+        self.rewind.set(None);
     }
 
     /// Waits for the session to be lost along the way: TIDAL refused the refresh, the user

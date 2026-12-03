@@ -14,6 +14,7 @@ use super::api::{API_V2, TidalClient};
 use super::mix::RawMix;
 use super::models::{HomeRow, MediaItem};
 use super::raw::{RawAlbumFull, RawArtistFull, RawHome, RawHomePage, RawHomeRow, RawPlaylist};
+use super::rewind::{self, RewindLink};
 
 /// Maximum number of pages read (two exist).
 const MAX_PAGES: usize = 5;
@@ -33,12 +34,14 @@ struct FirstPage {
     user: Option<u64>,
     locale: &'static str,
     rows: Vec<HomeRow>,
+    rewind: Option<RewindLink>,
     cursor: String,
 }
 
 impl TidalClient {
     /// All the home rows, later pages included. Only albums, artists, playlists and mixes
-    /// are kept (`TRACK` without an album and `DEEP_LINK` are ignored). Tests only: the app
+    /// are kept (`TRACK` without an album is ignored, and of the `DEEP_LINK`s only Rewind's,
+    /// `rewind.rs`). Tests only: the app
     /// goes through `home_start` then `home_rest`.
     #[cfg(test)]
     pub async fn home(&self) -> Result<Vec<HomeRow>> {
@@ -54,7 +57,8 @@ impl TidalClient {
         let user = self.user_id().await.ok();
         let locale = crate::i18n::tidal_locale();
         let raw = self.home_page(locale, None).await?;
-        let rows = home_rows(raw.items, user);
+        let (mut rows, link) = home_rows(raw.items, user);
+        self.first_page_rewind(&mut rows, link.as_ref());
         let cursor = next_cursor(raw.page, &[]);
         let more = cursor.is_some();
         if let Ok(mut first) = self.home.0.lock() {
@@ -62,6 +66,7 @@ impl TidalClient {
                 user,
                 locale,
                 rows: rows.clone(),
+                rewind: link,
                 cursor,
             });
         }
@@ -75,11 +80,13 @@ impl TidalClient {
         let user = self.user_id().await.ok();
         let locale = crate::i18n::tidal_locale();
         let first = self.home.0.lock().ok().and_then(|mut f| f.take());
-        let (mut rows, cursor) = match first {
-            Some(f) if f.user == user && f.locale == locale => (f.rows, Some(f.cursor)),
+        let (mut rows, link, cursor) = match first {
+            Some(f) if f.user == user && f.locale == locale => (f.rows, f.rewind, Some(f.cursor)),
             _ => {
                 let raw = self.home_page(locale, None).await?;
-                (home_rows(raw.items, user), next_cursor(raw.page, &[]))
+                let (mut rows, link) = home_rows(raw.items, user);
+                self.first_page_rewind(&mut rows, link.as_ref());
+                (rows, link, next_cursor(raw.page, &[]))
             }
         };
         let mut cursors: Vec<String> = cursor.into_iter().collect();
@@ -91,13 +98,22 @@ impl TidalClient {
                     break;
                 }
             };
-            rows.extend(home_rows(raw.items, user));
+            rows.extend(home_rows(raw.items, user).0);
             match next_cursor(raw.page, &cursors) {
                 Some(next) => cursors.push(next),
                 None => break,
             }
         }
+        // A yearly mix may come on a later page (the Shortcuts row is on the first one).
+        rewind::apply(&mut rows, link.as_ref());
         Ok(rows)
+    }
+
+    /// Rewind (#129) of the first page, which holds the Shortcuts row: remembers the
+    /// personal link (forgotten when the feed no longer has it) and updates the rows.
+    fn first_page_rewind(&self, rows: &mut [HomeRow], link: Option<&RewindLink>) {
+        self.rewind.set(link.map(|l| l.url.clone()));
+        rewind::apply(rows, link);
     }
 
     async fn home_page(&self, locale: &str, cursor: Option<&str>) -> Result<RawHome> {
@@ -120,24 +136,32 @@ fn next_cursor(page: Option<RawHomePage>, seen: &[String]) -> Option<String> {
     (seen.len() + 1 < MAX_PAGES && !seen.contains(&cursor)).then_some(cursor)
 }
 
-/// Rows kept from a page (a row without a readable item is dropped). Several rows may
-/// share a key ("Because you listened to"): the layout groups them (`home_layout.rs`).
-fn home_rows(raw: Vec<RawHomeRow>, user: Option<u64>) -> Vec<HomeRow> {
-    raw.into_iter()
+/// Rows kept from a page (a row without a readable item is dropped), and the page's
+/// Rewind link if any. Several rows may share a key ("Because you listened to"): the
+/// layout groups them (`home_layout.rs`).
+fn home_rows(raw: Vec<RawHomeRow>, user: Option<u64>) -> (Vec<HomeRow>, Option<RewindLink>) {
+    let mut link = None;
+    let rows = raw
+        .into_iter()
         .filter_map(|row| {
-            let items: Vec<MediaItem> = row
-                .items
-                .into_iter()
-                .filter_map(|it| home_item(&it.kind, it.data, user))
-                .collect();
+            let mut items = Vec::new();
+            for it in row.items {
+                if it.kind == "DEEP_LINK" {
+                    link = link.take().or_else(|| rewind::rewind_link(&it.data));
+                } else if let Some(item) = home_item(&it.kind, it.data, user) {
+                    items.push(item);
+                }
+            }
             let title = row.title.unwrap_or_default();
             (!items.is_empty()).then(|| HomeRow {
                 key: row_key(row.module_id.as_deref(), &title),
                 title,
                 items,
+                rewind: None,
             })
         })
-        .collect()
+        .collect();
+    (rows, link)
 }
 
 /// Stable key of a home row: the API's `moduleId` (the title is translated and may
@@ -219,12 +243,32 @@ mod tests {
             {"moduleId": "NEW_TRACK_SUGGESTIONS", "title": "Titres", "items": [{"type": "TRACK", "data": {}}]},
         ]}))
         .unwrap();
-        let rows = home_rows(raw.items, None);
+        let (rows, link) = home_rows(raw.items, None);
         assert_eq!(rows.len(), 2);
+        assert_eq!(link, None);
         assert!(
             rows.iter()
                 .all(|r| r.key == "BECAUSE_YOU_LISTENED_TO_ALBUM")
         );
+    }
+
+    /// The Rewind link of the Shortcuts row is read; the other deep links are dropped
+    /// (#129).
+    #[test]
+    fn rows_read_the_rewind_link() {
+        let raw: RawHome = serde_json::from_value(json!({"items": [
+            {"moduleId": "SHORTCUT_LIST", "title": "Shortcuts", "items": [
+                {"type": "DEEP_LINK", "data": {"id": "rewind_url", "title": "Rewind 2026",
+                    "url": "https://rewind.tidal.com/2026/u?src=app"}},
+                {"type": "DEEP_LINK", "data": {"id": "tidal://my-collection/tracks",
+                    "title": "My Tracks", "url": "tidal://my-collection/tracks"}},
+                {"type": "ALBUM", "data": {"id": 1, "title": "a"}},
+            ]},
+        ]}))
+        .unwrap();
+        let (rows, link) = home_rows(raw.items, None);
+        assert_eq!(rows[0].items.len(), 1);
+        assert_eq!(link.unwrap().title, "Rewind 2026");
     }
 
     #[test]

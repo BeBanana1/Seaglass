@@ -88,6 +88,7 @@ pub(super) fn home_row(state: &AppState) -> Option<HomeRow> {
         key: HOME_KEY.to_owned(),
         title: tr("Écoutés dans Seaglass", "Played in Seaglass").to_owned(),
         items: albums.into_iter().map(MediaItem::Album).collect(),
+        rewind: None,
     })
 }
 
