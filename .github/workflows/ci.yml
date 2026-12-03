@@ -167,9 +167,10 @@ jobs:
           cargo test --all-targets
 
       # End-to-end smoke tests (#111, docs/release.md): the real app built with the `e2e` feature
-      # (fake TIDAL server, fake engine, secrets in memory), driven through tauri-driver and the
-      # WebView2 driver matching the runner's runtime. The build replaces the placeholder
-      # frontend with the real one and reuses the dependencies compiled by `cargo test`.
+      # (fake TIDAL server, fake engine, secrets in memory), started by the harness with WebView2's
+      # DevTools on a fixed port, then driven by WebdriverIO through the WebView2 driver matching
+      # the runner's runtime. The build replaces the placeholder frontend with the real one and
+      # reuses the dependencies compiled by `cargo test`.
       - uses: pnpm/action-setup@v6
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -183,27 +184,19 @@ jobs:
 
       - name: End-to-end
         env:
-          SEAGLASS_E2E_DRIVER_LOG: ${{ runner.temp }}\msedgedriver.log
-          RUST_LOG: info,tauri=debug,wry=debug
+          SEAGLASS_E2E_DRIVER_LOG: ${{ runner.temp }}/msedgedriver.log
         run: |
-          cargo install tauri-driver --version 2.2.0 --locked
           pnpm install --frozen-lockfile
           pnpm --dir e2e install --frozen-lockfile
           pnpm --dir e2e build
           pnpm --dir e2e test
 
-      # The app's own log and its output when launched alone: why a session could not start.
-      - name: End-to-end diagnostics
+      # The app's log and the driver's when the suite fails.
+      - name: End-to-end logs
         if: failure()
         run: |
-          find "$LOCALAPPDATA/dev.seaglass.e2e" "$APPDATA/dev.seaglass.e2e" -maxdepth 2 2>/dev/null || true
           cat "$LOCALAPPDATA"/dev.seaglass.e2e/logs/* 2>/dev/null || true
-          grep -v '^\s*"' "$RUNNER_TEMP/msedgedriver.log" | grep -E 'INFO|WARNING|SEVERE|ERROR' | head -120 || true
-          env | grep -i webview2 || true
-          ls -la "$TEMP" | grep -i scoped || true
-          find "$TEMP" -maxdepth 3 -name DevToolsActivePort 2>/dev/null || true
-          reg query 'HKLM\SOFTWARE\Policies\Microsoft\Edge' //s 2>/dev/null | head -40 || true
-          SEAGLASS_E2E_SERVER=http://127.0.0.1:9 RUST_LOG=debug timeout 20 src-tauri/target/debug/seaglass.exe; echo "exit $?"
+          grep -E 'INFO|WARNING|SEVERE' "$RUNNER_TEMP/msedgedriver.log" | head -100 || true
 
   # Website (#18): its own package, outside the app. The build fails if inline code that
   # the server's CSP would block is left in a page (site/scripts/no-inline.mjs).

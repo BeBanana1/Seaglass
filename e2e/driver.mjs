@@ -1,5 +1,5 @@
 // WebView2's WebDriver (`msedgedriver.exe`), fetched from Microsoft for the exact version of the
-// installed WebView2 runtime: tauri-driver refuses a driver of another major version. Kept in
+// installed WebView2 runtime: a driver of another major version refuses it. Kept in
 // `e2e/.driver/<version>/` (gitignored), fetched again only when the runtime updates.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";

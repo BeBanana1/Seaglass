@@ -78,8 +78,13 @@ test("a setting changes from the Settings page", async () => {
 });
 
 test("a search returns results", async () => {
-  await app.keys("/");
-  const input = await app.$("main input");
+  for (const button of await app.$$("nav button")) {
+    if ((await button.getText()) === "Search") {
+      await button.click();
+      break;
+    }
+  }
+  const input = await app.$('main input[type="search"]');
   await input.waitForDisplayed();
   await input.setValue("tide");
   await until(
