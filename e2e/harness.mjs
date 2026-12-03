@@ -75,6 +75,18 @@ export async function startHarness() {
     const exited = new Promise((r) => app.once("exit", r));
     app.kill();
     await exited;
+    // Its WebView2 processes end a moment later: the next app must not find the old DevTools
+    // still listening on the port.
+    const until = Date.now() + 15_000;
+    while (Date.now() < until) {
+      try {
+        await fetch(`http://127.0.0.1:${DEVTOOLS_PORT}/json/version`);
+        await sleep(200);
+      } catch {
+        return;
+      }
+    }
+    throw new Error(`port ${DEVTOOLS_PORT} still answers after the app exited`);
   };
 
   return {

@@ -7,8 +7,8 @@
       {
         "label": "main",
         "title": "Seaglass",
-        "width": 1100,
-        "height": 720,
+        "width": 1000,
+        "height": 700,
         "minWidth": 720,
         "minHeight": 480,
         "visible": false,

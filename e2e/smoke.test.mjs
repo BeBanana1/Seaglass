@@ -94,7 +94,8 @@ test("a search returns results", async () => {
 });
 
 test("playing a track fills the player bar and the position moves", async () => {
-  await (await row("Sea Glass")).doubleClick();
+  // On the title: in a narrow window (CI), the middle of the row is the album link.
+  await (await row("Sea Glass")).$(".title").doubleClick();
   await until(async () => (await nowPlaying()) === "Sea Glass", "player bar not updated");
   await until(async () => (await position()) > 0.5, "position does not move");
 });
