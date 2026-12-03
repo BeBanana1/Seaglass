@@ -265,11 +265,12 @@ internal object Playback {
             .setAudioAttributes(attributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
-            // No dynamic scheduling (`experimentalSetDynamicSchedulingEnabled`, #474): it made
-            // the playback thread sleep while the AudioTrack buffer was full, but caused
-            // micro-dropouts on Bluetooth headphones (#491). It can only be set when the
-            // player is created, not depending on the output. In offload (AAC), the player
-            // sleeps anyway (`isSleepingForOffload`): only FLAC loses out.
+            // Dynamic scheduling, Media3's default since 1.11 (#138): the playback thread
+            // sleeps while the AudioTrack buffer is full instead of waking every 10 ms
+            // (#474). Turned off in 1.5.1 for dropouts on Bluetooth headphones (#491); 1.11
+            // fixed its wake-up time and uses a fixed 500 ms PCM buffer. Only settable when
+            // the player is created: `experimentalSetDynamicSchedulingEnabled(false)` here
+            // turns it off again.
             .build()
         player.addListener(listener)
         player.addAnalyticsListener(analytics)
@@ -422,7 +423,11 @@ internal object Playback {
             eventTime: AnalyticsListener.EventTime,
             audioTrackConfig: AudioSink.AudioTrackConfig,
         ) {
-            Log.i(TAG, "AudioTrack: offload ${if (audioTrackConfig.offload) "active" else "inactive"}")
+            Log.i(
+                TAG,
+                "AudioTrack: offload ${if (audioTrackConfig.offload) "active" else "inactive"}, " +
+                    "buffer ${audioTrackConfig.bufferSize} bytes",
+            )
             // In offload (#474), the AudioTrack receives the compressed stream, decoded by the
             // audio chip.
             val format = if (audioTrackConfig.offload) "offload" else when (audioTrackConfig.encoding) {
@@ -437,6 +442,16 @@ internal object Playback {
                 put("samplerate", audioTrackConfig.sampleRate)
                 put("channelCount", Integer.bitCount(audioTrackConfig.channelConfig))
             }
+        }
+
+        /** An audible dropout: the AudioTrack ran dry (#138, checks dynamic scheduling). */
+        override fun onAudioUnderrun(
+            eventTime: AnalyticsListener.EventTime,
+            bufferSize: Int,
+            bufferSizeMs: Long,
+            elapsedSinceLastFeedMs: Long,
+        ) {
+            Log.w(TAG, "audio underrun: buffer ${bufferSizeMs} ms, last feed ${elapsedSinceLastFeedMs} ms ago")
         }
     }
 
