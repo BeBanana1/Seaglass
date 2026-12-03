@@ -87,16 +87,6 @@ jobs:
           pnpm test
           pnpm build
 
-      # Accessibility (#113, docs/interface.md): axe-core on the UI preview with the invented
-      # catalog, in the runner's Chrome. Every rule in the default theme, contrast in every theme
-      # on three views. Fails on a serious or critical violation.
-      - name: Accessibility
-        run: |
-          pnpm vite --port 1420 --strictPort > /tmp/vite.log 2>&1 &
-          for i in $(seq 60); do curl -sf http://localhost:1420/ > /dev/null && break; sleep 1; done
-          node scripts/a11y-audit.mjs --themes=seaglass --fail
-          node scripts/a11y-audit.mjs --contrast-only --routes=home,album,nowplaying --fail
-
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -132,6 +122,34 @@ jobs:
         run: |
           pnpm audit --prod --ignore-registry-errors
           cargo audit --file src-tauri/Cargo.lock
+
+  # Accessibility (#113, docs/interface.md): axe-core on the UI preview with the invented catalog,
+  # in the runner's Chrome. Every rule in the default theme, contrast in every theme on three
+  # views. Fails on a serious or critical violation. Its own job, next to `linux` (#144): no
+  # system libraries nor Rust, and the audit is mostly waits (~2 s per page), so four browsers
+  # share the pages.
+  a11y:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Accessibility
+        run: |
+          pnpm vite --port 1420 --strictPort > /tmp/vite.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:1420/ > /dev/null && break; sleep 1; done
+          node scripts/a11y-audit.mjs --themes=seaglass --jobs=4 --fail
+          node scripts/a11y-audit.mjs --contrast-only --routes=home,album,nowplaying --jobs=4 --fail
 
   # The `#[cfg(windows)]` code (SMTC, Job Object, WASAPI) is not compiled on Linux.
   windows:
