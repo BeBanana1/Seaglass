@@ -18,7 +18,10 @@ const ROOT = join(import.meta.dirname, "..");
 /** Identifier of `tauri.e2e.conf.json`: its folders are the test build's own. */
 const IDENTIFIER = "dev.seaglass.e2e";
 const DRIVER_PORT = 4444;
-/** WebView2's DevTools port of the app under test. */
+/**
+ * WebView2's DevTools port of the app under test, set by `additionalBrowserArgs` in
+ * `tauri.e2e.conf.json`: GitHub's runners ignore `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`.
+ */
 const DEVTOOLS_PORT = 9230;
 export const APP =
   process.env.SEAGLASS_E2E_APP ?? join(ROOT, "src-tauri", "target", "debug", "seaglass.exe");
@@ -83,7 +86,6 @@ export async function startHarness() {
         env: {
           ...process.env,
           SEAGLASS_E2E_SERVER: server.url,
-          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${DEVTOOLS_PORT}`,
         },
         stdio: ["ignore", "inherit", "inherit"],
       });

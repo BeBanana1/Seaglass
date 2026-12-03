@@ -1,5 +1,20 @@
 {
   "identifier": "dev.seaglass.e2e",
   "productName": "Seaglass E2E",
-  "build": { "beforeBuildCommand": "pnpm build" }
+  "build": { "beforeBuildCommand": "pnpm build" },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Seaglass",
+        "width": 1100,
+        "height": 720,
+        "minWidth": 720,
+        "minHeight": 480,
+        "visible": false,
+        "dragDropEnabled": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9230"
+      }
+    ]
+  }
 }
