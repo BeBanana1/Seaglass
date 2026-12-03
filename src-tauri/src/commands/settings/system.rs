@@ -76,6 +76,10 @@ pub async fn set_autostart(app: AppHandle, enabled: bool) -> CmdResult<bool> {
 /// launch if it is on (turned off in the Task Manager, it is not touched).
 #[cfg(desktop)]
 pub(crate) fn refresh_autostart(app: &AppHandle) {
+    // End-to-end tests (#111): the entry is shared with the installed app, never touched.
+    if cfg!(feature = "e2e") {
+        return;
+    }
     let manager = app.autolaunch();
     if manager.is_enabled().unwrap_or(false)
         && let Err(e) = manager.enable()

@@ -1,9 +1,17 @@
+// The end-to-end test build (#111) swaps mpv for a fake engine: the mpv code it leaves unused
+// is still the shipped one.
+#![cfg_attr(feature = "e2e", allow(dead_code))]
+
 #[cfg(target_os = "android")]
 mod android;
 #[cfg(any(target_os = "android", test))]
 mod apk_update;
 mod commands;
 mod content;
+// End-to-end test build (#111): desktop only, never shipped. Compiled in tests for its own.
+#[cfg(all(desktop, any(feature = "e2e", test)))]
+#[cfg_attr(not(feature = "e2e"), allow(dead_code))]
+mod e2e;
 mod engine;
 #[cfg(desktop)]
 mod export;
@@ -47,6 +55,9 @@ const DB_FILE: &str = "seaglass.db";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before anything reads a secret: the test build never sees the Credential Manager.
+    #[cfg(all(desktop, feature = "e2e"))]
+    e2e::init();
     logs::init();
 
     // The desktop single instance must be the first plugin: this one comes after.

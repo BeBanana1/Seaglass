@@ -1,0 +1,83 @@
+[
+  {
+    "id": 8001,
+    "title": "Sea Glass",
+    "version": null,
+    "duration": 214,
+    "explicit": false,
+    "artists": [
+      {
+        "id": 9001,
+        "name": "Marin Coste"
+      }
+    ],
+    "album": {
+      "id": 7001,
+      "title": "Low Tide Sessions",
+      "cover": null,
+      "vibrantColor": null
+    },
+    "mediaMetadata": {
+      "tags": ["LOSSLESS"]
+    },
+    "isrc": "XXE2E2608001",
+    "streamReady": true,
+    "allowStreaming": true,
+    "trackNumber": 1,
+    "volumeNumber": 1
+  },
+  {
+    "id": 8002,
+    "title": "Undertow",
+    "version": null,
+    "duration": 187,
+    "explicit": false,
+    "artists": [
+      {
+        "id": 9001,
+        "name": "Marin Coste"
+      }
+    ],
+    "album": {
+      "id": 7001,
+      "title": "Low Tide Sessions",
+      "cover": null,
+      "vibrantColor": null
+    },
+    "mediaMetadata": {
+      "tags": ["LOSSLESS"]
+    },
+    "isrc": "XXE2E2608002",
+    "streamReady": true,
+    "allowStreaming": true,
+    "trackNumber": 2,
+    "volumeNumber": 1
+  },
+  {
+    "id": 8003,
+    "title": "Brine",
+    "version": null,
+    "duration": 241,
+    "explicit": false,
+    "artists": [
+      {
+        "id": 9001,
+        "name": "Marin Coste"
+      }
+    ],
+    "album": {
+      "id": 7001,
+      "title": "Low Tide Sessions",
+      "cover": null,
+      "vibrantColor": null
+    },
+    "mediaMetadata": {
+      "tags": ["LOSSLESS"]
+    },
+    "isrc": "XXE2E2608003",
+    "streamReady": true,
+    "allowStreaming": true,
+    "trackNumber": 3,
+    "volumeNumber": 1
+  }
+]

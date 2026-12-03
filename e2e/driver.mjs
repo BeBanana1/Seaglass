@@ -1,0 +1,50 @@
+// WebView2's WebDriver (`msedgedriver.exe`), fetched from Microsoft for the exact version of the
+// installed WebView2 runtime: tauri-driver refuses a driver of another major version. Kept in
+// `e2e/.driver/<version>/` (gitignored), fetched again only when the runtime updates.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+/** Microsoft's WebView2 runtime client id in EdgeUpdate. */
+const RUNTIME = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+const KEYS = [
+  `HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\${RUNTIME}`,
+  `HKCU\\SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\${RUNTIME}`,
+];
+
+export function webview2Version() {
+  for (const key of KEYS) {
+    try {
+      const out = execFileSync("reg", ["query", key, "/v", "pv"], { encoding: "utf8" });
+      const version = /pv\s+REG_SZ\s+([\d.]+)/.exec(out)?.[1];
+      if (version && version !== "0.0.0.0") return version;
+    } catch {
+      // Key absent: try the next one.
+    }
+  }
+  throw new Error("WebView2 runtime not found in the registry");
+}
+
+/** Path of `msedgedriver.exe` matching the runtime, downloaded if needed. */
+export async function edgeDriver() {
+  const version = webview2Version();
+  const dir = join(import.meta.dirname, ".driver", version);
+  const exe = join(dir, "msedgedriver.exe");
+  if (existsSync(exe)) return exe;
+  mkdirSync(dir, { recursive: true });
+  const url = `https://msedgedriver.microsoft.com/${version}/edgedriver_win64.zip`;
+  console.log(`fetching msedgedriver ${version}`);
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`msedgedriver ${version}: HTTP ${resp.status}`);
+  const zip = join(dir, "edgedriver.zip");
+  writeFileSync(zip, Buffer.from(await resp.arrayBuffer()));
+  // Windows' own bsdtar reads zip archives (a GNU tar earlier in PATH, Git's, does not).
+  const tar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+  execFileSync(tar, ["-xf", zip, "-C", dir]);
+  if (!existsSync(exe)) throw new Error(`msedgedriver.exe missing from ${url}`);
+  return exe;
+}
+
+if (import.meta.url === `file:///${process.argv[1].replaceAll("\\", "/")}`) {
+  console.log(await edgeDriver());
+}

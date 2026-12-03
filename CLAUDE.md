@@ -27,6 +27,7 @@ This file only keeps what matters for every task. Implementation notes live in `
 | Secrets | `keyring` (Credential Manager on Windows) |
 | Integrations | Windows SMTC (`windows` crate), MPRIS on Linux (`zbus` 5, already pulled in by the plugins, #312), notification area icon (`tauri`, `tray-icon` feature), Discord presence (hand-written IPC, #215), Last.fm (later) |
 | Type generation | `ts-rs` (dev-dependency only: TypeScript types for the UI from the Rust ones, #44) |
+| End-to-end tests | `tauri-driver` + WebDriver for WebView2 (`msedgedriver`, fetched to match the runtime), `webdriverio` in its own package `e2e/`, `e2e` Cargo feature (fake TIDAL server and engine, #111) |
 | Website | Astro + Starlight in `site/` (own package, not shipped in the app, GitHub #18) |
 | Updates | `tauri-plugin-updater` (signed NSIS installer, `latest.json` manifest) |
 | System | `tauri-plugin-autostart` (launch at startup, driven from Rust only), `tauri-plugin-single-instance` (single instance, #83), `tauri-plugin-opener` (links in the browser, from Rust only, #188), `tauri-plugin-global-shortcut` (global shortcuts, from Rust only, #413), `qrcode` without its default features (Jam QR code as SVG, #25), `tokio-tungstenite` (connection to the Jam relay, #25; with `rustls`, `rustls-platform-verifier` and `futures-util` as direct dependencies, already compiled by `reqwest`) |
@@ -43,6 +44,7 @@ seaglass/
 ├─ .github/                  # CI (workflows/ci.yml, GitHub Actions), issue and PR templates
 ├─ spike/                    # phase 0: throwaway Python scripts
 ├─ relay/                    # Jam relay (#25): separate crate, Docker behind Caddy
+├─ e2e/                      # end-to-end smoke tests (#111): fake TIDAL server, WebdriverIO, own package
 ├─ site/                     # project website (#517): Astro + Starlight (GitHub #18), own package, scripts/publish-site.ps1
 ├─ src/                      # Svelte frontend
 │  ├─ app/                   # App.svelte's logic: shell state, Android Back, outside requests, window events
@@ -70,6 +72,7 @@ seaglass/
       ├─ player/             # actor.rs, command.rs (`Cmd`), dispatch.rs, playback.rs (engine window), controls.rs, queue.rs, state.rs
       ├─ mpv/                # engine.rs (mpv engine), process.rs, ipc.rs, events.rs, serve.rs (MPDs served over local HTTP)
       ├─ store/              # SQLite (including snapshots.rs: copies of lists)
+      ├─ e2e/                # `e2e` feature only (#111): in-memory keyring, fake engine; tidal/e2e.rs routes TIDAL to the fake server
       ├─ tls.rs              # TLS config of the app's WebSockets (Jam relay, tunnel, Pushkin)
       ├─ handoff/            # playback handoff with the linked computer, phone side (#414): transport.rs, credentials.rs
       ├─ foreign/            # links from other services: Jam (#229, links.rs, meta.rs, matching.rs), playlist import (#328, playlists.rs, import.rs)
@@ -145,6 +148,7 @@ cargo test dump_ui_fixtures -- --ignored          # UI preview data
 pnpm format                                       # Prettier on src/ (CI: pnpm format:check)
 pnpm check
 pnpm test                                         # frontend tests (vitest)
+pnpm --dir e2e build; pnpm --dir e2e test          # end-to-end smoke tests, Windows (docs/release.md)
 pnpm --dir site dev                               # website (build: `build`, then `preview` under the server's CSP)
 pnpm release                                      # signed installer in release/ (see docs/release.md)
 pnpm release:all -Publish                         # Windows + Android + Linux (WSL), tag, GitHub release

@@ -2,3 +2,7 @@
 src/lib/mock/fixtures.json
 # Generated from the Rust types by ts-rs (`cargo test`, #44): CI checks them against Rust instead.
 src/lib/bindings/
+# End-to-end tests (#111): dependencies and the downloaded WebView2 driver.
+e2e/node_modules/
+e2e/.driver/
+e2e/pnpm-lock.yaml

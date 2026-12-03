@@ -25,3 +25,6 @@ release/
 
 # Claude Code session worktrees (local)
 .claude/worktrees/
+
+# End-to-end tests (#111): WebView2 driver fetched by e2e/driver.mjs
+e2e/.driver/

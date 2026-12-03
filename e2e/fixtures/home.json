@@ -1,0 +1,45 @@
+{
+  "items": [
+    {
+      "moduleId": "E2E_PICKS",
+      "title": "Picked for the tests",
+      "items": [
+        {
+          "type": "ALBUM",
+          "data": {
+            "id": 7001,
+            "title": "Low Tide Sessions",
+            "cover": null,
+            "vibrantColor": null,
+            "artists": [
+              {
+                "id": 9001,
+                "name": "Marin Coste"
+              }
+            ],
+            "releaseDate": "2026-05-14",
+            "numberOfTracks": 3,
+            "type": "ALBUM",
+            "explicit": false,
+            "mediaMetadata": {
+              "tags": ["LOSSLESS"]
+            },
+            "duration": 642,
+            "copyright": "Invented for the Seaglass end-to-end tests"
+          }
+        },
+        {
+          "type": "ARTIST",
+          "data": {
+            "id": 9001,
+            "name": "Marin Coste",
+            "picture": null
+          }
+        }
+      ]
+    }
+  ],
+  "page": {
+    "cursor": null
+  }
+}

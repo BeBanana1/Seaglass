@@ -63,7 +63,10 @@ impl Pushkin {
     pub fn start(tidal: Arc<TidalClient>) -> (Self, mpsc::Receiver<PlaybackTaken>) {
         let (control, control_rx) = mpsc::unbounded_channel();
         let (taken, taken_rx) = mpsc::channel(4);
-        tauri::async_runtime::spawn(run(tidal, control_rx, taken));
+        // End-to-end tests (#111): no WebSocket to fake, the playback stays local.
+        if !cfg!(feature = "e2e") {
+            tauri::async_runtime::spawn(run(tidal, control_rx, taken));
+        }
         (Self { control }, taken_rx)
     }
 
@@ -142,7 +145,7 @@ impl TidalClient {
             let (token, _) = self.credentials(rejected.as_deref()).await?;
             let resp = self
                 .http
-                .post(format!("{API_V1}rt/connect"))
+                .post(super::e2e::route(format!("{API_V1}rt/connect")))
                 .bearer_auth(&token)
                 .header(CONTENT_TYPE, "application/json")
                 .send()

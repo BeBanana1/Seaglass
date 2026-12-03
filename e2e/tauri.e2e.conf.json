@@ -1,0 +1,5 @@
+{
+  "identifier": "dev.seaglass.e2e",
+  "productName": "Seaglass E2E",
+  "build": { "beforeBuildCommand": "pnpm build" }
+}

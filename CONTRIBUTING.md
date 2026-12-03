@@ -28,7 +28,9 @@ pnpm check
 pnpm test
 ```
 
-`pnpm format` runs Prettier on `src/`; CI runs `pnpm format:check` and fails on unformatted code. To keep `git blame` useful across the commit that formatted the whole frontend, run once: `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+`pnpm format` runs Prettier on `src/` and `e2e/`; CI runs `pnpm format:check` and fails on unformatted code. To keep `git blame` useful across the commit that formatted the whole frontend, run once: `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+
+On Windows, the end-to-end smoke tests (`e2e/`, the real app against a fake TIDAL server, no account needed) also run in CI: `cargo install tauri-driver --version 2.2.0 --locked` once, then `pnpm --dir e2e install`, `pnpm --dir e2e build` and `pnpm --dir e2e test`. They also run next to an installed Seaglass, which they never touch ([`docs/release.md`](docs/release.md), "End-to-end tests").
 
 Tests marked `#[ignore]` (`cargo test live_… -- --ignored`) call the real TIDAL API or a real mpv, and some **modify the account**: read the test before running it.
 

@@ -166,6 +166,29 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test --all-targets
 
+      # End-to-end smoke tests (#111, docs/release.md): the real app built with the `e2e` feature
+      # (fake TIDAL server, fake engine, secrets in memory), driven through tauri-driver and the
+      # WebView2 driver matching the runner's runtime. The build replaces the placeholder
+      # frontend with the real one and reuses the dependencies compiled by `cargo test`.
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            e2e/pnpm-lock.yaml
+
+      - name: End-to-end
+        run: |
+          cargo install tauri-driver --version 2.2.0 --locked
+          pnpm install --frozen-lockfile
+          pnpm --dir e2e install --frozen-lockfile
+          pnpm --dir e2e build
+          pnpm --dir e2e test
+
   # Website (#18): its own package, outside the app. The build fails if inline code that
   # the server's CSP would block is left in a page (site/scripts/no-inline.mjs).
   site:

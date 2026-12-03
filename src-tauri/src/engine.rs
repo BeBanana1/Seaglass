@@ -132,9 +132,12 @@ pub(crate) trait Engine {
     async fn apply(&self, op: Op) -> Result<(), String>;
 }
 
+/// End-to-end tests (#111): a fake engine, no mpv.
+#[cfg(all(desktop, feature = "e2e"))]
+pub use crate::e2e::engine::{FakeEngine as ActiveEngine, Launch};
 #[cfg(mobile)]
 pub use crate::media3::{Launch, Media3Engine as ActiveEngine};
-#[cfg(desktop)]
+#[cfg(all(desktop, not(feature = "e2e")))]
 pub use crate::mpv::engine::{Launch, MpvEngine as ActiveEngine};
 
 /// Engine problem to show as a banner after a failed launch or a stop (#92).

@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.161
+
+- chore: end-to-end smoke tests on Windows, run in CI: the real app against a fake TIDAL server and a fake playback engine, built with the `e2e` feature (#111).
+
 ## 0.5.160
 
 - TIDAL Rewind: the year's mix shows its cover, comes first in the home's Shortcuts while Rewind runs, next to a card that opens your Rewind in the browser; the mix's page has a "See my Rewind" button (#129).
