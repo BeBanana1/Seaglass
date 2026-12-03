@@ -224,8 +224,10 @@
     overflow: hidden;
   }
 
+  /* Wraps in a narrow window (#113): at the minimum size, the last buttons left the screen. */
   .actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     margin-top: 8px;
   }
