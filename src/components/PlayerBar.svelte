@@ -77,7 +77,11 @@
     </button>
     <SleepTimer />
     <Volume />
-    <button class="toggle" onclick={() => commands.openMiniPlayer()} title={t.player.miniPlayer}>
+    <button
+      class="toggle mini"
+      onclick={() => commands.openMiniPlayer()}
+      title={t.player.miniPlayer}
+    >
       <Icon name="miniPlayer" />
     </button>
     <button class="toggle" class:on={queueOpen} onclick={onToggleQueue} title={t.player.queue}>
@@ -209,6 +213,36 @@
 
   .toggle.on {
     color: var(--accent);
+  }
+
+  /* Narrow window (#113: 200 % scaling on a 1080p screen leaves about 960 px). The right column
+     is a fixed set of controls wider than its `1fr`: it spilled over the center, the signal chip
+     under Repeat, then under Previous / Pause / Next. Steps, measured in every theme: the chip
+     goes first (the signal path stays in "Now playing", a click on the cover), then the mini
+     player button (Ctrl+M and the palette keep it), then the volume slider gets shorter. */
+  @media (max-width: 1100px) {
+    .signal-chip {
+      display: none;
+    }
+  }
+
+  /* Cassette's taller tape window reaches the chip's height: it overlapped up to ~1,250 px. */
+  @media (max-width: 1250px) {
+    :global([data-theme="cassette"]) .signal-chip {
+      display: none;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .toggle.mini {
+      display: none;
+    }
+  }
+
+  @media (max-width: 780px) {
+    .right :global(.volume .track) {
+      width: 56px;
+    }
   }
 
   /* Studio: the full audio chain replaces the pill, the cover is square.
