@@ -189,6 +189,14 @@ jobs:
           pnpm --dir e2e build
           pnpm --dir e2e test
 
+      # The app's own log and its output when launched alone: why a session could not start.
+      - name: End-to-end diagnostics
+        if: failure()
+        run: |
+          find "$LOCALAPPDATA/dev.seaglass.e2e" "$APPDATA/dev.seaglass.e2e" -maxdepth 2 2>/dev/null || true
+          cat "$LOCALAPPDATA"/dev.seaglass.e2e/logs/* 2>/dev/null || true
+          SEAGLASS_E2E_SERVER=http://127.0.0.1:9 RUST_LOG=debug timeout 20 src-tauri/target/debug/seaglass.exe; echo "exit $?"
+
   # Website (#18): its own package, outside the app. The build fails if inline code that
   # the server's CSP would block is left in a page (site/scripts/no-inline.mjs).
   site:
