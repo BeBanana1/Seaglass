@@ -22,6 +22,8 @@ export const fr = {
   unmute: "Rétablir le son",
   position: "Position",
   positionOf: (at: string, total: string) => `${at} sur ${total}`,
+  /** Read by a screen reader when the user changes track (#113). */
+  nowPlayingAnnounce: (title: string, artists: string) => `En lecture : ${title}, ${artists}`,
   miniPlayer: "Mini-lecteur (Ctrl+M)",
   miniOnTop: "Toujours au premier plan",
   miniBack: "Revenir à la grande fenêtre (Échap)",
@@ -125,6 +127,7 @@ export const en: typeof fr = {
   unmute: "Unmute",
   position: "Position",
   positionOf: (at: string, total: string) => `${at} of ${total}`,
+  nowPlayingAnnounce: (title: string, artists: string) => `Now playing: ${title}, ${artists}`,
   miniPlayer: "Mini player (Ctrl+M)",
   miniOnTop: "Always on top",
   miniBack: "Back to the full window (Esc)",

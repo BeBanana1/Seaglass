@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.162
+
+- Screen readers: the playing track in lists and the sidebar's current page are marked as current, "Now playing" takes focus and keeps it until closed, a change of track you make (Next, Previous, a track picked) is announced, the feed badge reads "1 new" and the accent colors have names (#113).
+
 ## 0.5.161
 
 - chore: end-to-end smoke tests on Windows, run in CI: the real app against a fake TIDAL server and a fake playback engine, built with the `e2e` feature (#111).

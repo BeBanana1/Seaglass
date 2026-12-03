@@ -594,14 +594,6 @@
     background: var(--bg-hover);
   }
 
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
-
   /* Switch reused from Settings: the themes already style it by its class name. */
   .setting-switch {
     position: relative;

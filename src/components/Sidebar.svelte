@@ -23,6 +23,8 @@
   ];
 
   const route = $derived(current());
+  /** A pinned list is the current page: it, not Library, gets `aria-current` (#113). */
+  const pinCurrent = $derived(ui.settings.pins.some(pinActive));
 
   function pinActive(pin: Pin): boolean {
     const r = route;
@@ -50,12 +52,15 @@
     <button
       class:active={entry.match.includes(route.name)}
       class:settings={entry.route.name === "settings"}
+      aria-current={entry.match.includes(route.name) && !pinCurrent ? "page" : undefined}
       onclick={() => replace(entry.route)}
     >
       {t.common.nav[entry.key]}
       {#if entry.key === "feed" && feed.unseen > 0}
+        <!-- The bare number reads as "Feed 1": a screen reader gets "1 new" instead. -->
         <span class="nav-badge" title={t.views.feed.unseen(feed.unseen)}>
-          {feed.unseen > 99 ? "99+" : feed.unseen}
+          <span aria-hidden="true">{feed.unseen > 99 ? "99+" : feed.unseen}</span>
+          <span class="sr-only">{t.views.feed.unseen(feed.unseen)}</span>
         </span>
       {/if}
     </button>
@@ -64,7 +69,12 @@
         <span class="pins-title">{t.library.pinned}</span>
         {#each ui.settings.pins as pin (pinKey(pin))}
           <div class="pin" class:active={pinActive(pin)}>
-            <button class="pin-open" onclick={() => replace(pinRoute(pin))} title={pinLabel(pin)}>
+            <button
+              class="pin-open"
+              aria-current={pinActive(pin) ? "page" : undefined}
+              onclick={() => replace(pinRoute(pin))}
+              title={pinLabel(pin)}
+            >
               {pinLabel(pin)}
             </button>
             <button

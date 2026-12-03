@@ -174,6 +174,7 @@
   bind:this={rowEl}
   use:swipeRight={{ enabled: swipeable, onSwipe: swipeToQueue }}
   role="listitem"
+  aria-current={active ? "true" : undefined}
   ondblclick={platform.mobile || selecting ? undefined : onPlay}
   onclick={onTap}
   onmousedown={onMousedown}

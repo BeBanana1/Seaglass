@@ -1294,6 +1294,21 @@ input {
   outline-offset: 2px;
 }
 
+/* A dialog focused as a whole (`use:modal`, #113) is not a stop of its own: no ring around it. */
+[role="dialog"]:focus-visible {
+  outline: none;
+}
+
+/* Text for screen readers only (#113). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 ::selection {
   background: color-mix(in oklab, var(--accent) 40%, transparent);
 }

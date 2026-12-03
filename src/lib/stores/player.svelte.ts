@@ -4,6 +4,7 @@ import { untrack } from "svelte";
 import { commands, events, type PlayerState, type Track, type TrackId } from "../ipc";
 import { platform } from "../platform.svelte";
 import { clockPosition, clockSample, type PositionClock } from "../positionClock";
+import { noteTrack } from "../trackAnnounce.svelte";
 
 const initial: PlayerState = {
   track: null,
@@ -79,6 +80,7 @@ function share(prev: PlayerState, next: PlayerState): PlayerState {
 function apply(s: PlayerState) {
   const next = share(player.state, s);
   player.state = next;
+  noteTrack(player.currentTrackId, next.track, next.blindTest);
   // A value equal to the previous one wakes nobody.
   player.currentTrack = next.track;
   player.currentTrackId = next.track?.id ?? null;
