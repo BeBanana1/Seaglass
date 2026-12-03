@@ -3,3 +3,8 @@
 allowBuilds:
   edgedriver: false
   geckodriver: false
+
+# archiver 8 (from webdriverio) still asks for readdir-glob 3, whose minimatch 10 is affected by
+# GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4; readdir-glob 4 moves to the fixed minimatch 11.
+overrides:
+  readdir-glob: ^4.0.0
