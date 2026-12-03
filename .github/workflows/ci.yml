@@ -3,7 +3,7 @@
 # the signing keys stay on the maintainer's PC (docs/release.md, "No release in CI").
 name: CI
 
-# No `paths-ignore`: `linux` and `windows` are required checks on `main`, and a PR whose
+# No `paths-ignore`: the app jobs are required checks on `main`, and a PR whose
 # required checks never start could never be merged. The `changes` job decides instead which
 # jobs run (#24); a job skipped by its `if:` reports success.
 on:
@@ -184,11 +184,32 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test --all-targets
 
-      # End-to-end smoke tests (#111, docs/release.md): the real app built with the `e2e` feature
-      # (fake TIDAL server, fake engine, secrets in memory), started by the harness with WebView2's
-      # DevTools on a fixed port, then driven by WebdriverIO through the WebView2 driver matching
-      # the runner's runtime. The build replaces the placeholder frontend with the real one and
-      # reuses the dependencies compiled by `cargo test`.
+  # End-to-end smoke tests (#111, docs/release.md), in parallel with `windows` (#146): the real
+  # app built with the `e2e` feature (fake TIDAL server, fake engine, secrets in memory), started
+  # by the harness with WebView2's DevTools on a fixed port, then driven by WebdriverIO through
+  # the WebView2 driver matching the runner's runtime.
+  windows-e2e:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # The `windows` job's cache, read-only: the dependencies `cargo test` compiled are the ones
+      # the `e2e` build needs (the feature enables none), so only `seaglass` compiles here. No
+      # cache of its own: the repository's caches are at GitHub's 10 GB limit.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: windows
+          save-if: false
+
       - uses: pnpm/action-setup@v6
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -200,6 +221,8 @@ jobs:
             pnpm-lock.yaml
             e2e/pnpm-lock.yaml
 
+      # `pnpm --dir e2e build` is `tauri build --debug --no-bundle --features e2e`: its
+      # `beforeBuildCommand` builds the real frontend.
       - name: End-to-end
         env:
           SEAGLASS_E2E_DRIVER_LOG: ${{ runner.temp }}/msedgedriver.log
