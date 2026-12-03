@@ -166,7 +166,7 @@ mod tests {
     #[test]
     fn reads_the_feed_link() {
         let data = json!({"externalUrl": true, "id": "rewind_url", "title": "Rewind 2026",
-                          "url": "https://rewind.tidal.com/2026/892559b5?src=app&lang=en_US"});
+                          "url": "https://rewind.tidal.com/2026/00000000-0000-4000-8000-000000000000?src=app&lang=en_US"});
         let found = rewind_link(&data).unwrap();
         assert_eq!(found.title, "Rewind 2026");
         assert!(found.url.ends_with("?src=app&lang=en_US"));

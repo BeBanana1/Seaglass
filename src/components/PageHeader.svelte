@@ -144,9 +144,13 @@
           </button>
         {/if}
         {#if external}
-          <button class="secondary" onclick={external.onclick}>
-            <Icon name="external" size={16} />
-            {external.label}
+          <button
+            class="secondary icon"
+            onclick={external.onclick}
+            title={external.label}
+            aria-label={external.label}
+          >
+            <Icon name="external" size={18} />
           </button>
         {/if}
       </div>
