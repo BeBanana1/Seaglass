@@ -188,8 +188,10 @@
   }
 
   /* The background takes the album's color: the accent as text no longer reaches AA on every
-     cover (#113). */
-  :global([data-theme="atelier"]) .badge {
+     cover (#113). `.hero` too: as specific as app.css' `:root[data-theme="atelier"] .badge`, this
+     rule lost to it depending on load order, and the random featured album then failed the
+     audit now and then (#111). */
+  :global([data-theme="atelier"]) .hero .badge {
     color: var(--text);
   }
 

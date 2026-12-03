@@ -184,6 +184,7 @@ jobs:
       - name: End-to-end
         env:
           SEAGLASS_E2E_DRIVER_LOG: ${{ runner.temp }}\msedgedriver.log
+          RUST_LOG: info,tauri=debug,wry=debug
         run: |
           cargo install tauri-driver --version 2.2.0 --locked
           pnpm install --frozen-lockfile
@@ -199,6 +200,9 @@ jobs:
           cat "$LOCALAPPDATA"/dev.seaglass.e2e/logs/* 2>/dev/null || true
           grep -v '^\s*"' "$RUNNER_TEMP/msedgedriver.log" | grep -E 'INFO|WARNING|SEVERE|ERROR' | head -120 || true
           env | grep -i webview2 || true
+          ls -la "$TEMP" | grep -i scoped || true
+          find "$TEMP" -maxdepth 3 -name DevToolsActivePort 2>/dev/null || true
+          reg query 'HKLM\SOFTWARE\Policies\Microsoft\Edge' //s 2>/dev/null | head -40 || true
           SEAGLASS_E2E_SERVER=http://127.0.0.1:9 RUST_LOG=debug timeout 20 src-tauri/target/debug/seaglass.exe; echo "exit $?"
 
   # Website (#18): its own package, outside the app. The build fails if inline code that

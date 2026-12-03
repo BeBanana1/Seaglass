@@ -14,6 +14,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 ## 0.5.161
 
 - chore: end-to-end smoke tests on Windows, run in CI: the real app against a fake TIDAL server and a fake playback engine, built with the `e2e` feature (#111).
+- Atelier: the HI-RES badge of the home's featured album stays readable whatever the album's color (#111).
 
 ## 0.5.160
 
