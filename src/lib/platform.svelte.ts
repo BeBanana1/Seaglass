@@ -15,26 +15,42 @@ export function guessPlatform(userAgent: string): Platform {
   return /\bAndroid\b/.test(userAgent) ? "android" : "desktop";
 }
 
-/** `platform` command, retried: on a cold start on Android, the first IPC call,
- *  made before mounting, sometimes fails (#472). After the attempts, we keep the
- *  user-agent fallback rather than putting the desktop layout on a phone. */
-async function askPlatform(fallback: Platform): Promise<Platform> {
-  const delays = [0, 50, 200];
-  let lastError: unknown;
-  for (const delay of delays) {
-    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+/** On Android, wry sends each IPC message with the URL it last saw in `onPageStarted`
+ *  (`RustWebViewClient.currentUrl`), which is still `about:blank` while the UI thread
+ *  has not run that callback. On a cold start the page's script can get there first:
+ *  Tauri then sees a remote origin and rejects the command (#114, 2 cold starts out of
+ *  20 on the S21). Once one command is accepted, the URL is set for the page's life. */
+export function isIpcNotReady(error: unknown): boolean {
+  return /not allowed by ACL/.test(String(error));
+}
+
+/** `platform` command, retried while IPC is not ready (see `isIpcNotReady`). It is the
+ *  app's first IPC call and nothing else calls IPC before it resolves, so it also holds
+ *  the mount until IPC accepts commands. The budget is in time, not in attempts: on a
+ *  busy cold start a 50 ms timer fired after 660 ms. Any other error, or the budget
+ *  spent, keeps the user-agent fallback rather than the desktop layout on a phone. */
+export async function askPlatform(
+  call: () => Promise<Platform>,
+  fallback: Platform,
+  budgetMs = 1500,
+  stepMs = 50,
+): Promise<Platform> {
+  const deadline = performance.now() + budgetMs;
+  for (;;) {
     try {
-      return await commands.platform();
+      return await call();
     } catch (e) {
-      lastError = e;
+      if (!isIpcNotReady(e) || performance.now() >= deadline) {
+        console.warn("platform() failed, falling back to the user-agent:", e);
+        return fallback;
+      }
     }
+    await new Promise((resolve) => setTimeout(resolve, stepMs));
   }
-  console.warn("platform() failed, falling back to the user-agent:", lastError);
-  return fallback;
 }
 
 export async function initPlatform() {
-  platform.name = await askPlatform(guessPlatform(navigator.userAgent));
+  platform.name = await askPlatform(commands.platform, guessPlatform(navigator.userAgent));
   platform.mobile = platform.name === "android";
   document.documentElement.dataset.platform = platform.name;
 }

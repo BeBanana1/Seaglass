@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.164
+
+- Android: on a cold start, the app waits until its connection to the backend accepts commands (a WebView race found in #114) instead of retrying three times, and still falls back on the phone layout if it never does (#114).
+
 ## 0.5.163
 
 - Desktop: in a narrow window (200 % scaling, small screens) the player bar no longer overlaps itself: the signal chip, then the mini player button, give way and the volume slider gets shorter; a page's header buttons wrap instead of leaving the screen (#113).
