@@ -20,6 +20,15 @@
   "Seaglass <version>" and the entries of CHANGELOG.md since the previous tag, every platform
   (#49; without a log section for the version: the manifest's notes, then the git log). If it already exists, its notes stay and attachments with the same name are replaced.
 
+  The manifests attached are copies (`release/github/`) whose addresses point to the
+  release's own attachments (#141): builds compiled with the GitHub address
+  (`https://github.com/<owner>/<repo>/releases/latest/download`) read them there. So that
+  `latest/download/` never serves a half-uploaded release, a new release is created without
+  being "Latest", the packages go up before the manifests, every manifest address is checked
+  against the attachments, and only then the release becomes "Latest" (unless a higher `v*`
+  tag exists: a rerun for an older version never moves it back). A platform missing from the
+  latest release has no manifest there (404, no update): publish with `release-all.ps1`.
+
   Then writes `release/github.json` (#139), the download links of the website: for each
   platform attached (windows, android, linux), the version and the attachment's address as
   GitHub gives it, merged with the previous file (a run that only attaches the APK keeps the
@@ -77,40 +86,70 @@ function Read-Manifest([string]$name) {
         Write-Host "    release\$name does not describe $Version`: not attached"
         return $null
     }
-    @{ path = $path; notes = $manifest.notes }
+    @{ name = $name; manifest = $manifest; notes = $manifest.notes }
 }
 
-$files = @()
+$packages = @()
+$manifests = @()
 $notes = $null
 $setup = Join-Path $root "release\$Version\Seaglass_${Version}_x64-setup.exe"
 if (Test-Path $setup) {
-    $files += $setup
+    $packages += $setup
     # Versions before #108 did not keep the signature in release/.
-    if (Test-Path "$setup.sig") { $files += "$setup.sig" }
+    if (Test-Path "$setup.sig") { $packages += "$setup.sig" }
     $desktop = Read-Manifest 'latest.json'
-    if ($desktop) { $files += $desktop.path; $notes = $desktop.notes }
+    if ($desktop) { $manifests += $desktop; $notes = $desktop.notes }
 }
 $apk = Join-Path $root "release\$Version\Seaglass_${Version}_arm64.apk"
 if (Test-Path $apk) {
-    $files += $apk
+    $packages += $apk
     $android = Read-Manifest 'android.json'
     if ($android) {
-        $files += $android.path
+        $manifests += $android
         if (-not $notes) { $notes = $android.notes }
     }
 }
 $appImage = Join-Path $root "release\$Version\Seaglass_${Version}_amd64.AppImage"
 if (Test-Path $appImage) {
-    $files += $appImage
+    $packages += $appImage
     # Updater signature, since #314.
-    if (Test-Path "$appImage.sig") { $files += "$appImage.sig" }
+    if (Test-Path "$appImage.sig") { $packages += "$appImage.sig" }
     $linux = Read-Manifest 'linux.json'
     if ($linux) {
-        $files += $linux.path
+        $manifests += $linux
         if (-not $notes) { $notes = $linux.notes }
     }
 }
-if (-not $files) { Fail "no installer, APK or AppImage of $Version in release\" }
+if (-not $packages) { Fail "no installer, APK or AppImage of $Version in release\" }
+
+# Copies of the manifests pointing to this release's attachments (#141). An address whose
+# file is not attached here stops everything: the manifest would announce a missing file.
+$packageNames = @($packages | ForEach-Object { Split-Path $_ -Leaf })
+$githubDir = Join-Path $root 'release\github'
+New-Item -ItemType Directory -Force $githubDir | Out-Null
+$expectedUrls = @()
+function ConvertTo-ReleaseUrl([string]$url, [string]$manifestName) {
+    $leaf = ($url -split '/')[-1]
+    if ($packageNames -notcontains $leaf) { Fail "release\$manifestName announces $leaf, which is not attached" }
+    $githubUrl = "https://github.com/$repo/releases/download/$tag/$leaf"
+    $script:expectedUrls += $githubUrl
+    $githubUrl
+}
+$manifestFiles = @()
+foreach ($entry in $manifests) {
+    $manifest = $entry.manifest
+    if ($manifest.platforms) {
+        foreach ($platform in $manifest.platforms.PSObject.Properties) {
+            $platform.Value.url = ConvertTo-ReleaseUrl $platform.Value.url $entry.name
+        }
+    } else {
+        $manifest.url = ConvertTo-ReleaseUrl $manifest.url $entry.name
+    }
+    $path = Join-Path $githubDir $entry.name
+    # UTF-8 without BOM: the updaters read strict JSON.
+    [System.IO.File]::WriteAllText($path, ($manifest | ConvertTo-Json -Depth 5), [System.Text.UTF8Encoding]::new($false))
+    $manifestFiles += $path
+}
 
 # The release holds every platform: all of the log's entries, prefixes kept (#49).
 try {
@@ -162,23 +201,43 @@ try {
         $notesFile = New-TemporaryFile
         try {
             [System.IO.File]::WriteAllText($notesFile.FullName, $notes, [System.Text.UTF8Encoding]::new($false))
-            gh release create $tag -R $repo --verify-tag --title "Seaglass $Version" --notes-file $notesFile.FullName | Out-Null
+            # Not "Latest" yet: latest/download/ keeps serving the previous complete release.
+            gh release create $tag -R $repo --verify-tag --latest=false --title "Seaglass $Version" --notes-file $notesFile.FullName | Out-Null
             if ($LASTEXITCODE -ne 0) { Fail "release creation failed" }
         } finally { Remove-Item $notesFile.FullName -ErrorAction SilentlyContinue }
         Write-Host "    release created"
     }
 
-    # --clobber replaces an attachment with the same name.
-    gh release upload $tag -R $repo --clobber @files
-    if ($LASTEXITCODE -ne 0) { Fail "attachment upload failed" }
-    foreach ($file in $files) {
+    # Packages first, manifests last (#141); --clobber replaces an attachment with the same name.
+    gh release upload $tag -R $repo --clobber @packages
+    if ($LASTEXITCODE -ne 0) { Fail "attachment upload failed (packages)" }
+    if ($manifestFiles) {
+        gh release upload $tag -R $repo --clobber @manifestFiles
+        if ($LASTEXITCODE -ne 0) { Fail "attachment upload failed (manifests)" }
+    }
+    foreach ($file in @($packages) + @($manifestFiles)) {
         $size = [math]::Round((Get-Item $file).Length / 1MB, 1)
         Write-Host "    $(Split-Path $file -Leaf) ($size MB)"
     }
 
     # Addresses as GitHub serves them, rather than rebuilt by hand.
     $assets = gh release view $tag -R $repo --json assets --jq '.assets[] | [.name, .url] | @tsv'
-    if ($LASTEXITCODE -ne 0) { $assets = $null }
+    if ($LASTEXITCODE -ne 0) { Fail "cannot read the attachments of the release" }
+    $served = @($assets | ForEach-Object { ("$_" -split "`t", 2)[-1].Trim() })
+    foreach ($url in $expectedUrls) {
+        if ($served -notcontains $url) { Fail "a manifest announces $url, which the release does not serve" }
+    }
+
+    # "Latest" only for the highest version: a rerun for an older one never moves it back.
+    $highest = @(git tag --list 'v*' | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } |
+        Sort-Object { [version]$_.Substring(1) })[-1]
+    if ($highest -eq $tag) {
+        gh release edit $tag -R $repo --latest | Out-Null
+        if ($LASTEXITCODE -ne 0) { Fail "could not mark the release as Latest" }
+        Write-Host "    marked Latest"
+    } else {
+        Write-Host "    $highest is newer: $tag not marked Latest"
+    }
 } finally { $env:GH_TOKEN = $previousToken }
 
 Write-Host "GitHub release: https://github.com/$repo/releases/tag/$tag" -ForegroundColor Green
@@ -186,7 +245,6 @@ Write-Host "GitHub release: https://github.com/$repo/releases/tag/$tag" -Foregro
 # --- Website links (#139) ---------------------------------------------------------------
 # Everything above is done: a failure here is only a warning, the page keeps the server's links.
 function Warn($message) { Write-Host "WARNING: $message" -ForegroundColor Yellow }
-if (-not $assets) { Warn "cannot read the attachments of the release: no website link written"; exit 0 }
 
 $urls = @{}
 foreach ($line in @($assets)) {

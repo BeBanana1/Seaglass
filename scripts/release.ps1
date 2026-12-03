@@ -86,7 +86,10 @@ if (-not (Test-Path $keyPath)) { Fail "signing key not found: $keyPath" }
 # Same address compiled into the app (#452, read by build.rs) and written into the manifests;
 # public key compiled in too (#489). No default value.
 . (Join-Path $PSScriptRoot 'release-env.ps1')
-$baseUrl = Use-UpdateBaseUrl
+$updateBase = Use-UpdateBaseUrl
+# The manifests and files published to the server carry its own address (#141): the same one
+# unless the app reads the GitHub release.
+$serverUrl = Get-ServerBaseUrl $updateBase
 Use-UpdaterPubkey $keyPath
 
 if (-not $PublishOnly) {
@@ -160,7 +163,7 @@ if (-not $PublishOnly) {
     # Stamp before the manifest: it decides which platforms are announced (Linux if it was
     # built on this commit, #314).
     Write-BuildStamp 'windows' $version
-    $announced = Write-UpdaterManifest $version $Notes $baseUrl
+    $announced = Write-UpdaterManifest $version $Notes $serverUrl
     $manifestPath = Join-Path $root 'release\latest.json'
 
     $item = Get-Item $setup
@@ -170,7 +173,7 @@ if (-not $PublishOnly) {
     # is static (/download/ page of site/) and reads it from the updates folder.
     $download = [ordered]@{
         version  = $version
-        url      = "$baseUrl/$version/$setupName"
+        url      = "$serverUrl/$version/$setupName"
         sha256   = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
         size     = $item.Length
         notes    = $Notes
@@ -180,8 +183,8 @@ if (-not $PublishOnly) {
     [System.IO.File]::WriteAllText($downloadPath, ($download | ConvertTo-Json -Depth 3), [System.Text.UTF8Encoding]::new($false))
 
     Write-Host "    installer: release\$version\$setupName ($size MB)"
-    Write-Host "    manifest : release\latest.json -> $baseUrl/latest.json ($($announced -join ', '))"
-    Write-Host "    page     : release\windows.json -> $baseUrl/windows.json"
+    Write-Host "    manifest : release\latest.json -> $serverUrl/latest.json ($($announced -join ', '))"
+    Write-Host "    page     : release\windows.json -> $serverUrl/windows.json"
 } else {
     $setupName = "Seaglass_${version}_x64-setup.exe"
     $out = Join-Path $root "release\$version"
@@ -243,7 +246,8 @@ if ($tagExists) {
 Write-Host "Seaglass $version published." -ForegroundColor Green
 if ($SkipGitHubRelease) { exit 0 }
 
-# The update is already online: a failure here is only a warning (#108).
+# The update is already online: a failure here is only a warning (#108): the server already
+# serves it, only the builds that read the GitHub release (#141) wait for it.
 try {
     & (Join-Path $PSScriptRoot 'github-release.ps1') -Version $version
     $githubOk = $LASTEXITCODE -eq 0
@@ -253,5 +257,6 @@ try {
 }
 if (-not $githubOk) {
     Write-Host ("WARNING: GitHub release not created, the update stays published.`n" +
+        "    Builds that read the GitHub release (#141) do not see it yet.`n" +
         "    To redo it alone: powershell -File scripts/github-release.ps1") -ForegroundColor Yellow
 }

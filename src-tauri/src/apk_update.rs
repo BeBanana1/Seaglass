@@ -9,7 +9,10 @@
 //! itself that the APK carries the same signing key as the installed app.
 //!
 //! Address (#452): `android.json` of the compiled folder (`servers::update_base`); without it,
-//! nothing is checked. The periodic check follows "Automatic updates".
+//! nothing is checked. The periodic check follows "Automatic updates". The folder is either
+//! one on a server, whose APKs must be under it, or the latest GitHub release (#141,
+//! `https://github.com/<owner>/<repo>/releases/latest/download`), whose APKs must be
+//! attachments of a release of that repository.
 //!
 //! Pure logic (manifest, versions) also tested on the desktop.
 
@@ -23,9 +26,30 @@ pub fn manifest_url(base: &str) -> String {
     format!("{base}/android.json")
 }
 
-/// Only the APKs served under this prefix are accepted, whatever the manifest says.
+/// Only the APKs served under this prefix are accepted, whatever the manifest says: the
+/// folder itself, or for the latest GitHub release (#141) the attachments of the same
+/// repository's releases (`latest/download/` only redirects to the latest one).
 fn download_prefix(base: &str) -> String {
-    format!("{base}/")
+    match github_repo(base) {
+        Some(repo) => format!("https://github.com/{repo}/releases/download/"),
+        None => format!("{base}/"),
+    }
+}
+
+/// `<owner>/<repo>` if `base` is exactly `https://github.com/<owner>/<repo>/releases/latest/download`.
+fn github_repo(base: &str) -> Option<&str> {
+    let repo = base
+        .strip_prefix("https://github.com/")?
+        .strip_suffix("/releases/latest/download")?;
+    let (owner, name) = repo.split_once('/')?;
+    let valid = |part: &str| {
+        !part.is_empty()
+            && !part.starts_with('.')
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    };
+    (valid(owner) && valid(name)).then_some(repo)
 }
 /// Beyond that, the manifest is refused (the release APK is a few dozen MB).
 const MAX_SIZE: u64 = 300 * 1024 * 1024;
@@ -406,6 +430,47 @@ mod tests {
         let found = evaluate(m, "0.4.46").unwrap().unwrap();
         assert_eq!(found.size, 41_234_567);
         assert_eq!(found.info("0.4.46").current_version, "0.4.46");
+    }
+
+    const GITHUB: &str = "https://github.com/owner/repo/releases/latest/download";
+
+    fn from_github(url: &str) -> Result<Option<Available>, String> {
+        let mut m = manifest("0.4.47");
+        m.url = url.to_owned();
+        super::evaluate(m, "0.4.46", GITHUB)
+    }
+
+    #[test]
+    fn github_base_accepts_release_attachments_of_its_repository() {
+        let ok =
+            "https://github.com/owner/repo/releases/download/v0.4.47/Seaglass_0.4.47_arm64.apk";
+        assert_eq!(from_github(ok).unwrap().unwrap().url, ok);
+        for bad in [
+            "https://github.com/owner/repo-evil/releases/download/v0.4.47/x.apk",
+            "https://github.com/other/repo/releases/download/v0.4.47/x.apk",
+            "https://github.com/owner/repo/releases/latest/download/x.apk",
+            "https://github.com/owner/repo/releases/download/../../other/x.apk",
+            "https://example.com/owner/repo/releases/download/v0.4.47/x.apk",
+        ] {
+            assert!(from_github(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_an_exact_github_base_is_a_github_one() {
+        assert_eq!(github_repo(GITHUB), Some("owner/repo"));
+        for base in [
+            BASE,
+            "https://github.com/owner/releases/latest/download",
+            "https://github.com/owner/repo/sub/releases/latest/download",
+            "https://github.com/owner/../releases/latest/download",
+            "http://github.com/owner/repo/releases/latest/download",
+            "https://github.com/owner/repo/releases/latest/download/",
+        ] {
+            assert_eq!(github_repo(base), None, "{base}");
+        }
+        // A server folder keeps its own prefix.
+        assert_eq!(download_prefix(BASE), format!("{BASE}/"));
     }
 
     #[test]

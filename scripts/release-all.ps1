@@ -106,11 +106,13 @@ if ($LASTEXITCODE -ne 0) {
         "    powershell -File scripts/release.ps1 -PublishOnly")
 }
 
-# Everything is online: a failure here is only a warning (#108).
+# Everything is online: a failure here is only a warning (#108): the server already
+# serves it, only the builds that read the GitHub release (#141) wait for it.
 Step "GitHub release $tag"
 powershell @ps $github -Version $version
 if ($LASTEXITCODE -ne 0) {
     Write-Host ("WARNING: GitHub release not created, the updates stay published.`n" +
+        "    Builds that read the GitHub release (#141) do not see it yet.`n" +
         "    To redo it alone: powershell -File scripts/github-release.ps1") -ForegroundColor Yellow
 }
 Write-Host "`nSeaglass $version published for $platforms." -ForegroundColor Green

@@ -84,7 +84,10 @@ if ($Publish) {
 # Same address compiled into the app (#452, read by build.rs, passed to WSL) and written into
 # the manifest. No default value (#489).
 . (Join-Path $PSScriptRoot 'release-env.ps1')
-$baseUrl = Use-UpdateBaseUrl
+$updateBase = Use-UpdateBaseUrl
+# The manifests and files published to the server carry its own address (#141): the same one
+# unless the app reads the GitHub release.
+$serverUrl = Get-ServerBaseUrl $updateBase
 $imageName = "Seaglass_${version}_amd64.AppImage"
 $out = Join-Path $root "release\$version"
 $imageOut = Join-Path $out $imageName
@@ -165,7 +168,7 @@ if (-not $PublishOnly) {
     $item = Get-Item $imageOut
     $manifest = [ordered]@{
         version  = $version
-        url      = "$baseUrl/$version/$imageName"
+        url      = "$serverUrl/$version/$imageName"
         sha256   = (Get-FileHash $imageOut -Algorithm SHA256).Hash.ToLowerInvariant()
         size     = $item.Length
         glibc    = $glibcMax
@@ -175,9 +178,9 @@ if (-not $PublishOnly) {
     [System.IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 3), [System.Text.UTF8Encoding]::new($false))
     $size = [math]::Round($item.Length / 1MB, 1)
     Write-BuildStamp 'linux' $version
-    $announced = Write-UpdaterManifest $version $desktopNotes $baseUrl
+    $announced = Write-UpdaterManifest $version $desktopNotes $serverUrl
     Write-Host "    AppImage: release\$version\$imageName ($size MB)"
-    Write-Host "    manifest: release\linux.json -> $baseUrl/linux.json"
+    Write-Host "    manifest: release\linux.json -> $serverUrl/linux.json"
     Write-Host "    updater : release\latest.json ($($announced -join ', ')), uploaded by the Windows publication"
 } else {
     Assert-BuildStamp 'linux' $version @($imageOut, $sigOut, $manifestPath)
@@ -226,7 +229,8 @@ Write-Host "Seaglass $version AppImage published." -ForegroundColor Green
 Write-Host "    updates: offered once latest.json is uploaded by the Windows publication (release.ps1)"
 if ($SkipGitHubRelease) { exit 0 }
 
-# The AppImage is already online: a failure here is only a warning (#108).
+# The AppImage is already online: a failure here is only a warning (#108): the server already
+# serves it, only the builds that read the GitHub release (#141) wait for it.
 try {
     & (Join-Path $PSScriptRoot 'github-release.ps1') -Version $version
     $githubOk = $LASTEXITCODE -eq 0
@@ -236,5 +240,6 @@ try {
 }
 if (-not $githubOk) {
     Write-Host ("WARNING: AppImage not attached to the GitHub release, it stays published.`n" +
+        "    Builds that read the GitHub release (#141) do not see it yet.`n" +
         "    To redo it alone: powershell -File scripts/github-release.ps1") -ForegroundColor Yellow
 }

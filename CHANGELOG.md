@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.166
+
+- Android: updates can come from the project's GitHub releases: the app accepts an APK attached to a release of the repository it reads (#141).
+
 ## 0.5.165
 
 - Android: the playback engine (Media3) is updated, and the player sleeps again while its audio buffer is full, using less battery with the screen off (#138).
