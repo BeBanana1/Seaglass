@@ -2,7 +2,8 @@
 //!
 //! Compile-time values (read by `build.rs` from the environment, otherwise from `.env`):
 //! - `SEAGLASS_UPDATE_BASE_URL`: updates folder (`latest.json`, `android.json`,
-//!   APK). Absent: no updates, the app offers nothing. The release scripts set it
+//!   APK), on a server or the latest GitHub release of a repository (#141,
+//!   `https://github.com/<owner>/<repo>/releases/latest/download`). Absent: no updates, the app offers nothing. The release scripts set it
 //!   (the same one is used to write the manifests), with the author's address by default.
 //! - `SEAGLASS_RELAY_BASE_URL`: relay for online Jam and transfers, by default;
 //!   the user can pick another one in Settings (`jam::relay`).

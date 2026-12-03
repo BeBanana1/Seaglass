@@ -33,6 +33,42 @@ function Use-UpdateBaseUrl {
     return $url
 }
 
+# `owner/repo` if the address is the latest GitHub release of a repository
+# (`https://github.com/<owner>/<repo>/releases/latest/download`, #141), otherwise $null. Same
+# rule as `apk_update::github_repo`.
+function Get-GitHubUpdateRepo([string]$url) {
+    if ($url -cmatch '^https://github\.com/([A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*)/releases/latest/download$') {
+        return $Matches[1]
+    }
+    return $null
+}
+
+# Public address of SEAGLASS_RELEASE_DEST, written into the manifests published there (#141).
+# By default the updates folder itself. When the app reads the GitHub release, the server
+# still serves the installed versions built with its address: SEAGLASS_RELEASE_DEST_URL is
+# then required, and the release must go to the repository the app reads.
+function Get-ServerBaseUrl([string]$updateBase) {
+    $url = Get-ReleaseSetting 'SEAGLASS_RELEASE_DEST_URL'
+    $repo = Get-GitHubUpdateRepo $updateBase
+    if ($repo) {
+        $releaseRepo = Get-ReleaseSetting 'SEAGLASS_GITHUB_REPO'
+        if (-not $releaseRepo -or $releaseRepo -cne $repo) {
+            Fail ("SEAGLASS_UPDATE_BASE_URL reads the releases of $repo, but SEAGLASS_GITHUB_REPO is " +
+                "'$releaseRepo':`n    the app would refuse every update")
+        }
+        if (-not $url) {
+            Fail ("SEAGLASS_RELEASE_DEST_URL is not set (environment or .env): public address of`n" +
+                "    SEAGLASS_RELEASE_DEST, read by the versions installed before the GitHub address")
+        }
+    }
+    if (-not $url) { return $updateBase }
+    $url = $url.TrimEnd('/')
+    if (-not $url.StartsWith('https://') -or (Get-GitHubUpdateRepo $url)) {
+        Fail "SEAGLASS_RELEASE_DEST_URL must be the https:// address of the server folder"
+    }
+    return $url
+}
+
 # Public key of the desktop updater, compiled into the app (build.rs): variable
 # SEAGLASS_UPDATER_PUBKEY, otherwise the `<private key>.pub` file of `tauri signer generate`.
 # Set in the environment for the build.

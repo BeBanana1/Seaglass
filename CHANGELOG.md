@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.165
+
+- Android: updates can come from the project's GitHub releases: the app accepts an APK attached to a release of the repository it reads (#141).
+
 ## 0.5.164
 
 - Android: on a cold start, the app waits until its connection to the backend accepts commands (a WebView race found in #114) instead of retrying three times, and still falls back on the phone layout if it never does (#114).
