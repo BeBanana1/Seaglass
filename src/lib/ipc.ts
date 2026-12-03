@@ -523,6 +523,8 @@ export const commands = {
   resetHomeLayout: () => invoke<HomeLayout>("reset_home_layout"),
   /** Opens the website, the repository or a new issue in the browser (#188, #517); fixed URLs on the Rust side. */
   openProjectPage: (page: ProjectPage) => invoke<void>("open_project_page", { page }),
+  /** TIDAL Rewind in the browser (#129): the address stays in the backend. */
+  openRewind: () => invoke<void>("open_rewind"),
   /** #192: true only once if the previous launch crashed. */
   takeCrashNotice: () => invoke<boolean>("take_crash_notice"),
   /** Report of the last crash, to copy into an issue. */

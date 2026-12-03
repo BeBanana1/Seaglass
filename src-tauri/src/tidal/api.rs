@@ -53,6 +53,8 @@ pub struct TidalClient {
     pub(super) playlists: PlaylistCache,
     pub(super) versions: super::versions::PlaylistVersions,
     pub(super) home: super::home::HomeCache,
+    /// Personal TIDAL Rewind link seen in the home feed (#129).
+    pub(super) rewind: super::rewind::RewindState,
     /// Recent releases of the followed artists (#415).
     pub(super) releases: super::releases::ReleasesCache,
     /// Pause shared by all requests after a 429 (#37).
@@ -81,6 +83,7 @@ impl TidalClient {
             playlists: PlaylistCache::default(),
             versions: Default::default(),
             home: Default::default(),
+            rewind: Default::default(),
             releases: Default::default(),
             backoff: Backoff::default(),
         })

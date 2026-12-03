@@ -17,6 +17,8 @@
   import CardGrid from "../components/CardGrid.svelte";
   import Hero from "../components/Hero.svelte";
   import HomeEditor from "../components/HomeEditor.svelte";
+  import RewindCard from "../components/RewindCard.svelte";
+  import { isYearlyMix } from "../lib/rewind";
   import { i18n, t } from "../lib/i18n.svelte";
 
   // Kept between two visits to the home page to avoid reloading on every return, as long
@@ -193,7 +195,19 @@
       />
     {/if}
     {#each visible as row, i (`${row.key}-${i}`)}
-      <CardGrid title={row.title} items={row.items} row />
+      {#if row.rewind}
+        {@const rewindTitle = row.rewind}
+        <!-- TIDAL Rewind (#129): the card follows the year's mix, put first by the backend. -->
+        <CardGrid
+          title={row.title}
+          items={row.items}
+          row
+          insert={{ at: isYearlyMix(row.items[0]) ? 1 : 0, card: rewindCard }}
+        />
+        {#snippet rewindCard()}<RewindCard title={rewindTitle} />{/snippet}
+      {:else}
+        <CardGrid title={row.title} items={row.items} row />
+      {/if}
     {/each}
     {#if rows.length > 0 && visible.length === 0}
       <p class="muted">{t.views.home.allHidden}</p>

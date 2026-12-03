@@ -42,6 +42,29 @@ function withPlayed(rows: HomeRow[]): HomeRow[] {
   return [{ key: "SEAGLASS_RECENT", title, items }, ...rows];
 }
 
+/** Year's mix of `?rewind=1` (#129); its page shows the "See my Rewind" button. */
+const yearlyMix = {
+  ...mixPage.mix,
+  id: "mock-rewind-2026",
+  title: "2026",
+  subtitle: "Your most played of the year",
+  mixType: "HISTORY_YEARLY_MIX",
+};
+
+/** `?rewind=1`: TIDAL Rewind is out (#129), like `tidal/rewind.rs`: the year's mix first in
+ *  the Shortcuts row (the first row without one), followed by the Rewind card. */
+function withRewind(rows: HomeRow[]): HomeRow[] {
+  if (!params.has("rewind") || rows.length === 0) return rows;
+  const at = Math.max(
+    0,
+    rows.findIndex((r) => r.key === "SHORTCUT_LIST"),
+  );
+  const yearly = { kind: "mix" as const, ...yearlyMix };
+  return rows.map((r, i) =>
+    i === at ? { ...r, rewind: "Rewind 2026", items: [yearly, ...r.items] } : r,
+  );
+}
+
 /** Simplified version of `HomeLayout::arrange`: known sections in the saved order, the others
  *  at their place in the feed. The mock feed does not change. */
 function arrangeHome(rows: HomeRow[], layout: HomeLayout): HomeSection[] {
@@ -84,10 +107,10 @@ const handlers: Handlers = {
   logout: () => null,
   // Like the backend (#207): the first page first (half of the rows), then everything.
   home: () => ({
-    sections: arrangeHome(withPlayed(fx.home.slice(0, homeFirstPage)), ui.home),
+    sections: arrangeHome(withPlayed(withRewind(fx.home.slice(0, homeFirstPage))), ui.home),
     more: homeFirstPage < fx.home.length,
   }),
-  home_rest: () => arrangeHome(withPlayed(fx.home), ui.home),
+  home_rest: () => arrangeHome(withPlayed(withRewind(fx.home)), ui.home),
   feed: () => {
     const items = fx.feed ?? [];
     emit("feed-unseen", items.filter((i) => !i.seen).length);
@@ -196,7 +219,10 @@ const handlers: Handlers = {
     similar: fx.search.artists.slice(0, 6),
     appearsOn: fx.search.albums.slice(0, 6),
   }),
-  mix: ({ id }) => fx.pages?.mixes.find((p) => p.mix.id === String(id)) ?? mixPage,
+  mix: ({ id }) =>
+    id === yearlyMix.id
+      ? { ...mixPage, mix: yearlyMix }
+      : (fx.pages?.mixes.find((p) => p.mix.id === String(id)) ?? mixPage),
   // The mock radio keeps its tracks, but takes the requested seed.
   radio: ({ seed, id }) => ({ ...radioPage, seed, id }),
 };
