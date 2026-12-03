@@ -1,6 +1,7 @@
 // Script of the download page (site/src/components/DownloadCards.astro, #517), served from
 // public/: the server's CSP forbids inline scripts. Each platform is published on its own by
 // its release script: its card only appears if its manifest is online and points to an HTTPS address.
+// The button prefers the file attached to the GitHub release (#139, see `link`).
 const platforms = ["windows", "android", "linux"];
 
 // The visitor's system (#48), whose card goes first. Android before Linux: its user agent says
@@ -14,8 +15,27 @@ function detect() {
   return null;
 }
 
-function show(id, m) {
-  document.getElementById(`${id}-link`).href = m.url;
+// GitHub release links (#139), written by scripts/github-release.ps1: an entry is only used for
+// the version its platform's manifest announces, so a release step still running, failed or
+// absent (an instance without GitHub) leaves the update server's link. Never hides a card.
+const github = fetch("/updates/github.json", { cache: "no-cache" })
+  .then((r) => (r.ok ? r.json() : null))
+  .catch(() => null);
+
+function link(id, m, links) {
+  const entry = links && links[id];
+  if (
+    entry &&
+    entry.version === m.version &&
+    typeof entry.url === "string" &&
+    entry.url.startsWith("https://github.com/")
+  )
+    return entry.url;
+  return m.url;
+}
+
+function show(id, m, links) {
+  document.getElementById(`${id}-link`).href = link(id, m, links);
   const size = (m.size / 1048576).toLocaleString("en", { maximumFractionDigits: 1 });
   document.getElementById(`${id}-meta`).textContent = `Version ${m.version} · ${size} MB`;
   document.getElementById(id).hidden = false;
@@ -48,9 +68,9 @@ Promise.all(
   platforms.map((id) =>
     fetch(`/updates/${id}.json`, { cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((m) => {
+      .then(async (m) => {
         if (!m || typeof m.url !== "string" || !m.url.startsWith("https://")) return false;
-        show(id, m);
+        show(id, m, await github);
         if (id === "windows") showNotes(m);
         return true;
       })

@@ -20,6 +20,13 @@
   "Seaglass <version>" and the entries of CHANGELOG.md since the previous tag, every platform
   (#49; without a log section for the version: the manifest's notes, then the git log). If it already exists, its notes stay and attachments with the same name are replaced.
 
+  Then writes `release/github.json` (#139), the download links of the website: for each
+  platform attached (windows, android, linux), the version and the attachment's address as
+  GitHub gives it, merged with the previous file (a run that only attaches the APK keeps the
+  Windows entry). It goes to SEAGLASS_RELEASE_DEST next to the other manifests; the page only
+  uses an entry whose version is the one of the platform's manifest, otherwise the server's
+  link. Without a destination, or if the copy fails: a warning, the release stays.
+
   Goes through the GitHub CLI (`gh`), never through its default login: the token is given
   explicitly, so that a release never goes out under another account signed in on the PC.
 
@@ -168,7 +175,68 @@ try {
         $size = [math]::Round((Get-Item $file).Length / 1MB, 1)
         Write-Host "    $(Split-Path $file -Leaf) ($size MB)"
     }
+
+    # Addresses as GitHub serves them, rather than rebuilt by hand.
+    $assets = gh release view $tag -R $repo --json assets --jq '.assets[] | [.name, .url] | @tsv'
+    if ($LASTEXITCODE -ne 0) { $assets = $null }
 } finally { $env:GH_TOKEN = $previousToken }
 
 Write-Host "GitHub release: https://github.com/$repo/releases/tag/$tag" -ForegroundColor Green
+
+# --- Website links (#139) ---------------------------------------------------------------
+# Everything above is done: a failure here is only a warning, the page keeps the server's links.
+function Warn($message) { Write-Host "WARNING: $message" -ForegroundColor Yellow }
+if (-not $assets) { Warn "cannot read the attachments of the release: no website link written"; exit 0 }
+
+$urls = @{}
+foreach ($line in @($assets)) {
+    $name, $url = "$line" -split "`t", 2
+    if ($name -and $url) { $urls[$name.Trim()] = $url.Trim() }
+}
+$linksPath = Join-Path $root 'release\github.json'
+$links = [ordered]@{}
+if (Test-Path $linksPath) {
+    try {
+        $previous = Get-Content $linksPath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        foreach ($property in $previous.PSObject.Properties) { $links[$property.Name] = $property.Value }
+    } catch { Warn "release\github.json unreadable: rewritten" }
+}
+$platformFiles = [ordered]@{ windows = $setup; android = $apk; linux = $appImage }
+$added = @()
+foreach ($platform in $platformFiles.Keys) {
+    $file = $platformFiles[$platform]
+    if (-not (Test-Path $file)) { continue }
+    $url = $urls[(Split-Path $file -Leaf)]
+    if (-not $url -or -not $url.StartsWith('https://github.com/')) {
+        Warn "no GitHub address for $(Split-Path $file -Leaf)"
+        continue
+    }
+    $links[$platform] = [ordered]@{ version = $Version; url = $url }
+    $added += $platform
+}
+if (-not $added) { Warn "no website link written"; exit 0 }
+$json = $links | ConvertTo-Json -Depth 3
+[System.IO.File]::WriteAllText($linksPath, $json, [System.Text.UTF8Encoding]::new($false))
+Write-Host "    website links: release\github.json ($($added -join ', '))"
+
+$dest = Get-ReleaseSetting 'SEAGLASS_RELEASE_DEST'
+if (-not $dest) {
+    Warn "SEAGLASS_RELEASE_DEST not set: release\github.json not published, the website keeps the server's links"
+    exit 0
+}
+# Same target forms as the release scripts: "host:..." / "user@host:..." or a folder.
+if ($dest -match '^[^\\/:]{2,}:') {
+    $sshHost, $remotePath = $dest -split ':', 2
+    scp $linksPath "$dest/github.json"
+    if ($LASTEXITCODE -ne 0) { Warn "scp failed (github.json): the website keeps the server's links"; exit 0 }
+    # scp carries over Windows permissions that are too wide.
+    ssh -n $sshHost "chmod 644 '$remotePath/github.json'"
+    if ($LASTEXITCODE -ne 0) { Warn "could not set the permissions of github.json on the server" }
+} else {
+    try {
+        New-Item -ItemType Directory -Force $dest | Out-Null
+        Copy-Item $linksPath (Join-Path $dest 'github.json') -Force -ErrorAction Stop
+    } catch { Warn "copy failed (github.json): $($_.Exception.Message)"; exit 0 }
+}
+Write-Host "    website links published: github.json" -ForegroundColor Green
 exit 0
