@@ -162,10 +162,13 @@
     background: var(--bg-raised);
   }
 
+  /* #148: `min-width: 0` lets the column shrink inside the row, and the hint breaks the update
+     address (no break opportunity in a URL) instead of pushing the switch off a phone screen. */
   .setting-row .text {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
   }
 
   .setting-row .setting-label {
@@ -175,6 +178,7 @@
   .setting-row .hint {
     margin: 0;
     font-size: 12px;
+    overflow-wrap: anywhere;
   }
 
   .setting-switch {

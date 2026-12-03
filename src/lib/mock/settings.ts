@@ -110,9 +110,12 @@ function mockUpdate() {
 let notificationTaken = false;
 
 export const settingsHandlers: Handlers = {
-  // `?updates=none`: app built without an update server (#452).
+  // `?updates=none`: app built without an update server (#452). Otherwise the GitHub release
+  // address the published builds use (#141), long enough to show wrapping on a phone (#148).
   update_server: () =>
-    params.get("updates") === "none" ? null : "https://updates.example.org/seaglass",
+    params.get("updates") === "none"
+      ? null
+      : "https://github.com/BeBanana1/Seaglass/releases/latest/download",
   ui_settings: () => ui,
   // `?update=1`: simulates an update ready to install.
   update_status: () => (mockDownloaded ? mockUpdate() : null),
