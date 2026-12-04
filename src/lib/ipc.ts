@@ -38,6 +38,7 @@ import type { JamRules } from "./bindings/JamRules";
 import type { JamStatus } from "./bindings/JamStatus";
 import type { Lang } from "./bindings/Lang";
 import type { LanguagePref } from "./bindings/LanguagePref";
+import type { LastFmStatus } from "./bindings/LastFmStatus";
 import type { LaterItem } from "./bindings/LaterItem";
 import type { LibraryExportProgress } from "./bindings/LibraryExportProgress";
 import type { LibraryExportReport } from "./bindings/LibraryExportReport";
@@ -155,6 +156,7 @@ export type { JamRules } from "./bindings/JamRules";
 export type { JamStatus } from "./bindings/JamStatus";
 export type { Lang } from "./bindings/Lang";
 export type { LanguagePref } from "./bindings/LanguagePref";
+export type { LastFmStatus } from "./bindings/LastFmStatus";
 export type { LaterItem } from "./bindings/LaterItem";
 export type { LibraryExportProgress } from "./bindings/LibraryExportProgress";
 export type { LibraryExportReport } from "./bindings/LibraryExportReport";
@@ -289,6 +291,12 @@ export const commands = {
   listenbrainzConnect: (token: string) =>
     invoke<ListenBrainzStatus>("listenbrainz_connect", { token }),
   listenbrainzDisconnect: () => invoke<ListenBrainzStatus>("listenbrainz_disconnect"),
+  lastfmAvailable: () => invoke<boolean>("lastfm_available"),
+  lastfmStatus: () => invoke<LastFmStatus>("lastfm_status"),
+  lastfmAuthStart: () => invoke<LastFmStatus>("lastfm_auth_start"),
+  lastfmAuthFinish: () => invoke<LastFmStatus>("lastfm_auth_finish"),
+  lastfmAuthCancel: () => invoke<LastFmStatus>("lastfm_auth_cancel"),
+  lastfmDisconnect: () => invoke<LastFmStatus>("lastfm_disconnect"),
   relaySettings: () => invoke<RelayView>("relay_settings"),
   setRelaySettings: (change: RelayChange) => invoke<RelayView>("set_relay_settings", { change }),
   /** Compiled updates folder (#452); `null`: no updates. */

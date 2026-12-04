@@ -236,6 +236,7 @@ export const settingsHandlers: Handlers = {
       : "desktop",
   autostart_enabled: () => autostart,
   discord_available: () => true,
+  lastfm_available: () => true,
   exclusive_available: () => true,
   global_shortcuts_status: () => ({
     available: true,

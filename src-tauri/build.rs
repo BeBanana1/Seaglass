@@ -5,11 +5,14 @@ use std::path::Path;
 /// `SEAGLASS_RELAY_KEY`: key of the online Jam relay (#25), becomes
 /// `SEAGLASS_SEAGLASS_RELAY_KEY`; without it, only the local Jam is offered.
 /// `DISCORD_CLIENT_ID`: Discord application for the presence (#215); without it, the setting is hidden.
-const EMBEDDED_ENV: [&str; 4] = [
+/// `LASTFM_API_KEY` / `LASTFM_API_SECRET`: Last.fm scrobbling (#154); without both, the setting is hidden.
+const EMBEDDED_ENV: [&str; 6] = [
     "TIDAL_CLIENT_ID",
     "TIDAL_CLIENT_SECRET",
     "SEAGLASS_RELAY_KEY",
     "DISCORD_CLIENT_ID",
+    "LASTFM_API_KEY",
+    "LASTFM_API_SECRET",
 ];
 
 /// Service addresses (#452, see `src/servers.rs`) and the updater's public key

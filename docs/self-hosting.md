@@ -1,6 +1,6 @@
 # Self-hosting Seaglass
 
-How to build, sign and distribute your own Seaglass, with your own update folder and, if you want them, your own Jam relay and Discord application. Nothing in the code or the scripts depends on the author's server: every address and key is read at build time.
+How to build, sign and distribute your own Seaglass, with your own update folder and, if you want them, your own Jam relay, Discord application and Last.fm API account. Nothing in the code or the scripts depends on the author's server: every address and key is read at build time.
 
 This guide is the path from start to finish. Each step links to the file that documents it in detail, which stays the reference: if the two disagree, trust the linked file (and open an issue).
 
@@ -18,7 +18,7 @@ Start by checking that a development build works (`pnpm install`, `pnpm tauri de
 
 Copy [`.env.example`](../.env.example) to `.env` at the root (gitignored). It has two kinds of values:
 
-- **Built into the app** by `src-tauri/build.rs`: `TIDAL_CLIENT_ID` / `TIDAL_CLIENT_SECRET`, `SEAGLASS_UPDATE_BASE_URL`, `SEAGLASS_UPDATER_PUBKEY`, `SEAGLASS_RELAY_BASE_URL` / `SEAGLASS_RELAY_KEY`, `DISCORD_CLIENT_ID`. Changing one means a new build: installed copies keep what they were built with.
+- **Built into the app** by `src-tauri/build.rs`: `TIDAL_CLIENT_ID` / `TIDAL_CLIENT_SECRET`, `SEAGLASS_UPDATE_BASE_URL`, `SEAGLASS_UPDATER_PUBKEY`, `SEAGLASS_RELAY_BASE_URL` / `SEAGLASS_RELAY_KEY`, `DISCORD_CLIENT_ID`, `LASTFM_API_KEY` / `LASTFM_API_SECRET`. Changing one means a new build: installed copies keep what they were built with.
 - **Read by the release scripts only**, never built in: `SEAGLASS_RELEASE_DEST`, `SEAGLASS_SITE_DEST`, `SEAGLASS_GITHUB_*`, the Android key settings. The bottom of `.env.example` lists them.
 
 An empty value turns the feature off: no update address = no update offered, no relay = local Jam only, no Discord identifier = setting hidden.
@@ -86,6 +86,7 @@ Every option (`-PublishOnly`, `-Notes`, per-platform scripts): [`release.md`](re
 
 - **Jam relay** (online Jam and playback handoff between the computer and the phone): a small Rust server in Docker behind Caddy. Generate a key (`openssl rand -hex 32`), put the same value in `relay/.env` and in the app's `.env` (`SEAGLASS_RELAY_KEY`), with `SEAGLASS_RELAY_BASE_URL` = the relay's public address. Deployment step by step: [`relay/README.md`](../relay/README.md). Users can also pick another relay, or none, in Settings › Application › Relay.
 - **Discord presence**: create an application in the Discord Developer Portal and put its numeric Application ID in `DISCORD_CLIENT_ID`. Its name is what Discord shows ("Listening to …"). Details: [`system.md`](system.md), "Discord presence".
+- **Last.fm scrobbling**: each build needs its own Last.fm API account (`https://www.last.fm/api/account/create`), with its `LASTFM_API_KEY` and `LASTFM_API_SECRET` in `.env` (the API secret is embedded in the binary and can be extracted, which is standard for native Last.fm clients). Without both, the setting is hidden. Details: [`system.md`](system.md), "Last.fm".
 
 ## 7. Checks
 

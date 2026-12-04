@@ -69,7 +69,10 @@
   });
 
   $effect(() => {
-    if (section === "app") commands.updateServer().then((v) => (s.updateServer = v), fail);
+    if (section === "app") {
+      commands.updateServer().then((v) => (s.updateServer = v), fail);
+      commands.lastfmAvailable().then((v) => (s.lastfmAvailable = v), fail);
+    }
   });
 
   $effect(() => {

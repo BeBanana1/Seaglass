@@ -2,7 +2,7 @@
 //! tracks; copies of displayed lists (`snapshots`, #181); listening history (`plays`,
 //! #202), its statistics (`stats`, #326) and smart playlists (`smart`, #383), the month and
 //! year recap (`recap`, #417) and its exchange with another device (`sync`, #430);
-//! ListenBrainz send queue (`scrobbles`, #431); TIDAL play log send queue (`playlogs`,
+//! Scrobble send queue (`scrobbles`, #431, #154); TIDAL play log send queue (`playlogs`,
 //! #34).
 //!
 //! The `tracks` table only holds the tracks referenced by the saved queue: each save of
@@ -116,6 +116,7 @@ impl Store {
         plays::migrate(&conn)?;
         formats::migrate(&conn)?;
         conn.execute_batch(scrobbles::SCHEMA)?;
+        scrobbles::migrate(&conn)?;
         conn.execute_batch(playlogs::SCHEMA)?;
         let saved = conn
             .prepare("SELECT id FROM tracks")?

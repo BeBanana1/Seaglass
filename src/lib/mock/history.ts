@@ -1,8 +1,8 @@
-// Listening history in the mock backend: play history, stats, recap, smart lists and
-// ListenBrainz.
+// Listening history in the mock backend: play history, stats, recap, smart lists,
+// ListenBrainz and Last.fm.
 
 import { fx, params, type Handlers } from "./core";
-import type { AlbumSummary, ListenBrainzStatus } from "../ipc";
+import type { AlbumSummary, LastFmStatus, ListenBrainzStatus } from "../ipc";
 
 /** Mock listening history (#202): a few albums from the fixtures. */
 export let playedAlbums: AlbumSummary[] = fx.search.albums.slice(0, 5);
@@ -13,6 +13,17 @@ let listenbrainz: ListenBrainzStatus = {
   user: lbParam ? "seaglass-fan" : null,
   refused: lbParam === "refused",
   pending: lbParam ? 3 : 0,
+};
+
+// `?lastfm=1`: account connected; `=refused`: session refused; `=stopped`: build API credentials refused; `=pending`: waiting for browser auth (#154).
+const lfmParam = params.get("lastfm");
+const MOCK_LASTFM_AUTH_URL = "https://www.last.fm/api/auth/?api_key=mock&token=mock-token";
+let lastfm: LastFmStatus = {
+  user: lfmParam && lfmParam !== "pending" ? "seaglass-fan" : null,
+  refused: lfmParam === "refused",
+  stopped: lfmParam === "stopped",
+  pending: lfmParam && lfmParam !== "pending" ? 2 : 0,
+  authUrl: lfmParam === "pending" ? MOCK_LASTFM_AUTH_URL : null,
 };
 
 export const historyHandlers: Handlers = {
@@ -127,4 +138,17 @@ export const historyHandlers: Handlers = {
     return listenbrainz;
   },
   listenbrainz_disconnect: () => (listenbrainz = { user: null, refused: false, pending: 0 }),
+  lastfm_status: () => lastfm,
+  lastfm_auth_start: () => (lastfm = { ...lastfm, authUrl: MOCK_LASTFM_AUTH_URL }),
+  lastfm_auth_finish: () =>
+    (lastfm = {
+      user: "seaglass-fan",
+      refused: false,
+      stopped: false,
+      pending: lastfm.pending,
+      authUrl: null,
+    }),
+  lastfm_auth_cancel: () => (lastfm = { ...lastfm, authUrl: null }),
+  lastfm_disconnect: () =>
+    (lastfm = { user: null, refused: false, stopped: false, pending: 0, authUrl: null }),
 };

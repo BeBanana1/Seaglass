@@ -18,6 +18,7 @@ export class SettingsState {
   autostart = $state<boolean | null>(null);
   autostartBusy = $state(false);
   discordAvailable = $state(false);
+  lastfmAvailable = $state(false);
   // Global shortcuts (#413): offered by the system (not on Linux without an X server).
   globalShortcutsAvailable = $state(false);
   changelogOpen = $state(false);

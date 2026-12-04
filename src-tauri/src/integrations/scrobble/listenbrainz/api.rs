@@ -10,9 +10,9 @@ use serde_json::Value;
 
 use super::payload::{ListenType, submission};
 use crate::i18n::{tr, trf};
+use crate::integrations::scrobble::SendError;
 
 const API: &str = "https://api.listenbrainz.org/1";
-const TIMEOUT: Duration = Duration::from_secs(20);
 
 /// User token, without `Debug` so that it never ends up in a log.
 #[derive(Clone, PartialEq, Eq)]
@@ -35,27 +35,6 @@ impl Token {
     fn header(&self) -> String {
         format!("Token {}", self.0)
     }
-}
-
-/// A failed submission, and what to do about it.
-#[derive(Debug, PartialEq, Eq)]
-pub enum SendError {
-    /// Network, service unavailable, too many requests: retry (after the delay the service gives,
-    /// if any).
-    Retry(Option<Duration>),
-    /// Token refused: send nothing more until a new token.
-    Unauthorized,
-    /// Listen refused (400): sending it again as is would fail again.
-    Rejected,
-}
-
-pub fn client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
-        .https_only(true)
-        .timeout(TIMEOUT)
-        .user_agent(concat!("Seaglass/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|e| e.to_string())
 }
 
 #[derive(Deserialize)]

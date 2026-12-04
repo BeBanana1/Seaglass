@@ -88,8 +88,8 @@ pub fn run() {
             ui_settings.apply_to_backend();
             // Before the remote control, whose tunnel goes through the relay (#452).
             jam::relay_settings::load(store.as_deref());
-            // Sending listens to ListenBrainz (#431), if an account is connected.
-            integrations::listenbrainz::start(app.handle().clone(), store.clone());
+            // Sending listens to ListenBrainz (#431) and Last.fm (#154), if connected.
+            integrations::scrobble::start(app.handle().clone(), store.clone());
             // TIDAL play log (#34): listens reported so that they are counted.
             player::start_play_log(Arc::clone(&tidal), store.clone());
             commands::shortcuts::sync(&ui_settings.pins);
@@ -303,6 +303,12 @@ pub fn run() {
             commands::listenbrainz::listenbrainz_status,
             commands::listenbrainz::listenbrainz_connect,
             commands::listenbrainz::listenbrainz_disconnect,
+            commands::lastfm::lastfm_available,
+            commands::lastfm::lastfm_status,
+            commands::lastfm::lastfm_auth_start,
+            commands::lastfm::lastfm_auth_finish,
+            commands::lastfm::lastfm_auth_cancel,
+            commands::lastfm::lastfm_disconnect,
             commands::settings::system::exclusive_available,
             #[cfg(desktop)]
             commands::settings::system::set_autostart,

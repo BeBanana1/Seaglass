@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
 use super::actor::{Cmd, Player};
-use crate::integrations::listenbrainz;
+use crate::integrations::scrobble;
 use crate::store::Play;
 use crate::tidal::models::{AlbumSummary, Track, TrackId};
 
@@ -215,9 +215,9 @@ impl Player {
         let counted = self
             .listen
             .on_position(track.id, duration, self.state.time_pos);
-        // Start of the track announced to ListenBrainz (#431) once it really plays.
+        // Start of the track announced to scrobbling services (#431, #154) once it really plays.
         if !self.state.paused && self.listen.announce(track.id) {
-            listenbrainz::now_playing(track);
+            scrobble::now_playing(track);
         }
         if counted.is_none() {
             return;
@@ -246,7 +246,7 @@ impl Player {
             if let Err(e) = store.add_play(&play) {
                 tracing::warn!("listen not recorded: {e}");
             }
-            listenbrainz::listened(&store, &track, started_at);
+            scrobble::listened(&store, &track, started_at);
         });
     }
 }
