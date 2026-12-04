@@ -49,10 +49,12 @@ const MAX_DEVICE_BODY: usize = 8 * 1024 * 1024;
 /// the context, 2,000 in the manual queue); a full history batch is about 2 MiB.
 const MAX_DEVICE_MESSAGE: usize = 4 * 1024 * 1024;
 /// Phone packets held in memory at the same time, all devices together, in KiB. A packet
-/// reserves its `Content-Length`, the maximum without one; beyond the budget, `503 busy`,
+/// reserves its `Content-Length`; beyond the budget, `503 busy`,
 /// which the phone treats as an unreachable PC (history sync tries again later, a handoff
 /// can be retried).
 const DEVICE_UPLOAD_BUDGET_KIB: usize = 16 * 1024;
+/// Maximum concurrent upload budget reserved by a single device, in KiB.
+pub(crate) const DEVICE_MAX_UPLOAD_KIB: usize = MAX_DEVICE_BODY / 1024;
 /// PC connections read at the same time (`device::run`): a PC is only read while its phone
 /// awaits an answer, and with one of these slots, released after each message.
 ///
@@ -61,6 +63,13 @@ const DEVICE_UPLOAD_BUDGET_KIB: usize = 16 * 1024;
 /// (frame, then the answer's body), 4 slots × 2 × 4 MiB; 20 Jams with 256 KiB host
 /// messages, about 10 MiB; the process itself, about 10 MiB. About 85 MiB in all.
 const DEVICE_READ_SLOTS: usize = 4;
+/// Concurrent WebSocket upgrades waiting for their initial `Hello` frame.
+const PRE_HELLO_SLOTS: usize = 8;
+/// WebSocket upgrades per address per minute.
+const HANDSHAKES_PER_MINUTE: usize = 30;
+const BODY_READ_BASE: Duration = Duration::from_secs(5);
+const BODY_READ_MAX: Duration = Duration::from_secs(20);
+const BODY_READ_SLICE: usize = 256 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -121,10 +130,13 @@ pub(crate) struct Relay {
     creations: Mutex<Rate>,
     requests: Mutex<Rate>,
     device_calls: Mutex<Rate>,
+    handshakes: Mutex<Rate>,
     /// Memory left for phone packets, in KiB (`DEVICE_UPLOAD_BUDGET_KIB`).
     device_uploads: Semaphore,
     /// PC connections that may be read now (`DEVICE_READ_SLOTS`).
     device_reads: Semaphore,
+    /// Concurrent WebSocket connections awaiting `Hello`.
+    pre_hello: Arc<Semaphore>,
 }
 
 impl Relay {
@@ -135,7 +147,9 @@ impl Relay {
             .trust_proxy
             .then(|| {
                 headers
-                    .get("x-forwarded-for")
+                    .get_all("x-forwarded-for")
+                    .iter()
+                    .next_back()
                     .and_then(|v| v.to_str().ok())
                     .and_then(|v| v.rsplit(',').next())
                     .and_then(|v| v.trim().parse().ok())
@@ -161,15 +175,35 @@ fn content_length(headers: &HeaderMap) -> Option<usize> {
         .ok()
 }
 
-/// Reads a body of at most `max` bytes (and at most its declared `Content-Length`): `None`
-/// if it is larger or cut. To call only once the request has passed its checks.
-async fn read_body(body: Body, headers: &HeaderMap, max: usize) -> Option<Bytes> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BodyError {
+    TooLarge,
+    Timeout,
+}
+
+fn body_read_timeout(limit: usize) -> Duration {
+    if limit <= MAX_BODY {
+        return BODY_READ_BASE;
+    }
+    let slices = u32::try_from(limit.div_ceil(BODY_READ_SLICE)).unwrap_or(u32::MAX);
+    BODY_READ_BASE
+        .saturating_add(Duration::from_secs(u64::from(slices)))
+        .min(BODY_READ_MAX)
+}
+
+/// Reads a body of at most `max` bytes (and at most its declared `Content-Length`) within a
+/// bounded timeout. To call only once the request has passed its checks.
+async fn read_body(body: Body, headers: &HeaderMap, max: usize) -> Result<Bytes, BodyError> {
     let limit = match content_length(headers) {
-        Some(declared) if declared > max => return None,
+        Some(declared) if declared > max => return Err(BodyError::TooLarge),
         Some(declared) => declared,
         None => max,
     };
-    axum::body::to_bytes(body, limit).await.ok()
+    match tokio::time::timeout(body_read_timeout(limit), axum::body::to_bytes(body, limit)).await {
+        Ok(Ok(bytes)) => Ok(bytes),
+        Ok(Err(_)) => Err(BodyError::TooLarge),
+        Err(_) => Err(BodyError::Timeout),
+    }
 }
 
 /// Bytes into text without a copy when they are not shared.
@@ -192,8 +226,10 @@ pub async fn serve(listener: TcpListener, config: Config) -> std::io::Result<()>
             config.device_calls_per_minute,
             Duration::from_secs(60),
         )),
+        handshakes: Mutex::new(Rate::new(HANDSHAKES_PER_MINUTE, Duration::from_secs(60))),
         device_uploads: Semaphore::new(DEVICE_UPLOAD_BUDGET_KIB),
         device_reads: Semaphore::new(DEVICE_READ_SLOTS),
+        pre_hello: Arc::new(Semaphore::new(PRE_HELLO_SLOTS)),
         jams: Registry::default(),
         devices: Devices::default(),
         config,
@@ -229,7 +265,12 @@ async fn sweeper(relay: Arc<Relay>) {
         relay
             .jams
             .sweep(now, relay.config.lifetime, relay.config.grace);
-        for rate in [&relay.creations, &relay.requests, &relay.device_calls] {
+        for rate in [
+            &relay.creations,
+            &relay.requests,
+            &relay.device_calls,
+            &relay.handshakes,
+        ] {
             rate.lock().unwrap_or_else(|e| e.into_inner()).prune(now);
         }
     }
@@ -247,22 +288,49 @@ mod tests {
         headers
     }
 
-    async fn read(body: &'static str, length: Option<&str>, max: usize) -> Option<Bytes> {
+    async fn read(
+        body: &'static str,
+        length: Option<&str>,
+        max: usize,
+    ) -> Result<Bytes, BodyError> {
         read_body(Body::from(body), &headers(length), max).await
     }
 
     #[tokio::test]
     async fn bodies_are_read_within_their_limits() {
-        assert_eq!(
-            read("abc", Some("3"), 8).await.as_deref(),
-            Some(&b"abc"[..])
-        );
-        assert_eq!(read("abc", None, 8).await.as_deref(), Some(&b"abc"[..]));
+        assert_eq!(read("abc", Some("3"), 8).await.as_deref(), Ok(&b"abc"[..]));
+        assert_eq!(read("abc", None, 8).await.as_deref(), Ok(&b"abc"[..]));
         // Declared too large: refused without reading.
-        assert!(read("abc", Some("9"), 8).await.is_none());
+        assert_eq!(read("abc", Some("9"), 8).await, Err(BodyError::TooLarge));
         // Larger than declared, or than the limit without a declaration.
-        assert!(read("abcdef", Some("3"), 8).await.is_none());
-        assert!(read("abcdefghij", None, 8).await.is_none());
+        assert_eq!(read("abcdef", Some("3"), 8).await, Err(BodyError::TooLarge));
+        assert_eq!(read("abcdefghij", None, 8).await, Err(BodyError::TooLarge));
+    }
+
+    #[test]
+    fn client_ip_uses_last_forwarded_for_header() {
+        let mut cfg = Config::new("https://jam.example", "k");
+        cfg.trust_proxy = true;
+        let relay = Relay {
+            config: cfg,
+            jams: Registry::default(),
+            devices: Devices::default(),
+            creations: Mutex::new(Rate::new(10, Duration::from_secs(60))),
+            requests: Mutex::new(Rate::new(10, Duration::from_secs(60))),
+            device_calls: Mutex::new(Rate::new(10, Duration::from_secs(60))),
+            handshakes: Mutex::new(Rate::new(10, Duration::from_secs(60))),
+            device_uploads: Semaphore::new(DEVICE_UPLOAD_BUDGET_KIB),
+            device_reads: Semaphore::new(DEVICE_READ_SLOTS),
+            pre_hello: Arc::new(Semaphore::new(PRE_HELLO_SLOTS)),
+        };
+        let mut h = HeaderMap::new();
+        h.append("x-forwarded-for", "1.1.1.1".parse().unwrap());
+        h.append("x-forwarded-for", "2.2.2.2, 3.3.3.3".parse().unwrap());
+        let peer = "127.0.0.1:1234".parse().unwrap();
+        assert_eq!(
+            relay.client_ip(peer, &h),
+            "3.3.3.3".parse::<IpAddr>().unwrap()
+        );
     }
 
     #[test]

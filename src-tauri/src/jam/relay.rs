@@ -12,11 +12,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
-use tokio::sync::mpsc;
+use tokio::sync::{Semaphore, mpsc};
 use tokio::time::Instant;
 use tokio_tungstenite::Connector;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
+use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 
 use super::api::{BACKEND_TIMEOUT, Backend, Core};
@@ -30,6 +31,8 @@ const PING_INTERVAL: Duration = Duration::from_secs(20);
 /// With no message from the relay for this long, the connection is lost.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_BACKOFF: Duration = Duration::from_secs(30);
+const MAX_RELAY_MESSAGE: usize = 256 * 1024;
+const MAX_INFLIGHT_REQUESTS: usize = 32;
 
 #[derive(Debug, Clone)]
 pub struct RelayConfig {
@@ -140,8 +143,15 @@ async fn session<B: Backend>(
     } else {
         None
     };
-    let connecting =
-        tokio_tungstenite::connect_async_tls_with_config(request, None, false, connector);
+    let ws_config = WebSocketConfig::default()
+        .max_message_size(Some(MAX_RELAY_MESSAGE))
+        .max_frame_size(Some(MAX_RELAY_MESSAGE));
+    let connecting = tokio_tungstenite::connect_async_tls_with_config(
+        request,
+        Some(ws_config),
+        false,
+        connector,
+    );
     let socket = match tokio::time::timeout(CONNECT_TIMEOUT, connecting).await {
         Ok(Ok((socket, _))) => socket,
         Ok(Err(WsError::Http(response))) if response.status() == 401 => {
@@ -194,6 +204,7 @@ async fn session<B: Backend>(
     }
 
     let (replies, mut outbox) = mpsc::channel::<FromHost>(64);
+    let slots = Arc::new(Semaphore::new(MAX_INFLIGHT_REQUESTS));
     let mut push = tokio::time::interval(PUSH_INTERVAL);
     let mut ping = tokio::time::interval(PING_INTERVAL);
     let mut last_seen = Instant::now();
@@ -206,11 +217,20 @@ async fn session<B: Backend>(
                 match message {
                     Message::Text(text) => match serde_json::from_str::<ToHost>(&text) {
                         Ok(ToHost::Request { rid, client, path, code, body }) => {
+                            let Ok(permit) = Arc::clone(&slots).try_acquire_owned() else {
+                                let _ = replies.try_send(FromHost::Response {
+                                    rid,
+                                    status: 503,
+                                    body: r#"{"error":"busy"}"#.to_owned(),
+                                });
+                                continue;
+                            };
                             let ip = client.parse().unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
                             let core = Arc::clone(core);
                             let backend = Arc::clone(backend);
                             let replies = replies.clone();
                             tokio::spawn(async move {
+                                let _permit = permit;
                                 let answer = tokio::time::timeout(
                                     BACKEND_TIMEOUT,
                                     core.api(&path, code.as_deref(), body.as_bytes(), ip, &*backend),

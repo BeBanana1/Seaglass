@@ -63,7 +63,7 @@ async fn a_large_body_without_the_code_is_never_read() {
     let body = serde_json::to_string(&sample(2_000)).unwrap();
     let mut s = TcpStream::connect(addr).await.unwrap();
     let head = format!(
-        "POST /api/handoff/give HTTP/1.1\r\nHost: x\r\nX-Jam-Code: ZZZZZZZZZZZZ\r\nContent-Length: {}\r\n\r\n",
+        "POST /api/handoff/give HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Jam-Code: ZZZZZZZZZZZZ\r\nContent-Length: {}\r\n\r\n",
         body.len()
     );
     s.write_all(head.as_bytes()).await.unwrap();

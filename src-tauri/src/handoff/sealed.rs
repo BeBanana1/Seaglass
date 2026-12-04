@@ -167,7 +167,7 @@ pub struct Replay {
 impl Replay {
     /// True if the request dated `at`, with nonce `nonce`, is accepted (it is remembered).
     pub fn accept(&mut self, nonce: NonceBytes, at: i64, now: i64) -> bool {
-        if (at - now).abs() > MAX_SKEW_MS {
+        if at.abs_diff(now) > MAX_SKEW_MS as u64 {
             return false;
         }
         // Nonces that left the window are no longer needed: a request that old would be refused by

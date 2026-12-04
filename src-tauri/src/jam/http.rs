@@ -134,11 +134,22 @@ pub fn parse_head(raw: &[u8]) -> Option<Head> {
     let (path, query) = (path.to_owned(), query.to_owned());
     let mut code = None;
     let mut content_length = 0;
+    let mut has_content_length = false;
+    let mut has_host = false;
     for line in lines.take_while(|l| !l.is_empty()) {
         let (name, value) = line.split_once(':')?;
         let value = value.trim();
         if name.eq_ignore_ascii_case("content-length") {
+            if has_content_length {
+                return None;
+            }
+            has_content_length = true;
             content_length = value.parse().ok()?;
+        } else if name.eq_ignore_ascii_case("host") {
+            if has_host || !valid_host(value) {
+                return None;
+            }
+            has_host = true;
         } else if name.eq_ignore_ascii_case("x-jam-code") {
             code = Some(value.to_owned());
         } else if name.eq_ignore_ascii_case("transfer-encoding") {
@@ -153,6 +164,36 @@ pub fn parse_head(raw: &[u8]) -> Option<Head> {
         code,
         content_length,
     })
+}
+
+/// Only literal IP addresses and `localhost` are accepted: blocks DNS rebinding from
+/// external websites.
+fn valid_host(value: &str) -> bool {
+    if value.parse::<std::net::IpAddr>().is_ok() {
+        return true;
+    }
+    let host = if let Some(inner) = value.strip_prefix('[') {
+        let Some((addr, rest)) = inner.split_once(']') else {
+            return false;
+        };
+        if !rest.is_empty()
+            && rest
+                .strip_prefix(':')
+                .and_then(|p| p.parse::<u16>().ok())
+                .is_none()
+        {
+            return false;
+        }
+        return addr.parse::<std::net::IpAddr>().is_ok();
+    } else if let Some((h, port)) = value.rsplit_once(':') {
+        if port.parse::<u16>().is_err() {
+            return false;
+        }
+        h
+    } else {
+        value
+    };
+    host.eq_ignore_ascii_case("localhost") || host.parse::<std::net::IpAddr>().is_ok()
 }
 
 /// Value of a query string parameter, not decoded (alphanumeric codes).
@@ -241,7 +282,7 @@ mod tests {
     #[test]
     fn parses_post_with_code_and_length() {
         let head = parse_head(
-            b"POST /api/search?x=1 HTTP/1.1\r\nHost: a\r\nx-jam-code: AB12CD\r\nContent-Length: 12\r\n\r\n",
+            b"POST /api/search?x=1 HTTP/1.1\r\nHost: 127.0.0.1:47800\r\nx-jam-code: AB12CD\r\nContent-Length: 12\r\n\r\n",
         )
         .unwrap();
         assert_eq!(
@@ -262,7 +303,17 @@ mod tests {
         assert!(parse_head(b"GET relative HTTP/1.1\r\n\r\n").is_none());
         assert!(parse_head(b"GET / SPDY\r\n\r\n").is_none());
         assert!(parse_head(b"POST / HTTP/1.1\r\nContent-Length: x\r\n\r\n").is_none());
+        assert!(
+            parse_head(b"POST / HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n")
+                .is_none()
+        );
         assert!(parse_head(b"POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n").is_none());
+        assert!(parse_head(b"GET / HTTP/1.1\r\nHost: evil.example:47801\r\n\r\n").is_none());
+        assert!(
+            parse_head(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nHost: 127.0.0.1\r\n\r\n").is_none()
+        );
+        assert!(parse_head(b"GET / HTTP/1.1\r\nHost: localhost:47801\r\n\r\n").is_some());
+        assert!(parse_head(b"GET / HTTP/1.1\r\nHost: [::1]:47801\r\n\r\n").is_some());
         assert_eq!(
             parse_head(b"DELETE / HTTP/1.1\r\n\r\n").unwrap().method,
             Method::Other

@@ -10,8 +10,9 @@ use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tokio::sync::{Notify, mpsc, oneshot};
+use tokio::sync::{Notify, Semaphore, SemaphorePermit, mpsc, oneshot};
 
+use crate::DEVICE_MAX_UPLOAD_KIB;
 use crate::jams::{ForwardError, Reply};
 use crate::limits::same;
 use crate::protocol::ToDevice;
@@ -47,6 +48,10 @@ pub struct Device {
     secret: String,
     ip: IpAddr,
     inner: Mutex<Inner>,
+    /// Upload budget reserved by this device, in KiB.
+    upload_budget: Semaphore,
+    /// Notified when the last pending request finishes, times out, or is cancelled.
+    cleared: Notify,
     /// A new connection of the same PC took the place: the old one closes.
     pub replaced: Notify,
 }
@@ -54,6 +59,18 @@ pub struct Device {
 impl Device {
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Reserves upload memory against this device's share so a single tunnel cannot exhaust
+    /// the relay's global upload pool.
+    pub fn try_reserve(&self, kib: u32) -> Result<SemaphorePermit<'_>, ForwardError> {
+        self.upload_budget
+            .try_acquire_many(kib)
+            .map_err(|_| ForwardError::Busy)
+    }
+
+    pub fn waiters_cleared(&self) -> &Notify {
+        &self.cleared
     }
 
     /// True while a request from the phone awaits the PC's answer: the only time the relay
@@ -76,28 +93,43 @@ impl Device {
             inner.pending.insert(rid, tx);
             (inner.host.clone(), rid, rx)
         };
+        struct PendingGuard<'a> {
+            device: &'a Device,
+            rid: u64,
+        }
+        impl Drop for PendingGuard<'_> {
+            fn drop(&mut self) {
+                let mut inner = self.device.lock();
+                if inner.pending.remove(&self.rid).is_some() && inner.pending.is_empty() {
+                    self.device.cleared.notify_waiters();
+                }
+            }
+        }
+        let _guard = PendingGuard { device: self, rid };
         let request = ToDevice::Request {
             rid,
             client: client.to_string(),
             body,
         };
-        let result = async {
-            host.send(request)
-                .await
-                .map_err(|_| ForwardError::Offline)?;
-            match tokio::time::timeout(DEVICE_TIMEOUT, rx).await {
-                Ok(Ok(reply)) => Ok(reply),
-                Ok(Err(_)) => Err(ForwardError::Offline),
-                Err(_) => Err(ForwardError::Busy),
-            }
+        host.send(request)
+            .await
+            .map_err(|_| ForwardError::Offline)?;
+        match tokio::time::timeout(DEVICE_TIMEOUT, rx).await {
+            Ok(Ok(reply)) => Ok(reply),
+            Ok(Err(_)) => Err(ForwardError::Offline),
+            Err(_) => Err(ForwardError::Busy),
         }
-        .await;
-        self.lock().pending.remove(&rid);
-        result
     }
 
     pub fn respond(&self, rid: u64, reply: Reply) {
-        if let Some(tx) = self.lock().pending.remove(&rid) {
+        let mut inner = self.lock();
+        let tx = inner.pending.remove(&rid);
+        let empty = inner.pending.is_empty();
+        drop(inner);
+        if empty {
+            self.cleared.notify_waiters();
+        }
+        if let Some(tx) = tx {
             let _ = tx.send(reply);
         }
     }
@@ -168,12 +200,15 @@ impl Devices {
                 pending: HashMap::new(),
                 next_rid: 0,
             }),
+            upload_budget: Semaphore::new(DEVICE_MAX_UPLOAD_KIB),
+            cleared: Notify::new(),
             replaced: Notify::new(),
         });
         devices.insert(id.to_owned(), Arc::clone(&device));
         if let Some(previous) = previous {
             // Its pending requests fail; its session closes.
             previous.lock().pending.clear();
+            previous.cleared.notify_waiters();
             previous.replaced.notify_one();
         }
         Ok((device, rx, generation))

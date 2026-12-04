@@ -334,11 +334,21 @@ impl Core {
             return Response::error(403, "banned");
         }
         match path {
-            "/api/join" => Response::json(200, &serde_json::json!({ "ok": true })),
-            "/api/state" => match self.state_json(backend).await {
-                Some(json) => Response::new(200, "application/json", json),
-                None => Response::error(502, "backend"),
-            },
+            "/api/join" => {
+                if !self.allow(ip, &key, Action::State) {
+                    return Response::error(429, "slow");
+                }
+                Response::json(200, &serde_json::json!({ "ok": true }))
+            }
+            "/api/state" => {
+                if !self.allow(ip, &key, Action::State) {
+                    return Response::error(429, "slow");
+                }
+                match self.state_json(backend).await {
+                    Some(json) => Response::new(200, "application/json", json),
+                    None => Response::error(502, "backend"),
+                }
+            }
             "/api/search" => self.search(body, ip, &key, backend).await,
             "/api/add" => self.add(body, ip, &key, backend).await,
             "/api/add-album" => self.add_album(body, ip, &key, backend).await,

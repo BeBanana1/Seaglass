@@ -16,7 +16,7 @@ use crate::protocol::{FromHost, ToHost};
 use crate::{MAX_HOST_MESSAGE, Relay};
 
 /// The host must say `hello` within this delay.
-const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
+const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
 /// Ping sent to the host; with no message from it for `IDLE_TIMEOUT`, the
 /// connection is considered lost (the Jam waits for its resume).
 const PING_INTERVAL: Duration = Duration::from_secs(20);
@@ -37,17 +37,29 @@ pub async fn connect(
         return StatusCode::UNAUTHORIZED.into_response();
     }
     let ip = relay.client_ip(peer, &headers);
+    if !Relay::allow(&relay.handshakes, ip) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    let Ok(pre_hello) = Arc::clone(&relay.pre_hello).try_acquire_owned() else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     upgrade
         .max_message_size(MAX_HOST_MESSAGE)
-        .on_upgrade(move |socket| session(socket, relay, ip))
+        .on_upgrade(move |socket| session(socket, relay, ip, pre_hello))
 }
 
-async fn session(socket: WebSocket, relay: Arc<Relay>, ip: std::net::IpAddr) {
+async fn session(
+    socket: WebSocket,
+    relay: Arc<Relay>,
+    ip: std::net::IpAddr,
+    pre_hello: tokio::sync::OwnedSemaphorePermit,
+) {
     let (mut sink, mut stream) = socket.split();
     let hello = match tokio::time::timeout(HELLO_TIMEOUT, stream.next()).await {
         Ok(Some(Ok(Message::Text(text)))) => serde_json::from_str::<FromHost>(&text).ok(),
         _ => None,
     };
+    drop(pre_hello);
     let Some(FromHost::Hello { code, resume }) = hello else {
         return;
     };

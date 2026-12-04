@@ -61,6 +61,36 @@ pub struct LinkInfo {
     pub online: bool,
 }
 
+/// Valid relay tunnel endpoint: HTTPS (with `user`, `pass`, `query`, `fragment` absent)
+/// pointing to `/d/<id>` where `<id>` is 32..=64 hex digits. In tests, loopback `http://`
+/// is also permitted for the local fake relay.
+pub(crate) fn valid_relay_url(raw: &str) -> Option<reqwest::Url> {
+    valid_relay_url_checked(raw, cfg!(test))
+}
+
+fn valid_relay_url_checked(raw: &str, allow_loopback_http: bool) -> Option<reqwest::Url> {
+    let url = reqwest::Url::parse(raw).ok()?;
+    let host = url.host_str()?;
+    let scheme_ok = match url.scheme() {
+        "https" => true,
+        "http" if allow_loopback_http => host == "127.0.0.1",
+        _ => false,
+    };
+    if !scheme_ok
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return None;
+    }
+    let mut segments = url.path_segments()?.rev();
+    let id = segments.next()?;
+    let d = segments.next()?;
+    let valid_id = (32..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_hexdigit());
+    (d == "d" && valid_id).then_some(url)
+}
+
 impl Link {
     /// Link typed by the user: the remote control's address with its code after `#` (the
     /// PC's "Copy address"), or both typed by hand, separated by a space
@@ -175,7 +205,9 @@ impl Link {
         match status {
             200 => Ok(serde_json::from_slice::<RelayRoute>(&body)
                 .ok()
-                .filter(|r| sealed::TunnelKey::parse(&r.key).is_some())),
+                .filter(|r| {
+                    valid_relay_url(&r.url).is_some() && sealed::TunnelKey::parse(&r.key).is_some()
+                })),
             404 => Ok(None),
             _ => Err(refused(status, &body)),
         }
@@ -288,5 +320,26 @@ mod tests {
     fn the_stored_form_round_trips() {
         let link = Link::parse("http://192.168.1.105:47801/#H4KX-9QMT-2WZP").unwrap();
         assert_eq!(Link::parse(&link.stored()), Some(link));
+    }
+
+    #[test]
+    fn relay_urls_are_strictly_validated() {
+        let id = "0123456789abcdef0123456789abcdef";
+        assert!(valid_relay_url_checked(&format!("https://jam.example/d/{id}"), false).is_some());
+        assert!(
+            valid_relay_url_checked(&format!("https://jam.example/sub/d/{id}"), false).is_some()
+        );
+        for bad in [
+            format!("http://jam.example/d/{id}"),
+            format!("http://127.0.0.1:47880/d/{id}"),
+            format!("https://user:pass@jam.example/d/{id}"),
+            format!("https://jam.example/d/{id}?x=1"),
+            format!("https://jam.example/d/{id}#frag"),
+            format!("https://jam.example/j/{id}"),
+            "https://jam.example/d/short".to_owned(),
+        ] {
+            assert!(valid_relay_url_checked(&bad, false).is_none(), "{bad}");
+        }
+        assert!(valid_relay_url_checked(&format!("http://127.0.0.1:47880/d/{id}"), true).is_some());
     }
 }

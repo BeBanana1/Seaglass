@@ -252,9 +252,10 @@ impl Jam {
                 .failures
                 .retain(|_, times| times.back().is_some_and(recent));
         }
-        if inner.failures.len() < MAX_FAILING_ADDRESSES || inner.failures.contains_key(&ip) {
-            inner.failures.entry(ip).or_default().push_back(now);
+        if inner.failures.len() >= MAX_FAILING_ADDRESSES && !inner.failures.contains_key(&ip) {
+            return Err(CodeError::Blocked);
         }
+        inner.failures.entry(ip).or_default().push_back(now);
         Err(CodeError::Wrong)
     }
 
@@ -472,6 +473,24 @@ mod tests {
         assert_eq!(jam.check_code_at(IP, "AB23CD", t0), Err(CodeError::Blocked));
         // The block lifts at the end of the window (#256).
         assert_eq!(jam.check_code_at(IP, "AB23CD", t0 + FAILURE_WINDOW), Ok(()));
+    }
+
+    #[test]
+    fn failing_address_table_saturation_fails_closed() {
+        let registry = Registry::default();
+        let jam = registry.create("AB23CD".into(), IP, 5, 3).unwrap();
+        let t0 = Instant::now();
+        {
+            let mut inner = jam.lock();
+            for i in 0..MAX_FAILING_ADDRESSES {
+                let addr = IpAddr::V4(std::net::Ipv4Addr::from_bits((i as u32) + 0x0b00_0000));
+                inner.failures.entry(addr).or_default().push_back(t0);
+            }
+        }
+        assert_eq!(
+            jam.check_code_at(OTHER, "nope", t0),
+            Err(CodeError::Blocked)
+        );
     }
 
     #[tokio::test]

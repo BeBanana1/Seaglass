@@ -320,4 +320,17 @@ async fn guests_are_rate_limited() {
     assert_eq!(http(addr, "POST", &path, CODE, "").await.0, 200);
     assert_eq!(http(addr, "POST", &path, CODE, "").await.0, 200);
     assert_eq!(http(addr, "POST", &path, CODE, "").await.0, 429);
+    // SSE stream shares the per-address request rate limit too.
+    assert_eq!(
+        http(
+            addr,
+            "GET",
+            &format!("/j/{id}/api/events?code={CODE}"),
+            "",
+            ""
+        )
+        .await
+        .0,
+        429
+    );
 }

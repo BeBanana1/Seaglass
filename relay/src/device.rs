@@ -13,15 +13,16 @@ use axum::response::{IntoResponse, Response};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 
-use crate::devices::{AttachError, Device, is_token};
+use crate::devices::{AttachError, DEVICE_TIMEOUT, Device, is_token};
 use crate::jams::{ForwardError, Reply};
 use crate::limits::same;
 use crate::protocol::{FromDevice, ToDevice};
-use crate::{MAX_DEVICE_BODY, MAX_DEVICE_MESSAGE, Relay, content_length, into_text, read_body};
+use crate::{
+    BodyError, MAX_DEVICE_BODY, MAX_DEVICE_MESSAGE, Relay, content_length, into_text, read_body,
+};
 
-const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
+const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
 const PING_INTERVAL: Duration = Duration::from_secs(20);
-const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 
 type Sink = SplitSink<WebSocket, Message>;
 
@@ -40,17 +41,29 @@ pub async fn connect(
         return StatusCode::UNAUTHORIZED.into_response();
     }
     let ip = relay.client_ip(peer, &headers);
+    if !Relay::allow(&relay.handshakes, ip) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    let Ok(pre_hello) = Arc::clone(&relay.pre_hello).try_acquire_owned() else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     upgrade
         .max_message_size(MAX_DEVICE_MESSAGE)
-        .on_upgrade(move |socket| session(socket, relay, ip))
+        .on_upgrade(move |socket| session(socket, relay, ip, pre_hello))
 }
 
-async fn session(socket: WebSocket, relay: Arc<Relay>, ip: IpAddr) {
+async fn session(
+    socket: WebSocket,
+    relay: Arc<Relay>,
+    ip: IpAddr,
+    pre_hello: tokio::sync::OwnedSemaphorePermit,
+) {
     let (mut sink, mut stream) = socket.split();
     let hello = match tokio::time::timeout(HELLO_TIMEOUT, stream.next()).await {
         Ok(Some(Ok(Message::Text(text)))) => serde_json::from_str::<FromDevice>(&text).ok(),
         _ => None,
     };
+    drop(pre_hello);
     let Some(FromDevice::Hello { id, secret }) = hello else {
         return;
     };
@@ -102,11 +115,10 @@ async fn session(socket: WebSocket, relay: Arc<Relay>, ip: IpAddr) {
 /// system's socket buffer, which is bounded.
 ///
 /// A slot is kept from the start of a read until the next complete message (a message cut
-/// halfway would otherwise stay buffered without one), then released. Holding it for
-/// `IDLE_TIMEOUT` without a complete message, while the relay pings every `PING_INTERVAL`
-/// and a live PC answers with a pong, closes the connection. When nothing is awaited, the
-/// connection is not read: a dead PC is only noticed when a ping can no longer be written,
-/// or replaced when it comes back.
+/// halfway would otherwise stay buffered without one), or released if all pending requests
+/// clear (`waiters_cleared`). Holding a slot for `DEVICE_TIMEOUT` without a complete
+/// message closes the connection. When nothing is awaited, the connection is not read: a
+/// dead PC is only noticed when a ping can no longer be written, or replaced when it comes back.
 async fn run(
     relay: &Relay,
     sink: &mut Sink,
@@ -119,10 +131,21 @@ async fn run(
     let mut reading_since = tokio::time::Instant::now();
     loop {
         let waiting = device.awaits_answer();
+        if slot.is_some() && !waiting {
+            slot = None;
+        }
         tokio::select! {
             acquired = relay.device_reads.acquire(), if waiting && slot.is_none() => {
                 slot = acquired.ok();
                 reading_since = tokio::time::Instant::now();
+            }
+            () = device.waiters_cleared().notified(), if slot.is_some() => {
+                if !device.awaits_answer() {
+                    slot = None;
+                }
+            }
+            () = tokio::time::sleep_until(reading_since + DEVICE_TIMEOUT), if slot.is_some() => {
+                return;
             }
             incoming = stream.next(), if slot.is_some() => {
                 slot = None;
@@ -147,9 +170,6 @@ async fn run(
             }
             () = device.replaced.notified() => return,
             _ = ping.tick() => {
-                if slot.is_some() && reading_since.elapsed() >= IDLE_TIMEOUT {
-                    return;
-                }
                 let ping = sink.send(Message::Ping(Default::default()));
                 if !matches!(tokio::time::timeout(PING_INTERVAL, ping).await, Ok(Ok(()))) {
                     return;
@@ -190,10 +210,9 @@ fn error(status: StatusCode, kind: &str) -> Response {
     response
 }
 
-/// KiB of `Relay::device_uploads` a packet reserves: its declared length, the maximum
-/// without one.
-fn reservation(headers: &HeaderMap) -> u32 {
-    let bytes = content_length(headers).map_or(MAX_DEVICE_BODY, |n| n.min(MAX_DEVICE_BODY));
+/// KiB of `Relay::device_uploads` a packet reserves from its declared length.
+fn reservation(length: usize) -> u32 {
+    let bytes = length.min(MAX_DEVICE_BODY);
     u32::try_from(bytes.div_ceil(1024).max(1)).unwrap_or(u32::MAX)
 }
 
@@ -214,12 +233,24 @@ pub async fn call(
     let Some(device) = relay.devices.get(&id) else {
         return error(StatusCode::NOT_FOUND, "offline");
     };
+    let Some(length) = content_length(&headers) else {
+        return error(StatusCode::LENGTH_REQUIRED, "length");
+    };
+    if length > MAX_DEVICE_BODY {
+        return error(StatusCode::PAYLOAD_TOO_LARGE, "too_large");
+    }
+    let kib = reservation(length);
     // Held until the answer: the packet stays in memory while the PC handles it.
-    let Ok(_reserved) = relay.device_uploads.try_acquire_many(reservation(&headers)) else {
+    let Ok(_device_reserved) = device.try_reserve(kib) else {
         return error(StatusCode::SERVICE_UNAVAILABLE, "busy");
     };
-    let Some(body) = read_body(body, &headers, MAX_DEVICE_BODY).await else {
-        return error(StatusCode::PAYLOAD_TOO_LARGE, "too_large");
+    let Ok(_reserved) = relay.device_uploads.try_acquire_many(kib) else {
+        return error(StatusCode::SERVICE_UNAVAILABLE, "busy");
+    };
+    let body = match read_body(body, &headers, MAX_DEVICE_BODY).await {
+        Ok(body) => body,
+        Err(BodyError::TooLarge) => return error(StatusCode::PAYLOAD_TOO_LARGE, "too_large"),
+        Err(BodyError::Timeout) => return error(StatusCode::REQUEST_TIMEOUT, "timeout"),
     };
     let Some(body) = into_text(body) else {
         return error(StatusCode::BAD_REQUEST, "body");
@@ -244,14 +275,8 @@ mod tests {
 
     #[test]
     fn packets_reserve_their_declared_size() {
-        let headers = |length: &str| {
-            let mut h = HeaderMap::new();
-            h.insert("content-length", length.parse().unwrap());
-            h
-        };
-        assert_eq!(reservation(&headers("0")), 1);
-        assert_eq!(reservation(&headers("1025")), 2);
-        assert_eq!(reservation(&HeaderMap::new()), 8 * 1024);
-        assert_eq!(reservation(&headers("999999999")), 8 * 1024);
+        assert_eq!(reservation(0), 1);
+        assert_eq!(reservation(1025), 2);
+        assert_eq!(reservation(999_999_999), 8 * 1024);
     }
 }

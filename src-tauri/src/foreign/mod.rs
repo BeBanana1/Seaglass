@@ -274,12 +274,28 @@ async fn get(url: &str) -> Result<reqwest::Response, String> {
     }
 }
 
+const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
+
+async fn read_limited(mut response: reqwest::Response) -> Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(net)? {
+        if out.len().saturating_add(chunk.len()) > MAX_RESPONSE_BYTES {
+            return Err(tr("réponse trop volumineuse", "response too large").to_owned());
+        }
+        out.extend_from_slice(&chunk);
+    }
+    Ok(out)
+}
+
 async fn text(url: &str) -> Result<String, String> {
-    get(url).await?.text().await.map_err(net)
+    let bytes = read_limited(get(url).await?).await?;
+    String::from_utf8(bytes).map_err(|_| tr("réponse illisible", "unreadable response").to_owned())
 }
 
 async fn json<T: for<'de> Deserialize<'de>>(url: &str) -> Result<T, String> {
-    get(url).await?.json().await.map_err(net)
+    let bytes = read_limited(get(url).await?).await?;
+    serde_json::from_slice(&bytes)
+        .map_err(|_| tr("réponse illisible", "unreadable response").to_owned())
 }
 
 #[derive(Deserialize)]

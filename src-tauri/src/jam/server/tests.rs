@@ -17,7 +17,7 @@ async fn start() -> (SocketAddr, Arc<Fake>) {
 async fn call(addr: SocketAddr, method: &str, path: &str, code: &str, body: &str) -> (u16, String) {
     let mut s = TcpStream::connect(addr).await.unwrap();
     let req = format!(
-        "{method} {path} HTTP/1.1\r\nHost: x\r\nX-Jam-Code: {code}\r\nContent-Length: {}\r\n\r\n{body}",
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Jam-Code: {code}\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     );
     s.write_all(req.as_bytes()).await.unwrap();
@@ -231,7 +231,7 @@ async fn guest_names_reach_the_host_and_the_queue() {
 async fn events_push_the_state_and_its_changes() {
     let (addr, _) = start().await;
     let mut s = TcpStream::connect(addr).await.unwrap();
-    let req = format!("GET /api/events?code={CODE} HTTP/1.1\r\nHost: x\r\n\r\n");
+    let req = format!("GET /api/events?code={CODE} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
     s.write_all(req.as_bytes()).await.unwrap();
     let mut lines = BufReader::new(s).lines();
     let mut next_data = async || loop {
