@@ -12,7 +12,6 @@
 pub mod discord;
 #[cfg(desktop)]
 pub mod hotkeys;
-pub mod listenbrainz;
 #[cfg(any(target_os = "android", test))]
 pub mod media_session;
 #[cfg(any(target_os = "linux", test))]
@@ -20,6 +19,7 @@ pub mod mpris;
 pub mod notify;
 #[cfg(desktop)]
 pub mod page_visibility;
+pub mod scrobble;
 #[cfg(windows)]
 pub mod smtc;
 #[cfg(windows)]

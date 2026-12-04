@@ -15,6 +15,7 @@
   import JamPanel from "../../components/JamPanel.svelte";
   import RelaySettings from "../../components/RelaySettings.svelte";
   import ListenBrainzSettings from "../../components/ListenBrainzSettings.svelte";
+  import LastFmSettings from "../../components/LastFmSettings.svelte";
   import RemotePanel from "../../components/RemotePanel.svelte";
   import LinkedComputerPanel from "../../components/LinkedComputerPanel.svelte";
   import GlobalShortcutsList from "../../components/GlobalShortcutsList.svelte";
@@ -159,6 +160,15 @@
   <p class="hint">{t.settings.listenbrainz.hint}</p>
   <ListenBrainzSettings />
 </div>
+
+<!-- #154: listens sent to Last.fm, offered only if Last.fm API credentials are built in. -->
+{#if s.lastfmAvailable}
+  <div class="group">
+    <h2>{t.settings.lastfm.title}</h2>
+    <p class="hint">{t.settings.lastfm.hint}</p>
+    <LastFmSettings />
+  </div>
+{/if}
 
 <!-- #413: global shortcuts, active outside the window (desktop only). -->
 {#if desktop && globalShortcutsAvailable}

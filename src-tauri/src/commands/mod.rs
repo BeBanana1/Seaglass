@@ -16,6 +16,7 @@ pub mod folders;
 pub mod handoff;
 pub mod import;
 pub mod jam;
+pub mod lastfm;
 pub mod later;
 pub mod link;
 pub mod listenbrainz;

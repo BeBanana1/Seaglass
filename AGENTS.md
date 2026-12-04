@@ -3,7 +3,7 @@
 Unofficial TIDAL desktop client, with a fully custom UI and lossless / bit-perfect playback handed to mpv.
 Personal project, Windows first.
 
-> Status: current version in `VERSION`, log in [`CHANGELOG.md`](CHANGELOG.md) (a published version has a `v<version>` tag). Phases 0 to 5 shipped (WASAPI exclusive mode in 0.5.0, #245). Android app in progress (#24, [`docs/android.md`](docs/android.md)). Linux version in progress (#17, [`docs/linux.md`](docs/linux.md)). Last.fm postponed, not before the user asks for it.
+> Status: current version in `VERSION`, log in [`CHANGELOG.md`](CHANGELOG.md) (a published version has a `v<version>` tag). Phases 0 to 5 shipped (WASAPI exclusive mode in 0.5.0, #245). Android app in progress (#24, [`docs/android.md`](docs/android.md)). Linux version in progress (#17, [`docs/linux.md`](docs/linux.md)).
 
 This file holds the instructions for any coding agent. It only keeps what matters for every task. Implementation notes live in `docs/`: see "Documentation" below and read the area's file before touching it. What is specific to one tool stays in its own file (`CLAUDE.md` and `.claude/` for Claude Code, `GEMINI.md` for Gemini CLI).
 
@@ -25,7 +25,7 @@ This file holds the instructions for any coding agent. It only keeps what matter
 | Audio | mpv driven over JSON IPC (named pipe), eventually a Tauri sidecar |
 | Storage | SQLite (`rusqlite`) for the queue, settings and metadata cache |
 | Secrets | `keyring` (Credential Manager on Windows) |
-| Integrations | Windows SMTC (`windows` crate), MPRIS on Linux (`zbus` 5, already pulled in by the plugins, #312), notification area icon (`tauri`, `tray-icon` feature), Discord presence (hand-written IPC, #215), Last.fm (later) |
+| Integrations | Windows SMTC (`windows` crate), MPRIS on Linux (`zbus` 5, already pulled in by the plugins, #312), notification area icon (`tauri`, `tray-icon` feature), Discord presence (hand-written IPC, #215), ListenBrainz (#431) and Last.fm (`md-5`, #154) scrobbling |
 | Type generation | `ts-rs` (dev-dependency only: TypeScript types for the UI from the Rust ones, #44) |
 | End-to-end tests | WebDriver for WebView2 (`msedgedriver`, fetched to match the runtime, attached to the app), `webdriverio` in its own package `e2e/`, `e2e` Cargo feature (fake TIDAL server and engine, #111) |
 | Website | Astro + Starlight in `site/` (own package, not shipped in the app, GitHub #18) |
@@ -78,7 +78,7 @@ seaglass/
       ├─ tls.rs              # TLS config of the app's WebSockets (Jam relay, tunnel, Pushkin)
       ├─ handoff/            # playback handoff with the linked computer, phone side (#414): transport.rs, credentials.rs
       ├─ foreign/            # links from other services: Jam (#229, links.rs, meta.rs, matching.rs), playlist import (#328, playlists.rs, import.rs)
-      └─ integrations/       # mod.rs (NowPlaying, Observers), smtc.rs, mpris/ (Linux), tray.rs, discord/ (Discord presence), listenbrainz/ (scrobbling, #431)
+      └─ integrations/       # mod.rs (NowPlaying, Observers), smtc.rs, mpris/ (Linux), tray.rs, discord/ (Discord presence), scrobble/ (ListenBrainz #431, Last.fm #154)
 ```
 
 ## Player architecture
@@ -107,7 +107,7 @@ seaglass/
 1. ~~**Skeleton**~~ ✅: Tauri + Svelte, `mpv/` module (process + IPC + events), `login` (PKCE), `search`, `play`, `toggle_pause`, `seek` commands. Minimal player actor (one track at a time).
 2. ~~**Queue**~~ ✅: `queue.rs` (tested), gapless, retry on error, repeat One through `loop-file`, SQLite persistence.
 3. ~~**Views**~~ ✅: home, multi-type search, album, artist, playlist, library (playlists, albums, artists, tracks).
-4. ~~**Integrations + UI**~~ ✅: SMTC; Seaglass / Studio / Atelier / Acidwave / Surrealism themes, "Now playing" view, signal path, keyboard shortcuts. Discord presence in 0.4.92 (#215); Last.fm postponed (not before the user asks for it).
+4. ~~**Integrations + UI**~~ ✅: SMTC; Seaglass / Studio / Atelier / Acidwave / Surrealism themes, "Now playing" view, signal path, keyboard shortcuts. Discord presence in 0.4.92 (#215); ListenBrainz (#431) and Last.fm (#154) scrobbling.
 5. ~~**Polish**~~ ✅: NSIS installer, bundled mpv + Job Object, signed updates, release script; update hosting (v0.4.4 published); CI; mixes and radios (0.4.8); WASAPI exclusive mode (0.5.0, #245).
 
 ## Documentation

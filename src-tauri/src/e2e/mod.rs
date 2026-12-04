@@ -5,7 +5,7 @@
 //! - TIDAL requests go to the local fake server (`tidal/e2e.rs`).
 //! - Playback goes to a fake engine (`engine.rs`): no mpv.
 //! - Secrets live in memory for the process (`keyring` store below): the Credential Manager is
-//!   never read nor written, so no real TIDAL token, ListenBrainz account or linked computer
+//!   never read nor written, so no real TIDAL token, scrobbling account or linked computer
 //!   is ever seen. The TIDAL refresh token is a fixed fake one, accepted by the fake server.
 //! - The identifier is different (`e2e/tauri.e2e.conf.json`): own data folder, own single
 //!   instance lock.
