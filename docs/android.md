@@ -1,6 +1,6 @@
 # Android (#24)
 
-Seaglass implementation notes, read on demand (index in [`CLAUDE.md`](../CLAUDE.md)).
+Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.md)).
 
 ## Status and notes
 

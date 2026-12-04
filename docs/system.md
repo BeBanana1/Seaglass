@@ -1,6 +1,6 @@
 # System integrations (desktop)
 
-Seaglass implementation notes, read on demand (index in [`CLAUDE.md`](../CLAUDE.md)). Android's media session is in [`android.md`](android.md).
+Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.md)). Android's media session is in [`android.md`](android.md).
 
 ## SMTC, MPRIS, Discord, ListenBrainz, notification area, startup
 

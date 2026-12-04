@@ -1,6 +1,6 @@
 # Jam (#25)
 
-Seaglass implementation notes, read on demand (index in [`CLAUDE.md`](../CLAUDE.md)). The relay is a separate crate (`relay/`, deployment in `relay/README.md`).
+Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.md)). The relay is a separate crate (`relay/`, deployment in `relay/README.md`).
 
 ## History by step
 

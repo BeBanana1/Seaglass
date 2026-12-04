@@ -18,4 +18,4 @@ labels:
 
 Windows / Linux / Android / all
 
-<!-- Seaglass streams only: offline downloads and anything that would circumvent DRM are out of scope (see CLAUDE.md, "Non-negotiable principles"). -->
+<!-- Seaglass streams only: offline downloads and anything that would circumvent DRM are out of scope (see AGENTS.md, "Non-negotiable principles"). -->

@@ -4,10 +4,10 @@ Thanks for your interest. Seaglass is a personal project kept by one maintainer:
 
 ## Before you start
 
-- Read the five **non-negotiable principles** at the top of [`CLAUDE.md`](CLAUDE.md). In short: streaming only (nothing downloaded or cached on disk, no DRM circumvention), Rust is the source of truth (the UI has no business logic), everything TIDAL-related lives in `src-tauri/src/tidal/`, no secret in the repository, no TIDAL name or logo in the app's identity. A change that breaks one of them will not be merged.
+- Read the five **non-negotiable principles** at the top of [`AGENTS.md`](AGENTS.md). In short: streaming only (nothing downloaded or cached on disk, no DRM circumvention), Rust is the source of truth (the UI has no business logic), everything TIDAL-related lives in `src-tauri/src/tidal/`, no secret in the repository, no TIDAL name or logo in the app's identity. A change that breaks one of them will not be merged.
 - For anything bigger than a small fix, **open an issue first** and describe what you want to do: it avoids work that would be refused for a reason you could not know.
-- New dependencies: the allowed stack is listed in `CLAUDE.md` › Stack. Ask in the issue before adding anything else.
-- Before touching an area, read its notes in [`docs/`](docs/) (the table in `CLAUDE.md` › Documentation says which file covers what). They record verified endpoints, measurements and pitfalls.
+- New dependencies: the allowed stack is listed in `AGENTS.md` › Stack. Ask in the issue before adding anything else.
+- Before touching an area, read its notes in [`docs/`](docs/) (the table in `AGENTS.md` › Documentation says which file covers what). They record verified endpoints, measurements and pitfalls.
 
 ## Setting up
 
@@ -53,7 +53,7 @@ Tests marked `#[ignore]` (`cargo test live_… -- --ignored`) call the real TIDA
 
 ## AI assistants
 
-The maintainer works with Claude Code: [`CLAUDE.md`](CLAUDE.md) and `.claude/` hold its instructions (the parts specific to the maintainer's machine and accounts are in [`docs/maintainer.md`](docs/maintainer.md)), and the issues, comments and pull requests it writes on the maintainer's account end with "— Bebanana's Claude companion". Contributions made with an assistant are welcome under the same rules; you stay responsible for what you submit and must have checked it.
+The maintainer works with coding agents: [`AGENTS.md`](AGENTS.md) holds the instructions they share, `CLAUDE.md` and `.claude/` what is specific to Claude Code, `GEMINI.md` what is specific to Gemini CLI, and [`docs/maintainer.md`](docs/maintainer.md) the parts specific to the maintainer's machine and accounts. The issues, comments and pull requests an agent writes on the maintainer's account end with "— Bebanana's <agent> companion" (for example "— Bebanana's Claude companion"). Contributions made with an assistant are welcome under the same rules; you stay responsible for what you submit and must have checked it.
 
 ## License
 

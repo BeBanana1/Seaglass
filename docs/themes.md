@@ -1,6 +1,6 @@
 # Themes
 
-Seaglass implementation notes, read on demand (index in [`CLAUDE.md`](../CLAUDE.md)). A new theme starts with its tokens in `app.css`.
+Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.md)). A new theme starts with its tokens in `app.css`.
 
 ## Basics
 

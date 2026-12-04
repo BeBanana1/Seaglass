@@ -1,5 +1,5 @@
 # Checks on every push to main and every PR: the same as the "Commands" section of
-# CLAUDE.md. GitHub-hosted runners (free for a public repository). No release here:
+# AGENTS.md. GitHub-hosted runners (free for a public repository). No release here:
 # the signing keys stay on the maintainer's PC (docs/release.md, "No release in CI").
 name: CI
 

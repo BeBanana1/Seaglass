@@ -1,6 +1,6 @@
 # Installer, updates and CI
 
-Seaglass implementation notes, read on demand (index in [`CLAUDE.md`](../CLAUDE.md)). APK distribution is in [`android.md`](android.md).
+Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.md)). APK distribution is in [`android.md`](android.md).
 
 ## Installer and updates
 
