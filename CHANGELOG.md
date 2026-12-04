@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.168
+
+- chore: split `NowPlaying`, `BlindTest`, `EqualizerSettings` and `TrackRow` along natural seams (#155).
+
 ## 0.5.167
 
 - The update address in Settings › Application wraps on narrow screens instead of pushing the automatic updates switch off a phone screen (#148).
