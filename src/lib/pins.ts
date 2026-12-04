@@ -23,6 +23,8 @@ export function pinRoute(pin: Pin): Route {
       return { name: "mix", id: pin.id };
     case "smart":
       return { name: "smart", list: pin.list };
+    case "customSmart":
+      return { name: "customSmart", id: pin.id };
     default:
       return { name: "library", tab: pinTab(pin) };
   }
@@ -40,6 +42,8 @@ export function pinLabel(pin: Pin): string {
       return t.library.likedTracks;
     case "smart":
       return t.views.smart.names[pin.list];
+    case "customSmart":
+      return pin.title || t.views.smart.eyebrow;
   }
 }
 
@@ -52,6 +56,8 @@ export function pinSource(pin: Pin): PlaySource {
       return { kind: "mix", id: pin.id, title: pin.title };
     case "smart":
       return { kind: "smart", list: pin.list };
+    case "customSmart":
+      return { kind: "customSmart", id: pin.id, title: pin.title };
     default:
       return { kind: pin.kind };
   }
@@ -78,6 +84,8 @@ async function pinTracks(pin: Pin): Promise<TrackId[]> {
       );
     case "smart":
       return (await commands.smartList(pin.list)).map((track) => track.id);
+    case "customSmart":
+      return (await commands.customSmartListTracks(pin.id)).map((track) => track.id);
   }
 }
 

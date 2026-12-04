@@ -2,7 +2,62 @@
 // ListenBrainz and Last.fm.
 
 import { fx, params, type Handlers } from "./core";
-import type { AlbumSummary, LastFmStatus, ListenBrainzStatus } from "../ipc";
+import type {
+  AlbumSummary,
+  CustomSmartList,
+  CustomSmartListInput,
+  LastFmStatus,
+  ListenBrainzStatus,
+  SmartPreset,
+} from "../ipc";
+
+let nextCustomSmartId = 2;
+let customSmartLists: CustomSmartList[] = [
+  {
+    id: "smart-custom-0000000000000001",
+    name: "Hi-Res favorites",
+    rules: [{ kind: "liked", period: null }, { kind: "hiResOnly" }],
+    sort: "recentlyLiked",
+    limit: 50,
+  },
+];
+
+const SMART_PRESETS: SmartPreset[] = [
+  {
+    list: "topMonth",
+    rules: [{ kind: "playCount", op: "atLeast", count: 1, period: { kind: "lastDays", days: 30 } }],
+    sort: "mostPlayed",
+    limit: 50,
+  },
+  {
+    list: "onRepeat",
+    rules: [{ kind: "playCount", op: "atLeast", count: 3, period: { kind: "lastDays", days: 7 } }],
+    sort: "mostPlayed",
+    limit: 50,
+  },
+  {
+    list: "forgotten",
+    rules: [
+      { kind: "playCount", op: "atLeast", count: 5, period: null },
+      { kind: "notPlayedFor", months: 6 },
+    ],
+    sort: "mostPlayed",
+    limit: 50,
+  },
+  {
+    list: "neverPlayed",
+    rules: [
+      { kind: "liked", period: null },
+      { kind: "playCount", op: "atMost", count: 0, period: null },
+    ],
+    sort: "recentlyLiked",
+    limit: 100,
+  },
+];
+
+function cloneInput(raw: unknown): CustomSmartListInput {
+  return JSON.parse(JSON.stringify(raw)) as CustomSmartListInput;
+}
 
 /** Mock listening history (#202): a few albums from the fixtures. */
 export let playedAlbums: AlbumSummary[] = fx.search.albums.slice(0, 5);
@@ -127,6 +182,38 @@ export const historyHandlers: Handlers = {
       ] ?? 0;
     return fx.search.tracks.slice(offset, offset + 8);
   },
+  custom_smart_lists: () => customSmartLists,
+  custom_smart_list: ({ id }) => customSmartLists.find((l) => l.id === String(id)) ?? null,
+  create_custom_smart_list: ({ input }) => {
+    const clean = cloneInput(input);
+    const id = `smart-custom-${String(nextCustomSmartId++).padStart(16, "0")}`;
+    const created: CustomSmartList = { id, ...clean };
+    customSmartLists = [...customSmartLists, created];
+    return created;
+  },
+  update_custom_smart_list: ({ id, input }) => {
+    const clean = cloneInput(input);
+    const target = String(id);
+    const existing = customSmartLists.find((l) => l.id === target);
+    if (!existing) throw new Error("smart list not found");
+    const updated: CustomSmartList = { id: target, ...clean };
+    customSmartLists = customSmartLists.map((l) => (l.id === target ? updated : l));
+    return updated;
+  },
+  delete_custom_smart_list: ({ id }) => {
+    customSmartLists = customSmartLists.filter((l) => l.id !== String(id));
+  },
+  custom_smart_list_tracks: ({ id }) => {
+    const list = customSmartLists.find((l) => l.id === String(id));
+    if (!list || playedAlbums.length === 0) return [];
+    let tracks = [...fx.search.tracks];
+    for (const rule of list.rules) {
+      if (rule.kind === "hiResOnly") tracks = tracks.filter((t) => t.hires);
+      if (rule.kind === "explicit") tracks = tracks.filter((t) => t.explicit === rule.explicit);
+    }
+    return tracks.slice(0, list.limit);
+  },
+  smart_list_presets: () => SMART_PRESETS,
   // A token containing "bad" is refused, as by `validate-token`.
   listenbrainz_status: () => listenbrainz,
   listenbrainz_connect: ({ token }) => {

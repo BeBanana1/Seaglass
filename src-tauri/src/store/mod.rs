@@ -28,6 +28,7 @@ mod plays;
 mod recap;
 mod scrobbles;
 mod smart;
+mod smart_rules;
 mod snapshots;
 mod stats;
 mod sync;
@@ -37,6 +38,10 @@ pub use moments::Moments;
 pub use plays::Play;
 pub use recap::{CivilPeriod, Habits};
 pub use smart::SmartList;
+pub use smart_rules::{
+    CustomSmartList, CustomSmartListInput, PlayCountOp, SmartPeriod, SmartPreset, SmartRule,
+    SmartRuleError, SmartSort, TrackPlaySummary, is_custom_smart_id, presets as smart_list_presets,
+};
 pub use snapshots::SnapshotLimit;
 pub use stats::{CountedTrack, Span, TopArtist};
 pub use sync::{BATCH as SYNC_BATCH, Outgoing, PlayBatch, SyncState};
@@ -118,6 +123,7 @@ impl Store {
         conn.execute_batch(scrobbles::SCHEMA)?;
         scrobbles::migrate(&conn)?;
         conn.execute_batch(playlogs::SCHEMA)?;
+        conn.execute_batch(smart_rules::SCHEMA)?;
         let saved = conn
             .prepare("SELECT id FROM tracks")?
             .query_map([], |r| r.get::<_, i64>(0))?

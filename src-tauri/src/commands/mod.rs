@@ -7,6 +7,7 @@ pub mod catalog;
 pub mod changelog;
 pub mod cleanup;
 pub mod collection;
+pub mod custom_smart_lists;
 pub mod drive;
 #[cfg(desktop)]
 pub mod export;

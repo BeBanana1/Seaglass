@@ -9,7 +9,7 @@
 use std::collections::HashSet;
 
 use crate::i18n::{tr, trf};
-use crate::store::SmartList;
+use crate::store::{SmartList, is_custom_smart_id};
 use serde::{Deserialize, Serialize};
 
 /// Maximum number of pins.
@@ -42,6 +42,11 @@ pub enum Pin {
     Smart {
         list: SmartList,
     },
+    /// User-defined smart playlist (#153).
+    CustomSmart {
+        id: String,
+        title: String,
+    },
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -56,6 +61,14 @@ pub enum PinError {
     InvalidUuid,
     #[error("{}", tr("identifiant de mix invalide", "invalid mix ID"))]
     InvalidMixId,
+    #[error(
+        "{}",
+        tr(
+            "identifiant de liste intelligente invalide",
+            "invalid smart playlist ID"
+        )
+    )]
+    InvalidSmartId,
 }
 
 impl Pin {
@@ -67,6 +80,7 @@ impl Pin {
             Pin::LikedTracks => "liked-tracks",
             Pin::Later => "later",
             Pin::Smart { list } => list.key(),
+            Pin::CustomSmart { id, .. } => id,
         }
     }
 }
@@ -92,6 +106,15 @@ pub fn normalize(pins: Vec<Pin>) -> Result<Vec<Pin>, PinError> {
                     return Err(PinError::InvalidMixId);
                 }
                 Pin::Mix {
+                    id,
+                    title: clean_title(&title),
+                }
+            }
+            Pin::CustomSmart { id, title } => {
+                if !is_custom_smart_id(&id) {
+                    return Err(PinError::InvalidSmartId);
+                }
+                Pin::CustomSmart {
                     id,
                     title: clean_title(&title),
                 }
@@ -238,5 +261,34 @@ mod tests {
             .map(|i| playlist(&format!("00000000-0000-0000-0000-{i:012}"), "x"))
             .collect();
         assert_eq!(normalize(pins), Err(PinError::TooMany(MAX_PINS + 1)));
+    }
+
+    #[test]
+    fn custom_smart_pins() {
+        let valid_id = "smart-custom-0123456789abcdef";
+        let custom = |id: &str, title: &str| Pin::CustomSmart {
+            id: id.into(),
+            title: title.into(),
+        };
+        let long = "é".repeat(MAX_TITLE_CHARS + 5);
+        let pins = normalize(vec![
+            custom(valid_id, &format!("  {long}  ")),
+            custom(valid_id, "Duplicate"),
+        ])
+        .unwrap();
+        assert_eq!(pins.len(), 1);
+        let Pin::CustomSmart { id, title } = &pins[0] else {
+            panic!("custom smart pin expected");
+        };
+        assert_eq!(id, valid_id);
+        assert_eq!(title.chars().count(), MAX_TITLE_CHARS);
+
+        for bad in ["", "smart-top-month", "smart-custom-XYZ", "../x"] {
+            assert_eq!(
+                normalize(vec![custom(bad, "x")]),
+                Err(PinError::InvalidSmartId),
+                "{bad}"
+            );
+        }
     }
 }

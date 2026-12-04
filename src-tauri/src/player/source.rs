@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::store::SmartList;
+use crate::store::{SmartList, is_custom_smart_id};
 use crate::tidal::models::RadioSeed;
 
 /// Maximum length of a kept title or query (they come from the UI).
@@ -63,6 +63,11 @@ pub enum PlaySource {
     Smart {
         list: SmartList,
     },
+    /// User-defined smart playlist (#153).
+    CustomSmart {
+        id: String,
+        title: String,
+    },
     /// Playlist from another service, played without being saved (#328): `link` = the
     /// playlist's clean address, to reopen the import.
     Import {
@@ -117,6 +122,15 @@ impl PlaySource {
             Self::LikedTracks => Self::LikedTracks,
             Self::Later => Self::Later,
             Self::Smart { list } => Self::Smart { list },
+            Self::CustomSmart { id, title } => {
+                if !is_custom_smart_id(&id) {
+                    return None;
+                }
+                Self::CustomSmart {
+                    id,
+                    title: label(title)?,
+                }
+            }
             Self::Import { link, title } => {
                 // Read again like a pasted link: only a recognized playlist address gets through.
                 let link = crate::foreign::playlist_ref_offline(&link)?.url();
@@ -214,5 +228,30 @@ mod tests {
             import("https://www.deezer.com/track/42").sanitize(any_uuid),
             None
         );
+    }
+
+    #[test]
+    fn sanitize_custom_smart_links() {
+        let valid = PlaySource::CustomSmart {
+            id: "smart-custom-0123456789abcdef".into(),
+            title: "  Hi-Res  ".into(),
+        };
+        assert_eq!(
+            valid.sanitize(any_uuid),
+            Some(PlaySource::CustomSmart {
+                id: "smart-custom-0123456789abcdef".into(),
+                title: "Hi-Res".into(),
+            })
+        );
+        let bad_id = PlaySource::CustomSmart {
+            id: "smart-top-month".into(),
+            title: "Bad".into(),
+        };
+        assert_eq!(bad_id.sanitize(any_uuid), None);
+        let empty_title = PlaySource::CustomSmart {
+            id: "smart-custom-0123456789abcdef".into(),
+            title: "   ".into(),
+        };
+        assert_eq!(empty_title.sanitize(any_uuid), None);
     }
 }

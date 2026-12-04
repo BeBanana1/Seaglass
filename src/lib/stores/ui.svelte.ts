@@ -283,6 +283,7 @@ export function pinKey(pin: Pin): string {
   if (pin.kind === "playlist") return `playlist:${pin.uuid}`;
   if (pin.kind === "mix") return `mix:${pin.id}`;
   if (pin.kind === "smart") return `smart:${pin.list}`;
+  if (pin.kind === "customSmart") return `customSmart:${pin.id}`;
   return pin.kind;
 }
 
@@ -328,6 +329,14 @@ export async function refreshPinTitle(uuid: string, title: string) {
   const stale = pins.some((p) => p.kind === "playlist" && p.uuid === uuid && p.title !== title);
   if (!stale) return;
   await savePins(pins.map((p) => (p.kind === "playlist" && p.uuid === uuid ? { ...p, title } : p)));
+}
+
+/** Copies the current title of a pinned custom smart playlist (renamed since it was pinned). */
+export async function refreshCustomSmartPinTitle(id: string, title: string) {
+  const pins = ui.settings.pins;
+  const stale = pins.some((p) => p.kind === "customSmart" && p.id === id && p.title !== title);
+  if (!stale) return;
+  await savePins(pins.map((p) => (p.kind === "customSmart" && p.id === id ? { ...p, title } : p)));
 }
 
 /** Remembered sort of a list (playlist uuid or `likedTracks`, #93), otherwise `fallback`. */

@@ -37,6 +37,7 @@
     likedTracks: "heartFilled",
     later: "bookmarkFilled",
     smart: "queue",
+    customSmart: "queue",
   };
 
   /** The tile is the source of the current track. */
@@ -45,6 +46,7 @@
     if (pin.kind === "playlist") return source.kind === "playlist" && source.uuid === pin.uuid;
     if (pin.kind === "mix") return source.kind === "mix" && source.id === pin.id;
     if (pin.kind === "smart") return source.kind === "smart" && source.list === pin.list;
+    if (pin.kind === "customSmart") return source.kind === "customSmart" && source.id === pin.id;
     return true;
   }
 
