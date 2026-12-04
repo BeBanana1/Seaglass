@@ -3,7 +3,7 @@
 # the signing keys stay on the maintainer's PC (docs/release.md, "No release in CI").
 name: CI
 
-# No `paths-ignore`: `linux` and `windows` are required checks on `main`, and a PR whose
+# No `paths-ignore`: the app jobs are required checks on `main`, and a PR whose
 # required checks never start could never be merged. The `changes` job decides instead which
 # jobs run (#24); a job skipped by its `if:` reports success.
 on:
@@ -30,6 +30,9 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
   PNPM_VERSION: "12.16.1"
+  # SHA-256 of `pnpm-win32-x64.zip` for that version (`windows-e2e`), to change with it: the
+  # asset's `digest` on pnpm's GitHub release (`gh api repos/pnpm/pnpm/releases/tags/v<version>`).
+  PNPM_WIN_SHA256: "253cd5caa8cdf3859a92995bdf1819d3b433690157616cc372af00d22eb0c6a4"
 
 jobs:
   # Which parts the change touches (scripts/ci-changes.sh). Outside a PR, everything.
@@ -54,6 +57,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      # In the background (#150): 22 to 71 s of `apt-get`, hidden behind the steps up to the Rust
+      # cache. Waited for (log and exit code in /tmp) by "System libraries (wait)".
+      - name: System libraries (Tauri, in the background)
+        run: |
+          setsid bash -c '
+            { sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+                build-essential pkg-config \
+                libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
+                libayatana-appindicator3-dev librsvg2-dev; } > /tmp/apt.log 2>&1
+            echo $? > /tmp/apt.rc.tmp; echo $SECONDS > /tmp/apt.secs; mv /tmp/apt.rc.tmp /tmp/apt.rc
+          ' < /dev/null > /dev/null 2>&1 &
+
       # Full history and tags: the version check compares with the last `v*` tag.
       - uses: actions/checkout@v7
         with:
@@ -62,14 +77,6 @@ jobs:
       # First: a few seconds, and the most frequent oversight before a release.
       - name: Version
         run: bash scripts/check-version.sh
-
-      - name: System libraries (Tauri)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config \
-            libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
-            libayatana-appindicator3-dev librsvg2-dev
 
       - uses: pnpm/action-setup@v6
         with:
@@ -87,16 +94,6 @@ jobs:
           pnpm test
           pnpm build
 
-      # Accessibility (#113, docs/interface.md): axe-core on the UI preview with the invented
-      # catalog, in the runner's Chrome. Every rule in the default theme, contrast in every theme
-      # on three views. Fails on a serious or critical violation.
-      - name: Accessibility
-        run: |
-          pnpm vite --port 1420 --strictPort > /tmp/vite.log 2>&1 &
-          for i in $(seq 60); do curl -sf http://localhost:1420/ > /dev/null && break; sleep 1; done
-          node scripts/a11y-audit.mjs --themes=seaglass --fail
-          node scripts/a11y-audit.mjs --contrast-only --routes=home,album,nowplaying --fail
-
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -106,6 +103,27 @@ jobs:
           workspaces: src-tauri
           # Keep the cache even when clippy or a test fails: the next run stays fast.
           cache-on-failure: true
+
+      # Known vulnerabilities in the dependencies (#263). Fails on a vulnerability; a crate
+      # only flagged unmaintained or yanked stays a warning. An outage of the npm registry
+      # stays a warning. To ignore an advisory: `--ignore RUSTSEC-…` below, with its reason.
+      # Before the wait below: it needs no system library.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Dependencies
+        run: |
+          pnpm audit --prod --ignore-registry-errors
+          cargo audit --file src-tauri/Cargo.lock
+
+      - name: System libraries (wait)
+        timeout-minutes: 15
+        run: |
+          start=$SECONDS
+          while [ ! -f /tmp/apt.rc ]; do sleep 1; done
+          echo "::group::apt-get log"; cat /tmp/apt.log; echo "::endgroup::"
+          echo "apt-get took $(cat /tmp/apt.secs) s, of which $((SECONDS - start)) s waited for here"
+          exit "$(cat /tmp/apt.rc)"
 
       # `pnpm build` first: `tauri::generate_context!` requires `dist/` to exist.
       - name: Rust
@@ -122,16 +140,33 @@ jobs:
           git status --porcelain -- src/lib/bindings/
           test -z "$(git status --porcelain -- src/lib/bindings/)"
 
-      # Known vulnerabilities in the dependencies (#263). Fails on a vulnerability; a crate
-      # only flagged unmaintained or yanked stays a warning. An outage of the npm registry
-      # stays a warning. To ignore an advisory: `--ignore RUSTSEC-…` below, with its reason.
-      - uses: taiki-e/install-action@v2
+  # Accessibility (#113, docs/interface.md): axe-core on the UI preview with the invented catalog,
+  # in the runner's Chrome. Every rule in the default theme, contrast in every theme on three
+  # views. Fails on a serious or critical violation. Its own job, next to `linux` (#144): no
+  # system libraries nor Rust, and the audit is mostly waits (~2 s per page), so four browsers
+  # share the pages.
+  a11y:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
-          tool: cargo-audit
-      - name: Dependencies
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Accessibility
         run: |
-          pnpm audit --prod --ignore-registry-errors
-          cargo audit --file src-tauri/Cargo.lock
+          pnpm vite --port 1420 --strictPort > /tmp/vite.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:1420/ > /dev/null && break; sleep 1; done
+          node scripts/a11y-audit.mjs --themes=seaglass --jobs=4 --fail
+          node scripts/a11y-audit.mjs --contrast-only --routes=home,album,nowplaying --jobs=4 --fail
 
   # The `#[cfg(windows)]` code (SMTC, Job Object, WASAPI) is not compiled on Linux.
   windows:
@@ -139,6 +174,12 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
     runs-on: windows-2025
     timeout-minutes: 45
+    # The cargo registry on D:, the runner's local NVMe disk (the workspace is there too), not on
+    # C:, a network disk (#150): rust-cache deletes `registry/src`, so the first cargo command
+    # unpacks ~27,000 files again, 10 to 11 s on D: against 24 to 38 s on C:. The toolchain stays
+    # where the image put it. Part of rust-cache's key: `windows-e2e` must set the same value.
+    env:
+      CARGO_HOME: D:\cargo
     # bash stops at the first failing command; pwsh would only report the last one.
     defaults:
       run:
@@ -166,14 +207,49 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test --all-targets
 
-      # End-to-end smoke tests (#111, docs/release.md): the real app built with the `e2e` feature
-      # (fake TIDAL server, fake engine, secrets in memory), started by the harness with WebView2's
-      # DevTools on a fixed port, then driven by WebdriverIO through the WebView2 driver matching
-      # the runner's runtime. The build replaces the placeholder frontend with the real one and
-      # reuses the dependencies compiled by `cargo test`.
-      - uses: pnpm/action-setup@v6
+  # End-to-end smoke tests (#111, docs/release.md), in parallel with `windows` (#146): the real
+  # app built with the `e2e` feature (fake TIDAL server, fake engine, secrets in memory), started
+  # by the harness with WebView2's DevTools on a fixed port, then driven by WebdriverIO through
+  # the WebView2 driver matching the runner's runtime.
+  windows-e2e:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    # Same as `windows` (#150), which also keeps its cache's key.
+    env:
+      CARGO_HOME: D:\cargo
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # The `windows` job's cache, read-only: the dependencies `cargo test` compiled are the ones
+      # the `e2e` build needs (the feature enables none), so only `seaglass` compiles here. No
+      # cache of its own: the repository's caches are at GitHub's 10 GB limit.
+      - uses: Swatinem/rust-cache@v2
         with:
-          version: ${{ env.PNPM_VERSION }}
+          workspaces: src-tauri
+          shared-key: windows
+          save-if: false
+
+      # pnpm's own release zip (a standalone `pnpm.exe`), checked against its pinned hash:
+      # ~2 s, where `pnpm/action-setup` spends 20 to 60 s on Windows in its npm bootstrap (#146).
+      # Before setup-node, whose `cache: pnpm` asks pnpm for its store path.
+      - name: pnpm
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/pnpm.zip" \
+            "https://github.com/pnpm/pnpm/releases/download/v$PNPM_VERSION/pnpm-win32-x64.zip"
+          actual=$(sha256sum < "$RUNNER_TEMP/pnpm.zip" | cut -d' ' -f1)
+          if [ "$actual" != "$PNPM_WIN_SHA256" ]; then
+            echo "::error::pnpm-win32-x64.zip: SHA-256 $actual, expected $PNPM_WIN_SHA256"
+            exit 1
+          fi
+          unzip -q "$RUNNER_TEMP/pnpm.zip" -d "$RUNNER_TEMP/pnpm"
+          cygpath -w "$RUNNER_TEMP/pnpm" >> "$GITHUB_PATH"
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -182,6 +258,8 @@ jobs:
             pnpm-lock.yaml
             e2e/pnpm-lock.yaml
 
+      # `pnpm --dir e2e build` is `tauri build --debug --no-bundle --features e2e`: its
+      # `beforeBuildCommand` builds the real frontend.
       - name: End-to-end
         env:
           SEAGLASS_E2E_DRIVER_LOG: ${{ runner.temp }}/msedgedriver.log
