@@ -1,6 +1,6 @@
 # Interface
 
-Seaglass implementation notes, read on demand (index in [`CLAUDE.md`](../CLAUDE.md)). The UI has no business logic: it displays the state received from the backend and sends commands.
+Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.md)). The UI has no business logic: it displays the state received from the backend and sends commands.
 
 ## Navigation, settings and preview
 

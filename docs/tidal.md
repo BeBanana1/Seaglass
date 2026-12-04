@@ -1,6 +1,6 @@
 # TIDAL API
 
-Seaglass implementation notes, read on demand (index in [`CLAUDE.md`](../CLAUDE.md)). Everything TIDAL-related lives in `src-tauri/src/tidal/`; check an endpoint before relying on it.
+Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.md)). Everything TIDAL-related lives in `src-tauri/src/tidal/`; check an endpoint before relying on it.
 
 ## Spike results (2026-10-29, tidalapi 0.8.11, HI_RES subscription, country CH)
 

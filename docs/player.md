@@ -1,6 +1,6 @@
 # Player, mpv and queue
 
-Seaglass implementation notes, read on demand (index in [`CLAUDE.md`](../CLAUDE.md)). The player architecture (single actor, queue, 2-entry window) is summarized in `CLAUDE.md`.
+Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.md)). The player architecture (single actor, queue, 2-entry window) is summarized in `AGENTS.md`.
 
 ## mpv
 

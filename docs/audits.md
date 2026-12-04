@@ -1,6 +1,6 @@
 # Audits
 
-Seaglass implementation notes, read on demand (index in [`CLAUDE.md`](../CLAUDE.md)).
+Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.md)).
 
 ## Dependency advisories that cannot be fixed (2026-11-22)
 

@@ -1,19 +1,19 @@
-# Maintainer setup (for Claude)
+# Maintainer setup (for coding agents)
 
-Instructions specific to the maintainer's machine and accounts, imported by [`CLAUDE.md`](../CLAUDE.md). A contributor's session can ignore this file: without the variables below, none of it applies.
+Instructions specific to the maintainer's machine and accounts, for any coding agent working for them: referenced by [`AGENTS.md`](../AGENTS.md) and imported by [`CLAUDE.md`](../CLAUDE.md). A contributor's session can ignore this file: without the variables below, none of it applies.
 
 ## Working with the maintainer
 
-- The maintainer writes in French: answer them in French. Everything written to the repository stays in English (see "Language" in `CLAUDE.md`).
+- The maintainer writes in French: answer them in French. Everything written to the repository stays in English (see "Language" in `AGENTS.md`).
 - **Do not accept a proposal from the maintainer as is**: for every proposal (feature, tool, workflow, architecture), first say whether there is a better way or a more standard practice, with the reasons and a recommendation, then go ahead with what they confirm.
-- Claude may commit and push on its own, saying so in its message. Commits stay under the maintainer's git identity (`BeBanana`, BeBanana1's noreply address, set in the repository's local git config), with the `Co-Authored-By` line; merging PRs is up to the maintainer.
+- The agent may commit and push on its own, saying so in its message. Commits stay under the maintainer's git identity (`BeBanana`, BeBanana1's noreply address, set in the repository's local git config), with a `Co-Authored-By` line naming the agent's own model; merging PRs is up to the maintainer.
 
 ## GitHub access
 
 - Repository: [`BeBanana1/Seaglass`](https://github.com/BeBanana1/Seaglass) (public, `origin`), since 2026-11-22. Issues, PRs, CI and releases all live there.
-- Claude acts as the maintainer's **BeBanana1** account (their choice: no separate bot account), through `gh` with the fine-grained token in the user environment variable `GITHUB_CLAUDE_TOKEN`, passed per command: `$env:GH_TOKEN = [Environment]::GetEnvironmentVariable('GITHUB_CLAUDE_TOKEN','User'); gh …`. Never write the token to a file or display it.
+- The agent acts as the maintainer's **BeBanana1** account (their choice: no separate bot account), through `gh` with the fine-grained token in the user environment variable `GITHUB_CLAUDE_TOKEN` (the name predates other agents; any agent uses it), passed per command: `$env:GH_TOKEN = [Environment]::GetEnvironmentVariable('GITHUB_CLAUDE_TOKEN','User'); gh …`. Never write the token to a file or display it.
 - **Never use the default `gh` login** of the PC: it is another personal account (Guenin04), unrelated to the project, whose name must not appear on it. Check before acting: `gh api user --jq .login` must return `BeBanana1`. If the variable is missing or the token is refused, report it rather than falling back to another login.
-- **Signature**: every comment, issue or PR description Claude writes on GitHub ends with `— Bebanana's Claude companion`, so that the maintainer's own words and Claude's stay apart. It is the only signature: no "Generated with Claude Code" footer in PR descriptions (maintainer's choice, it would sign twice). Commits are not signed this way (they keep `Co-Authored-By`).
+- **Signature**: every comment, issue or PR description an agent writes on GitHub ends with `— Bebanana's <agent> companion`, where `<agent>` names the tool (`Claude`, `Codex`…), so that the maintainer's own words and each agent's stay apart. It is the only signature: no "Generated with …" footer in PR descriptions (maintainer's choice, it would sign twice). Commits are not signed this way (they keep `Co-Authored-By`).
 - Pushes go over SSH with the PC's key, registered on BeBanana1 (`ssh -T git@github.com` answers `Hi BeBanana1!`).
 
 ## Gitea archive
