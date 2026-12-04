@@ -203,4 +203,22 @@ describe("swipeRight", () => {
     ]);
     expect(onSwipe).not.toHaveBeenCalled();
   });
+
+  it("attaches listeners lazily only while enabled", () => {
+    const disabledRow = new FakeRow();
+    const addSpy = vi.spyOn(disabledRow, "addEventListener");
+    const removeSpy = vi.spyOn(disabledRow, "removeEventListener");
+
+    const lazy = swipeRight(disabledRow as unknown as HTMLElement, { enabled: false, onSwipe });
+    expect(addSpy).not.toHaveBeenCalled();
+
+    lazy.update({ enabled: true, onSwipe });
+    expect(addSpy).toHaveBeenCalledTimes(6);
+
+    lazy.update({ enabled: false, onSwipe });
+    expect(removeSpy).toHaveBeenCalledTimes(6);
+
+    lazy.destroy();
+    expect(removeSpy).toHaveBeenCalledTimes(6);
+  });
 });
