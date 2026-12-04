@@ -23,7 +23,14 @@ internal class SecretStore(context: Context) {
     fun get(name: String): String? {
         val stored = prefs.getString(name, null) ?: return null
         return try {
-            val (iv, data) = stored.split(':', limit = 2).map { Base64.decode(it, Base64.NO_WRAP) }
+            val parts = stored.split(':', limit = 2)
+            if (parts.size != 2) {
+                Log.w(TAG, "secret \"$name\" malformed, erased")
+                delete(name)
+                return null
+            }
+            val iv = Base64.decode(parts[0], Base64.NO_WRAP)
+            val data = Base64.decode(parts[1], Base64.NO_WRAP)
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, iv))
             String(cipher.doFinal(data), Charsets.UTF_8)

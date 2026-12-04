@@ -1,5 +1,7 @@
 package dev.seaglass.mobile
 
+import android.view.View
+import android.view.ViewTreeObserver
 import android.webkit.WebView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -17,16 +19,25 @@ import androidx.core.view.WindowInsetsCompat
 object KeyboardInset {
     fun watch(webView: WebView) {
         var last = -1
-        webView.viewTreeObserver.addOnGlobalLayoutListener {
-            val insets = ViewCompat.getRootWindowInsets(webView) ?: return@addOnGlobalLayoutListener
+        val listener = ViewTreeObserver.OnGlobalLayoutListener {
+            val insets = ViewCompat.getRootWindowInsets(webView) ?: return@OnGlobalLayoutListener
             val px = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             val css = Math.round(px / webView.resources.displayMetrics.density)
-            if (css == last) return@addOnGlobalLayoutListener
+            if (css == last) return@OnGlobalLayoutListener
             last = css
             webView.evaluateJavascript(
                 "document.documentElement.style.setProperty('--keyboard-inset','${css}px')",
                 null,
             )
         }
+        webView.viewTreeObserver.addOnGlobalLayoutListener(listener)
+        webView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+
+            override fun onViewDetachedFromWindow(v: View) {
+                v.viewTreeObserver.removeOnGlobalLayoutListener(listener)
+                v.removeOnAttachStateChangeListener(this)
+            }
+        })
     }
 }

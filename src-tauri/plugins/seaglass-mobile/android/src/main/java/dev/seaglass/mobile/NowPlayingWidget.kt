@@ -60,6 +60,8 @@ class NowPlayingWidget : AppWidgetProvider() {
             val ids = manager.getAppWidgetIds(ComponentName(context, NowPlayingWidget::class.java))
             if (ids.isEmpty()) {
                 shown = null
+                cover = null
+                coverUri = null
                 return
             }
             val state = Playback.widgetState()

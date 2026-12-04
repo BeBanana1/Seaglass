@@ -104,24 +104,35 @@ impl<'a> MakeWriter<'a> for FileWriter {
     }
 }
 
-/// Masks the URL parameters (`https://h/p?token=…` → `https://h/p?…`): stream URLs
-/// are signed, those of the API carry the country and sometimes identifiers.
+/// Masks URL credentials, query parameters, and fragments (`https://h/p?token=…` →
+/// `https://h/p?…`): stream URLs are signed, API/WebSocket URLs carry tokens or codes.
 pub fn redact(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
-    while let Some(start) = find_url(rest) {
+    while let Some((start, scheme_len)) = find_url(rest) {
         let (before, url) = rest.split_at(start);
         out.push_str(before);
         let end = url
             .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ')' | '>' | ']'))
             .unwrap_or(url.len());
         let (url, after) = url.split_at(end);
-        match url.find('?') {
-            Some(q) => {
-                out.push_str(&url[..=q]);
+        let (scheme, remainder) = url.split_at(scheme_len);
+        out.push_str(scheme);
+        // Strip `user:pass@` from the authority part (before `/`, `?`, or `#`).
+        let auth_end = remainder.find(['/', '?', '#']).unwrap_or(remainder.len());
+        let (authority, tail) = remainder.split_at(auth_end);
+        if let Some(at) = authority.rfind('@') {
+            out.push_str("…@");
+            out.push_str(&authority[at + 1..]);
+        } else {
+            out.push_str(authority);
+        }
+        match tail.find(['?', '#']) {
+            Some(sep) => {
+                out.push_str(&tail[..=sep]);
                 out.push('…');
             }
-            None => out.push_str(url),
+            None => out.push_str(tail),
         }
         rest = after;
     }
@@ -129,11 +140,12 @@ pub fn redact(text: &str) -> String {
     out
 }
 
-fn find_url(text: &str) -> Option<usize> {
-    match (text.find("http://"), text.find("https://")) {
-        (Some(a), Some(b)) => Some(a.min(b)),
-        (a, b) => a.or(b),
-    }
+fn find_url(text: &str) -> Option<(usize, usize)> {
+    let lower = text.to_ascii_lowercase();
+    ["https://", "http://", "wss://", "ws://"]
+        .into_iter()
+        .filter_map(|scheme| lower.find(scheme).map(|pos| (pos, scheme.len())))
+        .min_by_key(|(pos, _)| *pos)
 }
 
 /// The last `max` lines of a log, if it exists.
@@ -158,6 +170,14 @@ mod tests {
         assert_eq!(
             redact("\"http://x/y?a=1\" et https://z/w"),
             "\"http://x/y?…\" et https://z/w"
+        );
+        assert_eq!(
+            redact("wss://push.tidal.com/ws?token=secret ws://127.0.0.1/#AB23CD"),
+            "wss://push.tidal.com/ws?… ws://127.0.0.1/#…"
+        );
+        assert_eq!(
+            redact("HTTPS://user:pass@host.example/path?a=1#frag"),
+            "HTTPS://…@host.example/path?…"
         );
         assert_eq!(redact("rien à masquer"), "rien à masquer");
     }

@@ -206,6 +206,8 @@ class RemotePlayer(player: ExoPlayer) : ForwardingPlayer(player) {
         val BLOCKED = intArrayOf(
             Player.COMMAND_SET_MEDIA_ITEM,
             Player.COMMAND_CHANGE_MEDIA_ITEMS,
+            Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
             Player.COMMAND_SET_SPEED_AND_PITCH,
             Player.COMMAND_SET_VOLUME,
         )
@@ -248,6 +250,18 @@ class RemotePlayer(player: ExoPlayer) : ForwardingPlayer(player) {
     override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
         if (mediaItemIndex == currentMediaItemIndex) Playback.command("seek", positionMs)
     }
+
+    override fun seekToDefaultPosition() = Playback.command("seek", 0L)
+
+    override fun seekToDefaultPosition(mediaItemIndex: Int) {
+        if (mediaItemIndex == currentMediaItemIndex) Playback.command("seek", 0L)
+    }
+
+    override fun seekBack() =
+        Playback.command("seek", (currentPosition - seekBackIncrement).coerceAtLeast(0L))
+
+    override fun seekForward() =
+        Playback.command("seek", currentPosition + seekForwardIncrement)
 
     // Repeat and shuffle of the queue, not of ExoPlayer's window: its repeat is only used
     // for "repeat the track" (`loop`) and ignores "repeat the queue".

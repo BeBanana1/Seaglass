@@ -161,7 +161,8 @@ internal object Playback {
         when (args.op) {
             "play" -> {
                 val url = args.url ?: throw IllegalArgumentException("missing url")
-                p.setMediaItem(item(url, metadata), ((args.start ?: 0.0) * 1000).toLong())
+                metadata = MediaMetadata.EMPTY
+                p.setMediaItem(item(url, MediaMetadata.EMPTY), ((args.start ?: 0.0) * 1000).toLong().coerceAtLeast(0L))
                 currentGain = args.gain
                 nextGain = null
                 equalizer.profile = args.eq
@@ -173,6 +174,9 @@ internal object Playback {
             }
             "preload" -> {
                 val url = args.url ?: throw IllegalArgumentException("missing url")
+                if (p.mediaItemCount == 0) return
+                val next = p.currentMediaItemIndex + 1
+                if (p.mediaItemCount > next) p.removeMediaItems(next, p.mediaItemCount)
                 p.addMediaItem(item(url, MediaMetadata.EMPTY))
                 nextGain = args.gain
             }
@@ -190,9 +194,17 @@ internal object Playback {
                 p.clearMediaItems()
                 refreshWidget()
             }
-            "togglePause" -> p.playWhenReady = !p.playWhenReady
-            "setPaused" -> p.playWhenReady = args.paused != true
-            "seek" -> p.seekTo(((args.position ?: 0.0) * 1000).toLong())
+            "togglePause" -> {
+                val play = !p.playWhenReady
+                p.playWhenReady = play
+                if (play && PlaybackService.current == null) startService()
+            }
+            "setPaused" -> {
+                val play = args.paused != true
+                p.playWhenReady = play
+                if (play && PlaybackService.current == null) startService()
+            }
+            "seek" -> p.seekTo(((args.position ?: 0.0) * 1000).toLong().coerceAtLeast(0L))
             "loop" -> p.repeatMode = if (args.on == true) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
             "volume" -> {
                 level = (args.level ?: 100).coerceIn(0, 100)

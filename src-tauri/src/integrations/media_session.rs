@@ -173,6 +173,8 @@ mod android {
         /// Last button states sent, shared with the session's actions: a tap on "shuffle" flips the
         /// state shown.
         modes: Arc<Mutex<Option<Modes>>>,
+        /// Sequential JNI sender so track/mode updates never overtake each other.
+        tx: mpsc::UnboundedSender<(&'static str, serde_json::Value)>,
         _actions: Channel,
     }
 
@@ -234,9 +236,22 @@ mod android {
                 tracing::warn!("media session unavailable: {e}");
             }
         });
+        let (tx, mut rx) = mpsc::unbounded_channel::<(&'static str, serde_json::Value)>();
+        tauri::async_runtime::spawn(async move {
+            while let Some((command, args)) = rx.recv().await {
+                if let Err(e) = tauri_plugin_seaglass_mobile::direct::call::<serde::de::IgnoredAny>(
+                    command, args,
+                )
+                .await
+                {
+                    tracing::warn!("media session not updated ({command}): {e}");
+                }
+            }
+        });
         MediaSessionHandle {
             last: Mutex::new(None),
             modes,
+            tx,
             _actions: channel,
         }
     }
@@ -252,7 +267,7 @@ mod android {
                 && *last != Some(modes)
             {
                 *last = Some(modes);
-                send("sessionModes", super::modes_args(modes));
+                let _ = self.tx.send(("sessionModes", super::modes_args(modes)));
             }
             let Ok(mut last) = self.last.lock() else {
                 return;
@@ -262,21 +277,8 @@ mod android {
             }
             let args = super::now_playing_args(state.media.as_ref());
             *last = Some(state.media);
-            send("nowPlaying", args);
+            let _ = self.tx.send(("nowPlaying", args));
         }
-    }
-
-    /// Through JNI directly: the notification is also updated when the app is swiped from the
-    /// recents, with no activity for the plugin's commands (#169).
-    fn send(command: &'static str, args: serde_json::Value) {
-        tauri::async_runtime::spawn(async move {
-            if let Err(e) =
-                tauri_plugin_seaglass_mobile::direct::call::<serde::de::IgnoredAny>(command, args)
-                    .await
-            {
-                tracing::warn!("media session not updated ({command}): {e}");
-            }
-        });
     }
 }
 

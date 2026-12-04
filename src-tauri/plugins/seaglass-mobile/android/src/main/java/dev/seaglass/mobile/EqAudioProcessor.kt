@@ -40,8 +40,10 @@ internal class EqAudioProcessor : BaseAudioProcessor() {
     private var stages: Array<Biquad> = emptyArray()
 
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
-            inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT
+        if ((inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
+                inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) ||
+            inputAudioFormat.sampleRate <= 0 ||
+            inputAudioFormat.channelCount <= 0
         ) {
             Log.w(TAG, "format ${inputAudioFormat.encoding} not supported: equalizer inactive")
             return AudioFormat.NOT_SET
@@ -105,10 +107,23 @@ internal class EqAudioProcessor : BaseAudioProcessor() {
         }
         val rate = inputAudioFormat.sampleRate.toDouble()
         val channels = inputAudioFormat.channelCount
+        if (rate <= 0.0 || channels <= 0 || !spec.preamp.isFinite()) {
+            stages = emptyArray()
+            preampLinear = 1.0
+            return
+        }
         preampLinear = 10.0.pow(spec.preamp / 20.0)
-        // A 0 dB filter does nothing; beyond Nyquist, it makes no sense.
+        // A 0 dB filter does nothing; non-finite, non-positive Q/freq, or >= Nyquist are ignored.
         stages = spec.filters
-            .filter { it.gain != 0.0 && it.freq < rate * 0.49 }
+            .filter {
+                it.gain.isFinite() &&
+                    it.gain != 0.0 &&
+                    it.freq.isFinite() &&
+                    it.freq > 0.0 &&
+                    it.freq < rate * 0.49 &&
+                    it.q.isFinite() &&
+                    it.q > 0.0
+            }
             .map { Biquad(it, rate, channels) }
             .toTypedArray()
         Log.i(TAG, "equalizer: ${stages.size} filters at ${rate.toInt()} Hz, preamp ${spec.preamp} dB")
@@ -156,11 +171,19 @@ internal class EqAudioProcessor : BaseAudioProcessor() {
                     1 - alpha / a,
                 )
             }
-            b0 = c[0] / c[3]
-            b1 = c[1] / c[3]
-            b2 = c[2] / c[3]
-            a1 = c[4] / c[3]
-            a2 = c[5] / c[3]
+            if (c[3].isFinite() && c[3] != 0.0) {
+                b0 = c[0] / c[3]
+                b1 = c[1] / c[3]
+                b2 = c[2] / c[3]
+                a1 = c[4] / c[3]
+                a2 = c[5] / c[3]
+            } else {
+                b0 = 1.0
+                b1 = 0.0
+                b2 = 0.0
+                a1 = 0.0
+                a2 = 0.0
+            }
         }
 
         fun process(ch: Int, x: Double): Double {

@@ -13,8 +13,10 @@ use tauri_plugin_seaglass_mobile::{direct, set_activity};
 /// HTTPS request from `reqwest` panics. Call before the first request.
 pub fn init_tls() -> Result<(), String> {
     let ctx = ndk_context::android_context();
-    // SAFETY: pointers set by tao when the activity launches, valid for the whole
-    // life of the process.
+    if ctx.vm().is_null() || ctx.context().is_null() {
+        return Err("Android context unavailable".to_owned());
+    }
+    // SAFETY: pointers checked non-null, set by tao when the activity launches.
     let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) };
     vm.attach_current_thread(|env| -> Result<(), jni::errors::Error> {
         // SAFETY: global reference held by ndk-context, never released by this wrapper.
@@ -31,7 +33,10 @@ pub fn system_language() -> Result<String, String> {
     use jni::{jni_sig, jni_str};
 
     let ctx = ndk_context::android_context();
-    // SAFETY: JVM pointer set by tao at launch, valid for the whole life of the process.
+    if ctx.vm().is_null() {
+        return Err("Android JVM unavailable".to_owned());
+    }
+    // SAFETY: JVM pointer checked non-null, set by tao at launch.
     let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) };
     vm.attach_current_thread(|env| -> jni::errors::Result<String> {
         let locale = env

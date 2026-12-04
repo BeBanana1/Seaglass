@@ -47,8 +47,10 @@ object CrashLog {
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
                 File(dir, CRASH_FILE).writeText(
-                    "${header()}\nuncaught Kotlin exception in thread \"${thread.name}\"\n\n" +
-                        error.stackTraceToString(),
+                    redact(
+                        "${header()}\nuncaught Kotlin exception in thread \"${thread.name}\"\n\n" +
+                            error.stackTraceToString(),
+                    ),
                 )
             } catch (_: Throwable) {
                 // Nothing more to do: the crash runs its course.
@@ -110,8 +112,12 @@ object CrashLog {
                 // Unreadable trace: the reason is enough.
             }
         }
-        return text.toString()
+        return redact(text.toString())
     }
+
+    private fun redact(text: String): String = text
+        .replace(Regex("""(?i)\b(https?|wss?)://[^\s"'<>/@]+@"""), "$1://…@")
+        .replace(Regex("""(?i)\b((?:https?|wss?)://[^\s"'<>?#]+[?#])[^\s"'<>)]*"""), "$1…")
 
     private fun header(): String =
         "Seaglass (Android ${Build.VERSION.RELEASE}, ${Build.MODEL}), ${utc(System.currentTimeMillis())}"
