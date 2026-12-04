@@ -1,5 +1,5 @@
 //! Shared scrobbling runner: keyring persistence, SQLite queue drain, exponential backoff,
-//! batch-failure isolation, and refused-session handling.
+//! batch-failure isolation, and refused/stopped session handling.
 
 use std::future::Future;
 use std::marker::PhantomData;
@@ -55,6 +55,15 @@ struct Account<S> {
     user: String,
     /// Service refused the secret on a submission (revoked since).
     refused: bool,
+    /// Service refused the build's API credentials (10/13/26): submission paused, queue kept.
+    stopped: bool,
+}
+
+pub(crate) struct AccountState {
+    pub user: Option<String>,
+    pub refused: bool,
+    pub stopped: bool,
+    pub pending: u32,
 }
 
 /// Form kept in the keyring.
@@ -119,9 +128,7 @@ impl<B: Backend> Channel<B> {
             match B::send_now_playing(&client, &secret, &track).await {
                 Ok(()) | Err(SendError::Retry(_)) | Err(SendError::Rejected) => {}
                 Err(SendError::Unauthorized) => self.refuse(&secret),
-                Err(SendError::Stopped) => {
-                    tracing::error!("{}: invalid or suspended API credentials", B::NAME);
-                }
+                Err(SendError::Stopped) => self.stop(&secret),
             }
         });
     }
@@ -141,11 +148,10 @@ impl<B: Backend> Channel<B> {
         }
     }
 
-    /// Returns `(user, refused, pending)`.
-    pub async fn account_state(&self) -> (Option<String>, bool, u32) {
-        let (user, refused) = match &*self.account.borrow() {
-            Some(a) => (Some(a.user.clone()), a.refused),
-            None => (None, false),
+    pub async fn account_state(&self) -> AccountState {
+        let (user, refused, stopped) = match &*self.account.borrow() {
+            Some(a) => (Some(a.user.clone()), a.refused, a.stopped),
+            None => (None, false, false),
         };
         let pending = match self.store.get().cloned() {
             Some(store) if user.is_some() => {
@@ -155,10 +161,22 @@ impl<B: Backend> Channel<B> {
             }
             _ => 0,
         };
-        (user, refused, pending)
+        AccountState {
+            user,
+            refused,
+            stopped,
+            pending,
+        }
     }
 
     pub async fn save_account(&self, secret: B::Secret, user: String) -> Result<(), String> {
+        let prev_user = self.account.borrow().as_ref().map(|a| a.user.clone());
+        if let Some(prev) = prev_user
+            && !prev.eq_ignore_ascii_case(&user)
+            && let Some(store) = self.store.get().cloned()
+        {
+            blocking(move || store.clear_scrobbles(B::SERVICE).map_err(err)).await?;
+        }
         let saved = Saved {
             token: B::secret_str(&secret).to_owned(),
             user: user.clone(),
@@ -173,6 +191,7 @@ impl<B: Backend> Channel<B> {
             secret,
             user,
             refused: false,
+            stopped: false,
         }));
         self.wake.notify_one();
         Ok(())
@@ -198,7 +217,7 @@ impl<B: Backend> Channel<B> {
         self.account
             .borrow()
             .as_ref()
-            .filter(|a| !a.refused)
+            .filter(|a| !a.refused && !a.stopped)
             .map(|a| a.secret.clone())
     }
 
@@ -231,6 +250,24 @@ impl<B: Backend> Channel<B> {
         }
     }
 
+    /// Build API credentials refused: keep the queue and pause sending until an account change
+    /// (disconnect or reconnect) or restart.
+    fn stop(&self, secret: &B::Secret) {
+        let changed = self.account.send_if_modified(|account| match account {
+            Some(a) if a.secret == *secret && !a.stopped => {
+                a.stopped = true;
+                true
+            }
+            _ => false,
+        });
+        if changed {
+            tracing::error!(
+                "{}: invalid or suspended API credentials, submission paused",
+                B::NAME
+            );
+        }
+    }
+
     async fn run(&self, store: Arc<Store>) {
         let client = match super::http_client() {
             Ok(c) => c,
@@ -240,13 +277,13 @@ impl<B: Backend> Channel<B> {
             }
         };
         let mut account = self.account.subscribe();
-        let mut batch = B::BATCH;
+        let mut batch = BatchSizing::new(B::BATCH);
         let mut backoff = MIN_BACKOFF;
         loop {
             let secret = account
                 .borrow_and_update()
                 .as_ref()
-                .filter(|a| !a.refused)
+                .filter(|a| !a.refused && !a.stopped)
                 .map(|a| a.secret.clone());
             let Some(secret) = secret else {
                 if account.changed().await.is_err() {
@@ -255,8 +292,9 @@ impl<B: Backend> Channel<B> {
                 continue;
             };
             let read = Arc::clone(&store);
+            let limit = batch.size();
             let pending = match blocking(move || {
-                read.pending_scrobbles(B::SERVICE, batch).map_err(err)
+                read.pending_scrobbles(B::SERVICE, limit).map_err(err)
             })
             .await
             {
@@ -297,10 +335,11 @@ impl<B: Backend> Channel<B> {
             if payloads.is_empty() {
                 continue;
             }
+            let sent_len = ids.len();
             match B::send_batch(&client, &secret, payloads).await {
                 Ok(()) => {
                     drop_sent(&store, B::NAME, ids).await;
-                    batch = B::BATCH;
+                    batch.on_ok(sent_len);
                     backoff = MIN_BACKOFF;
                 }
                 Err(SendError::Retry(wait)) => {
@@ -312,20 +351,58 @@ impl<B: Backend> Channel<B> {
                     }
                 }
                 Err(SendError::Unauthorized) => self.refuse(&secret),
-                // Batch refused: send one listen at a time to isolate the faulty one.
-                Err(SendError::Rejected) if ids.len() > 1 => batch = 1,
                 Err(SendError::Rejected) => {
-                    tracing::warn!("{}: listen refused, removed from the queue", B::NAME);
-                    drop_sent(&store, B::NAME, ids).await;
+                    if batch.on_rejected(sent_len) {
+                        tracing::warn!("{}: listen refused, removed from the queue", B::NAME);
+                        drop_sent(&store, B::NAME, ids).await;
+                    }
                 }
-                Err(SendError::Stopped) => {
-                    tracing::error!(
-                        "{}: invalid or suspended API credentials, stopping submission",
-                        B::NAME
-                    );
-                    return;
-                }
+                Err(SendError::Stopped) => self.stop(&secret),
             }
+        }
+    }
+}
+
+/// Keeps batch size at `1` while isolating a faulty entry from a rejected batch instead of
+/// bouncing back to `max` on the very first valid entry.
+struct BatchSizing {
+    max: usize,
+    size: usize,
+    isolating: usize,
+}
+
+impl BatchSizing {
+    fn new(max: usize) -> Self {
+        Self {
+            max,
+            size: max,
+            isolating: 0,
+        }
+    }
+
+    fn size(&self) -> usize {
+        self.size
+    }
+
+    fn on_ok(&mut self, sent_len: usize) {
+        if self.isolating > 0 {
+            self.isolating = self.isolating.saturating_sub(sent_len);
+            if self.isolating == 0 {
+                self.size = self.max;
+            }
+        }
+    }
+
+    /// Returns `true` when the rejected payload was already a single entry and should be dropped.
+    fn on_rejected(&mut self, sent_len: usize) -> bool {
+        if sent_len > 1 {
+            self.size = 1;
+            self.isolating = sent_len;
+            false
+        } else {
+            self.isolating = 0;
+            self.size = self.max;
+            true
         }
     }
 }
@@ -350,6 +427,7 @@ fn load<B: Backend>() -> Result<Option<Account<B::Secret>>, String> {
         secret,
         user: saved.user,
         refused: false,
+        stopped: false,
     }))
 }
 
@@ -371,4 +449,41 @@ async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     tokio::task::spawn_blocking(f).await.map_err(err)?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn batch_sizing_stays_at_one_until_faulty_entry_is_dropped() {
+        let mut sizing = BatchSizing::new(50);
+        assert_eq!(sizing.size(), 50);
+
+        // Batch of 50 rejected: drops to 1 for up to 50 entries.
+        assert!(!sizing.on_rejected(50));
+        assert_eq!(sizing.size(), 1);
+
+        // Preceding valid entries do not restore batch size early.
+        for _ in 0..39 {
+            sizing.on_ok(1);
+            assert_eq!(sizing.size(), 1);
+        }
+
+        // Faulty entry at index 39 is rejected and dropped, restoring full batch size.
+        assert!(sizing.on_rejected(1));
+        assert_eq!(sizing.size(), 50);
+    }
+
+    #[test]
+    fn batch_sizing_restores_after_isolated_window_if_all_succeed() {
+        let mut sizing = BatchSizing::new(50);
+        assert!(!sizing.on_rejected(3));
+        assert_eq!(sizing.size(), 1);
+        sizing.on_ok(1);
+        sizing.on_ok(1);
+        assert_eq!(sizing.size(), 1);
+        sizing.on_ok(1);
+        assert_eq!(sizing.size(), 50);
+    }
 }

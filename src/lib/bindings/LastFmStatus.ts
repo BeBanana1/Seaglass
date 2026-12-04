@@ -9,6 +9,10 @@ export type LastFmStatus = {
  */
 user: string | null, refused: boolean, 
 /**
+ * Build's API credentials refused by Last.fm: submission paused, queue kept.
+ */
+stopped: boolean, 
+/**
  * Scrobbles not sent yet.
  */
 pending: number, 

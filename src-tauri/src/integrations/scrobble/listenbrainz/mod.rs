@@ -118,11 +118,11 @@ pub fn listened(store: &Store, track: &Track, started_at: i64) {
 }
 
 pub async fn status() -> Status {
-    let (user, refused, pending) = CHANNEL.account_state().await;
+    let state = CHANNEL.account_state().await;
     Status {
-        user,
-        refused,
-        pending,
+        user: state.user,
+        refused: state.refused,
+        pending: state.pending,
     }
 }
 

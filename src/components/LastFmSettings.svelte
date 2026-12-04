@@ -57,8 +57,12 @@
 {#if status}
   <div class="setting-row lastfm">
     {#if status.user !== null}
-      <p class="hint status" class:warn={status.refused} role="status">
-        {status.refused ? t.settings.lastfm.refused : t.settings.lastfm.connected(status.user)}
+      <p class="hint status" class:warn={status.refused || status.stopped} role="status">
+        {status.refused
+          ? t.settings.lastfm.refused
+          : status.stopped
+            ? t.settings.lastfm.stopped
+            : t.settings.lastfm.connected(status.user)}
       </p>
       {#if status.pending > 0}
         <p class="hint">{t.settings.lastfm.pending(status.pending)}</p>

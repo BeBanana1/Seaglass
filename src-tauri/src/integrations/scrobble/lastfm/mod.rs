@@ -109,6 +109,8 @@ pub struct LastFmStatus {
     /// Connected account, `None` if scrobbling is off.
     pub user: Option<String>,
     pub refused: bool,
+    /// Build's API credentials refused by Last.fm: submission paused, queue kept.
+    pub stopped: bool,
     /// Scrobbles not sent yet.
     pub pending: u32,
     /// Pending browser authorization URL while waiting for the user to finish.
@@ -168,11 +170,12 @@ pub async fn status() -> LastFmStatus {
         .lock()
         .ok()
         .and_then(|p| p.as_ref().map(|a| a.auth_url.clone()));
-    let (user, refused, pending) = CHANNEL.account_state().await;
+    let state = CHANNEL.account_state().await;
     LastFmStatus {
-        user,
-        refused,
-        pending,
+        user: state.user,
+        refused: state.refused,
+        stopped: state.stopped,
+        pending: state.pending,
         auth_url,
     }
 }
