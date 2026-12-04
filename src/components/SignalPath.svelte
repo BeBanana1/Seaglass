@@ -46,11 +46,7 @@
   );
   /** In-memory cache (#453, #498): position reached, or whole track, and the next
    *  preloaded one. Nothing until the engine has received anything. */
-  const cacheSub = $derived.by(() => {
-    const cache = s.track ? cacheLabel(s.cached, s.duration) : "";
-    if (!cache) return "";
-    return [cache, s.nextReady ? t.player.nextReady : ""].filter(Boolean).join(" · ");
-  });
+  const cacheSub = $derived(s.track ? cacheLabel(s.cached, s.duration) : "");
   /** Stream taken from another hi-res edition of the same recording (#18). */
   const edition = $derived(s.stream?.hiresEdition ?? null);
   const editionHint = $derived(edition ? t.player.editionHint(edition.title) : undefined);
@@ -118,7 +114,11 @@
       <span class="value mono">{engineName()}</span>
       <span class="sub">{decodeSub}</span>
       {#if cacheSub && !dense}
-        <span class="cache mono" title={t.player.cacheHint}>{cacheSub}</span>
+        <!-- Two unbreakable parts: on a phone, "· next ready" moves to the line below (#162). -->
+        <span class="cache mono" title={t.player.cacheHint}>
+          <span class="cache-part">{cacheSub}</span>
+          {#if s.nextReady}{" "}<span class="cache-part">· {t.player.nextReady}</span>{/if}
+        </span>
       {/if}
     </div>
     <span class="wire" aria-hidden="true"></span>
@@ -224,6 +224,11 @@
     white-space: nowrap;
   }
 
+  .cache-part {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
   /* Windows device name, often long ("Speakers (… USB Audio)"). */
   .output-device {
     max-width: 240px;
@@ -308,6 +313,18 @@
      the element on every frame). */
   :global(:root[data-platform="android"]) .wire {
     animation: none;
+  }
+
+  /* Android (#162): the nodes wrap on a narrow screen, so the Decoding node can start
+     mid-box and a line out of the flow ran past its right edge. Back in the flow, it widens
+     the node (which then wraps to its own row) or wraps before "· next ready". */
+  :global(:root[data-platform="android"]) .path:has(.cache) {
+    row-gap: 10px;
+  }
+
+  :global(:root[data-platform="android"]) .cache {
+    position: static;
+    white-space: normal;
   }
 
   @keyframes flow {
