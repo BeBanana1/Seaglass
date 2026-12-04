@@ -204,3 +204,55 @@ fn legacy_rows_are_purged_on_first_save() {
     assert_eq!(*asked.borrow(), [2]);
     assert_eq!(stored_ids(&store), [1, 2]);
 }
+
+#[test]
+fn load_player_ignores_corrupt_queue_and_clamps_position_and_bad_track() {
+    let store = Store::in_memory().unwrap();
+    {
+        let db = store.db.lock().unwrap();
+        db.conn
+            .execute(
+                "INSERT INTO kv (key, value) VALUES (?1, ?2)",
+                params![KEY_QUEUE, "{not json"],
+            )
+            .unwrap();
+    }
+    assert!(store.load_player().unwrap().is_none());
+
+    // Inconsistent permutation in queue JSON is also ignored cleanly.
+    let mut bad_q = queue_of([1, 2]);
+    let mut val = serde_json::to_value(&bad_q).unwrap();
+    val["order"] = serde_json::json!([0, 99]);
+    {
+        let db = store.db.lock().unwrap();
+        db.conn
+            .execute(
+                "INSERT OR REPLACE INTO kv (key, value) VALUES (?1, ?2)",
+                params![KEY_QUEUE, val.to_string()],
+            )
+            .unwrap();
+    }
+    assert!(store.load_player().unwrap().is_none());
+
+    // Valid queue with NaN position and one corrupt cached track skips the bad row and keeps valid ones.
+    let asked = RefCell::default();
+    save(&store, &bad_q, &asked);
+    bad_q = queue_of([1, 2]);
+    {
+        let db = store.db.lock().unwrap();
+        db.conn
+            .execute(
+                "INSERT OR REPLACE INTO kv (key, value) VALUES (?1, ?2)",
+                params![KEY_POSITION, "NaN"],
+            )
+            .unwrap();
+        db.conn
+            .execute("UPDATE tracks SET json = '{bad' WHERE id = 2", [])
+            .unwrap();
+    }
+    let loaded = store.load_player().unwrap().unwrap();
+    assert_eq!(loaded.queue, bad_q);
+    assert_eq!(loaded.position, 0.0);
+    assert_eq!(loaded.tracks.len(), 1);
+    assert_eq!(loaded.tracks[0].id, TrackId(1));
+}

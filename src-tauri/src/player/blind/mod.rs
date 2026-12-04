@@ -160,7 +160,9 @@ impl Player {
                 party,
                 reply,
             } => {
-                let started = self.start_blind_test(tracks, mode, rounds, title, party);
+                let started = self
+                    .start_blind_test(tracks, mode, rounds, title, party)
+                    .await;
                 let _ = reply.send(started);
             }
             BlindCmd::Answer(answer) => {
@@ -198,6 +200,7 @@ impl Player {
         match cmd {
             Cmd::Next => self.blind_next().await,
             Cmd::Previous => self.blind_replay().await,
+            Cmd::Seek(_) => {}
             Cmd::TogglePause | Cmd::SetPaused(false) if self.blind_wants_replay() => {
                 self.blind_replay().await
             }
@@ -244,7 +247,7 @@ impl Player {
         }
     }
 
-    fn start_blind_test(
+    async fn start_blind_test(
         &mut self,
         tracks: Vec<TrackId>,
         mode: Mode,
@@ -280,6 +283,7 @@ impl Player {
             clip: Clip::Waiting,
         });
         self.play_round();
+        self.apply_loop_file().await;
         Ok(())
     }
 
@@ -370,6 +374,16 @@ impl Player {
         // Resolutions on their way for the game are ignored when they arrive.
         self.load_req += 1;
         self.preload_req += 1;
+        self.pending_start = None;
+        if let Some(h) = self.resolve_task.take() {
+            h.abort();
+        }
+        if let Some(h) = self.preload_task.take() {
+            h.abort();
+        }
+        if let Some(h) = self.offer_task.take() {
+            h.abort();
+        }
         self.preloading = false;
         self.next_loaded = None;
         self.loaded = false;

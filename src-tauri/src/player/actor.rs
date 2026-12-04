@@ -73,6 +73,12 @@ pub(super) struct Player {
     /// Counters that invalidate resolutions gone stale.
     pub(super) load_req: u64,
     pub(super) preload_req: u64,
+    /// Latest seek target while the current track is still resolving.
+    pub(super) pending_start: Option<f64>,
+    pub(super) resolve_task: Option<tauri::async_runtime::JoinHandle<()>>,
+    pub(super) preload_task: Option<tauri::async_runtime::JoinHandle<()>>,
+    pub(super) offer_task: Option<tauri::async_runtime::JoinHandle<()>>,
+    pub(super) radio_task: Option<tauri::async_runtime::JoinHandle<()>>,
     /// The engine has the current track as entry 0 (false after a restore, before playing).
     pub(super) loaded: bool,
     pub(super) preloading: bool,
@@ -192,6 +198,11 @@ pub fn spawn(
             last_emit: Instant::now(),
             load_req: 0,
             preload_req: 0,
+            pending_start: None,
+            resolve_task: None,
+            preload_task: None,
+            offer_task: None,
+            radio_task: None,
             loaded: false,
             preloading: false,
             next_loaded: None,
@@ -336,17 +347,20 @@ impl Player {
         }
         // Without the track while a blind test round is not revealed (#434).
         let state = blind::public_state(&self.state, self.masks_track());
-        if *state == self.emitted
-            || (self.emitted.differs_only_by_time(&state)
-                && self.last_emit.elapsed() < TIME_EMIT_INTERVAL)
-        {
+        let time_only = self.emitted.differs_only_by_time(&state);
+        if *state == self.emitted || (time_only && self.last_emit.elapsed() < TIME_EMIT_INTERVAL) {
             return;
         }
         if let Err(e) = self.app.emit("player-state", &*state) {
             tracing::warn!("emitting player-state: {e}");
         }
         self.observers.notify(&state);
-        self.emitted = state.into_owned();
+        if time_only {
+            self.emitted.time_pos = state.time_pos;
+            self.emitted.cached = state.cached;
+        } else {
+            self.emitted = state.into_owned();
+        }
         self.last_emit = Instant::now();
     }
 

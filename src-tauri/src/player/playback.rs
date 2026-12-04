@@ -29,19 +29,31 @@ impl Player {
         self.log_close();
         self.load_req += 1;
         self.preload_req += 1;
+        if let Some(h) = self.resolve_task.take() {
+            h.abort();
+        }
+        if let Some(h) = self.preload_task.take() {
+            h.abort();
+        }
+        if let Some(h) = self.offer_task.take() {
+            h.abort();
+        }
         self.preloading = false;
         self.next_loaded = None;
         self.loaded = false;
+        self.pending_start = Some(start);
         self.state.loading = true;
         self.state.ended = false;
-        self.state.track = self.tidal.cache.get(id);
+        let cached_track = self.tidal.cache.get(id);
+        self.state.duration = cached_track.as_ref().map_or(0.0, |t| f64::from(t.duration));
+        self.state.track = cached_track;
         self.state.stream = None;
         self.state.hires_offer = None;
         self.state.normalization = None;
         self.offer_req += 1;
         self.state.time_pos = start;
         self.state.cached = 0.0;
-        self.resolve(id, Slot::Current { start }, self.load_req);
+        self.resolve_task = Some(self.resolve(id, Slot::Current { start }, self.load_req));
     }
 
     /// Preloads the next track under 30 s from the end (except repeat One: `loop-file`, and
@@ -65,13 +77,21 @@ impl Player {
         };
         self.preload_req += 1;
         self.preloading = true;
-        self.resolve(id, Slot::Next(id), self.preload_req);
+        if let Some(h) =
+            self.preload_task
+                .replace(self.resolve(id, Slot::Next(id), self.preload_req))
+        {
+            h.abort();
+        }
     }
 
     /// Removes the preloaded track from the engine and cancels a preload in progress.
     pub(super) async fn invalidate_next(&mut self) {
         self.preload_req += 1;
         self.preloading = false;
+        if let Some(h) = self.preload_task.take() {
+            h.abort();
+        }
         if self.next_loaded.take().is_some() {
             self.engine_op(Op::RemoveNext).await;
         }
@@ -80,7 +100,12 @@ impl Player {
     /// Resolves metadata and stream outside the actor, which stays responsive meanwhile.
     /// The stream may come from another hi-res edition (`upgrade::resolve_stream`): the queue
     /// and the display keep `id`. In "Ask" mode, only for an album whose offer was accepted.
-    fn resolve(&self, id: TrackId, slot: Slot, request: u64) {
+    fn resolve(
+        &self,
+        id: TrackId,
+        slot: Slot,
+        request: u64,
+    ) -> tauri::async_runtime::JoinHandle<()> {
         let (tidal, tx) = (self.tidal.clone(), self.tx.clone());
         let (mode, policy) = (self.hires_upgrade, self.quality);
         let accepted: Vec<u64> = self
@@ -124,7 +149,7 @@ impl Player {
                     result,
                 })
                 .await;
-        });
+        })
     }
 
     pub(super) async fn on_resolved(
@@ -135,7 +160,9 @@ impl Player {
     ) {
         match slot {
             Slot::Current { start } if request == self.load_req => {
+                self.resolve_task = None;
                 self.state.loading = false;
+                let start = self.pending_start.take().unwrap_or(start);
                 let (track, stream) = match result {
                     Ok(resolved) => *resolved,
                     Err(e) => return self.on_track_failed(e).await,
@@ -149,21 +176,29 @@ impl Player {
                 let gain = self.normalizer.loaded(stream.gain);
                 self.state.normalization = gain;
                 let filters = self.filters(gain);
-                self.engine_op(Op::Play {
-                    url,
-                    start,
-                    filters,
-                })
-                .await;
+                if !self
+                    .engine_op(Op::Play {
+                        url,
+                        start,
+                        filters,
+                    })
+                    .await
+                {
+                    self.loaded = false;
+                    self.state.paused = true;
+                    return;
+                }
                 self.loaded = true;
                 self.log_loaded(stream.session, track.album.id, start);
                 // The engine emits nothing if it was not paused: the state is set here.
                 self.state.paused = false;
+                self.state.duration = f64::from(track.duration);
                 self.state.track = Some(track);
                 self.state.stream = Some(stream.format);
                 self.maybe_offer_hires();
             }
             Slot::Next(id) if request == self.preload_req => {
+                self.preload_task = None;
                 self.preloading = false;
                 match result {
                     Ok(resolved) => {
@@ -174,8 +209,9 @@ impl Player {
                         log_stream("preloading", &track, &stream);
                         let gain = self.normalizer.preloaded(stream.gain);
                         let filters = self.filters(gain);
-                        self.engine_op(Op::Preload { url, filters }).await;
-                        self.next_loaded = Some((track, stream.format, stream.session));
+                        if self.engine_op(Op::Preload { url, filters }).await {
+                            self.next_loaded = Some((track, stream.format, stream.session));
+                        }
                     }
                     // Without a preload, the end of the track triggers a regular load.
                     Err(e) => tracing::warn!("cannot preload {id}: {e}"),
@@ -204,6 +240,7 @@ impl Player {
                 .map_or(self.state.duration, |t| f64::from(t.duration));
             self.log_advanced(session, track.album.id, previous);
             self.retried = None;
+            self.state.duration = f64::from(track.duration);
             self.state.track = Some(track);
             self.state.stream = Some(format);
             self.state.normalization = self.normalizer.advance();
@@ -233,7 +270,7 @@ impl Player {
             }
             End::Eof => {}
             // The chosen output device does not open: fallback, not a stream error.
-            End::OutputFailed => {
+            End::OutputFailed if self.loaded || self.state.loading => {
                 // Exclusive: no silent fallback to shared mode or another device.
                 if self.state.exclusive {
                     self.on_exclusive_failed().await;
@@ -245,7 +282,11 @@ impl Player {
                     self.on_playback_error(Some(detail.into())).await;
                 }
             }
-            End::Error(error) => self.on_playback_error(error).await,
+            End::OutputFailed => {}
+            End::Error(error) if self.loaded || self.state.loading => {
+                self.on_playback_error(error).await
+            }
+            End::Error(_) => {}
         }
     }
 
@@ -255,6 +296,12 @@ impl Player {
             return;
         };
         let detail = error.unwrap_or_else(|| tr("erreur inconnue", "unknown error").into());
+        if self.state.paused {
+            tracing::warn!("playback error on {id} while paused ({detail})");
+            self.loaded = false;
+            self.log_close();
+            return;
+        }
         if self.retried != Some(id) {
             tracing::warn!("playback error on {id} ({detail}), new URL");
             self.retried = Some(id);
@@ -325,13 +372,16 @@ impl Player {
     }
 
     /// Sends an operation to the engine; an error (missing engine included) becomes a toast.
-    pub(super) async fn engine_op(&mut self, op: Op) {
+    pub(super) async fn engine_op(&mut self, op: Op) -> bool {
         let result = match &self.engine {
             Ok(engine) => engine.apply(op).await,
             Err(e) => Err(e.clone()),
         };
         if let Err(e) = result {
             self.toast("error", e);
+            false
+        } else {
+            true
         }
     }
 }

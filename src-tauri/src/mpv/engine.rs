@@ -70,13 +70,18 @@ impl MpvEngine {
         process: &Arc<ProcessGuard>,
         events: mpsc::Sender<Event>,
     ) -> Result<Self, String> {
-        let child = super::process::spawn(conf, cache, output.device, output.exclusive)
+        let pipe = super::process::new_pipe_name();
+        let child = super::process::spawn(conf, cache, output.device, output.exclusive, &pipe)
             .map_err(|e| e.to_string())?;
-        process.set(child);
+        process.set(child, pipe.clone());
         let (raw_tx, mut raw_rx) = mpsc::channel(256);
-        let handle = super::ipc::connect(raw_tx)
-            .await
-            .map_err(|e| e.to_string())?;
+        let handle = match super::ipc::connect(raw_tx, &pipe).await {
+            Ok(handle) => handle,
+            Err(e) => {
+                process.terminate();
+                return Err(e.to_string());
+            }
+        };
         tokio::spawn(async move {
             while let Some(ev) = raw_rx.recv().await {
                 if let Some(ev) = translate(ev)
