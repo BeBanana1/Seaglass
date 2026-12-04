@@ -100,7 +100,7 @@
         {/if}
       {/snippet}
     </PageHeader>
-    <p class="smart-scope">{t.views.smart.scope}</p>
+    <p class="smart-scope">{t.views.smart.customScope}</p>
     {#if !tracks}
       <p class="muted">{t.common.loading}</p>
     {:else if tracks.length === 0}

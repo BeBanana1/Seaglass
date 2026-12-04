@@ -201,6 +201,8 @@ export const fr = {
     },
     scope:
       "Calculée à partir des écoutes de cet appareil. Ajoutez-la à une playlist pour la garder telle quelle.",
+    customScope:
+      "Calculée à partir des écoutes de cet appareil et de vos titres likés. Ajoutez-la à une playlist pour la garder telle quelle.",
     empty: "Rien pour l'instant : la liste se remplira avec vos écoutes sur cet appareil.",
     newList: "Nouvelle liste",
     notFound: "Liste intelligente introuvable.",
@@ -212,7 +214,8 @@ export const fr = {
       namePlaceholder: "Ex. : Titres Hi-Res de 2026",
       templates: "Partir d'un modèle",
       rulesLabel: "Règles",
-      rulesHint: "Les titres doivent vérifier toutes les règles.",
+      rulesHint:
+        "Parmi vos écoutes sur cet appareil et vos titres likés, toutes les règles doivent être vérifiées.",
       addRule: "Ajouter une règle",
       removeRule: "Retirer la règle",
       ruleKindLabel: "Type de règle",
@@ -524,6 +527,8 @@ export const en: typeof fr = {
     },
     scope:
       "Computed from this device's listening history. Add it to a playlist to keep it as it is.",
+    customScope:
+      "Computed from this device's listening history and your liked tracks. Add it to a playlist to keep it as it is.",
     empty: "Nothing yet: this list fills up as you listen on this device.",
     newList: "New list",
     notFound: "Smart list not found.",
@@ -535,7 +540,8 @@ export const en: typeof fr = {
       namePlaceholder: "e.g. 2026 Hi-Res favorites",
       templates: "Start from a template",
       rulesLabel: "Rules",
-      rulesHint: "Tracks must match every rule.",
+      rulesHint:
+        "Evaluated over this device's listening history and your liked tracks; every rule must match.",
       addRule: "Add rule",
       removeRule: "Remove rule",
       ruleKindLabel: "Rule type",
