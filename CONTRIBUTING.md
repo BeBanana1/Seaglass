@@ -53,7 +53,7 @@ Tests marked `#[ignore]` (`cargo test live_… -- --ignored`) call the real TIDA
 
 ## AI assistants
 
-The maintainer works with coding agents: [`AGENTS.md`](AGENTS.md) holds the instructions they share, `CLAUDE.md` and `.claude/` what is specific to Claude Code, and [`docs/maintainer.md`](docs/maintainer.md) the parts specific to the maintainer's machine and accounts. The issues, comments and pull requests an agent writes on the maintainer's account end with "— Bebanana's <agent> companion" (for example "— Bebanana's Claude companion"). Contributions made with an assistant are welcome under the same rules; you stay responsible for what you submit and must have checked it.
+The maintainer works with coding agents: [`AGENTS.md`](AGENTS.md) holds the instructions they share, `CLAUDE.md` and `.claude/` what is specific to Claude Code, `GEMINI.md` what is specific to Gemini CLI, and [`docs/maintainer.md`](docs/maintainer.md) the parts specific to the maintainer's machine and accounts. The issues, comments and pull requests an agent writes on the maintainer's account end with "— Bebanana's <agent> companion" (for example "— Bebanana's Claude companion"). Contributions made with an assistant are welcome under the same rules; you stay responsible for what you submit and must have checked it.
 
 ## License
 

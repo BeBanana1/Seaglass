@@ -5,7 +5,7 @@ Personal project, Windows first.
 
 > Status: current version in `VERSION`, log in [`CHANGELOG.md`](CHANGELOG.md) (a published version has a `v<version>` tag). Phases 0 to 5 shipped (WASAPI exclusive mode in 0.5.0, #245). Android app in progress (#24, [`docs/android.md`](docs/android.md)). Linux version in progress (#17, [`docs/linux.md`](docs/linux.md)). Last.fm postponed, not before the user asks for it.
 
-This file holds the instructions for any coding agent. It only keeps what matters for every task. Implementation notes live in `docs/`: see "Documentation" below and read the area's file before touching it. What is specific to one tool stays in its own file (`CLAUDE.md` and `.claude/` for Claude Code).
+This file holds the instructions for any coding agent. It only keeps what matters for every task. Implementation notes live in `docs/`: see "Documentation" below and read the area's file before touching it. What is specific to one tool stays in its own file (`CLAUDE.md` and `.claude/` for Claude Code, `GEMINI.md` for Gemini CLI).
 
 ## Non-negotiable principles
 
@@ -40,6 +40,7 @@ Ask before adding a dependency that is not in this list.
 seaglass/
 ├─ AGENTS.md                # instructions for any coding agent (this file)
 ├─ CLAUDE.md                # Claude Code only: imports AGENTS.md, adds its own specifics
+├─ GEMINI.md                # Gemini CLI only: same, for Gemini
 ├─ CHANGELOG.md              # version log
 ├─ docs/                     # implementation notes per area (see "Documentation")
 ├─ .github/                  # CI (workflows/ci.yml, GitHub Actions), issue and PR templates
@@ -183,7 +184,7 @@ pnpm release:all -Publish                         # Windows + Android + Linux (W
 - **Changelog**: every `VERSION` change adds its entry at the top of `CHANGELOG.md` (one line, with the issue number; platform prefixes `Android:`, `Windows:`, `Linux:`, `Desktop:`). After a release, the title of the tagged version gets "(published <YYYY-MM-DD>)": the app's parser reads these exact markers.
 - Update the "Status" line and the roadmap of this file at the end of each phase.
 - `CONTRIBUTING.md` restates the conventions for human contributors, `SECURITY.md` the reporting policy, `.github/ISSUE_TEMPLATE/` and `.github/PULL_REQUEST_TEMPLATE.md` the forms: update them when a convention here changes.
-- **Tool-specific files**: this file is shared by every agent. A rule that only one tool can follow (its subagents, its import syntax, its signature) goes into that tool's own file (`CLAUDE.md` for Claude Code), never here; a rule that applies to every agent goes here, never only in a tool's file.
+- **Tool-specific files**: this file is shared by every agent. A rule that only one tool can follow (its subagents, its import syntax, its signature) goes into that tool's own file (`CLAUDE.md` for Claude Code, `GEMINI.md` for Gemini CLI), never here; a rule that applies to every agent goes here, never only in a tool's file.
 
 ## Maintainer setup
 

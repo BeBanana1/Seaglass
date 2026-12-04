@@ -7,7 +7,9 @@ The project's instructions are shared by every coding agent and live in [`AGENTS
 ## Claude Code specifics
 
 - **Subagents** (`.claude/agents/`, on Sonnet): `explorer` for a read-only search where only the conclusion matters, `verifier` for fmt, clippy, tests, `pnpm check` / `pnpm test` and the version check with a report limited to errors. Design and edits stay in the main session.
+- **GitHub token** (see `docs/maintainer.md`): the user environment variable `GITHUB_CLAUDE_TOKEN`, passed per command: `$env:GH_TOKEN = [Environment]::GetEnvironmentVariable('GITHUB_CLAUDE_TOKEN','User'); gh …`.
 - **Signature** on GitHub (see `docs/maintainer.md`): `— Bebanana's Claude companion`.
+- `GEMINI.md` belongs to Gemini CLI: do not edit it for Claude's needs.
 - **Launch configurations** for the preview pane are in `.claude/launch.json`.
 
 ## Maintainer setup
