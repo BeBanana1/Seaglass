@@ -35,6 +35,7 @@ export function swipeRight(node: HTMLElement, options: SwipeOptions) {
   /** A swipe has just ended: the click that follows is not a press on the row. */
   let swallowClick = false;
   let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+  let attached = false;
 
   function stop() {
     pointer = null;
@@ -123,17 +124,39 @@ export function swipeRight(node: HTMLElement, options: SwipeOptions) {
     e.stopPropagation();
   }
 
-  node.addEventListener("pointerdown", onDown);
-  node.addEventListener("pointermove", onMove);
-  node.addEventListener("pointerup", onUp);
-  node.addEventListener("pointercancel", onCancel);
-  node.addEventListener("click", onClick, true);
-  node.addEventListener("contextmenu", onContextmenu, true);
+  function attach() {
+    if (attached) return;
+    attached = true;
+    node.addEventListener("pointerdown", onDown);
+    node.addEventListener("pointermove", onMove);
+    node.addEventListener("pointerup", onUp);
+    node.addEventListener("pointercancel", onCancel);
+    node.addEventListener("click", onClick, true);
+    node.addEventListener("contextmenu", onContextmenu, true);
+  }
+
+  function detach() {
+    if (!attached) return;
+    attached = false;
+    node.removeEventListener("pointerdown", onDown);
+    node.removeEventListener("pointermove", onMove);
+    node.removeEventListener("pointerup", onUp);
+    node.removeEventListener("pointercancel", onCancel);
+    node.removeEventListener("click", onClick, true);
+    node.removeEventListener("contextmenu", onContextmenu, true);
+  }
+
+  if (opts.enabled) attach();
 
   return {
     update(next: SwipeOptions) {
       opts = next;
-      if (!opts.enabled && phase !== "idle") {
+      if (opts.enabled) {
+        attach();
+        return;
+      }
+      detach();
+      if (phase !== "idle") {
         const swiped = phase === "swiping";
         stop();
         if (swiped) release();
@@ -141,12 +164,7 @@ export function swipeRight(node: HTMLElement, options: SwipeOptions) {
     },
     destroy() {
       clearTimeout(releaseTimer);
-      node.removeEventListener("pointerdown", onDown);
-      node.removeEventListener("pointermove", onMove);
-      node.removeEventListener("pointerup", onUp);
-      node.removeEventListener("pointercancel", onCancel);
-      node.removeEventListener("click", onClick, true);
-      node.removeEventListener("contextmenu", onContextmenu, true);
+      detach();
     },
   };
 }

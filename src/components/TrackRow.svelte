@@ -11,13 +11,13 @@
   } from "../lib/stores/menu.svelte";
   import { trackMenu } from "../lib/trackMenu";
   import Icon from "./Icon.svelte";
+  import LaterRowButton from "./LaterRowButton.svelte";
   import LikeButton from "./LikeButton.svelte";
-  import { isLaterPending, isSavedForLater, toggleLater } from "../lib/stores/later.svelte";
+  import NowBars from "./NowBars.svelte";
   import { t } from "../lib/i18n.svelte";
   import { platform } from "../lib/platform.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { swipeRight } from "../lib/swipe";
-  import { player } from "../lib/stores/player.svelte";
   import { eggs } from "../lib/eggs/eggs.svelte";
   import { parsecs } from "../lib/eggs/playback";
 
@@ -77,9 +77,6 @@
     /** Menu of a selected track: actions on the whole selection. */
     selectionMenu?: () => MenuEntry[];
   } = $props();
-
-  const laterTarget = $derived({ kind: "track" as const, id: track.id });
-  const saved = $derived(laterButton && isSavedForLater(laterTarget));
 
   $effect(() => {
     if (highlighted) rowEl?.scrollIntoView({ block: "center" });
@@ -180,17 +177,9 @@
   onmousedown={onMousedown}
   oncontextmenu={onContextmenu}
 >
-  {#snippet nowBars()}
-    <!-- Read only by the current row: the others do not follow `player.playing`. -->
-    <span class="now-bars" class:paused={!player.playing} aria-hidden="true">
-      <i></i><i></i><i></i>
-    </span>
-  {/snippet}
   {#if number !== undefined}
     <span class="number">
-      {#if active}{@render nowBars()}{:else if number === 13 && eggs.date === "friday13"}12<sup
-          class="bis"
-        >
+      {#if active}<NowBars />{:else if number === 13 && eggs.date === "friday13"}12<sup class="bis">
           {t.eggs.thirteen}
         </sup>{:else}{number}{/if}
     </span>
@@ -199,7 +188,7 @@
     {#if track.album.coverUrl}
       <img src={coverSmall(track.album)} alt="" loading="lazy" />
     {/if}
-    {#if active && number === undefined}{@render nowBars()}{/if}
+    {#if active && number === undefined}<NowBars />{/if}
     {#if selected}<span class="selected-mark" aria-hidden="true">
         <Icon name="check" size={18} />
       </span>{/if}
@@ -282,23 +271,7 @@
       <Icon name="more" size={16} />
     </button>
     {#if laterButton}
-      <!-- Heart classes (`like-button liked`): same place, always visible and same
-           styling in every theme as the filled heart of liked tracks. -->
-      <button
-        class="like-button later-row"
-        class:liked={saved}
-        class:pending={isLaterPending(laterTarget)}
-        onclick={(e) => {
-          e.stopPropagation();
-          toggleLater(laterTarget);
-        }}
-        ondblclick={(e) => e.stopPropagation()}
-        aria-pressed={saved}
-        title={saved ? t.menu.removeFromLater : t.menu.saveForLater}
-        aria-label={saved ? t.menu.removeFromLater : t.menu.saveForLater}
-      >
-        <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
-      </button>
+      <LaterRowButton trackId={track.id} />
     {/if}
     <LikeButton {track} />
   </div>
@@ -417,71 +390,8 @@
     background: none;
   }
 
-  .now-bars {
-    display: inline-flex;
-    align-items: flex-end;
-    justify-content: center;
-    gap: 2px;
-    width: 14px;
-    height: 12px;
-    color: var(--accent);
-  }
-
-  .now-bars i {
-    width: 3px;
-    height: 100%;
-    border-radius: 1px;
-    background: currentColor;
-    transform-origin: bottom;
-    animation: now-bars 0.9s steps(9) infinite alternate;
-  }
-
-  .now-bars i:nth-child(2) {
-    animation-delay: -0.3s;
-  }
-
-  .now-bars i:nth-child(3) {
-    animation-delay: -0.6s;
-  }
-
-  .now-bars.paused i {
-    animation-play-state: paused;
-  }
-
-  @keyframes now-bars {
-    from {
-      transform: scaleY(0.25);
-    }
-    to {
-      transform: scaleY(1);
-    }
-  }
-
-  /* Desert theme (#399): at the start of an album, the bars beat without a regular rhythm. */
-  :global(:root[data-egg-walk]) .now-bars i {
-    animation-timing-function: steps(3, jump-none);
-    animation-duration: 0.53s;
-  }
-
-  :global(:root[data-egg-walk]) .now-bars i:nth-child(2) {
-    animation-duration: 1.27s;
-  }
-
-  :global(:root[data-egg-walk]) .now-bars i:nth-child(3) {
-    animation-duration: 0.81s;
-  }
-
-  /* Search "silence" (#399): the bars freeze for a moment. */
-  :global(:root[data-egg="silence"]) .now-bars i {
-    animation-play-state: paused;
-  }
-
-  :global(:root[data-motion="reduced"]) .now-bars i {
-    transform: scaleY(0.7);
-  }
-
   /* On the cover: dark veil and light bars, centered. */
-  .cover .now-bars {
+  .cover :global(.now-bars) {
     position: absolute;
     inset: 0;
     width: auto;
@@ -491,7 +401,7 @@
     background: rgb(0 0 0 / 0.5);
   }
 
-  .cover.hidden .now-bars {
+  .cover.hidden :global(.now-bars) {
     padding: 14px 9px;
     color: var(--accent);
     background: none;
@@ -499,8 +409,8 @@
 
   /* The play button takes the place on hover (desktop: on Android, `:hover` stays
      stuck after a tap and the button is hidden). */
-  :global(:root:not([data-platform="android"])) .row:hover .cover .now-bars,
-  .row.menu-open .cover .now-bars {
+  :global(:root:not([data-platform="android"])) .row:hover .cover :global(.now-bars),
+  .row.menu-open .cover :global(.now-bars) {
     visibility: hidden;
   }
 
@@ -594,15 +504,6 @@
   .actions button:hover {
     color: var(--text);
     background: var(--border);
-  }
-
-  .actions .later-row.liked {
-    color: var(--accent);
-  }
-
-  .actions .later-row.pending {
-    opacity: 0.5;
-    cursor: progress;
   }
 
   .duration {
