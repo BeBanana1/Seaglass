@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.170
+
+- Custom smart playlists built from rules (play count, not played for, liked period, followed artists, hi-res, explicit, sort and limit), with the four built-in lists available as templates (#153).
+
 ## 0.5.169
 
 - Last.fm scrobbling alongside ListenBrainz, with the same offline queue: connect from Settings › Application (#154).

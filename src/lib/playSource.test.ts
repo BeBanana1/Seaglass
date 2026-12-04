@@ -39,6 +39,16 @@ describe("playedFrom", () => {
       label: "Mes 50 du mois",
       route: { name: "smart", list: "topMonth" },
     });
+    expect(
+      playedFrom({
+        kind: "customSmart",
+        id: "smart-custom-0000000000000001",
+        title: "Hi-Res",
+      }),
+    ).toEqual({
+      label: "Hi-Res",
+      route: { name: "customSmart", id: "smart-custom-0000000000000001" },
+    });
     i18n.lang = "en";
     expect(playedFrom({ kind: "search", query: "jazz" })).toEqual({
       label: "Search “jazz”",

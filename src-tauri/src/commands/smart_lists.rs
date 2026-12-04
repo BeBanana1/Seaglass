@@ -16,7 +16,7 @@ use crate::store::{CountedTrack, SmartList, Span, Store};
 use crate::tidal::TidalClient;
 use crate::tidal::models::{Track, TrackEntry, TrackId};
 
-const DAY_MS: i64 = 24 * 3600 * 1000;
+pub(super) const DAY_MS: i64 = 24 * 3600 * 1000;
 /// "My top 50 of the month".
 const TOP_DAYS: i64 = 30;
 const TOP_LIMIT: usize = 50;
@@ -110,7 +110,7 @@ async fn never_played(tidal: &Arc<TidalClient>, store: &Arc<Store>) -> CmdResult
 }
 
 /// Content filters and blocks, then the list's cap.
-async fn finish(tidal: &TidalClient, tracks: Vec<Track>, limit: usize) -> Vec<Track> {
+pub(super) async fn finish(tidal: &TidalClient, tracks: Vec<Track>, limit: usize) -> Vec<Track> {
     let mut tracks = tidal.without_blocked(filtered(tracks)).await;
     tracks.truncate(limit);
     tracks
@@ -140,7 +140,7 @@ fn unplayed(mut liked: Vec<TrackEntry>, played: &HashSet<TrackId>) -> Vec<Track>
 
 /// Unavailable tracks among `ids` (checked in parallel, remembered for the session). A
 /// failed check hides nothing.
-async fn unavailable(tidal: &Arc<TidalClient>, ids: &[TrackId]) -> HashSet<TrackId> {
+pub(super) async fn unavailable(tidal: &Arc<TidalClient>, ids: &[TrackId]) -> HashSet<TrackId> {
     let mut out = HashSet::new();
     for chunk in ids.chunks(CHECK_PARALLEL) {
         let mut set = tokio::task::JoinSet::new();

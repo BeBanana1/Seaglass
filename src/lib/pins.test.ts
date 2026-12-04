@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   mix: vi.fn(),
   saveForLater: vi.fn(),
   smartList: vi.fn(),
+  customSmartListTracks: vi.fn(),
   playTracks: vi.fn(),
   sorts: new Map<string, TrackSort>(),
 }));
@@ -20,6 +21,7 @@ vi.mock("./ipc", () => ({
     mix: mocks.mix,
     saveForLater: mocks.saveForLater,
     smartList: mocks.smartList,
+    customSmartListTracks: mocks.customSmartListTracks,
     playTracks: mocks.playTracks,
   },
 }));
@@ -82,6 +84,17 @@ describe("playPin", () => {
     expect(mocks.playTracks).toHaveBeenCalledWith([recent.id, old.id], 0, false, {
       kind: "smart",
       list: "onRepeat",
+    });
+  });
+
+  it("plays a custom smart playlist in the backend's order (#153)", async () => {
+    mocks.customSmartListTracks.mockResolvedValue([old, recent]);
+    await playPin({ kind: "customSmart", id: "smart-custom-0000000000000001", title: "Mix" }, true);
+    expect(mocks.customSmartListTracks).toHaveBeenCalledWith("smart-custom-0000000000000001");
+    expect(mocks.playTracks).toHaveBeenCalledWith([old.id, recent.id], 0, true, {
+      kind: "customSmart",
+      id: "smart-custom-0000000000000001",
+      title: "Mix",
     });
   });
 

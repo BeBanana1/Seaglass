@@ -17,6 +17,8 @@ export type Route =
   | { name: "recap" }
   /** Local smart playlist (#383). */
   | { name: "smart"; list: SmartList }
+  /** Custom smart playlist (#153). */
+  | { name: "customSmart"; id: string }
   | { name: "settings"; section: SettingsSection }
   /** `track`: highlighted track (pasted link, #203). */
   | { name: "album"; id: number; track?: number }

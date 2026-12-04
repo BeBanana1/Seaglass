@@ -274,6 +274,7 @@ export function initialView(): {
     recap: { name: "recap" },
     folder: { name: "folder", id: "f0000000-0000-4000-8000-000000000001" },
     smart: { name: "smart", list: (params.get("list") as SmartList) ?? "topMonth" },
+    customSmart: { name: "customSmart", id: "smart-custom-0000000000000001" },
     import: { name: "import", link: "https://open.spotify.com/playlist/37i9dQZF1DX4UtSsGT1Sbe" },
     search: { name: "search" },
     feed: { name: "feed" },

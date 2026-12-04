@@ -20,11 +20,12 @@
   // Library › Tracks is the Likes tab, the other library tabs are the Library tab.
   function isActive(route: Route): boolean {
     const here = current();
-    // Statistics (#326), smart playlists (#383) and folders (#331): library pages.
+    // Statistics (#326), smart playlists (#383, #153) and folders (#331): library pages.
     if (
       here.name === "stats" ||
       here.name === "recap" ||
       here.name === "smart" ||
+      here.name === "customSmart" ||
       here.name === "folder"
     )
       return route.name === "library" && route.tab !== "tracks";

@@ -202,6 +202,87 @@ export const fr = {
     scope:
       "Calculée à partir des écoutes de cet appareil. Ajoutez-la à une playlist pour la garder telle quelle.",
     empty: "Rien pour l'instant : la liste se remplira avec vos écoutes sur cet appareil.",
+    newList: "Nouvelle liste",
+    notFound: "Liste intelligente introuvable.",
+    customEmpty: "Aucun titre ne correspond à ces règles sur cet appareil.",
+    editor: {
+      createTitle: "Nouvelle liste intelligente",
+      editTitle: "Modifier la liste intelligente",
+      name: "Nom",
+      namePlaceholder: "Ex. : Titres Hi-Res de 2026",
+      templates: "Partir d'un modèle",
+      rulesLabel: "Règles",
+      rulesHint: "Les titres doivent vérifier toutes les règles.",
+      addRule: "Ajouter une règle",
+      removeRule: "Retirer la règle",
+      ruleKindLabel: "Type de règle",
+      ruleKinds: {
+        playCount: "Nombre d'écoutes",
+        notPlayedFor: "Pas écouté depuis",
+        liked: "Dans les titres likés",
+        followedArtist: "Artiste suivi",
+        hiResOnly: "Hi-Res uniquement",
+        explicit: "Contenu explicite",
+      },
+      playOpLabel: "Comparaison",
+      playOps: {
+        atLeast: "Au moins",
+        atMost: "Au plus",
+      },
+      playCountValueLabel: "Nombre d'écoutes",
+      times: "fois",
+      periodLabel: "Période",
+      periods: {
+        allTime: "Depuis toujours",
+        lastDays: "Derniers jours",
+        lastMonths: "Derniers mois",
+        year: "Année",
+      },
+      periodValueLabel: "Durée ou année",
+      daysUnit: "jours",
+      monthsUnit: "mois",
+      explicitLabel: "Caractère explicite",
+      explicitOnly: "Explicites uniquement",
+      nonExplicitOnly: "Non explicites uniquement",
+      sortLabel: "Tri",
+      sorts: {
+        mostPlayed: "Plus écoutés",
+        recentlyPlayed: "Écoutés récemment",
+        recentlyLiked: "Likés récemment",
+        random: "Aléatoire",
+      },
+      limitLabel: "Nombre maximal de titres",
+      create: "Créer",
+      save: "Enregistrer",
+      cancel: "Annuler",
+      deleteAction: "Supprimer la liste…",
+      deleteTitle: "Supprimer la liste intelligente ?",
+      deleteConfirm: (name: string) =>
+        `« ${name} » sera supprimée de cet appareil. Vos écoutes et favoris ne sont pas modifiés.`,
+      delete: "Supprimer",
+      created: "Liste intelligente créée",
+      saved: "Liste intelligente enregistrée",
+      deleted: (name: string) => `« ${name} » supprimée`,
+    },
+    summary: {
+      periodLastDays: (n: number) => `sur ${num(n)} ${n > 1 ? "jours" : "jour"}`,
+      periodLastMonths: (n: number) => `sur ${num(n)} mois`,
+      periodYear: (y: number) => `en ${y}`,
+      rulePlayCount: (op: "atLeast" | "atMost", count: number, periodText: string | null) => {
+        const base =
+          op === "atMost" && count === 0
+            ? "jamais écouté"
+            : `${op === "atLeast" ? "au moins" : "au plus"} ${num(count)} ${count > 1 ? "écoutes" : "écoute"}`;
+        return periodText ? `${base} (${periodText})` : base;
+      },
+      ruleNotPlayedFor: (months: number) => `pas écouté depuis ${num(months)} mois`,
+      ruleLiked: (periodText: string | null) => (periodText ? `liké (${periodText})` : "liké"),
+      ruleFollowedArtist: "artiste suivi",
+      ruleHiResOnly: "Hi-Res",
+      ruleExplicit: (explicit: boolean): string => (explicit ? "explicite" : "non explicite"),
+      line: (rules: string, sort: string, limit: number) =>
+        `${rules} · ${sort} · max ${num(limit)}`,
+    },
   },
 
   header: {
@@ -444,6 +525,88 @@ export const en: typeof fr = {
     scope:
       "Computed from this device's listening history. Add it to a playlist to keep it as it is.",
     empty: "Nothing yet: this list fills up as you listen on this device.",
+    newList: "New list",
+    notFound: "Smart list not found.",
+    customEmpty: "No tracks match these rules on this device.",
+    editor: {
+      createTitle: "New smart list",
+      editTitle: "Edit smart list",
+      name: "Name",
+      namePlaceholder: "e.g. 2026 Hi-Res favorites",
+      templates: "Start from a template",
+      rulesLabel: "Rules",
+      rulesHint: "Tracks must match every rule.",
+      addRule: "Add rule",
+      removeRule: "Remove rule",
+      ruleKindLabel: "Rule type",
+      ruleKinds: {
+        playCount: "Play count",
+        notPlayedFor: "Not played for",
+        liked: "Liked tracks",
+        followedArtist: "Followed artist",
+        hiResOnly: "Hi-Res only",
+        explicit: "Explicit content",
+      },
+      playOpLabel: "Comparison",
+      playOps: {
+        atLeast: "At least",
+        atMost: "At most",
+      },
+      playCountValueLabel: "Play count",
+      times: "times",
+      periodLabel: "Period",
+      periods: {
+        allTime: "All time",
+        lastDays: "Last days",
+        lastMonths: "Last months",
+        year: "Year",
+      },
+      periodValueLabel: "Duration or year",
+      daysUnit: "days",
+      monthsUnit: "months",
+      explicitLabel: "Explicit status",
+      explicitOnly: "Explicit only",
+      nonExplicitOnly: "Non-explicit only",
+      sortLabel: "Sort",
+      sorts: {
+        mostPlayed: "Most played",
+        recentlyPlayed: "Recently played",
+        recentlyLiked: "Recently liked",
+        random: "Random",
+      },
+      limitLabel: "Maximum tracks",
+      create: "Create",
+      save: "Save",
+      cancel: "Cancel",
+      deleteAction: "Delete list…",
+      deleteTitle: "Delete this smart list?",
+      deleteConfirm: (name: string) =>
+        `“${name}” will be removed from this device. Your plays and favorites are not affected.`,
+      delete: "Delete",
+      created: "Smart list created",
+      saved: "Smart list saved",
+      deleted: (name: string) => `“${name}” deleted`,
+    },
+    summary: {
+      periodLastDays: (n: number) => `last ${num(n)} ${n === 1 ? "day" : "days"}`,
+      periodLastMonths: (n: number) => `last ${num(n)} ${n === 1 ? "month" : "months"}`,
+      periodYear: (y: number) => `in ${y}`,
+      rulePlayCount: (op: "atLeast" | "atMost", count: number, periodText: string | null) => {
+        const base =
+          op === "atMost" && count === 0
+            ? "never played"
+            : `${op === "atLeast" ? "at least" : "at most"} ${num(count)} ${count === 1 ? "play" : "plays"}`;
+        return periodText ? `${base} (${periodText})` : base;
+      },
+      ruleNotPlayedFor: (months: number) =>
+        `not played for ${num(months)} ${months === 1 ? "month" : "months"}`,
+      ruleLiked: (periodText: string | null) => (periodText ? `liked (${periodText})` : "liked"),
+      ruleFollowedArtist: "followed artist",
+      ruleHiResOnly: "Hi-Res",
+      ruleExplicit: (explicit: boolean): string => (explicit ? "explicit" : "non-explicit"),
+      line: (rules: string, sort: string, limit: number) =>
+        `${rules} · ${sort} · max ${num(limit)}`,
+    },
   },
 
   header: {

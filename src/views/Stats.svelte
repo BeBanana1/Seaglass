@@ -4,6 +4,7 @@
   import {
     commands,
     SMART_LISTS,
+    type CustomSmartList,
     type MediaItem,
     type PlayStats,
     type StatsPeriod,
@@ -11,20 +12,36 @@
   import { go } from "../lib/stores/nav.svelte";
   import CardGrid from "../components/CardGrid.svelte";
   import TrackList from "../components/TrackList.svelte";
+  import SmartListEditor from "../components/SmartListEditor.svelte";
   import Icon from "../components/Icon.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { watchHistory } from "../lib/stores/handoff.svelte";
+  import { summarizeSmartList } from "../lib/smartRules";
   import { t, num } from "../lib/i18n.svelte";
 
   const PERIODS: StatsPeriod[] = ["week", "month", "year", "all"];
 
   let period = $state<StatsPeriod>("month");
   let stats = $state<PlayStats | null>(null);
+  let customLists = $state<CustomSmartList[]>([]);
+  let creating = $state(false);
   let error = $state<string | null>(null);
   /** Reread when plays arrive from the linked device (#430). */
   let version = $state(0);
 
   $effect(() => watchHistory(() => version++));
+
+  $effect(() => {
+    void version;
+    let stale = false;
+    commands
+      .customSmartLists()
+      .then((lists) => {
+        if (!stale) customLists = lists;
+      })
+      .catch(() => {});
+    return () => (stale = true);
+  });
 
   $effect(() => {
     const asked = period;
@@ -79,13 +96,25 @@
       {t.library.recap.open}
     </button>
   </div>
-  <!-- Local smart playlists (#383), computed on the same history. -->
-  <h2 class="smart-title">{t.views.smart.title}</h2>
+  <!-- Local smart playlists (#383, #153), computed on the same history. -->
+  <div class="smart-head">
+    <h2>{t.views.smart.title}</h2>
+    <button class="secondary smart-new" onclick={() => (creating = true)}>
+      <Icon name="add" size={16} />
+      {t.views.smart.newList}
+    </button>
+  </div>
   <div class="smart-lists">
     {#each SMART_LISTS as list (list)}
       <button class="smart-link" onclick={() => go({ name: "smart", list })}>
         <span class="smart-name">{t.views.smart.names[list]}</span>
         <span class="smart-rule">{t.views.smart.rules[list]}</span>
+      </button>
+    {/each}
+    {#each customLists as item (item.id)}
+      <button class="smart-link" onclick={() => go({ name: "customSmart", id: item.id })}>
+        <span class="smart-name">{item.name}</span>
+        <span class="smart-rule">{summarizeSmartList(item)}</span>
       </button>
     {/each}
   </div>
@@ -154,6 +183,17 @@
     {/if}
     <p class="hint">{t.library.stats.note}</p>
   {/if}
+  {#if creating}
+    <SmartListEditor
+      onClose={() => (creating = false)}
+      onSaved={(created) => {
+        creating = false;
+        customLists = [...customLists, created];
+        pushToast({ level: "info", message: t.views.smart.editor.created });
+        go({ name: "customSmart", id: created.id });
+      }}
+    />
+  {/if}
 </section>
 
 <style>
@@ -188,8 +228,24 @@
     margin: 16px 10px 20px;
   }
 
-  .smart-title {
+  .smart-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
     margin: 20px 10px 10px;
+  }
+
+  .smart-new {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: var(--radius-pill);
+    font-size: 13px;
+    font-weight: 600;
+    clip-path: var(--control-clip);
   }
 
   .smart-lists {

@@ -17,7 +17,7 @@
     {
       key: "library",
       route: { name: "library", tab: "playlists" },
-      match: ["library", "stats", "recap", "smart", "folder"],
+      match: ["library", "stats", "recap", "smart", "customSmart", "folder"],
     },
     { key: "settings", route: { name: "settings", section: "appearance" }, match: ["settings"] },
   ];
@@ -33,6 +33,10 @@
         return r.name === "playlist" && r.uuid === pin.uuid;
       case "mix":
         return r.name === "mix" && r.id === pin.id;
+      case "smart":
+        return r.name === "smart" && r.list === pin.list;
+      case "customSmart":
+        return r.name === "customSmart" && r.id === pin.id;
       default:
         return r.name === "library" && r.tab === pinTab(pin);
     }

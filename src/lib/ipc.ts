@@ -22,6 +22,8 @@ import type { BlockTarget } from "./bindings/BlockTarget";
 import type { Blocked } from "./bindings/Blocked";
 import type { CleanupReport } from "./bindings/CleanupReport";
 import type { ContributorPage } from "./bindings/ContributorPage";
+import type { CustomSmartList } from "./bindings/CustomSmartList";
+import type { CustomSmartListInput } from "./bindings/CustomSmartListInput";
 import type { EqProfile } from "./bindings/EqProfile";
 import type { FeedItem } from "./bindings/FeedItem";
 import type { GlobalAction } from "./bindings/GlobalAction";
@@ -55,6 +57,7 @@ import type { Lyrics } from "./bindings/Lyrics";
 import type { MixPage } from "./bindings/MixPage";
 import type { MixSummary } from "./bindings/MixSummary";
 import type { Pin } from "./bindings/Pin";
+import type { PlayCountOp } from "./bindings/PlayCountOp";
 import type { PlayHistory } from "./bindings/PlayHistory";
 import type { PlaySource } from "./bindings/PlaySource";
 import type { PlayStats } from "./bindings/PlayStats";
@@ -81,6 +84,10 @@ import type { SearchResults } from "./bindings/SearchResults";
 import type { SessionInfo } from "./bindings/SessionInfo";
 import type { SleepRequest } from "./bindings/SleepRequest";
 import type { SmartList } from "./bindings/SmartList";
+import type { SmartPeriod } from "./bindings/SmartPeriod";
+import type { SmartPreset } from "./bindings/SmartPreset";
+import type { SmartRule } from "./bindings/SmartRule";
+import type { SmartSort } from "./bindings/SmartSort";
 import type { StatsPeriod } from "./bindings/StatsPeriod";
 import type { StreamFormat } from "./bindings/StreamFormat";
 import type { Track } from "./bindings/Track";
@@ -129,6 +136,8 @@ export type { Contributor } from "./bindings/Contributor";
 export type { ContributorPage } from "./bindings/ContributorPage";
 export type { Counted } from "./bindings/Counted";
 export type { CreditGroup } from "./bindings/CreditGroup";
+export type { CustomSmartList } from "./bindings/CustomSmartList";
+export type { CustomSmartListInput } from "./bindings/CustomSmartListInput";
 export type { EditionAlbum } from "./bindings/EditionAlbum";
 export type { EqFilter } from "./bindings/EqFilter";
 export type { EqFilterKind } from "./bindings/EqFilterKind";
@@ -181,6 +190,7 @@ export type { MpvIssue } from "./bindings/MpvIssue";
 export type { Normalization } from "./bindings/Normalization";
 export type { OutputDevice } from "./bindings/OutputDevice";
 export type { Pin } from "./bindings/Pin";
+export type { PlayCountOp } from "./bindings/PlayCountOp";
 export type { PlayHistory } from "./bindings/PlayHistory";
 export type { PlaySource } from "./bindings/PlaySource";
 export type { PlayStats } from "./bindings/PlayStats";
@@ -209,6 +219,10 @@ export type { SessionInfo } from "./bindings/SessionInfo";
 export type { SleepRequest } from "./bindings/SleepRequest";
 export type { SleepState } from "./bindings/SleepState";
 export type { SmartList } from "./bindings/SmartList";
+export type { SmartPeriod } from "./bindings/SmartPeriod";
+export type { SmartPreset } from "./bindings/SmartPreset";
+export type { SmartRule } from "./bindings/SmartRule";
+export type { SmartSort } from "./bindings/SmartSort";
 export type { SortKey } from "./bindings/SortKey";
 export type { StatsPeriod } from "./bindings/StatsPeriod";
 export type { StreamFormat } from "./bindings/StreamFormat";
@@ -283,6 +297,15 @@ export const commands = {
   recapPeriods: () => invoke<RecapPeriod[]>("recap_periods"),
   recap: (year: number, month: number | null) => invoke<Recap>("recap", { year, month }),
   smartList: (list: SmartList) => invoke<Track[]>("smart_list", { list }),
+  customSmartLists: () => invoke<CustomSmartList[]>("custom_smart_lists"),
+  customSmartList: (id: string) => invoke<CustomSmartList | null>("custom_smart_list", { id }),
+  createCustomSmartList: (input: CustomSmartListInput) =>
+    invoke<CustomSmartList>("create_custom_smart_list", { input }),
+  updateCustomSmartList: (id: string, input: CustomSmartListInput) =>
+    invoke<CustomSmartList>("update_custom_smart_list", { id, input }),
+  deleteCustomSmartList: (id: string) => invoke<void>("delete_custom_smart_list", { id }),
+  customSmartListTracks: (id: string) => invoke<Track[]>("custom_smart_list_tracks", { id }),
+  smartListPresets: () => invoke<SmartPreset[]>("smart_list_presets"),
   /** Local Jam (#25), desktop only: `null` if no Jam is running. */
   jamStatus: () => invoke<JamStatus | null>("jam_status"),
   jamOnlineAvailable: () => invoke<boolean>("jam_online_available"),

@@ -57,6 +57,8 @@ fn label(pin: &Pin) -> String {
             SmartList::NeverPlayed => tr("Likés jamais écoutés", "Liked, never played"),
         }
         .into(),
+        Pin::CustomSmart { title, .. } if !title.is_empty() => title.clone(),
+        Pin::CustomSmart { .. } => tr("Liste intelligente", "Smart list").into(),
     }
 }
 
@@ -140,6 +142,10 @@ mod tests {
                 title: String::new(),
             },
             Pin::Later,
+            Pin::CustomSmart {
+                id: "smart-custom-0123456789abcdef".into(),
+                title: "Hi-Res".into(),
+            },
         ];
         let list = shortcuts(&pins);
         let keys: Vec<&str> = list.iter().map(|s| s.key.as_str()).collect();
@@ -149,11 +155,13 @@ mod tests {
                 "36ea71a8-445e-41a4-82ab-6628c581535d",
                 "liked-tracks",
                 "01636e04b6e9ec28485f7d0372b7f3",
-                "later"
+                "later",
+                "smart-custom-0123456789abcdef"
             ]
         );
         assert_eq!(list[0].label, "Route");
         assert_eq!(list[2].label, "Mix", "empty title: generic label");
+        assert_eq!(list[4].label, "Hi-Res");
         assert!(list.iter().all(|s| !s.label.is_empty()));
     }
 
