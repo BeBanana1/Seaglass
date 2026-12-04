@@ -57,6 +57,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      # In the background (#150): 22 to 71 s of `apt-get`, hidden behind the steps up to the Rust
+      # cache. Waited for (log and exit code in /tmp) by "System libraries (wait)".
+      - name: System libraries (Tauri, in the background)
+        run: |
+          setsid bash -c '
+            { sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+                build-essential pkg-config \
+                libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
+                libayatana-appindicator3-dev librsvg2-dev; } > /tmp/apt.log 2>&1
+            echo $? > /tmp/apt.rc.tmp; echo $SECONDS > /tmp/apt.secs; mv /tmp/apt.rc.tmp /tmp/apt.rc
+          ' < /dev/null > /dev/null 2>&1 &
+
       # Full history and tags: the version check compares with the last `v*` tag.
       - uses: actions/checkout@v7
         with:
@@ -65,14 +77,6 @@ jobs:
       # First: a few seconds, and the most frequent oversight before a release.
       - name: Version
         run: bash scripts/check-version.sh
-
-      - name: System libraries (Tauri)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config \
-            libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
-            libayatana-appindicator3-dev librsvg2-dev
 
       - uses: pnpm/action-setup@v6
         with:
@@ -100,6 +104,27 @@ jobs:
           # Keep the cache even when clippy or a test fails: the next run stays fast.
           cache-on-failure: true
 
+      # Known vulnerabilities in the dependencies (#263). Fails on a vulnerability; a crate
+      # only flagged unmaintained or yanked stays a warning. An outage of the npm registry
+      # stays a warning. To ignore an advisory: `--ignore RUSTSEC-…` below, with its reason.
+      # Before the wait below: it needs no system library.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Dependencies
+        run: |
+          pnpm audit --prod --ignore-registry-errors
+          cargo audit --file src-tauri/Cargo.lock
+
+      - name: System libraries (wait)
+        timeout-minutes: 15
+        run: |
+          start=$SECONDS
+          while [ ! -f /tmp/apt.rc ]; do sleep 1; done
+          echo "::group::apt-get log"; cat /tmp/apt.log; echo "::endgroup::"
+          echo "apt-get took $(cat /tmp/apt.secs) s, of which $((SECONDS - start)) s waited for here"
+          exit "$(cat /tmp/apt.rc)"
+
       # `pnpm build` first: `tauri::generate_context!` requires `dist/` to exist.
       - name: Rust
         working-directory: src-tauri
@@ -114,17 +139,6 @@ jobs:
         run: |
           git status --porcelain -- src/lib/bindings/
           test -z "$(git status --porcelain -- src/lib/bindings/)"
-
-      # Known vulnerabilities in the dependencies (#263). Fails on a vulnerability; a crate
-      # only flagged unmaintained or yanked stays a warning. An outage of the npm registry
-      # stays a warning. To ignore an advisory: `--ignore RUSTSEC-…` below, with its reason.
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-audit
-      - name: Dependencies
-        run: |
-          pnpm audit --prod --ignore-registry-errors
-          cargo audit --file src-tauri/Cargo.lock
 
   # Accessibility (#113, docs/interface.md): axe-core on the UI preview with the invented catalog,
   # in the runner's Chrome. Every rule in the default theme, contrast in every theme on three
@@ -160,6 +174,12 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
     runs-on: windows-2025
     timeout-minutes: 45
+    # The cargo registry on D:, the runner's local NVMe disk (the workspace is there too), not on
+    # C:, a network disk (#150): rust-cache deletes `registry/src`, so the first cargo command
+    # unpacks ~27,000 files again, 10 to 11 s on D: against 24 to 38 s on C:. The toolchain stays
+    # where the image put it. Part of rust-cache's key: `windows-e2e` must set the same value.
+    env:
+      CARGO_HOME: D:\cargo
     # bash stops at the first failing command; pwsh would only report the last one.
     defaults:
       run:
@@ -196,6 +216,9 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
     runs-on: windows-2025
     timeout-minutes: 45
+    # Same as `windows` (#150), which also keeps its cache's key.
+    env:
+      CARGO_HOME: D:\cargo
     defaults:
       run:
         shell: bash
