@@ -45,7 +45,8 @@
     color: var(--accent);
   }
 
-  .later-row.pending {
+  /* Outweigh TrackRow's (0,4,0) opacity: 1 rules (hover, menu-open, .like-button.liked, Android). */
+  :global(.row .actions) .later-row.pending {
     opacity: 0.5;
     cursor: progress;
   }
