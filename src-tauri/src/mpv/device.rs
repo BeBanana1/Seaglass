@@ -177,13 +177,25 @@ pub fn system_default_id() -> Option<String> {
     };
     use windows::Win32::System::Com::{
         CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
+        CoUninitialize,
     };
 
+    struct ComGuard(bool);
+    impl Drop for ComGuard {
+        fn drop(&mut self) {
+            if self.0 {
+                // SAFETY: paired with a successful `CoInitializeEx` on this thread.
+                unsafe { CoUninitialize() };
+            }
+        }
+    }
+
     // SAFETY: documented COM calls; the string returned by `GetId` is freed with
-    // `CoTaskMemFree` after it is copied. An already initialized thread (S_FALSE, another
-    // mode) stays usable: the result of `CoInitializeEx` is ignored.
+    // `CoTaskMemFree` after it is copied. `CoInitializeEx` is paired with `CoUninitialize`
+    // via `ComGuard` whenever COM initialization succeeded (`S_OK` or `S_FALSE`).
     unsafe {
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let init = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let _com = ComGuard(init.is_ok());
         let enumerator: IMMDeviceEnumerator =
             CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
         let device = enumerator
@@ -379,10 +391,11 @@ mod tests {
 
         let conf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("mpv/seaglass.conf");
         let bogus = "wasapi/{00000000-0000-0000-0000-000000000000}";
+        let pipe = crate::mpv::process::new_pipe_name();
         let mut child =
-            crate::mpv::process::spawn(&conf, CacheSize::Mib32, Some(bogus), false).unwrap();
+            crate::mpv::process::spawn(&conf, CacheSize::Mib32, Some(bogus), false, &pipe).unwrap();
         let (events_tx, mut events) = tokio::sync::mpsc::channel(256);
-        let handle = crate::mpv::ipc::connect(events_tx).await.unwrap();
+        let handle = crate::mpv::ipc::connect(events_tx, &pipe).await.unwrap();
         let cmd = |c: Vec<Value>| {
             let handle = handle.clone();
             async move { handle.command(c).await }

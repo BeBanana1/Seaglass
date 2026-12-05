@@ -64,7 +64,10 @@ impl ManifestServer {
                             drop(permit);
                         });
                     }
-                    Err(e) => tracing::warn!("manifest server: {e}"),
+                    Err(e) => {
+                        tracing::warn!("manifest server: {e}");
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                    }
                 }
             }
         });

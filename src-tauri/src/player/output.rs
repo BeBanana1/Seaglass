@@ -76,6 +76,16 @@ impl Output {
         self.chosen.as_ref().map(|d| d.id.as_str())
     }
 
+    /// Device to pass on recovery restart: respects an active fallback so mpv does not
+    /// re-open a broken/unplugged device.
+    pub(super) fn effective_launch_device(&self) -> Option<&str> {
+        if self.fallback || self.applied == AUTO {
+            None
+        } else {
+            Some(self.applied.as_str())
+        }
+    }
+
     pub(super) fn devices(&self) -> AudioDevices {
         AudioDevices {
             devices: self.list.clone().unwrap_or_default(),
@@ -379,5 +389,17 @@ mod tests {
         assert_eq!(out.update(), (Some(SPEAKERS.into()), None));
         out.chosen = None;
         assert_eq!(out.update(), (Some(AUTO.into()), None));
+    }
+
+    #[test]
+    fn recovery_uses_fallback_device_after_unplug() {
+        let mut out = Output::new(Some(dev(DAC, "DAC")));
+        assert_eq!(out.effective_launch_device(), Some(DAC));
+        out.list = Some(vec![dev(SPEAKERS, "Speakers")]);
+        assert_eq!(out.update(), (Some(AUTO.into()), Some(true)));
+        assert_eq!(out.effective_launch_device(), None);
+        out.list = Some(vec![dev(SPEAKERS, "Speakers"), dev(DAC, "DAC")]);
+        assert_eq!(out.update(), (Some(DAC.into()), Some(false)));
+        assert_eq!(out.effective_launch_device(), Some(DAC));
     }
 }

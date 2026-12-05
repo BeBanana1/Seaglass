@@ -40,7 +40,16 @@ impl Player {
         self.loaded = false;
         self.next_loaded = None;
         self.preloading = false;
+        self.state.loading = false;
+        self.pending_start = None;
+        self.load_req += 1;
         self.preload_req += 1;
+        if let Some(h) = self.resolve_task.take() {
+            h.abort();
+        }
+        if let Some(h) = self.preload_task.take() {
+            h.abort();
+        }
         self.state.paused = true;
         let message = match self.output.describe().name {
             Some(name) => trf!(

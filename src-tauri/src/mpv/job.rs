@@ -4,7 +4,7 @@
 
 use std::sync::OnceLock;
 
-use windows::Win32::Foundation::HANDLE;
+use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
@@ -33,12 +33,15 @@ fn create() -> windows::core::Result<HANDLE> {
         let handle = CreateJobObjectW(None, None)?;
         let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
         info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        SetInformationJobObject(
+        if let Err(e) = SetInformationJobObject(
             handle,
             JobObjectExtendedLimitInformation,
             std::ptr::from_ref(&info).cast(),
             std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
-        )?;
+        ) {
+            let _ = CloseHandle(handle);
+            return Err(e);
+        }
         Ok(handle)
     }
 }

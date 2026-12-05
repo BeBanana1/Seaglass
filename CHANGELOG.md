@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.174
+
+- Audit follow-up: eliminate mpv IPC backpressure deadlocks, allocate per-launch pipes/sockets and clean up orphan processes, guard playback state/seek/blind-test/recovery races, validate restored SQLite queues, and trim 4 Hz telemetry clones (#166)
+
 ## 0.5.173
 
 - Redact WebSocket URLs, userinfo, and fragments in logs, and redact URLs in Android crash and exit reports (#165).

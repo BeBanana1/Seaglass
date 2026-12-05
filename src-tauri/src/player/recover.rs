@@ -26,7 +26,16 @@ impl Player {
         self.loaded = false;
         self.next_loaded = None;
         self.preloading = false;
+        self.state.loading = false;
+        self.pending_start = None;
+        self.load_req += 1;
         self.preload_req += 1;
+        if let Some(h) = self.resolve_task.take() {
+            h.abort();
+        }
+        if let Some(h) = self.preload_task.take() {
+            h.abort();
+        }
         // App closing or update: intended stop, nothing to report.
         if !self.launch.may_restart() {
             return;
@@ -41,7 +50,7 @@ impl Player {
                 .launch
                 .start(
                     cache,
-                    self.output.launch_device(),
+                    self.output.effective_launch_device(),
                     self.state.exclusive,
                     self.events_tx.clone(),
                 )

@@ -56,11 +56,24 @@ impl Player {
     }
 
     pub(super) async fn seek(&mut self, secs: f64) {
+        if !secs.is_finite() {
+            return;
+        }
+        let mut secs = secs.max(0.0);
+        if self.state.duration > 0.0 {
+            secs = secs.min(self.state.duration);
+        }
         if self.loaded {
             self.log_seek(secs);
-            self.engine_op(Op::Seek(secs)).await;
+            if self.engine_op(Op::Seek(secs)).await {
+                self.state.time_pos = secs;
+                self.persist_position = true;
+            }
         } else {
             self.state.time_pos = secs;
+            if self.state.loading {
+                self.pending_start = Some(secs);
+            }
             self.persist_position = true;
         }
     }

@@ -2,8 +2,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use tokio::process::{Child, Command};
 
@@ -20,25 +20,33 @@ const BUNDLED_MPV: &str = "mpv.exe";
 #[cfg(not(windows))]
 const BUNDLED_MPV: &str = "mpv";
 
-/// `<pid>-<128 random bits>`, drawn once per launch: the pid rules out an orphan mpv from
-/// a previous launch, the random part prevents another process from creating the pipe
-/// before mpv to receive the app's connection.
-fn pipe_id() -> &'static str {
-    static ID: OnceLock<String> = OnceLock::new();
-    ID.get_or_init(|| format!("{}-{}", std::process::id(), super::serve::random_token()))
+static PIPE_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// `<pid>-<seq>-<128 random bits>`, generated per spawn so a restarted mpv never collides
+/// with a closing pipe/socket, and another process cannot predict the path.
+fn new_pipe_id() -> String {
+    let seq = PIPE_SEQ.fetch_add(1, Ordering::Relaxed);
+    format!(
+        "{}-{seq}-{}",
+        std::process::id(),
+        super::serve::random_token()
+    )
 }
 
-/// IPC pipe of this launch, shared by `spawn` and `ipc::connect`.
+/// Fresh IPC pipe path for one mpv launch, shared by `spawn` and `ipc::connect`.
 #[cfg(windows)]
-pub fn pipe_name() -> String {
-    format!(r"\\.\pipe\seaglass-mpv-{}", pipe_id())
+pub fn new_pipe_name() -> String {
+    format!(r"\\.\pipe\seaglass-mpv-{}", new_pipe_id())
 }
 
-/// Outside Windows, mpv expects the path of a Unix socket.
+/// Outside Windows, mpv expects the path of a Unix socket, preferably in `XDG_RUNTIME_DIR`.
 #[cfg(not(windows))]
-pub fn pipe_name() -> String {
-    std::env::temp_dir()
-        .join(format!("seaglass-mpv-{}.sock", pipe_id()))
+pub fn new_pipe_name() -> String {
+    let dir = std::env::var_os("XDG_RUNTIME_DIR")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    dir.join(format!("seaglass-mpv-{}.sock", new_pipe_id()))
         .to_string_lossy()
         .into_owned()
 }
@@ -86,6 +94,7 @@ pub fn spawn(
     cache: CacheSize,
     audio_device: Option<&str>,
     exclusive: bool,
+    pipe_name: &str,
 ) -> Result<Child> {
     let exe = executable()?;
     tracing::info!("mpv : {}", exe.display());
@@ -103,7 +112,7 @@ pub fn spawn(
         .args(cache.args())
         .arg(format!("--audio-device={}", audio_device.unwrap_or(AUTO)))
         .arg(super::exclusive::arg(exclusive))
-        .arg(format!("--input-ipc-server={}", pipe_name()))
+        .arg(format!("--input-ipc-server={pipe_name}"))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -170,7 +179,14 @@ fn die_with_parent(cmd: &mut Command) {
     // mpv was already reparented: the launch is abandoned.
     unsafe {
         cmd.pre_exec(move || {
-            if prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 {
+            if prctl(
+                PR_SET_PDEATHSIG,
+                SIGKILL,
+                0 as c_ulong,
+                0 as c_ulong,
+                0 as c_ulong,
+            ) != 0
+            {
                 return Err(std::io::Error::last_os_error());
             }
             if std::os::unix::process::parent_id() != parent {
@@ -187,25 +203,42 @@ fn die_with_parent(cmd: &mut Command) {
 /// hence the explicit call to `kill` on `RunEvent::Exit` (and before an update is
 /// installed). On a crash, the Job Object (`job.rs`) stops mpv, or
 /// `PR_SET_PDEATHSIG` on Linux.
+struct ActiveProcess {
+    child: Child,
+    #[cfg(not(windows))]
+    socket: Option<String>,
+}
+
 #[derive(Default)]
 pub struct ProcessGuard {
-    child: Mutex<Option<Child>>,
+    child: Mutex<Option<ActiveProcess>>,
     /// Stop on purpose (app closing, update): mpv must not be restarted (#255).
     closing: AtomicBool,
 }
 
 impl ProcessGuard {
-    pub fn set(&self, child: Child) {
+    pub fn set(&self, child: Child, pipe: String) {
+        let next = ActiveProcess {
+            child,
+            #[cfg(not(windows))]
+            socket: Some(pipe),
+        };
+        #[cfg(windows)]
+        let _ = pipe;
         if let Ok(mut slot) = self.child.lock() {
             // Former process from before a restart, normally already stopped: its exit code
             // goes to the log (#192), where an mpv crash stands out from a stop on purpose.
-            if let Some(mut old) = slot.replace(child) {
-                match old.try_wait() {
+            if let Some(mut old) = slot.replace(next) {
+                match old.child.try_wait() {
                     Ok(Some(status)) => tracing::warn!("mpv had stopped ({status})"),
                     Ok(None) => tracing::warn!("former mpv still running, stopped"),
                     Err(e) => tracing::warn!("cannot read the former mpv's state: {e}"),
                 }
-                let _ = old.start_kill();
+                let _ = old.child.start_kill();
+                #[cfg(not(windows))]
+                if let Some(sock) = old.socket {
+                    let _ = std::fs::remove_file(sock);
+                }
             }
         }
     }
@@ -221,10 +254,14 @@ impl ProcessGuard {
         let Ok(mut slot) = self.child.lock() else {
             return;
         };
-        if let Some(mut child) = slot.take()
-            && let Err(e) = child.start_kill()
-        {
-            tracing::warn!("cannot stop mpv: {e}");
+        if let Some(mut active) = slot.take() {
+            if let Err(e) = active.child.start_kill() {
+                tracing::warn!("cannot stop mpv: {e}");
+            }
+            #[cfg(not(windows))]
+            if let Some(sock) = active.socket {
+                let _ = std::fs::remove_file(sock);
+            }
         }
     }
 
@@ -238,11 +275,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pipe_name_is_stable_and_unguessable() {
-        let name = pipe_name();
-        assert_eq!(name, pipe_name());
+    fn pipe_name_is_unique_and_unguessable() {
+        let a = new_pipe_name();
+        let b = new_pipe_name();
+        assert_ne!(a, b);
         let pid = std::process::id().to_string();
-        let suffix = name.split(&format!("seaglass-mpv-{pid}-")).nth(1).unwrap();
-        assert!(suffix.len() >= 32, "{name}");
+        let suffix = a.split(&format!("seaglass-mpv-{pid}-")).nth(1).unwrap();
+        assert!(suffix.len() >= 34, "{a}");
     }
 }

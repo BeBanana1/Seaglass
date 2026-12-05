@@ -42,7 +42,7 @@ impl Player {
         self.radio.req += 1;
         self.radio.pending = true;
         let (tidal, tx, request) = (self.tidal.clone(), self.tx.clone(), self.radio.req);
-        tauri::async_runtime::spawn(async move {
+        let handle = tauri::async_runtime::spawn(async move {
             let result = tidal
                 .radio(RadioSeed::Track, seed.0)
                 .await
@@ -62,6 +62,9 @@ impl Player {
                 })
                 .await;
         });
+        if let Some(prev) = self.radio_task.replace(handle) {
+            prev.abort();
+        }
     }
 
     /// End of the queue reached (last track finished, nothing preloaded): playback will

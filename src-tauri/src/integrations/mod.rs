@@ -80,28 +80,51 @@ pub struct Observers {
 impl Observers {
     pub fn notify(&self, state: &PlayerState) {
         #[cfg(windows)]
-        if let Some(smtc) = &self.smtc {
-            smtc.update(NowPlaying::from_player(state));
-        }
-        #[cfg(windows)]
         if let Some(thumbbar) = &self.thumbbar {
             thumbbar.update(state);
-        }
-        #[cfg(target_os = "linux")]
-        if let Some(mpris) = &self.mpris {
-            mpris.update(NowPlaying::from_player(state));
         }
         #[cfg(desktop)]
         if let Some(tray) = &self.tray {
             tray.update(state);
         }
+        let needs_now_playing = {
+            #[cfg(windows)]
+            let w = self.smtc.is_some();
+            #[cfg(not(windows))]
+            let w = false;
+            #[cfg(target_os = "linux")]
+            let l = self.mpris.is_some();
+            #[cfg(not(target_os = "linux"))]
+            let l = false;
+            #[cfg(desktop)]
+            let d = self.discord.is_some();
+            #[cfg(not(desktop))]
+            let d = false;
+            #[cfg(target_os = "android")]
+            let a = self.media_session.is_some();
+            #[cfg(not(target_os = "android"))]
+            let a = false;
+            w || l || d || a
+        };
+        if !needs_now_playing {
+            return;
+        }
+        let now_playing = NowPlaying::from_player(state);
+        #[cfg(windows)]
+        if let Some(smtc) = &self.smtc {
+            smtc.update(now_playing.clone());
+        }
+        #[cfg(target_os = "linux")]
+        if let Some(mpris) = &self.mpris {
+            mpris.update(now_playing.clone());
+        }
         #[cfg(desktop)]
         if let Some(discord) = &self.discord {
-            discord.update(NowPlaying::from_player(state));
+            discord.update(now_playing.clone());
         }
         #[cfg(target_os = "android")]
         if let Some(session) = &self.media_session {
-            session.update(NowPlaying::from_player(state));
+            session.update(now_playing);
         }
     }
 }

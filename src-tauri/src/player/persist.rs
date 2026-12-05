@@ -27,14 +27,31 @@ const FLUSH_TIMEOUT: Duration = Duration::from_secs(1);
 /// Blocking, without a tokio runtime: callable from `RunEvent::Exit` as from the updater.
 #[cfg_attr(mobile, allow(dead_code))]
 pub fn flush_blocking(player: &mpsc::Sender<Cmd>) {
-    let (reply, done) = std::sync::mpsc::channel();
-    if player.try_send(Cmd::Flush(reply)).is_err() {
-        tracing::warn!("shutdown save not requested: player unavailable");
-        return;
+    let (mut cmd_opt, done) = {
+        let (reply, done) = std::sync::mpsc::channel();
+        (Some(Cmd::Flush(reply)), done)
+    };
+    for attempt in 0..5 {
+        let Some(cmd) = cmd_opt.take() else {
+            break;
+        };
+        match player.try_send(cmd) {
+            Ok(()) => {
+                if done.recv_timeout(FLUSH_TIMEOUT).is_err() {
+                    tracing::warn!("shutdown save not finished after {FLUSH_TIMEOUT:?}");
+                }
+                return;
+            }
+            Err(tokio::sync::mpsc::error::TrySendError::Full(cmd)) => {
+                cmd_opt = Some(cmd);
+                if attempt < 4 {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+            }
+            Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => break,
+        }
     }
-    if done.recv_timeout(FLUSH_TIMEOUT).is_err() {
-        tracing::warn!("shutdown save not finished after {FLUSH_TIMEOUT:?}");
-    }
+    tracing::warn!("shutdown save not requested: player unavailable");
 }
 
 impl Player {

@@ -112,6 +112,9 @@ impl Player {
     /// (other track, other setting).
     pub(super) fn maybe_offer_hires(&mut self) {
         self.offer_req += 1;
+        if let Some(h) = self.offer_task.take() {
+            h.abort();
+        }
         self.state.hires_offer = None;
         // Not during a blind test (#434): the banner would name the album.
         if self.hires_upgrade != HiresUpgrade::Ask || !self.loaded || self.blind.is_some() {
@@ -129,11 +132,11 @@ impl Player {
         let (track, format) = (track.clone(), format.clone());
         let (tidal, tx, request) = (self.tidal.clone(), self.tx.clone(), self.offer_req);
         let quality = self.quality.ceiling();
-        tauri::async_runtime::spawn(async move {
+        self.offer_task = Some(tauri::async_runtime::spawn(async move {
             if let Some(offer) = find_offer(&tidal, &track, quality, &format).await {
                 let _ = tx.send(Cmd::HiresOffer { request, offer }).await;
             }
-        });
+        }));
     }
 
     /// Answer to the banner, valid for the whole album during the session. Yes: the track is
@@ -263,10 +266,12 @@ mod tests {
         let server = ManifestServer::start().await.unwrap();
         let url = server.publish(&track.id.to_string(), mpd);
         let conf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("mpv/seaglass.conf");
-        let mut child = crate::mpv::process::spawn(&conf, CacheSize::Mib32, None, false).unwrap();
+        let pipe = crate::mpv::process::new_pipe_name();
+        let mut child =
+            crate::mpv::process::spawn(&conf, CacheSize::Mib32, None, false, &pipe).unwrap();
         let (events_tx, mut events_rx) = tokio::sync::mpsc::channel(256);
         tokio::spawn(async move { while events_rx.recv().await.is_some() {} });
-        let handle = crate::mpv::ipc::connect(events_tx).await.unwrap();
+        let handle = crate::mpv::ipc::connect(events_tx, &pipe).await.unwrap();
         handle
             .command(vec![json!("set_property"), json!("ao"), json!("null")])
             .await

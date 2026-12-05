@@ -76,6 +76,7 @@ impl Player {
         };
         self.tidal.cache.insert_all(&handoff.tracks);
         self.queue = handoff.queue;
+        self.apply_loop_file().await;
         self.on_queue_changed().await;
         tracing::info!(
             "playback taken over from another device: track {} at {:.0} s",

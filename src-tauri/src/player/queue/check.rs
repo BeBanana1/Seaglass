@@ -11,16 +11,14 @@ const MAX_CONTEXT: usize = 20_000;
 const MAX_MANUAL: usize = 2_000;
 
 impl Queue {
-    /// The queue if it is consistent and has a current track, otherwise `None`. The history
-    /// is cut down to its usual size and the "Played from" source cleaned (`is_uuid` comes
-    /// from the commands, which validate the input).
-    pub fn received(mut self, is_uuid: impl Fn(&str) -> bool) -> Option<Self> {
-        self.current?;
+    /// Checks structural invariants (`context` / `order` permutation, `pos`, `history` cap,
+    /// `manual` cap) on a queue restored from SQLite so corrupt JSON cannot panic on indexing.
+    pub fn sanitize_restored(&mut self) -> bool {
         if self.context.len() > MAX_CONTEXT || self.manual.len() > MAX_MANUAL {
-            return None;
+            return false;
         }
         if self.order.len() != self.context.len() {
-            return None;
+            return false;
         }
         let mut seen = HashSet::with_capacity(self.order.len());
         if !self
@@ -28,15 +26,25 @@ impl Queue {
             .iter()
             .all(|&i| i < self.context.len() && seen.insert(i))
         {
-            return None;
+            return false;
         }
-        // Cursor in `order`, or 0 for an empty context.
         if self.pos >= self.order.len().max(1) {
-            return None;
+            return false;
         }
         if self.history.len() > HISTORY_MAX {
             let extra = self.history.len() - HISTORY_MAX;
             self.history.drain(..extra);
+        }
+        true
+    }
+
+    /// The queue if it is consistent and has a current track, otherwise `None`. The history
+    /// is cut down to its usual size and the "Played from" source cleaned (`is_uuid` comes
+    /// from the commands, which validate the input).
+    pub fn received(mut self, is_uuid: impl Fn(&str) -> bool) -> Option<Self> {
+        self.current?;
+        if !self.sanitize_restored() {
+            return None;
         }
         self.source = self.source.take().and_then(|s| s.sanitize(&is_uuid));
         Some(self)

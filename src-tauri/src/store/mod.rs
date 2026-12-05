@@ -257,17 +257,40 @@ impl Store {
         let Some(queue_json) = get(KEY_QUEUE)? else {
             return Ok(None);
         };
-        let queue: Queue = serde_json::from_str(&queue_json)?;
+        let mut queue: Queue = match serde_json::from_str(&queue_json) {
+            Ok(q) => q,
+            Err(e) => {
+                tracing::warn!("corrupt saved queue, ignoring: {e}");
+                return Ok(None);
+            }
+        };
+        if !queue.sanitize_restored() {
+            tracing::warn!("inconsistent saved queue, ignoring");
+            return Ok(None);
+        }
         let position = get(KEY_POSITION)?
-            .and_then(|p| p.parse().ok())
+            .and_then(|p| p.parse::<f64>().ok())
+            .filter(|p| p.is_finite() && *p >= 0.0)
             .unwrap_or(0.0);
 
-        let mut stmt = conn.prepare("SELECT json FROM tracks WHERE id = ?1")?;
-        let mut tracks = Vec::new();
-        for id in queue.referenced_ids() {
-            let json: Option<String> = stmt.query_row([id.0 as i64], |r| r.get(0)).optional()?;
-            if let Some(json) = json {
-                tracks.push(serde_json::from_str(&json)?);
+        let ids = queue.referenced_ids();
+        let mut tracks = Vec::with_capacity(ids.len());
+        for chunk in ids.chunks(500) {
+            let placeholders = std::iter::repeat_n("?", chunk.len())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let sql = format!("SELECT id, json FROM tracks WHERE id IN ({placeholders})");
+            let mut stmt = conn.prepare(&sql)?;
+            let params = rusqlite::params_from_iter(chunk.iter().map(|id| id.0 as i64));
+            let rows = stmt.query_map(params, |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+            })?;
+            for row in rows {
+                let (id, json) = row?;
+                match serde_json::from_str::<Track>(&json) {
+                    Ok(track) => tracks.push(track),
+                    Err(e) => tracing::warn!("corrupt cached track {id}, skipping: {e}"),
+                }
             }
         }
         Ok(Some(SavedPlayer {

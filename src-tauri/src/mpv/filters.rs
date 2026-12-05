@@ -41,7 +41,7 @@ pub fn af_value(filters: &Filters) -> String {
 /// is passed as `%length%value`, the unambiguous form of mpv's option lists.
 pub fn file_options(start: f64, filters: &Filters) -> Option<String> {
     let mut options = Vec::new();
-    if start > 0.0 {
+    if start.is_finite() && start > 0.0 {
         options.push(format!("start={start}"));
     }
     let af = af_value(filters);

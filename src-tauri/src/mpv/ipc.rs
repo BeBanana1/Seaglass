@@ -1,19 +1,18 @@
 //! mpv's JSON IPC client. A single task owns the pipe: it writes the commands, matches
 //! the replies by `request_id` and forwards the events.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 #[cfg(unix)]
 use tokio::net::UnixStream as Pipe;
 #[cfg(windows)]
 use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient as Pipe};
 use tokio::sync::{mpsc, oneshot};
 
-use super::events::{self, MpvEvent, OBSERVED};
-use super::process::pipe_name;
+use super::events::{self, MpvEvent, OBSERVED, Property};
 use super::{MpvError, Result};
 
 const CONNECT_ATTEMPTS: u32 = 50;
@@ -60,8 +59,8 @@ impl MpvHandle {
 }
 
 /// Connects to mpv's pipe (which mpv takes a moment to create), then observes the properties.
-pub async fn connect(events_tx: mpsc::Sender<MpvEvent>) -> Result<MpvHandle> {
-    let pipe = open_pipe().await?;
+pub async fn connect(events_tx: mpsc::Sender<MpvEvent>, pipe_name: &str) -> Result<MpvHandle> {
+    let pipe = open_pipe(pipe_name).await?;
     let (tx, rx) = mpsc::channel(32);
     tokio::spawn(io_task(pipe, rx, events_tx));
     let handle = MpvHandle { tx };
@@ -84,11 +83,10 @@ async fn open(name: &str) -> std::io::Result<Pipe> {
     Pipe::connect(name).await
 }
 
-async fn open_pipe() -> Result<Pipe> {
-    let name = pipe_name();
+async fn open_pipe(name: &str) -> Result<Pipe> {
     let mut last_err = None;
     for _ in 0..CONNECT_ATTEMPTS {
-        match open(&name).await {
+        match open(name).await {
             Ok(pipe) => return Ok(pipe),
             Err(e) => last_err = Some(e),
         }
@@ -99,17 +97,45 @@ async fn open_pipe() -> Result<Pipe> {
     })))
 }
 
-async fn io_task(
-    pipe: Pipe,
+const MAX_PENDING_EVENTS: usize = 512;
+
+fn queue_event(
+    ev: MpvEvent,
+    pending_events: &mut VecDeque<MpvEvent>,
+    latest_pos: &mut Option<MpvEvent>,
+    latest_cache: &mut Option<MpvEvent>,
+) {
+    match ev {
+        MpvEvent::Property(Property::TimePos(_)) => *latest_pos = Some(ev),
+        MpvEvent::Property(Property::DemuxerCacheTime(_)) => *latest_cache = Some(ev),
+        ev => {
+            if pending_events.len() >= MAX_PENDING_EVENTS {
+                tracing::warn!("mpv event backlog full, dropping oldest event");
+                pending_events.pop_front();
+            }
+            pending_events.push_back(ev);
+        }
+    }
+}
+
+async fn io_task<S>(
+    pipe: S,
     mut requests: mpsc::Receiver<Request>,
     events_tx: mpsc::Sender<MpvEvent>,
-) {
+) where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
     let (reader, mut writer) = tokio::io::split(pipe);
     let mut lines = BufReader::new(reader).lines();
     let mut pending: HashMap<u64, oneshot::Sender<Result<Value>>> = HashMap::new();
+    let mut pending_events: VecDeque<MpvEvent> = VecDeque::new();
+    let mut latest_pos: Option<MpvEvent> = None;
+    let mut latest_cache: Option<MpvEvent> = None;
     let mut next_id: u64 = 1;
 
     loop {
+        let has_outbound_event =
+            !pending_events.is_empty() || latest_pos.is_some() || latest_cache.is_some();
         tokio::select! {
             req = requests.recv() => {
                 let Some(req) = req else { break };
@@ -130,14 +156,23 @@ async fn io_task(
                     continue;
                 };
                 if let Some(ev) = events::parse(&msg) {
-                    if events_tx.send(ev).await.is_err() {
-                        break;
-                    }
+                    queue_event(ev, &mut pending_events, &mut latest_pos, &mut latest_cache);
                 } else if let Some(id) = msg.get("request_id").and_then(Value::as_u64)
                     && let Some(reply) = pending.remove(&id)
                 {
                     let _ = reply.send(reply_result(msg));
                 }
+            }
+            permit = events_tx.reserve(), if has_outbound_event => {
+                let Ok(permit) = permit else { break };
+                let Some(ev) = pending_events
+                    .pop_front()
+                    .or_else(|| latest_pos.take())
+                    .or_else(|| latest_cache.take())
+                else {
+                    continue;
+                };
+                permit.send(ev);
             }
         }
     }
@@ -152,5 +187,59 @@ fn reply_result(mut msg: Value) -> Result<Value> {
         Some("success") => Ok(msg.get_mut("data").map(Value::take).unwrap_or(Value::Null)),
         Some(err) => Err(MpvError::Command(err.to_owned())),
         None => Err(MpvError::Command("reply without a status".into())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn command_completes_when_events_channel_is_full() {
+        let (client_pipe, server_pipe) = tokio::io::duplex(4096);
+        let (events_tx, mut events_rx) = mpsc::channel(1);
+        let (tx, rx) = mpsc::channel(8);
+        tokio::spawn(io_task(client_pipe, rx, events_tx));
+        let handle = MpvHandle { tx };
+
+        let (srv_read, mut srv_write) = tokio::io::split(server_pipe);
+        tokio::spawn(async move {
+            for i in 0..20 {
+                let ev = json!({
+                    "event": "property-change",
+                    "id": 2,
+                    "name": "time-pos",
+                    "data": i as f64,
+                });
+                let _ = srv_write.write_all(format!("{ev}\n").as_bytes()).await;
+            }
+            let mut lines = BufReader::new(srv_read).lines();
+            if let Ok(Some(line)) = lines.next_line().await
+                && let Ok(req) = serde_json::from_str::<Value>(&line)
+                && let Some(id) = req.get("request_id").and_then(Value::as_u64)
+            {
+                let reply = json!({ "request_id": id, "error": "success", "data": 42 });
+                let _ = srv_write.write_all(format!("{reply}\n").as_bytes()).await;
+            }
+            let _ = srv_write.shutdown().await;
+        });
+
+        let reply = tokio::time::timeout(
+            Duration::from_secs(2),
+            handle.command(vec![json!("get_property"), json!("volume")]),
+        )
+        .await
+        .expect("command deadlocked while events channel was full")
+        .unwrap();
+        assert_eq!(reply, json!(42));
+
+        // Coalesced TimePos yields at least one TimePos before Disconnected once drained.
+        let mut saw_time_pos = false;
+        while let Some(ev) = events_rx.recv().await {
+            if matches!(ev, MpvEvent::Property(Property::TimePos(_))) {
+                saw_time_pos = true;
+            }
+        }
+        assert!(saw_time_pos);
     }
 }
