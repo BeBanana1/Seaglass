@@ -39,10 +39,12 @@ pub(super) fn resolve_period(
     now: i64,
 ) -> Result<Span, StoreError> {
     match period {
-        SmartPeriod::LastDays { days } => Ok(Span::since(now - i64::from(days) * DAY_MS)),
-        SmartPeriod::LastMonths { months } => {
-            Ok(Span::since(now - i64::from(months) * 30 * DAY_MS))
-        }
+        SmartPeriod::LastDays { days } => Ok(Span::since(
+            now.saturating_sub(i64::from(days).saturating_mul(DAY_MS)),
+        )),
+        SmartPeriod::LastMonths { months } => Ok(Span::since(
+            now.saturating_sub(i64::from(months).saturating_mul(30).saturating_mul(DAY_MS)),
+        )),
         SmartPeriod::Year { year } => store.civil_span(CivilPeriod { year, month: None }),
     }
 }
@@ -120,15 +122,20 @@ fn matches_candidate(
             }
         }
         SmartRule::NotPlayedFor { months } => {
-            let cutoff = ctx.now - i64::from(*months) * 30 * DAY_MS;
+            let cutoff = ctx
+                .now
+                .saturating_sub(i64::from(*months).saturating_mul(30).saturating_mul(DAY_MS));
             c.last_played.is_none_or(|at| at < cutoff)
         }
         SmartRule::Liked { period: None } => c.liked,
         SmartRule::Liked { period: Some(p) } => {
-            let Some(&idx) = period_index.get(p) else {
+            let Some((_, span)) = period_index
+                .get(p)
+                .and_then(|&idx| ctx.periods.get(idx))
+                .copied()
+            else {
                 return false;
             };
-            let (_, span) = ctx.periods[idx];
             c.liked
                 && c.added_at
                     .is_some_and(|at| at >= span.since && at < span.until)
@@ -212,7 +219,9 @@ pub(super) fn evaluate_candidates(
     match list.sort {
         SmartSort::MostPlayed => {
             candidates.sort_by_key(|c| {
-                let rank_plays = rank_period_idx.map_or(c.total_plays, |i| c.period_plays[i]);
+                let rank_plays = rank_period_idx.map_or(c.total_plays, |i| {
+                    c.period_plays.get(i).copied().unwrap_or(0)
+                });
                 (
                     Reverse(rank_plays),
                     Reverse(c.total_plays),

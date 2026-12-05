@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use tauri::AppHandle;
+use tokio::sync::Mutex;
 use zbus::zvariant::Value;
 use zbus::{Connection, Proxy};
 
@@ -17,15 +18,38 @@ const NAME: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
 const WAIT: Duration = Duration::from_secs(24 * 3600);
 
-pub async fn show(app: &AppHandle, notice: Notice) -> zbus::Result<()> {
+static SESSION: Mutex<Option<Connection>> = Mutex::const_new(None);
+
+async fn shared_session() -> zbus::Result<Connection> {
+    let mut guard = SESSION.lock().await;
+    if let Some(conn) = guard.as_ref() {
+        return Ok(conn.clone());
+    }
     let conn = Connection::session().await?;
-    let proxy = Proxy::new(&conn, NAME, PATH, NAME).await?;
+    *guard = Some(conn.clone());
+    Ok(conn)
+}
+
+async fn reset_session() {
+    *SESSION.lock().await = None;
+}
+
+pub async fn show(app: &AppHandle, notice: Notice) -> zbus::Result<()> {
+    let conn = shared_session().await?;
+    let proxy = match Proxy::new(&conn, NAME, PATH, NAME).await {
+        Ok(p) => p,
+        Err(_) => {
+            reset_session().await;
+            let conn = shared_session().await?;
+            Proxy::new(&conn, NAME, PATH, NAME).await?
+        }
+    };
     // Subscribe before sending: an immediate click is not lost.
     let mut invoked = proxy.receive_signal("ActionInvoked").await?;
     let mut closed = proxy.receive_signal("NotificationClosed").await?;
     let hints: HashMap<&str, Value<'_>> = HashMap::new();
     let actions = vec!["default", tr("Ouvrir", "Open")];
-    let id: u32 = proxy
+    let call = proxy
         .call(
             "Notify",
             &(
@@ -41,7 +65,14 @@ pub async fn show(app: &AppHandle, notice: Notice) -> zbus::Result<()> {
                 -1i32,
             ),
         )
-        .await?;
+        .await;
+    let id: u32 = match call {
+        Ok(id) => id,
+        Err(e) => {
+            reset_session().await;
+            return Err(e);
+        }
+    };
     let app = app.clone();
     let target = notice.target;
     tauri::async_runtime::spawn(async move {

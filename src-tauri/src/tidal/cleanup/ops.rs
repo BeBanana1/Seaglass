@@ -83,7 +83,7 @@ impl Skips {
     pub fn adjust(&self, op: ListOp) -> ListOp {
         let i = index(&op);
         let shift = self.inserts.iter().filter(|&&k| k < i).count();
-        with_index(op, i - shift)
+        with_index(op, i.saturating_sub(shift))
     }
 
     /// `op` (original position) was skipped.

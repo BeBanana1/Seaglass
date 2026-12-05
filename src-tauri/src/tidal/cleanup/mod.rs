@@ -29,6 +29,8 @@ const LOOKUPS_IN_FLIGHT: usize = 4;
 const SEARCH_LIMIT: u32 = 20;
 /// Favorites walked at most (like the library).
 const LIKES_MAX: usize = super::catalog::LIBRARY_MAX;
+/// Maximum number of unavailable tracks for which replacement searches are run in one scan.
+const MAX_REPLACEMENTS: usize = 200;
 
 impl TidalClient {
     /// Changes proposed for playlist `uuid`, read again in full (without the kept copy).
@@ -61,13 +63,15 @@ impl TidalClient {
         for e in entries.iter().filter(|e| e.available) {
             present.entry(e.track.id).or_insert(e);
         }
-        let mut lookups = Vec::with_capacity(to_replace.len());
-        for &i in &to_replace {
+        let lookup_indices = &to_replace[..to_replace.len().min(MAX_REPLACEMENTS)];
+        let mut lookups = Vec::with_capacity(lookup_indices.len());
+        for &i in lookup_indices {
             lookups.push(self.replacement_ok(&entries[i].track));
         }
-        let found = try_join_bounded(lookups, LOOKUPS_IN_FLIGHT)
+        let mut found = try_join_bounded(lookups, LOOKUPS_IN_FLIGHT)
             .await
             .unwrap_or_default();
+        found.resize(to_replace.len(), None);
         for (&i, replacement) in to_replace.iter().zip(found) {
             let entry = &entries[i];
             let kept = replacement.as_ref().and_then(|r| present.get(&r.id));
@@ -174,10 +178,13 @@ impl TidalClient {
                 track_id,
                 with,
             } => {
+                let shifted = index
+                    .checked_add(1)
+                    .ok_or_else(|| TidalError::Conflict("playlist position overflow".into()))?;
                 if !self.insert_checked(uuid, index, with).await? {
                     return Ok(false);
                 }
-                if let Err(e) = self.remove_from_playlist(uuid, index + 1, track_id).await {
+                if let Err(e) = self.remove_from_playlist(uuid, shifted, track_id).await {
                     if let Err(undo) = self.remove_from_playlist(uuid, index, with).await {
                         tracing::warn!("replacement added then not removed: {undo}");
                     }

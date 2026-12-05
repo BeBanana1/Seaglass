@@ -330,7 +330,7 @@ impl<B: Backend> Channel<B> {
                     B::NAME,
                     expired_ids.len()
                 );
-                drop_sent(&store, B::NAME, expired_ids).await;
+                let _ = drop_sent(&store, B::NAME, expired_ids).await;
             }
             if payloads.is_empty() {
                 continue;
@@ -338,23 +338,30 @@ impl<B: Backend> Channel<B> {
             let sent_len = ids.len();
             match B::send_batch(&client, &secret, payloads).await {
                 Ok(()) => {
-                    drop_sent(&store, B::NAME, ids).await;
                     batch.on_ok(sent_len);
                     backoff = MIN_BACKOFF;
+                    let same_account = account
+                        .borrow()
+                        .as_ref()
+                        .is_some_and(|a| a.secret == secret);
+                    if same_account && !drop_sent(&store, B::NAME, ids).await {
+                        backoff = wait_backoff(&mut account, None, backoff).await;
+                    }
                 }
                 Err(SendError::Retry(wait)) => {
-                    let delay = wait.unwrap_or(backoff).max(Duration::from_secs(1));
-                    backoff = (backoff * 2).min(MAX_BACKOFF);
-                    tokio::select! {
-                        () = tokio::time::sleep(delay) => {}
-                        changed = account.changed() => if changed.is_err() { return },
-                    }
+                    backoff = wait_backoff(&mut account, wait, backoff).await;
                 }
                 Err(SendError::Unauthorized) => self.refuse(&secret),
                 Err(SendError::Rejected) => {
                     if batch.on_rejected(sent_len) {
                         tracing::warn!("{}: listen refused, removed from the queue", B::NAME);
-                        drop_sent(&store, B::NAME, ids).await;
+                        let same_account = account
+                            .borrow()
+                            .as_ref()
+                            .is_some_and(|a| a.secret == secret);
+                        if same_account && !drop_sent(&store, B::NAME, ids).await {
+                            backoff = wait_backoff(&mut account, None, backoff).await;
+                        }
                     }
                 }
                 Err(SendError::Stopped) => self.stop(&secret),
@@ -407,10 +414,33 @@ impl BatchSizing {
     }
 }
 
-async fn drop_sent(store: &Arc<Store>, name: &'static str, ids: Vec<i64>) {
+fn clamp_delay(wait: Option<Duration>, backoff: Duration) -> Duration {
+    wait.unwrap_or(backoff)
+        .clamp(Duration::from_secs(1), MAX_BACKOFF)
+}
+
+async fn wait_backoff<T>(
+    account: &mut watch::Receiver<T>,
+    wait: Option<Duration>,
+    backoff: Duration,
+) -> Duration {
+    let delay = clamp_delay(wait, backoff);
+    let next = (backoff * 2).min(MAX_BACKOFF);
+    tokio::select! {
+        () = tokio::time::sleep(delay) => {}
+        _ = account.changed() => {}
+    }
+    next
+}
+
+async fn drop_sent(store: &Arc<Store>, name: &'static str, ids: Vec<i64>) -> bool {
     let store = Arc::clone(store);
-    if let Err(e) = blocking(move || store.drop_scrobbles(&ids).map_err(err)).await {
-        tracing::warn!("{name}: sent listens not removed: {e}");
+    match blocking(move || store.drop_scrobbles(&ids).map_err(err)).await {
+        Ok(()) => true,
+        Err(e) => {
+            tracing::warn!("{name}: sent listens not removed: {e}");
+            false
+        }
     }
 }
 
@@ -485,5 +515,16 @@ mod tests {
         assert_eq!(sizing.size(), 1);
         sizing.on_ok(1);
         assert_eq!(sizing.size(), 50);
+    }
+
+    #[test]
+    fn retry_delay_clamps_between_one_second_and_max_backoff() {
+        let b = Duration::from_secs(60);
+        assert_eq!(clamp_delay(None, b), b);
+        assert_eq!(clamp_delay(Some(Duration::ZERO), b), Duration::from_secs(1));
+        assert_eq!(
+            clamp_delay(Some(Duration::from_secs(999_999)), b),
+            MAX_BACKOFF
+        );
     }
 }

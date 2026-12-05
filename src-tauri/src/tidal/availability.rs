@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use super::raw::RawTrack;
-use super::{TidalClient, TidalError};
+use super::{Result, TidalClient, TidalError};
 use crate::tidal::models::TrackId;
 
 /// Tracks remembered at most; beyond that, the table starts again from zero (only a cache).
@@ -42,11 +42,11 @@ impl Availability {
 
 impl TidalClient {
     /// Is the track playable? Already known: no request. Otherwise `tracks/{id}`, whose
-    /// track also goes into the cache. `None` if unknown (network error): up to the caller
-    /// not to hide anything.
-    pub async fn is_available(&self, id: TrackId) -> Option<bool> {
+    /// track also goes into the cache. `Ok(None)` on transient errors so callers don't hide
+    /// tracks; 401/429 are propagated as `Err`.
+    pub async fn is_available(&self, id: TrackId) -> Result<Option<bool>> {
         if let Some(known) = self.availability.get(id) {
-            return Some(known);
+            return Ok(Some(known));
         }
         let available = match self.get::<RawTrack>(&format!("tracks/{id}"), &[]).await {
             Ok(raw) => {
@@ -57,13 +57,18 @@ impl TidalClient {
                 available
             }
             Err(TidalError::Api { status: 404, .. }) => false,
+            Err(
+                e @ TidalError::Api {
+                    status: 401 | 429, ..
+                },
+            ) => return Err(e),
             Err(e) => {
                 tracing::debug!("availability of track {id} unknown: {e}");
-                return None;
+                return Ok(None);
             }
         };
         self.availability.record([(id, available)]);
-        Some(available)
+        Ok(Some(available))
     }
 }
 

@@ -19,7 +19,7 @@ const MAX_BYTES: u64 = 4 * 1024 * 1024;
 
 struct Sink {
     dir: PathBuf,
-    file: File,
+    file: Option<File>,
     written: u64,
 }
 
@@ -31,6 +31,14 @@ thread_local! {
     static WRITING: Cell<bool> = const { Cell::new(false) };
 }
 
+struct WritingGuard;
+
+impl Drop for WritingGuard {
+    fn drop(&mut self) {
+        WRITING.with(|w| w.set(false));
+    }
+}
+
 /// Opens this launch's log; until then, only the standard output receives the lines.
 pub fn open(dir: &Path) -> io::Result<()> {
     fs::create_dir_all(dir)?;
@@ -38,7 +46,7 @@ pub fn open(dir: &Path) -> io::Result<()> {
     if let Ok(mut sink) = SINK.lock() {
         *sink = Some(Sink {
             dir: dir.to_owned(),
-            file,
+            file: Some(file),
             written: 0,
         });
     }
@@ -62,8 +70,8 @@ impl Write for FileWriter {
         if WRITING.with(|w| w.replace(true)) {
             return Ok(buf.len());
         }
+        let _guard = WritingGuard;
         write_line(buf);
-        WRITING.with(|w| w.set(false));
         Ok(buf.len())
     }
 
@@ -81,17 +89,29 @@ fn write_line(buf: &[u8]) {
         return;
     };
     if sink.written >= MAX_BYTES {
+        // Close the current handle first: Windows refuses renaming an open file.
+        sink.file = None;
         match rotate(&sink.dir) {
             Ok(file) => {
-                sink.file = file;
+                sink.file = Some(file);
                 sink.written = 0;
             }
-            Err(_) => return,
+            Err(_) => {
+                sink.file = OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(sink.dir.join(LOG_FILE))
+                    .ok();
+                return;
+            }
         }
     }
+    let Some(file) = sink.file.as_mut() else {
+        return;
+    };
     let line = redact(&String::from_utf8_lossy(buf));
     // No buffer: with `panic = "abort"`, nothing written must stay in memory.
-    if sink.file.write_all(line.as_bytes()).is_ok() {
+    if file.write_all(line.as_bytes()).is_ok() {
         sink.written += line.len() as u64;
     }
 }

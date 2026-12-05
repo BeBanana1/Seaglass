@@ -9,7 +9,7 @@
 //! serves the "This album exists in Hi-Res" link of the album page (#59).
 
 use std::collections::HashMap;
-use std::sync::RwLock;
+use std::sync::{Arc, Mutex, RwLock, Weak};
 
 use super::Result;
 use super::api::TidalClient;
@@ -22,6 +22,28 @@ const DURATION_TOLERANCE: u32 = 2;
 const PAGE_SIZE: u32 = 100;
 const MAX_ALBUMS: usize = 1_000;
 const MAX_TRACKS: usize = 1_000;
+const MAX_CACHED_ARTISTS: usize = 512;
+const MAX_CACHED_ALBUMS: usize = 1_024;
+
+#[derive(Default)]
+struct InflightLocks(Mutex<HashMap<u64, Weak<tokio::sync::Mutex<()>>>>);
+
+impl InflightLocks {
+    fn lock_for(&self, id: u64) -> Arc<tokio::sync::Mutex<()>> {
+        let Ok(mut map) = self.0.lock() else {
+            return Arc::new(tokio::sync::Mutex::new(()));
+        };
+        if map.len() > 256 {
+            map.retain(|_, v| v.strong_count() > 0);
+        }
+        if let Some(existing) = map.get(&id).and_then(Weak::upgrade) {
+            return existing;
+        }
+        let fresh = Arc::new(tokio::sync::Mutex::new(()));
+        map.insert(id, Arc::downgrade(&fresh));
+        fresh
+    }
+}
 
 /// Hi-res albums per artist, and hi-res tracks per twin album: a whole album costs only
 /// one lookup.
@@ -29,6 +51,8 @@ const MAX_TRACKS: usize = 1_000;
 pub struct TwinCache {
     artists: RwLock<HashMap<u64, Vec<AlbumSummary>>>,
     albums: RwLock<HashMap<u64, Vec<Track>>>,
+    artist_locks: InflightLocks,
+    album_locks: InflightLocks,
 }
 
 impl TwinCache {
@@ -42,13 +66,28 @@ impl TwinCache {
 
     fn insert_artist(&self, id: u64, albums: Vec<AlbumSummary>) {
         if let Ok(mut map) = self.artists.write() {
+            if map.len() >= MAX_CACHED_ARTISTS && !map.contains_key(&id) {
+                map.clear();
+            }
             map.insert(id, albums);
         }
     }
 
     fn insert_album(&self, id: u64, tracks: Vec<Track>) {
         if let Ok(mut map) = self.albums.write() {
+            if map.len() >= MAX_CACHED_ALBUMS && !map.contains_key(&id) {
+                map.clear();
+            }
             map.insert(id, tracks);
+        }
+    }
+
+    pub(super) fn clear(&self) {
+        if let Ok(mut map) = self.artists.write() {
+            map.clear();
+        }
+        if let Ok(mut map) = self.albums.write() {
+            map.clear();
         }
     }
 }
@@ -95,6 +134,11 @@ impl TidalClient {
         if let Some(known) = self.hires.twins.artist(artist) {
             return Ok(known);
         }
+        let lock = self.hires.twins.artist_locks.lock_for(artist);
+        let _guard = lock.lock().await;
+        if let Some(known) = self.hires.twins.artist(artist) {
+            return Ok(known);
+        }
         let path = format!("artists/{artist}/albums");
         let singles = [("filter", "EPSANDSINGLES".to_owned())];
         let (albums, singles) = tokio::try_join!(
@@ -113,6 +157,11 @@ impl TidalClient {
 
     /// Hi-res, playable tracks of a twin album.
     async fn hires_album_tracks(&self, album: u64) -> Result<Vec<Track>> {
+        if let Some(known) = self.hires.twins.album(album) {
+            return Ok(known);
+        }
+        let lock = self.hires.twins.album_locks.lock_for(album);
+        let _guard = lock.lock().await;
         if let Some(known) = self.hires.twins.album(album) {
             return Ok(known);
         }

@@ -100,9 +100,13 @@ impl TidalClient {
     /// Deletes a folder while keeping its playlists, moved back to the root first.
     pub async fn delete_folder(&self, id: &str) -> Result<()> {
         let query = [("folderId", id.to_owned())];
-        let inside: Vec<String> = self
-            .folder_items(FOLDERS, &query)
-            .await?
+        let (items, truncated) = self.folder_items_checked(FOLDERS, &query).await?;
+        if truncated {
+            return Err(TidalError::Conflict(
+                "folder has too many items to safely move before deleting".into(),
+            ));
+        }
+        let inside: Vec<String> = items
             .into_iter()
             .filter_map(RawFolderItem::playlist_uuid)
             .collect();
@@ -120,30 +124,45 @@ impl TidalClient {
         .map(drop)
     }
 
-    /// All the items of a folder list, page after page.
     async fn folder_items(
         &self,
         path: &str,
         params: &[(&str, String)],
     ) -> Result<Vec<RawFolderItem>> {
+        Ok(self.folder_items_checked(path, params).await?.0)
+    }
+
+    /// All the items of a folder list, page after page, plus whether paging was truncated.
+    async fn folder_items_checked(
+        &self,
+        path: &str,
+        params: &[(&str, String)],
+    ) -> Result<(Vec<RawFolderItem>, bool)> {
         let mut items = Vec::new();
         let mut cursor: Option<String> = None;
         for _ in 0..MAX_PAGES {
             let mut query = params.to_vec();
             query.push(("limit", PAGE_SIZE.to_string()));
-            if let Some(c) = cursor.take() {
-                query.push(("cursor", c));
+            let sent_cursor = cursor.take();
+            if let Some(c) = sent_cursor.as_ref() {
+                query.push(("cursor", c.clone()));
             }
             let page: RawFolderPage = self.get_at(API_V2, path, &query).await?;
             let last = page.items.is_empty();
             items.extend(page.items);
             match page.cursor {
-                Some(c) if !last => cursor = Some(c),
-                _ => return Ok(items),
+                Some(c) if !last && sent_cursor.as_deref() != Some(c.as_str()) => {
+                    cursor = Some(c);
+                }
+                Some(_) if !last => {
+                    tracing::warn!("{path}: repeated cursor, stopping pagination");
+                    return Ok((items, true));
+                }
+                _ => return Ok((items, false)),
             }
         }
         tracing::warn!("{path}: more than {MAX_PAGES} pages, list truncated");
-        Ok(items)
+        Ok((items, true))
     }
 }
 

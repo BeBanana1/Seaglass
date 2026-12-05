@@ -166,14 +166,20 @@ pub fn start(
 ) -> Result<ThumbBarHandle, String> {
     let hwnd = HWND(hwnd as *mut _);
     let _ = PLAYER.set(player);
-    let created = *BUTTON_CREATED
-        .get_or_init(|| unsafe { RegisterWindowMessageW(w!("TaskbarButtonCreated")) });
+    let created = *BUTTON_CREATED.get_or_init(|| {
+        // SAFETY: constant valid null-terminated UTF-16 message name.
+        unsafe { RegisterWindowMessageW(w!("TaskbarButtonCreated")) }
+    });
     // Already initialized by tao (STA): harmless.
+    // SAFETY: Win32 COM initialization for the main UI thread.
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    // SAFETY: standard TaskbarList CLSID creation for ITaskbarList3.
     let list: ITaskbarList3 = unsafe { CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER) }
         .map_err(|e| e.to_string())?;
+    // SAFETY: valid initialized COM interface pointer.
     unsafe { list.HrInit() }.map_err(|e| e.to_string())?;
     // Run as administrator, the window would filter out Explorer's messages.
+    // SAFETY: `hwnd` is the main window HWND owned by Tauri.
     unsafe {
         let _ = ChangeWindowMessageFilterEx(hwnd, created, MSGFLT_ALLOW, None);
         let _ = ChangeWindowMessageFilterEx(hwnd, WM_COMMAND, MSGFLT_ALLOW, None);
@@ -188,6 +194,7 @@ pub fn start(
             retired: None,
         });
     });
+    // SAFETY: subclasses `hwnd` on its owning UI thread with `subclass_proc`.
     if !unsafe { SetWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID, 0) }.as_bool() {
         BAR.with(|bar| bar.borrow_mut().take());
         return Err("could not subclass the window".to_owned());
@@ -206,29 +213,44 @@ unsafe extern "system" fn subclass_proc(
     _id: usize,
     _data: usize,
 ) -> LRESULT {
-    if msg == WM_COMMAND && (wparam.0 >> 16) as u32 & 0xFFFF == THBN_CLICKED {
-        if let Some(button) = Button::from_id((wparam.0 & 0xFFFF) as u32) {
-            clicked(button);
-            return LRESULT(0);
-        }
-    } else if Some(&msg) == BUTTON_CREATED.get() {
-        with_bar(|bar| {
-            bar.added = false;
-            bar.refresh();
-        });
-    } else if msg == WM_SETTINGCHANGE {
-        // Light or dark theme changed (`ImmersiveColorSet`): `refresh` only redraws the
-        // icons if the taskbar theme really changed.
-        with_bar(Bar::refresh);
-    } else if msg == WM_NCDESTROY {
-        BAR.with(|bar| {
-            if let Ok(mut bar) = bar.try_borrow_mut() {
-                bar.take();
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if msg == WM_COMMAND && (wparam.0 >> 16) as u32 & 0xFFFF == THBN_CLICKED {
+            if let Some(button) = Button::from_id((wparam.0 & 0xFFFF) as u32) {
+                clicked(button);
+                return Some(LRESULT(0));
             }
-        });
-        let _ = unsafe { RemoveWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID) };
+        } else if Some(&msg) == BUTTON_CREATED.get() {
+            with_bar(|bar| {
+                bar.added = false;
+                bar.refresh();
+            });
+        } else if msg == WM_SETTINGCHANGE {
+            // Light or dark theme changed (`ImmersiveColorSet`): `refresh` only redraws the
+            // icons if the taskbar theme really changed.
+            with_bar(Bar::refresh);
+        } else if msg == WM_NCDESTROY {
+            BAR.with(|bar| {
+                if let Ok(mut bar) = bar.try_borrow_mut() {
+                    bar.take();
+                }
+            });
+            // SAFETY: unsubclasses this same `subclass_proc` on window destruction.
+            let _ = unsafe { RemoveWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID) };
+        }
+        None
+    }));
+    match result {
+        Ok(Some(ret)) => ret,
+        Ok(None) => {
+            // SAFETY: forwards unhandled window message to the next subclass procedure.
+            unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
+        }
+        Err(_) => {
+            tracing::error!("thumbbar subclass_proc panicked");
+            // SAFETY: never unwind across Win32 FFI boundary.
+            unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
+        }
     }
-    unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
 }
 
 fn clicked(button: Button) {
@@ -272,8 +294,10 @@ impl Bar {
         };
         let buttons = BUTTONS.map(|b| thumb_button(b, &self.view, icons));
         let result = if self.added {
+            // SAFETY: valid `ITaskbarList3` and `hwnd` on the main UI thread with `&buttons`.
             unsafe { self.list.ThumbBarUpdateButtons(self.hwnd, &buttons) }
         } else {
+            // SAFETY: valid `ITaskbarList3` and `hwnd` on the main UI thread with `&buttons`.
             unsafe { self.list.ThumbBarAddButtons(self.hwnd, &buttons) }
         };
         match result {

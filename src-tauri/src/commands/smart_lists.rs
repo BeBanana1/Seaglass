@@ -75,7 +75,7 @@ pub(crate) async fn smart_tracks(
     };
     let ids: Vec<TrackId> = counted.iter().map(|(id, _, _)| *id).collect();
     // Before the metadata: the check puts the tracks in the catalog cache.
-    let unavailable = unavailable(tidal, &ids).await;
+    let unavailable = unavailable(tidal, &ids).await?;
     let missing: Vec<TrackId> = counted
         .iter()
         .filter(|(id, track, _)| track.is_none() && !unavailable.contains(id))
@@ -101,7 +101,7 @@ async fn never_played(tidal: &Arc<TidalClient>, store: &Arc<Store>) -> CmdResult
     let candidates: Vec<Track> = candidates.into_iter().take(NEVER_LIMIT * SPARE).collect();
     let ids: Vec<TrackId> = candidates.iter().map(|t| t.id).collect();
     // Already known from reading the favorites: no request in practice.
-    let unavailable = unavailable(tidal, &ids).await;
+    let unavailable = unavailable(tidal, &ids).await?;
     let tracks = candidates
         .into_iter()
         .filter(|t| !unavailable.contains(&t.id))
@@ -140,7 +140,10 @@ fn unplayed(mut liked: Vec<TrackEntry>, played: &HashSet<TrackId>) -> Vec<Track>
 
 /// Unavailable tracks among `ids` (checked in parallel, remembered for the session). A
 /// failed check hides nothing.
-pub(super) async fn unavailable(tidal: &Arc<TidalClient>, ids: &[TrackId]) -> HashSet<TrackId> {
+pub(super) async fn unavailable(
+    tidal: &Arc<TidalClient>,
+    ids: &[TrackId],
+) -> CmdResult<HashSet<TrackId>> {
     let mut out = HashSet::new();
     for chunk in ids.chunks(CHECK_PARALLEL) {
         let mut set = tokio::task::JoinSet::new();
@@ -150,15 +153,19 @@ pub(super) async fn unavailable(tidal: &Arc<TidalClient>, ids: &[TrackId]) -> Ha
         }
         while let Some(result) = set.join_next().await {
             match result {
-                Ok((id, Some(false))) => {
+                Ok((id, Ok(Some(false)))) => {
                     out.insert(id);
+                }
+                Ok((_, Err(e))) => {
+                    set.abort_all();
+                    return Err(err(e));
                 }
                 Ok(_) => {}
                 Err(e) => tracing::debug!("task interrupted: {e}"),
             }
         }
     }
-    out
+    Ok(out)
 }
 
 #[cfg(test)]

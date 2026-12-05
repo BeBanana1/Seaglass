@@ -30,6 +30,14 @@ pub struct HomeStart {
 #[derive(Default)]
 pub(super) struct HomeCache(Mutex<Option<FirstPage>>);
 
+impl HomeCache {
+    pub(super) fn clear(&self) {
+        if let Ok(mut guard) = self.0.lock() {
+            *guard = None;
+        }
+    }
+}
+
 struct FirstPage {
     user: Option<u64>,
     locale: &'static str,

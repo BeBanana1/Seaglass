@@ -17,6 +17,7 @@ use super::glyphs::{self, Glyph};
 pub(super) fn taskbar_is_light() -> bool {
     let mut value = 0u32;
     let mut size = std::mem::size_of::<u32>() as u32;
+    // SAFETY: reads `DWORD` value from `HKEY_CURRENT_USER` into `value` with exact size.
     let status = unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,
@@ -44,6 +45,7 @@ impl Icons {
     pub(super) fn new(light: bool) -> windows::core::Result<Self> {
         // Dark on a light taskbar, white on a dark one.
         let rgb = if light { [0x1F; 3] } else { [0xFF; 3] };
+        // SAFETY: `GetSystemMetrics` has no preconditions or pointer arguments.
         let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
         let mut icons = Self {
             light,
@@ -74,6 +76,7 @@ impl Drop for Icons {
     fn drop(&mut self) {
         for icon in [self.previous, self.play, self.pause, self.next] {
             if !icon.is_invalid() {
+                // SAFETY: `icon` was created via `CreateIconIndirect` and owned by `Self`.
                 let _ = unsafe { DestroyIcon(icon) };
             }
         }
@@ -97,8 +100,10 @@ fn create_icon(glyph: Glyph, size: i32, rgb: [u8; 3]) -> windows::core::Result<H
         ..Default::default()
     };
     let mut bits = std::ptr::null_mut();
+    // SAFETY: `info` is a valid initialized `BITMAPINFO`; Win32 fills `bits` on success.
     let color = unsafe { CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0) }?;
     if bits.is_null() {
+        // SAFETY: `color` is an owned GDI bitmap handle returned by `CreateDIBSection`.
         let _ = unsafe { DeleteObject(color.into()) };
         return Err(windows::core::Error::from_thread());
     }
@@ -106,7 +111,9 @@ fn create_icon(glyph: Glyph, size: i32, rgb: [u8; 3]) -> windows::core::Result<H
     unsafe { std::ptr::copy_nonoverlapping(pixels.as_ptr(), bits.cast::<u8>(), pixels.len()) };
     // Empty monochrome mask (rows aligned on 16 bits): the alpha channel is what counts.
     let mask_bits = vec![0u8; (size as usize).div_ceil(16) * 2 * size as usize];
+    // SAFETY: `mask_bits` holds `size` rows of `ceil(size / 16) * 2` bytes as required.
     let mask = unsafe { CreateBitmap(size, size, 1, 1, Some(mask_bits.as_ptr().cast())) };
+    // SAFETY: `mask` and `color` are valid GDI bitmaps matching `size`.
     let icon = unsafe {
         CreateIconIndirect(&ICONINFO {
             fIcon: true.into(),
@@ -117,6 +124,7 @@ fn create_icon(glyph: Glyph, size: i32, rgb: [u8; 3]) -> windows::core::Result<H
         })
     };
     // The icon keeps its own copies of the bitmaps.
+    // SAFETY: `color` and `mask` are local GDI bitmap handles no longer needed.
     unsafe {
         let _ = DeleteObject(color.into());
         let _ = DeleteObject(mask.into());

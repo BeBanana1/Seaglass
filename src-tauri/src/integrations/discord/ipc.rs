@@ -17,6 +17,7 @@ const OP_PONG: u32 = 4;
 /// Discord only sends small replies; beyond this, the connection is considered invalid.
 const MAX_FRAME: usize = 64 * 1024;
 const READY_TIMEOUT: Duration = Duration::from_secs(5);
+const WRITE_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Debug, thiserror::Error)]
 pub enum IpcError {
@@ -142,8 +143,15 @@ impl<S: AsyncRead + AsyncWrite + Send + 'static> Connection<S> {
     }
 
     async fn write(&mut self, op: u32, payload: &Value) -> Result<(), IpcError> {
-        self.writer.write_all(&encode(op, payload)).await?;
-        self.writer.flush().await?;
+        let bytes = encode(op, payload);
+        let fut = async {
+            self.writer.write_all(&bytes).await?;
+            self.writer.flush().await?;
+            Ok::<_, std::io::Error>(())
+        };
+        tokio::time::timeout(WRITE_TIMEOUT, fut)
+            .await
+            .map_err(|_| IpcError::Timeout)??;
         Ok(())
     }
 }

@@ -117,25 +117,35 @@ pub async fn sync(link: &Link, store: &Arc<Store>) -> Result<usize, String> {
             plays: outbox.batch,
         };
         let response = link.sync_plays(&request).await?;
-        if state.peer.as_deref() != Some(response.device.as_str()) {
-            // First exchange, or PC reinstalled: start over (the PC removes duplicates from the
-            // batch sent).
-            if state.peer.is_some() {
-                tracing::info!("History: linked computer changed, sync restarted from scratch");
-            }
-            state = SyncState {
-                peer: Some(response.device),
-                ..SyncState::default()
-            };
-            continue;
-        }
-        let plays = response.plays.received(now_ms(), is_uuid).ok_or_else(|| {
+        let bad_answer = || {
             tr(
                 "réponse de l'ordinateur illisible",
                 "unreadable answer from the computer",
             )
             .to_owned()
-        })?;
+        };
+        if !is_uuid(&response.device) || response.cursor < 0 {
+            return Err(bad_answer());
+        }
+        if state.peer.as_deref() != Some(response.device.as_str()) {
+            // Reinstalled PC with prior cursors: discard stale cursor state and restart from 0.
+            if state.peer.is_some() || state.pulled != 0 || state.pushed != 0 {
+                tracing::info!("History: linked computer changed, sync restarted from scratch");
+                state = SyncState {
+                    peer: Some(response.device),
+                    ..SyncState::default()
+                };
+                continue;
+            }
+            // First exchange (since = 0, pushed = 0): record peer and process this first batch.
+            state.peer = Some(response.device.clone());
+        } else if response.cursor < state.pulled {
+            return Err(bad_answer());
+        }
+        let plays = response
+            .plays
+            .received(now_ms(), is_uuid)
+            .ok_or_else(bad_answer)?;
         let own_id = own.clone();
         received += blocking(store, move |s| s.merge_plays(&plays, &own_id)).await?;
         state.pushed = outbox.cursor;

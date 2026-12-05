@@ -97,6 +97,9 @@ fn import(
     if backup.format != FORMAT {
         return Err(invalid());
     }
+    if backup.version == 0 {
+        return Err(invalid());
+    }
     if backup.version > VERSION {
         return Err(tr(
             "sauvegarde faite par une version plus récente de Seaglass : mettez l'app à jour",
@@ -109,6 +112,7 @@ fn import(
     let ui_skip: &[&str] = if desktop { &[] } else { &UI_DESKTOP };
     let mut ui = merge(ui, backup.ui.as_ref(), ui_skip, "ui", &mut report, ui_valid)?;
     ui.pins = pins::normalize(ui.pins).map_err(err)?;
+    ui.sorts = sorts::normalize(ui.sorts);
 
     let mut playback_skip: Vec<&str> = PLAYBACK_LOCAL.to_vec();
     playback_skip.extend_from_slice(if desktop {
@@ -139,7 +143,7 @@ fn ui_valid(ui: &UiSettings, key: &str) -> bool {
 
 /// `HomeLayout::update` keeps the sections absent from the day's feed: the saved order
 /// can exceed `MAX_SECTIONS`, hence a margin.
-fn home_valid(home: &HomeLayout) -> bool {
+pub(super) fn home_valid(home: &HomeLayout) -> bool {
     let key_ok = |k: &String| !k.is_empty() && k.chars().count() <= MAX_KEY_LEN;
     home.order.len() <= MAX_SECTIONS * 10
         && home.hidden.len() <= MAX_SECTIONS * 10
@@ -187,7 +191,13 @@ fn merge<T: Serialize + DeserializeOwned>(
 /// Settings of this device, as JSON to paste elsewhere.
 #[tauri::command]
 pub async fn export_settings(state: State<'_, AppState>) -> CmdResult<String> {
-    let playback = PlaybackSettings::load(state.store.as_deref());
+    let store = state.store.clone();
+    let playback = match store {
+        Some(store) => tokio::task::spawn_blocking(move || PlaybackSettings::load(Some(&store)))
+            .await
+            .map_err(err)?,
+        None => PlaybackSettings::default(),
+    };
     export(&load(&state), &playback).map_err(err)
 }
 
@@ -198,19 +208,29 @@ pub async fn import_settings(
     state: State<'_, AppState>,
     text: String,
 ) -> CmdResult<ImportReport> {
-    let Some(store) = &state.store else {
+    let Some(store) = state.store.clone() else {
         return Err(tr(
             "base SQLite indisponible, réglage non enregistré",
             "SQLite database unavailable, setting not saved",
         )
         .into());
     };
-    let current = PlaybackSettings::load(Some(store));
+    let _ui_guard = super::UI_SETTINGS_LOCK.lock().await;
+    let _pb_guard = super::playback::PLAYBACK_SETTINGS_LOCK.lock().await;
+    let store_for_load = store.clone();
+    let current =
+        tokio::task::spawn_blocking(move || PlaybackSettings::load(Some(&store_for_load)))
+            .await
+            .map_err(err)?;
     let (ui, playback, report) = import(&text, &load(&state), &current, cfg!(desktop))?;
     super::store_and_apply(&app, &state, &ui)?;
     super::super::shortcuts::sync(&ui.pins);
     if playback != current {
-        playback.save(store).map_err(err)?;
+        let to_save = playback.clone();
+        tokio::task::spawn_blocking(move || to_save.save(&store))
+            .await
+            .map_err(err)?
+            .map_err(err)?;
         state
             .player
             .send(Cmd::SetPlaybackSettings(playback))

@@ -116,6 +116,7 @@ impl Store {
     }
 
     fn init(conn: Connection) -> Result<Self> {
+        conn.execute_batch("PRAGMA busy_timeout = 5000;")?;
         conn.execute_batch(SCHEMA)?;
         conn.execute_batch(plays::SCHEMA)?;
         plays::migrate(&conn)?;
@@ -233,6 +234,41 @@ impl Store {
             .map_err(|_| StoreError::Poisoned)?
             .insert(key.to_owned(), Some(json));
         Ok(())
+    }
+
+    /// Reads `key`, or atomically initializes and stores `make()` under the database lock.
+    pub fn get_or_init_setting<T: Serialize + serde::de::DeserializeOwned>(
+        &self,
+        key: &str,
+        make: impl FnOnce() -> T,
+    ) -> Result<T> {
+        if let Some(existing) = self.get_setting::<T>(key)? {
+            return Ok(existing);
+        }
+        let db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
+        let existing: Option<String> = db
+            .conn
+            .query_row("SELECT value FROM kv WHERE key = ?1", [key], |r| r.get(0))
+            .optional()?;
+        if let Some(json) = existing {
+            self.settings
+                .lock()
+                .map_err(|_| StoreError::Poisoned)?
+                .insert(key.to_owned(), Some(json.clone()));
+            return Ok(serde_json::from_str(&json)?);
+        }
+        let value = make();
+        let json = serde_json::to_string(&value)?;
+        db.conn.execute(
+            "INSERT INTO kv (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![key, json],
+        )?;
+        self.settings
+            .lock()
+            .map_err(|_| StoreError::Poisoned)?
+            .insert(key.to_owned(), Some(json));
+        Ok(value)
     }
 
     /// Saved volume, brought back within the limits (`None` if it was never set).

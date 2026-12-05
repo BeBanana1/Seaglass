@@ -58,6 +58,10 @@ impl TidalClient {
         if let Some(ids) = self.later.get() {
             return Ok(ids);
         }
+        let _guard = self.later_lock.lock().await;
+        if let Some(ids) = self.later.get() {
+            return Ok(ids);
+        }
         let (entries, _) = self.later_entries().await?;
         self.later.load(ids_of(&entries));
         Ok(self.later.get().unwrap_or_default())
@@ -103,9 +107,10 @@ impl TidalClient {
         let mut entries = Vec::new();
         let mut cursor: Option<String> = None;
         for _ in 0..MAX_PAGES {
-            let query: Vec<(&str, String)> = cursor
-                .take()
-                .map(|c| vec![("page[cursor]", c)])
+            let sent_cursor = cursor.take();
+            let query: Vec<(&str, String)> = sent_cursor
+                .as_ref()
+                .map(|c| vec![("page[cursor]", c.clone())])
                 .unwrap_or_default();
             let page: RawItems = self
                 .call(&Call::get(OPEN_API, ITEMS_PATH, &query))
@@ -114,7 +119,11 @@ impl TidalClient {
                 .await?;
             entries.extend(page.data.into_iter().filter_map(parse_entry));
             match page.links.and_then(RawLinks::next_cursor) {
-                Some(next) => cursor = Some(next),
+                Some(next) if sent_cursor.as_deref() != Some(next.as_str()) => cursor = Some(next),
+                Some(_) => {
+                    tracing::warn!("{ITEMS_PATH}: repeated cursor, stopping pagination");
+                    return Ok((entries, true));
+                }
                 None => return Ok((entries, false)),
             }
         }

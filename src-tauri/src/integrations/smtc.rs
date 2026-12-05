@@ -4,7 +4,7 @@
 //! The WinRT objects live on a dedicated thread (MTA); the actor sends it `NowPlaying`s and the
 //! thread only touches SMTC when something changed.
 
-use std::sync::mpsc as std_mpsc;
+use std::sync::{Arc, Condvar, Mutex, mpsc as std_mpsc};
 use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc;
@@ -17,7 +17,7 @@ use windows::Media::{
 use windows::Storage::Streams::RandomAccessStreamReference;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::WinRT::{
-    ISystemMediaTransportControlsInterop, RO_INIT_MULTITHREADED, RoInitialize,
+    ISystemMediaTransportControlsInterop, RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize,
 };
 use windows::core::{HSTRING, Ref, factory};
 
@@ -29,40 +29,96 @@ const TIMELINE_INTERVAL: Duration = Duration::from_secs(5);
 /// Tolerated gap before treating a change as a jump (seek).
 const SEEK_TOLERANCE: f64 = 1.5;
 
+struct SmtcSlot {
+    pending: Option<NowPlaying>,
+    closed: bool,
+}
+
 pub struct SmtcHandle {
-    tx: std_mpsc::Sender<NowPlaying>,
+    slot: Arc<(Mutex<SmtcSlot>, Condvar)>,
+}
+
+impl Drop for SmtcHandle {
+    fn drop(&mut self) {
+        if let Ok(mut s) = self.slot.0.lock() {
+            s.closed = true;
+            self.slot.1.notify_one();
+        }
+    }
 }
 
 impl SmtcHandle {
     pub fn update(&self, state: NowPlaying) {
-        let _ = self.tx.send(state);
+        if let Ok(mut s) = self.slot.0.lock() {
+            s.pending = Some(state);
+            self.slot.1.notify_one();
+        }
+    }
+}
+
+struct RoInitGuard(bool);
+
+impl Drop for RoInitGuard {
+    fn drop(&mut self) {
+        if self.0 {
+            // SAFETY: paired with a successful `RoInitialize` on this thread.
+            unsafe { RoUninitialize() };
+        }
     }
 }
 
 /// Attaches SMTC to the window `hwnd` (raw handle value).
 pub fn start(hwnd: isize, player: mpsc::Sender<Cmd>) -> Result<SmtcHandle, String> {
-    let (tx, rx) = std_mpsc::channel::<NowPlaying>();
+    let slot = Arc::new((
+        Mutex::new(SmtcSlot {
+            pending: None,
+            closed: false,
+        }),
+        Condvar::new(),
+    ));
+    let worker = Arc::clone(&slot);
     let (ready_tx, ready_rx) = std_mpsc::channel();
     std::thread::Builder::new()
         .name("smtc".into())
-        .spawn(move || match Session::new(hwnd, player) {
-            Ok(mut session) => {
-                let _ = ready_tx.send(Ok(()));
-                for state in rx {
-                    if let Err(e) = session.apply(&state) {
-                        tracing::warn!("SMTC : {e}");
+        .spawn(move || {
+            // SAFETY: WinRT initialization for this MTA worker thread.
+            let _ro = RoInitGuard(unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.is_ok());
+            match Session::new(hwnd, player) {
+                Ok(mut session) => {
+                    let _ = ready_tx.send(Ok(()));
+                    loop {
+                        let next = {
+                            let Ok(mut guard) = worker.0.lock() else {
+                                break;
+                            };
+                            while guard.pending.is_none() && !guard.closed {
+                                guard = match worker.1.wait(guard) {
+                                    Ok(g) => g,
+                                    Err(_) => return,
+                                };
+                            }
+                            if guard.closed && guard.pending.is_none() {
+                                break;
+                            }
+                            guard.pending.take()
+                        };
+                        if let Some(state) = next
+                            && let Err(e) = session.apply(&state)
+                        {
+                            tracing::warn!("SMTC : {e}");
+                        }
                     }
                 }
-            }
-            Err(e) => {
-                let _ = ready_tx.send(Err(e.to_string()));
+                Err(e) => {
+                    let _ = ready_tx.send(Err(e.to_string()));
+                }
             }
         })
         .map_err(|e| e.to_string())?;
     ready_rx
         .recv()
         .map_err(|_| "SMTC thread stopped".to_owned())??;
-    Ok(SmtcHandle { tx })
+    Ok(SmtcHandle { slot })
 }
 
 struct Session {
@@ -73,8 +129,6 @@ struct Session {
 
 impl Session {
     fn new(hwnd: isize, player: mpsc::Sender<Cmd>) -> windows::core::Result<Self> {
-        // Already initialized or a different mode: no consequence for our calls.
-        let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
         let interop =
             factory::<SystemMediaTransportControls, ISystemMediaTransportControlsInterop>()?;
         let smtc: SystemMediaTransportControls =
@@ -146,10 +200,15 @@ impl Session {
         music.SetArtist(&HSTRING::from(&m.artist))?;
         music.SetAlbumTitle(&HSTRING::from(&m.album))?;
         match &m.cover_url {
-            Some(url) => {
-                let uri = Uri::CreateUri(&HSTRING::from(url))?;
-                updater.SetThumbnail(&RandomAccessStreamReference::CreateFromUri(&uri)?)?;
-            }
+            Some(url) => match Uri::CreateUri(&HSTRING::from(url))
+                .and_then(|uri| RandomAccessStreamReference::CreateFromUri(&uri))
+            {
+                Ok(thumb) => updater.SetThumbnail(&thumb)?,
+                Err(e) => {
+                    tracing::debug!("SMTC cover ignored ({e})");
+                    let _ = updater.SetThumbnail(None);
+                }
+            },
             None => updater.SetThumbnail(None)?,
         }
         updater.Update()

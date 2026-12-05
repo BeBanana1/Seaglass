@@ -43,7 +43,7 @@ impl Backend for ListenBrainzBackend {
     }
 
     fn serialize_listen(track: &Track, started_at: i64) -> Option<String> {
-        Some(payload::listen(track, Some(started_at)).to_string())
+        payload::listen(track, Some(started_at)).map(|v| v.to_string())
     }
 
     fn refused_toast() -> &'static str {
@@ -58,7 +58,9 @@ impl Backend for ListenBrainzBackend {
         token: &Self::Secret,
         track: &Track,
     ) -> Result<(), SendError> {
-        let listen = payload::listen(track, None);
+        let Some(listen) = payload::listen(track, None) else {
+            return Ok(());
+        };
         api::submit(client, token, ListenType::PlayingNow, vec![listen]).await
     }
 

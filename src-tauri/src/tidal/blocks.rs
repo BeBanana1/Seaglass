@@ -139,10 +139,13 @@ impl TidalClient {
     /// are unavailable, nothing is removed (the service's radios already filter) and the
     /// read will be retried on the next call.
     pub async fn without_blocked(&self, mut tracks: Vec<Track>) -> Vec<Track> {
-        if !self.blocks.loaded()
-            && let Err(e) = self.blocked().await
-        {
-            tracing::warn!("blocked tracks and artists unreadable: {e}");
+        if !self.blocks.loaded() {
+            let _guard = self.blocks_lock.lock().await;
+            if !self.blocks.loaded()
+                && let Err(e) = self.blocked().await
+            {
+                tracing::warn!("blocked tracks and artists unreadable: {e}");
+            }
         }
         self.blocks.retain(&mut tracks);
         tracks

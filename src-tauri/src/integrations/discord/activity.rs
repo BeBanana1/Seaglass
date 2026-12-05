@@ -41,8 +41,14 @@ pub fn desired(
         PlaybackStatus::Playing => {}
     }
     let media = np.media.as_ref()?;
-    let start_ms = now_ms - (np.position.max(0.0) * 1000.0) as i64;
-    let end_ms = (media.duration > 0.0).then(|| start_ms + (media.duration * 1000.0) as i64);
+    let pos_secs = if np.position.is_finite() {
+        np.position.clamp(0.0, 1e9)
+    } else {
+        0.0
+    };
+    let start_ms = now_ms.saturating_sub((pos_secs * 1000.0) as i64);
+    let end_ms = (media.duration.is_finite() && media.duration > 0.0)
+        .then(|| start_ms.saturating_add((media.duration.min(1e9) * 1000.0) as i64));
     Some(Activity {
         track_id: media.track_id,
         details: text(&media.title),
@@ -70,7 +76,7 @@ pub fn needs_update(sent: Option<&Activity>, next: Option<&Activity>) -> bool {
                 ..a.clone()
             } == *b;
             !same_text
-                || (a.start_ms - b.start_ms).abs() > SEEK_TOLERANCE_MS
+                || a.start_ms.saturating_sub(b.start_ms).saturating_abs() > SEEK_TOLERANCE_MS
                 || a.end_ms.is_some() != b.end_ms.is_some()
         }
         _ => true,

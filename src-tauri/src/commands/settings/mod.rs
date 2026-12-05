@@ -32,6 +32,8 @@ use zoom::Zoom;
 
 const KEY_UI: &str = "ui.settings";
 
+pub(super) static UI_SETTINGS_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(
@@ -236,9 +238,20 @@ pub async fn ui_settings(state: State<'_, AppState>) -> CmdResult<UiSettings> {
 pub async fn set_ui_settings(
     app: AppHandle,
     state: State<'_, AppState>,
-    settings: UiSettings,
+    mut settings: UiSettings,
 ) -> CmdResult<()> {
-    store_and_apply(&app, &state, &settings)
+    let _guard = UI_SETTINGS_LOCK.lock().await;
+    settings.pins = pins::normalize(settings.pins).map_err(err)?;
+    if !sorts::are_valid(&settings.sorts) {
+        return Err(sorts::SortError::InvalidList.to_string());
+    }
+    settings.sorts = sorts::normalize(settings.sorts);
+    if !backup::home_valid(&settings.home) {
+        return Err(tr("mise en page d'accueil invalide", "invalid home layout").into());
+    }
+    store_and_apply(&app, &state, &settings)?;
+    super::shortcuts::sync(&settings.pins);
+    Ok(())
 }
 
 /// Saves the interface settings and passes on those that act outside the UI (language of
@@ -305,6 +318,7 @@ pub async fn language() -> CmdResult<Lang> {
 /// TIDAL requests, and returns the effective language.
 #[tauri::command]
 pub async fn set_language(state: State<'_, AppState>, language: LanguagePref) -> CmdResult<Lang> {
+    let _guard = UI_SETTINGS_LOCK.lock().await;
     let mut settings = load(&state);
     settings.language = language;
     save(&state, &settings)?;
@@ -323,6 +337,7 @@ pub async fn set_home_layout(
     state: State<'_, AppState>,
     sections: Vec<SectionPref>,
 ) -> CmdResult<HomeLayout> {
+    let _guard = UI_SETTINGS_LOCK.lock().await;
     let mut settings = load(&state);
     settings.home.update(&sections).map_err(err)?;
     save(&state, &settings)?;
@@ -332,6 +347,7 @@ pub async fn set_home_layout(
 /// Shows or hides the home page's "Featured" banner (#185).
 #[tauri::command]
 pub async fn set_home_featured(state: State<'_, AppState>, shown: bool) -> CmdResult<HomeLayout> {
+    let _guard = UI_SETTINGS_LOCK.lock().await;
     let mut settings = load(&state);
     settings.home.featured_hidden = !shown;
     save(&state, &settings)?;
@@ -341,6 +357,7 @@ pub async fn set_home_featured(state: State<'_, AppState>, shown: bool) -> CmdRe
 /// Back to the feed's order, with no hidden section, "Featured" banner included.
 #[tauri::command]
 pub async fn reset_home_layout(state: State<'_, AppState>) -> CmdResult<HomeLayout> {
+    let _guard = UI_SETTINGS_LOCK.lock().await;
     let mut settings = load(&state);
     settings.home = HomeLayout::default();
     save(&state, &settings)?;
@@ -351,6 +368,7 @@ pub async fn reset_home_layout(state: State<'_, AppState>) -> CmdResult<HomeLayo
 /// the UI copies into its settings.
 #[tauri::command]
 pub async fn set_pins(state: State<'_, AppState>, pins: Vec<Pin>) -> CmdResult<Vec<Pin>> {
+    let _guard = UI_SETTINGS_LOCK.lock().await;
     let mut settings = load(&state);
     settings.pins = pins::normalize(pins).map_err(err)?;
     save(&state, &settings)?;
@@ -366,6 +384,7 @@ pub async fn set_list_sort(
     list: String,
     sort: Option<TrackSort>,
 ) -> CmdResult<Vec<ListSort>> {
+    let _guard = UI_SETTINGS_LOCK.lock().await;
     let mut settings = load(&state);
     sorts::update(&mut settings.sorts, &list, sort).map_err(err)?;
     save(&state, &settings)?;

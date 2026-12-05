@@ -77,11 +77,12 @@ pub async fn clear_play_history(state: State<'_, AppState>) -> CmdResult<()> {
 
 /// Home row of the played albums, at the top of the feed (before the layout), or nothing
 /// if the history is empty.
-pub(super) fn home_row(state: &AppState) -> Option<HomeRow> {
-    let albums = state
-        .store
-        .as_deref()?
-        .recent_albums(RECENT_LIMIT)
+pub(super) async fn home_row(state: &AppState) -> Option<HomeRow> {
+    let store = state.store.clone()?;
+    let albums = tokio::task::spawn_blocking(move || store.recent_albums(RECENT_LIMIT))
+        .await
+        .inspect_err(|e| tracing::warn!("listening history task failed: {e}"))
+        .ok()?
         .inspect_err(|e| tracing::warn!("listening history unreadable: {e}"))
         .ok()?;
     (!albums.is_empty()).then(|| HomeRow {
@@ -93,10 +94,13 @@ pub(super) fn home_row(state: &AppState) -> Option<HomeRow> {
 }
 
 /// Sign-out: the previous person's history disappears.
-pub(super) fn clear(state: &AppState) {
-    if let Some(store) = &state.store
-        && let Err(e) = store.clear_plays()
-    {
-        tracing::warn!("listening history not cleared: {e}");
+pub(super) async fn clear(state: &AppState) {
+    let Some(store) = state.store.clone() else {
+        return;
+    };
+    match tokio::task::spawn_blocking(move || store.clear_plays()).await {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => tracing::warn!("listening history not cleared: {e}"),
+        Err(e) => tracing::warn!("listening history clear failed: {e}"),
     }
 }

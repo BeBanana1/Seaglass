@@ -55,17 +55,18 @@ pub fn flush_blocking(player: &mpsc::Sender<Cmd>) {
 }
 
 impl Player {
-    /// Restores the queue paused; the track is only loaded into mpv on resume.
-    pub(super) fn restore(&mut self) {
-        let Some(store) = &self.store else {
-            return;
-        };
-        match store.load_volume() {
+    /// Restores pre-loaded volume and queue paused; the track is only loaded into mpv on resume.
+    pub(super) fn apply_restored(
+        &mut self,
+        volume: crate::store::Result<Option<super::volume::Volume>>,
+        saved: crate::store::Result<Option<crate::store::SavedPlayer>>,
+    ) {
+        match volume {
             Ok(Some(volume)) => self.state.volume = volume,
             Ok(None) => {}
             Err(e) => tracing::warn!("cannot restore the volume: {e}"),
         }
-        let saved = match store.load_player() {
+        let saved = match saved {
             Ok(Some(saved)) => saved,
             Ok(None) => return,
             Err(e) => {

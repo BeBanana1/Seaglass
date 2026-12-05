@@ -76,8 +76,9 @@ impl TidalClient {
         }
         let user = self.user_id().await.ok();
         if let Some(mut page) = cached.filter(|c| c.revision.is_some() && c.revision == etag) {
-            // Same tracks; the header read again is taken over (track count, image).
+            // Same tracks; the header read again is taken over and written back (track count, image).
             page.playlist = head.into_summary(user);
+            self.playlists.put(uuid, page.clone());
             self.cache.insert_all(page.tracks.iter().map(|e| &e.track));
             return Ok(Some(page));
         }

@@ -187,8 +187,8 @@ pub async fn logout(app: AppHandle, state: State<'_, AppState>) -> CmdResult<()>
     state.tidal.logout().await.map_err(err)?;
     clear_login_data(&app);
     super::snapshots::clear(&state).await;
-    super::search_history::clear(&state);
-    super::play_history::clear(&state);
+    super::search_history::clear(&state).await;
+    super::play_history::clear(&state).await;
     Ok(())
 }
 

@@ -16,6 +16,8 @@ use super::twin::TwinCache;
 
 /// Duration gap tolerated between two editions, in seconds.
 const DURATION_TOLERANCE: u32 = 2;
+/// Most resolved tracks remembered per session.
+const MAX_EDITIONS: usize = 2_048;
 
 /// Result of the search by original track, `None` included (« no hi-res edition »):
 /// it is never redone during the session.
@@ -32,8 +34,18 @@ impl HiresCache {
 
     fn insert(&self, id: TrackId, edition: Option<Track>) {
         if let Ok(mut map) = self.editions.write() {
+            if map.len() >= MAX_EDITIONS && !map.contains_key(&id) {
+                map.clear();
+            }
             map.insert(id, edition);
         }
+    }
+
+    pub fn clear(&self) {
+        if let Ok(mut map) = self.editions.write() {
+            map.clear();
+        }
+        self.twins.clear();
     }
 }
 

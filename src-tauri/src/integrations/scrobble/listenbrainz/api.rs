@@ -114,7 +114,8 @@ fn classify(status: u16, reset_in: Option<Duration>) -> Result<(), SendError> {
         200..=299 => Ok(()),
         401 | 403 => Err(SendError::Unauthorized),
         429 => Err(SendError::Retry(reset_in)),
-        400 | 413 => Err(SendError::Rejected),
+        408 => Err(SendError::Retry(None)),
+        400..=499 => Err(SendError::Rejected),
         _ => Err(SendError::Retry(None)),
     }
 }
@@ -146,6 +147,8 @@ mod tests {
         assert_eq!(classify(200, None), Ok(()));
         assert_eq!(classify(401, None), Err(SendError::Unauthorized));
         assert_eq!(classify(400, None), Err(SendError::Rejected));
+        assert_eq!(classify(404, None), Err(SendError::Rejected));
+        assert_eq!(classify(408, None), Err(SendError::Retry(None)));
         let wait = Some(Duration::from_secs(5));
         assert_eq!(classify(429, wait), Err(SendError::Retry(wait)));
         assert_eq!(classify(503, wait), Err(SendError::Retry(None)));

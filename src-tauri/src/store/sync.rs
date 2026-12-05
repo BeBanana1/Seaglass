@@ -242,14 +242,9 @@ fn new_device_id() -> String {
 }
 
 impl Store {
-    /// This device's id, drawn once.
+    /// This device's id, drawn once atomically under the store lock.
     pub fn device_id(&self) -> Result<String> {
-        if let Some(id) = self.get_setting::<String>(KEY_DEVICE)? {
-            return Ok(id);
-        }
-        let id = new_device_id();
-        self.set_setting(KEY_DEVICE, &id)?;
-        Ok(id)
+        self.get_or_init_setting(KEY_DEVICE, new_device_id)
     }
 
     pub fn sync_state(&self) -> Result<SyncState> {
@@ -339,25 +334,26 @@ impl Store {
         let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
         let tx = db.conn.transaction()?;
         let mut added = 0;
-        for play in batch.plays.iter().filter(|p| p.device != own) {
-            let source = play
-                .source
-                .as_ref()
-                .map(serde_json::to_string)
-                .transpose()?;
-            let (quality, codec, bit_depth, sample_rate, bit_perfect) =
-                formats::values(play.format.as_ref());
-            added += tx.execute(
-                &format!(
-                    "INSERT INTO plays
-                         (track_id, album_id, source, played_at, artist_id, artist, duration,
-                          device, {})
-                     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13
-                     WHERE NOT EXISTS
-                         (SELECT 1 FROM plays WHERE track_id = ?1 AND played_at = ?4)",
-                    formats::COLUMNS
-                ),
-                params![
+        {
+            let insert_sql = format!(
+                "INSERT INTO plays
+                     (track_id, album_id, source, played_at, artist_id, artist, duration,
+                      device, {})
+                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13
+                 WHERE NOT EXISTS
+                     (SELECT 1 FROM plays WHERE track_id = ?1 AND played_at = ?4)",
+                formats::COLUMNS
+            );
+            let mut insert_play = tx.prepare(&insert_sql)?;
+            for play in batch.plays.iter().filter(|p| p.device != own) {
+                let source = play
+                    .source
+                    .as_ref()
+                    .map(serde_json::to_string)
+                    .transpose()?;
+                let (quality, codec, bit_depth, sample_rate, bit_perfect) =
+                    formats::values(play.format.as_ref());
+                added += insert_play.execute(params![
                     play.track_id as i64,
                     play.album_id.map(|id| id as i64),
                     source,
@@ -371,22 +367,20 @@ impl Store {
                     bit_depth,
                     sample_rate,
                     bit_perfect,
-                ],
-            )?;
+                ])?;
+            }
         }
         if added > 0 {
             // A record from here is at least as recent: kept.
+            let mut insert_track =
+                tx.prepare("INSERT OR IGNORE INTO played_tracks (id, json) VALUES (?1, ?2)")?;
             for track in &batch.tracks {
-                tx.execute(
-                    "INSERT OR IGNORE INTO played_tracks (id, json) VALUES (?1, ?2)",
-                    params![track.id.0 as i64, serde_json::to_string(track)?],
-                )?;
+                insert_track.execute(params![track.id.0 as i64, serde_json::to_string(track)?])?;
             }
+            let mut insert_album =
+                tx.prepare("INSERT OR IGNORE INTO played_albums (id, json) VALUES (?1, ?2)")?;
             for album in &batch.albums {
-                tx.execute(
-                    "INSERT OR IGNORE INTO played_albums (id, json) VALUES (?1, ?2)",
-                    params![album.id as i64, serde_json::to_string(album)?],
-                )?;
+                insert_album.execute(params![album.id as i64, serde_json::to_string(album)?])?;
             }
             prune(&tx)?;
         }

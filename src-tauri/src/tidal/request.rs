@@ -1,7 +1,7 @@
 //! Authenticated requests to the TIDAL API: `countryCode`, token refreshed on a 401, pause
 //! shared after a 429.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use reqwest::{Method, StatusCode};
 use serde::Deserialize;
@@ -72,7 +72,9 @@ impl TidalClient {
         match self.backoff.gate(Instant::now()) {
             Gate::Go => Ok(()),
             Gate::Wait(left) => {
-                tokio::time::sleep(left).await;
+                let jitter =
+                    Duration::from_millis(rand::Rng::random_range(&mut rand::rng(), 0..=500));
+                tokio::time::sleep(left + jitter).await;
                 Ok(())
             }
             Gate::Refuse(left) => Err(TidalError::Api {

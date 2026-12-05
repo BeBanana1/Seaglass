@@ -60,7 +60,10 @@ impl TidalClient {
                     }
                     let pages = try_join_bounded(requests, CONCURRENCY).await?;
                     out.extend(pages.into_iter().flat_map(|p| p.items));
-                    offset = last + page_size;
+                    let Some(next) = last.checked_add(page_size) else {
+                        break;
+                    };
+                    offset = next;
                 }
             }
             None => {
@@ -68,7 +71,10 @@ impl TidalClient {
                     let page: RawPage<T> = self.page(path, params, page_size, offset).await?;
                     received = page.items.len();
                     out.extend(page.items);
-                    offset += page_size;
+                    let Some(next) = offset.checked_add(page_size) else {
+                        break;
+                    };
+                    offset = next;
                 }
             }
         }

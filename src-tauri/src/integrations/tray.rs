@@ -6,8 +6,8 @@
 //! "Close the window" setting: with `tray`, closing the main window hides it instead of quitting,
 //! only if the icon exists (otherwise the app would become unreachable).
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -172,8 +172,47 @@ fn ellipsize(text: &str, max: usize) -> String {
     cut
 }
 
-/// Icon created: notified by `Observers` on every state the actor emits.
+struct TraySlot {
+    pending: Option<(TrayView, i18n::Lang)>,
+    closed: bool,
+}
+
+/// Icon created: notified by `Observers` on every state the actor emits. A background worker
+/// coalesces updates so blocking menu/tooltip Win32 calls stay off the player actor thread.
 pub struct TrayHandle {
+    slot: Arc<(Mutex<TraySlot>, Condvar)>,
+    last: Mutex<Option<(TrayView, i18n::Lang)>>,
+}
+
+impl Drop for TrayHandle {
+    fn drop(&mut self) {
+        if let Ok(mut s) = self.slot.0.lock() {
+            s.closed = true;
+            self.slot.1.notify_one();
+        }
+    }
+}
+
+impl TrayHandle {
+    pub fn update(&self, state: &PlayerState) {
+        let view = TrayView::from_player(state);
+        let key = (view, i18n::current());
+        let Ok(mut last) = self.last.lock() else {
+            return;
+        };
+        if last.as_ref() == Some(&key) {
+            return;
+        }
+        *last = Some(key.clone());
+        drop(last);
+        if let Ok(mut s) = self.slot.0.lock() {
+            s.pending = Some(key);
+            self.slot.1.notify_one();
+        }
+    }
+}
+
+struct TrayMenu {
     tray: TrayIcon<Wry>,
     now: MenuItem<Wry>,
     play_pause: MenuItem<Wry>,
@@ -182,27 +221,9 @@ pub struct TrayHandle {
     show: MenuItem<Wry>,
     mini: MenuItem<Wry>,
     quit: MenuItem<Wry>,
-    /// Last view applied: the menu is only touched when it changes (the state arrives at ~4 Hz
-    /// during playback).
-    last: Mutex<Option<(TrayView, i18n::Lang)>>,
 }
 
-impl TrayHandle {
-    pub fn update(&self, state: &PlayerState) {
-        let view = TrayView::from_player(state);
-        let key = (view.clone(), i18n::current());
-        let Ok(mut last) = self.last.lock() else {
-            return;
-        };
-        if last.as_ref() == Some(&key) {
-            return;
-        }
-        if let Err(e) = self.apply(&view) {
-            tracing::warn!("notification area: {e}");
-        }
-        *last = Some(key);
-    }
-
+impl TrayMenu {
     fn apply(&self, v: &TrayView) -> tauri::Result<()> {
         self.now.set_text(&v.now)?;
         self.play_pause.set_text(v.play_pause)?;
@@ -275,7 +296,7 @@ pub fn create(app: &AppHandle, player: mpsc::Sender<Cmd>) -> tauri::Result<TrayH
     }
     let tray = builder.build(app)?;
     TRAY_READY.store(true, Ordering::Relaxed);
-    Ok(TrayHandle {
+    let menu_items = TrayMenu {
         tray,
         now,
         play_pause,
@@ -284,6 +305,44 @@ pub fn create(app: &AppHandle, player: mpsc::Sender<Cmd>) -> tauri::Result<TrayH
         show,
         mini,
         quit,
+    };
+    let slot = Arc::new((
+        Mutex::new(TraySlot {
+            pending: None,
+            closed: false,
+        }),
+        Condvar::new(),
+    ));
+    let worker = Arc::clone(&slot);
+    std::thread::Builder::new()
+        .name("tray".into())
+        .spawn(move || {
+            loop {
+                let next = {
+                    let Ok(mut guard) = worker.0.lock() else {
+                        break;
+                    };
+                    while guard.pending.is_none() && !guard.closed {
+                        guard = match worker.1.wait(guard) {
+                            Ok(g) => g,
+                            Err(_) => return,
+                        };
+                    }
+                    if guard.closed && guard.pending.is_none() {
+                        break;
+                    }
+                    guard.pending.take()
+                };
+                if let Some((view, _)) = next
+                    && let Err(e) = menu_items.apply(&view)
+                {
+                    tracing::warn!("notification area: {e}");
+                }
+            }
+        })
+        .map_err(|e| tauri::Error::Io(std::io::Error::other(e)))?;
+    Ok(TrayHandle {
+        slot,
         last: Mutex::new(None),
     })
 }
