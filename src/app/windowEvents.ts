@@ -37,8 +37,8 @@ export function onFocusChange(shell: Shell, e: FocusEvent) {
 }
 
 export function onKeydown(shell: Shell, e: KeyboardEvent) {
-  const target = e.target as HTMLElement;
-  const typing = target.closest("input, textarea, [contenteditable]") !== null;
+  const target = e.target instanceof Element ? e.target : null;
+  const typing = target?.closest("input, textarea, [contenteditable]") != null;
   // Window full screen (#131), separate from "Now playing"; Esc leaves it first, like a
   // video, then closes the view on the second press.
   if (e.key === "F11" && !platform.mobile) {
@@ -92,10 +92,10 @@ export function onKeydown(shell: Shell, e: KeyboardEvent) {
     // Multiple selection (#332): the whole shown (filtered) list; without a track list on
     // the page, Ctrl+A keeps its usual meaning.
     if (selection.selectAll()) e.preventDefault();
-  } else if (e.key === " " && !typing && !target.closest("button")) {
+  } else if (e.key === " " && !typing && !target?.closest("button")) {
     e.preventDefault();
     // Not through `runAction`: with no track loaded, Space still goes to the backend.
-    commands.togglePause();
+    void commands.togglePause().catch(() => {});
   } else if (e.altKey && e.key === "ArrowLeft") {
     runAction("go.back");
   } else if (e.ctrlKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && !typing) {
@@ -108,8 +108,8 @@ export function onKeydown(shell: Shell, e: KeyboardEvent) {
 // used to copy and paste. The app's menus call `preventDefault` before.
 export function onContextmenu(e: MouseEvent) {
   if (e.defaultPrevented) return;
-  const target = e.target as HTMLElement;
-  const editable = target.closest("input, textarea, [contenteditable]") !== null;
+  const target = e.target instanceof Element ? e.target : null;
+  const editable = target?.closest("input, textarea, [contenteditable]") != null;
   const selected = (window.getSelection()?.toString() ?? "") !== "";
   if (!editable && !selected) e.preventDefault();
 }

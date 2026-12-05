@@ -1,6 +1,7 @@
 <script lang="ts">
   import { commands } from "../lib/ipc";
   import { player } from "../lib/stores/player.svelte";
+  import { ui } from "../lib/stores/ui.svelte";
   import { coverSmall, fullTitle } from "../lib/format";
   import { go } from "../lib/stores/nav.svelte";
   import { open } from "../lib/actions";
@@ -71,7 +72,9 @@
   </div>
 
   <div class="right">
-    <div class="signal-full"><SignalPath dense /></div>
+    {#if ui.settings.theme === "studio"}
+      <div class="signal-full"><SignalPath dense /></div>
+    {/if}
     <button class="signal-chip" onclick={onOpenNowPlaying} title={t.player.signalPath}>
       <SignalPath compact />
     </button>

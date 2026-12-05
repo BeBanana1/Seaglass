@@ -40,6 +40,16 @@ export const library = $state({
   later: empty<LaterItem>(),
 });
 
+/** Empties all library tabs when signing out or losing the session. */
+export function clearLibrary() {
+  library.playlists = empty<PlaylistSummary>();
+  library.mixes = empty<MixSummary>();
+  library.albums = empty<AlbumSummary>();
+  library.artists = empty<ArtistSummary>();
+  library.tracks = empty<TrackEntry>();
+  library.later = empty<LaterItem>();
+}
+
 // Mixes come as a plain list (cursor, no cap); the rest as a `LibraryList`.
 const loaders: Record<LibraryTab, () => Promise<unknown[] | LibraryList<unknown>>> = {
   playlists: commands.libraryPlaylists,

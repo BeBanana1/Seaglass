@@ -39,16 +39,22 @@
           .albumRelated(target)
           .then((r) => target === id && (related = r))
           // Optional rows: absent on error (logged on the Rust side).
-          .catch((e) => console.warn("autres versions :", e));
+          .catch((e) => {
+            if (target === id) console.warn("other versions:", e);
+          });
         if (!p.album.hires) {
           commands
             .hiresTwinAlbum(target)
             .then((found) => target === id && (twin = found))
             // Just a suggestion: an error blocks nothing, it stays in the logs.
-            .catch((e) => console.warn("album hi-res :", e));
+            .catch((e) => {
+              if (target === id) console.warn("hi-res album:", e);
+            });
         }
       })
-      .catch((e) => (error = String(e)));
+      .catch((e) => {
+        if (target === id) error = String(e);
+      });
   });
 
   const asItems = (albums: AlbumSummary[]): MediaItem[] =>

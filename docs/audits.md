@@ -10,7 +10,7 @@ Full-repository security, stability, concurrency, and performance audit (app Rus
 - **Android & crash redaction (`#165`, 0.5.173)**: `ApkInstaller.kt` `FLAG_MUTABLE` implicit-intent crash on Android 14+ (`targetSdk = 37`), `logs/report.rs` & `CrashLog.kt` redaction, `PlaybackService` resume / `RemotePlayer` seek guards, WebView login lifecycle/cookie race, ordered JNI `media_session` updates, `apk_update.rs` & Kotlin hardening.
 - **Player & mpv stability (`#166`, 0.5.174)**: circular backpressure deadlock in `mpv/ipc.rs`, gapless/preload/stale-event state races, fallback output recovery, per-launch IPC pipe/socket + `prctl` args, SQLite `Queue`/`position` validation, 4 Hz cloning reduction.
 - **Storage, TIDAL, scrobbling & integrations (`#167`, 0.5.175)**: parallel 429 escalation + jitter, bounded/cleared `HiresCache`/`TwinCache`, SQLite `spawn_blocking`/indexes/`busy_timeout`, scrobbling race/retry/header bounds, Windows log rotation handle lock, Discord/Tray/SMTC/MPRIS/Settings races & validation.
-- **Frontend, `site/` & CI (`#168`)**: async `.catch()` staleness races, full cache clearing on logout/`session-lost`, 4 Hz `SignalPath` & idle backdrop animations, `site/` preview/download hardening, script/Authenticode checks, SHA-pinned GitHub Actions, `pin-project-lite` update.
+- **Frontend, `site/` & CI (`#168`, 0.5.176)**: async `.catch()` and unmount staleness races, complete cache clearing on logout/`session-lost`, theme/accent rollback and shared player sync keys, 4 Hz `SignalPath` & idle backdrop animations, `site/` canonical preview/HTTPS link validation, release script & `e2e` Authenticode verification, SHA-pinned GitHub Actions, `pin-project-lite` `0.2.19` update.
 
 ## Dependency advisories that cannot be fixed (2026-11-22)
 

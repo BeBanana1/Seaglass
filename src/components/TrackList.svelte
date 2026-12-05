@@ -110,6 +110,11 @@
   const visible = $derived(tracks.length > rendered ? tracks.slice(0, rendered) : tracks);
 
   $effect(() => {
+    void tracks;
+    rendered = FIRST_ROWS;
+  });
+
+  $effect(() => {
     if (rendered >= tracks.length) return;
     const timer = setTimeout(() => (rendered += ROWS_PER_STEP), 0);
     return () => clearTimeout(timer);

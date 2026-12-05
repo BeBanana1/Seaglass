@@ -4,11 +4,11 @@
   import { initPlayer, player } from "./lib/stores/player.svelte";
   import { initQueue } from "./lib/stores/queue.svelte";
   import { initToasts, noticeCrash, pushToast } from "./lib/stores/toasts.svelte";
-  import { clearLikes, initLikes, loadLikes } from "./lib/stores/likes.svelte";
+  import { initLikes, loadLikes } from "./lib/stores/likes.svelte";
   import { initJam } from "./lib/stores/jam.svelte";
   import JamDialog from "./components/JamDialog.svelte";
-  import { clearLater, initLater, loadLater } from "./lib/stores/later.svelte";
-  import { clearFeed, initFeed } from "./lib/stores/feed.svelte";
+  import { initLater, loadLater } from "./lib/stores/later.svelte";
+  import { initFeed } from "./lib/stores/feed.svelte";
   import { initUi, ui } from "./lib/stores/ui.svelte";
   import { initActions, runAction, setActionContext } from "./lib/actions";
   import { togglePalette } from "./lib/stores/palette.svelte";
@@ -19,7 +19,7 @@
   import { initWindow } from "./lib/stores/window.svelte";
   import { initBackButton } from "./lib/backButton";
   import { back, canGoBack, current, go, nav, openSettings } from "./lib/stores/nav.svelte";
-  import { Shell } from "./app/shell.svelte";
+  import { clearSessionStores, Shell } from "./app/shell.svelte";
   import { canClose, closeTop } from "./app/back";
   import { listenOutside, openShared } from "./app/outside";
   import { onContextmenu, onFocusChange, onKeydown, onPaste } from "./app/windowEvents";
@@ -111,9 +111,7 @@
     void events.onSessionLost(() => {
       if (!shell.session) return;
       shell.session = null;
-      clearLikes();
-      clearLater();
-      clearFeed();
+      clearSessionStores();
       pushToast({ level: "error", message: t.views.login.sessionLost });
     });
     listenOutside(shell);
@@ -173,7 +171,7 @@
   onfocusout={(e) => onFocusChange(shell, e)}
 />
 
-<div class="backdrop-layer"><Backdrop /></div>
+{#if !shell.nowPlayingOpen}<div class="backdrop-layer"><Backdrop /></div>{/if}
 <EggLayer />
 <EndCard />
 

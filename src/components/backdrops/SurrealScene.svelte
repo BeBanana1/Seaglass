@@ -113,12 +113,14 @@
 
   .float {
     animation: float 9s steps(90) infinite alternate;
+    animation-play-state: paused;
   }
 
   .shadow {
     transform-box: fill-box;
     transform-origin: center;
     animation: shadow 9s steps(90) infinite alternate;
+    animation-play-state: paused;
   }
 
   .slow {
@@ -131,6 +133,7 @@
 
   .cloud {
     animation: cloud 60s steps(600) infinite alternate;
+    animation-play-state: paused;
   }
 
   .cloud.slow {
@@ -139,6 +142,14 @@
 
   .sun {
     animation: sun 30s steps(300) infinite alternate;
+    animation-play-state: paused;
+  }
+
+  :global(:root[data-playing="true"]) .float,
+  :global(:root[data-playing="true"]) .shadow,
+  :global(:root[data-playing="true"]) .cloud,
+  :global(:root[data-playing="true"]) .sun {
+    animation-play-state: running;
   }
 
   @keyframes float {

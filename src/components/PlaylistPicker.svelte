@@ -1,6 +1,6 @@
 <script lang="ts">
   // "Add to a playlist" (#4): your playlists, filter, creation of a new one.
-  // Ouverte par `openPlaylistPicker` (lib/stores/playlistPicker.svelte.ts).
+  // Opened by `openPlaylistPicker` (lib/stores/playlistPicker.svelte.ts).
   import { commands, type PlaylistSummary } from "../lib/ipc";
   import { t } from "../lib/i18n.svelte";
   import { library, loadLibrary } from "../lib/stores/library.svelte";
@@ -25,7 +25,9 @@
 
   // Reloaded on every opening: an added track changes the counters.
   $effect(() => {
-    if (!picker.request) return;
+    const req = picker.request;
+    if (!req) return;
+    let stale = false;
     playlists = null;
     error = null;
     query = "";
@@ -33,10 +35,17 @@
     newTitle = "";
     commands
       .ownPlaylists()
-      .then((p) => (playlists = p))
-      .catch((e) => (error = String(e)));
+      .then((p) => {
+        if (!stale) playlists = p;
+      })
+      .catch((e) => {
+        if (!stale) error = String(e);
+      });
     void loadFolders();
     requestAnimationFrame(() => filterInput?.focus());
+    return () => {
+      stale = true;
+    };
   });
 
   $effect(() => {

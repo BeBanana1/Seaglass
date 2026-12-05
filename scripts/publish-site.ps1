@@ -109,16 +109,20 @@ foreach ($page in 'index.html', 'download/index.html', 'try/index.html') {
 Step "website -> $dest"
 # scp target: "host:..." or "user@host:..." (at least 2 characters before ":", so as not to
 # mistake a drive letter such as "D:" for a host).
-if ($dest -match '^[^\\/:]{2,}:') {
-    $sshHost, $remotePath = $dest -split ':', 2
+$ssh = Split-SshDestination $dest
+if ($ssh) {
+    $sshHost, $remotePath = $ssh
     # One tar stream per group over a single ssh connection each. Through cmd: Windows
     # PowerShell 5.1 would re-encode the binary stream between two native programs.
     foreach ($group in @($assets, $pages)) {
-        $list = Join-Path $env:TEMP 'seaglass-site-files.txt'
-        [IO.File]::WriteAllLines($list, [string[]]$group)
-        cmd /c "tar -C `"$dist`" -cf - -T `"$list`" | ssh $sshHost `"mkdir -p '$remotePath' && tar -C '$remotePath' -xf -`""
-        $code = $LASTEXITCODE
-        Remove-Item $list
+        $list = Join-Path $env:TEMP "seaglass-site-files-$PID.txt"
+        try {
+            [IO.File]::WriteAllLines($list, [string[]]$group)
+            cmd /c "tar -C `"$dist`" -cf - -T `"$list`" | ssh $sshHost `"mkdir -p '$remotePath' && tar -C '$remotePath' -xf -`""
+            $code = $LASTEXITCODE
+        } finally {
+            Remove-Item $list -ErrorAction SilentlyContinue
+        }
         if ($code -ne 0) { Fail "copy to the server failed" }
     }
     ssh -n $sshHost "find '$remotePath' -type d -exec chmod 755 {} + && find '$remotePath' -type f -exec chmod 644 {} +"

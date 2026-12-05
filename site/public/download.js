@@ -22,23 +22,38 @@ const github = fetch("/updates/github.json", { cache: "no-cache" })
   .then((r) => (r.ok ? r.json() : null))
   .catch(() => null);
 
+function safeHttpsUrl(raw, expectedHost) {
+  if (typeof raw !== "string") return null;
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) return null;
+  if (expectedHost && parsed.hostname !== expectedHost) return null;
+  return parsed.href;
+}
+
 function link(id, m, links) {
   const entry = links && links[id];
-  if (
-    entry &&
-    entry.version === m.version &&
-    typeof entry.url === "string" &&
-    entry.url.startsWith("https://github.com/")
-  )
-    return entry.url;
-  return m.url;
+  const githubUrl =
+    entry && entry.version === m.version ? safeHttpsUrl(entry.url, "github.com") : null;
+  return githubUrl ?? safeHttpsUrl(m.url);
 }
 
 function show(id, m, links) {
-  document.getElementById(`${id}-link`).href = link(id, m, links);
-  const size = (m.size / 1048576).toLocaleString("en", { maximumFractionDigits: 1 });
-  document.getElementById(`${id}-meta`).textContent = `Version ${m.version} · ${size} MB`;
-  document.getElementById(id).hidden = false;
+  const href = link(id, m, links);
+  const linkEl = document.getElementById(`${id}-link`);
+  const metaEl = document.getElementById(`${id}-meta`);
+  const cardEl = document.getElementById(id);
+  if (!href || !linkEl || !metaEl || !cardEl) return false;
+  linkEl.href = href;
+  const mb = Number.isFinite(m.size) && m.size > 0 ? m.size / 1048576 : 0;
+  const size = mb.toLocaleString("en", { maximumFractionDigits: 1 });
+  metaEl.textContent = `Version ${String(m.version ?? "")} · ${size} MB`;
+  cardEl.hidden = false;
+  return true;
 }
 
 function recommend(id) {
@@ -69,8 +84,8 @@ Promise.all(
     fetch(`/updates/${id}.json`, { cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : null))
       .then(async (m) => {
-        if (!m || typeof m.url !== "string" || !m.url.startsWith("https://")) return false;
-        show(id, m, await github);
+        if (!m || !safeHttpsUrl(m.url)) return false;
+        if (!show(id, m, await github)) return false;
         if (id === "windows") showNotes(m);
         return true;
       })

@@ -126,9 +126,16 @@ export async function setMotion(motion: Motion) {
 }
 
 export async function setTheme(theme: Theme) {
+  const prev = ui.settings;
   ui.settings = { ...ui.settings, theme };
   apply();
-  await commands.setUiSettings(ui.settings);
+  try {
+    await commands.setUiSettings(ui.settings);
+  } catch (e) {
+    ui.settings = prev;
+    apply();
+    throw e;
+  }
 }
 
 /** Color chosen for the current theme (#250), `null`: the theme's own. */
@@ -138,12 +145,19 @@ export function currentAccent(): string | null {
 
 /** For the current theme only; `null`: back to the theme's accent. */
 export async function setAccent(accent: string | null) {
+  const prev = ui.settings;
   const accents = { ...ui.settings.accents };
   if (accent) accents[ui.settings.theme] = accent;
   else delete accents[ui.settings.theme];
   ui.settings = { ...ui.settings, accents };
   apply();
-  await commands.setUiSettings(ui.settings);
+  try {
+    await commands.setUiSettings(ui.settings);
+  } catch (e) {
+    ui.settings = prev;
+    apply();
+    throw e;
+  }
 }
 
 /** Adds a theme family to the favorites or removes it (#390). */

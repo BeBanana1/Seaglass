@@ -57,7 +57,9 @@
     error = null;
     load(target)
       .then((v) => target === source && (view = v))
-      .catch((e) => (error = String(e)));
+      .catch((e) => {
+        if (target === source) error = String(e);
+      });
   });
 
   const playSource = $derived<PlaySource | undefined>(

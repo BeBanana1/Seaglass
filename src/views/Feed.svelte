@@ -1,6 +1,11 @@
 <script lang="ts" module>
   let cached: FeedItem[] | null = null;
   let cachedLang: string | null = null;
+
+  export function clearFeedCache() {
+    cached = null;
+    cachedLang = null;
+  }
 </script>
 
 <script lang="ts">

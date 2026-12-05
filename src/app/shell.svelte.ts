@@ -8,7 +8,23 @@ import { clearLikes } from "../lib/stores/likes.svelte";
 import { clearLater } from "../lib/stores/later.svelte";
 import { clearFeed } from "../lib/stores/feed.svelte";
 import { clearFolders } from "../lib/stores/folders.svelte";
+import { clearLibrary } from "../lib/stores/library.svelte";
+import { clearHomeCache } from "../views/Home.svelte";
+import { clearFeedCache } from "../views/Feed.svelte";
+import { clearSearchCache } from "../views/Search.svelte";
 import { current, go } from "../lib/stores/nav.svelte";
+
+/** Clears all per-account frontend stores and view caches on sign-out or session loss. */
+export function clearSessionStores() {
+  clearLikes();
+  clearLater();
+  clearFeed();
+  clearFolders();
+  clearLibrary();
+  clearHomeCache();
+  clearFeedCache();
+  clearSearchCache();
+}
 
 export class Shell {
   session = $state<SessionInfo | null>(null);
@@ -52,10 +68,7 @@ export class Shell {
   logout = async () => {
     await commands.logout();
     this.session = null;
-    clearLikes();
-    clearLater();
-    clearFeed();
-    clearFolders();
+    clearSessionStores();
   };
 
   // Opened from the notification, "Now playing" closes onto the page the track plays from

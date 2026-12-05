@@ -63,7 +63,17 @@ export const player = new PlayerStore();
 
 /** Object fields kept by reference when unchanged: `currentTrack`, or a `$derived` reading
  *  `player.state.stream`, then do not wake their readers on every position. */
-const SHARED = ["track", "stream", "output", "volume", "hiresOffer", "sleep"] as const;
+const SHARED = [
+  "track",
+  "stream",
+  "output",
+  "deviceFormat",
+  "outputDevice",
+  "volume",
+  "hiresOffer",
+  "sleep",
+  "mpvIssue",
+] as const;
 
 function share(prev: PlayerState, next: PlayerState): PlayerState {
   const out = { ...next };
