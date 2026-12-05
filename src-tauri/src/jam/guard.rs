@@ -47,6 +47,8 @@ pub const VOLUMES_PER_MINUTE: usize = 30;
 /// Votes to skip a track (#433): one per track is enough, the margin covers refusals
 /// (track changed in the meantime).
 pub const VOTES_PER_MINUTE: usize = 20;
+/// State / join / relay-route reads per minute.
+pub const STATES_PER_MINUTE: usize = 120;
 
 /// 32⁶ ≈ 1.07 billion codes.
 pub fn new_code() -> String {
@@ -98,6 +100,8 @@ pub enum Action {
     Volume,
     /// Vote to skip the track (#433).
     Vote,
+    /// State / join / relay-route read.
+    State,
 }
 
 impl Action {
@@ -111,6 +115,7 @@ impl Action {
             Self::Answer => ANSWERS_PER_MINUTE,
             Self::Volume => VOLUMES_PER_MINUTE,
             Self::Vote => VOTES_PER_MINUTE,
+            Self::State => STATES_PER_MINUTE,
         }
     }
 }
@@ -126,6 +131,7 @@ struct Counters {
     answers: VecDeque<Instant>,
     volumes: VecDeque<Instant>,
     votes: VecDeque<Instant>,
+    states: VecDeque<Instant>,
 }
 
 impl Counters {
@@ -139,6 +145,7 @@ impl Counters {
             Action::Answer => &mut self.answers,
             Action::Volume => &mut self.volumes,
             Action::Vote => &mut self.votes,
+            Action::State => &mut self.states,
         }
     }
 
@@ -164,6 +171,7 @@ impl Counters {
             &self.answers,
             &self.volumes,
             &self.votes,
+            &self.states,
         ]
         .iter()
         .all(|q| q.back().is_none_or(|t| now.duration_since(*t) >= WINDOW))

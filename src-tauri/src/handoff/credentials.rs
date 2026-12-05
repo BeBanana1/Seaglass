@@ -28,7 +28,11 @@ pub async fn load() -> Result<Option<Link>, String> {
         let relay = relay_entry()?
             .get_password()
             .ok()
-            .and_then(|json| serde_json::from_str::<RelayRoute>(&json).ok());
+            .and_then(|json| serde_json::from_str::<RelayRoute>(&json).ok())
+            .filter(|r| {
+                super::valid_relay_url(&r.url).is_some()
+                    && super::sealed::TunnelKey::parse(&r.key).is_some()
+            });
         Ok(Some(link.with_relay(relay)))
     })
     .await

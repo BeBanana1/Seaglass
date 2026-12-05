@@ -241,9 +241,15 @@ impl Owner {
             return response;
         }
         if path == "/api/join" {
+            if !self.allow(ip, Action::State) {
+                return Response::error(429, "slow");
+            }
             return ok();
         }
         if path == "/api/relay" {
+            if !self.allow(ip, Action::State) {
+                return Response::error(429, "slow");
+            }
             return self.relay_route();
         }
         if let Some(response) = handoff::route(self, path, body, ip, remote).await {
@@ -258,6 +264,9 @@ impl Owner {
         }
         match path {
             "/api/state" => {
+                if !self.allow(ip, Action::State) {
+                    return Response::error(429, "slow");
+                }
                 return match self.state_json(remote).await {
                     Some(json) => Response::new(200, "application/json", json),
                     None => Response::error(502, "backend"),

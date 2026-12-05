@@ -63,6 +63,7 @@ impl Link {
         let client = reqwest::Client::builder()
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(REQUEST_TIMEOUT)
+            .redirect(reqwest::redirect::Policy::none())
             .no_proxy()
             .build()
             .map_err(|_| Unreachable)?;
@@ -90,22 +91,25 @@ impl Link {
         path: &str,
         body: Option<&[u8]>,
     ) -> Result<(u16, Vec<u8>), Unreachable> {
+        let url = super::valid_relay_url(&route.url).ok_or(Unreachable)?;
         let key = sealed::TunnelKey::parse(&route.key).ok_or(Unreachable)?;
-        let tunnel = route.url.rsplit('/').next().unwrap_or_default();
+        let tunnel = url.path().rsplit('/').next().unwrap_or_default().to_owned();
         let request = sealed::Request {
             at: history::now_ms(),
             path: format!("/{path}"),
             code: self.code.clone(),
             body: String::from_utf8_lossy(body.unwrap_or_default()).into_owned(),
         };
-        let (packet, nonce) = sealed::seal_request(&key, tunnel, &request);
+        let (packet, nonce) = sealed::seal_request(&key, &tunnel, &request);
         let client = reqwest::Client::builder()
             .connect_timeout(RELAY_CONNECT_TIMEOUT)
             .timeout(RELAY_TIMEOUT)
+            .redirect(reqwest::redirect::Policy::none())
+            .https_only(!cfg!(test))
             .build()
             .map_err(|_| Unreachable)?;
         let response = client
-            .post(&route.url)
+            .post(url)
             .header("Content-Type", "text/plain")
             .body(packet)
             .send()
@@ -119,7 +123,7 @@ impl Link {
         match status {
             200 => {
                 let answer =
-                    sealed::open_response(&key, tunnel, &nonce, &text).ok_or_else(|| {
+                    sealed::open_response(&key, &tunnel, &nonce, &text).ok_or_else(|| {
                         tracing::warn!("Handoff: unreadable answer from the relay");
                         Unreachable
                     })?;

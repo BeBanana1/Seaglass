@@ -14,7 +14,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use futures_util::stream;
 
 use crate::jams::{CodeError, ForwardError};
-use crate::{MAX_BODY, Relay, into_text, read_body};
+use crate::{BodyError, MAX_BODY, Relay, into_text, read_body};
 
 /// The page is the local Jam's: one set of files to maintain, and one list of the script's
 /// files (`script.rs`, #45).
@@ -107,8 +107,10 @@ pub async fn api(
     let Some(jam) = relay.jams.get(&id) else {
         return error(StatusCode::NOT_FOUND, "ended");
     };
-    let Some(body) = read_body(body, &headers, MAX_BODY).await else {
-        return error(StatusCode::PAYLOAD_TOO_LARGE, "too_large");
+    let body = match read_body(body, &headers, MAX_BODY).await {
+        Ok(body) => body,
+        Err(BodyError::TooLarge) => return error(StatusCode::PAYLOAD_TOO_LARGE, "too_large"),
+        Err(BodyError::Timeout) => return error(StatusCode::REQUEST_TIMEOUT, "timeout"),
     };
     let Some(body) = into_text(body) else {
         return error(StatusCode::BAD_REQUEST, "body");
@@ -137,6 +139,9 @@ pub async fn events(
     headers: HeaderMap,
 ) -> Response {
     let ip = relay.client_ip(peer, &headers);
+    if !Relay::allow(&relay.requests, ip) {
+        return error(StatusCode::TOO_MANY_REQUESTS, "slow");
+    }
     let Some(jam) = relay.jams.get(&id) else {
         return error(StatusCode::NOT_FOUND, "ended");
     };

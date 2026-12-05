@@ -230,3 +230,34 @@ async fn a_message_sent_while_idle_does_not_answer_the_next_request() {
         (200, "cba".into())
     );
 }
+
+#[tokio::test]
+async fn calls_without_content_length_are_refused() {
+    let addr = start().await;
+    let (_socket, _) = hello(addr, ID, SECRET).await;
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    let head = format!("POST /d/{ID} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+    s.write_all(head.as_bytes()).await.unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).await.unwrap();
+    assert!(out.starts_with("HTTP/1.1 411 "), "{out}");
+}
+
+#[tokio::test]
+async fn pre_hello_upgrades_are_bounded() {
+    let addr = start().await;
+    let mut pending = Vec::new();
+    for _ in 0..8 {
+        let mut req = format!("ws://{addr}/device").into_client_request().unwrap();
+        req.headers_mut()
+            .insert("authorization", format!("Bearer {KEY}").parse().unwrap());
+        let (ws, _) = tokio_tungstenite::connect_async(req).await.unwrap();
+        pending.push(ws);
+    }
+    let mut req = format!("ws://{addr}/device").into_client_request().unwrap();
+    req.headers_mut()
+        .insert("authorization", format!("Bearer {KEY}").parse().unwrap());
+    let err = tokio_tungstenite::connect_async(req).await.unwrap_err();
+    assert!(err.to_string().contains("503"), "{err}");
+    drop(pending);
+}

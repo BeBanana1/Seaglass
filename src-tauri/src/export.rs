@@ -275,12 +275,22 @@ fn csv(header: &[&str], rows: impl Iterator<Item = Vec<String>>) -> String {
     out
 }
 
-/// Field in quotes if it contains a comma, a quote or a line break.
+/// Field in quotes if it contains a comma, a quote or a line break; formula prefixes
+/// (`=`, `+`, `-`, `@`, tab, CR) are neutralized with a leading apostrophe for Excel.
 fn cell(value: &str) -> String {
-    if value.contains([',', '"', '\n', '\r']) {
-        format!("\"{}\"", value.replace('"', "\"\""))
+    let formula = value
+        .chars()
+        .next()
+        .is_some_and(|c| matches!(c, '=' | '+' | '-' | '@' | '\t' | '\r'));
+    let safe = if formula {
+        std::borrow::Cow::Owned(format!("'{value}"))
     } else {
-        value.to_owned()
+        std::borrow::Cow::Borrowed(value)
+    };
+    if safe.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", safe.replace('"', "\"\""))
+    } else {
+        safe.into_owned()
     }
 }
 
@@ -354,6 +364,10 @@ mod tests {
         assert_eq!(cell("a, b"), "\"a, b\"");
         assert_eq!(cell("dit \"oui\""), "\"dit \"\"oui\"\"\"");
         assert_eq!(cell("deux\nlignes"), "\"deux\nlignes\"");
+        assert_eq!(cell("=CMD()"), "'=CMD()");
+        assert_eq!(cell("+1+1"), "'+1+1");
+        assert_eq!(cell("-1, 2"), "\"'-1, 2\"");
+        assert_eq!(cell("@SUM(A1)"), "'@SUM(A1)");
     }
 
     #[test]

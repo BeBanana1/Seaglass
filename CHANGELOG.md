@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.172
+
+- Harden handoff route validation, local Jam/remote HTTP headers against DNS rebinding, relay WebSocket message/concurrency limits, sync track/album sanitization, external link response bounds, and CSV export formula cells (#164).
+
 ## 0.5.171
 
 - Android: in "Now playing", the "next ready" mention no longer runs out of the signal path box: it wraps onto the line below when it does not fit (#162).

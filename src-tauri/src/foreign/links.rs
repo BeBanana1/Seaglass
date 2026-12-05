@@ -104,7 +104,12 @@ fn parse_word(word: &str) -> Option<Source> {
             }
         }
         "youtu.be" => youtube_id(segments.first()?),
-        h if SHORT_HOSTS.contains(&h) && !segments.is_empty() => {
+        h if SHORT_HOSTS.contains(&h)
+            && !segments.is_empty()
+            && url.port().is_none()
+            && url.username().is_empty()
+            && url.password().is_none() =>
+        {
             let mut url = url;
             url.set_scheme("https").ok()?;
             Some(Source::Short(url))
@@ -329,6 +334,8 @@ mod tests {
         assert_eq!(find("https://music.youtube.com/watch?v=trop-court"), None);
         assert_eq!(find("https://exemple.com/track/1"), None);
         assert_eq!(find("https://spotify.link/"), None);
+        assert_eq!(find("https://spotify.link:8443/abc"), None);
+        assert_eq!(find("https://user@spotify.link/abc"), None);
         assert_eq!(find(&"a ".repeat(MAX_TEXT_LEN)), None);
         // A redirect never leads to another short link, nor anywhere else.
         assert_eq!(redirect_target("https://spotify.link/x"), None);

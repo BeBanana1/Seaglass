@@ -51,7 +51,7 @@ static SETTINGS: RwLock<Option<RelaySettings>> = RwLock::new(None);
 
 /// Reads the saved settings (at launch).
 pub fn load(store: Option<&Store>) {
-    let settings = store
+    let mut settings = store
         .and_then(|s| match s.get_setting::<RelaySettings>(KEY) {
             Ok(v) => v,
             Err(e) => {
@@ -60,6 +60,20 @@ pub fn load(store: Option<&Store>) {
             }
         })
         .unwrap_or_default();
+    settings.url = settings.url.and_then(|u| match normalize(&u) {
+        Ok(normalized) => Some(normalized),
+        Err(_) => {
+            tracing::warn!("relay: ignoring invalid saved URL");
+            None
+        }
+    });
+    settings.key = settings.key.filter(|k| {
+        let ok = valid_key(k);
+        if !ok {
+            tracing::warn!("relay: ignoring invalid saved key");
+        }
+        ok
+    });
     set(settings);
 }
 
@@ -166,26 +180,38 @@ async fn check_health(base: &str) -> Result<(), String> {
             detail
         )
     };
+    let wrong_answer = || {
+        tr(
+            "cette adresse ne répond pas comme un relais Seaglass",
+            "this address does not answer like a Seaglass relay",
+        )
+        .to_owned()
+    };
     let client = reqwest::Client::builder()
         .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(HEALTH_TIMEOUT)
         .build()
         .map_err(|e| e.to_string())?;
-    let body = client
+    let mut response = client
         .get(format!("{base}/healthz"))
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .map_err(|e| unreachable(e.to_string()))?
-        .text()
-        .await
         .map_err(|e| unreachable(e.to_string()))?;
-    if body.trim() != "ok" {
-        return Err(tr(
-            "cette adresse ne répond pas comme un relais Seaglass",
-            "this address does not answer like a Seaglass relay",
-        )
-        .to_owned());
+    let mut body = Vec::with_capacity(16);
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|e| unreachable(e.to_string()))?
+    {
+        if body.len() + chunk.len() > 256 {
+            return Err(wrong_answer());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    if String::from_utf8_lossy(&body).trim() != "ok" {
+        return Err(wrong_answer());
     }
     Ok(())
 }

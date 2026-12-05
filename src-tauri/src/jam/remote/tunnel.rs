@@ -13,11 +13,12 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
-use tokio::sync::mpsc;
+use tokio::sync::{Semaphore, mpsc};
 use tokio::time::Instant;
 use tokio_tungstenite::Connector;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
+use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 
 use super::RemoteSite;
@@ -36,6 +37,30 @@ const MAX_BACKOFF: Duration = Duration::from_secs(30);
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(25);
 /// A lasting error (key refused, id taken): retry, but rarely.
 const FAILED_BACKOFF: Duration = Duration::from_secs(10 * 60);
+const MAX_TUNNEL_MESSAGE: usize = 8 * 1024 * 1024;
+const MAX_INFLIGHT_REQUESTS: usize = 8;
+
+/// Verifies that the relay's `Ready { url }` matches the configured relay origin and
+/// points to `/d/<settings.id>` with HTTPS (or loopback HTTP in tests).
+fn ready_url_matches(config: &RelayConfig, settings: &TunnelSettings, raw: &str) -> bool {
+    let Some(ready) = crate::handoff::valid_relay_url(raw) else {
+        return false;
+    };
+    let Ok(device) = reqwest::Url::parse(&config.device_url()) else {
+        return false;
+    };
+    let expected_scheme = match device.scheme() {
+        "wss" => "https",
+        "ws" if cfg!(test) && device.host_str() == Some("127.0.0.1") => "http",
+        _ => return false,
+    };
+    let prefix = device.path().strip_suffix("/device").unwrap_or("");
+    let expected_path = format!("{prefix}/d/{}", settings.id);
+    ready.scheme() == expected_scheme
+        && ready.host_str() == device.host_str()
+        && ready.port_or_known_default() == device.port_or_known_default()
+        && ready.path() == expected_path
+}
 
 /// The PC's identity on the relay and the key shared with the phone, kept in the remote
 /// control settings.
@@ -198,8 +223,15 @@ async fn session<R: Remote>(
     } else {
         None
     };
-    let connecting =
-        tokio_tungstenite::connect_async_tls_with_config(request, None, false, connector);
+    let ws_config = WebSocketConfig::default()
+        .max_message_size(Some(MAX_TUNNEL_MESSAGE))
+        .max_frame_size(Some(MAX_TUNNEL_MESSAGE));
+    let connecting = tokio_tungstenite::connect_async_tls_with_config(
+        request,
+        Some(ws_config),
+        false,
+        connector,
+    );
     let socket: Socket = match tokio::time::timeout(CONNECT_TIMEOUT, connecting).await {
         Ok(Ok((socket, _))) => socket,
         Ok(Err(WsError::Http(response))) if response.status() == 401 => {
@@ -232,6 +264,10 @@ async fn session<R: Remote>(
     };
     match ready {
         ToDevice::Ready { url } => {
+            if !ready_url_matches(config, settings, &url) {
+                tracing::warn!("Relay tunnel refused unexpected route");
+                return Err(Failure::Refused("invalid relay route".into()));
+            }
             tracing::info!("Relay tunnel open");
             site.owner.set_relay(Some(RelayRoute {
                 url,
@@ -243,6 +279,7 @@ async fn session<R: Remote>(
     }
 
     let (replies, mut outbox) = mpsc::channel::<FromDevice>(16);
+    let slots = Arc::new(Semaphore::new(MAX_INFLIGHT_REQUESTS));
     let mut ping = tokio::time::interval(PING_INTERVAL);
     let mut last_seen = Instant::now();
     loop {
@@ -253,12 +290,21 @@ async fn session<R: Remote>(
                 match message {
                     Message::Text(text) => match serde_json::from_str::<ToDevice>(&text) {
                         Ok(ToDevice::Request { rid, client, body }) => {
+                            let Ok(permit) = Arc::clone(&slots).try_acquire_owned() else {
+                                let _ = replies.try_send(FromDevice::Response {
+                                    rid,
+                                    status: 503,
+                                    body: r#"{"error":"busy"}"#.to_owned(),
+                                });
+                                continue;
+                            };
                             // Address seen by the relay: the PC's limits count it.
                             let ip = client.parse().unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
                             let (site, replay) = (Arc::clone(site), Arc::clone(replay));
                             let (key, tunnel, replies) =
                                 (key.clone(), settings.id.clone(), replies.clone());
                             tokio::spawn(async move {
+                                let _permit = permit;
                                 let (status, body) =
                                     answer(&site.owner, &site.remote, &key, &tunnel, &replay, ip, &body).await;
                                 let _ = replies.send(FromDevice::Response { rid, status, body }).await;
@@ -344,5 +390,34 @@ mod tests {
         for path in ["/api/next", "/api/state", "/api/search", "/api/relay", "/"] {
             assert!(!allowed(path), "{path}");
         }
+    }
+
+    #[test]
+    fn ready_route_must_match_configured_relay() {
+        let settings = TunnelSettings::new();
+        let cfg = RelayConfig {
+            url: "wss://jam.example/sub/host".into(),
+            key: "k".into(),
+        };
+        assert!(ready_url_matches(
+            &cfg,
+            &settings,
+            &format!("https://jam.example/sub/d/{}", settings.id)
+        ));
+        assert!(!ready_url_matches(
+            &cfg,
+            &settings,
+            &format!("https://evil.example/sub/d/{}", settings.id)
+        ));
+        assert!(!ready_url_matches(
+            &cfg,
+            &settings,
+            &format!("http://jam.example/sub/d/{}", settings.id)
+        ));
+        assert!(!ready_url_matches(
+            &cfg,
+            &settings,
+            "https://jam.example/sub/d/0123456789abcdef0123456789abcdef"
+        ));
     }
 }
