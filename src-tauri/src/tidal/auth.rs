@@ -97,7 +97,14 @@ impl PkceChallenge {
 
 /// Extracts the authorization code if `url` is the redirect that ends the sign-in.
 pub fn redirect_code(url: &Url) -> Option<String> {
-    if !url.as_str().starts_with(REDIRECT_URI) {
+    let Ok(expected) = Url::parse(REDIRECT_URI) else {
+        return None;
+    };
+    if url.scheme() != expected.scheme()
+        || url.host_str() != expected.host_str()
+        || url.port() != expected.port()
+        || url.path() != expected.path()
+    {
         return None;
     }
     url.query_pairs()
@@ -261,7 +268,14 @@ mod tests {
     fn redirect_code_only_on_redirect_uri() {
         let ok = Url::parse("https://tidal.com/android/login/auth?code=abc123&state=x").unwrap();
         assert_eq!(redirect_code(&ok).as_deref(), Some("abc123"));
-        let other = Url::parse("https://login.tidal.com/authorize?code=abc123").unwrap();
-        assert_eq!(redirect_code(&other), None);
+        for bad in [
+            "https://login.tidal.com/authorize?code=abc123",
+            "https://tidal.com/android/login/auth-other?code=abc123",
+            "http://tidal.com/android/login/auth?code=abc123",
+            "https://tidal.com:8443/android/login/auth?code=abc123",
+        ] {
+            let other = Url::parse(bad).unwrap();
+            assert_eq!(redirect_code(&other), None, "{bad}");
+        }
     }
 }

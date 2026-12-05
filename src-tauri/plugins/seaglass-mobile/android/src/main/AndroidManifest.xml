@@ -43,6 +43,9 @@
         <receiver
             android:name="dev.seaglass.mobile.WidgetActionReceiver"
             android:exported="false" />
+        <receiver
+            android:name="dev.seaglass.mobile.InstallStatusReceiver"
+            android:exported="false" />
         <!-- Tap on the notification (#163): UI-less relay to "Now playing". Separate task
              (empty affinity): it does not stack on the app, which it brings to the
              foreground before closing. -->

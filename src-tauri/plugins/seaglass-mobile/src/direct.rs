@@ -5,7 +5,7 @@
 //! swiped away from the recents. The player, the media session and the secrets must
 //! keep going nonetheless: their commands go through here, on a thread attached to the JVM.
 
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex};
 
 use jni::objects::{JClass, JClassLoader, JObject, JString, JValue};
 use jni::refs::{Global, LoaderContext};
@@ -18,47 +18,56 @@ struct Bridge {
     class: Global<JClass<'static>>,
 }
 
-static BRIDGE: OnceLock<Result<Bridge, String>> = OnceLock::new();
+static BRIDGE: Mutex<Option<Arc<Bridge>>> = Mutex::new(None);
 
-/// Loads `Bridge` once per process. The `ndk-context` context is the application's (set by
-/// tao), valid as long as the process lives; a native thread cannot find the app's classes
-/// with `FindClass`, hence its class loader.
-fn bridge() -> Result<&'static Bridge, String> {
-    BRIDGE
-        .get_or_init(|| load().map_err(|e| format!("native bridge unavailable: {e}")))
-        .as_ref()
-        .map_err(Clone::clone)
+/// Loads `Bridge` once succeeded (retried if an earlier call failed before initialization).
+/// The `ndk-context` context is the application's (set by tao), valid as long as the
+/// process lives; a native thread cannot find the app's classes with `FindClass`, hence its
+/// class loader.
+fn bridge() -> Result<Arc<Bridge>, String> {
+    let mut slot = BRIDGE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(existing) = slot.as_ref() {
+        return Ok(Arc::clone(existing));
+    }
+    let loaded = Arc::new(load().map_err(|e| format!("native bridge unavailable: {e}"))?);
+    *slot = Some(Arc::clone(&loaded));
+    Ok(loaded)
 }
 
-fn load() -> jni::errors::Result<Bridge> {
+fn load() -> Result<Bridge, String> {
     let ctx = ndk_context::android_context();
-    // SAFETY: JVM pointer set by tao at launch, valid for the whole life of the process.
+    if ctx.vm().is_null() || ctx.context().is_null() {
+        return Err("Android context unavailable".to_owned());
+    }
+    // SAFETY: JVM pointer checked non-null, set by tao at launch.
     let vm = unsafe { JavaVM::from_raw(ctx.vm().cast()) };
-    let class = vm.attach_current_thread(|env| -> jni::errors::Result<_> {
-        // SAFETY: global reference held by ndk-context, never released by this wrapper.
-        let context = unsafe { JObject::from_raw(env, ctx.context().cast()) };
-        let loader = env
-            .call_method(
-                &context,
-                jni_str!("getClassLoader"),
-                jni_sig!("()Ljava/lang/ClassLoader;"),
-                &[],
-            )?
-            .l()?;
-        let loader = env.cast_local::<JClassLoader>(loader)?;
-        let class = LoaderContext::Loader(&loader).load_class(
-            env,
-            jni_str!("dev.seaglass.mobile.Bridge"),
-            true,
-        )?;
-        env.call_static_method(
-            &class,
-            jni_str!("init"),
-            jni_sig!("(Landroid/content/Context;)V"),
-            &[JValue::Object(&context)],
-        )?;
-        env.new_global_ref(class)
-    })?;
+    let class = vm
+        .attach_current_thread(|env| -> jni::errors::Result<_> {
+            // SAFETY: global reference held by ndk-context, never released by this wrapper.
+            let context = unsafe { JObject::from_raw(env, ctx.context().cast()) };
+            let loader = env
+                .call_method(
+                    &context,
+                    jni_str!("getClassLoader"),
+                    jni_sig!("()Ljava/lang/ClassLoader;"),
+                    &[],
+                )?
+                .l()?;
+            let loader = env.cast_local::<JClassLoader>(loader)?;
+            let class = LoaderContext::Loader(&loader).load_class(
+                env,
+                jni_str!("dev.seaglass.mobile.Bridge"),
+                true,
+            )?;
+            env.call_static_method(
+                &class,
+                jni_str!("init"),
+                jni_sig!("(Landroid/content/Context;)V"),
+                &[JValue::Object(&context)],
+            )?;
+            env.new_global_ref(class)
+        })
+        .map_err(|e| e.to_string())?;
     Ok(Bridge { vm, class })
 }
 

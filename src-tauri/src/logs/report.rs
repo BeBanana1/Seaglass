@@ -27,9 +27,9 @@ static CRASH_PATH: OnceLock<PathBuf> = OnceLock::new();
 pub fn install_hook() {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        let text = panic_text(info);
+        let text = redact(&panic_text(info));
         if let Some(path) = CRASH_PATH.get() {
-            let _ = fs::write(path, redact(&text));
+            let _ = fs::write(path, &text);
         }
         tracing::error!("{text}");
         previous(info);
@@ -98,13 +98,13 @@ pub fn collect(dir: &Path, system_exit: Option<&str>) -> bool {
 fn build(crash: Option<&str>, system_exit: Option<&str>, log: Option<&str>) -> String {
     let mut report = String::from("# Seaglass crash report\n");
     if let Some(crash) = crash {
-        let _ = write!(report, "\n{}\n", crash.trim_end());
+        let _ = write!(report, "\n{}\n", redact(crash.trim_end()));
     }
     if let Some(exit) = system_exit {
         let _ = write!(
             report,
             "\n## Exit reported by Android\n\n{}\n",
-            exit.trim_end()
+            redact(exit.trim_end())
         );
     }
     if let Some(log) = log {
@@ -163,5 +163,20 @@ mod tests {
         );
         assert!(!collect(&dir, None));
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn build_redacts_crash_exit_and_log() {
+        let out = build(
+            Some("err https://cdn/a.flac?Signature=secret"),
+            Some("exit wss://push/ws?token=abc"),
+            Some("log https://tidal.com/android/login/auth?code=123"),
+        );
+        assert!(!out.contains("secret"));
+        assert!(!out.contains("abc"));
+        assert!(!out.contains("123"));
+        assert!(out.contains("https://cdn/a.flac?…"));
+        assert!(out.contains("wss://push/ws?…"));
+        assert!(out.contains("https://tidal.com/android/login/auth?…"));
     }
 }

@@ -11,6 +11,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.173
+
+- Redact WebSocket URLs, userinfo, and fragments in logs, and redact URLs in Android crash and exit reports (#165).
+- Android: fix in-app APK installer for Android 14+ (`InstallStatusReceiver`), ensure `PlaybackService` starts on resume, guard `RemotePlayer` seeks, serialize media session updates, and harden WebView sign-in (#165).
+
 ## 0.5.172
 
 - Harden handoff route validation, local Jam/remote HTTP headers against DNS rebinding, relay WebSocket message/concurrency limits, sync track/album sanitization, external link response bounds, and CSV export formula cells (#164).

@@ -53,6 +53,8 @@ fn github_repo(base: &str) -> Option<&str> {
 }
 /// Beyond that, the manifest is refused (the release APK is a few dozen MB).
 const MAX_SIZE: u64 = 300 * 1024 * 1024;
+#[cfg(target_os = "android")]
+const MAX_MANIFEST_BYTES: usize = 256 * 1024;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -124,10 +126,18 @@ pub fn evaluate(
     if offered <= installed {
         return Ok(None);
     }
-    if !base.starts_with("https://")
-        || !manifest.url.starts_with(&download_prefix(base))
-        || manifest.url.contains("..")
-    {
+    let valid_url = base.starts_with("https://")
+        && reqwest::Url::parse(&manifest.url).is_ok_and(|parsed| {
+            parsed.scheme() == "https"
+                && parsed.username().is_empty()
+                && parsed.password().is_none()
+                && parsed.as_str().starts_with(&download_prefix(base))
+                && !manifest.url.to_ascii_lowercase().contains("%2e")
+                && parsed
+                    .path_segments()
+                    .is_some_and(|mut s| !s.any(|seg| seg == "." || seg == ".."))
+        });
+    if !valid_url {
         return Err(format!("APK address refused: {}", manifest.url));
     }
     let sha256 = manifest.sha256.to_ascii_lowercase();
@@ -212,6 +222,9 @@ mod android {
             tracing::info!("updates absent: no compiled address");
             return;
         }
+        if let Ok(dir) = app.path().app_cache_dir() {
+            let _ = std::fs::remove_file(dir.join(APK_FILE));
+        }
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(FIRST_CHECK_DELAY).await;
             loop {
@@ -242,15 +255,21 @@ mod android {
             )
             .to_owned()
         })?;
-        let manifest: Manifest = http()?
+        let mut response = http()?
             .get(manifest_url(base))
             .send()
             .await
             .and_then(|r| r.error_for_status())
-            .map_err(|e| e.to_string())?
-            .json()
-            .await
-            .map_err(|e| format!("unreadable manifest: {e}"))?;
+            .map_err(|e| e.to_string())?;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+            if bytes.len().saturating_add(chunk.len()) > super::MAX_MANIFEST_BYTES {
+                return Err("unreadable manifest: response too large".to_owned());
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        let manifest: Manifest =
+            serde_json::from_slice(&bytes).map_err(|e| format!("unreadable manifest: {e}"))?;
         let current = current_version(app);
         let found = evaluate(manifest, &current, base)?;
         let known = state.get();
@@ -409,6 +428,9 @@ mod tests {
         assert!(evaluate(m, "0.4.46").is_err());
         let mut m = manifest("0.4.47");
         m.url = format!("{BASE}/../autre/x.apk");
+        assert!(evaluate(m, "0.4.46").is_err());
+        let mut m = manifest("0.4.47");
+        m.url = format!("{BASE}/%2e%2e/autre/x.apk");
         assert!(evaluate(m, "0.4.46").is_err());
         // Prefix without a trailing `/`: a neighboring folder with a longer name is refused.
         let mut m = manifest("0.4.47");

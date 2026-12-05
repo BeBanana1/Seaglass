@@ -3,9 +3,11 @@ package dev.seaglass.mobile
 import android.app.Activity
 import android.app.Dialog
 import android.graphics.Bitmap
+import android.net.Uri
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -133,6 +135,8 @@ class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    private var loginInProgress = false
+
     /**
      * TIDAL sign-in (#24): Android has only one WebView for the app, so the sign-in page
      * opens in a separate WebView, without Tauri IPC. The first navigation to the redirect
@@ -141,8 +145,13 @@ class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun login(invoke: Invoke) {
         val args = invoke.parseArgs(LoginArgs::class.java)
+        val redirectPrefix = Uri.parse(args.redirectPrefix)
         activity.runOnUiThread {
-            clearLoginData()
+            if (loginInProgress || activity.isFinishing || activity.isDestroyed) {
+                invoke.reject("login unavailable")
+                return@runOnUiThread
+            }
+            loginInProgress = true
             val webView = WebView(activity)
             val dialog = Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar)
             var done = false
@@ -150,10 +159,13 @@ class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
             fun finish(url: String?) {
                 if (done) return
                 done = true
+                loginInProgress = false
                 webView.stopLoading()
-                dialog.dismiss()
+                if (dialog.isShowing) {
+                    runCatching { dialog.dismiss() }
+                }
                 webView.destroy()
-                clearLoginData()
+                clearLoginData(null)
                 val result = JSObject()
                 if (url != null) result.put("url", url)
                 invoke.resolve(result)
@@ -165,11 +177,11 @@ class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
             // and no content providers.
             webView.settings.allowFileAccess = false
             webView.settings.allowContentAccess = false
+            webView.settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             webView.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    val url = request.url.toString()
-                    if (url.startsWith(args.redirectPrefix)) {
-                        finish(url)
+                    if (request.isForMainFrame && matchesRedirect(request.url, redirectPrefix)) {
+                        finish(request.url.toString())
                         return true
                     }
                     // Any other scheme (`intent:`, `file:`, `javascript:`…) is blocked.
@@ -178,30 +190,47 @@ class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
 
                 // Safety net: a redirect that does not go through shouldOverrideUrlLoading.
                 override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                    if (url.startsWith(args.redirectPrefix)) finish(url)
+                    val parsed = runCatching { Uri.parse(url) }.getOrNull() ?: return
+                    if (matchesRedirect(parsed, redirectPrefix)) finish(url)
                 }
             }
             dialog.setContentView(webView)
             dialog.setOnCancelListener { finish(null) }
+            dialog.setOnDismissListener { finish(null) }
+            if (activity.isFinishing || activity.isDestroyed) {
+                finish(null)
+                return@runOnUiThread
+            }
             dialog.show()
-            webView.loadUrl(args.url)
+            clearLoginData(webView) {
+                if (!done) webView.loadUrl(args.url)
+            }
         }
+    }
+
+    private fun matchesRedirect(url: Uri, prefix: Uri): Boolean {
+        val schemeOk = url.scheme?.equals(prefix.scheme, ignoreCase = true) == true
+        val hostOk = url.host?.equals(prefix.host, ignoreCase = true) == true
+        val portOk = url.port == prefix.port
+        val expectedPath = prefix.path ?: return false
+        val actualPath = url.path ?: return false
+        val pathOk = actualPath == expectedPath || actualPath.startsWith("$expectedPath/")
+        return schemeOk && hostOk && portOk && pathOk
     }
 
     /**
      * Sign-in page data (#258), before and after use: TIDAL's web session must not survive,
      * and a new sign-in may pick another account. `CookieManager` is shared by the whole
-     * process, but the app's interface has no cookies; web storage is only cleared for
-     * TIDAL's origins.
+     * process, but the app's interface has no cookies.
      */
-    private fun clearLoginData() {
-        CookieManager.getInstance().removeAllCookies(null)
-        CookieManager.getInstance().flush()
-        val storage = WebStorage.getInstance()
-        for (origin in TIDAL_ORIGINS) storage.deleteOrigin(origin)
-    }
-
-    private companion object {
-        val TIDAL_ORIGINS = listOf("https://login.tidal.com", "https://tidal.com", "https://listen.tidal.com")
+    private fun clearLoginData(webView: WebView?, afterCookies: (() -> Unit)? = null) {
+        WebStorage.getInstance().deleteAllData()
+        webView?.clearCache(true)
+        webView?.clearFormData()
+        val cookies = CookieManager.getInstance()
+        cookies.removeAllCookies {
+            cookies.flush()
+            afterCookies?.invoke()
+        }
     }
 }
