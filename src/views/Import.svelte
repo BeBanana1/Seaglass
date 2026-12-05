@@ -23,6 +23,7 @@
   let kept = $state<Set<number>>(new Set());
   let creating = $state(false);
   let finished = false;
+  let alive = true;
 
   async function load() {
     preview = null;
@@ -30,14 +31,23 @@
     progress = null;
     kept = new Set();
     finished = false;
-    const unlisten = await events.onImportProgress((p) => (progress = p));
+    let unlisten: (() => void) | null = null;
     try {
-      preview = await commands.importPlaylist(link);
+      const fn = await events.onImportProgress((p) => {
+        if (alive) progress = p;
+      });
+      if (!alive) {
+        fn();
+        return;
+      }
+      unlisten = fn;
+      const result = await commands.importPlaylist(link);
+      if (alive) preview = result;
     } catch (e) {
-      error = String(e);
+      if (alive) error = String(e);
     } finally {
       finished = true;
-      unlisten();
+      unlisten?.();
     }
   }
 
@@ -45,6 +55,7 @@
 
   // Page left during the search: no point going on.
   onDestroy(() => {
+    alive = false;
     if (!finished) void commands.cancelImport().catch(() => {});
   });
 
@@ -78,13 +89,14 @@
     creating = true;
     try {
       const uuid = await commands.createPlaylist(preview.name, keptIds);
+      if (!alive) return;
       pushToast({ level: "info", message: t.views.import.created(preview.name) });
       if (library.playlists.items) loadLibrary("playlists", true);
       go({ name: "playlist", uuid });
     } catch (e) {
-      pushToast({ level: "error", message: String(e) });
+      if (alive) pushToast({ level: "error", message: String(e) });
     } finally {
-      creating = false;
+      if (alive) creating = false;
     }
   }
 

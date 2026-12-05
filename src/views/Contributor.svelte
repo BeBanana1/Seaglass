@@ -24,6 +24,7 @@
     contributions = [];
     nextOffset = null;
     error = null;
+    loadingMore = false;
     commands
       .contributor(target, 0)
       .then((p) => {
@@ -33,7 +34,9 @@
         contributions = p.tracks;
         nextOffset = p.nextOffset;
       })
-      .catch((e) => (error = String(e)));
+      .catch((e) => {
+        if (target === id) error = String(e);
+      });
   });
 
   async function more() {
@@ -46,9 +49,9 @@
       contributions = [...contributions, ...p.tracks];
       nextOffset = p.nextOffset;
     } catch (e) {
-      pushToast({ level: "error", message: String(e) });
+      if (target === id) pushToast({ level: "error", message: String(e) });
     } finally {
-      loadingMore = false;
+      if (target === id) loadingMore = false;
     }
   }
 

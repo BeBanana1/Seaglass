@@ -19,10 +19,18 @@
   const s = $derived(player.state);
   const playing = $derived(!s.paused && !s.idle);
 
-  onMount(async () => {
-    await Promise.all([initLanguage(), initUi(), initPlayer(), initLikes()]);
-    void loadLikes();
-    onTop = await commands.miniPlayerOnTop().catch(() => true);
+  onMount(() => {
+    let alive = true;
+    void (async () => {
+      await Promise.all([initLanguage(), initUi(), initPlayer(), initLikes()]);
+      if (!alive) return;
+      void loadLikes();
+      const top = await commands.miniPlayerOnTop().catch(() => true);
+      if (alive) onTop = top;
+    })();
+    return () => {
+      alive = false;
+    };
   });
 
   // Color of the current cover, picked up by the themes (`--album`), as in the app.
@@ -38,7 +46,7 @@
   });
 
   function back() {
-    void commands.closeMiniPlayer();
+    void commands.closeMiniPlayer().catch(() => {});
   }
 
   async function toggleOnTop() {
@@ -46,12 +54,13 @@
   }
 
   function onKeydown(e: KeyboardEvent) {
+    const target = e.target instanceof Element ? e.target : null;
     if (e.key === "Escape" || (e.ctrlKey && e.key.toLowerCase() === "m")) {
       e.preventDefault();
       back();
-    } else if (e.key === " " && !(e.target as HTMLElement).closest("button")) {
+    } else if (e.key === " " && !target?.closest("button")) {
       e.preventDefault();
-      void commands.togglePause();
+      void commands.togglePause().catch(() => {});
     }
   }
 </script>

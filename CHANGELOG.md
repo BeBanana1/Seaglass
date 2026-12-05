@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.176
+
+- Audit follow-up: fix Svelte view async staleness/unmount races, clear all per-account UI caches on sign-out, pause idle backdrop animations and gate compact player signal-path rendering, harden `site/`, release scripts, and `e2e` driver signature checks, SHA-pin CI actions, and update `pin-project-lite` (#168)
+
 ## 0.5.175
 
 - Audit follow-up: coalesce TIDAL cold loads and prevent parallel 429 escalation, bound hi-res caches, add SQLite `busy_timeout`/indexes and `spawn_blocking` offloading, harden scrobbling retries/parsers, fix Windows log rotation, and serialize settings/integrations off actor threads (#167)

@@ -11,10 +11,22 @@
 # <maximum glibc>: the AppImage would not start on the announced distributions.
 set -euo pipefail
 
+if [ "$#" -ne 4 ]; then
+    echo "ERROR: usage: linux-build.sh <src> <out> <glibc_max> <files>" >&2
+    exit 1
+fi
 src=$1
 out=$2
 glibc_max=$3
 files=$4
+if [ ! -d "$src" ] || [ ! -f "$files" ]; then
+    echo "ERROR: invalid source directory or file list" >&2
+    exit 1
+fi
+if [[ ! "$glibc_max" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+    echo "ERROR: invalid glibc_max: '$glibc_max'" >&2
+    exit 1
+fi
 work="$HOME/seaglass-release"
 
 # shellcheck disable=SC1091
@@ -25,8 +37,8 @@ echo "==> copying the tree to $work"
 # The previous copy is emptied, except `src-tauri/target`; timestamps are kept, so cargo
 # only recompiles what changed.
 mkdir -p "$work/src-tauri"
-find "$work" -mindepth 1 -maxdepth 1 ! -name src-tauri -exec rm -rf {} +
-find "$work/src-tauri" -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf {} +
+find "$work" -mindepth 1 -maxdepth 1 ! -name src-tauri -exec rm -rf -- {} +
+find "$work/src-tauri" -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf -- {} +
 rsync -a --files-from="$files" "$src/" "$work/"
 echo "    $(wc -l < "$files") files"
 
@@ -40,6 +52,10 @@ if [ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
 fi
 if [ -z "${SEAGLASS_UPDATER_PUBKEY:-}" ]; then
     echo "ERROR: SEAGLASS_UPDATER_PUBKEY is missing (run release-linux.ps1)" >&2
+    exit 1
+fi
+if [[ ! "$SEAGLASS_UPDATER_PUBKEY" =~ ^[A-Za-z0-9+/=_-]+$ ]]; then
+    echo "ERROR: SEAGLASS_UPDATER_PUBKEY must be single-line base64" >&2
     exit 1
 fi
 config=$(mktemp)

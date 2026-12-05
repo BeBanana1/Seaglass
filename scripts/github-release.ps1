@@ -283,8 +283,9 @@ if (-not $dest) {
     exit 0
 }
 # Same target forms as the release scripts: "host:..." / "user@host:..." or a folder.
-if ($dest -match '^[^\\/:]{2,}:') {
-    $sshHost, $remotePath = $dest -split ':', 2
+$ssh = Split-SshDestination $dest
+if ($ssh) {
+    $sshHost, $remotePath = $ssh
     scp $linksPath "$dest/github.json"
     if ($LASTEXITCODE -ne 0) { Warn "scp failed (github.json): the website keeps the server's links"; exit 0 }
     # scp carries over Windows permissions that are too wide.

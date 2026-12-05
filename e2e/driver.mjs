@@ -2,7 +2,7 @@
 // installed WebView2 runtime: a driver of another major version refuses it. Kept in
 // `e2e/.driver/<version>/` (gitignored), fetched again only when the runtime updates.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** Microsoft's WebView2 runtime client id in EdgeUpdate. */
@@ -11,6 +11,18 @@ const KEYS = [
   `HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\${RUNTIME}`,
   `HKCU\\SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\${RUNTIME}`,
 ];
+
+function verifyDriverSignature(exe) {
+  if (process.platform !== "win32") return;
+  const script =
+    "$sig = Get-AuthenticodeSignature -LiteralPath $env:DRIVER_EXE; " +
+    "if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft') { " +
+    'throw "Invalid Authenticode signature on $env:DRIVER_EXE ($($sig.Status))" }';
+  execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    env: { ...process.env, DRIVER_EXE: exe },
+    stdio: "pipe",
+  });
+}
 
 export function webview2Version() {
   for (const key of KEYS) {
@@ -30,7 +42,10 @@ export async function edgeDriver() {
   const version = webview2Version();
   const dir = join(import.meta.dirname, ".driver", version);
   const exe = join(dir, "msedgedriver.exe");
-  if (existsSync(exe)) return exe;
+  if (existsSync(exe)) {
+    verifyDriverSignature(exe);
+    return exe;
+  }
   mkdirSync(dir, { recursive: true });
   const url = `https://msedgedriver.microsoft.com/${version}/edgedriver_win64.zip`;
   console.log(`fetching msedgedriver ${version}`);
@@ -42,6 +57,12 @@ export async function edgeDriver() {
   const tar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
   execFileSync(tar, ["-xf", zip, "-C", dir]);
   if (!existsSync(exe)) throw new Error(`msedgedriver.exe missing from ${url}`);
+  try {
+    verifyDriverSignature(exe);
+  } catch (err) {
+    rmSync(exe, { force: true });
+    throw err;
+  }
   return exe;
 }
 

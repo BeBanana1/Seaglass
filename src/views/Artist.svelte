@@ -24,7 +24,9 @@
     commands
       .artist(target)
       .then((p) => target === id && (page = p))
-      .catch((e) => (error = String(e)));
+      .catch((e) => {
+        if (target === id) error = String(e);
+      });
     commands
       .artistExtra(target)
       .then((x) => target === id && (extra = x))

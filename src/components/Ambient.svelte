@@ -45,6 +45,11 @@
     animation:
       fade 1.2s ease-out,
       drift 40s steps(400) infinite alternate;
+    animation-play-state: running, paused;
+  }
+
+  :global(:root[data-playing="true"]) img {
+    animation-play-state: running, running;
   }
 
   .veil {

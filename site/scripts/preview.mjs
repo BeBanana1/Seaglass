@@ -3,11 +3,11 @@
 // before publishing. /updates/* is fetched from the live server: the download page shows the
 // published versions.
 import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
-import { dirname, extname, join, normalize } from "node:path";
+import { readFile, realpath, stat } from "node:fs/promises";
+import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
+const dist = await realpath(join(dirname(fileURLToPath(import.meta.url)), "..", "dist"));
 const port = Number(process.env.PORT ?? 4321);
 const LIVE = "https://seaglass.bebanana.ch";
 const CSP =
@@ -31,10 +31,16 @@ const types = {
   ".xml": "application/xml",
 };
 
-async function file(path) {
-  const info = await stat(path).catch(() => null);
-  if (info?.isDirectory()) return file(join(path, "index.html"));
-  return info ? path : null;
+function insideDist(resolved) {
+  return resolved === dist || resolved.startsWith(dist + sep);
+}
+
+async function file(candidate) {
+  const real = await realpath(candidate).catch(() => null);
+  if (!real || !insideDist(real)) return null;
+  const info = await stat(real).catch(() => null);
+  if (info?.isDirectory()) return file(join(real, "index.html"));
+  return info?.isFile() ? real : null;
 }
 
 createServer(async (req, res) => {
@@ -47,9 +53,16 @@ createServer(async (req, res) => {
     res.end(live ? Buffer.from(await live.arrayBuffer()) : "");
     return;
   }
-  const path = await file(
-    join(dist, normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, "")),
-  );
+  let decoded;
+  try {
+    decoded = decodeURIComponent(url.pathname);
+  } catch {
+    res.writeHead(400);
+    res.end("Bad request");
+    return;
+  }
+  const rel = decoded.replace(/^[/\\]+/, "");
+  const path = await file(resolve(dist, rel));
   if (!path) {
     res.writeHead(404, { "Content-Type": types[".html"] });
     res.end(await readFile(join(dist, "404.html")));

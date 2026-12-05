@@ -31,10 +31,18 @@
 
   $effect(() => {
     void version;
+    let stale = false;
     commands
       .recapPeriods()
-      .then((p) => (periods = p))
-      .catch((e) => (error = String(e)));
+      .then((p) => {
+        if (!stale) periods = p;
+      })
+      .catch((e) => {
+        if (!stale) error = String(e);
+      });
+    return () => {
+      stale = true;
+    };
   });
 
   $effect(() => watchHistory(() => version++));

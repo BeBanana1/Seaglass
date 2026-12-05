@@ -6,6 +6,12 @@
   let featuredIndex = $state(Math.floor(Math.random() * 1000));
   /** Album shown, kept when the list of candidates changes. */
   let featuredId = $state<number | null>(null);
+
+  export function clearHomeCache() {
+    cached = null;
+    cachedLang = null;
+    featuredId = null;
+  }
 </script>
 
 <script lang="ts">

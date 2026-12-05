@@ -220,8 +220,9 @@ if (-not $Publish) {
 Step "publishing to $env:SEAGLASS_RELEASE_DEST"
 $dest = $env:SEAGLASS_RELEASE_DEST
 # The manifest goes last: the app only sees the version once the APK is in place.
-if ($dest -match '^[^\\/:]{2,}:') {
-    $sshHost, $remotePath = $dest -split ':', 2
+$ssh = Split-SshDestination $dest
+if ($ssh) {
+    $sshHost, $remotePath = $ssh
     ssh -n $sshHost "mkdir -p '$remotePath/$version' && chmod 755 '$remotePath/$version'"
     if ($LASTEXITCODE -ne 0) { Fail "could not create the version folder" }
     scp $apkOut "$dest/$version/$apkName"

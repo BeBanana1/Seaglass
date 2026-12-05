@@ -198,7 +198,7 @@ export const ACTIONS: Action[] = [
     run: back,
   },
 
-  // Lecture
+  // Playback
   {
     id: "play.toggle",
     group: "playback",

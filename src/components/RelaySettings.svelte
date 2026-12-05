@@ -100,7 +100,7 @@
           <span class="setting-label">{t.jam.relay.key}</span>
           <input
             class="mono"
-            type="text"
+            type="password"
             spellcheck="false"
             autocomplete="off"
             placeholder={relay.customKey ? t.jam.relay.keyKept : t.jam.relay.keyBuild}

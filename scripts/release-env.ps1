@@ -89,7 +89,22 @@ function Use-UpdaterPubkey([string]$keyPath) {
 # in `tauri.conf.json`. Temporary file (UTF-8 without BOM), to delete after the build.
 function New-UpdaterConfig {
     $path = [IO.Path]::GetTempFileName()
-    $json = '{"plugins":{"updater":{"pubkey":"' + $env:SEAGLASS_UPDATER_PUBKEY + '"}}}'
+    $json = @{ plugins = @{ updater = @{ pubkey = $env:SEAGLASS_UPDATER_PUBKEY } } } | ConvertTo-Json -Compress
     [IO.File]::WriteAllText($path, $json, (New-Object Text.UTF8Encoding $false))
     return $path
+}
+
+# Splits "host:/path" or "user@host:/path" after validating host and remote path characters
+# so ssh shell commands never see whitespace, quotes, or metacharacters. Returns $null for a
+# local folder or UNC path.
+function Split-SshDestination([string]$dest) {
+    if ($dest -notmatch '^[^\\/:]{2,}:') { return $null }
+    $sshHost, $remotePath = $dest -split ':', 2
+    if ($sshHost -notmatch '^[A-Za-z0-9._@-]+$' -or $sshHost.StartsWith('-')) {
+        Fail "invalid ssh host in destination: '$sshHost'"
+    }
+    if ($remotePath -notmatch '^[A-Za-z0-9._/~-]+$') {
+        Fail "invalid remote path in destination: '$remotePath'"
+    }
+    return @($sshHost, $remotePath)
 }

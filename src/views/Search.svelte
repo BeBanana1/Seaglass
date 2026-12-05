@@ -14,9 +14,17 @@
     results: null,
     allTracks: false,
   });
+
+  export function clearSearchCache() {
+    saved.query = "";
+    saved.searched = "";
+    saved.results = null;
+    saved.allTracks = false;
+  }
 </script>
 
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { commands, type MediaItem } from "../lib/ipc";
   import CardGrid from "../components/CardGrid.svelte";
   import TrackList from "../components/TrackList.svelte";
@@ -39,6 +47,11 @@
   let seq = 0;
   /** Query already kept in the history, so it is not sent again on every click. */
   let noted = "";
+
+  onDestroy(() => {
+    clearTimeout(typingTimer);
+    seq++;
+  });
 
   function refreshHistory() {
     commands.searchHistory().then(

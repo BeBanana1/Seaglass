@@ -22,6 +22,7 @@
     open = false;
     credits = null;
     error = null;
+    loading = false;
   });
 
   function toggle() {
@@ -37,7 +38,9 @@
         console.warn("album credits:", e);
         if (target === albumId) error = t.views.album.creditsError;
       })
-      .finally(() => (loading = false));
+      .finally(() => {
+        if (target === albumId) loading = false;
+      });
   }
 
   /** "1–3, 5"; tracks missing from the page are ignored. */

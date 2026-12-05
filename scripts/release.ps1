@@ -210,8 +210,9 @@ Assert-ManifestOnline $manifestPath $dest @('windows-x86_64')
 # The manifest goes last: the updater only sees the version once the installer is in place.
 # scp target: "host:..." or "user@host:..." (at least 2 characters before ":", so as not to
 # mistake it for a drive letter such as "D:").
-if ($dest -match '^[^\\/:]{2,}:') {
-    $sshHost, $remotePath = $dest -split ':', 2
+$ssh = Split-SshDestination $dest
+if ($ssh) {
+    $sshHost, $remotePath = $ssh
     # Only the Windows files: release/<version>/ may also hold the APK.
     ssh -n $sshHost "mkdir -p '$remotePath/$version'"
     if ($LASTEXITCODE -ne 0) { Fail "could not create the version folder" }
@@ -227,6 +228,7 @@ if ($dest -match '^[^\\/:]{2,}:') {
     scp $manifestPath "$dest/latest.json"
     if ($LASTEXITCODE -ne 0) { Fail "scp failed (manifest)" }
     ssh -n $sshHost "chmod 644 '$remotePath/windows.json' '$remotePath/latest.json'"
+    if ($LASTEXITCODE -ne 0) { Fail "could not set manifest permissions on the server" }
 } else {
     New-Item -ItemType Directory -Force $dest | Out-Null
     New-Item -ItemType Directory -Force (Join-Path $dest $version) | Out-Null
