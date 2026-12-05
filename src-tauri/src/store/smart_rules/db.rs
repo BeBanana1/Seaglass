@@ -198,32 +198,36 @@ impl Store {
             " FROM plays p LEFT JOIN played_tracks t ON t.id = p.track_id GROUP BY p.track_id",
         );
 
-        let db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
-        let mut stmt = db.conn.prepare(&sql)?;
-        let rows = stmt.query_map(rusqlite::params_from_iter(args), |r| {
-            let mut period_plays = Vec::with_capacity(period_spans.len());
-            for i in 0..period_spans.len() {
-                period_plays.push(r.get::<_, i64>(4 + i)?);
-            }
-            Ok((
-                r.get::<_, i64>(0)?,
-                r.get::<_, Option<String>>(1)?,
-                r.get::<_, i64>(2)?,
-                r.get::<_, i64>(3)?,
-                period_plays,
-            ))
-        })?;
-        let mut out = Vec::new();
-        for row in rows {
-            let (id, json, total_plays, last_played, period_plays) = row?;
-            out.push(TrackPlaySummary {
-                track_id: TrackId(id as u64),
-                track: parse_track(json),
-                total_plays,
-                last_played,
-                period_plays,
-            });
-        }
+        let raw = {
+            let db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
+            let mut stmt = db.conn.prepare(&sql)?;
+            let rows = stmt.query_map(rusqlite::params_from_iter(args), |r| {
+                let mut period_plays = Vec::with_capacity(period_spans.len());
+                for i in 0..period_spans.len() {
+                    period_plays.push(r.get::<_, i64>(4 + i)?);
+                }
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, Option<String>>(1)?,
+                    r.get::<_, i64>(2)?,
+                    r.get::<_, i64>(3)?,
+                    period_plays,
+                ))
+            })?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        let out = raw
+            .into_iter()
+            .map(
+                |(id, json, total_plays, last_played, period_plays)| TrackPlaySummary {
+                    track_id: TrackId(id as u64),
+                    track: parse_track(json),
+                    total_plays,
+                    last_played,
+                    period_plays,
+                },
+            )
+            .collect();
         Ok(out)
     }
 }

@@ -7,9 +7,17 @@ use crate::i18n::tr;
 use crate::player::output::AudioDevices;
 use crate::player::{Cmd, PlaybackSettings};
 
+pub(super) static PLAYBACK_SETTINGS_LOCK: tokio::sync::Mutex<()> =
+    tokio::sync::Mutex::const_new(());
+
 #[tauri::command]
 pub async fn playback_settings(state: State<'_, AppState>) -> CmdResult<PlaybackSettings> {
-    Ok(PlaybackSettings::load(state.store.as_deref()))
+    let Some(store) = state.store.clone() else {
+        return Ok(PlaybackSettings::default());
+    };
+    tokio::task::spawn_blocking(move || PlaybackSettings::load(Some(&store)))
+        .await
+        .map_err(err)
 }
 
 /// Quality currently lowered by the battery (#492), for Settings › Playback; `None` if the
@@ -19,7 +27,12 @@ pub async fn playback_settings(state: State<'_, AppState>) -> CmdResult<Playback
 pub async fn quality_cap(
     state: State<'_, AppState>,
 ) -> CmdResult<Option<crate::player::QualityCap>> {
-    let settings = PlaybackSettings::load(state.store.as_deref());
+    let settings = match state.store.clone() {
+        Some(store) => tokio::task::spawn_blocking(move || PlaybackSettings::load(Some(&store)))
+            .await
+            .map_err(err)?,
+        None => PlaybackSettings::default(),
+    };
     Ok(crate::player::current_cap(&settings).await)
 }
 
@@ -30,14 +43,19 @@ pub async fn set_playback_settings(
     state: State<'_, AppState>,
     settings: PlaybackSettings,
 ) -> CmdResult<()> {
-    let Some(store) = &state.store else {
+    let Some(store) = state.store.clone() else {
         return Err(tr(
             "base SQLite indisponible, réglage non enregistré",
             "SQLite database unavailable, setting not saved",
         )
         .into());
     };
-    settings.save(store).map_err(err)?;
+    let _pb_guard = PLAYBACK_SETTINGS_LOCK.lock().await;
+    let to_save = settings.clone();
+    tokio::task::spawn_blocking(move || to_save.save(&store))
+        .await
+        .map_err(err)?
+        .map_err(err)?;
     state
         .player
         .send(Cmd::SetPlaybackSettings(settings))

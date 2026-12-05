@@ -13,6 +13,10 @@ impl TidalClient {
         if let Some(ids) = self.likes.get() {
             return Ok(ids);
         }
+        let _guard = self.likes_lock.lock().await;
+        if let Some(ids) = self.likes.get() {
+            return Ok(ids);
+        }
         let user = self.user_id().await?;
         let path = format!("users/{user}/favorites/ids");
         let (raw, mixes) = tokio::try_join!(

@@ -16,9 +16,19 @@ fn check_uuid(uuid: &str) -> CmdResult<()> {
     }
 }
 
-fn check_len(ops: &[ListOp]) -> CmdResult<()> {
+const MAX_OP_INDEX: usize = 100_000;
+
+fn check_ops(ops: &[ListOp]) -> CmdResult<()> {
     if ops.len() > MAX_ADD {
         return Err(format!("at most {MAX_ADD} changes"));
+    }
+    let bad_index = ops.iter().any(|op| match *op {
+        ListOp::Remove { index, .. }
+        | ListOp::Insert { index, .. }
+        | ListOp::Replace { index, .. } => index >= MAX_OP_INDEX,
+    });
+    if bad_index {
+        return Err(format!("position exceeds {MAX_OP_INDEX}"));
     }
     Ok(())
 }
@@ -41,7 +51,7 @@ pub async fn clean_playlist(
     ops: Vec<ListOp>,
 ) -> CmdResult<ListOpsResult> {
     check_uuid(&uuid)?;
-    check_len(&ops)?;
+    check_ops(&ops)?;
     super::snapshots::forget_playlist(&state, &uuid);
     state.tidal.clean_playlist(&uuid, ops).await.map_err(err)
 }
@@ -54,7 +64,7 @@ pub async fn undo_playlist_cleanup(
     ops: Vec<ListOp>,
 ) -> CmdResult<ListOpsResult> {
     check_uuid(&uuid)?;
-    check_len(&ops)?;
+    check_ops(&ops)?;
     super::snapshots::forget_playlist(&state, &uuid);
     Ok(state.tidal.apply_playlist_ops(&uuid, &ops).await)
 }
@@ -72,7 +82,7 @@ pub async fn clean_liked(
     state: State<'_, AppState>,
     ops: Vec<ListOp>,
 ) -> CmdResult<ListOpsResult> {
-    check_len(&ops)?;
+    check_ops(&ops)?;
     let result = state.tidal.apply_liked_ops(&ops).await;
     if result.applied > 0 {
         emit_likes(&app, &state).await;

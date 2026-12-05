@@ -137,8 +137,8 @@ impl Player {
     }
 
     async fn send(&self, cmd: Cmd) {
-        if self.player.send(cmd).await.is_err() {
-            tracing::warn!("MPRIS: player unavailable");
+        if self.player.try_send(cmd).is_err() {
+            tracing::warn!("MPRIS: player unavailable or busy");
         }
     }
 

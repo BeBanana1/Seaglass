@@ -85,7 +85,7 @@ pub(crate) async fn custom_smart_tracks(
     };
 
     let ids: Vec<TrackId> = candidates.iter().map(|(id, _)| *id).collect();
-    let unavailable = unavailable(tidal, &ids).await;
+    let unavailable = unavailable(tidal, &ids).await?;
     let missing: Vec<TrackId> = candidates
         .iter()
         .filter(|(id, track)| track.is_none() && !unavailable.contains(id))

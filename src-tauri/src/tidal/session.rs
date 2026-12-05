@@ -83,6 +83,9 @@ impl TidalClient {
         self.availability.clear();
         self.playlists.clear();
         self.versions.clear();
+        self.hires.clear();
+        self.home.clear();
+        self.releases.clear();
         // Personal Rewind link (#129): another account must not open it.
         self.rewind.set(None);
     }

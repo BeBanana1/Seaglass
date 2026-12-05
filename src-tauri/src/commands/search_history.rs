@@ -55,15 +55,25 @@ fn save(store: Option<&Store>, history: &[String]) -> CmdResult<()> {
 }
 
 /// Sign-out: the previous person's history disappears.
-pub(super) fn clear(state: &AppState) {
-    if let Err(e) = save(state.store.as_deref(), &[]) {
-        tracing::warn!("search history not cleared: {e}");
+pub(super) async fn clear(state: &AppState) {
+    let Some(store) = state.store.clone() else {
+        return;
+    };
+    match tokio::task::spawn_blocking(move || save(Some(&store), &[])).await {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => tracing::warn!("search history not cleared: {e}"),
+        Err(e) => tracing::warn!("search history clear failed: {e}"),
     }
 }
 
 #[tauri::command]
 pub async fn search_history(state: State<'_, AppState>) -> CmdResult<Vec<String>> {
-    Ok(load(state.store.as_deref()))
+    let Some(store) = state.store.clone() else {
+        return Ok(Vec::new());
+    };
+    tokio::task::spawn_blocking(move || load(Some(&store)))
+        .await
+        .map_err(err)
 }
 
 /// Records a retained query; returns the up to date history.
@@ -72,14 +82,20 @@ pub async fn note_search_history(
     state: State<'_, AppState>,
     query: String,
 ) -> CmdResult<Vec<String>> {
-    if query.chars().count() > super::catalog::MAX_QUERY_LEN {
-        return Ok(load(state.store.as_deref()));
-    }
-    let store = state.store.as_deref();
-    let mut history = load(store);
-    record(&mut history, &query);
-    save(store, &history)?;
-    Ok(history)
+    let Some(store) = state.store.clone() else {
+        return Ok(Vec::new());
+    };
+    tokio::task::spawn_blocking(move || {
+        if query.chars().count() > super::catalog::MAX_QUERY_LEN {
+            return Ok(load(Some(&store)));
+        }
+        let mut history = load(Some(&store));
+        record(&mut history, &query);
+        save(Some(&store), &history)?;
+        Ok(history)
+    })
+    .await
+    .map_err(err)?
 }
 
 /// Removes a query; returns the remaining history.
@@ -88,17 +104,30 @@ pub async fn remove_search_history(
     state: State<'_, AppState>,
     query: String,
 ) -> CmdResult<Vec<String>> {
-    let store = state.store.as_deref();
-    let mut history = load(store);
-    remove(&mut history, &query);
-    save(store, &history)?;
-    Ok(history)
+    let Some(store) = state.store.clone() else {
+        return Ok(Vec::new());
+    };
+    tokio::task::spawn_blocking(move || {
+        let mut history = load(Some(&store));
+        remove(&mut history, &query);
+        save(Some(&store), &history)?;
+        Ok(history)
+    })
+    .await
+    .map_err(err)?
 }
 
 #[tauri::command]
 pub async fn clear_search_history(state: State<'_, AppState>) -> CmdResult<Vec<String>> {
-    save(state.store.as_deref(), &[])?;
-    Ok(Vec::new())
+    let Some(store) = state.store.clone() else {
+        return Ok(Vec::new());
+    };
+    tokio::task::spawn_blocking(move || {
+        save(Some(&store), &[])?;
+        Ok(Vec::new())
+    })
+    .await
+    .map_err(err)?
 }
 
 #[cfg(test)]

@@ -88,6 +88,26 @@ pub(crate) fn are_valid(sorts: &[ListSort]) -> bool {
             .all(|s| s.list == LIKED_TRACKS || is_uuid(&s.list))
 }
 
+/// Normalizes list identifiers (lowercase playlist UUIDs, deduplicated newest-first, capped).
+pub(crate) fn normalize(sorts: Vec<ListSort>) -> Vec<ListSort> {
+    let mut out: Vec<ListSort> = Vec::with_capacity(sorts.len().min(MAX_SORTS));
+    for mut s in sorts {
+        if s.list != LIKED_TRACKS {
+            if !is_uuid(&s.list) {
+                continue;
+            }
+            s.list = s.list.to_ascii_lowercase();
+        }
+        if !out.iter().any(|existing| existing.list == s.list) {
+            out.push(s);
+            if out.len() >= MAX_SORTS {
+                break;
+            }
+        }
+    }
+    out
+}
+
 /// Remembers the sort of `list` (first), or forgets it if `sort` is `None` or the default
 /// sort: the list only keeps useful values.
 pub fn update(

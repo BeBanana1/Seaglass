@@ -32,17 +32,26 @@ impl ListenType {
 }
 
 /// One listen: `listened_at` (Unix seconds, start of the listen) is absent for `playing_now`.
-pub fn listen(track: &Track, listened_at: Option<i64>) -> Value {
+/// Returns `None` when artist or track title is blank (ListenBrainz rejects empty metadata).
+pub fn listen(track: &Track, listened_at: Option<i64>) -> Option<Value> {
+    let base_title = track.title.trim();
+    if base_title.is_empty() {
+        return None;
+    }
     let title = match &track.version {
-        Some(v) if !v.trim().is_empty() => format!("{} ({})", track.title, v.trim()),
-        _ => track.title.clone(),
+        Some(v) if !v.trim().is_empty() => format!("{base_title} ({})", v.trim()),
+        _ => base_title.to_owned(),
     };
     let artist = track
         .artists
         .iter()
-        .map(|a| a.name.as_str())
+        .map(|a| a.name.trim())
+        .filter(|name| !name.is_empty())
         .collect::<Vec<_>>()
         .join(", ");
+    if artist.is_empty() {
+        return None;
+    }
     let mut info = json!({
         "media_player": PLAYER,
         "media_player_version": env!("CARGO_PKG_VERSION"),
@@ -69,7 +78,7 @@ pub fn listen(track: &Track, listened_at: Option<i64>) -> Value {
     if let Some(at) = listened_at {
         listen["listened_at"] = json!(at);
     }
-    listen
+    Some(listen)
 }
 
 /// Body of a `submit-listens` request.
@@ -119,7 +128,7 @@ mod tests {
 
     #[test]
     fn single_listen() {
-        let l = listen(&track(), Some(1_700_000_000));
+        let l = listen(&track(), Some(1_700_000_000)).unwrap();
         assert_eq!(l["listened_at"], 1_700_000_000);
         let m = &l["track_metadata"];
         assert_eq!(m["track_name"], "Time (Live)");
@@ -139,7 +148,7 @@ mod tests {
         t.isrc = None;
         t.version = None;
         t.duration = 0;
-        let l = listen(&t, None);
+        let l = listen(&t, None).unwrap();
         assert!(l.get("listened_at").is_none());
         let m = &l["track_metadata"];
         assert_eq!(m["track_name"], "Time");
@@ -154,7 +163,18 @@ mod tests {
     fn long_fields_stay_under_the_size_limit() {
         let mut t = track();
         t.title = "x".repeat(20_000);
-        let l = listen(&t, Some(1));
+        let l = listen(&t, Some(1)).unwrap();
         assert!(l.to_string().len() < 10_240);
+    }
+
+    #[test]
+    fn empty_artist_or_title_is_dropped() {
+        let mut t = track();
+        t.artists.clear();
+        assert!(listen(&t, Some(1)).is_none());
+
+        let mut t = track();
+        t.title = "   ".into();
+        assert!(listen(&t, Some(1)).is_none());
     }
 }

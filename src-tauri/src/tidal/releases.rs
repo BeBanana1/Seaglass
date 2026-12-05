@@ -31,7 +31,10 @@ const TTL: Duration = Duration::from_secs(30 * 60);
 
 /// Last releases read, per account.
 #[derive(Default)]
-pub(super) struct ReleasesCache(Mutex<Option<Cached>>);
+pub(super) struct ReleasesCache {
+    cached: Mutex<Option<Cached>>,
+    fetch_lock: tokio::sync::Mutex<()>,
+}
 
 struct Cached {
     user: u64,
@@ -41,18 +44,24 @@ struct Cached {
 
 impl ReleasesCache {
     fn get(&self, user: u64) -> Option<Vec<AlbumSummary>> {
-        let guard = self.0.lock().ok()?;
+        let guard = self.cached.lock().ok()?;
         let cached = guard.as_ref()?;
         (cached.user == user && cached.at.elapsed() < TTL).then(|| cached.albums.clone())
     }
 
     fn put(&self, user: u64, albums: Vec<AlbumSummary>) {
-        if let Ok(mut guard) = self.0.lock() {
+        if let Ok(mut guard) = self.cached.lock() {
             *guard = Some(Cached {
                 user,
                 at: Instant::now(),
                 albums,
             });
+        }
+    }
+
+    pub(super) fn clear(&self) {
+        if let Ok(mut guard) = self.cached.lock() {
+            *guard = None;
         }
     }
 }
@@ -71,6 +80,10 @@ impl TidalClient {
 
     async fn followed_releases(self: &Arc<Self>) -> Result<Vec<AlbumSummary>> {
         let user = self.user_id().await?;
+        if let Some(albums) = self.releases.get(user) {
+            return Ok(albums);
+        }
+        let _guard = self.releases.fetch_lock.lock().await;
         if let Some(albums) = self.releases.get(user) {
             return Ok(albums);
         }

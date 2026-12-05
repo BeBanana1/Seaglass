@@ -69,6 +69,13 @@ impl Backoff {
         let delay = match retry_after {
             Some(d) => d.min(MAX_RETRY_AFTER),
             None => {
+                // Parallel 429s from the same request burst share the current pause instead
+                // of doubling straight to the cap before any backoff elapsed.
+                if let Some(left) = state.until.and_then(|u| u.checked_duration_since(now))
+                    && !left.is_zero()
+                {
+                    return left;
+                }
                 let d = state.next;
                 state.next = (d * 2).min(MAX_DOUBLED);
                 d
@@ -172,5 +179,22 @@ mod tests {
         assert_eq!(parse_retry_after(" 30 "), Some(Duration::from_secs(30)));
         assert_eq!(parse_retry_after("Wed, 21 Oct 2026 07:28:00 GMT"), None);
         assert_eq!(parse_retry_after("-1"), None);
+    }
+
+    #[test]
+    fn parallel_429_does_not_escalate_within_active_window() {
+        let b = Backoff::default();
+        let t = Instant::now();
+        assert_eq!(b.hit(None, t), Duration::from_secs(2));
+        // Parallel hits during the 2 s window must not escalate next delay.
+        for ms in [10, 200, 1500] {
+            let left = b.hit(None, t + Duration::from_millis(ms));
+            assert_eq!(left, Duration::from_secs(2) - Duration::from_millis(ms));
+        }
+        // After expiry, only one doubling step (to 4 s) has been queued.
+        assert_eq!(
+            b.hit(None, t + Duration::from_secs(3)),
+            Duration::from_secs(4)
+        );
     }
 }

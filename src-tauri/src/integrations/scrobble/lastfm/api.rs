@@ -263,14 +263,19 @@ async fn post_signed(
 }
 
 fn parse_api_response(status: u16, body: &str) -> Result<(), SendError> {
-    let api_error = serde_json::from_str::<ApiErrorBody>(body)
-        .ok()
-        .and_then(|b| b.error);
+    let parsed = serde_json::from_str::<ApiErrorBody>(body);
+    if (200..=299).contains(&status) && parsed.is_err() {
+        return Err(SendError::Retry(None));
+    }
+    let api_error = parsed.ok().and_then(|b| b.error);
     classify(status, api_error)
 }
 
 fn parse_scrobble_response(status: u16, body: &str) -> Result<(), SendError> {
     let Ok(val) = serde_json::from_str::<Value>(body) else {
+        if (200..=299).contains(&status) {
+            return Err(SendError::Retry(None));
+        }
         return classify(status, None);
     };
     let api_error = val.get("error").and_then(json_u32);
@@ -326,7 +331,8 @@ fn classify(http_status: u16, api_error: Option<u32>) -> Result<(), SendError> {
     match http_status {
         200..=299 => Ok(()),
         401 | 403 => Err(SendError::Unauthorized),
-        400 | 413 => Err(SendError::Rejected),
+        408 | 429 => Err(SendError::Retry(None)),
+        400..=499 => Err(SendError::Rejected),
         _ => Err(SendError::Retry(None)),
     }
 }
@@ -411,7 +417,18 @@ mod tests {
         assert_eq!(classify(200, Some(29)), Err(SendError::Retry(None)));
         assert_eq!(classify(401, None), Err(SendError::Unauthorized));
         assert_eq!(classify(400, None), Err(SendError::Rejected));
+        assert_eq!(classify(404, None), Err(SendError::Rejected));
+        assert_eq!(classify(408, None), Err(SendError::Retry(None)));
+        assert_eq!(classify(429, None), Err(SendError::Retry(None)));
         assert_eq!(classify(503, None), Err(SendError::Retry(None)));
+        assert_eq!(
+            parse_api_response(200, "<html>502 gateway</html>"),
+            Err(SendError::Retry(None))
+        );
+        assert_eq!(
+            parse_scrobble_response(200, "not json"),
+            Err(SendError::Retry(None))
+        );
     }
 
     #[test]

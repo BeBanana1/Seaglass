@@ -10,16 +10,26 @@ use tauri::AppHandle;
 use windows::Data::Xml::Dom::XmlDocument;
 use windows::Foundation::TypedEventHandler;
 use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
-use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
+use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize};
 use windows::core::{HSTRING, IInspectable, Ref};
 
 use super::{Notice, escape};
 
+struct RoInitGuard(bool);
+
+impl Drop for RoInitGuard {
+    fn drop(&mut self) {
+        if self.0 {
+            // SAFETY: paired with a successful `RoInitialize` on this thread.
+            unsafe { RoUninitialize() };
+        }
+    }
+}
+
 /// Blocking (WinRT): from `spawn_blocking`.
 pub fn show(app: &AppHandle, notice: Notice) -> windows::core::Result<()> {
-    // Already initialized on this thread: harmless error.
-    // SAFETY: WinRT initialization for the current thread, no pointer.
-    let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
+    // SAFETY: WinRT initialization for the current thread, paired with `RoUninitialize`.
+    let _ro = RoInitGuard(unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.is_ok());
     let xml = XmlDocument::new()?;
     xml.LoadXml(&HSTRING::from(toast_xml(&notice)))?;
     let toast = ToastNotification::CreateToastNotification(&xml)?;

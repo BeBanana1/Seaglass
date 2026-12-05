@@ -45,7 +45,12 @@ impl Player {
         if issue == MpvIssue::Stopped && restart_allowed(self.last_restart, now) {
             self.last_restart = Some(now);
             tracing::warn!("mpv stopped, restarting");
-            let cache = PlaybackSettings::load(self.store.as_deref()).cache_size;
+            let store_for_cache = self.store.clone();
+            let cache = tokio::task::spawn_blocking(move || {
+                PlaybackSettings::load(store_for_cache.as_deref()).cache_size
+            })
+            .await
+            .unwrap_or_default();
             let started = self
                 .launch
                 .start(

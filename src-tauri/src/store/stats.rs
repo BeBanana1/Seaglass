@@ -147,12 +147,14 @@ impl Store {
     pub fn save_artist_pictures(&self, pictures: &[(u64, Option<String>)]) -> Result<()> {
         let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
         let tx = db.conn.transaction()?;
-        for (id, picture) in pictures {
-            tx.execute(
+        {
+            let mut stmt = tx.prepare(
                 "INSERT INTO played_artists (id, picture) VALUES (?1, ?2)
                  ON CONFLICT(id) DO UPDATE SET picture = excluded.picture",
-                params![*id as i64, picture],
             )?;
+            for (id, picture) in pictures {
+                stmt.execute(params![*id as i64, picture])?;
+            }
         }
         tx.commit()?;
         Ok(())

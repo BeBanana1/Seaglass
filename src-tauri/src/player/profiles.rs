@@ -153,7 +153,15 @@ pub(super) fn load(store: Option<&Store>) -> Vec<Entry> {
         return Vec::new();
     };
     match store.get_setting::<Vec<Entry>>(KEY) {
-        Ok(entries) => entries.unwrap_or_default(),
+        Ok(Some(mut entries)) => {
+            entries.retain(|e| !e.id.is_empty() && e.id.len() <= 256);
+            if entries.len() > MAX_PROFILES {
+                let extra = entries.len() - MAX_PROFILES;
+                entries.drain(..extra);
+            }
+            entries
+        }
+        Ok(None) => Vec::new(),
         Err(e) => {
             tracing::warn!("unreadable output profiles, forgotten: {e}");
             Vec::new()

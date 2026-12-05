@@ -209,7 +209,7 @@ pub async fn home(state: State<'_, AppState>) -> CmdResult<HomeFeed> {
     Ok(HomeFeed {
         sections: settings::load(&state)
             .home
-            .arrange(with_local_row(&state, start.rows)),
+            .arrange(with_local_row(&state, start.rows).await),
         more: start.more,
     })
 }
@@ -220,14 +220,14 @@ pub async fn home_rest(state: State<'_, AppState>) -> CmdResult<Vec<HomeSection>
     let rows = state.tidal.home_rest().await.map_err(err)?;
     Ok(settings::load(&state)
         .home
-        .arrange(with_local_row(&state, rows)))
+        .arrange(with_local_row(&state, rows).await))
 }
 
 /// "Listened in Seaglass" (#202) at the head of the feed: the saved layout then applies
 /// to it as to TIDAL's rows.
 /// The content filter (#368) applies to both.
-fn with_local_row(state: &AppState, mut rows: Vec<HomeRow>) -> Vec<HomeRow> {
-    if let Some(row) = super::play_history::home_row(state) {
+async fn with_local_row(state: &AppState, mut rows: Vec<HomeRow>) -> Vec<HomeRow> {
+    if let Some(row) = super::play_history::home_row(state).await {
         rows.insert(0, row);
     }
     filtered(rows)

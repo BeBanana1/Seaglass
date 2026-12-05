@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.175
+
+- Audit follow-up: coalesce TIDAL cold loads and prevent parallel 429 escalation, bound hi-res caches, add SQLite `busy_timeout`/indexes and `spawn_blocking` offloading, harden scrobbling retries/parsers, fix Windows log rotation, and serialize settings/integrations off actor threads (#167)
+
 ## 0.5.174
 
 - Audit follow-up: eliminate mpv IPC backpressure deadlocks, allocate per-launch pipes/sockets and clean up orphan processes, guard playback state/seek/blind-test/recovery races, validate restored SQLite queues, and trim 4 Hz telemetry clones (#166)

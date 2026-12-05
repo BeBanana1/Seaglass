@@ -50,6 +50,7 @@ pub(super) const SCHEMA: &str = "
 const INDEXES: &str = "
     CREATE INDEX IF NOT EXISTS plays_album ON plays (album_id, id);
     CREATE INDEX IF NOT EXISTS plays_track ON plays (track_id);
+    CREATE INDEX IF NOT EXISTS plays_track_at ON plays (track_id, played_at);
     CREATE INDEX IF NOT EXISTS plays_artist ON plays (artist_id);
     CREATE INDEX IF NOT EXISTS plays_at ON plays (played_at);
 ";
@@ -156,13 +157,16 @@ impl Store {
     pub fn save_played_tracks(&self, tracks: &[Track]) -> Result<()> {
         let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
         let tx = db.conn.transaction()?;
-        for track in tracks {
-            let id = track.id.0 as i64;
-            tx.execute(UPSERT_TRACK, params![id, serde_json::to_string(track)?])?;
-            tx.execute(
+        {
+            let mut upsert = tx.prepare(UPSERT_TRACK)?;
+            let mut update = tx.prepare(
                 "UPDATE plays SET duration = ?2 WHERE track_id = ?1 AND duration IS NULL",
-                params![id, track.duration],
             )?;
+            for track in tracks {
+                let id = track.id.0 as i64;
+                upsert.execute(params![id, serde_json::to_string(track)?])?;
+                update.execute(params![id, track.duration])?;
+            }
         }
         tx.commit()?;
         Ok(())
@@ -201,11 +205,13 @@ impl Store {
     }
 
     pub fn clear_plays(&self) -> Result<()> {
-        let db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
-        db.conn.execute_batch(
+        let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
+        let tx = db.conn.transaction()?;
+        tx.execute_batch(
             "DELETE FROM plays; DELETE FROM played_tracks; DELETE FROM played_albums;
              DELETE FROM played_artists;",
         )?;
+        tx.commit()?;
         Ok(())
     }
 

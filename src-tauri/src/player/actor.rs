@@ -144,10 +144,21 @@ pub fn spawn(
     let actor_tx = tx.clone();
     tauri::async_runtime::spawn(async move {
         let (events_tx, events_rx) = mpsc::channel(256);
-        let settings = PlaybackSettings::load(store.as_deref());
+        let store_startup = store.clone();
+        let (settings, stored_profiles, restored_volume, restored_player) =
+            tokio::task::spawn_blocking(move || {
+                let settings = PlaybackSettings::load(store_startup.as_deref());
+                let profiles = profiles::load(store_startup.as_deref());
+                let (vol, player) = match store_startup.as_deref() {
+                    Some(s) => (s.load_volume(), s.load_player()),
+                    None => (Ok(None), Ok(None)),
+                };
+                (settings, profiles, vol, player)
+            })
+            .await
+            .unwrap_or_else(|_| (PlaybackSettings::default(), Vec::new(), Ok(None), Ok(None)));
         let output = Output::new(settings.audio_device.clone());
-        let device_profiles =
-            Profiles::new(settings.device_profiles, profiles::load(store.as_deref()));
+        let device_profiles = Profiles::new(settings.device_profiles, stored_profiles);
         let exclusive = super::exclusive::supported() && settings.exclusive;
         let mut engine = launch
             .start(
@@ -234,7 +245,7 @@ pub fn spawn(
             observers: Observers::default(),
         };
         player.state.equalizer = player.equalizer.applied_name();
-        player.restore();
+        player.apply_restored(restored_volume, restored_player);
         if may_resume && settings.resume_on_launch {
             player.resume_when_signed_in();
         }

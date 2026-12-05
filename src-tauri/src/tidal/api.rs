@@ -44,10 +44,13 @@ pub struct TidalClient {
     pub cache: TrackCache,
     pub(super) hires: HiresCache,
     pub(super) likes: Likes,
+    pub(super) likes_lock: tokio::sync::Mutex<()>,
     /// Ids of "Save for later" (#196), same sets as the favorites.
     pub(super) later: Likes,
+    pub(super) later_lock: tokio::sync::Mutex<()>,
     /// Blocked tracks and artists (#334), to filter mixes and radios.
     pub(super) blocks: super::blocks::Blocks,
+    pub(super) blocks_lock: tokio::sync::Mutex<()>,
     /// Tracks known to be playable or not, kept for the session (#383).
     pub(super) availability: super::availability::Availability,
     pub(super) playlists: PlaylistCache,
@@ -78,8 +81,11 @@ impl TidalClient {
             cache: TrackCache::default(),
             hires: HiresCache::default(),
             likes: Likes::default(),
+            likes_lock: tokio::sync::Mutex::new(()),
             later: Likes::default(),
+            later_lock: tokio::sync::Mutex::new(()),
             blocks: Default::default(),
+            blocks_lock: tokio::sync::Mutex::new(()),
             availability: Default::default(),
             playlists: PlaylistCache::default(),
             versions: Default::default(),
