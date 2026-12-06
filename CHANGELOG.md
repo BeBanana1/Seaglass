@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.190
+
+- Android: wrap long Linked computer action buttons below their description at phone width instead of squeezing the text (#205)
+
 ## 0.5.189 (published 2026-12-06)
 
 - chore: derive remote `GuestTrack::coverLarge` in Rust instead of the frontend and match TIDAL image paths in the website demo fixture check
