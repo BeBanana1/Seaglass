@@ -174,10 +174,19 @@
 
 :root[data-theme="onboard"] .signal .path:not(.dense) .node {
   position: relative;
+  grid-template-columns: minmax(0, 1fr);
   padding: 22px 10px 8px;
   border: 1px solid rgb(243 214 162 / 0.25);
   background: rgb(243 214 162 / 0.04);
   counter-increment: ob-system;
+}
+
+:root[data-theme="onboard"] .signal .path:not(.dense) .node.culprit {
+  border-color: color-mix(in srgb, var(--stage-tone) 60%, transparent);
+}
+
+:root[data-theme="onboard"] .signal .path:not(.dense) .stage-dot {
+  display: none;
 }
 
 /* System number, as a teal block in the corner. */
@@ -193,7 +202,7 @@
   background: var(--ob-teal);
 }
 
-/* Indicator light: lit in the verdict color (ok, setting to watch, loss). */
+/* Indicator light: lit in the stage color (clean, culprit, or idle). */
 :root[data-theme="onboard"] .signal .path:not(.dense) .node::after {
   content: "";
   position: absolute;
@@ -202,8 +211,12 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--tone);
-  box-shadow: 0 0 6px var(--tone);
+  background: var(--stage-tone, var(--tone));
+  box-shadow: 0 0 6px var(--stage-tone, var(--tone));
+}
+
+:root[data-theme="onboard"] .signal .path:not(.dense) .node:not(.clean):not(.culprit)::after {
+  box-shadow: none;
 }
 
 :root[data-theme="onboard"] .signal .label {
@@ -212,8 +225,55 @@
 
 :root[data-theme="onboard"] .signal .wire {
   height: 4px;
-  background: var(--tone);
+  margin-top: 34px;
+  background: var(--stage-tone, var(--tone));
   opacity: 0.7;
+  animation: none;
+}
+
+:root[data-theme="onboard"] .signal .path:not(.dense) .wire:not(.clean):not(.culprit) {
+  background: var(--border);
+  opacity: 0.5;
+}
+
+@container (max-width: 420px) {
+  :root[data-theme="onboard"] .signal .path:not(.dense) .stages {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  :root[data-theme="onboard"] .signal .path:not(.dense) .node {
+    grid-column: 1;
+    padding: 22px 10px 8px;
+  }
+
+  :root[data-theme="onboard"] .signal .path:not(.dense) .node.source {
+    grid-row: 1;
+  }
+
+  :root[data-theme="onboard"] .signal .path:not(.dense) .wire-1 {
+    grid-row: 2;
+  }
+
+  :root[data-theme="onboard"] .signal .path:not(.dense) .node.decoding {
+    grid-row: 3;
+  }
+
+  :root[data-theme="onboard"] .signal .path:not(.dense) .wire-2 {
+    grid-row: 4;
+  }
+
+  :root[data-theme="onboard"] .signal .path:not(.dense) .node.output {
+    grid-row: 5;
+  }
+
+  :root[data-theme="onboard"] .signal .path:not(.dense) .wire {
+    grid-column: 1;
+    justify-self: center;
+    width: 4px;
+    height: 14px;
+    margin: 0;
+  }
 }
 
 :root[data-theme="onboard"] .verdict {

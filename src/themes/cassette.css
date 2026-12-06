@@ -188,11 +188,11 @@
   transform: rotate(var(--cs-needle, -28deg));
 }
 
-:root[data-theme="cassette"] .signal .path:not(.dense) .node:nth-child(3)::after {
+:root[data-theme="cassette"] .signal .path:not(.dense) .node.decoding::after {
   --cs-needle: -12deg;
 }
 
-:root[data-theme="cassette"] .signal .path:not(.dense) .node:nth-child(5)::after {
+:root[data-theme="cassette"] .signal .path:not(.dense) .node.output::after {
   --cs-needle: -20deg;
 }
 
@@ -202,20 +202,33 @@
   animation: cs-needle 1.7s steps(17) infinite alternate;
 }
 
-:root[data-theme="cassette"][data-playing="true"]
-  .signal
-  .path:not(.dense)
-  .node:nth-child(3)::after {
+:root[data-theme="cassette"][data-playing="true"] .signal .path:not(.dense) .node.decoding::after {
   animation-duration: 1.3s;
   animation-delay: -0.4s;
 }
 
-:root[data-theme="cassette"][data-playing="true"]
-  .signal
-  .path:not(.dense)
-  .node:nth-child(5)::after {
+:root[data-theme="cassette"][data-playing="true"] .signal .path:not(.dense) .node.output::after {
   animation-duration: 2.1s;
   animation-delay: -0.9s;
+}
+
+:root[data-theme="cassette"] .signal .path:not(.dense) .wire {
+  margin-top: 78px;
+}
+
+@container (max-width: 420px) {
+  :root[data-theme="cassette"] .signal .path:not(.dense) .node::before {
+    left: 26px;
+  }
+
+  :root[data-theme="cassette"] .signal .path:not(.dense) .node::after {
+    left: 71px;
+  }
+
+  :root[data-theme="cassette"] .signal .path:not(.dense) .wire {
+    margin-top: 68px;
+    margin-bottom: -61px;
+  }
 }
 
 :root[data-theme="cassette"][data-platform="android"] .signal .path:not(.dense) .node::after {

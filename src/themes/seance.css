@@ -260,7 +260,19 @@
 
 :root[data-theme="seance"] .signal .wire {
   height: 1px;
-  background: repeating-linear-gradient(90deg, var(--text-muted) 0 2px, transparent 2px 6px);
+  background: repeating-linear-gradient(
+    var(--wire-dir, 90deg),
+    var(--stage-tone, var(--text-muted)) 0 2px,
+    transparent 2px 6px
+  );
+  animation: none;
+}
+
+@container (max-width: 420px) {
+  :root[data-theme="seance"] .signal .path:not(.dense) .wire {
+    width: 1px;
+    height: auto;
+  }
 }
 
 :root[data-theme="seance"] .verdict {

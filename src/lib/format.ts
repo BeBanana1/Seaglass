@@ -118,11 +118,18 @@ export function formatStream(f: Pick<StreamFormat, "codec" | "bitDepth" | "sampl
 }
 
 export type SignalTone = "ok" | "warn" | "lossy" | "idle";
+export type SignalStage = "source" | "decoding" | "output";
 
 export interface SignalVerdict {
   label: string;
   tone: SignalTone;
   detail: string;
+  /** Stage that degrades the signal (`null` when untouched or idle). */
+  stage: SignalStage | null;
+  /** Short reason shown beside the verdict in the card header. */
+  reason: string | null;
+  /** True when `reason` is a number or format (rendered in monospace). */
+  reasonMono: boolean;
 }
 
 /** mpv's volume changes the amplitude: true except at 100% without mute. */
@@ -159,7 +166,14 @@ export function signalVerdict(
     let detail = v.equalizerDetail(equalizer, engineName());
     if (normalization !== null) detail = v.withNormalization(detail, gainLabel(normalization));
     if (softwareGain(volume)) detail = v.withVolume(detail, volumeLabel(volume));
-    return { label: v.equalizerLabel, tone: "warn", detail };
+    return {
+      label: v.equalizerLabel,
+      tone: "warn",
+      detail,
+      stage: "decoding",
+      reason: equalizer,
+      reasonMono: false,
+    };
   }
   return { ...verdict, detail: v.withEqualizer(verdict.detail, equalizer) };
 }
@@ -181,6 +195,9 @@ function gainVerdict(
       label: v.normalizedLabel,
       tone: "warn",
       detail: softwareGain(volume) ? v.withVolume(detail, volumeLabel(volume)) : detail,
+      stage: "decoding",
+      reason: gainLabel(normalization),
+      reasonMono: true,
     };
   }
   if (normalization !== null && verdict.tone === "warn") {
@@ -195,6 +212,9 @@ function gainVerdict(
       label: volume.muted ? v.mutedLabel : v.gainLabel,
       tone: "warn",
       detail: volume.muted ? v.mutedDetail : v.gainDetail(volume.level),
+      stage: "decoding",
+      reason: volume.muted ? null : volumeLabel(volume),
+      reasonMono: !volume.muted,
     };
   }
   if (verdict.tone === "warn" && softwareGain(volume)) {
@@ -214,28 +234,73 @@ function streamVerdict(
   exclusive: boolean,
 ): SignalVerdict {
   const v = t.format.verdict;
-  if (!stream) return { label: v.noStream, tone: "idle", detail: "" };
+  if (!stream)
+    return {
+      label: v.noStream,
+      tone: "idle",
+      detail: "",
+      stage: null,
+      reason: null,
+      reasonMono: false,
+    };
   if (stream.codec !== "flac") {
-    return { label: v.lossyLabel, tone: "lossy", detail: v.lossyDetail };
+    return {
+      label: v.lossyLabel,
+      tone: "lossy",
+      detail: v.lossyDetail,
+      stage: "source",
+      reason: formatStream(stream),
+      reasonMono: true,
+    };
   }
-  if (!output) return { label: v.waitingLabel, tone: "idle", detail: v.waitingDetail };
+  if (!output) {
+    return {
+      label: v.waitingLabel,
+      tone: "idle",
+      detail: v.waitingDetail,
+      stage: null,
+      reason: null,
+      reasonMono: false,
+    };
+  }
   if (stream.sampleRate && output.samplerate !== stream.sampleRate) {
+    const reason = `${khz(stream.sampleRate)} → ${khz(output.samplerate)} kHz`;
     return {
       label: v.resampledLabel,
       tone: "warn",
-      detail: exclusive
-        ? v.deviceRefused(khz(stream.sampleRate), khz(output.samplerate))
-        : `${khz(stream.sampleRate)} → ${khz(output.samplerate)} kHz`,
+      detail: exclusive ? v.deviceRefused(khz(stream.sampleRate), khz(output.samplerate)) : reason,
+      stage: "output",
+      reason,
+      reasonMono: true,
     };
   }
   if (output.format === "s16" && (stream.bitDepth ?? 16) > 16) {
-    return { label: v.reducedLabel, tone: "warn", detail: v.reducedDetail };
+    return {
+      label: v.reducedLabel,
+      tone: "warn",
+      detail: v.reducedDetail,
+      stage: "decoding",
+      reason: v.reducedDetail,
+      reasonMono: true,
+    };
   }
-  if (exclusive) return { label: v.bitPerfectLabel, tone: "ok", detail: v.bitPerfectDetail };
+  if (exclusive) {
+    return {
+      label: v.bitPerfectLabel,
+      tone: "ok",
+      detail: v.bitPerfectDetail,
+      stage: null,
+      reason: null,
+      reasonMono: false,
+    };
+  }
   return {
     label: v.nativeLabel,
     tone: "ok",
     detail: platform.mobile ? v.nativeDetailAndroid : v.nativeDetail,
+    stage: null,
+    reason: null,
+    reasonMono: false,
   };
 }
 

@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.177
+
+- Signal path: stack stages along a continuous vertical rail on narrow screens, move the verdict and short reason to the card header, highlight the stage that degrades the signal, and apply monospace strictly to numbers and formats (#174)
+
 ## 0.5.176
 
 - Audit follow-up: fix Svelte view async staleness/unmount races, clear all per-account UI caches on sign-out, pause idle backdrop animations and gate compact player signal-path rendering, harden `site/`, release scripts, and `e2e` driver signature checks, SHA-pin CI actions, and update `pin-project-lite` (#168)
