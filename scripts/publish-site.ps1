@@ -86,8 +86,10 @@ Step "demo from $(if ($demoRef) { $demoRef } else { 'the working tree' })"
 $try = Join-Path $dist 'try'
 Build-Demo $demoRef $try
 # The demo must never carry the maintainer's fixtures (account library, real catalog): their
-# covers all come from this host, the invented catalog never does.
-if (Get-ChildItem $try -Recurse -File | Select-String -Pattern 'resources.tidal.com' -SimpleMatch -List) {
+# covers come from TIDAL's image paths, never from the invented catalog. Checking the path
+# rather than the bare host avoids false positives on older tags (such as v0.5.188) that
+# checked the bare host in JS.
+if (Get-ChildItem $try -Recurse -File | Select-String -Pattern 'resources\.tidal\.com/images/|images\.tidal\.com/' -List) {
     Fail "the demo build contains catalog data from the fixtures"
 }
 

@@ -19,7 +19,7 @@ fn artist_names(artists: &[ArtistRef]) -> String {
 
 /// Track as the page shows it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", from = "WireGuestTrack")]
 #[cfg_attr(
     test,
     derive(ts_rs::TS),
@@ -32,6 +32,9 @@ pub struct GuestTrack {
     pub artists: String,
     pub album: String,
     pub cover: Option<String>,
+    /// Large cover (640×640) for "Now playing" (derived from `cover` for older servers).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover_large: Option<String>,
     pub duration: u32,
     /// Guest who added it to the manual queue.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -48,6 +51,50 @@ pub struct GuestTrack {
     pub artist_refs: Vec<ArtistRef>,
 }
 
+/// `GuestTrack` read back from a remote-control server: older servers only send `cover`
+/// (160×160), so `cover_large` is derived from it when absent.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WireGuestTrack {
+    id: u64,
+    title: String,
+    artists: String,
+    album: String,
+    cover: Option<String>,
+    #[serde(default)]
+    cover_large: Option<String>,
+    duration: u32,
+    #[serde(default)]
+    by: Option<String>,
+    #[serde(default)]
+    batch: Option<u32>,
+    #[serde(default)]
+    album_id: Option<u64>,
+    #[serde(default)]
+    artist_refs: Vec<ArtistRef>,
+}
+
+impl From<WireGuestTrack> for GuestTrack {
+    fn from(w: WireGuestTrack) -> Self {
+        let cover_large = w
+            .cover_large
+            .or_else(|| w.cover.as_deref().and_then(crate::tidal::large_cover_url));
+        Self {
+            id: w.id,
+            title: w.title,
+            artists: w.artists,
+            album: w.album,
+            cover: w.cover,
+            cover_large,
+            duration: w.duration,
+            by: w.by,
+            batch: w.batch,
+            album_id: w.album_id,
+            artist_refs: w.artist_refs,
+        }
+    }
+}
+
 impl From<&Track> for GuestTrack {
     fn from(t: &Track) -> Self {
         let title = match t.version.as_deref().filter(|v| !v.is_empty()) {
@@ -60,6 +107,7 @@ impl From<&Track> for GuestTrack {
             artists: artist_names(&t.artists),
             album: t.album.title.clone(),
             cover: t.album.cover_small_url.clone(),
+            cover_large: t.album.cover_large_url.clone(),
             duration: t.duration,
             by: None,
             batch: None,
@@ -230,5 +278,43 @@ impl GuestState {
             lyrics: None,
             skip: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::jam::testing::track;
+
+    #[test]
+    fn guest_track_forwards_cover_large_url() {
+        let mut t = track(1);
+        t.album.cover_large_url = Some("https://resources.tidal.com/images/a/b/640x640.jpg".into());
+        let guest = GuestTrack::from(&t);
+        assert_eq!(
+            guest.cover_large.as_deref(),
+            Some("https://resources.tidal.com/images/a/b/640x640.jpg")
+        );
+    }
+
+    #[test]
+    fn guest_track_derives_cover_large_for_older_servers() {
+        let older = r#"{"id":1,"title":"T","artists":"A","album":"Al","cover":"https://resources.tidal.com/images/a/b/160x160.jpg","duration":200}"#;
+        let guest: GuestTrack = serde_json::from_str(older).unwrap();
+        assert_eq!(
+            guest.cover_large.as_deref(),
+            Some("https://resources.tidal.com/images/a/b/640x640.jpg")
+        );
+
+        let non_tidal = r#"{"id":1,"title":"T","artists":"A","album":"Al","cover":"https://example.com/160x160.jpg","duration":200}"#;
+        let guest: GuestTrack = serde_json::from_str(non_tidal).unwrap();
+        assert_eq!(guest.cover_large, None);
+
+        let explicit = r#"{"id":1,"title":"T","artists":"A","album":"Al","cover":"https://resources.tidal.com/images/a/b/160x160.jpg","coverLarge":"https://example.com/custom.jpg","duration":200}"#;
+        let guest: GuestTrack = serde_json::from_str(explicit).unwrap();
+        assert_eq!(
+            guest.cover_large.as_deref(),
+            Some("https://example.com/custom.jpg")
+        );
     }
 }

@@ -98,6 +98,7 @@ function toGuestTrack(t: Track): GuestTrack {
     artists: t.artists.map((a) => a.name).join(", "),
     album: t.album.title,
     cover: t.album.coverSmallUrl ?? t.album.coverUrl,
+    coverLarge: t.album.coverLargeUrl ?? t.album.coverUrl,
     duration: t.duration,
     by: null,
     batch: null,

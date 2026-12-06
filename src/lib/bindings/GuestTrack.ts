@@ -4,7 +4,11 @@ import type { ArtistRef } from "./ArtistRef";
 /**
  * Track as the page shows it.
  */
-export type GuestTrack = { id: number, title: string, artists: string, album: string, cover: string | null, duration: number, 
+export type GuestTrack = { id: number, title: string, artists: string, album: string, cover: string | null, 
+/**
+ * Large cover (640×640) for "Now playing" (derived from `cover` for older servers).
+ */
+coverLarge?: string | null, duration: number, 
 /**
  * Guest who added it to the manual queue.
  */

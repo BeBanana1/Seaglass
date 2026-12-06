@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.189
+
+- chore: derive remote `GuestTrack::coverLarge` in Rust instead of the frontend and match TIDAL image paths in the website demo fixture check
+
 ## 0.5.188
 
 - Android: add an opt-in setting to adjust the linked computer's volume in 5% steps with hardware volume buttons while the app is open, with a floating HUD and debounced updates (#192)

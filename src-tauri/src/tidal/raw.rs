@@ -17,8 +17,17 @@ pub(super) fn image_url(id: &str, size: u32) -> String {
 
 /// Same image in another size, for a URL built by `image_url` at 320.
 pub(super) fn resized(url: &str, size: u32) -> Option<String> {
-    let base = url.strip_prefix(IMAGE_URL)?.strip_suffix("/320x320.jpg")?;
-    Some(format!("{IMAGE_URL}{base}/{size}x{size}.jpg"))
+    resized_from(url, 320, size)
+}
+
+/// Same image in another size, for a URL built by `image_url` at `from`.
+pub(super) fn resized_from(url: &str, from: u32, to: u32) -> Option<String> {
+    let suffix = format!("/{from}x{from}.jpg");
+    let base = url
+        .strip_prefix(IMAGE_URL)?
+        .strip_prefix('/')?
+        .strip_suffix(&suffix)?;
+    Some(format!("{IMAGE_URL}/{base}/{to}x{to}.jpg"))
 }
 
 #[derive(Deserialize)]
@@ -470,5 +479,42 @@ mod tests {
         assert!(p.mine);
         assert!(!p.editorial);
         assert_eq!(p.description, None);
+    }
+
+    #[test]
+    fn resized_from_upgrades_tidal_covers() {
+        assert_eq!(
+            resized_from(
+                "https://resources.tidal.com/images/a/b/c/160x160.jpg",
+                160,
+                640
+            )
+            .as_deref(),
+            Some("https://resources.tidal.com/images/a/b/c/640x640.jpg")
+        );
+        assert_eq!(
+            resized_from("https://example.com/160x160.jpg", 160, 640),
+            None
+        );
+        assert_eq!(
+            resized_from(
+                "https://resources.tidal.com/images/a/b/c/320x320.jpg",
+                160,
+                640
+            ),
+            None
+        );
+        assert_eq!(
+            resized_from("https://resources.tidal.com/images/160x160.jpg", 160, 640),
+            None
+        );
+        assert_eq!(
+            resized_from(
+                "https://resources.tidal.com/images.evil/a/160x160.jpg",
+                160,
+                640
+            ),
+            None
+        );
     }
 }
