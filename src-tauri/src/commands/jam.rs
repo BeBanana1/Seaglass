@@ -62,8 +62,15 @@ pub async fn start_jam(
     mode: JamMode,
 ) -> CmdResult<JamStatus> {
     let rules = load_rules(state.store.as_deref());
-    jam.start(mode, rules, app, state.tidal.clone(), state.player.clone())
-        .await
+    jam.start(
+        mode,
+        rules,
+        app,
+        state.tidal.clone(),
+        state.player.clone(),
+        Some(state.player_changes.clone()),
+    )
+    .await
 }
 
 #[tauri::command]

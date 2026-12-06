@@ -106,6 +106,8 @@ pub struct Owner {
     remote: AtomicBool,
     /// Playback handoffs accepted (#414).
     handoff: AtomicBool,
+    /// Skip immediate `refresh` after a command when `push_loop` wakes on player `watch` (#189).
+    notify_on_command: AtomicBool,
     /// Read the state again without waiting (after a command, a new page).
     pub refresh: Notify,
     /// Online address and key of the relay tunnel (#430), given to the linked phone on the
@@ -122,6 +124,7 @@ impl Owner {
             limits: Mutex::new(Limits::default()),
             remote: AtomicBool::new(true),
             handoff: AtomicBool::new(false),
+            notify_on_command: AtomicBool::new(true),
             refresh: Notify::new(),
             relay: Mutex::new(None),
             pairing_until: Mutex::new(None),
@@ -148,6 +151,12 @@ impl Owner {
     pub fn set_features(&self, remote: bool, handoff: bool) {
         self.remote.store(remote, Ordering::Relaxed);
         self.handoff.store(handoff, Ordering::Relaxed);
+    }
+
+    /// When a `watch` change channel wakes `push_loop` on real player updates, skip the
+    /// immediate `refresh` after a command so SSE does not push stale pre-mpv state (#189).
+    pub fn set_watch_active(&self, active: bool) {
+        self.notify_on_command.store(!active, Ordering::Relaxed);
     }
 
     pub fn remote_enabled(&self) -> bool {
@@ -301,7 +310,9 @@ impl Owner {
         if let Err(e) = remote.run(command).await {
             return backend_error(&e);
         }
-        self.refresh.notify_one();
+        if self.notify_on_command.load(Ordering::Relaxed) {
+            self.refresh.notify_one();
+        }
         ok()
     }
 

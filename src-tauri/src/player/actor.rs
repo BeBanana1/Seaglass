@@ -70,6 +70,8 @@ pub(super) struct Player {
     pub(super) state: PlayerState,
     emitted: PlayerState,
     last_emit: Instant,
+    changes: tokio::sync::watch::Sender<u64>,
+    pub(super) state_changed: bool,
     /// Counters that invalidate resolutions gone stale.
     pub(super) load_req: u64,
     pub(super) preload_req: u64,
@@ -139,8 +141,9 @@ pub fn spawn(
     launch: Launch,
     // Launched by the user, with no crash just before: resuming is allowed (#353).
     may_resume: bool,
-) -> mpsc::Sender<Cmd> {
+) -> (mpsc::Sender<Cmd>, tokio::sync::watch::Receiver<u64>) {
     let (tx, rx) = mpsc::channel(64);
+    let (changes_tx, changes_rx) = tokio::sync::watch::channel(0u64);
     let actor_tx = tx.clone();
     tauri::async_runtime::spawn(async move {
         let (events_tx, events_rx) = mpsc::channel(256);
@@ -207,6 +210,8 @@ pub fn spawn(
             },
             emitted: PlayerState::default(),
             last_emit: Instant::now(),
+            changes: changes_tx,
+            state_changed: false,
             load_req: 0,
             preload_req: 0,
             pending_start: None,
@@ -253,7 +258,7 @@ pub fn spawn(
         player.apply_volume().await;
         player.run(rx, events_rx).await;
     });
-    tx
+    (tx, changes_rx)
 }
 
 impl Player {
@@ -347,19 +352,27 @@ impl Player {
             .as_ref()
             .is_some_and(|t| crate::tidal::soundtracks::is_soundtrack(t.album.id));
 
-        if std::mem::take(&mut self.blind_dirty) {
+        let blind_changed = std::mem::take(&mut self.blind_dirty);
+        if blind_changed {
             self.emit_blind_test();
         }
+        let queue_changed = self.queue_dirty;
         if self.queue_dirty {
             self.queue_dirty = false;
             if let Err(e) = self.app.emit("queue-state", self.queue_view()) {
                 tracing::warn!("emitting queue-state: {e}");
             }
         }
+        let force = std::mem::take(&mut self.state_changed);
         // Without the track while a blind test round is not revealed (#434).
         let state = blind::public_state(&self.state, self.masks_track());
         let time_only = self.emitted.differs_only_by_time(&state);
-        if *state == self.emitted || (time_only && self.last_emit.elapsed() < TIME_EMIT_INTERVAL) {
+        let state_differs = *state != self.emitted;
+        if force || queue_changed || blind_changed || (state_differs && !time_only) {
+            self.changes.send_modify(|v| *v = v.wrapping_add(1));
+        }
+        if !state_differs || (time_only && !force && self.last_emit.elapsed() < TIME_EMIT_INTERVAL)
+        {
             return;
         }
         if let Err(e) = self.app.emit("player-state", &*state) {

@@ -40,7 +40,7 @@ use qrcode::render::svg;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 use tokio::net::TcpListener;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
 use lan::lan_ip;
@@ -236,6 +236,7 @@ impl JamState {
         app: AppHandle,
         tidal: Arc<TidalClient>,
         player: mpsc::Sender<Cmd>,
+        changes: Option<watch::Receiver<u64>>,
     ) -> Result<JamStatus, String> {
         if let Some(status) = self.status() {
             return Ok(status);
@@ -286,6 +287,7 @@ impl JamState {
                     listener,
                     Arc::clone(&core),
                     Arc::clone(&backend),
+                    changes,
                 ));
                 (info, task)
             }
@@ -312,6 +314,7 @@ impl JamState {
                     code,
                     Arc::clone(&core),
                     Arc::clone(&backend),
+                    changes,
                     notify,
                 ));
                 (info, task)

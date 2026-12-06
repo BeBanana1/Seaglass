@@ -41,7 +41,7 @@ pub mod window;
 
 use std::sync::Arc;
 
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 
 use crate::player::Cmd;
 use crate::store::Store;
@@ -50,6 +50,7 @@ use crate::tidal::TidalClient;
 pub struct AppState {
     pub tidal: Arc<TidalClient>,
     pub player: mpsc::Sender<Cmd>,
+    pub player_changes: watch::Receiver<u64>,
     pub store: Option<Arc<Store>>,
 }
 
