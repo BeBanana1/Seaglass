@@ -8,6 +8,7 @@
 const TEXT = {
   fr: {
     brand: "Télécommande",
+    openApp: "Ouvrir dans Seaglass",
     lead: "Pilotez la musique de l'ordinateur depuis ce téléphone. Scannez le QR code de Réglages › Application › Télécommande, ou saisissez le code affiché.",
     codeLabel: "Code de la télécommande",
     connect: "Se connecter",
@@ -50,6 +51,7 @@ const TEXT = {
   },
   en: {
     brand: "Remote",
+    openApp: "Open in Seaglass",
     lead: "Control the computer's music from this phone. Scan the QR code in Settings › Application › Remote, or type the code shown there.",
     codeLabel: "Remote code",
     connect: "Connect",

@@ -6,10 +6,14 @@ export const fr = {
   online: "Joignable aussi hors de chez vous, par le relais (chiffré de bout en bout).",
   lanOnly:
     "Sur le même réseau seulement : pour le joindre aussi hors de chez vous, appuyez sur « Lier un téléphone » sur l'ordinateur, puis liez-le de nouveau ici.",
-  linkLabel: "Adresse de l'ordinateur",
-  linkPlaceholder: "192.168.1.20:47801 XXXX-XXXX-XXXX",
+  addressLabel: "Adresse de l'ordinateur",
+  addressPlaceholder: "192.168.1.20:47801",
+  codeLabel: "Code",
+  codePlaceholder: "XXXX-XXXX-XXXX",
   linkHint:
-    "Scannez le code QR affiché sur l'ordinateur (Réglages › Application › Télécommande), ou tapez l'adresse et le code affichés là-bas, séparés par un espace, ou collez l'adresse copiée.",
+    "Scannez le code QR affiché sur l'ordinateur (Réglages › Application › Télécommande), ouvrez-le avec l'appareil photo du téléphone, ou saisissez l'adresse et les 12 caractères du code.",
+  alreadyLinkedHint:
+    "Un ordinateur est déjà lié : déliez-le d'abord pour utiliser les champs pré-remplis.",
   link: "Lier",
   scan: "Scanner le code QR",
   downloadingScanner: "Téléchargement du scanner…",
@@ -55,10 +59,13 @@ export const en: typeof fr = {
   online: "Also reachable away from home, through the relay (end-to-end encrypted).",
   lanOnly:
     "Same network only: to also reach it away from home, press “Link a phone” on the computer, then link it again here.",
-  linkLabel: "Computer address",
-  linkPlaceholder: "192.168.1.20:47801 XXXX-XXXX-XXXX",
+  addressLabel: "Computer address",
+  addressPlaceholder: "192.168.1.20:47801",
+  codeLabel: "Code",
+  codePlaceholder: "XXXX-XXXX-XXXX",
   linkHint:
-    "Scan the QR code shown on the computer (Settings › App › Remote), or type the address and code shown there, separated by a space, or paste the address copied there.",
+    "Scan the QR code shown on the computer (Settings › App › Remote), open it with your phone's camera app, or type the address and 12-character code.",
+  alreadyLinkedHint: "A computer is already linked: unlink it first to use the pre-filled link.",
   link: "Link",
   scan: "Scan QR code",
   downloadingScanner: "Downloading the scanner…",

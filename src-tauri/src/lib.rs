@@ -339,7 +339,9 @@ pub fn run() {
             commands::remote::stop_remote,
             commands::remote::set_handoff_accepted,
             commands::handoff::linked_computer,
+            commands::handoff::last_computer_host,
             commands::handoff::link_computer,
+            commands::handoff::take_computer_link_prefill,
             #[cfg(target_os = "android")]
             commands::handoff::scan_computer_link,
             commands::handoff::cancel_qr_scan,

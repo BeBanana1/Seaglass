@@ -26,6 +26,9 @@ struct Raw {
     shuffle: Option<bool>,
     /// Hardware volume key step in percentage points, for `remoteVolumeStep` (#192).
     delta: Option<i8>,
+    /// Linked computer host and code, for `linkComputer` (#202).
+    host: Option<String>,
+    code: Option<String>,
 }
 
 /// Recognized action. Not a `Cmd` directly: dropping one in a test would pull in the notification
@@ -54,6 +57,11 @@ enum Action {
     OpenPin(String),
     /// Hardware volume step forwarded to the linked PC (#192).
     RemoteVolumeStep(i8),
+    /// `seaglass://link?host=…&code=…` from the PC's web remote (#202).
+    LinkComputer {
+        host: String,
+        code: String,
+    },
 }
 
 impl Action {
@@ -82,6 +90,10 @@ impl Action {
                 }
                 Self::RemoteVolumeStep(delta)
             }
+            "linkComputer" => Self::LinkComputer {
+                host: raw.host?,
+                code: raw.code?,
+            },
             other => {
                 tracing::warn!("unknown session action: {other}");
                 return None;
@@ -106,7 +118,8 @@ impl Action {
             | Self::OpenDrive
             | Self::OpenLink(_)
             | Self::OpenPin(_)
-            | Self::RemoteVolumeStep(_) => {
+            | Self::RemoteVolumeStep(_)
+            | Self::LinkComputer { .. } => {
                 return None;
             }
         })
@@ -236,6 +249,10 @@ mod android {
             if let Action::RemoteVolumeStep(delta) = action {
                 ui.state::<crate::handoff::remote::RemoteControlState>()
                     .step_volume(&ui, delta);
+                return Ok(());
+            }
+            if let Action::LinkComputer { host, code } = action {
+                crate::commands::handoff::request_link_prefill(&ui, host, code);
                 return Ok(());
             }
             let current = shared.lock().ok().and_then(|m| *m).unwrap_or_default();
@@ -373,6 +390,23 @@ mod tests {
         assert_eq!(
             Action::parse(r#"{"command":"openLink","text":"https://tidal.com/album/1"}"#),
             Some(Action::OpenLink("https://tidal.com/album/1".into()))
+        );
+        assert_eq!(
+            Action::parse(
+                r#"{"command":"linkComputer","host":"192.168.1.20:47801","code":"H4KX9QMT2WZP"}"#
+            ),
+            Some(Action::LinkComputer {
+                host: "192.168.1.20:47801".into(),
+                code: "H4KX9QMT2WZP".into(),
+            })
+        );
+        assert_eq!(
+            Action::parse(r#"{"command":"linkComputer","host":"192.168.1.20:47801"}"#),
+            None
+        );
+        assert_eq!(
+            Action::parse(r#"{"command":"linkComputer","code":"H4KX9QMT2WZP"}"#),
+            None
         );
         assert_eq!(Action::parse(r#"{"command":"openLink"}"#), None);
         assert_eq!(Action::parse(r#"{"command":"seek"}"#), None);

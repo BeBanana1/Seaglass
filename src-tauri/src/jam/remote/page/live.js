@@ -1,9 +1,22 @@
 // --- Connection -----------------------------------------------------------------
 
+function updateAppLink() {
+  const link = $("open-app");
+  if (!link) return;
+  const show = Boolean(code) && !$("remote").hidden && /Android/i.test(navigator.userAgent);
+  link.hidden = !show;
+  if (show) {
+    link.href = `seaglass://link?host=${encodeURIComponent(location.host)}&code=${encodeURIComponent(code)}`;
+  } else {
+    link.removeAttribute("href");
+  }
+}
+
 function showJoin(error) {
   closeEvents();
   $("remote").hidden = true;
   $("join").hidden = false;
+  updateAppLink();
   const err = $("join-error");
   err.hidden = !error;
   err.textContent = error || "";
@@ -22,6 +35,7 @@ async function join(candidate) {
   localStorage.setItem(CODE_KEY, code);
   $("join").hidden = true;
   $("remote").hidden = false;
+  updateAppLink();
   openEvents();
 }
 

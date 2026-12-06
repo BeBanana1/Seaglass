@@ -2,7 +2,7 @@
 // history (#430). The backend keeps the link (Keystore) and does the exchanges; this store
 // only keeps what the UI shows.
 
-import { commands, events, type LinkedComputer } from "../ipc";
+import { commands, events, type LinkPrefill, type LinkedComputer } from "../ipc";
 import { t } from "../i18n.svelte";
 import { platform } from "../platform.svelte";
 import { closeMenu, menu, openMenu } from "./menu.svelte";
@@ -15,11 +15,13 @@ export const handoff = $state<{
   loaded: boolean;
   busy: boolean;
   syncing: boolean;
+  prefill: LinkPrefill | null;
 }>({
   linked: null,
   loaded: false,
   busy: false,
   syncing: false,
+  prefill: null,
 });
 
 /** Reads the linked computer once (Android only: the desktop has no button). */

@@ -48,6 +48,7 @@ import type { LibraryExportReport } from "./bindings/LibraryExportReport";
 import type { LibraryList } from "./bindings/LibraryList";
 import type { LikeTarget } from "./bindings/LikeTarget";
 import type { LikedIds } from "./bindings/LikedIds";
+import type { LinkPrefill } from "./bindings/LinkPrefill";
 import type { LinkTarget } from "./bindings/LinkTarget";
 import type { LinkedComputer } from "./bindings/LinkedComputer";
 import type { ListOp } from "./bindings/ListOp";
@@ -181,6 +182,7 @@ export type { LibraryExportReport } from "./bindings/LibraryExportReport";
 export type { LibraryList } from "./bindings/LibraryList";
 export type { LikeTarget } from "./bindings/LikeTarget";
 export type { LikedIds } from "./bindings/LikedIds";
+export type { LinkPrefill } from "./bindings/LinkPrefill";
 export type { LinkTarget } from "./bindings/LinkTarget";
 export type { LinkedComputer } from "./bindings/LinkedComputer";
 export type { ListOp } from "./bindings/ListOp";
@@ -360,8 +362,12 @@ export const commands = {
     invoke<RemoteStatus | null>("set_handoff_accepted", { enabled }),
   /** #414, phone: linked computer (never the code). */
   linkedComputer: () => invoke<LinkedComputer | null>("linked_computer"),
+  /** #202, phone: last successfully linked computer address, to pre-fill the Address field. */
+  lastComputerHost: () => invoke<string | null>("last_computer_host"),
   /** Address of the PC's remote control with its code after `#`, checked before being kept. */
   linkComputer: (link: string) => invoke<LinkedComputer>("link_computer", { link }),
+  /** #202, Android: address and code received from `seaglass://link?host=…&code=…`, taken once. */
+  takeComputerLinkPrefill: () => invoke<LinkPrefill | null>("take_computer_link_prefill"),
   /** #115, #178, Android: scans the PC remote's QR code, then links like `linkComputer`. */
   scanComputerLink: () => invoke<ScanComputerResult>("scan_computer_link"),
   /** #178, Android: cancels an in-flight scanner module download when leaving Settings. */
@@ -713,6 +719,10 @@ export const events = {
   /** Shared link ready (Android, #203) or notification tapped (#435); it is taken with
    * `takeSharedLink`. */
   onSharedLink: (cb: () => void): Promise<UnlistenFn> => listen<null>("open-link", () => cb()),
+  /** #202, Android: `seaglass://link` received from the web remote; taken with
+   * `takeComputerLinkPrefill`. */
+  onOpenLinkComputer: (cb: () => void): Promise<UnlistenFn> =>
+    listen<null>("open-link-computer", () => cb()),
   /** Global shortcut run by the UI (#413): "Like" only. */
   onGlobalShortcut: (cb: (action: GlobalAction) => void): Promise<UnlistenFn> =>
     listen<GlobalAction>("global-shortcut", (e) => cb(e.payload)),

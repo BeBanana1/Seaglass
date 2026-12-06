@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Package visibility (#202): Android 11+ (`targetSdk` 37) requires declaring
+         Play services and its code-scanner action so `GoogleApiAvailability` and
+         `GmsBarcodeScanning` can query them. -->
+    <queries>
+        <package android:name="com.google.android.gms" />
+        <intent>
+            <action android:name="com.google.android.gms.mlkit.ACTION_SCAN_BARCODE" />
+        </intent>
+    </queries>
+
     <!-- Playback with the screen off (#24): foreground service and ExoPlayer's network lock. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -87,6 +97,22 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="seaglass" android:host="pin" />
+            </intent-filter>
+        </activity>
+        <!-- Link a computer from the web remote (#202): `seaglass://link?host=…&code=…`.
+             Same UI-less relay; exported to receive the link from the phone's browser. -->
+        <activity
+            android:name="dev.seaglass.mobile.LinkActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="seaglass" android:host="link" />
             </intent-filter>
         </activity>
         <!-- System "Share" menu and tapped TIDAL links (#203): the linked page opens in

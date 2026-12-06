@@ -1,15 +1,14 @@
 //! Linked computer and playback handoff (#414), phone side: link by pasting
 //! the address of the PC's remote control, "Resume here", "Continue on the PC".
 
+use std::sync::Mutex;
 #[cfg(target_os = "android")]
 use std::sync::{
     Arc,
     atomic::{AtomicI16, Ordering},
 };
 
-#[cfg(target_os = "android")]
-use tauri::Emitter;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::{AppState, CmdResult};
 use crate::handoff::remote::{
@@ -20,6 +19,13 @@ use crate::i18n::{self, Lang, tr};
 
 #[cfg(target_os = "android")]
 const QR_SCANNER_DOWNLOAD_EVENT: &str = "qr-scanner-download";
+const LINK_PREFILL_EVENT: &str = "open-link-computer";
+const KEY_LAST_HOST: &str = "handoff.lastHost";
+const MAX_PREFILL_HOST_LEN: usize = 256;
+const MAX_PREFILL_CODE_LEN: usize = 64;
+
+/// Pending `seaglass://link?host=…&code=…` pre-fill (#202), kept until the UI takes it.
+static LINK_PREFILL: Mutex<Option<LinkPrefill>> = Mutex::new(None);
 
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 const SCANNER_UNAVAILABLE: &str = "scanner-unavailable";
@@ -107,6 +113,68 @@ pub enum ScanComputerResult {
     Cancelled,
     /// Scanner module still downloading or download failed: UI shows `message` with Retry.
     Retryable { message: String },
+}
+
+/// Address and code received via `seaglass://link?host=…&code=…` (#202) to pre-fill
+/// the manual linking form without auto-linking.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub struct LinkPrefill {
+    pub host: String,
+    pub code: String,
+}
+
+fn parse_link_prefill(host: &str, code: &str) -> Option<LinkPrefill> {
+    let host = host.trim();
+    let code = code.trim();
+    if host.is_empty()
+        || code.is_empty()
+        || host.len() > MAX_PREFILL_HOST_LEN
+        || code.len() > MAX_PREFILL_CODE_LEN
+    {
+        return None;
+    }
+    let parsed = Link::parse(&format!("{host}#{code}"))?;
+    Some(LinkPrefill {
+        host: parsed.info().host,
+        code: parsed.code().to_owned(),
+    })
+}
+
+/// Validates and stores a `seaglass://link?host=…&code=…` pre-fill (#202), then notifies
+/// the UI to open Settings › Application › Linked computer.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub fn request_link_prefill(app: &AppHandle, host: String, code: String) {
+    let Some(prefill) = parse_link_prefill(&host, &code) else {
+        tracing::warn!("ignored invalid computer link prefill");
+        return;
+    };
+    if let Ok(mut slot) = LINK_PREFILL.lock() {
+        *slot = Some(prefill);
+    }
+    if let Err(e) = app.emit(LINK_PREFILL_EVENT, ()) {
+        tracing::warn!("computer link prefill not announced to the UI: {e}");
+    }
+}
+
+/// Pending `seaglass://link` pre-fill (#202), taken once by the UI.
+#[tauri::command]
+pub async fn take_computer_link_prefill() -> CmdResult<Option<LinkPrefill>> {
+    Ok(LINK_PREFILL.lock().ok().and_then(|mut slot| slot.take()))
+}
+
+/// Last computer address linked on this phone (#202), used to pre-fill the Address field.
+#[tauri::command]
+pub async fn last_computer_host(state: State<'_, AppState>) -> CmdResult<Option<String>> {
+    let Some(store) = state.store.as_ref() else {
+        return Ok(None);
+    };
+    Ok(store.get_setting::<String>(KEY_LAST_HOST).ok().flatten())
 }
 
 async fn linked() -> CmdResult<Link> {
@@ -203,8 +271,8 @@ fn classify_scan_error_in(raw: &str, lang: Lang) -> CmdResult<ScanComputerResult
     if raw.contains(SCANNER_UNAVAILABLE) {
         tracing::warn!("QR scanner unavailable: {raw}");
         return Err(pick(
-            "scanner indisponible (services Google Play requis) : saisissez l'adresse à la main",
-            "scanner unavailable (Google Play services required): type the address instead",
+            "scanner indisponible (services Google Play requis) : scannez le QR code avec l'appareil photo ou saisissez l'adresse ci-dessous",
+            "scanner unavailable (Google Play services required): scan the QR code with your camera app or type the address below",
         )
         .to_owned());
     }
@@ -267,8 +335,14 @@ async fn link_with(app: &AppHandle, link: &str) -> CmdResult<LinkInfo> {
         None
     });
     handoff::save_relay(route.clone()).await?;
+    let info = link.with_relay(route).info();
+    if let Some(store) = app.state::<AppState>().store.as_ref()
+        && let Err(e) = store.set_setting(KEY_LAST_HOST, &info.host)
+    {
+        tracing::warn!("could not save last linked computer host: {e}");
+    }
     handoff::history::spawn(app, None);
-    Ok(link.with_relay(route).info())
+    Ok(info)
 }
 
 /// Forgets the linked computer.
@@ -410,5 +484,38 @@ mod tests {
             assert!(!unknown.contains("unexpected internal failure"));
             assert!(!unknown.contains("code"));
         }
+    }
+
+    #[test]
+    fn parses_link_prefill_safely() {
+        assert_eq!(
+            parse_link_prefill(" 192.168.1.20:47801 ", " h4kx-9qmt-2wzp "),
+            Some(LinkPrefill {
+                host: "192.168.1.20:47801".into(),
+                code: "H4KX9QMT2WZP".into(),
+            })
+        );
+        assert_eq!(
+            parse_link_prefill("http://pc.local:47801/", "H4KX9QMT2WZP"),
+            Some(LinkPrefill {
+                host: "pc.local:47801".into(),
+                code: "H4KX9QMT2WZP".into(),
+            })
+        );
+        for (host, code) in [
+            ("", "H4KX9QMT2WZP"),
+            ("192.168.1.20:47801", ""),
+            ("https://192.168.1.20:47801", "H4KX9QMT2WZP"),
+            ("http://user:pass@192.168.1.20:47801", "H4KX9QMT2WZP"),
+            ("192.168.1.20:47801", "SHORT"),
+            ("192.168.1.20:47801", "H4KX9QMT2WZ0"),
+        ] {
+            assert_eq!(parse_link_prefill(host, code), None, "{host}");
+        }
+        assert_eq!(parse_link_prefill(&"a".repeat(257), "H4KX9QMT2WZP"), None);
+        assert_eq!(
+            parse_link_prefill("192.168.1.20:47801", &"A".repeat(65)),
+            None
+        );
     }
 }
