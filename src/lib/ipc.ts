@@ -667,6 +667,9 @@ export const events = {
   /** #176: active playback target and mirrored PC state. */
   onRemoteControlState: (cb: (state: RemoteControlSnapshot) => void): Promise<UnlistenFn> =>
     listen<RemoteControlSnapshot>("remote-control-state", (e) => cb(e.payload)),
+  /** #192: PC volume stepped by Android hardware volume keys while controlling the computer. */
+  onRemoteVolumeStep: (cb: (level: number) => void): Promise<UnlistenFn> =>
+    listen<number>("remote-volume-step", (e) => cb(e.payload)),
   /** Jam (#25): connection to the relay (connected, reconnection, new address). */
   onJamStatus: (cb: (status: JamStatus) => void): Promise<UnlistenFn> =>
     listen<JamStatus>("jam-status", (e) => cb(e.payload)),

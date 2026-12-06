@@ -148,6 +148,8 @@ pub struct UiSettings {
     pub jam: DefaultOn,
     /// Notification of the followed artists' new releases (#435). Off by default.
     pub release_notifications: bool,
+    /// Android (#192): hardware volume buttons adjust the linked PC's volume while the app is open.
+    pub remote_volume_keys: bool,
 }
 
 /// `System` follows the system's "reduce animations" (`prefers-reduced-motion`).
@@ -272,8 +274,8 @@ fn store_and_apply(app: &AppHandle, state: &AppState, settings: &UiSettings) -> 
     zoom::apply(app, settings.zoom);
     #[cfg(desktop)]
     crate::integrations::hotkeys::apply(app, &settings.global_shortcuts);
-    #[cfg(not(desktop))]
-    let _ = app;
+    app.state::<crate::handoff::remote::RemoteControlState>()
+        .set_volume_keys_enabled(app, settings.remote_volume_keys);
     Ok(())
 }
 

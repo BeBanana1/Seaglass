@@ -43,6 +43,10 @@ export const fr = {
   connecting: "Connexion à l'ordinateur…",
   remoteEmpty: "Rien ne joue sur l'ordinateur.",
   switchToPhone: "Revenir sur ce téléphone",
+  volumeKeys: "Boutons de volume pour l'ordinateur",
+  volumeKeysHint:
+    "Quand l'application est ouverte et pilote l'ordinateur, les touches de volume règlent le volume de l'ordinateur par paliers de 5 %. Réglé sous 100 %, l'ordinateur quitte le mode bit-perfect.",
+  computerVolume: (pct: number) => `Volume de l'ordinateur : ${pct} %`,
 };
 
 export const en: typeof fr = {
@@ -87,4 +91,8 @@ export const en: typeof fr = {
   connecting: "Connecting to computer…",
   remoteEmpty: "Nothing is playing on the computer.",
   switchToPhone: "Switch to this phone",
+  volumeKeys: "Volume buttons control computer",
+  volumeKeysHint:
+    "While the app is open and controlling the computer, hardware volume buttons adjust the computer's volume in 5% steps. Below 100%, the computer leaves bit-perfect mode.",
+  computerVolume: (pct: number) => `Computer volume: ${pct}%`,
 };

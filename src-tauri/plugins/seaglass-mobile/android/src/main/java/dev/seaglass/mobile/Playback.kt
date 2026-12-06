@@ -156,6 +156,14 @@ internal object Playback {
         commands?.send(o) ?: Log.w(TAG, "command \"setShuffle\" without a plugged-in session")
     }
 
+    /** Hardware volume step to apply on the linked computer (#192). */
+    fun remoteVolumeStep(delta: Int) {
+        val o = JSObject()
+        o.put("command", "remoteVolumeStep")
+        o.put("delta", delta)
+        commands?.send(o) ?: Log.w(TAG, "command \"remoteVolumeStep\" without a plugged-in session")
+    }
+
     fun apply(args: EngineArgs) {
         val p = exo ?: throw IllegalStateException("player not started")
         when (args.op) {

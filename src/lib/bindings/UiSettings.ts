@@ -78,4 +78,8 @@ jam: DefaultOn,
 /**
  * Notification of the followed artists' new releases (#435). Off by default.
  */
-releaseNotifications: boolean, };
+releaseNotifications: boolean, 
+/**
+ * Android (#192): hardware volume buttons adjust the linked PC's volume while the app is open.
+ */
+remoteVolumeKeys: boolean, };

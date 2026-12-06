@@ -5,6 +5,7 @@
 //! remote playback/queue endpoints) directly on the Wi-Fi.
 
 mod protocol;
+mod volume;
 
 pub use protocol::RemoteAction;
 pub(crate) use protocol::SseParser;
@@ -22,6 +23,8 @@ use crate::i18n::tr;
 use crate::jam::remote::RemoteView;
 
 pub const EVENT: &str = "remote-control-state";
+/// Fired when Android hardware volume keys step the linked PC's volume (#192).
+pub const VOLUME_EVENT: &str = "remote-volume-step";
 
 const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(45);
 const INITIAL_BACKOFF: Duration = Duration::from_secs(1);
@@ -72,12 +75,21 @@ pub struct RemoteControlSnapshot {
 }
 
 struct Inner {
-    snapshot: RemoteControlSnapshot,
-    visible: bool,
+    pub(super) snapshot: RemoteControlSnapshot,
+    pub(super) visible: bool,
     code_refused: bool,
-    link: Option<Link>,
+    pub(super) link: Option<Link>,
     task: Option<JoinHandle<()>>,
-    generation: u64,
+    pub(super) generation: u64,
+    pub(super) volume_keys_enabled: bool,
+    pub(super) intercepting_keys: bool,
+    #[cfg(target_os = "android")]
+    pub(super) volume_keys_synced: Option<bool>,
+    #[cfg(target_os = "android")]
+    pub(super) volume_keys_task: Option<tauri::async_runtime::JoinHandle<()>>,
+    pub(super) pending_volume: Option<volume::PendingVolume>,
+    pub(super) volume_seq: u64,
+    pub(super) volume_task: Option<tauri::async_runtime::JoinHandle<()>>,
 }
 
 impl Default for Inner {
@@ -89,6 +101,15 @@ impl Default for Inner {
             link: None,
             task: None,
             generation: 0,
+            volume_keys_enabled: false,
+            intercepting_keys: false,
+            #[cfg(target_os = "android")]
+            volume_keys_synced: Some(false),
+            #[cfg(target_os = "android")]
+            volume_keys_task: None,
+            pending_volume: None,
+            volume_seq: 0,
+            volume_task: None,
         }
     }
 }
@@ -122,9 +143,11 @@ impl RemoteControlState {
                 inner.generation = inner.generation.wrapping_add(1);
                 inner.code_refused = false;
                 inner.link = None;
+                volume::clear_volume_step(&mut inner);
                 let next = RemoteControlSnapshot::default();
                 let changed = inner.snapshot != next;
                 inner.snapshot = next.clone();
+                volume::sync_volume_keys(&mut inner, &self.inner);
                 (next, changed)
             }
             Err(_) => return RemoteControlSnapshot::default(),
@@ -160,6 +183,7 @@ impl RemoteControlState {
                 let generation = inner.generation;
                 inner.code_refused = false;
                 inner.link = Some(link.clone());
+                volume::clear_volume_step(&mut inner);
                 inner.snapshot = RemoteControlSnapshot {
                     target: PlaybackTarget::Computer,
                     connection: if initial.is_some() {
@@ -171,6 +195,7 @@ impl RemoteControlState {
                     host: Some(host),
                     view: initial,
                 };
+                volume::sync_volume_keys(&mut inner, &self.inner);
                 if inner.visible {
                     inner.task = Some(spawn_watch(
                         app.clone(),
@@ -195,6 +220,10 @@ impl RemoteControlState {
             return;
         }
         inner.visible = visible;
+        if !visible {
+            volume::clear_volume_step(&mut inner);
+        }
+        volume::sync_volume_keys(&mut inner, &self.inner);
         if inner.snapshot.target != PlaybackTarget::Computer {
             return;
         }
@@ -219,9 +248,10 @@ impl RemoteControlState {
     }
 
     pub async fn send_action(&self, app: &AppHandle, action: RemoteAction) -> Result<(), String> {
+        let is_volume = matches!(action, RemoteAction::Volume { .. });
         let (path, body) = action.to_request()?;
         let (link, generation) = {
-            let inner = self
+            let mut inner = self
                 .inner
                 .lock()
                 .map_err(|_| tr("télécommande indisponible", "remote unavailable").to_owned())?;
@@ -231,6 +261,9 @@ impl RemoteControlState {
             let Some(link) = inner.link.clone() else {
                 return Err(tr("aucun ordinateur lié", "no linked computer").to_owned());
             };
+            if is_volume {
+                volume::clear_volume_step(&mut inner);
+            }
             (link, inner.generation)
         };
         if let Err(err) = link.post_remote_lan(path, body).await {
@@ -258,7 +291,12 @@ fn is_current(inner: &Arc<Mutex<Inner>>, generation: u64) -> bool {
         .is_ok_and(|g| g.generation == generation && g.snapshot.target == PlaybackTarget::Computer)
 }
 
-fn set_connected(inner: &Arc<Mutex<Inner>>, app: &AppHandle, generation: u64, view: RemoteView) {
+fn set_connected(
+    inner: &Arc<Mutex<Inner>>,
+    app: &AppHandle,
+    generation: u64,
+    mut view: RemoteView,
+) {
     let snap = {
         let Ok(mut guard) = inner.lock() else {
             return;
@@ -266,6 +304,7 @@ fn set_connected(inner: &Arc<Mutex<Inner>>, app: &AppHandle, generation: u64, vi
         if guard.generation != generation || guard.snapshot.target != PlaybackTarget::Computer {
             return;
         }
+        volume::apply_pending_volume(&mut guard, &mut view);
         let next = RemoteControlSnapshot {
             target: PlaybackTarget::Computer,
             connection: RemoteConnection::Connected,
@@ -273,10 +312,12 @@ fn set_connected(inner: &Arc<Mutex<Inner>>, app: &AppHandle, generation: u64, vi
             host: guard.snapshot.host.clone(),
             view: Some(view),
         };
-        if guard.snapshot == next {
+        let changed = guard.snapshot != next;
+        guard.snapshot = next.clone();
+        volume::sync_volume_keys(&mut guard, inner);
+        if !changed {
             return;
         }
-        guard.snapshot = next.clone();
         next
     };
     let _ = app.emit(EVENT, &snap);
@@ -299,6 +340,7 @@ fn set_error(
         if matches!(err, RemoteError::CodeRefused) {
             guard.code_refused = true;
         }
+        volume::clear_volume_step(&mut guard);
         if stop_task {
             if let Some(task) = guard.task.take() {
                 task.abort();
@@ -316,10 +358,12 @@ fn set_error(
                 guard.snapshot.view.clone()
             },
         };
-        if guard.snapshot == next {
+        let changed = guard.snapshot != next;
+        guard.snapshot = next.clone();
+        volume::sync_volume_keys(&mut guard, inner);
+        if !changed {
             return;
         }
-        guard.snapshot = next.clone();
         next
     };
     let _ = app.emit(EVENT, &snap);

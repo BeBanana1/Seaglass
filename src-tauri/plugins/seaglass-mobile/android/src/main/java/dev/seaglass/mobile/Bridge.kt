@@ -102,6 +102,10 @@ object Bridge {
             LinkHandling.openSettings(appContext())
             null
         }
+        "remoteVolumeKeys" -> {
+            RemoteVolumeKeys.active = args.optBoolean("active", false)
+            null
+        }
         else -> throw IllegalArgumentException("unknown command: $command")
     }
 

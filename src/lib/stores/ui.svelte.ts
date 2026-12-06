@@ -42,6 +42,7 @@ export const ui = $state<{
     autoUpdates: true,
     jam: true,
     releaseNotifications: false,
+    remoteVolumeKeys: false,
   },
   nowPlayingPanel: null,
 });
@@ -190,7 +191,7 @@ export async function setDiscord(discord: boolean) {
 /** Switches read by the backend: automatic updates, Jam (#452), new release notifications
  * (#435). */
 export async function setUiToggle(
-  key: "autoUpdates" | "jam" | "releaseNotifications",
+  key: "autoUpdates" | "jam" | "releaseNotifications" | "remoteVolumeKeys",
   value: boolean,
 ) {
   const previous = ui.settings;

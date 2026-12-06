@@ -28,6 +28,8 @@ const MAX_LEN: usize = 256 * 1024;
 const PLAYBACK_LOCAL: [&str; 2] = ["audioDevice", "exclusive"];
 /// Desktop-only settings (Android: ignored on import).
 const UI_DESKTOP: [&str; 4] = ["closeAction", "discord", "zoom", "globalShortcuts"];
+/// Android-only settings (desktop: ignored on import).
+const UI_ANDROID: [&str; 1] = ["remoteVolumeKeys"];
 const PLAYBACK_DESKTOP: &[&str] = &[
     "cacheSize",
     "pauseOnUnplug",
@@ -109,7 +111,7 @@ fn import(
     }
     let mut report = ImportReport::default();
 
-    let ui_skip: &[&str] = if desktop { &[] } else { &UI_DESKTOP };
+    let ui_skip: &[&str] = if desktop { &UI_ANDROID } else { &UI_DESKTOP };
     let mut ui = merge(ui, backup.ui.as_ref(), ui_skip, "ui", &mut report, ui_valid)?;
     ui.pins = pins::normalize(ui.pins).map_err(err)?;
     ui.sorts = sorts::normalize(ui.sorts);
@@ -319,5 +321,29 @@ mod tests {
         let newer = r#"{"format":"seaglass-settings","version":2}"#;
         assert!(import(newer, &d.0, &d.1, true).is_err());
         assert!(import(&"x".repeat(MAX_LEN + 1), &d.0, &d.1, true).is_err());
+    }
+
+    #[test]
+    fn android_ui_keys_are_ignored_on_desktop_only() {
+        let text = backup(
+            serde_json::json!({ "remoteVolumeKeys": true }),
+            serde_json::json!({}),
+        );
+        let d = (UiSettings::default(), PlaybackSettings::default());
+        let (desktop_ui, _, desktop_report) = import(&text, &d.0, &d.1, true).unwrap();
+        assert!(!desktop_ui.remote_volume_keys);
+        assert!(
+            desktop_report
+                .ignored
+                .contains(&"ui.remoteVolumeKeys".into())
+        );
+
+        let (android_ui, _, android_report) = import(&text, &d.0, &d.1, false).unwrap();
+        assert!(android_ui.remote_volume_keys);
+        assert!(
+            android_report
+                .applied
+                .contains(&"ui.remoteVolumeKeys".into())
+        );
     }
 }

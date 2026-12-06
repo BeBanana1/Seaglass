@@ -88,6 +88,8 @@ pub fn run() {
             let ui_settings = commands::settings::load_from(store.as_deref());
             i18n::set(ui_settings.language.resolve());
             ui_settings.apply_to_backend();
+            app.state::<handoff::remote::RemoteControlState>()
+                .set_volume_keys_enabled(app.handle(), ui_settings.remote_volume_keys);
             // Before the remote control, whose tunnel goes through the relay (#452).
             jam::relay_settings::load(store.as_deref());
             // Sending listens to ListenBrainz (#431) and Last.fm (#154), if connected.

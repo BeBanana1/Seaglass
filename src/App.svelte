@@ -55,6 +55,7 @@
   import SelectionBar from "./components/SelectionBar.svelte";
   import { selection } from "./lib/stores/selection.svelte";
   import Toasts from "./components/Toasts.svelte";
+  import RemoteVolumeHud from "./components/RemoteVolumeHud.svelte";
   import TrackAnnouncer from "./components/TrackAnnouncer.svelte";
   import DemoBanner from "./components/DemoBanner.svelte";
   import UpdatePrompt from "./components/UpdatePrompt.svelte";
@@ -346,6 +347,7 @@
   <SelectionBar />
 {/if}
 <Toasts />
+{#if platform.mobile}<RemoteVolumeHud />{/if}
 <TrackAnnouncer />
 {#if __DEMO__}<DemoBanner />{/if}
 <UpdatePrompt />

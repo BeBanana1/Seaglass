@@ -1,9 +1,11 @@
 package dev.seaglass.app
 
 import android.os.Bundle
+import android.view.KeyEvent
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import dev.seaglass.mobile.RemoteVolumeKeys
 
 class MainActivity : TauriActivity() {
   // Back is asked of the UI (`src/lib/backButton.ts`): `window.__seaglassBack()` closes what
@@ -15,6 +17,11 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+  }
+
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    if (RemoteVolumeKeys.handle(event)) return true
+    return super.dispatchKeyEvent(event)
   }
 
   override fun onWebViewCreate(webView: WebView) {
