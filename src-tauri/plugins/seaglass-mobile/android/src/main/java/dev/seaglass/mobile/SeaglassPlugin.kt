@@ -80,15 +80,16 @@ class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** Scans a QR code (#115, #178): `{text}`, or `{}` if the user backed out.
      *  When Play services downloads the scanner module first, progress updates
-     *  (`{percent?}`) are sent on `args.channel`. */
+     *  (`{downloading, percent?}`) are sent on `args.channel`. */
     @Command
     fun scanQr(invoke: Invoke) {
         val args = invoke.parseArgs(ChannelArgs::class.java)
         activity.runOnUiThread {
             QrScanner.scan(
                 activity,
-                onProgress = { percent ->
+                onProgress = { downloading, percent ->
                     val o = JSObject()
+                    o.put("downloading", downloading)
                     if (percent != null) o.put("percent", percent)
                     args.channel.send(o)
                 },
@@ -102,6 +103,13 @@ class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
                 }
             }
         }
+    }
+
+    /** Cancels an in-flight scanner module download before the camera opens (#178). */
+    @Command
+    fun cancelQrScan(invoke: Invoke) {
+        QrScanner.cancelPendingInstall()
+        invoke.resolve()
     }
 
     /** Drive mode (#193): the screen stays on while it is open. */

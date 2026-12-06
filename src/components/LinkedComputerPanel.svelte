@@ -14,6 +14,7 @@
     pushToComputer,
     syncHistoryNow,
   } from "../lib/stores/handoff.svelte";
+  import { go } from "../lib/stores/nav.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t, locale } from "../lib/i18n.svelte";
 
@@ -39,6 +40,7 @@
     alive = false;
     stopDownloadListener?.();
     stopDownloadListener = null;
+    if (downloadingScanner) void commands.cancelQrScan().catch(() => {});
   });
 
   async function link(e: SubmitEvent) {
@@ -64,10 +66,10 @@
     downloadingScanner = false;
     downloadPercent = null;
     try {
-      const unlisten = await events.onQrScannerDownload((percent) => {
+      const unlisten = await events.onQrScannerDownload((state) => {
         if (!alive) return;
-        downloadingScanner = true;
-        downloadPercent = percent;
+        downloadingScanner = state.downloading;
+        downloadPercent = state.percent;
       });
       if (!alive) {
         unlisten();
@@ -83,7 +85,10 @@
         pushToast({
           level: "error",
           message: result.message,
-          action: () => void scan(),
+          action: () => {
+            if (alive) void scan();
+            else go({ name: "settings", section: "app" });
+          },
           actionLabel: t.handoff.retry,
         });
       }
@@ -163,13 +168,10 @@
         <span class="hint">{t.handoff.linkHint}</span>
       </label>
       <div class="handoff-buttons">
-        <button
-          class="update-check"
-          type="button"
-          aria-live="polite"
-          disabled={linking}
-          onclick={scan}
-        >
+        <span class="sr-only" role="status" aria-live="polite">
+          {downloadingScanner ? t.handoff.downloadingScanner : ""}
+        </span>
+        <button class="update-check" type="button" disabled={linking} onclick={scan}>
           {downloadingScanner
             ? downloadPercent !== null
               ? t.handoff.downloadingScannerPct(downloadPercent)

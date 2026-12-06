@@ -13,7 +13,7 @@ use tauri::{AppHandle, State};
 
 use super::{AppState, CmdResult};
 use crate::handoff::{self, Link, LinkInfo};
-use crate::i18n::{tr, trf};
+use crate::i18n::{self, Lang, tr};
 
 #[cfg(target_os = "android")]
 const QR_SCANNER_DOWNLOAD_EVENT: &str = "qr-scanner-download";
@@ -26,6 +26,66 @@ const SCANNER_DOWNLOADING: &str = "scanner-downloading";
 const SCANNER_DOWNLOAD_FAILED: &str = "scanner-download-failed";
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 const SCANNER_FAILED: &str = "scanner-failed";
+
+#[cfg(target_os = "android")]
+const _: () = {
+    assert!(
+        SCANNER_UNAVAILABLE.len() == tauri_plugin_seaglass_mobile::SCANNER_UNAVAILABLE.len()
+            && const_eq(
+                SCANNER_UNAVAILABLE,
+                tauri_plugin_seaglass_mobile::SCANNER_UNAVAILABLE,
+            )
+    );
+    assert!(
+        SCANNER_DOWNLOADING.len() == tauri_plugin_seaglass_mobile::SCANNER_DOWNLOADING.len()
+            && const_eq(
+                SCANNER_DOWNLOADING,
+                tauri_plugin_seaglass_mobile::SCANNER_DOWNLOADING,
+            )
+    );
+    assert!(
+        SCANNER_DOWNLOAD_FAILED.len()
+            == tauri_plugin_seaglass_mobile::SCANNER_DOWNLOAD_FAILED.len()
+            && const_eq(
+                SCANNER_DOWNLOAD_FAILED,
+                tauri_plugin_seaglass_mobile::SCANNER_DOWNLOAD_FAILED,
+            )
+    );
+    assert!(
+        SCANNER_FAILED.len() == tauri_plugin_seaglass_mobile::SCANNER_FAILED.len()
+            && const_eq(SCANNER_FAILED, tauri_plugin_seaglass_mobile::SCANNER_FAILED)
+    );
+};
+
+#[cfg(target_os = "android")]
+const fn const_eq(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Progress update emitted on `qr-scanner-download` while Play services installs the module (#178).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub struct QrScannerDownload {
+    pub downloading: bool,
+    pub percent: Option<u8>,
+}
 
 /// Result of [`scan_computer_link`] (#178): links the computer, reports cancellation, or
 /// returns a retryable module-download error without losing the action.
@@ -81,13 +141,23 @@ pub async fn link_computer(app: AppHandle, link: String) -> CmdResult<LinkInfo> 
 #[cfg(target_os = "android")]
 #[tauri::command]
 pub async fn scan_computer_link(app: AppHandle) -> CmdResult<ScanComputerResult> {
-    let last_pct = Arc::new(AtomicI16::new(-2));
+    let last_state = Arc::new(AtomicI16::new(-3));
     let progress_app = app.clone();
     let scanned = tauri_plugin_seaglass_mobile::native(&app)
-        .scan_qr(move |pct| {
-            let encoded = pct.map(i16::from).unwrap_or(-1);
-            if last_pct.swap(encoded, Ordering::Relaxed) != encoded
-                && let Err(e) = progress_app.emit(QR_SCANNER_DOWNLOAD_EVENT, pct)
+        .scan_qr(move |downloading, pct| {
+            let encoded = if !downloading {
+                -2
+            } else {
+                pct.map(i16::from).unwrap_or(-1)
+            };
+            if last_state.swap(encoded, Ordering::Relaxed) != encoded
+                && let Err(e) = progress_app.emit(
+                    QR_SCANNER_DOWNLOAD_EVENT,
+                    QrScannerDownload {
+                        downloading,
+                        percent: pct,
+                    },
+                )
             {
                 tracing::warn!("qr-scanner-download emit failed: {e}");
             }
@@ -102,11 +172,34 @@ pub async fn scan_computer_link(app: AppHandle) -> CmdResult<ScanComputerResult>
     }
 }
 
+/// Cancels an in-flight QR scanner module download before the camera opens (#178).
+#[tauri::command]
+pub async fn cancel_qr_scan(app: AppHandle) -> CmdResult<()> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = tauri_plugin_seaglass_mobile::native(&app)
+            .cancel_qr_scan()
+            .await;
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = app;
+    Ok(())
+}
+
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn classify_scan_error(raw: &str) -> CmdResult<ScanComputerResult> {
+    classify_scan_error_in(raw, i18n::current())
+}
+
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn classify_scan_error_in(raw: &str, lang: Lang) -> CmdResult<ScanComputerResult> {
+    let pick = |fr: &'static str, en: &'static str| match lang {
+        Lang::Fr => fr,
+        Lang::En => en,
+    };
     if raw.contains(SCANNER_UNAVAILABLE) {
         tracing::warn!("QR scanner unavailable: {raw}");
-        return Err(tr(
+        return Err(pick(
             "scanner indisponible (services Google Play requis) : saisissez l'adresse à la main",
             "scanner unavailable (Google Play services required): type the address instead",
         )
@@ -115,7 +208,7 @@ fn classify_scan_error(raw: &str) -> CmdResult<ScanComputerResult> {
     if raw.contains(SCANNER_DOWNLOAD_FAILED) {
         tracing::warn!("QR scanner module download failed: {raw}");
         return Ok(ScanComputerResult::Retryable {
-            message: tr(
+            message: pick(
                 "impossible de télécharger le scanner : réessayez ou saisissez l'adresse à la main",
                 "could not download the scanner: try again or type the address instead",
             )
@@ -125,7 +218,7 @@ fn classify_scan_error(raw: &str) -> CmdResult<ScanComputerResult> {
     if raw.contains(SCANNER_DOWNLOADING) {
         tracing::warn!("QR scanner module still downloading: {raw}");
         return Ok(ScanComputerResult::Retryable {
-            message: tr(
+            message: pick(
                 "le scanner est encore en cours de téléchargement : réessayez dans un instant",
                 "the scanner is still downloading: try again in a moment",
             )
@@ -134,13 +227,12 @@ fn classify_scan_error(raw: &str) -> CmdResult<ScanComputerResult> {
     }
     tracing::warn!("QR scan failed: {raw}");
     if let Some(code) = extract_error_code(raw, SCANNER_FAILED) {
-        Err(trf!(
-            "échec du scan (code {})",
-            "scan failed (code {})",
-            code
-        ))
+        Err(match lang {
+            Lang::Fr => format!("échec du scan (code {code})"),
+            Lang::En => format!("scan failed (code {code})"),
+        })
     } else {
-        Err(tr("échec du scan", "scan failed").to_owned())
+        Err(pick("échec du scan", "scan failed").to_owned())
     }
 }
 
@@ -209,49 +301,48 @@ pub async fn sync_history(app: AppHandle, force: bool) -> CmdResult<Option<i64>>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::i18n::{self, Lang};
+    use crate::i18n::Lang;
 
     #[test]
     fn classifies_scan_errors_in_both_languages() {
-        let prev = i18n::current();
         for lang in [Lang::En, Lang::Fr] {
-            i18n::set(lang);
-
             let unavail =
-                classify_scan_error("Plugin invoke error: scanner-unavailable: gms=1").unwrap_err();
+                classify_scan_error_in("Plugin invoke error: scanner-unavailable: gms=1", lang)
+                    .unwrap_err();
             assert!(
                 unavail.contains("Google Play"),
                 "expected Google Play message for {lang:?}, got {unavail}"
             );
 
-            let downloading = classify_scan_error("scanner-downloading: code=200").unwrap();
+            let downloading =
+                classify_scan_error_in("scanner-downloading: code=200", lang).unwrap();
             assert!(matches!(downloading, ScanComputerResult::Retryable { .. }));
 
-            let dl_failed = classify_scan_error("scanner-download-failed: state=5 err=0").unwrap();
+            let dl_failed =
+                classify_scan_error_in("scanner-download-failed: state=5 err=0", lang).unwrap();
             assert!(matches!(dl_failed, ScanComputerResult::Retryable { .. }));
             assert_ne!(downloading, dl_failed);
 
-            let with_code = classify_scan_error("scanner-failed: 205").unwrap_err();
+            let with_code = classify_scan_error_in("scanner-failed: 205", lang).unwrap_err();
             assert!(
                 with_code.contains("205"),
                 "expected code 205 in {with_code}"
             );
 
             let wrapped_code =
-                classify_scan_error("Plugin invoke error: scanner-failed: 202 (camera)")
+                classify_scan_error_in("Plugin invoke error: scanner-failed: 202 (camera)", lang)
                     .unwrap_err();
             assert!(
                 wrapped_code.contains("202"),
                 "expected code 202 in {wrapped_code}"
             );
 
-            let empty_code = classify_scan_error("scanner-failed:").unwrap_err();
+            let empty_code = classify_scan_error_in("scanner-failed:", lang).unwrap_err();
             assert!(!empty_code.contains("code"));
 
-            let unknown = classify_scan_error("unexpected internal failure").unwrap_err();
+            let unknown = classify_scan_error_in("unexpected internal failure", lang).unwrap_err();
             assert!(!unknown.contains("unexpected internal failure"));
             assert!(!unknown.contains("code"));
         }
-        i18n::set(prev);
     }
 }

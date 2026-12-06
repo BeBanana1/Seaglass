@@ -123,6 +123,7 @@ export const jamHandlers: Handlers = {
     status: "linked" as const,
     link: (linkedComputer = { host: "192.168.1.20:47801", syncedAt: null, online: true }),
   }),
+  cancel_qr_scan: () => undefined,
   unlink_computer: () => void (linkedComputer = null),
   handoff_pull: () => undefined,
   handoff_push: () => undefined,

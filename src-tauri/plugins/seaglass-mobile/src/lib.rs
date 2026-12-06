@@ -74,6 +74,8 @@ struct ScanArgs<'a> {
 #[derive(Deserialize)]
 struct ScanProgress {
     #[serde(default)]
+    downloading: bool,
+    #[serde(default)]
     percent: Option<u8>,
 }
 
@@ -105,14 +107,14 @@ impl<R: Runtime> Native<R> {
     /// [`SCANNER_FAILED`].
     pub async fn scan_qr(
         &self,
-        on_progress: impl Fn(Option<u8>) + Send + Sync + 'static,
+        on_progress: impl Fn(bool, Option<u8>) + Send + Sync + 'static,
     ) -> Result<Option<String>, String> {
         require_activity()?;
         let channel = tauri::ipc::Channel::new(move |body| {
             if let tauri::ipc::InvokeResponseBody::Json(json) = body
                 && let Ok(progress) = serde_json::from_str::<ScanProgress>(&json)
             {
-                on_progress(progress.percent);
+                on_progress(progress.downloading, progress.percent);
             }
             Ok(())
         });
@@ -121,6 +123,11 @@ impl<R: Runtime> Native<R> {
             .await
             .map(|r| r.text)
             .map_err(|e| e.to_string())
+    }
+
+    /// Cancels an in-flight scanner module download before the camera opens (#178).
+    pub async fn cancel_qr_scan(&self) -> Result<(), String> {
+        self.call("cancelQrScan", ()).await
     }
 
     /// Opens `url` in a full-screen WebView, without access to the app's IPC, and returns
