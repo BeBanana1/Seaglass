@@ -1,7 +1,6 @@
 # Linux (#17)
 
-Status: the app builds and plays on Linux, with no published package and no updates. mpv comes from the
-system (`apt install mpv`), it is not bundled.
+Status: the AppImage is built and published alongside Windows and Android (`pnpm release:all`, #313), with signed automatic updates (#314). mpv comes from the system (`apt install mpv`), it is not bundled.
 
 ## What differs from the Windows desktop
 
@@ -13,9 +12,12 @@ system (`apt install mpv`), it is not bundled.
 | Exclusive mode (#245) | `--audio-exclusive` | not offered: neither PipeWire nor PulseAudio provide it through mpv, the switch is hidden (`exclusive_available`) |
 | mpv | bundled; `PATH` only in debug (#261) | the system's (`PATH`, in release too: `execvp` does not search the current folder) |
 | Stopping mpv on a crash | Job Object (`mpv/job.rs`) | `prctl(PR_SET_PDEATHSIG, SIGKILL)` (`process::die_with_parent`) |
-| mpv IPC | named pipe | Unix socket in the temporary folder |
+| mpv IPC | named pipe | Unix socket in `$XDG_RUNTIME_DIR` (falling back to the temporary folder) |
 | Sign-in | WebView2 window, redirect intercepted | system browser, redirect address pasted into the app (see below) |
-| Media controls | SMTC | nothing yet (MPRIS to do, separate issue) |
+| Media controls | SMTC | MPRIS (`integrations/mpris/`, `zbus` 5, #312; details in [`system.md`](system.md)) |
+| Notifications | WinRT toast | `org.freedesktop.Notifications` over D-Bus (`integrations/notify/dbus.rs`, #435) |
+| Discord presence | Windows named pipe | `$XDG_RUNTIME_DIR/discord-ipc-<n>` (plus `/tmp`, XDG config/cache/runtime dirs, #215) |
+| Updates | signed NSIS installer | signed AppImage (`latest.json`, #314) |
 | Tokens | Credential Manager (`windows-native`) | Secret Service (`sync-secret-service` + `crypto-rust`, a Linux-target-only dependency in `Cargo.toml`): needs a keyring (GNOME Keyring, KWallet). Without a backend, `keyring` 3 falls back to an **in-memory** store and the session is lost on close: that was the case before (#17). With no service available, sign-in fails with an error instead of silently losing the session. `secret-service` and `zbus` 4 appear in `Cargo.lock` through an optional `keyring` feature, without being compiled |
 
 Bit-perfect: PipeWire follows the stream's sample rate if `default.clock.allowed-rates` contains
@@ -53,7 +55,7 @@ WSL is for checking that the app starts, signs in and plays, not the quality.
 Packages (Ubuntu 24.04, as root: `wsl -u root`):
 
 ```bash
-apt-get install -y pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libxdo-dev file patchelf mpv gnome-keyring libsecret-tools
+apt-get install -y build-essential libssl-dev pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libxdo-dev file patchelf gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-gl gstreamer1.0-plugins-x mpv gnome-keyring libsecret-tools
 ```
 
 Node 20+ (Vite 8) is not in the Ubuntu 24.04 repositories: the frontend is built on

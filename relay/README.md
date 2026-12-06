@@ -5,17 +5,19 @@ Makes a Seaglass Jam reachable from the Internet (#25, step 3a): guests do not n
 - The host's app connects over WebSocket to `/host` (outgoing connection: no port to open on the host's side, works behind a mobile network).
 - Guests open `https://<relay>/j/<id>/#<code>` (QR code). The page is the local Jam's (`src-tauri/src/jam/page/`, embedded at build time).
 - Device tunnels (#430): a PC connects to `/device` (same key) and its linked phone calls it through `POST /d/<id>`, for playback handoff and listening history. Bodies are end-to-end encrypted by both devices: the relay cannot read them. Details in `docs/jam.md`.
-- Their calls (`join`, `search`, `add`, `state`) are forwarded to the host, which alone talks to TIDAL and to the player. The relay serves the state stream (`api/events`) itself, from the last state pushed by the host.
-- The relay only sees track titles, first names and the Jam code: never a TIDAL token, stream URL or audio.
+- Their calls (`join`, `search`, `add`, `add-album`, `remove`, `pause`, `blind-answer`, `volume`, `skip`, `lyrics`, `state`) are forwarded to the host, which alone talks to TIDAL and to the player. The relay serves the state stream (`api/events`) itself, from the last state pushed by the host.
+- The relay only sees Jam metadata (track/album titles, guest first names, lyrics, blind test choices/answers, volume/skip actions, and the Jam code): never a TIDAL token, stream URL or audio.
 
 Protocol: `src/protocol.rs`.
 
 ## Security and limits
 
-- **Build key** (`SEAGLASS_RELAY_KEY`, `Authorization: Bearer …` header on `/host`): the same value in the app's `.env`. It keeps out bots scanning the Internet. It is not a secret: anyone can extract it from a distributed app. Protection comes from the limits below.
-- 128-bit Jam identifier in the link, access code checked by the host (and by the relay for the state stream, 10 failed attempts per address).
+- **Build key** (`SEAGLASS_RELAY_KEY`, `Authorization: Bearer …` header on `/host` and `/device`): the same value in the app's `.env`. It keeps out bots scanning the Internet. It is not a secret: anyone can extract it from a distributed app. Protection comes from the limits below.
+- 128-bit Jam identifier in the link, access code checked by the host (and by the relay for the state stream, 10 failed attempts per address; fail-closed once `MAX_FAILING_ADDRESSES = 10_000` is reached).
 - At most 20 open Jams (`RELAY_MAX_JAMS`), of which 3 for the same host address (`RELAY_MAX_JAMS_PER_ADDRESS`), 10 creations per address per hour, 12 h lifetime, 30 min for the host to come back after a drop or a screen-off pause (same address, same QR code). Resuming uses the Jam's secret, even if the relay still believes the old connection is open: a phone that switches networks comes back before the relay has noticed the drop.
-- 300 calls per minute per address (several guests on mobile data often share an address), 10 wrong codes per quarter hour per address for a Jam, 2 KiB bodies, 64 open pages per Jam, 256 KiB host messages, host answer awaited for 15 s.
+- WebSocket handshake limits on `/host` and `/device`: 30 upgrades per minute per address (`429`), at most 8 concurrent pre-`Hello` slots (`503`), and a 5 s `Hello` timeout.
+- 300 calls per minute per address across guest calls and `api/events` (several guests on mobile data often share an address), 10 wrong codes per quarter hour per address for a Jam, 2 KiB bodies, 5–20 s body read timeout (`408 timeout`), 64 open pages per Jam, 256 KiB host messages, host answer awaited for 15 s.
+- Device tunnels (`/device` and `/d/<id>`): at most 200 active devices and 3 per address, 120 calls per minute per address, 8 MiB request bodies with required `Content-Length` (`411` otherwise) and an 8 MiB per-device upload cap (out of the 16 MiB shared budget), 4 MiB PC WebSocket messages, 16 pending calls per device, 30 s answer timeout.
 - "Address" means an IPv4 address or an IPv6 /64 network. A body is only read once its call has passed the rate limit and found its Jam or device; phone packets in memory share a 16 MiB budget, and a PC's connection is only read while its phone awaits an answer, 4 at a time (the container has 128 MiB).
 - Read-only container, no capabilities, non-root user, 128 MB of memory.
 
