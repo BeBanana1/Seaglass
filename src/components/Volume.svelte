@@ -3,11 +3,17 @@
   // that of the backend; only the drag in progress is kept locally.
   import { commands } from "../lib/ipc";
   import { player, stepVolume } from "../lib/stores/player.svelte";
+  import { remoteControl, sendRemote } from "../lib/stores/remoteControl.svelte";
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
   import { ui } from "../lib/stores/ui.svelte";
 
-  const v = $derived(player.state.volume);
+  const isRemote = $derived(remoteControl.isComputer);
+  const rv = $derived(remoteControl.view);
+  const v = $derived(
+    isRemote ? { level: rv?.volume ?? 0, muted: rv?.muted ?? false } : player.state.volume,
+  );
+  const disabled = $derived(isRemote && !rv);
   /** Value being dragged, so that the slider does not jump between two states. */
   let dragging = $state<number | null>(null);
   const shown = $derived(dragging ?? (v.muted ? 0 : v.level));
@@ -24,7 +30,7 @@
   // `wheel` must be non-passive to prevent the page from scrolling.
   $effect(() => {
     const onWheel = (e: WheelEvent) => {
-      if (e.deltaY === 0) return;
+      if (e.deltaY === 0 || remoteControl.isComputer) return;
       e.preventDefault();
       stepVolume(e.deltaY < 0 ? 1 : -1);
     };
@@ -34,7 +40,17 @@
 
   function onInput(value: number) {
     dragging = value;
-    void commands.setVolume(value);
+    if (!remoteControl.isComputer) void commands.setVolume(value);
+  }
+
+  function onChange(value: number) {
+    dragging = null;
+    if (remoteControl.isComputer) void sendRemote({ kind: "volume", level: value });
+  }
+
+  function toggleMute() {
+    if (remoteControl.isComputer) void sendRemote({ kind: "muted", muted: shown > 0 });
+    else void commands.setMuted(shown > 0);
   }
 </script>
 
@@ -42,7 +58,8 @@
   <button
     class="mute"
     class:off={shown === 0}
-    onclick={() => commands.setMuted(shown > 0)}
+    {disabled}
+    onclick={toggleMute}
     aria-label={label}
     title={label}
   >
@@ -56,10 +73,11 @@
       max="100"
       step="1"
       value={shown}
+      {disabled}
       aria-label={t.player.volume}
       aria-valuetext={t.format.percent(shown)}
       oninput={(e) => onInput(e.currentTarget.valueAsNumber)}
-      onchange={() => (dragging = null)}
+      onchange={(e) => onChange(e.currentTarget.valueAsNumber)}
     />
   </div>
 </div>

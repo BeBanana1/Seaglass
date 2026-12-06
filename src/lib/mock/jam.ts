@@ -1,8 +1,16 @@
 // Jam, relay, remote control and handoff in the mock backend.
 
-import { params, type Handlers } from "./core";
+import { emit, fx, params, type Handlers } from "./core";
 import { manual } from "./player";
-import type { RelayView } from "../ipc";
+import type {
+  GuestTrack,
+  PlaybackTarget,
+  RelayView,
+  RemoteAction,
+  RemoteControlSnapshot,
+  RemoteView,
+  Track,
+} from "../ipc";
 
 // Jam (#25): `?jam=1` shows it started online, `?jam=local` on the local network,
 // `?jam=reconnecting` reconnecting; with `manual=1`, the first track of the manual queue is
@@ -83,6 +91,68 @@ let linkedComputer: { host: string; syncedAt: number | null; online: boolean } |
     ? { host: "192.168.1.20:47801", syncedAt: Date.now() - 3_600_000, online: true }
     : null;
 
+function toGuestTrack(t: Track): GuestTrack {
+  return {
+    id: t.id,
+    title: t.version ? `${t.title} (${t.version})` : t.title,
+    artists: t.artists.map((a) => a.name).join(", "),
+    album: t.album.title,
+    cover: t.album.coverSmallUrl ?? t.album.coverUrl,
+    duration: t.duration,
+    by: null,
+    batch: null,
+  };
+}
+
+const remoteTracks = fx.album.tracks.map(toGuestTrack);
+let remoteIdx = Math.min(1, remoteTracks.length - 1);
+let remoteManual = fx.playlist.tracks.slice(0, 2).map(toGuestTrack);
+const remoteParam = params.get("remoteTarget");
+let mockRemoteView: RemoteView = {
+  now: remoteTracks[remoteIdx] ?? null,
+  paused: false,
+  loading: false,
+  position: 42,
+  duration: remoteTracks[remoteIdx]?.duration ?? 0,
+  volume: 65,
+  muted: false,
+  shuffle: false,
+  repeat: "off",
+  hasPrevious: true,
+  hasNext: true,
+  manual: remoteManual,
+  upcoming: remoteTracks.slice(remoteIdx + 1),
+};
+let remoteControlState: RemoteControlSnapshot =
+  linkedComputer && remoteParam === "1"
+    ? {
+        target: "computer",
+        connection: "connected",
+        error: null,
+        host: linkedComputer.host,
+        view: mockRemoteView,
+      }
+    : linkedComputer && remoteParam === "off"
+      ? {
+          target: "computer",
+          connection: "error",
+          error:
+            "la télécommande n'est pas activée sur l'ordinateur (Réglages › Application › Télécommande)",
+          host: linkedComputer.host,
+          view: null,
+        }
+      : {
+          target: "phone",
+          connection: "disconnected",
+          error: null,
+          host: null,
+          view: null,
+        };
+
+function emitRemoteControl() {
+  emit("remote-control-state", remoteControlState);
+}
+
 export const jamHandlers: Handlers = {
   jam_status: () => jam,
   jam_online_available: () => relay.usable,
@@ -124,9 +194,142 @@ export const jamHandlers: Handlers = {
     link: (linkedComputer = { host: "192.168.1.20:47801", syncedAt: null, online: true }),
   }),
   cancel_qr_scan: () => undefined,
-  unlink_computer: () => void (linkedComputer = null),
-  handoff_pull: () => undefined,
-  handoff_push: () => undefined,
+  unlink_computer: () => {
+    linkedComputer = null;
+    remoteControlState = {
+      target: "phone",
+      connection: "disconnected",
+      error: null,
+      host: null,
+      view: null,
+    };
+    emitRemoteControl();
+  },
+  handoff_pull: () => {
+    remoteControlState = {
+      target: "phone",
+      connection: "disconnected",
+      error: null,
+      host: null,
+      view: null,
+    };
+    emitRemoteControl();
+  },
+  handoff_push: () => {
+    if (linkedComputer && remoteParam !== "off") {
+      remoteControlState = {
+        target: "computer",
+        connection: "connected",
+        error: null,
+        host: linkedComputer.host,
+        view: mockRemoteView,
+      };
+      emitRemoteControl();
+    }
+  },
+  remote_control_state: () => remoteControlState,
+  set_playback_target: ({ target }) => {
+    const next = target as PlaybackTarget;
+    if (next === "phone") {
+      remoteControlState = {
+        target: "phone",
+        connection: "disconnected",
+        error: null,
+        host: null,
+        view: null,
+      };
+    } else if (!linkedComputer) {
+      throw new Error("aucun ordinateur lié");
+    } else if (remoteParam === "off") {
+      remoteControlState = {
+        target: "computer",
+        connection: "error",
+        error:
+          "la télécommande n'est pas activée sur l'ordinateur (Réglages › Application › Télécommande)",
+        host: linkedComputer.host,
+        view: null,
+      };
+    } else {
+      remoteControlState = {
+        target: "computer",
+        connection: "connected",
+        error: null,
+        host: linkedComputer.host,
+        view: mockRemoteView,
+      };
+    }
+    emitRemoteControl();
+    return remoteControlState;
+  },
+  set_remote_visible: () => undefined,
+  remote_control_action: ({ action }) => {
+    const a = action as RemoteAction;
+    if (remoteControlState.target !== "computer" || !remoteControlState.view) {
+      throw new Error("aucun ordinateur actif");
+    }
+    const v = { ...mockRemoteView };
+    switch (a.kind) {
+      case "setPaused":
+        v.paused = a.paused;
+        break;
+      case "next":
+        if (remoteManual.length > 0) {
+          v.now = remoteManual.shift()!;
+        } else if (remoteIdx + 1 < remoteTracks.length) {
+          v.now = remoteTracks[++remoteIdx];
+        }
+        v.position = 0;
+        v.duration = v.now?.duration ?? 0;
+        v.manual = [...remoteManual];
+        v.upcoming = remoteTracks.slice(remoteIdx + 1);
+        break;
+      case "previous":
+        if (v.position > 3 || remoteIdx === 0) v.position = 0;
+        else {
+          v.now = remoteTracks[--remoteIdx];
+          v.position = 0;
+          v.duration = v.now?.duration ?? 0;
+          v.upcoming = remoteTracks.slice(remoteIdx + 1);
+        }
+        break;
+      case "seek":
+        v.position = Math.floor(a.seconds);
+        break;
+      case "volume":
+        v.volume = a.level;
+        if (a.level > 0) v.muted = false;
+        break;
+      case "muted":
+        v.muted = a.muted;
+        break;
+      case "shuffle":
+        v.shuffle = a.enabled;
+        break;
+      case "repeat":
+        v.repeat = a.mode;
+        break;
+      case "jump":
+        if (a.part === "manual") {
+          remoteManual.splice(0, a.index);
+          v.now = remoteManual.shift() ?? v.now;
+          v.manual = [...remoteManual];
+        } else {
+          remoteIdx += 1 + a.index;
+          v.now = remoteTracks[remoteIdx] ?? v.now;
+          v.upcoming = remoteTracks.slice(remoteIdx + 1);
+        }
+        v.position = 0;
+        v.duration = v.now?.duration ?? 0;
+        break;
+      case "remove":
+        remoteManual = remoteManual.filter((t) => t.id !== a.trackId);
+        v.manual = [...remoteManual];
+        break;
+    }
+    mockRemoteView = v;
+    remoteControlState = { ...remoteControlState, view: v };
+    emitRemoteControl();
+  },
   sync_history: () => (linkedComputer ? (linkedComputer.syncedAt = Date.now()) : null),
   open_handoff_pairing: () => {
     if (!handoffOn) throw new Error("activez d'abord « Accepter les transferts »");

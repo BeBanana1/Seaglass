@@ -14,12 +14,15 @@
 //! and the key are learned from the PC on the local network and kept with the link.
 
 pub mod history;
+pub mod remote;
 pub mod sealed;
 
 mod credentials;
 mod transport;
 
 pub use credentials::{clear, load, save, save_relay};
+#[cfg(test)]
+pub(crate) use transport::RemoteError;
 use transport::{refused, unreachable_pc};
 
 use serde::Serialize;

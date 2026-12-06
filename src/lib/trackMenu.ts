@@ -118,16 +118,22 @@ export function trackMenu(
   }
   entries.push("separator");
 
-  entries.push(
-    {
-      label: m.trackRadio,
-      icon: "radio",
-      action: () => go({ name: "radio", seed: "track", id: track.id }),
-    },
-    { label: m.goToAlbum, icon: "album", action: () => go({ name: "album", id: track.album.id }) },
-  );
+  entries.push({
+    label: m.trackRadio,
+    icon: "radio",
+    action: () => go({ name: "radio", seed: "track", id: track.id }),
+  });
+  if (track.album.id > 0) {
+    entries.push({
+      label: m.goToAlbum,
+      icon: "album",
+      action: () => go({ name: "album", id: track.album.id }),
+    });
+  }
   // One entry per artist: "Go to artist" alone would be ambiguous on a featuring.
+  // Synthetic tracks from the remote control carry `id: 0` when only names are known.
   for (const artist of track.artists) {
+    if (artist.id <= 0) continue;
     entries.push({
       label: track.artists.length > 1 ? m.goTo(artist.name) : m.goToArtist,
       icon: "artist",
@@ -149,7 +155,7 @@ export function trackMenu(
   });
   // Main artist only: a guest is blocked from one of their own tracks.
   const main = track.artists[0];
-  if (main) {
+  if (main && main.id > 0) {
     entries.push({
       label: m.blockArtist(main.name),
       icon: "block",

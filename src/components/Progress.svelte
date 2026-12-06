@@ -1,6 +1,11 @@
 <script lang="ts">
   import { commands } from "../lib/ipc";
   import { followPosition, player } from "../lib/stores/player.svelte";
+  import {
+    followRemotePosition,
+    remoteControl,
+    sendRemote,
+  } from "../lib/stores/remoteControl.svelte";
   import { formatTime } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
   import { eggs } from "../lib/eggs/eggs.svelte";
@@ -18,10 +23,17 @@
   // The displayed time only changes every second, and the bar advances by a few pixels per
   // second. The themes style `.fill` by its width (gradients, Cassette reels): no compositor
   // animation here, unlike the Android mini player.
-  $effect(() => followPosition((p) => (position = p), 1));
+  $effect(() =>
+    remoteControl.isComputer
+      ? followRemotePosition((p) => (position = p), 1)
+      : followPosition((p) => (position = p), 1),
+  );
 
+  const isRemote = $derived(remoteControl.isComputer);
+  const rv = $derived(remoteControl.view);
   const s = $derived(player.state);
-  const duration = $derived(s.duration);
+  const hasTrack = $derived(isRemote ? !!rv?.now : !!s.track);
+  const duration = $derived(isRemote ? (rv?.duration ?? 0) : s.duration);
   const shown = $derived(dragging ?? position);
   /** August 1st (#399): the bar follows the second hand of a station clock, stop included.
    *  Not while dragging, nor in the time displayed as digits. */
@@ -30,7 +42,9 @@
   );
   const ratio = $derived(duration ? Math.min(bar / duration, 1) : 0);
   /** Part already in memory (#453), as a lighter band under the progress. */
-  const cachedRatio = $derived(s.track && duration ? Math.min(s.cached / duration, 1) : 0);
+  const cachedRatio = $derived(
+    !isRemote && s.track && duration ? Math.min(s.cached / duration, 1) : 0,
+  );
   /** The time text only changes every second: no recomputation on every frame. */
   const shownText = $derived(formatTime(Math.floor(shown)));
   /** Last seconds of the track, when the next one is preloaded (same 30 s threshold as
@@ -39,7 +53,8 @@
 
   async function seekTo(value: number) {
     dragging = null;
-    await commands.seek(value);
+    if (remoteControl.isComputer) await sendRemote({ kind: "seek", seconds: value });
+    else await commands.seek(value);
   }
 </script>
 
@@ -51,17 +66,17 @@
     <input
       type="range"
       min="0"
-      max={s.duration || 1}
+      max={duration || 1}
       step="0.1"
       value={bar}
-      disabled={!s.track || !s.duration}
+      disabled={!hasTrack || !duration}
       aria-label={t.player.position}
-      aria-valuetext={t.player.positionOf(shownText, formatTime(s.duration))}
+      aria-valuetext={t.player.positionOf(shownText, formatTime(duration))}
       oninput={(e) => (dragging = e.currentTarget.valueAsNumber)}
       onchange={(e) => seekTo(e.currentTarget.valueAsNumber)}
     />
   </div>
-  <span class="time mono">{formatTime(s.duration)}</span>
+  <span class="time mono">{formatTime(duration)}</span>
 </div>
 
 <style>

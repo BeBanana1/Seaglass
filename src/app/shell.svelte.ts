@@ -12,10 +12,12 @@ import { clearLibrary } from "../lib/stores/library.svelte";
 import { clearHomeCache } from "../views/Home.svelte";
 import { clearFeedCache } from "../views/Feed.svelte";
 import { clearSearchCache } from "../views/Search.svelte";
+import { remoteControl, selectPhone } from "../lib/stores/remoteControl.svelte";
 import { current, go } from "../lib/stores/nav.svelte";
 
 /** Clears all per-account frontend stores and view caches on sign-out or session loss. */
 export function clearSessionStores() {
+  if (remoteControl.isComputer) void selectPhone();
   clearLikes();
   clearLater();
   clearFeed();

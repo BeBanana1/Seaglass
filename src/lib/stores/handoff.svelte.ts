@@ -5,6 +5,8 @@
 import { commands, events, type LinkedComputer } from "../ipc";
 import { t } from "../i18n.svelte";
 import { platform } from "../platform.svelte";
+import { closeMenu, menu, openMenu } from "./menu.svelte";
+import { remoteControl, selectComputer, selectPhone } from "./remoteControl.svelte";
 import { pushToast } from "./toasts.svelte";
 
 export const handoff = $state<{
@@ -48,6 +50,38 @@ export const pullHere = () => run(commands.handoffPull, t.handoff.pulled);
 
 /** "Continue on the computer". */
 export const pushToComputer = () => run(commands.handoffPush, t.handoff.pushed);
+
+/** Unified device picker (#176): switch control target or transfer playback. */
+export function openDeviceMenu(anchor: HTMLElement, opts?: { onSelectComputer?: () => void }) {
+  if (menu.open?.from === anchor) return closeMenu();
+  const rect = anchor.getBoundingClientRect();
+  const host = handoff.linked?.host ?? "";
+  openMenu({
+    x: rect.left,
+    y: rect.bottom + 4,
+    entries: [
+      {
+        label: t.handoff.thisPhone,
+        icon: "devices",
+        checked: !remoteControl.isComputer,
+        action: () => void selectPhone(),
+      },
+      {
+        label: t.handoff.computer(host),
+        icon: "devices",
+        checked: remoteControl.isComputer,
+        action: () =>
+          void selectComputer().then((ok) => {
+            if (ok) opts?.onSelectComputer?.();
+          }),
+      },
+      "separator",
+      { label: t.handoff.pull, icon: "devices", action: pullHere },
+      { label: t.handoff.push, icon: "devices", action: pushToComputer },
+    ],
+    from: anchor,
+  });
+}
 
 /** "Sync" in Settings: listening history exchanged right away (#430). */
 export async function syncHistoryNow() {

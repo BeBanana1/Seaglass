@@ -4,6 +4,7 @@
   import { commands, type QueuePart, type Track } from "../lib/ipc";
   import { player } from "../lib/stores/player.svelte";
   import { queue } from "../lib/stores/queue.svelte";
+  import { remoteControl, sendRemote } from "../lib/stores/remoteControl.svelte";
   import { pushToast, pushUndoToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
   import { fullTitle } from "../lib/format";
@@ -19,7 +20,10 @@
   /** `current`: also show the current track (useless if the view already shows it large). */
   let { current = true }: { current?: boolean } = $props();
 
-  const clearable = $derived(queue.view.manual.length > 0 || queue.view.upcoming.length > 0);
+  const isRemote = $derived(remoteControl.isComputer);
+  const manualTracks = $derived(isRemote ? remoteControl.manualTracks : queue.view.manual);
+  const upcomingTracks = $derived(isRemote ? remoteControl.upcomingTracks : queue.view.upcoming);
+  const clearable = $derived(!isRemote && (manualTracks.length > 0 || upcomingTracks.length > 0));
 
   /** The whole queue, not only the displayed tracks (#327). */
   async function saveAsPlaylist() {
@@ -55,6 +59,11 @@
   }
 
   async function remove(index: number) {
+    if (isRemote) {
+      const track = manualTracks[index];
+      if (track) await sendRemote({ kind: "remove", trackId: track.id });
+      return;
+    }
     try {
       await commands.removeFromQueue(index);
       pushUndoToast(t.player.removedFromQueue, undo);
@@ -63,10 +72,14 @@
     }
   }
 
-  const currentTrack = $derived(player.currentTrack);
+  const currentTrack = $derived(isRemote ? remoteControl.currentTrack : player.currentTrack);
 
   /** Plays a track of the queue (#167): those before it are skipped. */
   async function play(part: QueuePart, index: number, track: Track) {
+    if (isRemote) {
+      await sendRemote({ kind: "jump", part, index, trackId: track.id });
+      return;
+    }
     try {
       await commands.playFromQueue(part, index, track.id);
     } catch (e) {
@@ -95,7 +108,7 @@
   }
 
   $effect(() => {
-    void queue.view.manual;
+    void manualTracks;
     if (!pendingFocus || !manualList) return;
     const { index, button } = pendingFocus;
     pendingFocus = null;
@@ -103,7 +116,8 @@
   });
 
   function onKeydown(e: KeyboardEvent, i: number) {
-    const to = keyboardMove(e, i, queue.view.manual.length);
+    if (isRemote) return;
+    const to = keyboardMove(e, i, manualTracks.length);
     if (to === null) return;
     const item = e.currentTarget as HTMLElement;
     const buttons = Array.from(item.querySelectorAll("button"));
@@ -115,9 +129,7 @@
   }
 
   const empty = $derived(
-    queue.view.manual.length === 0 &&
-      queue.view.upcoming.length === 0 &&
-      (!current || !currentTrack),
+    manualTracks.length === 0 && upcomingTracks.length === 0 && (!current || !currentTrack),
   );
 </script>
 
@@ -144,31 +156,31 @@
     </div>
   {/if}
 
-  {#if queue.view.manual.length > 0}
-    <h3 title={t.player.reorderHint}>{t.player.nextInQueue}</h3>
+  {#if manualTracks.length > 0}
+    <h3 title={isRemote ? undefined : t.player.reorderHint}>{t.player.nextInQueue}</h3>
     <div
       role="list"
       class="queue-manual"
       bind:this={manualList}
-      ondragleave={(e) => reorder.dragleave(e, manualList)}
+      ondragleave={(e) => !isRemote && reorder.dragleave(e, manualList)}
     >
-      {#each queue.view.manual as track, i (`${i}-${track.id}`)}
-        {@const last = queue.view.manual.length - 1}
+      {#each manualTracks as track, i (`${i}-${track.id}`)}
+        {@const last = manualTracks.length - 1}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
           class="queue-item"
-          class:touch={platform.mobile}
-          class:dragging={reorder.from === i}
-          class:drop-before={reorder.marker(i)}
-          class:drop-after={i === last && reorder.marker(i + 1)}
-          draggable={platform.mobile ? undefined : "true"}
-          ondragstart={(e) => reorder.dragstart(e, i)}
-          ondragover={(e) => reorder.dragover(e, i)}
-          ondrop={(e) => reorder.drop(e)}
-          ondragend={() => reorder.end()}
+          class:touch={platform.mobile && !isRemote}
+          class:dragging={!isRemote && reorder.from === i}
+          class:drop-before={!isRemote && reorder.marker(i)}
+          class:drop-after={!isRemote && i === last && reorder.marker(i + 1)}
+          draggable={!isRemote && !platform.mobile ? "true" : undefined}
+          ondragstart={(e) => !isRemote && reorder.dragstart(e, i)}
+          ondragover={(e) => !isRemote && reorder.dragover(e, i)}
+          ondrop={(e) => !isRemote && reorder.drop(e)}
+          ondragend={() => !isRemote && reorder.end()}
           onkeydown={(e) => onKeydown(e, i)}
           use:touchReorder={{
-            enabled: platform.mobile,
+            enabled: platform.mobile && !isRemote,
             index: i,
             reorder,
             items: manualItems,
@@ -180,11 +192,11 @@
             compact
             onPlay={() => play("manual", i, track)}
             onRemove={() => remove(i)}
-            onMoveUp={i > 0 ? () => move(i, i - 1) : undefined}
-            onMoveDown={i < last ? () => move(i, i + 1) : undefined}
-            addedBy={guestOf(track.id)}
+            onMoveUp={!isRemote && i > 0 ? () => move(i, i - 1) : undefined}
+            onMoveDown={!isRemote && i < last ? () => move(i, i + 1) : undefined}
+            addedBy={isRemote ? undefined : guestOf(track.id)}
           />
-          {#if platform.mobile}
+          {#if platform.mobile && !isRemote}
             <!-- For keyboard and screen readers: Alt+↑ / Alt+↓ and the menu's Move up / Down. -->
             <span class="queue-handle" aria-hidden="true"><Icon name="grip" size={18} /></span>
           {/if}
@@ -193,8 +205,8 @@
     </div>
   {/if}
 
-  {#if queue.view.upcoming.length > 0}
-    {#if queue.view.radio}
+  {#if upcomingTracks.length > 0}
+    {#if !isRemote && queue.view.radio}
       <!-- The rest is a radio that extends the exhausted queue (#78). -->
       <h3 class="queue-radio">
         <Icon name="radio" size={14} />
@@ -204,12 +216,12 @@
       <h3>{t.player.upNext}</h3>
     {/if}
     <div role="list">
-      {#each queue.view.upcoming as track, i (`${i}-${track.id}`)}
+      {#each upcomingTracks as track, i (`${i}-${track.id}`)}
         <TrackRow {track} compact actions={false} onPlay={() => play("upcoming", i, track)} />
       {/each}
       <!-- #399: on February 29th, a fake "hidden track" closes the queue, like on a disc.
            Neither clickable, nor read by screen readers. -->
-      {#if eggs.date === "leapDay"}
+      {#if !isRemote && eggs.date === "leapDay"}
         <div class="hidden-track" aria-hidden="true">
           <span class="hidden-title">{t.eggs.hiddenTrack}</span>
           <span class="hidden-time mono">–:––</span>

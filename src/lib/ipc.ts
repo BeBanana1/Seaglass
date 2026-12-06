@@ -28,6 +28,7 @@ import type { EqProfile } from "./bindings/EqProfile";
 import type { FeedItem } from "./bindings/FeedItem";
 import type { GlobalAction } from "./bindings/GlobalAction";
 import type { GlobalShortcutsStatus } from "./bindings/GlobalShortcutsStatus";
+import type { GuestTrack } from "./bindings/GuestTrack";
 import type { HomeFeed } from "./bindings/HomeFeed";
 import type { HomeLayout } from "./bindings/HomeLayout";
 import type { HomeSection } from "./bindings/HomeSection";
@@ -62,6 +63,7 @@ import type { PlayHistory } from "./bindings/PlayHistory";
 import type { PlaySource } from "./bindings/PlaySource";
 import type { PlayStats } from "./bindings/PlayStats";
 import type { PlaybackSettings } from "./bindings/PlaybackSettings";
+import type { PlaybackTarget } from "./bindings/PlaybackTarget";
 import type { PlayerState } from "./bindings/PlayerState";
 import type { PlaylistFolder } from "./bindings/PlaylistFolder";
 import type { PlaylistItem } from "./bindings/PlaylistItem";
@@ -79,7 +81,11 @@ import type { RecapPeriod } from "./bindings/RecapPeriod";
 import type { RelayChange } from "./bindings/RelayChange";
 import type { RelayView } from "./bindings/RelayView";
 import type { Release } from "./bindings/Release";
+import type { RemoteAction } from "./bindings/RemoteAction";
+import type { RemoteConnection } from "./bindings/RemoteConnection";
+import type { RemoteControlSnapshot } from "./bindings/RemoteControlSnapshot";
 import type { RemoteStatus } from "./bindings/RemoteStatus";
+import type { RemoteView } from "./bindings/RemoteView";
 import type { Repeat } from "./bindings/Repeat";
 import type { ScanComputerResult } from "./bindings/ScanComputerResult";
 import type { SearchResults } from "./bindings/SearchResults";
@@ -149,6 +155,7 @@ export type { FeedItem } from "./bindings/FeedItem";
 export type { GlobalAction } from "./bindings/GlobalAction";
 export type { GlobalShortcuts } from "./bindings/GlobalShortcuts";
 export type { GlobalShortcutsStatus } from "./bindings/GlobalShortcutsStatus";
+export type { GuestTrack } from "./bindings/GuestTrack";
 export type { HiresEdition } from "./bindings/HiresEdition";
 export type { HiresUpgrade } from "./bindings/HiresUpgrade";
 export type { HomeFeed } from "./bindings/HomeFeed";
@@ -197,6 +204,7 @@ export type { PlayHistory } from "./bindings/PlayHistory";
 export type { PlaySource } from "./bindings/PlaySource";
 export type { PlayStats } from "./bindings/PlayStats";
 export type { PlaybackSettings } from "./bindings/PlaybackSettings";
+export type { PlaybackTarget } from "./bindings/PlaybackTarget";
 export type { PlayedFormat } from "./bindings/PlayedFormat";
 export type { PlayerState } from "./bindings/PlayerState";
 export type { PlaylistFolder } from "./bindings/PlaylistFolder";
@@ -215,7 +223,11 @@ export type { RecapPeriod } from "./bindings/RecapPeriod";
 export type { RelayChange } from "./bindings/RelayChange";
 export type { RelayView } from "./bindings/RelayView";
 export type { Release } from "./bindings/Release";
+export type { RemoteAction } from "./bindings/RemoteAction";
+export type { RemoteConnection } from "./bindings/RemoteConnection";
+export type { RemoteControlSnapshot } from "./bindings/RemoteControlSnapshot";
 export type { RemoteStatus } from "./bindings/RemoteStatus";
+export type { RemoteView } from "./bindings/RemoteView";
 export type { Repeat } from "./bindings/Repeat";
 export type { ScanComputerResult } from "./bindings/ScanComputerResult";
 export type { SearchResults } from "./bindings/SearchResults";
@@ -359,6 +371,12 @@ export const commands = {
   handoffPull: () => invoke<void>("handoff_pull"),
   /** "Continue on the computer": the phone pauses, the PC resumes. */
   handoffPush: () => invoke<void>("handoff_push"),
+  /** #176: active playback target and mirrored PC state. */
+  remoteControlState: () => invoke<RemoteControlSnapshot>("remote_control_state"),
+  setPlaybackTarget: (target: PlaybackTarget) =>
+    invoke<RemoteControlSnapshot>("set_playback_target", { target }),
+  setRemoteVisible: (visible: boolean) => invoke<void>("set_remote_visible", { visible }),
+  remoteControlAction: (action: RemoteAction) => invoke<void>("remote_control_action", { action }),
   /** #430: listening history exchanged with the linked computer; date of the last
    *  successful sync, `null` without a linked computer. Without `force`, nothing if recent. */
   syncHistory: (force: boolean) => invoke<number | null>("sync_history", { force }),
@@ -646,6 +664,9 @@ export const events = {
   /** #430: listens received from the other device (count): reload the displayed history. */
   onHistorySynced: (cb: (added: number) => void): Promise<UnlistenFn> =>
     listen<number>("history-synced", (e) => cb(e.payload)),
+  /** #176: active playback target and mirrored PC state. */
+  onRemoteControlState: (cb: (state: RemoteControlSnapshot) => void): Promise<UnlistenFn> =>
+    listen<RemoteControlSnapshot>("remote-control-state", (e) => cb(e.payload)),
   /** Jam (#25): connection to the relay (connected, reconnection, new address). */
   onJamStatus: (cb: (status: JamStatus) => void): Promise<UnlistenFn> =>
     listen<JamStatus>("jam-status", (e) => cb(e.payload)),

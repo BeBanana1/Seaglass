@@ -1,7 +1,7 @@
 //! What the guests' page receives (#25): tracks, albums and state, nothing else leaves
 //! the app.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::api::{GuestSkip, MAX_QUEUE, Snapshot};
 use super::guests::Guests;
@@ -18,9 +18,15 @@ fn artist_names(artists: &[ArtistRef]) -> String {
 }
 
 /// Track as the page shows it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct GuestTrack {
+    #[cfg_attr(test, ts(type = "number"))]
     pub id: u64,
     pub title: String,
     pub artists: String,
@@ -28,10 +34,10 @@ pub struct GuestTrack {
     pub cover: Option<String>,
     pub duration: u32,
     /// Guest who added it to the manual queue.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
     /// Jam batch that added it (#223): its author's page offers to remove it.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub batch: Option<u32>,
 }
 

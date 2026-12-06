@@ -36,7 +36,7 @@ pub enum Repeat {
 }
 
 /// Part of the queue shown by the UI (`QueueView`), for "Play from the queue" (#167).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(
     test,

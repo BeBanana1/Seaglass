@@ -1,10 +1,11 @@
 //! Player commands: all of them become a `Cmd` sent to the actor.
 
-use tauri::State;
+use tauri::{AppHandle, State};
 use tokio::sync::oneshot;
 
 use super::settings::pins::is_uuid;
 use super::{AppState, CmdResult};
+use crate::handoff::remote::RemoteControlState;
 use crate::i18n::{tr, trf};
 use crate::player::sleep::SleepRequest;
 use crate::player::volume::Volume;
@@ -21,7 +22,9 @@ const _: () = assert!(crate::tidal::LIBRARY_MAX <= MAX_CONTEXT_LEN);
 /// an invalid one is dropped without refusing playback.
 #[tauri::command]
 pub async fn play_tracks(
+    app: AppHandle,
     state: State<'_, AppState>,
+    remote: State<'_, RemoteControlState>,
     track_ids: Vec<u64>,
     start_index: usize,
     shuffle: Option<bool>,
@@ -39,6 +42,9 @@ pub async fn play_tracks(
             "start index out of context",
         )
         .into());
+    }
+    if remote.is_computer() {
+        remote.select_phone(&app);
     }
     let ids = track_ids.into_iter().map(TrackId).collect();
     send_cmd(

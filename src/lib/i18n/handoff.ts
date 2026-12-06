@@ -33,6 +33,17 @@ export const fr = {
   synced: "Historique synchronisé",
   syncedAt: (when: string) => `Synchronisé le ${when}`,
   neverSynced: "Jamais synchronisé",
+  devices: "Appareil de lecture",
+  thisPhone: "Ce téléphone",
+  computer: (host: string) => `Ordinateur (${host})`,
+  control: "Contrôler l'ordinateur",
+  controlHint:
+    "Pilotez la lecture et la file d'attente de l'ordinateur depuis cette application (même Wi-Fi).",
+  playingOn: (host: string) => `Sur l'ordinateur (${host})`,
+  connecting: "Connexion à l'ordinateur…",
+  remoteEmpty: "Rien ne joue sur l'ordinateur.",
+  retry: "Réessayer",
+  switchToPhone: "Revenir sur ce téléphone",
 };
 
 export const en: typeof fr = {
@@ -68,4 +79,14 @@ export const en: typeof fr = {
   synced: "History synced",
   syncedAt: (when: string) => `Synced on ${when}`,
   neverSynced: "Never synced",
+  devices: "Playback device",
+  thisPhone: "This phone",
+  computer: (host: string) => `Computer (${host})`,
+  control: "Control the computer",
+  controlHint: "Control the computer's playback and queue from this app (same Wi-Fi only).",
+  playingOn: (host: string) => `On computer (${host})`,
+  connecting: "Connecting to computer…",
+  remoteEmpty: "Nothing is playing on the computer.",
+  retry: "Retry",
+  switchToPhone: "Switch to this phone",
 };

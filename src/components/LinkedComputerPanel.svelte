@@ -14,7 +14,9 @@
     pushToComputer,
     syncHistoryNow,
   } from "../lib/stores/handoff.svelte";
+  import { openNowPlaying } from "../lib/actions";
   import { go } from "../lib/stores/nav.svelte";
+  import { selectComputer } from "../lib/stores/remoteControl.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t, locale } from "../lib/i18n.svelte";
 
@@ -112,6 +114,9 @@
       pushToast({ level: "error", message: String(err) });
     }
   }
+  async function controlComputer() {
+    if (await selectComputer()) openNowPlaying();
+  }
 </script>
 
 <div class="handoff-panel">
@@ -122,6 +127,15 @@
         <span class="hint">{handoff.linked.online ? t.handoff.online : t.handoff.lanOnly}</span>
       </span>
       <button class="update-check" onclick={unlink}>{t.handoff.unlink}</button>
+    </div>
+    <div class="setting-row handoff-actions">
+      <span class="text">
+        <span class="setting-label">{t.handoff.control}</span>
+        <span class="hint">{t.handoff.controlHint}</span>
+      </span>
+      <button class="update-check" onclick={controlComputer}>
+        {t.handoff.control}
+      </button>
     </div>
     <div class="setting-row handoff-actions">
       <span class="text">

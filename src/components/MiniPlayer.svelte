@@ -7,6 +7,7 @@
   // position is read in "Now playing", as in the TIDAL app.
   import { commands } from "../lib/ipc";
   import { player } from "../lib/stores/player.svelte";
+  import { remoteControl, sendRemote } from "../lib/stores/remoteControl.svelte";
   import { coverSmall, fullTitle } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
@@ -15,41 +16,75 @@
 
   let { onOpenNowPlaying }: { onOpenNowPlaying: () => void } = $props();
 
-  const track = $derived(player.currentTrack);
-  const playing = $derived(player.playing);
+  const isRemote = $derived(remoteControl.isComputer);
+  const rv = $derived(remoteControl.view);
+  const track = $derived(isRemote ? remoteControl.currentTrack : player.currentTrack);
+  const playing = $derived(isRemote ? remoteControl.playing : player.playing);
   const s = $derived(player.state);
+  const loading = $derived(
+    isRemote
+      ? remoteControl.connection === "connecting" || !!rv?.loading
+      : s.loading || s.buffering,
+  );
+  const hasNext = $derived(isRemote ? !!rv?.hasNext : s.hasNext);
+
+  function togglePause() {
+    if (isRemote) void sendRemote({ kind: "setPaused", paused: !(rv?.paused ?? true) });
+    else void commands.togglePause();
+  }
+
+  function nextTrack() {
+    if (isRemote) void sendRemote({ kind: "next" });
+    else void commands.next();
+  }
 </script>
 
 {#if track}
-  <div class="mini-player panel">
+  <div class="mini-player panel" class:remote={isRemote}>
     <button class="mini-open" onclick={onOpenNowPlaying} aria-label={t.player.openNowPlaying}>
       <span class="mini-cover">
         {#if track.album.coverUrl}<img src={coverSmall(track.album)} alt="" />{/if}
       </span>
       <span class="mini-meta">
-        <span class="mini-title">{fullTitle(track)}</span>
+        <span class="mini-title">
+          {#if isRemote}
+            <span class="remote-badge" title={t.handoff.playingOn(remoteControl.host ?? "")}>
+              <Icon name="devices" size={13} />
+            </span>
+          {/if}
+          <span>{fullTitle(track)}</span>
+        </span>
         <span class="mini-artist">{track.artists.map((a) => a.name).join(", ")}</span>
       </span>
     </button>
     <LikeButton {track} size={20} />
     <button
       class="mini-play"
-      onclick={() => commands.togglePause()}
+      onclick={togglePause}
       aria-label={playing ? t.player.pause : t.player.play}
     >
-      {#if s.loading || s.buffering}
+      {#if loading}
         <span class="spinner"></span>
       {:else}
         <Icon name={playing ? "pause" : "play"} size={24} filled />
       {/if}
     </button>
-    <button
-      class="mini-next"
-      onclick={() => commands.next()}
-      disabled={!s.hasNext}
-      aria-label={t.player.next}
-    >
+    <button class="mini-next" onclick={nextTrack} disabled={!hasNext} aria-label={t.player.next}>
       <Icon name="next" size={20} />
+    </button>
+  </div>
+{:else if isRemote}
+  <div class="mini-player panel remote">
+    <button class="mini-open" onclick={onOpenNowPlaying} aria-label={t.player.openNowPlaying}>
+      <span class="mini-cover blind"><Icon name="devices" size={22} /></span>
+      <span class="mini-meta">
+        <span class="mini-title">{t.handoff.computer(remoteControl.host ?? "")}</span>
+        <span class="mini-artist">
+          {remoteControl.connection === "connecting"
+            ? t.handoff.connecting
+            : (remoteControl.error ?? t.handoff.remoteEmpty)}
+        </span>
+      </span>
     </button>
   </div>
 {:else if s.blindTest}
@@ -118,7 +153,21 @@
   }
 
   .mini-title {
+    display: flex;
+    align-items: center;
+    gap: 5px;
     font-weight: 600;
+  }
+
+  .mini-title > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .remote-badge {
+    flex: none;
+    display: inline-flex;
+    color: var(--accent);
   }
 
   .mini-artist {
