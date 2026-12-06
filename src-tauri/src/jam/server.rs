@@ -63,12 +63,22 @@ pub trait Site: Send + Sync + 'static {
     fn large_body(&self, _path: &str) -> bool {
         false
     }
+    /// Optional change signal (bumped on player state / queue edits) so `push_loop` wakes
+    /// immediately without waiting for the periodic tick (#189).
+    fn changes(&self) -> Option<watch::Receiver<u64>> {
+        None
+    }
+    /// Periodic state reread interval while a page listens.
+    fn push_interval(&self) -> Duration {
+        PUSH_INTERVAL
+    }
 }
 
 /// Jam guest page.
 struct JamSite<B> {
     core: Arc<Core>,
     backend: Arc<B>,
+    changes: Option<watch::Receiver<u64>>,
 }
 
 impl<B: Backend> Site for JamSite<B> {
@@ -96,6 +106,10 @@ impl<B: Backend> Site for JamSite<B> {
     fn refresh(&self) -> &Notify {
         &self.core.refresh
     }
+
+    fn changes(&self) -> Option<watch::Receiver<u64>> {
+        self.changes.clone()
+    }
 }
 
 struct Shared<S> {
@@ -106,8 +120,21 @@ struct Shared<S> {
 }
 
 /// Serves the Jam until the task is cancelled (end of the Jam).
-pub async fn serve<B: Backend>(listener: TcpListener, core: Arc<Core>, backend: Arc<B>) {
-    serve_site(listener, Arc::new(JamSite { core, backend })).await;
+pub async fn serve<B: Backend>(
+    listener: TcpListener,
+    core: Arc<Core>,
+    backend: Arc<B>,
+    changes: Option<watch::Receiver<u64>>,
+) {
+    serve_site(
+        listener,
+        Arc::new(JamSite {
+            core,
+            backend,
+            changes,
+        }),
+    )
+    .await;
 }
 
 /// Serves `site` until the task is cancelled.
@@ -132,6 +159,7 @@ async fn accept_loop<S: Site>(listener: TcpListener, shared: Arc<Shared<S>>) {
                 continue;
             }
         };
+        let _ = stream.set_nodelay(true);
         let Ok(permit) = Arc::clone(&slots).try_acquire_owned() else {
             continue;
         };
@@ -183,13 +211,32 @@ async fn accept_loop<S: Site>(listener: TcpListener, shared: Arc<Shared<S>>) {
     }
 }
 
+/// Awaits the next player change signal, or pends forever when unavailable / closed.
+pub(super) async fn wait_change(rx: &mut Option<watch::Receiver<u64>>) {
+    match rx {
+        Some(receiver) => {
+            if receiver.changed().await.is_err() {
+                *rx = None;
+                std::future::pending::<()>().await;
+            }
+        }
+        None => std::future::pending::<()>().await,
+    }
+}
+
 /// Reads the player state again while at least one page listens, and publishes it if it
 /// changes.
 async fn push_loop<S: Site>(tx: watch::Sender<Arc<str>>, shared: &Shared<S>) {
+    let mut changes = shared.site.changes();
+    if let Some(rx) = changes.as_mut() {
+        rx.borrow_and_update();
+    }
+    let interval = shared.site.push_interval();
     loop {
         tokio::select! {
-            () = tokio::time::sleep(PUSH_INTERVAL) => {}
+            () = tokio::time::sleep(interval) => {}
             () = shared.site.refresh().notified() => {}
+            () = wait_change(&mut changes) => {}
         }
         // `Shared` keeps one receiver: beyond it, pages are listening.
         if tx.receiver_count() <= 1 {

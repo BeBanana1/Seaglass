@@ -119,7 +119,7 @@ pub fn run() {
                 && !logs::previous_launch_crashed();
             #[cfg(mobile)]
             let may_resume = false;
-            let player = player::spawn(
+            let (player, player_changes) = player::spawn(
                 app.handle().clone(),
                 Arc::clone(&tidal),
                 store.clone(),
@@ -140,6 +140,7 @@ pub fn run() {
             app.manage(AppState {
                 tidal,
                 player,
+                player_changes,
                 store,
             });
             // After `AppState`, which it reads: new releases badge (#415).

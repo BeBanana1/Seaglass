@@ -14,10 +14,11 @@ mod view;
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use serde::Serialize;
 use tokio::net::TcpListener;
-use tokio::sync::{Notify, mpsc};
+use tokio::sync::{Notify, mpsc, watch};
 use tokio::task::JoinHandle;
 
 use super::http::Response;
@@ -36,6 +37,9 @@ pub use view::RemoteView;
 /// Preferred port: the address stays the same from one launch to the next (bookmark).
 const PORT: u16 = 47801;
 const SEARCH_LIMIT: u32 = 30;
+/// Periodic drift-resync interval for remote clients: real changes wake `push_loop`
+/// immediately via `watch` (#189), and clients interpolate position locally.
+const REMOTE_PUSH_INTERVAL: Duration = Duration::from_secs(10);
 
 const PAGE: &str = include_str!("page/index.html");
 /// `remote.js`, assembled from the page's files by `page/script.rs` (#45).
@@ -160,11 +164,13 @@ impl RemoteState {
 
     /// Serves the remote control and / or handoffs with `code`: starts the server, or changes
     /// what the running one serves. Both false stop it (`None`).
+    #[allow(clippy::too_many_arguments)]
     pub async fn start(
         &self,
         code: String,
         tidal: Arc<TidalClient>,
         player: mpsc::Sender<Cmd>,
+        changes: Option<watch::Receiver<u64>>,
         history: Option<History>,
         tunnel: Option<TunnelSettings>,
         features: Features,
@@ -186,6 +192,7 @@ impl RemoteState {
         let (listener, url, lan) = listen().await?;
         let owner = Arc::new(Owner::new(code.clone()));
         owner.set_features(features.remote, features.handoff);
+        owner.set_watch_active(changes.is_some());
         let site = Arc::new(RemoteSite {
             owner: Arc::clone(&owner),
             remote: AppRemote {
@@ -193,6 +200,7 @@ impl RemoteState {
                 player,
                 history: history.map(Arc::new),
             },
+            changes,
         });
         let task = tokio::spawn(serve_site(listener, Arc::clone(&site)));
         let status = RemoteStatus {
@@ -320,6 +328,7 @@ async fn listen() -> Result<(TcpListener, String, bool), String> {
 struct RemoteSite<R> {
     owner: Arc<Owner>,
     remote: R,
+    changes: Option<watch::Receiver<u64>>,
 }
 
 impl<R: Remote> Site for RemoteSite<R> {
@@ -355,6 +364,14 @@ impl<R: Remote> Site for RemoteSite<R> {
 
     fn large_body(&self, path: &str) -> bool {
         matches!(path, "/api/handoff/give" | api::HISTORY_PATH) && self.owner.handoff_enabled()
+    }
+
+    fn changes(&self) -> Option<watch::Receiver<u64>> {
+        self.changes.clone()
+    }
+
+    fn push_interval(&self) -> Duration {
+        REMOTE_PUSH_INTERVAL
     }
 }
 

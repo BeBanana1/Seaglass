@@ -10,7 +10,7 @@ async fn start() -> (SocketAddr, Arc<Fake>) {
     let addr = listener.local_addr().unwrap();
     let fake = Arc::new(Fake::default());
     let core = Arc::new(Core::new(CODE.into(), Arc::default()));
-    tokio::spawn(serve(listener, core, Arc::clone(&fake)));
+    tokio::spawn(serve(listener, core, Arc::clone(&fake), None));
     (addr, fake)
 }
 
@@ -90,7 +90,7 @@ async fn jam_blind_preview() {
     });
     *fake.blind.lock().unwrap() = Some(game);
     let core = Arc::new(Core::new(CODE.into(), Arc::default()));
-    tokio::spawn(serve(listener, core, Arc::clone(&fake)));
+    tokio::spawn(serve(listener, core, Arc::clone(&fake), None));
     println!("http://127.0.0.1:47898/#{CODE}");
     let host = Arc::clone(&fake);
     let script = async move {
@@ -283,7 +283,7 @@ async fn guests_pause_only_when_the_host_allows_it() {
     let addr = listener.local_addr().unwrap();
     let fake = Arc::new(Fake::default());
     let core = Arc::new(Core::new(CODE.into(), Arc::default()));
-    tokio::spawn(serve(listener, Arc::clone(&core), Arc::clone(&fake)));
+    tokio::spawn(serve(listener, Arc::clone(&core), Arc::clone(&fake), None));
 
     let pause = r#"{"paused":true}"#;
     assert_eq!(call(addr, "POST", "/api/pause", CODE, pause).await.0, 200);
@@ -411,4 +411,74 @@ async fn long_queries_are_refused() {
     let (addr, _) = start().await;
     let body = format!(r#"{{"query":"{}"}}"#, "a".repeat(MAX_QUERY_CHARS + 1));
     assert_eq!(call(addr, "POST", "/api/search", CODE, &body).await.0, 400);
+}
+
+#[tokio::test]
+async fn player_change_signal_wakes_sse_push_immediately() {
+    struct SlowSite {
+        core: Arc<Core>,
+        fake: Arc<Fake>,
+        changes: watch::Receiver<u64>,
+    }
+
+    impl Site for SlowSite {
+        fn file(&self, _path: &str) -> Option<Response> {
+            None
+        }
+        fn check_code(&self, ip: IpAddr, given: &str) -> Result<(), Response> {
+            self.core.check_code(ip, given)
+        }
+        async fn api(&self, path: &str, code: Option<&str>, body: &[u8], ip: IpAddr) -> Response {
+            self.core.api(path, code, body, ip, &*self.fake).await
+        }
+        async fn state_json(&self) -> Option<String> {
+            self.core.state_json(&*self.fake).await
+        }
+        fn refresh(&self) -> &Notify {
+            &self.core.refresh
+        }
+        fn changes(&self) -> Option<watch::Receiver<u64>> {
+            Some(self.changes.clone())
+        }
+        fn push_interval(&self) -> Duration {
+            Duration::from_secs(10)
+        }
+    }
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let fake = Arc::new(Fake::default());
+    let core = Arc::new(Core::new(CODE.into(), Arc::default()));
+    let (tx, rx) = watch::channel(0u64);
+    tokio::spawn(serve_site(
+        listener,
+        Arc::new(SlowSite {
+            core,
+            fake: Arc::clone(&fake),
+            changes: rx,
+        }),
+    ));
+
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    let req = format!("GET /api/events?code={CODE} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+    s.write_all(req.as_bytes()).await.unwrap();
+    let mut lines = BufReader::new(s).lines();
+    let mut next_data = async |limit| loop {
+        let line = tokio::time::timeout(limit, lines.next_line())
+            .await
+            .expect("no event within timeout")
+            .unwrap()
+            .unwrap();
+        if let Some(data) = line.strip_prefix("data: ") {
+            return serde_json::from_str::<serde_json::Value>(data).unwrap();
+        }
+    };
+    let first = next_data(Duration::from_secs(2)).await;
+    assert_eq!(first["paused"], false);
+
+    // Mutate state without notifying `refresh`, then bump `watch` like `Player::emit()`.
+    *fake.paused.lock().unwrap() = Some(true);
+    tx.send_modify(|v| *v += 1);
+    let second = next_data(Duration::from_millis(250)).await;
+    assert_eq!(second["paused"], true);
 }

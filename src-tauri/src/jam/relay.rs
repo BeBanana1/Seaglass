@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
-use tokio::sync::{Semaphore, mpsc};
+use tokio::sync::{Semaphore, mpsc, watch};
 use tokio::time::Instant;
 use tokio_tungstenite::Connector;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
@@ -22,7 +22,7 @@ use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 
 use super::api::{BACKEND_TIMEOUT, Backend, Core};
 use super::protocol::{FromHost, Resume, ToHost};
-use super::server::PUSH_INTERVAL;
+use super::server::{PUSH_INTERVAL, wait_change};
 use crate::i18n::{tr, trf};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -89,13 +89,24 @@ pub async fn run<B: Backend>(
     code: String,
     core: Arc<Core>,
     backend: Arc<B>,
+    mut changes: Option<watch::Receiver<u64>>,
     notify: Notify,
 ) {
     let mut resume: Option<Resume> = None;
     let mut backoff = Duration::from_secs(1);
     loop {
         notify(RelayEvent::Connecting);
-        match session(&config, &code, &core, &backend, &mut resume, &notify).await {
+        match session(
+            &config,
+            &code,
+            &core,
+            &backend,
+            &mut changes,
+            &mut resume,
+            &notify,
+        )
+        .await
+        {
             // Connection established then lost: go again quickly.
             Ok(()) => {
                 backoff = Duration::from_secs(1);
@@ -125,6 +136,7 @@ async fn session<B: Backend>(
     code: &str,
     core: &Arc<Core>,
     backend: &Arc<B>,
+    changes: &mut Option<watch::Receiver<u64>>,
     resume: &mut Option<Resume>,
     notify: &Notify,
 ) -> Result<(), Failure> {
@@ -146,12 +158,8 @@ async fn session<B: Backend>(
     let ws_config = WebSocketConfig::default()
         .max_message_size(Some(MAX_RELAY_MESSAGE))
         .max_frame_size(Some(MAX_RELAY_MESSAGE));
-    let connecting = tokio_tungstenite::connect_async_tls_with_config(
-        request,
-        Some(ws_config),
-        false,
-        connector,
-    );
+    let connecting =
+        tokio_tungstenite::connect_async_tls_with_config(request, Some(ws_config), true, connector);
     let socket = match tokio::time::timeout(CONNECT_TIMEOUT, connecting).await {
         Ok(Ok((socket, _))) => socket,
         Ok(Err(WsError::Http(response))) if response.status() == 401 => {
@@ -209,6 +217,9 @@ async fn session<B: Backend>(
     let mut ping = tokio::time::interval(PING_INTERVAL);
     let mut last_seen = Instant::now();
     let mut last_state = String::new();
+    if let Some(rx) = changes.as_mut() {
+        rx.borrow_and_update();
+    }
     loop {
         tokio::select! {
             incoming = stream.next() => {
@@ -272,6 +283,7 @@ async fn session<B: Backend>(
                 }
             }
             () = core.refresh.notified() => push.reset_immediately(),
+            () = wait_change(changes) => push.reset_immediately(),
             _ = ping.tick() => {
                 if last_seen.elapsed() >= IDLE_TIMEOUT {
                     return Ok(());
@@ -358,9 +370,11 @@ mod tests {
         relay.send(Message::Text(text.into())).await.unwrap();
     }
 
-    fn start(
+    fn start_with_changes(
         addr: std::net::SocketAddr,
         key: &str,
+        fake: Arc<Fake>,
+        changes: Option<watch::Receiver<u64>>,
     ) -> (Arc<Mutex<Vec<RelayEvent>>>, tokio::task::JoinHandle<()>) {
         let events: Arc<Mutex<Vec<RelayEvent>>> = Arc::default();
         let seen = Arc::clone(&events);
@@ -370,14 +384,15 @@ mod tests {
             key: key.into(),
         };
         let core = Arc::new(Core::new(CODE.into(), Arc::default()));
-        let task = tokio::spawn(run(
-            config,
-            CODE.into(),
-            core,
-            Arc::new(Fake::default()),
-            notify,
-        ));
+        let task = tokio::spawn(run(config, CODE.into(), core, fake, changes, notify));
         (events, task)
+    }
+
+    fn start(
+        addr: std::net::SocketAddr,
+        key: &str,
+    ) -> (Arc<Mutex<Vec<RelayEvent>>>, tokio::task::JoinHandle<()>) {
+        start_with_changes(addr, key, Arc::new(Fake::default()), None)
     }
 
     #[tokio::test]
@@ -477,6 +492,48 @@ mod tests {
         assert!(matches!(events.last(), Some(RelayEvent::Failed { .. })));
     }
 
+    #[tokio::test]
+    async fn player_change_wakes_relay_push_immediately() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let fake = Arc::new(Fake::default());
+        let (tx, rx) = watch::channel(0u64);
+        let (_events, task) = start_with_changes(
+            listener.local_addr().unwrap(),
+            KEY,
+            Arc::clone(&fake),
+            Some(rx),
+        );
+
+        let mut relay = accept(&listener).await.unwrap();
+        let _ = receive(&mut relay).await;
+        emit(
+            &mut relay,
+            &ToHost::Ready {
+                id: "j1".into(),
+                secret: "s1".into(),
+                url: "https://jam.example/j/j1/".into(),
+                resumed: false,
+            },
+        )
+        .await;
+        let FromHost::State { data } = receive(&mut relay).await else {
+            panic!("initial state expected");
+        };
+        assert!(data.contains("\"paused\":false"));
+
+        // Mutate state without notifying `refresh`, then bump `watch`.
+        *fake.paused.lock().unwrap() = Some(true);
+        tx.send_modify(|v| *v += 1);
+        let next = tokio::time::timeout(Duration::from_millis(250), receive(&mut relay))
+            .await
+            .expect("relay state not pushed immediately on watch change");
+        let FromHost::State { data } = next else {
+            panic!("state expected, got {next:?}");
+        };
+        assert!(data.contains("\"paused\":true"));
+        task.abort();
+    }
+
     #[test]
     fn protocol_matches_the_relay() {
         // Same messages as relay/src/protocol.rs (the relay's tests).
@@ -512,6 +569,7 @@ mod tests {
             CODE.into(),
             core,
             Arc::new(Fake::default()),
+            None,
             notify,
         ));
         let url = loop {

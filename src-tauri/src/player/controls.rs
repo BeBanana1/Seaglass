@@ -68,6 +68,7 @@ impl Player {
             if self.engine_op(Op::Seek(secs)).await {
                 self.state.time_pos = secs;
                 self.persist_position = true;
+                self.state_changed = true;
             }
         } else {
             self.state.time_pos = secs;
@@ -75,6 +76,7 @@ impl Player {
                 self.pending_start = Some(secs);
             }
             self.persist_position = true;
+            self.state_changed = true;
         }
     }
 

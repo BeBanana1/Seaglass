@@ -132,6 +132,7 @@ async fn start() -> (SocketAddr, Arc<RemoteSite<FakeRemote>>) {
     let site = Arc::new(RemoteSite {
         owner: Arc::new(Owner::new(CODE.into())),
         remote: FakeRemote::default(),
+        changes: None,
     });
     tokio::spawn(serve_site(listener, Arc::clone(&site)));
     (addr, site)
@@ -382,6 +383,47 @@ async fn events_push_the_player_state() {
     assert_eq!(next_data().await["paused"], true);
 }
 
+#[tokio::test]
+async fn watch_active_skips_premature_refresh_after_command() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let (tx, rx) = tokio::sync::watch::channel(0u64);
+    let owner = Arc::new(Owner::new(CODE.into()));
+    owner.set_watch_active(true);
+    let site = Arc::new(RemoteSite {
+        owner,
+        remote: FakeRemote::default(),
+        changes: Some(rx),
+    });
+    tokio::spawn(serve_site(listener, site));
+
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    let req = format!("GET /api/events?code={CODE} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+    s.write_all(req.as_bytes()).await.unwrap();
+    let mut lines = BufReader::new(s).lines();
+    let mut next_data = async |limit| loop {
+        let line = tokio::time::timeout(limit, lines.next_line())
+            .await
+            .ok()?
+            .unwrap()
+            .unwrap();
+        if let Some(data) = line.strip_prefix("data: ") {
+            return serde_json::from_str::<serde_json::Value>(data).ok();
+        }
+    };
+    let first = next_data(Duration::from_secs(2)).await.unwrap();
+    assert_eq!(first["paused"], false);
+
+    // Command does not wake `refresh` prematurely when `watch` is active.
+    assert_eq!(post(addr, "/api/pause", r#"{"paused":true}"#).await.0, 200);
+    assert!(next_data(Duration::from_millis(150)).await.is_none());
+
+    // Bumping `watch` (like `Player::emit()`) pushes the updated state right away.
+    tx.send_modify(|v| *v += 1);
+    let second = next_data(Duration::from_millis(250)).await.unwrap();
+    assert_eq!(second["paused"], true);
+}
+
 /// Page served with this fake player, to look at it in a browser (30 min):
 /// #62: the relay route (and its key) is only given during a pairing window.
 #[tokio::test]
@@ -414,6 +456,7 @@ async fn remote_page_preview() {
     let site = Arc::new(RemoteSite {
         owner: Arc::new(Owner::new(CODE.into())),
         remote: FakeRemote::default(),
+        changes: None,
     });
     println!("http://127.0.0.1:47899/#{CODE}");
     let _ = tokio::time::timeout(Duration::from_secs(30 * 60), serve_site(listener, site)).await;

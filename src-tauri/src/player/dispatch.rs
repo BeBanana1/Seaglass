@@ -204,7 +204,14 @@ impl Player {
             // Position and duration only hold for a loaded track: before that, they would
             // overwrite the restored position or that of the track being resolved.
             Event::Position(t) if self.loaded => {
-                s.time_pos = t.unwrap_or(0.0);
+                let prev = s.time_pos;
+                let next = t.unwrap_or(0.0);
+                s.time_pos = next;
+                // Repeat One (`loop-file=inf`) jumps back to 0 without changing track or queue:
+                // wake remote clients immediately instead of waiting for the periodic resync (#189).
+                if next + 1.0 < prev {
+                    self.state_changed = true;
+                }
                 self.persist_position = true;
                 self.note_listen();
                 self.log_position();
