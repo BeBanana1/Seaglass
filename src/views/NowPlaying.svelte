@@ -99,6 +99,25 @@
   $effect(() => {
     if (nav.stack !== stackAtOpen) onClose();
   });
+
+  // Android (#191): fade in a top scrim once the cover view scrolls under `.top-actions`.
+  let scrolled = $state(false);
+  let scrollerEl = $state<HTMLElement>();
+  let sentinelEl = $state<HTMLElement>();
+  $effect(() => {
+    if (!platform.mobile || sheet || !scrollerEl || !sentinelEl) {
+      scrolled = false;
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        scrolled = !entry.isIntersecting;
+      },
+      { root: scrollerEl, threshold: 0 },
+    );
+    observer.observe(sentinelEl);
+    return () => observer.disconnect();
+  });
 </script>
 
 <div
@@ -157,8 +176,16 @@
   {#if sheet}
     <NowPlayingSheet {current} {lyricsOpen} />
   {:else}
-    <div class="scroller" class:with-panel={anyOpen} class:two-panels={bothOpen}>
+    <div
+      class="scroller"
+      class:with-panel={anyOpen}
+      class:two-panels={bothOpen}
+      bind:this={scrollerEl}
+    >
       <div class="stage">
+        {#if platform.mobile}
+          <div class="scroll-sentinel" aria-hidden="true" bind:this={sentinelEl}></div>
+        {/if}
         {#if current}
           <NowPlayingTrack
             track={current}
@@ -210,6 +237,9 @@
         onOpenQueue={() => toggle("queue")}
       />
     </div>
+    {#if platform.mobile}
+      <div class="top-scrim" class:visible={scrolled} aria-hidden="true"></div>
+    {/if}
   {/if}
 </div>
 
@@ -344,8 +374,41 @@
   }
 
   .stage {
+    position: relative;
     display: grid;
     min-width: 0;
+  }
+
+  .scroll-sentinel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 8px;
+    pointer-events: none;
+  }
+
+  .top-scrim {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 1;
+    height: calc(var(--safe-top) + 76px);
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      var(--bg) 0%,
+      var(--bg) calc(var(--safe-top) + 28px),
+      color-mix(in srgb, var(--bg) 75%, transparent) calc(var(--safe-top) + 52px),
+      transparent 100%
+    );
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
+
+  .top-scrim.visible {
+    opacity: 1;
   }
 
   .empty {
