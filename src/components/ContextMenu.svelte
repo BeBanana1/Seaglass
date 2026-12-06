@@ -18,7 +18,7 @@
     const { width, height } = el.getBoundingClientRect();
     const x = Math.max(MARGIN, Math.min(open.x, innerWidth - width - MARGIN));
     const below = open.y + height <= innerHeight - MARGIN;
-    const y = Math.max(MARGIN, below ? open.y : open.y - height);
+    const y = Math.max(MARGIN, below ? open.y : (open.aboveY ?? open.y) - height);
     pos = { x, y };
     el.querySelector<HTMLElement>("[role^=menuitem]")?.focus({ preventScroll: true });
   });
