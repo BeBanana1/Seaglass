@@ -34,7 +34,7 @@
 
 :root[data-theme="midnight"] .signal .path:not(.dense) .wire {
   height: 1px;
-  background: var(--stage-tone, var(--border));
+  background: var(--stage-tone);
   animation: none;
 }
 

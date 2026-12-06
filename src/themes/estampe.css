@@ -119,9 +119,14 @@
 
 :root[data-theme="estampe"] .signal .path:not(.dense) .wire {
   height: 1px;
-  background: var(--stage-tone, var(--es-indigo));
+  background: var(--stage-tone);
   opacity: 0.7;
   animation: none;
+}
+
+:root[data-theme="estampe"] .signal .path:not(.dense) .wire:not(.clean):not(.culprit) {
+  --stage-tone: var(--es-indigo);
+  opacity: 0.35;
 }
 
 @container (max-width: 420px) {
