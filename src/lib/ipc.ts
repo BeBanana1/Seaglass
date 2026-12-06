@@ -68,6 +68,7 @@ import type { PlaylistItem } from "./bindings/PlaylistItem";
 import type { PlaylistPage } from "./bindings/PlaylistPage";
 import type { PlaylistSummary } from "./bindings/PlaylistSummary";
 import type { ProjectPage } from "./bindings/ProjectPage";
+import type { QrScannerDownload } from "./bindings/QrScannerDownload";
 import type { QualityCap } from "./bindings/QualityCap";
 import type { QueuePart } from "./bindings/QueuePart";
 import type { QueueView } from "./bindings/QueueView";
@@ -80,6 +81,7 @@ import type { RelayView } from "./bindings/RelayView";
 import type { Release } from "./bindings/Release";
 import type { RemoteStatus } from "./bindings/RemoteStatus";
 import type { Repeat } from "./bindings/Repeat";
+import type { ScanComputerResult } from "./bindings/ScanComputerResult";
 import type { SearchResults } from "./bindings/SearchResults";
 import type { SessionInfo } from "./bindings/SessionInfo";
 import type { SleepRequest } from "./bindings/SleepRequest";
@@ -202,6 +204,7 @@ export type { PlaylistItem } from "./bindings/PlaylistItem";
 export type { PlaylistPage } from "./bindings/PlaylistPage";
 export type { PlaylistSummary } from "./bindings/PlaylistSummary";
 export type { ProjectPage } from "./bindings/ProjectPage";
+export type { QrScannerDownload } from "./bindings/QrScannerDownload";
 export type { QualityCap } from "./bindings/QualityCap";
 export type { QueuePart } from "./bindings/QueuePart";
 export type { QueueView } from "./bindings/QueueView";
@@ -214,6 +217,7 @@ export type { RelayView } from "./bindings/RelayView";
 export type { Release } from "./bindings/Release";
 export type { RemoteStatus } from "./bindings/RemoteStatus";
 export type { Repeat } from "./bindings/Repeat";
+export type { ScanComputerResult } from "./bindings/ScanComputerResult";
 export type { SearchResults } from "./bindings/SearchResults";
 export type { SessionInfo } from "./bindings/SessionInfo";
 export type { SleepRequest } from "./bindings/SleepRequest";
@@ -346,9 +350,10 @@ export const commands = {
   linkedComputer: () => invoke<LinkedComputer | null>("linked_computer"),
   /** Address of the PC's remote control with its code after `#`, checked before being kept. */
   linkComputer: (link: string) => invoke<LinkedComputer>("link_computer", { link }),
-  /** #115, Android: scans the PC remote's QR code, then links like `linkComputer`;
-   *  `null` if the scan was cancelled. */
-  scanComputerLink: () => invoke<LinkedComputer | null>("scan_computer_link"),
+  /** #115, #178, Android: scans the PC remote's QR code, then links like `linkComputer`. */
+  scanComputerLink: () => invoke<ScanComputerResult>("scan_computer_link"),
+  /** #178, Android: cancels an in-flight scanner module download when leaving Settings. */
+  cancelQrScan: () => invoke<void>("cancel_qr_scan"),
   unlinkComputer: () => invoke<void>("unlink_computer"),
   /** "Resume here": playback of the PC moves to the phone, the PC pauses. */
   handoffPull: () => invoke<void>("handoff_pull"),
@@ -696,4 +701,7 @@ export const events = {
     listen<number>("feed-unseen", (e) => cb(e.payload)),
   onToast: (cb: (t: Toast) => void): Promise<UnlistenFn> =>
     listen<Toast>("toast", (e) => cb(e.payload)),
+  /** #178, Android: Play services is downloading the QR scanner module (`percent: null` = unknown %). */
+  onQrScannerDownload: (cb: (state: QrScannerDownload) => void): Promise<UnlistenFn> =>
+    listen<QrScannerDownload>("qr-scanner-download", (e) => cb(e.payload)),
 };

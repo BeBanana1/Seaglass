@@ -1,54 +1,287 @@
 package dev.seaglass.mobile
 
 import android.app.Activity
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
+import com.google.android.gms.common.moduleinstall.InstallStatusListener
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallClient
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState
 import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import java.util.concurrent.Executor
 
 /**
- * QR code scan (#115) through Google's code scanner: Play services shows its own camera
- * screen and only hands back the text, so the app needs no camera permission. Used to read
- * the PC remote's `url#code` when linking a computer.
+ * QR code scan (#115, #178) through Google's code scanner: Play services shows its own
+ * camera screen and only hands back the text, so the app needs no camera permission. Used
+ * to read the PC remote's `url#code` when linking a computer.
+ *
+ * Sideloaded APKs do not trigger the manifest's install-time module fetch, so availability
+ * is checked and requested on demand through [ModuleInstall] before `startScan()`.
  */
 object QrScanner {
     private const val TAG = "SeaglassScan"
+    private const val MIN_GMS_VERSION = 221500000
+    private const val INSTALL_TIMEOUT_MS = 60_000L
 
-    /** Error prefix recognized by Rust: no scanner (Play services missing or too old). */
+    /** Play services missing, disabled, invalid, or too old. */
     const val UNAVAILABLE = "scanner-unavailable"
 
+    /** Module download still in progress or timed out before completing. */
+    const val DOWNLOADING = "scanner-downloading"
+
+    /** Module download or availability check failed. */
+    const val DOWNLOAD_FAILED = "scanner-download-failed"
+
+    /** Other scan error (suffixed with the error code when available). */
+    const val FAILED = "scanner-failed"
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainExecutor = Executor { mainHandler.post(it) }
+    private var active = false
+    private var cancelPending: (() -> Unit)? = null
+
+    /** Cancels an in-flight module download before the camera opens (#178). */
+    fun cancelPendingInstall() {
+        mainHandler.post { cancelPending?.invoke() }
+    }
+
     /**
+     * `onProgress(downloading, percent)` is invoked on the main thread when the scanner module
+     * download starts/progresses (`downloading = true`, `percent = null` if bytes are not known
+     * yet) and with `(false, null)` right before the camera opens.
      * `done(text, null)` with the read text, `done(null, null)` if the user backed out,
      * `done(null, error)` otherwise. Called on the main thread.
      */
-    fun scan(activity: Activity, done: (String?, String?) -> Unit) {
+    fun scan(
+        activity: Activity,
+        onProgress: (Boolean, Int?) -> Unit,
+        done: (String?, String?) -> Unit,
+    ) {
+        if (active) {
+            done(null, "$FAILED: ${MlKitException.CODE_SCANNER_TASK_IN_PROGRESS}")
+            return
+        }
+        active = true
+
         var answered = false
-        fun answer(text: String?, error: String?) {
+        var launched = false
+        var installListener: InstallStatusListener? = null
+        var timeoutRunnable: Runnable? = null
+        var moduleInstallClient: ModuleInstallClient? = null
+
+        fun clearInstallWatch() {
+            timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+            timeoutRunnable = null
+            val listener = installListener ?: return
+            installListener = null
+            runCatching { moduleInstallClient?.unregisterListener(listener) }
+        }
+
+        fun finish(text: String?, error: String?) {
             if (answered) return
             answered = true
+            active = false
+            cancelPending = null
+            clearInstallWatch()
             done(text, error)
         }
+
+        val gms = GoogleApiAvailability.getInstance()
+            .isGooglePlayServicesAvailable(activity, MIN_GMS_VERSION)
+        if (gms == ConnectionResult.SERVICE_UPDATING) {
+            Log.w(TAG, "Google Play services updating: code=$gms")
+            finish(null, "$DOWNLOADING: gms=$gms")
+            return
+        }
+        if (gms != ConnectionResult.SUCCESS) {
+            Log.w(TAG, "Google Play services unavailable: code=$gms")
+            finish(null, "$UNAVAILABLE: gms=$gms")
+            return
+        }
+
         val options = GmsBarcodeScannerOptions.Builder()
             .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
             .build()
-        try {
+        val scanner = try {
             GmsBarcodeScanning.getClient(activity, options)
-                .startScan()
-                .addOnSuccessListener { barcode -> answer(barcode.rawValue, null) }
-                .addOnCanceledListener { answer(null, null) }
-                .addOnFailureListener { e ->
-                    if ((e as? MlKitException)?.errorCode == MlKitException.CODE_SCANNER_CANCELLED) {
-                        answer(null, null)
-                    } else {
-                        Log.w(TAG, "QR scan failed", e)
-                        answer(null, "$UNAVAILABLE: ${e.message}")
+        } catch (e: Exception) {
+            Log.w(TAG, "QR scanner client unavailable", e)
+            finish(null, "$UNAVAILABLE: ${e.message}")
+            return
+        }
+        val moduleInstall = try {
+            ModuleInstall.getClient(activity)
+        } catch (e: Exception) {
+            Log.w(TAG, "ModuleInstall client unavailable", e)
+            finish(null, "$UNAVAILABLE: ${e.message}")
+            return
+        }
+        moduleInstallClient = moduleInstall
+
+        fun resetTimeout() {
+            timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+            val r = Runnable {
+                Log.w(TAG, "QR scanner module install timed out")
+                finish(null, "$DOWNLOADING: timeout")
+            }
+            timeoutRunnable = r
+            mainHandler.postDelayed(r, INSTALL_TIMEOUT_MS)
+        }
+
+        fun launchScan() {
+            if (answered || launched) return
+            launched = true
+            cancelPending = null
+            if (activity.isFinishing || activity.isDestroyed || !activity.hasWindowFocus()) {
+                finish(null, null)
+                return
+            }
+            try {
+                scanner.startScan()
+                    .addOnSuccessListener { barcode -> finish(barcode.rawValue, null) }
+                    .addOnCanceledListener { finish(null, null) }
+                    .addOnFailureListener { e ->
+                        val code = (e as? MlKitException)?.errorCode
+                        when (code) {
+                            MlKitException.CODE_SCANNER_CANCELLED -> finish(null, null)
+                            MlKitException.CODE_SCANNER_GOOGLE_PLAY_SERVICES_VERSION_TOO_OLD -> {
+                                Log.w(TAG, "Play services too old for QR scanner (code=$code)", e)
+                                finish(null, "$UNAVAILABLE: code=$code")
+                            }
+                            MlKitException.CODE_SCANNER_UNAVAILABLE,
+                            MlKitException.UNAVAILABLE -> {
+                                Log.w(TAG, "QR scanner module not ready (code=$code)", e)
+                                finish(null, "$DOWNLOADING: code=$code")
+                            }
+                            null -> {
+                                Log.w(TAG, "QR scan failed", e)
+                                finish(null, "$FAILED: ${e.javaClass.simpleName}")
+                            }
+                            else -> {
+                                Log.w(TAG, "QR scan failed (code=$code)", e)
+                                finish(null, "$FAILED: $code")
+                            }
+                        }
+                    }
+            } catch (e: Exception) {
+                Log.w(TAG, "QR scan failed to start", e)
+                finish(null, "$FAILED: ${e.javaClass.simpleName}")
+            }
+        }
+
+        moduleInstall.areModulesAvailable(scanner)
+            .addOnSuccessListener { availability ->
+                if (answered) return@addOnSuccessListener
+                if (availability.areModulesAvailable()) {
+                    launchScan()
+                    return@addOnSuccessListener
+                }
+
+                Log.i(TAG, "QR scanner module missing; requesting download via ModuleInstall")
+                cancelPending = { finish(null, null) }
+                onProgress(true, null)
+                resetTimeout()
+
+                val listener = object : InstallStatusListener {
+                    private var lastBytes = -1L
+
+                    override fun onInstallStatusUpdated(update: ModuleInstallStatusUpdate) {
+                        if (answered) return
+                        val info = update.progressInfo
+                        val percent = if (info != null && info.totalBytesToDownload > 0L) {
+                            if (info.bytesDownloaded > lastBytes) {
+                                lastBytes = info.bytesDownloaded
+                                resetTimeout()
+                            }
+                            ((info.bytesDownloaded * 100L) / info.totalBytesToDownload)
+                                .toInt()
+                                .coerceIn(0, 100)
+                        } else {
+                            null
+                        }
+                        when (update.installState) {
+                            InstallState.STATE_PENDING,
+                            InstallState.STATE_DOWNLOADING,
+                            InstallState.STATE_INSTALLING -> onProgress(true, percent)
+                            InstallState.STATE_DOWNLOAD_PAUSED -> {
+                                Log.w(TAG, "QR scanner module install paused")
+                                finish(null, "$DOWNLOADING: paused")
+                            }
+                            InstallState.STATE_COMPLETED -> {
+                                clearInstallWatch()
+                                onProgress(false, null)
+                                launchScan()
+                            }
+                            InstallState.STATE_FAILED,
+                            InstallState.STATE_CANCELED -> {
+                                Log.w(
+                                    TAG,
+                                    "QR scanner module install ended: state=${update.installState} err=${update.errorCode}",
+                                )
+                                finish(
+                                    null,
+                                    "$DOWNLOAD_FAILED: state=${update.installState} err=${update.errorCode}",
+                                )
+                            }
+                        }
                     }
                 }
-        } catch (e: Exception) {
-            // No Play services at all: the client cannot even be created.
-            Log.w(TAG, "QR scanner unavailable", e)
-            answer(null, "$UNAVAILABLE: ${e.message}")
-        }
+                installListener = listener
+
+                val request = ModuleInstallRequest.newBuilder()
+                    .addApi(scanner)
+                    .setListener(listener, mainExecutor)
+                    .build()
+
+                moduleInstall.installModules(request)
+                    .addOnSuccessListener { installResp ->
+                        if (answered) return@addOnSuccessListener
+                        if (installResp.areModulesAlreadyInstalled()) {
+                            clearInstallWatch()
+                            onProgress(false, null)
+                            launchScan()
+                        }
+                    }
+                    .addOnCanceledListener { finish(null, null) }
+                    .addOnFailureListener { e ->
+                        Log.w(TAG, "QR scanner module install request failed", e)
+                        if (isPlayServicesMissing(e)) {
+                            finish(null, "$UNAVAILABLE: ${e.message}")
+                        } else {
+                            finish(null, "$DOWNLOAD_FAILED: ${errorDetail(e)}")
+                        }
+                    }
+            }
+            .addOnCanceledListener { finish(null, null) }
+            .addOnFailureListener { e ->
+                Log.w(TAG, "QR scanner module availability check failed", e)
+                if (isPlayServicesMissing(e)) {
+                    finish(null, "$UNAVAILABLE: ${e.message}")
+                } else {
+                    finish(null, "$DOWNLOAD_FAILED: ${errorDetail(e)}")
+                }
+            }
     }
+
+    private fun isPlayServicesMissing(e: Exception): Boolean {
+        val status = (e as? ApiException)?.statusCode ?: return false
+        return status == CommonStatusCodes.API_NOT_CONNECTED ||
+            status == ConnectionResult.SERVICE_VERSION_UPDATE_REQUIRED ||
+            status == ConnectionResult.SERVICE_DISABLED
+    }
+
+    private fun errorDetail(e: Exception): String =
+        (e as? ApiException)?.let { "status=${it.statusCode}" }
+            ?: e.message
+            ?: e.javaClass.simpleName
 }

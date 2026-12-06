@@ -337,6 +337,7 @@ pub fn run() {
             commands::handoff::link_computer,
             #[cfg(target_os = "android")]
             commands::handoff::scan_computer_link,
+            commands::handoff::cancel_qr_scan,
             commands::handoff::unlink_computer,
             commands::handoff::handoff_pull,
             commands::handoff::handoff_push,

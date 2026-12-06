@@ -5,8 +5,8 @@
      own: `.handoff-link`, `.handoff-input`, `.handoff-buttons`, `.handoff-actions`,
      `.handoff-history`. QR code scan (#115) next to "Link". -->
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { commands } from "../lib/ipc";
+  import { onDestroy, onMount } from "svelte";
+  import { commands, events } from "../lib/ipc";
   import {
     handoff,
     loadLinkedComputer,
@@ -14,6 +14,7 @@
     pushToComputer,
     syncHistoryNow,
   } from "../lib/stores/handoff.svelte";
+  import { go } from "../lib/stores/nav.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t, locale } from "../lib/i18n.svelte";
 
@@ -28,8 +29,19 @@
 
   let text = $state("");
   let linking = $state(false);
+  let downloadingScanner = $state(false);
+  let downloadPercent = $state<number | null>(null);
+  let alive = true;
+  let stopDownloadListener: (() => void) | null = null;
 
   onMount(loadLinkedComputer);
+
+  onDestroy(() => {
+    alive = false;
+    stopDownloadListener?.();
+    stopDownloadListener = null;
+    if (downloadingScanner) void commands.cancelQrScan().catch(() => {});
+  });
 
   async function link(e: SubmitEvent) {
     e.preventDefault();
@@ -46,20 +58,48 @@
     }
   }
 
-  /** #115: Google's scanner reads the PC's QR code, Rust links it; `null` = cancelled. */
+  /** #115, #178: Google's scanner reads the PC's QR code, downloading the module on demand
+   *  with progress updates when missing, then Rust links it. */
   async function scan() {
-    if (linking) return;
+    if (!alive || linking) return;
     linking = true;
+    downloadingScanner = false;
+    downloadPercent = null;
     try {
-      const linked = await commands.scanComputerLink();
-      if (linked) {
-        handoff.linked = linked;
+      const unlisten = await events.onQrScannerDownload((state) => {
+        if (!alive) return;
+        downloadingScanner = state.downloading;
+        downloadPercent = state.percent;
+      });
+      if (!alive) {
+        unlisten();
+        return;
+      }
+      stopDownloadListener = unlisten;
+      const result = await commands.scanComputerLink();
+      if (!alive) return;
+      if (result.status === "linked") {
+        handoff.linked = result.link;
         pushToast({ level: "info", message: t.handoff.linked });
+      } else if (result.status === "retryable") {
+        pushToast({
+          level: "error",
+          message: result.message,
+          action: () => {
+            if (alive) void scan();
+            else go({ name: "settings", section: "app" });
+          },
+          actionLabel: t.handoff.retry,
+        });
       }
     } catch (err) {
-      pushToast({ level: "error", message: String(err) });
+      if (alive) pushToast({ level: "error", message: String(err) });
     } finally {
+      stopDownloadListener?.();
+      stopDownloadListener = null;
       linking = false;
+      downloadingScanner = false;
+      downloadPercent = null;
     }
   }
 
@@ -128,8 +168,15 @@
         <span class="hint">{t.handoff.linkHint}</span>
       </label>
       <div class="handoff-buttons">
+        <span class="sr-only" role="status" aria-live="polite">
+          {downloadingScanner ? t.handoff.downloadingScanner : ""}
+        </span>
         <button class="update-check" type="button" disabled={linking} onclick={scan}>
-          {t.handoff.scan}
+          {downloadingScanner
+            ? downloadPercent !== null
+              ? t.handoff.downloadingScannerPct(downloadPercent)
+              : t.handoff.downloadingScanner
+            : t.handoff.scan}
         </button>
         <button class="update-check" type="submit" disabled={linking || !text.trim()}>
           {t.handoff.link}
