@@ -64,6 +64,19 @@ struct LoginResult {
     url: Option<String>,
 }
 
+#[cfg(target_os = "android")]
+#[derive(Serialize)]
+struct ScanArgs<'a> {
+    channel: &'a tauri::ipc::Channel,
+}
+
+#[cfg(target_os = "android")]
+#[derive(Deserialize)]
+struct ScanProgress {
+    #[serde(default)]
+    percent: Option<u8>,
+}
+
 #[derive(Deserialize)]
 struct ScanResult {
     /// Text read, or absent if the user backed out.
@@ -72,18 +85,39 @@ struct ScanResult {
 }
 
 /// Start of the error of [`Native::scan_qr`] when no scanner is available (Google Play
-/// services missing or too old): `QrScanner.UNAVAILABLE` on the Kotlin side.
+/// services missing, disabled, invalid, or too old): `QrScanner.UNAVAILABLE` on the Kotlin side.
 pub const SCANNER_UNAVAILABLE: &str = "scanner-unavailable";
+/// Module download still in progress or timed out (`QrScanner.DOWNLOADING`).
+pub const SCANNER_DOWNLOADING: &str = "scanner-downloading";
+/// Module download or availability check failed (`QrScanner.DOWNLOAD_FAILED`).
+pub const SCANNER_DOWNLOAD_FAILED: &str = "scanner-download-failed";
+/// Other scan failure (`QrScanner.FAILED`, suffixed with the error code when available).
+pub const SCANNER_FAILED: &str = "scanner-failed";
 
 #[cfg(target_os = "android")]
 impl<R: Runtime> Native<R> {
-    /// Scans a QR code with Google's code scanner (#115): its own camera screen, no camera
-    /// permission in the app. `None` if the user backs out; an error containing
-    /// [`SCANNER_UNAVAILABLE`] without Play services.
-    pub async fn scan_qr(&self) -> Result<Option<String>, String> {
+    /// Scans a QR code with Google's code scanner (#115, #178): its own camera screen, no
+    /// camera permission in the app. Downloads the scanner module on demand via
+    /// `ModuleInstallClient` when missing (sideloaded APK), streaming optional percentage
+    /// updates through `on_progress`.
+    /// Returns `None` if the user backs out, or an error prefixed with one of
+    /// [`SCANNER_UNAVAILABLE`], [`SCANNER_DOWNLOADING`], [`SCANNER_DOWNLOAD_FAILED`], or
+    /// [`SCANNER_FAILED`].
+    pub async fn scan_qr(
+        &self,
+        on_progress: impl Fn(Option<u8>) + Send + Sync + 'static,
+    ) -> Result<Option<String>, String> {
         require_activity()?;
+        let channel = tauri::ipc::Channel::new(move |body| {
+            if let tauri::ipc::InvokeResponseBody::Json(json) = body
+                && let Ok(progress) = serde_json::from_str::<ScanProgress>(&json)
+            {
+                on_progress(progress.percent);
+            }
+            Ok(())
+        });
         self.0
-            .run_mobile_plugin_async::<ScanResult>("scanQr", ())
+            .run_mobile_plugin_async::<ScanResult>("scanQr", ScanArgs { channel: &channel })
             .await
             .map(|r| r.text)
             .map_err(|e| e.to_string())

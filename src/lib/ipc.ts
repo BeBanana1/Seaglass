@@ -80,6 +80,7 @@ import type { RelayView } from "./bindings/RelayView";
 import type { Release } from "./bindings/Release";
 import type { RemoteStatus } from "./bindings/RemoteStatus";
 import type { Repeat } from "./bindings/Repeat";
+import type { ScanComputerResult } from "./bindings/ScanComputerResult";
 import type { SearchResults } from "./bindings/SearchResults";
 import type { SessionInfo } from "./bindings/SessionInfo";
 import type { SleepRequest } from "./bindings/SleepRequest";
@@ -214,6 +215,7 @@ export type { RelayView } from "./bindings/RelayView";
 export type { Release } from "./bindings/Release";
 export type { RemoteStatus } from "./bindings/RemoteStatus";
 export type { Repeat } from "./bindings/Repeat";
+export type { ScanComputerResult } from "./bindings/ScanComputerResult";
 export type { SearchResults } from "./bindings/SearchResults";
 export type { SessionInfo } from "./bindings/SessionInfo";
 export type { SleepRequest } from "./bindings/SleepRequest";
@@ -346,9 +348,8 @@ export const commands = {
   linkedComputer: () => invoke<LinkedComputer | null>("linked_computer"),
   /** Address of the PC's remote control with its code after `#`, checked before being kept. */
   linkComputer: (link: string) => invoke<LinkedComputer>("link_computer", { link }),
-  /** #115, Android: scans the PC remote's QR code, then links like `linkComputer`;
-   *  `null` if the scan was cancelled. */
-  scanComputerLink: () => invoke<LinkedComputer | null>("scan_computer_link"),
+  /** #115, #178, Android: scans the PC remote's QR code, then links like `linkComputer`. */
+  scanComputerLink: () => invoke<ScanComputerResult>("scan_computer_link"),
   unlinkComputer: () => invoke<void>("unlink_computer"),
   /** "Resume here": playback of the PC moves to the phone, the PC pauses. */
   handoffPull: () => invoke<void>("handoff_pull"),
@@ -696,4 +697,7 @@ export const events = {
     listen<number>("feed-unseen", (e) => cb(e.payload)),
   onToast: (cb: (t: Toast) => void): Promise<UnlistenFn> =>
     listen<Toast>("toast", (e) => cb(e.payload)),
+  /** #178, Android: Play services is downloading the QR scanner module (`null` = unknown %). */
+  onQrScannerDownload: (cb: (percent: number | null) => void): Promise<UnlistenFn> =>
+    listen<number | null>("qr-scanner-download", (e) => cb(e.payload)),
 };

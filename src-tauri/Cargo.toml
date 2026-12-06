@@ -1,6 +1,6 @@
 [package]
 name = "seaglass"
-version = "0.5.179"
+version = "0.5.180"
 description = "Seaglass, client de streaming non officiel"
 authors = ["Seaglass contributors"]
 edition = "2024"

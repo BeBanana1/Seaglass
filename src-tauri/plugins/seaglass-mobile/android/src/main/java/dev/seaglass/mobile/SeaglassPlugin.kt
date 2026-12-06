@@ -78,11 +78,21 @@ class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    /** Scans a QR code (#115): `{text}`, or `{}` if the user backed out. */
+    /** Scans a QR code (#115, #178): `{text}`, or `{}` if the user backed out.
+     *  When Play services downloads the scanner module first, progress updates
+     *  (`{percent?}`) are sent on `args.channel`. */
     @Command
     fun scanQr(invoke: Invoke) {
+        val args = invoke.parseArgs(ChannelArgs::class.java)
         activity.runOnUiThread {
-            QrScanner.scan(activity) { text, error ->
+            QrScanner.scan(
+                activity,
+                onProgress = { percent ->
+                    val o = JSObject()
+                    if (percent != null) o.put("percent", percent)
+                    args.channel.send(o)
+                },
+            ) { text, error ->
                 if (error != null) {
                     invoke.reject(error)
                 } else {

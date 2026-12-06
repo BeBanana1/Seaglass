@@ -119,8 +119,10 @@ export const jamHandlers: Handlers = {
       );
     return (linkedComputer = { host: m[1], syncedAt: null, online: true });
   },
-  scan_computer_link: () =>
-    (linkedComputer = { host: "192.168.1.20:47801", syncedAt: null, online: true }),
+  scan_computer_link: () => ({
+    status: "linked" as const,
+    link: (linkedComputer = { host: "192.168.1.20:47801", syncedAt: null, online: true }),
+  }),
   unlink_computer: () => void (linkedComputer = null),
   handoff_pull: () => undefined,
   handoff_push: () => undefined,
