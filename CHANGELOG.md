@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.183
+
+- Themes: replace translucent gradient washes in Acidwave and Cyberpunk active/hover entries with full-opacity marks and dedicated Android bottom-bar styles (#188)
+
 ## 0.5.182
 
 - Android: scope sidebar navigation styles to `.sidebar-nav` across all themes so Desert and other themes no longer affect the phone bottom bar (#187)

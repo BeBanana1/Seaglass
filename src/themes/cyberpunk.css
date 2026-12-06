@@ -79,22 +79,51 @@
   outline-offset: -1px;
 }
 
-/* Rows: cyan bar on the left on hover, current track in yellow. */
-:root[data-theme="cyberpunk"] .row:hover {
-  background: linear-gradient(90deg, rgb(0 229 255 / 0.1), transparent 70%);
-  box-shadow: inset 2px 0 0 var(--cy-cyan);
+/* Rows: cyan bar on the left on pointer hover, current track in yellow. */
+@media (hover: hover) {
+  :root[data-theme="cyberpunk"] .row:not(.active, .selected, .highlighted):hover {
+    background: transparent;
+    box-shadow: inset 2px 0 0 var(--cy-cyan);
+  }
 }
 
 :root[data-theme="cyberpunk"] .row.active .title {
   color: var(--accent);
 }
 
-/* Navigation. */
+/* Navigation: inverted solid HUD block on desktop, segmented yellow bar on phone. */
 :root[data-theme="cyberpunk"] .sidebar-nav button.active,
 :root[data-theme="cyberpunk"] .sidebar-nav .pin.active {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  box-shadow: none;
+  clip-path: var(--cy-cut);
+}
+
+:root[data-theme="cyberpunk"] .sidebar-nav .pin.active .pin-open,
+:root[data-theme="cyberpunk"] .sidebar-nav .pin.active .pin-remove {
+  color: var(--accent-contrast);
+}
+
+:root[data-theme="cyberpunk"] .sidebar-nav button.active .nav-badge {
   color: var(--accent);
-  background: linear-gradient(90deg, rgb(252 238 10 / 0.12), transparent);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--accent-contrast);
+}
+
+:root[data-theme="cyberpunk"] .bottom-nav .tab.active {
+  position: relative;
+  color: var(--accent);
+}
+
+:root[data-theme="cyberpunk"] .bottom-nav .tab.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 8px);
 }
 
 /* Controls: yellow play button with cut corners. */
@@ -199,10 +228,16 @@
   font-size: 12px;
 }
 
-:root[data-theme="cyberpunk"] .context-menu-item:hover,
 :root[data-theme="cyberpunk"] .context-menu-item:focus {
   color: var(--accent);
   box-shadow: inset 2px 0 0 var(--accent);
+}
+
+@media (hover: hover) {
+  :root[data-theme="cyberpunk"] .context-menu-item:hover {
+    color: var(--accent);
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
 }
 
 /* "Now playing": square buttons, current lyric line in yellow. */
