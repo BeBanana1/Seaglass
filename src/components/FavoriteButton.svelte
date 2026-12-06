@@ -35,7 +35,7 @@
   {#if follow}
     {liked ? t.menu.following : t.menu.follow}
   {:else}
-    <Icon name={liked ? "heartFilled" : "heart"} size={18} />
+    <Icon name="heart" size={18} filled={liked} />
   {/if}
 </button>
 

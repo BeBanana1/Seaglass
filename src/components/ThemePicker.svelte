@@ -103,7 +103,7 @@
         <span class="name">
           <span class="label">{t.settings.themes[family].name}</span>
           {#if favorites.includes(family)}
-            <Icon name="starFilled" size={13} />
+            <Icon name="star" size={13} filled />
           {/if}
         </span>
       </button>

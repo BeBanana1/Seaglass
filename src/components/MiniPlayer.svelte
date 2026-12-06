@@ -40,7 +40,7 @@
       {#if s.loading || s.buffering}
         <span class="spinner"></span>
       {:else}
-        <Icon name={playing ? "pause" : "play"} size={24} />
+        <Icon name={playing ? "pause" : "play"} size={24} filled />
       {/if}
     </button>
     <button

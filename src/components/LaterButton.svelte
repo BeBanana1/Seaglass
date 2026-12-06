@@ -22,7 +22,7 @@
   aria-label={label}
   aria-pressed={saved}
 >
-  <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={18} />
+  <Icon name="bookmark" size={18} filled={saved} />
 </button>
 
 <style>

@@ -92,7 +92,7 @@
         title={t.player.miniOnTop}
         aria-pressed={onTop}
       >
-        <Icon name="pin" size={15} />
+        <Icon name="pin" size={15} filled={onTop} />
       </button>
       <button class="tool" onclick={back} title={t.player.miniBack}>
         <Icon name="fullscreen" size={15} />
@@ -110,7 +110,7 @@
         aria-label={playing ? t.player.pause : t.player.play}
         title={playing ? t.player.pauseHint : t.player.playHint}
       >
-        <Icon name={playing ? "pause" : "play"} size={18} />
+        <Icon name={playing ? "pause" : "play"} size={18} filled />
       </button>
       <button onclick={() => commands.next()} disabled={!s.hasNext} title={t.player.next}>
         <Icon name="next" size={18} />

@@ -85,7 +85,8 @@ export function selectionMenu(): MenuEntry[] {
     "separator",
     {
       label: liked ? m.selection.unlikeAll : m.selection.likeAll,
-      icon: liked ? "heartFilled" : "heart",
+      icon: "heart",
+      filled: liked,
       action: likeSelection,
     },
     { label: m.addToPlaylist, icon: "playlistAdd", action: addSelectionToPlaylist },

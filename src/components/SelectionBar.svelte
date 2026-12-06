@@ -66,7 +66,7 @@
       title={liked ? m.selection.unlikeAll : m.selection.likeAll}
       aria-label={liked ? m.selection.unlikeAll : m.selection.likeAll}
     >
-      <Icon name={liked ? "heartFilled" : "heart"} {size} />
+      <Icon name="heart" {size} filled={liked} />
     </button>
     {#if canRemoveSelection()}
       <button

@@ -27,6 +27,7 @@
   import { onDestroy } from "svelte";
   import { commands, type MediaItem } from "../lib/ipc";
   import CardGrid from "../components/CardGrid.svelte";
+  import Icon from "../components/Icon.svelte";
   import TrackList from "../components/TrackList.svelte";
   import { t } from "../lib/i18n.svelte";
   import { ui } from "../lib/stores/ui.svelte";
@@ -220,10 +221,7 @@
         {#each history as query (query)}
           <li class="search-history-item">
             <button class="search-history-query" onclick={() => run(query, true)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 7v5l3 2" />
-                <circle cx="12" cy="12" r="8" />
-              </svg>
+              <Icon name="history" size={16} />
               <span>{query}</span>
             </button>
             <button
@@ -232,9 +230,7 @@
               title={t.views.search.removeEntry(query)}
               onclick={() => removeEntry(query)}
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M7 7l10 10M17 7L7 17" />
-              </svg>
+              <Icon name="close" size={16} />
             </button>
           </li>
         {/each}
@@ -528,17 +524,7 @@
     white-space: nowrap;
   }
 
-  .search-history svg {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-  }
-
-  .search-history-query svg {
+  .search-history-query :global(svg) {
     color: var(--text-muted);
   }
 

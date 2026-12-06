@@ -41,7 +41,7 @@
   aria-label={label}
   aria-pressed={pinned}
 >
-  <Icon name="pin" size={18} />
+  <Icon name="pin" size={18} filled={pinned} />
 </button>
 
 <style>

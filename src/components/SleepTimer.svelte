@@ -98,7 +98,7 @@
   aria-haspopup="menu"
   aria-expanded={menu.open?.from === button && !!button}
 >
-  <Icon name="moon" {size} />
+  <Icon name="moon" {size} filled={!!sleep} />
   {#if remaining !== null}
     <span class="sleep-remaining" class:circuits>{remaining}</span>
   {:else if sleep?.kind === "endOfContext"}
