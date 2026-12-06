@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.182
+
+- Android: scope sidebar navigation styles to `.sidebar-nav` across all themes so Desert and other themes no longer affect the phone bottom bar (#187)
+
 ## 0.5.181
 
 - Android: control the linked computer's playback and queue from the app through a unified device picker (#176)

@@ -90,7 +90,7 @@
   background: var(--bg-hover);
 }
 
-:root[data-theme="bauhaus"] :is(nav button.active, nav .pin.active) {
+:root[data-theme="bauhaus"] :is(.sidebar-nav button.active, .sidebar-nav .pin.active) {
   color: var(--text);
   background: var(--bh-yellow);
 }

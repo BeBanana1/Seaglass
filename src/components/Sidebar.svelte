@@ -51,7 +51,7 @@
   }
 </script>
 
-<nav>
+<nav class="sidebar-nav">
   {#each entries as entry (entry.key)}
     <button
       class:active={entry.match.includes(route.name)}

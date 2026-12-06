@@ -90,8 +90,8 @@
 }
 
 /* Navigation. */
-:root[data-theme="cyberpunk"] nav button.active,
-:root[data-theme="cyberpunk"] nav .pin.active {
+:root[data-theme="cyberpunk"] .sidebar-nav button.active,
+:root[data-theme="cyberpunk"] .sidebar-nav .pin.active {
   color: var(--accent);
   background: linear-gradient(90deg, rgb(252 238 10 / 0.12), transparent);
   box-shadow: inset 3px 0 0 var(--accent);

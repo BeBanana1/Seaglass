@@ -146,7 +146,7 @@
 }
 
 /* Navigation: active page on a yellow background, outlined. */
-:root[data-theme="aero"] :is(nav button.active, nav .pin.active) {
+:root[data-theme="aero"] :is(.sidebar-nav button.active, .sidebar-nav .pin.active) {
   color: var(--aero-ink);
   background: var(--aero-yellow);
   box-shadow: inset 0 0 0 1px var(--aero-ink);

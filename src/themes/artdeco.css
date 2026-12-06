@@ -77,7 +77,7 @@
   color: var(--accent);
 }
 
-:root[data-theme="artdeco"] :is(nav button.active, nav .pin.active) {
+:root[data-theme="artdeco"] :is(.sidebar-nav button.active, .sidebar-nav .pin.active) {
   color: var(--accent);
   background: linear-gradient(90deg, rgb(201 162 74 / 0.14), transparent);
   box-shadow: inset 2px 0 0 var(--accent);

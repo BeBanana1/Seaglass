@@ -68,14 +68,19 @@
 
 /* Inverse video: selection and active elements. */
 :root[data-theme="terminal"]
-  :is(nav button.active, nav .pin.active, .tabs button.active, .cache-size.selected) {
+  :is(
+    .sidebar-nav button.active,
+    .sidebar-nav .pin.active,
+    .tabs button.active,
+    .cache-size.selected
+  ) {
   color: var(--bg);
   background: var(--accent);
   text-shadow: none;
 }
 
-:root[data-theme="terminal"] nav button.active svg,
-:root[data-theme="terminal"] nav .pin.active * {
+:root[data-theme="terminal"] .sidebar-nav button.active svg,
+:root[data-theme="terminal"] .sidebar-nav .pin.active * {
   color: var(--bg);
 }
 
