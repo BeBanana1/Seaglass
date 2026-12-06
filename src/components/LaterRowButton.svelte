@@ -26,7 +26,7 @@
   title={saved ? t.menu.removeFromLater : t.menu.saveForLater}
   aria-label={saved ? t.menu.removeFromLater : t.menu.saveForLater}
 >
-  <Icon name={saved ? "bookmarkFilled" : "bookmark"} size={16} />
+  <Icon name="bookmark" size={16} filled={saved} />
 </button>
 
 <style>

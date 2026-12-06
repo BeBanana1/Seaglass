@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.179
+
+- Themes: match icon weights and styles (light, regular, bold, duotone) per theme via Phosphor Icons, use a dedicated back arrow icon, and fill active Android navigation tabs (#181).
+
 ## 0.5.178
 
 - Signal path: theme treatment for Seaglass (album-tinted card and wire edges), Midnight (OLED black with 1 px wires), Estampe (framed print plate), and Solarpunk (botanical card with green-to-gold clean wires) (#175)

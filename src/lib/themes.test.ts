@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   familyOf,
   galleryFamilies,
+  iconFamilyOf,
   THEME_INFO,
   toggleFavorite,
   variantFor,
@@ -11,6 +12,18 @@ import {
 describe("theme catalog", () => {
   it("each family starts with a theme that belongs to it", () => {
     for (const t of THEME_INFO) expect(familyOf(t.family)).toBe(t.family);
+  });
+
+  it("assigns one of the four icon families to every theme", () => {
+    for (const t of THEME_INFO) {
+      expect(["light", "regular", "bold", "duotone"]).toContain(t.icons);
+    }
+    expect(iconFamilyOf("seaglass")).toBe("regular");
+    expect(iconFamilyOf("studio")).toBe("light");
+    expect(iconFamilyOf("bauhaus")).toBe("bold");
+    expect(iconFamilyOf("acidwave")).toBe("duotone");
+    expect(iconFamilyOf("aero")).toBe("regular");
+    expect(iconFamilyOf("alloy-dark")).toBe("bold");
   });
 
   it("groups the light and dark variants", () => {

@@ -24,7 +24,7 @@
   title={liked ? t.menu.unlike : t.menu.like}
   aria-label={liked ? t.menu.unlike : t.menu.like}
 >
-  <Icon name={liked ? "heartFilled" : "heart"} {size} />
+  <Icon name="heart" {size} filled={liked} />
 </button>
 
 <style>

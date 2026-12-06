@@ -44,7 +44,7 @@
         title={favoriteLabel}
         onclick={() => run(() => toggleFavoriteTheme(family))}
       >
-        <Icon name={favorite ? "starFilled" : "star"} size={20} />
+        <Icon name="star" size={20} filled={favorite} />
       </button>
     </div>
     <p class="desc">{t.settings.themes[current].description}</p>

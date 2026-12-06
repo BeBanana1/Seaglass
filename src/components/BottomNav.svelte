@@ -46,7 +46,7 @@
       onclick={() => replace(tab.route)}
     >
       <span class="tab-icon">
-        <Icon name={tab.icon} size={22} />
+        <Icon name={tab.icon} size={22} filled={active} />
         {#if tab.key === "feed" && feed.unseen > 0}
           <span class="tab-dot" aria-label={t.views.feed.unseen(feed.unseen)}></span>
         {/if}

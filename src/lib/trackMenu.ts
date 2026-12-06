@@ -95,7 +95,8 @@ export function trackMenu(
   entries.push(
     {
       label: liked ? m.unlike : m.like,
-      icon: liked ? "heartFilled" : "heart",
+      icon: "heart",
+      filled: liked,
       action: () => toggleLike(track),
     },
     {
@@ -108,7 +109,8 @@ export function trackMenu(
   const saved = isSavedForLater(target);
   entries.push({
     label: saved ? m.removeFromLater : m.saveForLater,
-    icon: saved ? "bookmarkFilled" : "bookmark",
+    icon: "bookmark",
+    filled: saved,
     action: () => toggleLater(target),
   });
   if (onRemoveFromPlaylist) {

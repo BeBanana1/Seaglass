@@ -190,7 +190,7 @@
           aria-label={t.common.back}
           title={t.common.backHint}
         >
-          <Icon name="previous" size={13} />
+          <Icon name="back" size={16} />
         </button>
       {/if}
       <!-- Name and version on the same baseline, centered together on the buttons (#183). -->

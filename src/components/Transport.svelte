@@ -36,7 +36,7 @@
     {#if s.loading || s.buffering}
       <span class="spinner"></span>
     {:else}
-      <Icon name={playing ? "pause" : "play"} {size} />
+      <Icon name={playing ? "pause" : "play"} {size} filled />
     {/if}
   </button>
   <button onclick={() => commands.next()} disabled={!s.hasNext} title={t.player.next}>

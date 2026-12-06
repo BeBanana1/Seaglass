@@ -116,6 +116,7 @@
           {#if entry.checked}<Icon name="check" size={16} />{:else if entry.icon}<Icon
               name={entry.icon}
               size={16}
+              filled={entry.filled}
             />{:else}<span class="no-icon"></span>{/if}
           <span>{entry.label}</span>
         </button>

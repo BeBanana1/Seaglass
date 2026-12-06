@@ -31,13 +31,13 @@
     return () => void commands.keepScreenOn(false).catch(() => {});
   });
 
-  const ICONS: Record<Pin["kind"], IconName> = {
-    playlist: "library",
-    mix: "radio",
-    likedTracks: "heartFilled",
-    later: "bookmarkFilled",
-    smart: "queue",
-    customSmart: "queue",
+  const ICONS: Record<Pin["kind"], { name: IconName; filled?: boolean }> = {
+    playlist: { name: "library" },
+    mix: { name: "radio" },
+    likedTracks: { name: "heart", filled: true },
+    later: { name: "bookmark", filled: true },
+    smart: { name: "queue" },
+    customSmart: { name: "queue" },
   };
 
   /** The tile is the source of the current track. */
@@ -137,7 +137,7 @@
       {#if s.loading || s.buffering}
         <span class="spinner"></span>
       {:else}
-        <Icon name={playing ? "pause" : "play"} size={44} />
+        <Icon name={playing ? "pause" : "play"} size={44} filled />
       {/if}
     </button>
     <button onclick={() => commands.next()} disabled={!s.hasNext} aria-label={t.player.next}>
@@ -172,7 +172,7 @@
             {#if starting === pinKey(pin)}
               <span class="spinner"></span>
             {:else}
-              <Icon name={ICONS[pin.kind]} size={28} />
+              <Icon name={ICONS[pin.kind].name} size={28} filled={ICONS[pin.kind].filled} />
             {/if}
             <span class="drive-tile-label">{label}</span>
           </button>

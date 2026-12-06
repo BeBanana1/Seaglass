@@ -88,7 +88,8 @@ export function cardMenu(item: MediaItem): MenuEntry[] {
           : m.addToLibrary;
     entries.push({
       label,
-      icon: liked ? "heartFilled" : "heart",
+      icon: "heart",
+      filled: liked,
       action: () => toggleFavorite(target),
     });
   }
@@ -99,7 +100,8 @@ export function cardMenu(item: MediaItem): MenuEntry[] {
     const saved = isSavedForLater(later);
     entries.push({
       label: saved ? m.removeFromLater : m.saveForLater,
-      icon: saved ? "bookmarkFilled" : "bookmark",
+      icon: "bookmark",
+      filled: saved,
       action: () => toggleLater(later),
     });
   }
