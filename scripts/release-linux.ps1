@@ -62,6 +62,7 @@ function Step($message) { Write-Host "==> $message" -ForegroundColor Cyan }
 . (Join-Path $PSScriptRoot 'build-stamp.ps1')
 . (Join-Path $PSScriptRoot 'updater-manifest.ps1')
 . (Join-Path $PSScriptRoot 'release-notes.ps1')
+. (Join-Path $PSScriptRoot 'release-env.ps1')
 if ($PublishOnly) { $Publish = $true }
 
 # --- 1. Checks --------------------------------------------------------------------------
@@ -75,6 +76,7 @@ if ($dirty -and ($Publish -or -not $AllowDirty)) {
 }
 $tagExists = [bool](git tag --list $tag)
 if ($Publish) {
+    Assert-ReleaseBranch
     if (-not $env:SEAGLASS_RELEASE_DEST) { Fail "SEAGLASS_RELEASE_DEST is not set" }
     if ($tagExists -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
         Fail "tag $tag exists on another commit: bump VERSION before publishing"
@@ -83,7 +85,6 @@ if ($Publish) {
 
 # Same address compiled into the app (#452, read by build.rs, passed to WSL) and written into
 # the manifest. No default value (#489).
-. (Join-Path $PSScriptRoot 'release-env.ps1')
 $updateBase = Use-UpdateBaseUrl
 # The manifests and files published to the server carry its own address (#141): the same one
 # unless the app reads the GitHub release.

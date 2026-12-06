@@ -108,3 +108,57 @@ function Split-SshDestination([string]$dest) {
     }
     return @($sshHost, $remotePath)
 }
+
+# Ensures -Publish only runs from a local `main` branch matching `origin/main`.
+function Assert-ReleaseBranch {
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $branch = (git symbolic-ref --short -q HEAD 2>$null | Out-String).Trim()
+        $symExit = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousPreference
+    }
+    if ($symExit -ne 0 -or -not $branch) {
+        Fail "HEAD is detached: switch to 'main' and run 'git pull' before publishing"
+    }
+    if ($branch -ne 'main') {
+        Fail "current branch is '$branch', not 'main': switch to 'main' and run 'git pull' before publishing"
+    }
+
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $fetchOut = git fetch --quiet origin main 2>&1 | ForEach-Object { "$_" }
+        $fetchExit = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousPreference
+    }
+    if ($fetchExit -ne 0) {
+        $detail = ($fetchOut -join "`n").Trim()
+        if ($detail) {
+            Fail "could not fetch origin/main:`n$detail"
+        }
+        Fail "could not fetch origin/main"
+    }
+
+    $head = (git rev-parse HEAD | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $head) { Fail "could not resolve HEAD" }
+    $remote = (git rev-parse FETCH_HEAD | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $remote) { Fail "could not resolve FETCH_HEAD (origin/main)" }
+    if ($head -eq $remote) { return }
+
+    $counts = (git rev-list --left-right --count "$head...$remote" | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $counts -notmatch '^(\d+)\s+(\d+)$') {
+        Fail "main does not match origin/main: run 'git pull' before publishing"
+    }
+    $ahead = [int]$Matches[1]
+    $behind = [int]$Matches[2]
+    if ($ahead -gt 0 -and $behind -gt 0) {
+        Fail "main has diverged from origin/main ($ahead ahead, $behind behind): sync main before publishing"
+    }
+    if ($behind -gt 0) {
+        Fail "main is $behind commit(s) behind origin/main: run 'git pull' before publishing"
+    }
+    Fail "main has $ahead unpushed commit(s) not on origin/main: merge via PR before publishing"
+}
