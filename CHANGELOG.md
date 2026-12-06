@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.185
+
+- Android: move the playback device button from the header to the mini player and tighten mobile header action spacing so wide theme wordmarks never collide (#186)
+
 ## 0.5.184
 
 - Android: keep a minimum 6 px top margin below the status bar for themes without shell gaps (Studio, Atelier) so the wordmark clears the front camera (#190)

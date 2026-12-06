@@ -7,6 +7,7 @@
   // position is read in "Now playing", as in the TIDAL app.
   import { commands } from "../lib/ipc";
   import { player } from "../lib/stores/player.svelte";
+  import { handoff, openDeviceMenu } from "../lib/stores/handoff.svelte";
   import { remoteControl, sendRemote } from "../lib/stores/remoteControl.svelte";
   import { coverSmall, fullTitle } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
@@ -15,6 +16,7 @@
   import { open } from "../lib/actions";
 
   let { onOpenNowPlaying }: { onOpenNowPlaying: () => void } = $props();
+  let deviceButton = $state<HTMLButtonElement>();
 
   const isRemote = $derived(remoteControl.isComputer);
   const rv = $derived(remoteControl.view);
@@ -46,18 +48,28 @@
         {#if track.album.coverUrl}<img src={coverSmall(track.album)} alt="" />{/if}
       </span>
       <span class="mini-meta">
-        <span class="mini-title">
-          {#if isRemote}
-            <span class="remote-badge" title={t.handoff.playingOn(remoteControl.host ?? "")}>
-              <Icon name="devices" size={13} />
-            </span>
-          {/if}
-          <span>{fullTitle(track)}</span>
-        </span>
+        <span class="mini-title">{fullTitle(track)}</span>
         <span class="mini-artist">{track.artists.map((a) => a.name).join(", ")}</span>
       </span>
     </button>
     <LikeButton {track} size={20} />
+    {#if handoff.linked || isRemote}
+      <button
+        class="mini-device"
+        class:active={isRemote}
+        bind:this={deviceButton}
+        disabled={handoff.busy}
+        onclick={() =>
+          deviceButton &&
+          openDeviceMenu(deviceButton, {
+            onSelectComputer: onOpenNowPlaying,
+          })}
+        aria-label={t.handoff.devices}
+        aria-haspopup="menu"
+      >
+        <Icon name="devices" size={18} />
+      </button>
+    {/if}
     <button
       class="mini-play"
       onclick={togglePause}
@@ -86,6 +98,20 @@
         </span>
       </span>
     </button>
+    <button
+      class="mini-device active"
+      bind:this={deviceButton}
+      disabled={handoff.busy}
+      onclick={() =>
+        deviceButton &&
+        openDeviceMenu(deviceButton, {
+          onSelectComputer: onOpenNowPlaying,
+        })}
+      aria-label={t.handoff.devices}
+      aria-haspopup="menu"
+    >
+      <Icon name="devices" size={18} />
+    </button>
   </div>
 {:else if s.blindTest}
   <!-- Blind test (#434): title hidden, a tap goes back to the game. -->
@@ -108,8 +134,8 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding: 6px 6px 6px 6px;
+    gap: 2px;
+    padding: 6px;
     overflow: hidden;
   }
 
@@ -153,21 +179,7 @@
   }
 
   .mini-title {
-    display: flex;
-    align-items: center;
-    gap: 5px;
     font-weight: 600;
-  }
-
-  .mini-title > span:last-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .remote-badge {
-    flex: none;
-    display: inline-flex;
-    color: var(--accent);
   }
 
   .mini-artist {
@@ -175,13 +187,30 @@
     color: var(--text-muted);
   }
 
+  .mini-device {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 44px;
+    color: var(--text-muted);
+  }
+
+  .mini-device.active {
+    color: var(--accent);
+  }
+
   .mini-play,
   .mini-next {
     display: grid;
     place-items: center;
     flex-shrink: 0;
-    width: 44px;
+    width: 40px;
     height: 44px;
+  }
+
+  .mini-next {
+    width: 36px;
   }
 
   .mini-next:disabled {

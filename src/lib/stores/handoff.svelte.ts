@@ -60,6 +60,7 @@ export function openDeviceMenu(anchor: HTMLElement, opts?: { onSelectComputer?: 
   openMenu({
     x: rect.left,
     y: rect.bottom + 4,
+    aboveY: rect.top - 4,
     entries: [
       {
         label: t.handoff.thisPhone,

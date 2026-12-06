@@ -18,6 +18,8 @@ export interface OpenMenu {
   /** Window coordinates (CSS pixels); the menu moves back in if it overflows. */
   x: number;
   y: number;
+  /** Bottom edge anchor when flipping upward above a bottom control (mini player). */
+  aboveY?: number;
   entries: MenuEntry[];
   /** Element that opened the menu: it gets the focus back on a keyboard close. */
   from: HTMLElement | null;
