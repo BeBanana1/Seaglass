@@ -6,7 +6,14 @@ import { duotoneIcons } from "./duotone";
 import { fillIcons } from "./fill";
 import { lightIcons } from "./light";
 import { regularIcons } from "./regular";
-import type { IconFamily, IconLayer, IconName, IconWeight, RawIconMap } from "./types";
+import type {
+  FamilyIconName,
+  IconFamily,
+  IconLayer,
+  IconName,
+  IconWeight,
+  RawIconMap,
+} from "./types";
 
 export type { IconFamily, IconLayer, IconName, IconWeight } from "./types";
 
@@ -32,17 +39,39 @@ export function parseIconSvg(raw: string): IconLayer[] {
   return layers;
 }
 
-/** Returns the parsed `<path>` layers for an icon in the requested Phosphor weight. */
-export function resolveIcon(weight: IconWeight, name: IconName): IconLayer[] {
-  const key = `${weight}:${name}`;
+/** Returns the parsed `<path>` layers for an icon in the requested Phosphor weight,
+ *  falling back to `fallback` when a solid `fill` variant is not bundled. */
+export function resolveIcon(
+  weight: IconWeight,
+  name: IconName,
+  fallback: IconFamily = "regular",
+): IconLayer[] {
+  let effectiveWeight: IconWeight;
+  let raw: string;
+  if (name === "play" || name === "pause") {
+    effectiveWeight = "fill";
+    raw = fillIcons[name]!;
+  } else if (weight === "fill") {
+    const filled = fillIcons[name];
+    if (filled) {
+      effectiveWeight = "fill";
+      raw = filled;
+    } else {
+      effectiveWeight = fallback;
+      raw = sets[fallback][name as FamilyIconName];
+    }
+  } else {
+    effectiveWeight = weight;
+    raw = sets[weight][name as FamilyIconName];
+  }
+  const key = `${effectiveWeight}:${name}`;
   let layers = cache.get(key);
   if (!layers) {
-    const raw = weight === "fill" ? (fillIcons[name] ?? regularIcons[name]) : sets[weight][name];
     layers = parseIconSvg(raw);
     cache.set(key, layers);
   }
   return layers;
 }
 
-export const ICON_NAMES = Object.keys(regularIcons) as IconName[];
+export const ICON_NAMES = [...Object.keys(regularIcons), "play", "pause"] as IconName[];
 export const ICON_WEIGHTS: IconWeight[] = ["light", "regular", "bold", "duotone", "fill"];

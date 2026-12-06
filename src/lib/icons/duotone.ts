@@ -35,9 +35,7 @@ import miniPlayer from "@phosphor-icons/core/assets/duotone/picture-in-picture-d
 import moon from "@phosphor-icons/core/assets/duotone/moon-duotone.svg?raw";
 import more from "@phosphor-icons/core/assets/duotone/dots-three-duotone.svg?raw";
 import next from "@phosphor-icons/core/assets/duotone/skip-forward-duotone.svg?raw";
-import pause from "@phosphor-icons/core/assets/duotone/pause-duotone.svg?raw";
 import pin from "@phosphor-icons/core/assets/duotone/push-pin-duotone.svg?raw";
-import play from "@phosphor-icons/core/assets/duotone/play-duotone.svg?raw";
 import playlistAdd from "@phosphor-icons/core/assets/duotone/list-plus-duotone.svg?raw";
 import playNext from "@phosphor-icons/core/assets/duotone/queue-duotone.svg?raw";
 import previous from "@phosphor-icons/core/assets/duotone/skip-back-duotone.svg?raw";
@@ -92,9 +90,7 @@ export const duotoneIcons: RawIconMap = {
   moon,
   more,
   next,
-  pause,
   pin,
-  play,
   playlistAdd,
   playNext,
   previous,

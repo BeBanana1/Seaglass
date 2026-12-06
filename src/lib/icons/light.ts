@@ -34,9 +34,7 @@ import miniPlayer from "@phosphor-icons/core/assets/light/picture-in-picture-lig
 import moon from "@phosphor-icons/core/assets/light/moon-light.svg?raw";
 import more from "@phosphor-icons/core/assets/light/dots-three-light.svg?raw";
 import next from "@phosphor-icons/core/assets/light/skip-forward-light.svg?raw";
-import pause from "@phosphor-icons/core/assets/light/pause-light.svg?raw";
 import pin from "@phosphor-icons/core/assets/light/push-pin-light.svg?raw";
-import play from "@phosphor-icons/core/assets/light/play-light.svg?raw";
 import playlistAdd from "@phosphor-icons/core/assets/light/list-plus-light.svg?raw";
 import playNext from "@phosphor-icons/core/assets/light/queue-light.svg?raw";
 import previous from "@phosphor-icons/core/assets/light/skip-back-light.svg?raw";
@@ -90,9 +88,7 @@ export const lightIcons: RawIconMap = {
   moon,
   more,
   next,
-  pause,
   pin,
-  play,
   playlistAdd,
   playNext,
   previous,

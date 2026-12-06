@@ -55,13 +55,19 @@ export type IconName =
   | "volumeLow"
   | "volumeMute";
 
+/** Icons that always render solid (`fill` weight only). */
+export type SolidOnlyIcon = "play" | "pause";
+
+/** Icons available in all four theme weights (`light`, `regular`, `bold`, `duotone`). */
+export type FamilyIconName = Exclude<IconName, SolidOnlyIcon>;
+
 /** Icon family chosen per theme (#181). */
 export type IconFamily = "light" | "regular" | "bold" | "duotone";
 
 /** Phosphor SVG weight, including `fill` for active / solid states. */
 export type IconWeight = IconFamily | "fill";
 
-export type RawIconMap = Record<IconName, string>;
+export type RawIconMap = Record<FamilyIconName, string>;
 
 export interface IconLayer {
   d: string;

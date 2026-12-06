@@ -27,13 +27,21 @@ describe("icons", () => {
       "heart",
       "home",
       "library",
-      "pause",
-      "play",
+      "moon",
+      "pin",
       "search",
       "star",
     ] as const) {
       expect(resolveIcon("fill", name)).not.toEqual(resolveIcon("regular", name));
     }
+    for (const solid of ["play", "pause"] as const) {
+      expect(resolveIcon("light", solid)).toEqual(resolveIcon("fill", solid));
+    }
+  });
+
+  it("falls back to the requested theme family when an icon has no fill variant", () => {
+    expect(resolveIcon("fill", "settings", "bold")).toEqual(resolveIcon("bold", "settings"));
+    expect(resolveIcon("fill", "settings", "bold")).not.toEqual(resolveIcon("regular", "settings"));
   });
 
   it("keeps duotone secondary layers for dual-tone icons", () => {

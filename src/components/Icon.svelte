@@ -14,18 +14,12 @@
   }: { name: IconName; size?: number; filled?: boolean } = $props();
 
   const family = $derived(iconFamilyOf(ui.settings.theme));
-  // `play` stays solid (`fill`) across all themes; `back` uses `bold` in `duotone` so its
-  // arrowhead never turns into a solid triangle (#181).
+  // `play` and `pause` stay solid (`fill`) across all themes; `back` stays open in the theme
+  // weight (`duotone` maps `back` to `bold` directly in `duotone.ts`).
   const weight = $derived<IconWeight>(
-    name === "back"
-      ? family === "duotone"
-        ? "bold"
-        : family
-      : filled || name === "play"
-        ? "fill"
-        : family,
+    name === "play" || name === "pause" || (filled && name !== "back") ? "fill" : family,
   );
-  const layers = $derived(resolveIcon(weight, name));
+  const layers = $derived(resolveIcon(weight, name, family));
 </script>
 
 <svg viewBox="0 0 256 256" width={size} height={size} aria-hidden="true">
@@ -42,6 +36,7 @@
   }
 
   .tone {
+    fill: var(--icon-duotone-fill, currentColor);
     opacity: var(--icon-duotone-opacity, 0.2);
   }
 </style>

@@ -13,7 +13,7 @@ import {
   type UiSettings,
 } from "../ipc";
 import { motionReduced } from "../motion";
-import { iconFamilyOf, toggleFavorite } from "../themes";
+import { toggleFavorite } from "../themes";
 
 /** Side panels of the "Now playing" view: queue, lyrics, or both side by side (wide window
  *  only, #119; elsewhere "both" shows the lyrics). */
@@ -83,7 +83,6 @@ function applyMotion() {
 function apply() {
   const root = document.documentElement;
   root.dataset.theme = ui.settings.theme;
-  root.dataset.icons = iconFamilyOf(ui.settings.theme);
   applyMotion();
   // The inline style of <html> wins over the theme's tokens; with no accent chosen, it is
   // removed to fall back to the theme's.

@@ -34,9 +34,7 @@ import miniPlayer from "@phosphor-icons/core/assets/bold/picture-in-picture-bold
 import moon from "@phosphor-icons/core/assets/bold/moon-bold.svg?raw";
 import more from "@phosphor-icons/core/assets/bold/dots-three-bold.svg?raw";
 import next from "@phosphor-icons/core/assets/bold/skip-forward-bold.svg?raw";
-import pause from "@phosphor-icons/core/assets/bold/pause-bold.svg?raw";
 import pin from "@phosphor-icons/core/assets/bold/push-pin-bold.svg?raw";
-import play from "@phosphor-icons/core/assets/bold/play-bold.svg?raw";
 import playlistAdd from "@phosphor-icons/core/assets/bold/list-plus-bold.svg?raw";
 import playNext from "@phosphor-icons/core/assets/bold/queue-bold.svg?raw";
 import previous from "@phosphor-icons/core/assets/bold/skip-back-bold.svg?raw";
@@ -90,9 +88,7 @@ export const boldIcons: RawIconMap = {
   moon,
   more,
   next,
-  pause,
   pin,
-  play,
   playlistAdd,
   playNext,
   previous,

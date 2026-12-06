@@ -92,7 +92,7 @@
         title={t.player.miniOnTop}
         aria-pressed={onTop}
       >
-        <Icon name="pin" size={15} />
+        <Icon name="pin" size={15} filled={onTop} />
       </button>
       <button class="tool" onclick={back} title={t.player.miniBack}>
         <Icon name="fullscreen" size={15} />
