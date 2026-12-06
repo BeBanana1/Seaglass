@@ -24,6 +24,8 @@ struct Raw {
     /// State requested by a controller, for `setRepeat` and `setShuffle` (#254).
     repeat: Option<Repeat>,
     shuffle: Option<bool>,
+    /// Hardware volume key step in percentage points, for `remoteVolumeStep` (#192).
+    delta: Option<i8>,
 }
 
 /// Recognized action. Not a `Cmd` directly: dropping one in a test would pull in the notification
@@ -50,6 +52,8 @@ enum Action {
     OpenLink(String),
     /// Shortcut of a pin or `seaglass://pin/<key>` link (#335).
     OpenPin(String),
+    /// Hardware volume step forwarded to the linked PC (#192).
+    RemoteVolumeStep(i8),
 }
 
 impl Action {
@@ -71,6 +75,13 @@ impl Action {
             "openDrive" => Self::OpenDrive,
             "openLink" => Self::OpenLink(raw.text?),
             "openPin" => Self::OpenPin(raw.pin?),
+            "remoteVolumeStep" => {
+                let delta = raw.delta?.clamp(-100, 100);
+                if delta == 0 {
+                    return None;
+                }
+                Self::RemoteVolumeStep(delta)
+            }
             other => {
                 tracing::warn!("unknown session action: {other}");
                 return None;
@@ -91,7 +102,11 @@ impl Action {
             Self::CycleRepeat => Cmd::SetRepeat(next_repeat(modes.repeat)),
             Self::SetShuffle(on) => Cmd::SetShuffle(on),
             Self::SetRepeat(repeat) => Cmd::SetRepeat(repeat),
-            Self::OpenNowPlaying | Self::OpenDrive | Self::OpenLink(_) | Self::OpenPin(_) => {
+            Self::OpenNowPlaying
+            | Self::OpenDrive
+            | Self::OpenLink(_)
+            | Self::OpenPin(_)
+            | Self::RemoteVolumeStep(_) => {
                 return None;
             }
         })
@@ -160,7 +175,7 @@ mod android {
 
     use serde::Serialize;
     use tauri::ipc::{Channel, InvokeResponseBody};
-    use tauri::{AppHandle, Emitter};
+    use tauri::{AppHandle, Emitter, Manager};
     use tokio::sync::mpsc;
 
     use super::super::{MediaInfo, NowPlaying};
@@ -216,6 +231,11 @@ mod android {
                 if let Err(e) = ui.emit("open-drive", ()) {
                     tracing::warn!("driving mode not requested from the UI: {e}");
                 }
+                return Ok(());
+            }
+            if let Action::RemoteVolumeStep(delta) = action {
+                ui.state::<crate::handoff::remote::RemoteControlState>()
+                    .step_volume(&ui, delta);
                 return Ok(());
             }
             let current = shared.lock().ok().and_then(|m| *m).unwrap_or_default();
@@ -333,6 +353,19 @@ mod tests {
             Some(Action::OpenPin("later".into()))
         );
         assert_eq!(Action::parse(r#"{"command":"openPin"}"#), None);
+        assert_eq!(
+            Action::parse(r#"{"command":"remoteVolumeStep","delta":5}"#),
+            Some(Action::RemoteVolumeStep(5))
+        );
+        assert_eq!(
+            Action::parse(r#"{"command":"remoteVolumeStep","delta":-127}"#),
+            Some(Action::RemoteVolumeStep(-100))
+        );
+        assert_eq!(
+            Action::parse(r#"{"command":"remoteVolumeStep","delta":0}"#),
+            None
+        );
+        assert_eq!(Action::parse(r#"{"command":"remoteVolumeStep"}"#), None);
         assert_eq!(
             Action::parse(r#"{"command":"openDrive"}"#),
             Some(Action::OpenDrive)

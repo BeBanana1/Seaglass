@@ -130,7 +130,7 @@ if (typeof document !== "undefined") {
       remoteControl.clock = null;
       remoteControl.advancing = false;
     }
-    if (platform.mobile && remoteControl.isComputer) {
+    if (platform.mobile) {
       void commands.setRemoteVisible(page.visible);
     }
   });

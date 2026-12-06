@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.188
+
+- Android: add an opt-in setting to adjust the linked computer's volume in 5% steps with hardware volume buttons while the app is open, with a floating HUD and debounced updates (#192)
+
 ## 0.5.187
 
 - Desktop: push playback state changes immediately to remote control and Jam clients via a player change watch channel, enable `TCP_NODELAY` on SSE streams, and lower idle remote resync polling to 10 s (#189)

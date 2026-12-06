@@ -52,6 +52,7 @@ export let ui: UiSettings = {
   autoUpdates: params.get("autoupdates") !== "off",
   jam: params.get("jam") !== "off",
   releaseNotifications: false,
+  remoteVolumeKeys: false,
 };
 
 /** Website demo (#28): the appearance choices are kept between visits, in the browser. */
