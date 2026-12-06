@@ -57,7 +57,7 @@
 }
 
 /* Highlighter: current row, navigation, lyrics. */
-:root[data-theme="riso"] :is(nav button.active, nav .pin.active) {
+:root[data-theme="riso"] :is(.sidebar-nav button.active, .sidebar-nav .pin.active) {
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 22%, transparent);
   box-shadow: 3px 3px 0 color-mix(in srgb, var(--riso-blue) 35%, transparent);

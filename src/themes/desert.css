@@ -44,14 +44,14 @@
 
 /* Navigation: spaced text and a geometric glyph (circle, triangle, square, diamond) before
    each entry; Settings takes the hexagon. The active page is underlined, not filled. */
-:root[data-theme="desert"] nav > button {
+:root[data-theme="desert"] .sidebar-nav > button {
   display: flex;
   align-items: center;
   gap: 12px;
   letter-spacing: 0.08em;
 }
 
-:root[data-theme="desert"] nav > button::before {
+:root[data-theme="desert"] .sidebar-nav > button::before {
   content: "";
   flex: none;
   width: 9px;
@@ -60,27 +60,27 @@
   opacity: 0.75;
 }
 
-:root[data-theme="desert"] nav > button:nth-of-type(1)::before {
+:root[data-theme="desert"] .sidebar-nav > button:nth-of-type(1)::before {
   border-radius: 50%;
 }
 
-:root[data-theme="desert"] nav > button:nth-of-type(2)::before {
+:root[data-theme="desert"] .sidebar-nav > button:nth-of-type(2)::before {
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
-:root[data-theme="desert"] nav > button:nth-of-type(3)::before {
+:root[data-theme="desert"] .sidebar-nav > button:nth-of-type(3)::before {
   transform: scale(0.85);
 }
 
-:root[data-theme="desert"] nav > button:nth-of-type(4)::before {
+:root[data-theme="desert"] .sidebar-nav > button:nth-of-type(4)::before {
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
-:root[data-theme="desert"] nav > button.settings::before {
+:root[data-theme="desert"] .sidebar-nav > button.settings::before {
   clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
 }
 
-:root[data-theme="desert"] :is(nav button.active, nav .pin.active) {
+:root[data-theme="desert"] :is(.sidebar-nav button.active, .sidebar-nav .pin.active) {
   color: var(--text);
   background: transparent;
   box-shadow: inset 0 -1px 0 var(--text);

@@ -127,7 +127,7 @@
 }
 
 :root:is([data-theme="neumorph"], [data-theme="neumorph-dark"])
-  :is(nav button.active, nav .pin.active) {
+  :is(.sidebar-nav button.active, .sidebar-nav .pin.active) {
   color: var(--accent);
   background: var(--bg);
   box-shadow: var(--shadow-inset);

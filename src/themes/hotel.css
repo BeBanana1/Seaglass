@@ -65,20 +65,20 @@
   color: var(--accent);
 }
 
-:root[data-theme="hotel"] :is(nav button.active, nav .pin.active) {
+:root[data-theme="hotel"] :is(.sidebar-nav button.active, .sidebar-nav .pin.active) {
   color: var(--accent-contrast);
   background: var(--accent);
   box-shadow: none;
 }
 
 /* The concierge key before "Settings", at the bottom of the sidebar. */
-:root[data-theme="hotel"] nav button.settings {
+:root[data-theme="hotel"] .sidebar-nav button.settings {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-:root[data-theme="hotel"] nav button.settings::before {
+:root[data-theme="hotel"] .sidebar-nav button.settings::before {
   content: "";
   flex: none;
   width: 18px;

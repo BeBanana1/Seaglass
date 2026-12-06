@@ -70,7 +70,7 @@
   color: var(--accent);
 }
 
-:root[data-theme="onboard"] :is(nav button.active, nav .pin.active) {
+:root[data-theme="onboard"] :is(.sidebar-nav button.active, .sidebar-nav .pin.active) {
   color: var(--accent-contrast);
   background: var(--accent);
   box-shadow: none;

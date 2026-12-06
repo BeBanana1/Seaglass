@@ -155,8 +155,8 @@
   background: var(--accent);
 }
 
-:root[data-theme="acidwave"] nav button.active,
-:root[data-theme="acidwave"] nav .pin.active {
+:root[data-theme="acidwave"] .sidebar-nav button.active,
+:root[data-theme="acidwave"] .sidebar-nav .pin.active {
   color: var(--accent);
   background: linear-gradient(
     90deg,
@@ -166,7 +166,7 @@
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
-:root[data-theme="acidwave"] nav .pin.active .pin-open {
+:root[data-theme="acidwave"] .sidebar-nav .pin.active .pin-open {
   color: var(--accent);
 }
 
