@@ -37,6 +37,7 @@ Set-Location $root
 
 function Fail($message) { Write-Host "ERROR: $message" -ForegroundColor Red; exit 1 }
 function Step($message) { Write-Host "`n=== $message ===" -ForegroundColor Magenta }
+. (Join-Path $PSScriptRoot 'release-env.ps1')
 
 # Each script in its own process: its `exit` and its environment variables do not affect
 # this one. Called directly (not in a function) so that their output goes to the console
@@ -54,6 +55,7 @@ if ($version -notmatch '^\d+\.\d+\.\d+$') { Fail "invalid VERSION: '$version'" }
 $tag = "v$version"
 if (git status --porcelain) { Fail "there are uncommitted changes" }
 if ($Publish) {
+    Assert-ReleaseBranch
     if (-not $env:SEAGLASS_RELEASE_DEST) { Fail "SEAGLASS_RELEASE_DEST is not set" }
     if ((git tag --list $tag) -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
         Fail "tag $tag exists on another commit: bump VERSION before publishing"
