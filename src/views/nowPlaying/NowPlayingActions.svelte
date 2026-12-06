@@ -13,12 +13,8 @@
   import { openPlaylistPicker } from "../../lib/stores/playlistPicker.svelte";
   import { openTrackInfo } from "../../lib/stores/trackInfo.svelte";
   import { jam, jamAvailable, openJamDialog } from "../../lib/stores/jam.svelte";
-  import {
-    handoff,
-    loadLinkedComputer,
-    pullHere,
-    pushToComputer,
-  } from "../../lib/stores/handoff.svelte";
+  import { handoff, loadLinkedComputer, openDeviceMenu } from "../../lib/stores/handoff.svelte";
+  import { remoteControl, sendRemote } from "../../lib/stores/remoteControl.svelte";
   import { closeMenu, menu, openMenu } from "../../lib/stores/menu.svelte";
   import Icon from "../../components/Icon.svelte";
   import LikeButton from "../../components/LikeButton.svelte";
@@ -29,24 +25,14 @@
   let moreButton = $state<HTMLButtonElement | null>(null);
   let handoffButton = $state<HTMLButtonElement>();
 
-  // #414: handoff with the linked computer (Android).
+  // #414: handoff + remote control with the linked computer (Android).
   $effect(() => {
     if (platform.mobile) untrack(loadLinkedComputer);
   });
 
   function toggleHandoff() {
     if (!handoffButton) return;
-    if (menu.open?.from === handoffButton) return closeMenu();
-    const rect = handoffButton.getBoundingClientRect();
-    openMenu({
-      x: rect.left,
-      y: rect.bottom + 4,
-      entries: [
-        { label: t.handoff.pull, icon: "devices", action: pullHere },
-        { label: t.handoff.push, icon: "devices", action: pushToComputer },
-      ],
-      from: handoffButton,
-    });
+    openDeviceMenu(handoffButton);
   }
 
   /** "Now playing" card as a PNG in the clipboard (#518), with the format actually played. */
@@ -76,7 +62,9 @@
       queueable: false,
       // The blocked track (or the blocked artist's) is the one playing: skip it.
       onBlocked: () =>
-        commands.next().catch((e) => pushToast({ level: "error", message: String(e) })),
+        (remoteControl.isComputer ? sendRemote({ kind: "next" }) : commands.next()).catch((e) =>
+          pushToast({ level: "error", message: String(e) }),
+        ),
       // Desktop only for now: Android has no outgoing share sheet yet (#518).
       onShareImage: platform.mobile ? undefined : () => shareImage(current),
     });
@@ -121,8 +109,8 @@
   >
     <Icon name="more" size={20} />
   </button>
-  <!-- #25: quick access to the Jam, lit while it runs. -->
-  {#if jamAvailable(!platform.mobile)}
+  <!-- #25: quick access to the Jam, lit while it runs (phone playback only). -->
+  {#if !remoteControl.isComputer && jamAvailable(!platform.mobile)}
     <button
       class="now-add jam-open"
       class:active={!!jam.status}
@@ -136,17 +124,18 @@
   {#if platform.mobile && handoff.linked}
     <button
       class="now-add handoff-open"
+      class:active={remoteControl.isComputer}
       bind:this={handoffButton}
       disabled={handoff.busy}
       onclick={toggleHandoff}
-      title={t.handoff.menu}
-      aria-label={t.handoff.menu}
+      title={t.handoff.devices}
+      aria-label={t.handoff.devices}
       aria-haspopup="menu"
     >
       <Icon name="devices" size={20} />
     </button>
   {/if}
-  <SleepTimer size={20} />
+  {#if !remoteControl.isComputer}<SleepTimer size={20} />{/if}
 </div>
 
 <style>
@@ -164,7 +153,8 @@
     color: var(--text-muted);
   }
 
-  .jam-open.active {
+  .jam-open.active,
+  .handoff-open.active {
     color: var(--accent);
   }
 

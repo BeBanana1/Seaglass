@@ -1,6 +1,7 @@
 <script lang="ts">
   import { commands, type Repeat } from "../lib/ipc";
   import { player } from "../lib/stores/player.svelte";
+  import { remoteControl, sendRemote } from "../lib/stores/remoteControl.svelte";
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
   import { eggs } from "../lib/eggs/eggs.svelte";
@@ -9,48 +10,78 @@
 
   const nextRepeat: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
 
+  const isRemote = $derived(remoteControl.isComputer);
+  const rv = $derived(remoteControl.view);
   const s = $derived(player.state);
-  const playing = $derived(!s.paused && !s.idle);
+  const hasTrack = $derived(isRemote ? !!rv?.now : !!s.track);
+  const playing = $derived(
+    isRemote
+      ? !!rv?.now && !rv.paused && remoteControl.connection === "connected"
+      : !s.paused && !s.idle,
+  );
+  const loading = $derived(
+    isRemote
+      ? remoteControl.connection === "connecting" || !!rv?.loading
+      : s.loading || s.buffering,
+  );
+  const shuffle = $derived(isRemote ? !!rv?.shuffle : s.shuffle);
+  const repeat = $derived(isRemote ? (rv?.repeat ?? "off") : s.repeat);
+  const hasNext = $derived(isRemote ? !!rv?.hasNext : s.hasNext);
   const size = $derived(large ? 24 : 18);
+
+  const toggleShuffle = () =>
+    isRemote ? sendRemote({ kind: "shuffle", enabled: !shuffle }) : commands.setShuffle(!s.shuffle);
+  const prev = () => (isRemote ? sendRemote({ kind: "previous" }) : commands.previous());
+  const togglePlay = () =>
+    isRemote
+      ? sendRemote({ kind: "setPaused", paused: !(rv?.paused ?? true) })
+      : commands.togglePause();
+  const next = () => (isRemote ? sendRemote({ kind: "next" }) : commands.next());
+  const cycleRepeat = () =>
+    isRemote
+      ? sendRemote({ kind: "repeat", mode: nextRepeat[repeat] })
+      : commands.setRepeat(nextRepeat[s.repeat]);
 </script>
 
 <div class="transport" class:large>
   <button
     class="toggle"
-    class:on={s.shuffle}
-    onclick={() => commands.setShuffle(!s.shuffle)}
-    title={s.shuffle ? t.player.shuffleOn : t.player.shuffleOff}
+    class:on={shuffle}
+    onclick={toggleShuffle}
+    disabled={isRemote && !rv}
+    title={shuffle ? t.player.shuffleOn : t.player.shuffleOff}
   >
     <Icon name="shuffle" size={size - 2} />
   </button>
-  <button onclick={() => commands.previous()} disabled={!s.track} title={t.player.previous}>
+  <button onclick={prev} disabled={!hasTrack} title={t.player.previous}>
     <Icon name="previous" {size} />
   </button>
   <button
     class="play"
-    onclick={() => commands.togglePause()}
-    disabled={!s.track}
+    onclick={togglePlay}
+    disabled={!hasTrack}
     aria-label={playing ? t.player.pause : t.player.play}
     title={playing ? t.player.pauseHint : t.player.playHint}
   >
-    {#if s.loading || s.buffering}
+    {#if loading}
       <span class="spinner"></span>
     {:else}
       <Icon name={playing ? "pause" : "play"} {size} filled />
     {/if}
   </button>
-  <button onclick={() => commands.next()} disabled={!s.hasNext} title={t.player.next}>
+  <button onclick={next} disabled={!hasNext} title={t.player.next}>
     <Icon name="next" {size} />
   </button>
   <button
     class="toggle repeat"
-    class:on={s.repeat !== "off"}
-    onclick={() => commands.setRepeat(nextRepeat[s.repeat])}
-    title={t.player.repeat[s.repeat]}
+    class:on={repeat !== "off"}
+    onclick={cycleRepeat}
+    disabled={isRemote && !rv}
+    title={t.player.repeat[repeat]}
   >
     <Icon name="repeat" size={size - 2} />
     <!-- #399: the same track 10 times in a row, the 1 becomes ∞. -->
-    {#if s.repeat === "one"}<span class="one" class:infinite={eggs.infinite}>
+    {#if repeat === "one"}<span class="one" class:infinite={eggs.infinite}>
         {eggs.infinite ? "∞" : "1"}
       </span>{/if}
   </button>

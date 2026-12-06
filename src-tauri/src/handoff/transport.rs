@@ -1,6 +1,7 @@
 //! Calls to the linked PC: local network, then the encrypted relay, and messages for its
 //! refusals.
 
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -26,14 +27,28 @@ impl Link {
     /// Local network, then the relay if it is known (or the other way round if the last
     /// call only went through the relay).
     pub(super) async fn post(&self, path: &str, body: Option<Vec<u8>>) -> Result<Vec<u8>, String> {
-        let answer = match &self.relay {
-            None => self.post_lan(path, body).await,
+        self.post_with_transport(path, body)
+            .await
+            .map(|(body, _)| body)
+    }
+
+    /// Like [`Self::post`], also reporting whether the local network answered (`true`).
+    pub(super) async fn post_with_transport(
+        &self,
+        path: &str,
+        body: Option<Vec<u8>>,
+    ) -> Result<(Vec<u8>, bool), String> {
+        let (answer, via_lan) = match &self.relay {
+            None => (self.post_lan(path, body).await, true),
             Some(route) if PREFER_RELAY.load(Ordering::Relaxed) => {
                 match self.post_relay(route, path, body.as_deref()).await {
-                    Err(Unreachable) => self.post_lan(path, body).await.inspect(|_| {
-                        PREFER_RELAY.store(false, Ordering::Relaxed);
-                    }),
-                    answer => answer,
+                    Err(Unreachable) => (
+                        self.post_lan(path, body).await.inspect(|_| {
+                            PREFER_RELAY.store(false, Ordering::Relaxed);
+                        }),
+                        true,
+                    ),
+                    answer => (answer, false),
                 }
             }
             Some(route) => match self.post_lan(path, body.clone()).await {
@@ -43,16 +58,57 @@ impl Link {
                         tracing::info!("Handoff: computer reached through the relay");
                         PREFER_RELAY.store(true, Ordering::Relaxed);
                     }
-                    answer
+                    (answer, false)
                 }
-                answer => answer,
+                answer => (answer, true),
             },
         };
         let (status, body) = answer.map_err(|_| unreachable_pc())?;
         if status == 200 {
-            return Ok(body);
+            return Ok((body, via_lan));
         }
         Err(refused(status, &body))
+    }
+
+    /// Local network only, for remote control (#176): never falls back to the relay.
+    pub(crate) async fn post_remote_lan(
+        &self,
+        path: &str,
+        body: Option<Vec<u8>>,
+    ) -> Result<Vec<u8>, RemoteError> {
+        let (status, body) = self
+            .post_lan(path, body)
+            .await
+            .map_err(|_| RemoteError::Unreachable)?;
+        match status {
+            200 => Ok(body),
+            401 => Err(RemoteError::CodeRefused),
+            404 => Err(RemoteError::RemoteDisabled),
+            429 => Err(RemoteError::RateLimited),
+            _ => Err(RemoteError::Other(refused(status, &body))),
+        }
+    }
+
+    /// Current remote playback state fetched over the local network (#176).
+    pub async fn fetch_remote_view_lan(
+        &self,
+    ) -> Result<crate::jam::remote::RemoteView, RemoteError> {
+        let body = self.post_remote_lan("api/state", None).await?;
+        serde_json::from_slice(&body).map_err(|e| {
+            tracing::warn!("Remote control: unreadable state ({e})");
+            RemoteError::Unreachable
+        })
+    }
+
+    /// URL for the PC's Server-Sent Events stream (`GET /api/events?code=…`).
+    /// Never log this URL: it carries the owner code.
+    pub(crate) fn events_url(&self) -> String {
+        format!("{}api/events?code={}", self.base, self.code)
+    }
+
+    pub(crate) fn lan_stream_client() -> Option<reqwest::Client> {
+        static CLIENT: OnceLock<Option<reqwest::Client>> = OnceLock::new();
+        CLIENT.get_or_init(|| build_lan_client(false)).clone()
     }
 
     pub(super) async fn post_lan(
@@ -60,13 +116,11 @@ impl Link {
         path: &str,
         body: Option<Vec<u8>>,
     ) -> Result<(u16, Vec<u8>), Unreachable> {
-        let client = reqwest::Client::builder()
-            .connect_timeout(CONNECT_TIMEOUT)
-            .timeout(REQUEST_TIMEOUT)
-            .redirect(reqwest::redirect::Policy::none())
-            .no_proxy()
-            .build()
-            .map_err(|_| Unreachable)?;
+        static CLIENT: OnceLock<Option<reqwest::Client>> = OnceLock::new();
+        let client = CLIENT
+            .get_or_init(|| build_lan_client(true))
+            .as_ref()
+            .ok_or(Unreachable)?;
         let mut request = client
             .post(format!("{}{path}", self.base))
             .header("X-Jam-Code", &self.code);
@@ -139,9 +193,54 @@ impl Link {
     }
 }
 
+fn build_lan_client(with_request_timeout: bool) -> Option<reqwest::Client> {
+    let mut builder = reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy();
+    if with_request_timeout {
+        builder = builder.timeout(REQUEST_TIMEOUT);
+    }
+    builder.build().ok()
+}
+
 /// Neither the local network nor the relay reached the PC.
 #[derive(Debug)]
 pub(super) struct Unreachable;
+
+/// Outcome of a LAN-only remote control request (#176).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RemoteError {
+    Unreachable,
+    RemoteDisabled,
+    CodeRefused,
+    RateLimited,
+    Other(String),
+}
+
+impl RemoteError {
+    pub fn is_fatal(&self) -> bool {
+        matches!(self, Self::RemoteDisabled | Self::CodeRefused)
+    }
+
+    pub fn message(&self) -> String {
+        match self {
+            Self::Unreachable => tr(
+                "ordinateur injoignable sur le réseau local : vérifiez que le téléphone et l'ordinateur sont sur le même Wi-Fi avec Seaglass ouvert",
+                "computer unreachable on the local network: check that the phone and computer are on the same Wi-Fi with Seaglass open",
+            )
+            .to_owned(),
+            Self::RemoteDisabled => tr(
+                "la télécommande n'est pas activée sur l'ordinateur (Réglages › Application › Télécommande)",
+                "remote control is not turned on on the computer (Settings › App › Remote)",
+            )
+            .to_owned(),
+            Self::CodeRefused => refusal(401, "code"),
+            Self::RateLimited => refusal(429, "slow"),
+            Self::Other(msg) => msg.clone(),
+        }
+    }
+}
 
 /// Message for an error answer from the PC.
 pub(super) fn refused(status: u16, body: &[u8]) -> String {

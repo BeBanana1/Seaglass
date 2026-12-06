@@ -4,6 +4,13 @@
   import { untrack } from "svelte";
   import { player } from "../lib/stores/player.svelte";
   import { queue } from "../lib/stores/queue.svelte";
+  import {
+    remoteControl,
+    selectComputer,
+    selectPhone,
+    sendRemote,
+  } from "../lib/stores/remoteControl.svelte";
+  import { pushToComputer } from "../lib/stores/handoff.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { commands, type Track } from "../lib/ipc";
   import { ui } from "../lib/stores/ui.svelte";
@@ -20,12 +27,22 @@
 
   let { onClose }: { onClose: () => void } = $props();
 
-  const current = $derived(player.currentTrack);
-  const upNext = $derived([...queue.view.manual, ...queue.view.upcoming].slice(0, 5));
+  const isRemote = $derived(remoteControl.isComputer);
+  const current = $derived(isRemote ? remoteControl.currentTrack : player.currentTrack);
+  const manualList = $derived(isRemote ? remoteControl.manualTracks : queue.view.manual);
+  const upcomingList = $derived(isRemote ? remoteControl.upcomingTracks : queue.view.upcoming);
+  const upNext = $derived([...manualList, ...upcomingList].slice(0, 5));
 
   /** Plays track `i` of `upNext` (#167): manual queue first, then the rest of the context. */
   async function playUpNext(i: number, track: Track) {
-    const manual = queue.view.manual.length;
+    const manual = manualList.length;
+    if (isRemote) {
+      if (i < manual)
+        await sendRemote({ kind: "jump", part: "manual", index: i, trackId: track.id });
+      else
+        await sendRemote({ kind: "jump", part: "upcoming", index: i - manual, trackId: track.id });
+      return;
+    }
     try {
       if (i < manual) await commands.playFromQueue("manual", i, track.id);
       else await commands.playFromQueue("upcoming", i - manual, track.id);
@@ -54,7 +71,7 @@
   /** Android (#173): an open panel replaces the whole view instead of being added below. */
   const sheet = $derived(platform.mobile && anyOpen);
   /** #399, #11: widescreen bars for a hand-picked soundtrack. */
-  const scope = $derived(player.soundtrack && ui.settings.easterEggs);
+  const scope = $derived(!isRemote && player.soundtrack && ui.settings.easterEggs);
 
   function toggle(p: "queue" | "lyrics") {
     let lyrics = lyricsOpen;
@@ -149,6 +166,38 @@
             showUpNext={!anyOpen}
             onPlayUpNext={playUpNext}
           />
+        {:else if isRemote}
+          <div class="remote-status">
+            <span class="remote-host">
+              <Icon name="devices" size={18} />
+              <span>{t.handoff.computer(remoteControl.host ?? "")}</span>
+            </span>
+            {#if remoteControl.connection === "connecting"}
+              <p class="empty">{t.handoff.connecting}</p>
+            {:else if remoteControl.connection === "error"}
+              <p class="empty">{remoteControl.error}</p>
+              <div class="remote-buttons">
+                <button class="remote-btn primary" onclick={() => void selectComputer()}>
+                  {t.handoff.retry}
+                </button>
+                <button class="remote-btn" onclick={() => void selectPhone()}>
+                  {t.handoff.switchToPhone}
+                </button>
+              </div>
+            {:else}
+              <p class="empty">{t.handoff.remoteEmpty}</p>
+              <div class="remote-buttons">
+                {#if player.currentTrack}
+                  <button class="remote-btn primary" onclick={() => void pushToComputer()}>
+                    {t.handoff.push}
+                  </button>
+                {/if}
+                <button class="remote-btn" onclick={() => void selectPhone()}>
+                  {t.handoff.switchToPhone}
+                </button>
+              </div>
+            {/if}
+          </div>
         {:else}
           <p class="empty">{t.views.nowPlaying.empty}</p>
         {/if}
@@ -302,6 +351,47 @@
   .empty {
     margin: auto;
     color: var(--text-muted);
+  }
+
+  .remote-status {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    max-width: 360px;
+    margin: auto;
+    padding: 24px;
+    text-align: center;
+  }
+
+  .remote-host {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .remote-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .remote-btn {
+    padding: 8px 16px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--bg-raised);
+  }
+
+  .remote-btn.primary {
+    border-color: transparent;
+    color: var(--accent-contrast);
+    background: var(--accent);
   }
 
   /* Easter egg (#399), Cyberpunk theme: nothing playing, the screen shows fixed TV snow

@@ -5,8 +5,11 @@
   import { t } from "../../lib/i18n.svelte";
   import { playedFrom } from "../../lib/playSource";
   import { go } from "../../lib/stores/nav.svelte";
+  import { openDeviceMenu } from "../../lib/stores/handoff.svelte";
   import { player } from "../../lib/stores/player.svelte";
   import { queue } from "../../lib/stores/queue.svelte";
+  import { remoteControl } from "../../lib/stores/remoteControl.svelte";
+  import Icon from "../../components/Icon.svelte";
   import Progress from "../../components/Progress.svelte";
   import SignalPath from "../../components/SignalPath.svelte";
   import Transport from "../../components/Transport.svelte";
@@ -26,10 +29,12 @@
     onPlayUpNext: (index: number, track: Track) => void;
   } = $props();
 
-  const stream = $derived(player.state.stream);
+  const isRemote = $derived(remoteControl.isComputer);
+  const stream = $derived(isRemote ? null : player.state.stream);
   /** Other hi-res edition actually played (#111). */
   const edition = $derived(stream?.hiresEdition ?? null);
-  const from = $derived(playedFrom(queue.view.source));
+  const from = $derived(isRemote ? null : playedFrom(queue.view.source));
+  let deviceBadge = $state<HTMLButtonElement>();
 </script>
 
 <div class="layout">
@@ -39,21 +44,42 @@
     {/if}
   </div>
   <div class="info">
+    {#if isRemote}
+      <button
+        class="remote-device"
+        class:err={remoteControl.connection === "error"}
+        bind:this={deviceBadge}
+        onclick={() => deviceBadge && openDeviceMenu(deviceBadge)}
+      >
+        <Icon name="devices" size={14} />
+        <span>
+          {remoteControl.connection === "connecting"
+            ? t.handoff.connecting
+            : remoteControl.error
+              ? remoteControl.error
+              : t.handoff.playingOn(remoteControl.host ?? "")}
+        </span>
+      </button>
+    {/if}
     <span class="label">{t.views.nowPlaying.title}</span>
     <h1 class="display">{fullTitle(track)}</h1>
     <div class="who">
-      {#each track.artists as artist, i (artist.id)}
-        {#if i > 0},&nbsp;{/if}<button
-          class="link"
-          onclick={() => go({ name: "artist", id: artist.id })}
-        >
-          {artist.name}
-        </button>
+      {#each track.artists as artist, i (`${i}-${artist.id}`)}
+        {#if i > 0},&nbsp;{/if}{#if artist.id > 0}<button
+            class="link"
+            onclick={() => go({ name: "artist", id: artist.id })}
+          >
+            {artist.name}
+          </button>{:else}<span>{artist.name}</span>{/if}
       {/each}
     </div>
-    <button class="link album" onclick={() => go({ name: "album", id: track.album.id })}>
-      {track.album.title}
-    </button>
+    {#if track.album.id > 0}
+      <button class="link album" onclick={() => go({ name: "album", id: track.album.id })}>
+        {track.album.title}
+      </button>
+    {:else if track.album.title}
+      <span class="album muted-album">{track.album.title}</span>
+    {/if}
     {#if edition && stream}
       <!-- Stream taken from another hi-res edition (#18, #111): the track stays the one
            chosen (like, playlists, queue), only the sound's source is shown. -->
@@ -75,13 +101,15 @@
     {/if}
     <NowPlayingActions {track} />
 
-    <div class="controls">
+    <div class="controls" class:remote-controls={isRemote}>
       <Progress large />
       <Transport large />
       <Volume />
     </div>
 
-    <div class="signal"><SignalPath /></div>
+    {#if !isRemote}
+      <div class="signal"><SignalPath /></div>
+    {/if}
 
     {#if showUpNext && upNext.length > 0}
       <UpNextList tracks={upNext} onPlay={onPlayUpNext} />
@@ -140,10 +168,37 @@
     color: var(--text);
   }
 
-  .link.album {
+  .link.album,
+  .muted-album {
     align-self: flex-start;
     text-align: left;
     color: var(--text-muted);
+  }
+
+  .remote-device {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    max-width: 100%;
+    padding: 4px 10px;
+    border: 1px solid color-mix(in oklab, var(--accent) 45%, var(--border));
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--bg-raised);
+    text-align: left;
+  }
+
+  .remote-device.err {
+    border-color: var(--border);
+    color: var(--text-muted);
+  }
+
+  .remote-device span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   .link:hover {
@@ -280,7 +335,8 @@
     display: none;
   }
 
-  :global(:root[data-platform="android"]) .link.album {
+  :global(:root[data-platform="android"]) .link.album,
+  :global(:root[data-platform="android"]) .muted-album {
     max-width: 100%;
     overflow: hidden;
     white-space: nowrap;
@@ -292,7 +348,17 @@
     margin: 12px 0 8px;
   }
 
-  :global(:root[data-platform="android"]) .controls :global(.volume) {
+  :global(:root[data-platform="android"]) .controls:not(.remote-controls) :global(.volume) {
     display: none;
+  }
+
+  :global(:root[data-platform="android"]) .controls.remote-controls :global(.volume) {
+    width: 100%;
+    max-width: 280px;
+  }
+
+  :global(:root[data-platform="android"]) .controls.remote-controls :global(.volume .track) {
+    flex: 1;
+    width: auto;
   }
 </style>

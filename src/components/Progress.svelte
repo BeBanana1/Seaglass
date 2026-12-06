@@ -1,6 +1,11 @@
 <script lang="ts">
   import { commands } from "../lib/ipc";
   import { followPosition, player } from "../lib/stores/player.svelte";
+  import {
+    followRemotePosition,
+    remoteControl,
+    sendRemote,
+  } from "../lib/stores/remoteControl.svelte";
   import { formatTime } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
   import { eggs } from "../lib/eggs/eggs.svelte";
@@ -13,24 +18,55 @@
   let position = $state(0);
   /** Value being dragged: the bar no longer follows playback while it is held. */
   let dragging = $state<number | null>(null);
+  /** Optimistic position kept after releasing in remote mode until SSE confirms or times out. */
+  let pending = $state<number | null>(null);
+  let pendingTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingBaseline = "";
+
+  function clearPending() {
+    pending = null;
+    if (pendingTimer) {
+      clearTimeout(pendingTimer);
+      pendingTimer = null;
+    }
+  }
+
+  $effect(() => () => {
+    if (pendingTimer) clearTimeout(pendingTimer);
+  });
 
   // Timer only during playback (#88): once per second on Android (#473), 4 Hz on desktop (#120).
   // The displayed time only changes every second, and the bar advances by a few pixels per
   // second. The themes style `.fill` by its width (gradients, Cassette reels): no compositor
   // animation here, unlike the Android mini player.
-  $effect(() => followPosition((p) => (position = p), 1));
+  $effect(() =>
+    remoteControl.isComputer
+      ? followRemotePosition((p) => (position = p), 1)
+      : followPosition((p) => (position = p), 1),
+  );
 
+  const isRemote = $derived(remoteControl.isComputer);
+  const rv = $derived(remoteControl.view);
+  $effect(() => {
+    const sig = `${rv?.now?.id ?? ""}:${rv?.position ?? ""}`;
+    if (!isRemote || (pending !== null && sig !== pendingBaseline)) clearPending();
+  });
   const s = $derived(player.state);
-  const duration = $derived(s.duration);
-  const shown = $derived(dragging ?? position);
+  const hasTrack = $derived(isRemote ? !!rv?.now : !!s.track);
+  const duration = $derived(isRemote ? (rv?.duration ?? 0) : s.duration);
+  const shown = $derived(dragging ?? pending ?? position);
   /** August 1st (#399): the bar follows the second hand of a station clock, stop included.
    *  Not while dragging, nor in the time displayed as digits. */
   const bar = $derived(
-    dragging === null && eggs.date === "swissDay" ? stationClock(position, duration) : shown,
+    dragging === null && pending === null && eggs.date === "swissDay"
+      ? stationClock(position, duration)
+      : shown,
   );
   const ratio = $derived(duration ? Math.min(bar / duration, 1) : 0);
   /** Part already in memory (#453), as a lighter band under the progress. */
-  const cachedRatio = $derived(s.track && duration ? Math.min(s.cached / duration, 1) : 0);
+  const cachedRatio = $derived(
+    !isRemote && s.track && duration ? Math.min(s.cached / duration, 1) : 0,
+  );
   /** The time text only changes every second: no recomputation on every frame. */
   const shownText = $derived(formatTime(Math.floor(shown)));
   /** Last seconds of the track, when the next one is preloaded (same 30 s threshold as
@@ -39,7 +75,16 @@
 
   async function seekTo(value: number) {
     dragging = null;
-    await commands.seek(value);
+    if (remoteControl.isComputer) {
+      pendingBaseline = `${rv?.now?.id ?? ""}:${rv?.position ?? ""}`;
+      pending = value;
+      if (pendingTimer) clearTimeout(pendingTimer);
+      pendingTimer = setTimeout(clearPending, 1500);
+      const ok = await sendRemote({ kind: "seek", seconds: value });
+      if (!ok) clearPending();
+    } else {
+      await commands.seek(value);
+    }
   }
 </script>
 
@@ -51,17 +96,17 @@
     <input
       type="range"
       min="0"
-      max={s.duration || 1}
+      max={duration || 1}
       step="0.1"
       value={bar}
-      disabled={!s.track || !s.duration}
+      disabled={!hasTrack || !duration}
       aria-label={t.player.position}
-      aria-valuetext={t.player.positionOf(shownText, formatTime(s.duration))}
+      aria-valuetext={t.player.positionOf(shownText, formatTime(duration))}
       oninput={(e) => (dragging = e.currentTarget.valueAsNumber)}
       onchange={(e) => seekTo(e.currentTarget.valueAsNumber)}
     />
   </div>
-  <span class="time mono">{formatTime(s.duration)}</span>
+  <span class="time mono">{formatTime(duration)}</span>
 </div>
 
 <style>

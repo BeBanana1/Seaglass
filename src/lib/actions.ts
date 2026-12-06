@@ -72,6 +72,11 @@ const desktop = () => !platform.mobile;
 const session = () => context.loggedIn();
 const hasTrack = () => session() && !!player.currentTrack;
 
+/** Opens "Now playing" through the shell context. */
+export function openNowPlaying() {
+  context.openNowPlaying();
+}
+
 /** Opens a page and closes "Now playing"; the same page is not stacked twice. */
 export function open(route: Route) {
   context.closeNowPlaying();

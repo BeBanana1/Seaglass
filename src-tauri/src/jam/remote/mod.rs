@@ -31,6 +31,7 @@ pub use api::{OWNER_CODE_LEN, PAIRING_WINDOW};
 use api::{Owner, Remote};
 use backend::AppRemote;
 pub use tunnel::{RelayRoute, TunnelSettings};
+pub use view::RemoteView;
 
 /// Preferred port: the address stays the same from one launch to the next (bookmark).
 const PORT: u16 = 47801;

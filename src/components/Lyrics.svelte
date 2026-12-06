@@ -4,6 +4,11 @@
   // Without timestamps: plain text.
   import { commands, type Lyrics, type TrackId } from "../lib/ipc";
   import { followPosition, player } from "../lib/stores/player.svelte";
+  import {
+    followRemotePosition,
+    remoteControl,
+    sendRemote,
+  } from "../lib/stores/remoteControl.svelte";
   import { t } from "../lib/i18n.svelte";
 
   /** Time during which automatic following pauses after a manual scroll. */
@@ -15,7 +20,9 @@
   let scroller = $state<HTMLElement>();
   let manualUntil = 0;
 
-  const trackId = $derived(player.currentTrackId);
+  const trackId = $derived(
+    remoteControl.isComputer ? (remoteControl.view?.now?.id ?? null) : player.currentTrackId,
+  );
   const synced = $derived(lyrics?.text.kind === "synced" ? lyrics.text.lines : null);
 
   // One request per track; a response that arrives after a track change is ignored.
@@ -59,8 +66,9 @@
   $effect(() => {
     const lines = synced;
     if (!lines) return;
+    const follow = remoteControl.isComputer ? followRemotePosition : followPosition;
     // 10 Hz: the line changes at most 100 ms after its timestamp.
-    return followPosition((p) => {
+    return follow((p) => {
       const next = lineAt(lines, p * 1000);
       if (next !== active) active = next;
     }, 10);
@@ -96,7 +104,8 @@
 
   function seek(ms: number) {
     manualUntil = 0;
-    void commands.seek(ms / 1000);
+    if (remoteControl.isComputer) void sendRemote({ kind: "seek", seconds: ms / 1000 });
+    else void commands.seek(ms / 1000);
   }
 
   const providerName = (p: string) =>

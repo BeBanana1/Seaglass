@@ -34,6 +34,8 @@
   import CustomSmartList from "./views/CustomSmartList.svelte";
   import BlindTest from "./views/BlindTest.svelte";
   import { initBlindTest } from "./lib/stores/blindTest.svelte";
+  import { handoff, loadLinkedComputer, openDeviceMenu } from "./lib/stores/handoff.svelte";
+  import { initRemoteControl, remoteControl } from "./lib/stores/remoteControl.svelte";
   import Import from "./views/Import.svelte";
   import Folder from "./views/Folder.svelte";
   import Album from "./views/Album.svelte";
@@ -69,6 +71,7 @@
 
   const shell = new Shell();
   let main = $state<HTMLElement>();
+  let deviceButton = $state<HTMLButtonElement>();
 
   // Action registry (#412): what it cannot do without `App` (panels, session).
   setActionContext({
@@ -97,6 +100,7 @@
       initWindow(),
       initJam(),
       initBlindTest(),
+      initRemoteControl(),
     ]);
     initEggs();
     await shell.restoreSession();
@@ -133,6 +137,7 @@
     if (shell.session) {
       loadLikes();
       loadLater();
+      if (platform.mobile) void loadLinkedComputer();
     }
   });
 
@@ -210,6 +215,23 @@
       {#if route.name !== "settings"}
         <div class="actions">
           {#if shell.session}
+            {#if handoff.linked}
+              <button
+                class="icon-action device-action"
+                class:active={remoteControl.isComputer}
+                bind:this={deviceButton}
+                disabled={handoff.busy}
+                onclick={() =>
+                  deviceButton &&
+                  openDeviceMenu(deviceButton, {
+                    onSelectComputer: () => (shell.nowPlayingOpen = true),
+                  })}
+                aria-label={t.handoff.devices}
+                aria-haspopup="menu"
+              >
+                <Icon name="devices" size={20} />
+              </button>
+            {/if}
             <button
               class="icon-action"
               onclick={() => (shell.driveOpen = true)}
@@ -434,6 +456,10 @@
     border-radius: 50%;
     color: var(--text-muted);
     background: var(--bg-raised);
+  }
+
+  .device-action.active {
+    color: var(--accent);
   }
 
   header {

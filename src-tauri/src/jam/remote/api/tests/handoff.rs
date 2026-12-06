@@ -117,3 +117,60 @@ async fn the_phone_client_talks_to_the_server() {
     let wrong = crate::handoff::Link::parse(&format!("http://{addr}/#ZZ23CDEF45GH")).unwrap();
     assert!(wrong.check().await.is_err());
 }
+
+#[tokio::test]
+async fn the_phone_remote_client_controls_and_streams_the_server() {
+    use crate::handoff::RemoteError;
+    use crate::handoff::remote::{RemoteAction, SseParser};
+
+    // Handoffs only (`remote = false`): `POST api/state` gives 404 (`RemoteDisabled`) even
+    // though `GET /api/events` would answer 200 and stay silent.
+    let (addr, site) = start_with(false, true).await;
+    let link = crate::handoff::Link::parse(&format!("http://{addr}/#ab23-cdef-45gh")).unwrap();
+    assert_eq!(
+        link.fetch_remote_view_lan().await,
+        Err(RemoteError::RemoteDisabled)
+    );
+
+    site.owner.set_features(true, true);
+    let initial = link.fetch_remote_view_lan().await.unwrap();
+    assert_eq!(initial.now.as_ref().map(|t| t.id), Some(7));
+    assert!(!initial.paused);
+
+    // Open SSE stream, then send a remote action and verify the live update arrives.
+    let client = crate::handoff::Link::lan_stream_client().unwrap();
+    let mut stream = client.get(link.events_url()).send().await.unwrap();
+    assert_eq!(stream.status(), 200);
+
+    let (path, body) = RemoteAction::SetPaused { paused: true }
+        .to_request()
+        .unwrap();
+    link.post_remote_lan(path, body).await.unwrap();
+    let (path, body) = RemoteAction::Volume { level: 35 }.to_request().unwrap();
+    link.post_remote_lan(path, body).await.unwrap();
+
+    let mut parser = SseParser::default();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    let mut latest = None;
+    while tokio::time::Instant::now() < deadline {
+        let Ok(Ok(Some(chunk))) =
+            tokio::time::timeout(Duration::from_secs(2), stream.chunk()).await
+        else {
+            break;
+        };
+        for payload in parser.push(&chunk).unwrap() {
+            let view: crate::jam::remote::RemoteView = serde_json::from_str(&payload).unwrap();
+            let done = view.paused && view.volume == 35;
+            latest = Some(view);
+            if done {
+                break;
+            }
+        }
+        if latest.as_ref().is_some_and(|v| v.paused && v.volume == 35) {
+            break;
+        }
+    }
+    let view = latest.expect("SSE state received");
+    assert!(view.paused);
+    assert_eq!(view.volume, 35);
+}

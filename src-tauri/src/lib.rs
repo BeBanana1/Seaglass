@@ -69,6 +69,8 @@ pub fn run() {
         .manage(jam::JamState::default())
         // Remote control (#336): turned back on below if it was on.
         .manage(jam::remote::RemoteState::default())
+        // In-app remote control of the linked computer (#176).
+        .manage(handoff::remote::RemoteControlState::default())
         // Feed (#415): keys of the last feed read.
         .manage(commands::feed::FeedState::default())
         .setup(|app| {
@@ -341,6 +343,10 @@ pub fn run() {
             commands::handoff::unlink_computer,
             commands::handoff::handoff_pull,
             commands::handoff::handoff_push,
+            commands::handoff::remote_control_state,
+            commands::handoff::set_playback_target,
+            commands::handoff::set_remote_visible,
+            commands::handoff::remote_control_action,
             commands::handoff::sync_history,
             commands::remote::renew_remote_code,
             commands::remote::open_handoff_pairing,

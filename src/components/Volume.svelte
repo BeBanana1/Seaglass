@@ -3,14 +3,41 @@
   // that of the backend; only the drag in progress is kept locally.
   import { commands } from "../lib/ipc";
   import { player, stepVolume } from "../lib/stores/player.svelte";
+  import { remoteControl, sendRemote } from "../lib/stores/remoteControl.svelte";
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
   import { ui } from "../lib/stores/ui.svelte";
 
-  const v = $derived(player.state.volume);
+  const isRemote = $derived(remoteControl.isComputer);
+  const rv = $derived(remoteControl.view);
+  const v = $derived(
+    isRemote ? { level: rv?.volume ?? 0, muted: rv?.muted ?? false } : player.state.volume,
+  );
+  const disabled = $derived(isRemote && !rv);
   /** Value being dragged, so that the slider does not jump between two states. */
   let dragging = $state<number | null>(null);
-  const shown = $derived(dragging ?? (v.muted ? 0 : v.level));
+  /** Optimistic value kept after releasing in remote mode until SSE confirms or times out. */
+  let pending = $state<number | null>(null);
+  let pendingTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingBaseline = "";
+  const shown = $derived(dragging ?? pending ?? (v.muted ? 0 : v.level));
+
+  function clearPending() {
+    pending = null;
+    if (pendingTimer) {
+      clearTimeout(pendingTimer);
+      pendingTimer = null;
+    }
+  }
+
+  $effect(() => () => {
+    if (pendingTimer) clearTimeout(pendingTimer);
+  });
+
+  $effect(() => {
+    const sig = `${v.muted}:${v.level}`;
+    if (!isRemote || (pending !== null && sig !== pendingBaseline)) clearPending();
+  });
   const icon = $derived(shown === 0 ? "volumeMute" : shown < 50 ? "volumeLow" : "volume");
   // Silent (muted or at 0): the icon restores the sound; the backend raises a level from 0.
   const label = $derived(shown === 0 ? t.player.unmute : t.player.mute);
@@ -24,7 +51,7 @@
   // `wheel` must be non-passive to prevent the page from scrolling.
   $effect(() => {
     const onWheel = (e: WheelEvent) => {
-      if (e.deltaY === 0) return;
+      if (e.deltaY === 0 || remoteControl.isComputer) return;
       e.preventDefault();
       stepVolume(e.deltaY < 0 ? 1 : -1);
     };
@@ -34,7 +61,24 @@
 
   function onInput(value: number) {
     dragging = value;
-    void commands.setVolume(value);
+    if (!remoteControl.isComputer) void commands.setVolume(value);
+  }
+
+  function onChange(value: number) {
+    dragging = null;
+    if (!remoteControl.isComputer) return;
+    pendingBaseline = `${v.muted}:${v.level}`;
+    pending = value;
+    if (pendingTimer) clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(clearPending, 1500);
+    void sendRemote({ kind: "volume", level: value }).then((ok) => {
+      if (!ok) clearPending();
+    });
+  }
+
+  function toggleMute() {
+    if (remoteControl.isComputer) void sendRemote({ kind: "muted", muted: shown > 0 });
+    else void commands.setMuted(shown > 0);
   }
 </script>
 
@@ -42,7 +86,8 @@
   <button
     class="mute"
     class:off={shown === 0}
-    onclick={() => commands.setMuted(shown > 0)}
+    {disabled}
+    onclick={toggleMute}
     aria-label={label}
     title={label}
   >
@@ -56,10 +101,11 @@
       max="100"
       step="1"
       value={shown}
+      {disabled}
       aria-label={t.player.volume}
       aria-valuetext={t.format.percent(shown)}
       oninput={(e) => onInput(e.currentTarget.valueAsNumber)}
-      onchange={() => (dragging = null)}
+      onchange={(e) => onChange(e.currentTarget.valueAsNumber)}
     />
   </div>
 </div>

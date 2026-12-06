@@ -1,7 +1,7 @@
 //! What the remote control page receives (#336): the player state, the queue, the search
 //! results and the playlists, nothing else leaves the app.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::jam::view::GuestTrack;
 use crate::player::{PlayerState, QueueView, Repeat};
@@ -10,8 +10,13 @@ use crate::tidal::models::PlaylistSummary;
 /// Tracks shown for each part of the queue (manual, rest of the context).
 pub const MAX_QUEUE: usize = 50;
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
 pub struct RemoteView {
     pub now: Option<GuestTrack>,
     pub paused: bool,
