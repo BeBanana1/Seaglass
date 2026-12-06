@@ -195,6 +195,32 @@ describe("signalVerdict", () => {
       reason: "24 → 16 bits",
       reasonMono: true,
     });
+    // When decoding keeps full precision (`float`), the 16-bit reduction happens at output.
+    expect(
+      signalVerdict(hires, out(96000, "s16"), undefined, null, false, null, out(96000, "float")),
+    ).toMatchObject({
+      tone: "warn",
+      label: "Profondeur réduite",
+      stage: "output",
+      reason: "24 → 16 bits",
+      reasonMono: true,
+    });
+    expect(
+      signalVerdict(
+        { ...hires, bitDepth: 32 },
+        out(96000, "s16"),
+        undefined,
+        null,
+        false,
+        null,
+        out(96000, "s16"),
+      ),
+    ).toMatchObject({
+      tone: "warn",
+      stage: "decoding",
+      reason: "32 → 16 bits",
+      reasonMono: true,
+    });
     // A 16-bit stream on a 16-bit output stays native.
     expect(signalVerdict({ ...hires, bitDepth: 16 }, out(96000, "s16"))).toMatchObject({
       tone: "ok",

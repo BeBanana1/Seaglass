@@ -31,7 +31,7 @@
   /** Format actually written to the output (#245), otherwise the decoding one (Android). */
   const sink = $derived(s.deviceFormat ?? s.output);
   const verdict = $derived(
-    signalVerdict(s.stream, sink, s.volume, s.normalization, s.exclusive, s.equalizer),
+    signalVerdict(s.stream, sink, s.volume, s.normalization, s.exclusive, s.equalizer, s.output),
   );
   const mode = $derived(s.exclusive ? t.player.exclusive : t.player.shared);
 
@@ -596,7 +596,7 @@
 
   /* Android (#146, #158): the signal does not flow (animated `background-position` repaints
      the element on every frame). */
-  :global(:root[data-platform="android"]) .wire {
+  :global(:root[data-platform="android"]) :is(.wire, .stages .wire) {
     animation: none;
   }
 

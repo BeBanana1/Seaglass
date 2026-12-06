@@ -247,6 +247,10 @@
     padding: 22px 10px 8px;
   }
 
+  :root[data-theme="onboard"] .signal .path:not(.dense) .stage-body {
+    grid-column: 1;
+  }
+
   :root[data-theme="onboard"] .signal .path:not(.dense) .node.source {
     grid-row: 1;
   }

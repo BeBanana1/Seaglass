@@ -156,13 +156,14 @@ export function signalVerdict(
   normalization: number | null = null,
   exclusive = false,
   equalizer: string | null = null,
+  decoded: AudioParams | null = null,
 ): SignalVerdict {
-  const verdict = gainVerdict(stream, output, volume, normalization, exclusive);
+  const verdict = gainVerdict(stream, output, volume, normalization, exclusive, decoded);
   // Equalizer (#428): it modifies the signal like normalization; muting keeps priority.
   if (equalizer === null || volume.muted || (verdict.tone !== "ok" && verdict.tone !== "warn"))
     return verdict;
   const v = t.format.verdict;
-  if (streamVerdict(stream, output, exclusive).tone === "ok") {
+  if (streamVerdict(stream, output, exclusive, decoded).tone === "ok") {
     let detail = v.equalizerDetail(equalizer, engineName());
     if (normalization !== null) detail = v.withNormalization(detail, gainLabel(normalization));
     if (softwareGain(volume)) detail = v.withVolume(detail, volumeLabel(volume));
@@ -185,8 +186,9 @@ function gainVerdict(
   volume: Volume,
   normalization: number | null,
   exclusive: boolean,
+  decoded: AudioParams | null,
 ): SignalVerdict {
-  const verdict = streamVerdict(stream, output, exclusive);
+  const verdict = streamVerdict(stream, output, exclusive, decoded);
   const v = t.format.verdict;
   // Normalization (#82): gain applied by mpv, like the volume; muting keeps priority.
   if (normalization !== null && !volume.muted && verdict.tone === "ok") {
@@ -232,6 +234,7 @@ function streamVerdict(
   stream: StreamFormat | null,
   output: AudioParams | null,
   exclusive: boolean,
+  decoded: AudioParams | null,
 ): SignalVerdict {
   const v = t.format.verdict;
   if (!stream)
@@ -275,12 +278,15 @@ function streamVerdict(
     };
   }
   if (output.format === "s16" && (stream.bitDepth ?? 16) > 16) {
+    const bits = stream.bitDepth ?? 24;
+    const reason = `${bits} → 16 bits`;
+    const stage: SignalStage = decoded && decoded.format !== "s16" ? "output" : "decoding";
     return {
       label: v.reducedLabel,
       tone: "warn",
-      detail: v.reducedDetail,
-      stage: "decoding",
-      reason: v.reducedDetail,
+      detail: reason,
+      stage,
+      reason,
       reasonMono: true,
     };
   }

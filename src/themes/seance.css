@@ -258,7 +258,7 @@
   letter-spacing: 0.12em;
 }
 
-:root[data-theme="seance"] .signal .wire {
+:root[data-theme="seance"] .signal .path:not(.dense) .wire {
   height: 1px;
   background: repeating-linear-gradient(
     var(--wire-dir, 90deg),
