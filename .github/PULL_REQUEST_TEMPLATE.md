@@ -12,5 +12,6 @@ Closes #
 **Checklist** (see CONTRIBUTING.md)
 
 - [ ] `VERSION`, `src-tauri/Cargo.toml` and `CHANGELOG.md` updated if the shipped app changes
+- [ ] Regenerated `src/lib/bindings/` committed if Rust IPC types changed
 - [ ] What was learned (endpoint, pitfall, measurement) added to the area's file in `docs/`
 - [ ] UI strings added in both French and English

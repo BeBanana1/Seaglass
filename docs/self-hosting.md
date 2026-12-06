@@ -19,9 +19,9 @@ Start by checking that a development build works (`pnpm install`, `pnpm tauri de
 Copy [`.env.example`](../.env.example) to `.env` at the root (gitignored). It has two kinds of values:
 
 - **Built into the app** by `src-tauri/build.rs`: `TIDAL_CLIENT_ID` / `TIDAL_CLIENT_SECRET`, `SEAGLASS_UPDATE_BASE_URL`, `SEAGLASS_UPDATER_PUBKEY`, `SEAGLASS_RELAY_BASE_URL` / `SEAGLASS_RELAY_KEY`, `DISCORD_CLIENT_ID`, `LASTFM_API_KEY` / `LASTFM_API_SECRET`. Changing one means a new build: installed copies keep what they were built with.
-- **Read by the release scripts only**, never built in: `SEAGLASS_RELEASE_DEST`, `SEAGLASS_SITE_DEST`, `SEAGLASS_GITHUB_*`, the Android key settings. The bottom of `.env.example` lists them.
+- **Read by the release scripts only**, never built in: `SEAGLASS_SITE_DEST`, `SEAGLASS_GITHUB_*`, and `SEAGLASS_RELEASE_DEST_URL` (read from the environment or `.env` via `Get-ReleaseSetting`), plus `SEAGLASS_RELEASE_DEST`, `SEAGLASS_SIGNING_KEY`, and the Android key settings (read from the environment only, listed at the bottom of `.env.example`).
 
-An empty value turns the feature off: no update address = no update offered, no relay = local Jam only, no Discord identifier = setting hidden.
+An empty value turns the feature off: no update address = no update offered, no relay = local Jam only, no Discord identifier = setting hidden, no Last.fm credentials = setting hidden.
 
 ## 3. Signing keys
 
@@ -94,3 +94,4 @@ Every option (`-PublishOnly`, `-Notes`, per-platform scripts): [`release.md`](re
 - **Manifests online**: `curl -sI <SEAGLASS_UPDATE_BASE_URL>/latest.json` answers `200`.
 - **Relay**: `curl https://<relay>/healthz` answers `ok`; then start an online Jam in the app (not "On the local network") and open its link from a phone on mobile data.
 - **Discord**: with Discord open on the same computer, play a track: the presence appears after a few seconds.
+- **Last.fm**: in Settings › Application › Last.fm, connect an account, play past the scrobble threshold, and confirm the scrobble appears in your Last.fm history.

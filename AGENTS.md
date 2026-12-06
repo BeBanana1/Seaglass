@@ -1,9 +1,9 @@
 # Seaglass
 
-Unofficial TIDAL desktop client, with a fully custom UI and lossless / bit-perfect playback handed to mpv.
+Unofficial TIDAL client for Windows, Android and Linux, with a fully custom UI and lossless / bit-perfect playback handed to mpv on desktop (Media3 on Android).
 Personal project, Windows first.
 
-> Status: current version in `VERSION`, log in [`CHANGELOG.md`](CHANGELOG.md) (a published version has a `v<version>` tag). Phases 0 to 5 shipped (WASAPI exclusive mode in 0.5.0, #245). Android app in progress (#24, [`docs/android.md`](docs/android.md)). Linux version in progress (#17, [`docs/linux.md`](docs/linux.md)).
+> Status: current version in `VERSION`, log in [`CHANGELOG.md`](CHANGELOG.md) (a published version has a `v<version>` tag). Phases 0 to 5 shipped (WASAPI exclusive mode in 0.5.0, #245). Android APK (#24, [`docs/android.md`](docs/android.md)) and Linux AppImage (#17, [`docs/linux.md`](docs/linux.md)) are shipped and updated alongside Windows (`pnpm release:all`).
 
 This file holds the instructions for any coding agent. It only keeps what matters for every task. Implementation notes live in `docs/`: see "Documentation" below and read the area's file before touching it. What is specific to one tool stays in its own file (`CLAUDE.md` and `.claude/` for Claude Code, `GEMINI.md` for Gemini CLI).
 
@@ -12,7 +12,7 @@ This file holds the instructions for any coding agent. It only keeps what matter
 1. **Streaming only.** No downloading, exporting or caching of audio streams on disk. No DRM circumvention: if a stream is protected by Widevine, it is not played, and a clear error is raised.
 2. **Rust is the source of truth.** The UI has no business logic: it displays the state received from the backend and sends commands. It never talks to TIDAL or mpv directly.
 3. **Everything TIDAL-related lives in `src-tauri/src/tidal/`.** It is an undocumented private API that can change at any time: the rest of the code only depends on the types in `tidal::models`, never on raw JSON formats.
-4. **No secrets in the repository.** Client ID / secret in `.env` (gitignored) or environment variables. User tokens in the Windows Credential Manager through the `keyring` crate. Never log a token, even truncated.
+4. **No secrets in the repository.** Client ID / secret in `.env` (gitignored) or environment variables. User tokens in the system credential store (`keyring` on Windows Credential Manager / Linux Secret Service, Android Keystore). Never log a token, even truncated.
 5. **No TIDAL name or logo** in the app name, icon or window title. The notice "Unofficial client, not affiliated with TIDAL" appears in Settings › Application and in the README.
 
 ## Stack
@@ -22,15 +22,15 @@ This file holds the instructions for any coding agent. It only keeps what matter
 | App | Tauri 2 |
 | Backend | Rust stable, `tokio`, `serde`, `reqwest` (rustls), `thiserror` + `anyhow`, `tracing` |
 | Frontend | Svelte 5 + TypeScript + Vite, `pnpm`, `vitest` tests, Prettier (+ `prettier-plugin-svelte`), `@phosphor-icons/core` (dev only: SVG icon assets bundled at build time, #181), `axe-core` (dev only: accessibility audit, #113) |
-| Audio | mpv driven over JSON IPC (named pipe), eventually a Tauri sidecar |
+| Audio | mpv driven over JSON IPC (named pipe on Windows, Unix socket on Linux; Tauri sidecar in Windows release builds); Media3 on Android |
 | Storage | SQLite (`rusqlite`) for the queue, settings and metadata cache |
-| Secrets | `keyring` (Credential Manager on Windows) |
+| Secrets | `keyring` (Windows Credential Manager, Linux Secret Service via `sync-secret-service`) and Android Keystore |
 | Integrations | Windows SMTC (`windows` crate), MPRIS on Linux (`zbus` 5, already pulled in by the plugins, #312), notification area icon (`tauri`, `tray-icon` feature), Discord presence (hand-written IPC, #215), ListenBrainz (#431) and Last.fm (`md-5`, #154) scrobbling |
 | Type generation | `ts-rs` (dev-dependency only: TypeScript types for the UI from the Rust ones, #44) |
 | End-to-end tests | WebDriver for WebView2 (`msedgedriver`, fetched to match the runtime, attached to the app), `webdriverio` in its own package `e2e/`, `e2e` Cargo feature (fake TIDAL server and engine, #111) |
 | Website | Astro + Starlight in `site/` (own package, not shipped in the app, GitHub #18) |
-| Updates | `tauri-plugin-updater` (signed NSIS installer, `latest.json` manifest) |
-| System | `tauri-plugin-autostart` (launch at startup, driven from Rust only), `tauri-plugin-single-instance` (single instance, #83), `tauri-plugin-opener` (links in the browser, from Rust only, #188), `tauri-plugin-global-shortcut` (global shortcuts, from Rust only, #413), `qrcode` without its default features (Jam QR code as SVG, #25), `tokio-tungstenite` (connection to the Jam relay, #25; with `rustls`, `rustls-platform-verifier` and `futures-util` as direct dependencies, already compiled by `reqwest`) |
+| Updates | `tauri-plugin-updater` (signed NSIS installer and Linux AppImage, `latest.json` manifest) and Android APK updates (`apk_update.rs`, `android.json`, GitHub releases #141) |
+| System | `tauri-plugin-autostart` (launch at startup, driven from Rust only), `tauri-plugin-single-instance` (single instance, #83), `tauri-plugin-opener` (links in the browser, from Rust only, #188), `tauri-plugin-global-shortcut` (global shortcuts, from Rust only, #413), `qrcode` without its default features (Jam QR code as SVG, #25), `tokio-tungstenite` (connection to the Jam relay, #25; with `rustls`, `rustls-platform-verifier` and `futures-util` as direct dependencies, already compiled by `reqwest`), `aws-lc-rs` (ChaCha20-Poly1305 end-to-end encryption for handoff/history tunnel, #430), `jni` + `ndk-context` + `tauri-plugin-seaglass-mobile` (Android native bridge) |
 
 Ask before adding a dependency that is not in this list. Asking is not avoiding: when a maintained, standard package does exactly the job, propose it rather than hand-writing and maintaining a local equivalent (a generation script, a copied file, a reimplementation). Weigh and state in the proposal: maintenance and popularity, GPL-compatible license, transitive dependencies and install scripts, build-time only vs shipped, cost in compile time and bundle / APK size. Prefer a dev-only or build-time dependency over a runtime one; for Rust, check whether a crate already compiled by the stack covers it first.
 
@@ -43,7 +43,8 @@ seaglass/
 ├─ GEMINI.md                # Gemini CLI only: same, for Gemini
 ├─ CHANGELOG.md              # version log
 ├─ docs/                     # implementation notes per area (see "Documentation")
-├─ .github/                  # CI (workflows/ci.yml, GitHub Actions), issue and PR templates
+├─ .github/                  # CI (workflows/ci.yml, workflows/codeql.yml, dependabot.yml), issue and PR templates
+├─ scripts/                  # release, Android/Linux/site publishing, screenshots, CI helpers
 ├─ spike/                    # phase 0: throwaway Python scripts
 ├─ relay/                    # Jam relay (#25): separate crate, Docker behind Caddy
 ├─ e2e/                      # end-to-end smoke tests (#111): fake TIDAL server, WebdriverIO, own package
@@ -51,44 +52,49 @@ seaglass/
 ├─ src/                      # Svelte frontend
 │  ├─ app/                   # App.svelte's logic: shell state, Android Back, outside requests, window events
 │  ├─ lib/ipc.ts             # typed wrappers for Tauri commands and events
+│  ├─ lib/bindings/          # `ts-rs` generated TypeScript types from Rust
+│  ├─ lib/icons/             # bundled Phosphor SVG icon assets (#181)
 │  ├─ lib/transport.ts       # real invoke/listen, or a mock backend outside Tauri (dev)
 │  ├─ lib/mock/              # mock backend + fixtures.json (gitignored) to preview the UI
-│  ├─ lib/stores/            # mirror of the backend state (player, queue, library, ui, nav)
-│  ├─ lib/i18n.svelte.ts     # current language and `t` dictionary; strings per area in lib/i18n/
-│  ├─ components/            # including backdrops/ (per-theme backgrounds)
-│  ├─ themes/                # acidwave.css, surreal.css (overrides per component class)
-│  └─ views/                 # Home, Search, Album, Artist, Playlist, Library, Folder
+│  ├─ lib/stores/            # mirror of the backend state (player, queue, library, ui, nav, remoteControl…)
+│  ├─ lib/i18n.svelte.ts     # current language and `t` dictionary; state + strings per area in lib/i18n/
+│  ├─ components/            # including backdrops/ (per-theme backgrounds) and equalizer/
+│  ├─ themes/                # 20 theme stylesheets (e.g. acidwave.css, surreal.css; overrides per class)
+│  └─ views/                 # Home, Search, Album, Artist, Playlist, Library, Folder, NowPlaying, Queue, Settings, CustomSmartList…
 └─ src-tauri/
    ├─ mpv/seaglass.conf        # mpv config dedicated to the app
    └─ src/
       ├─ lib.rs              # Tauri setup, task startup
-      ├─ content.rs          # filter on offered content (explicit, #368)
+      ├─ content.rs          # filter on offered content (explicit #368, AI #369)
       ├─ engine.rs           # playback engine contract (`Op`, `Event`, `Engine` trait)
+      ├─ android.rs          # Android JNI bridge helpers (secrets, links, shortcuts, crash setup, remote volume keys)
       ├─ media3.rs           # Android Media3 engine (plugin `plugins/seaglass-mobile`)
-      ├─ apk_update.rs       # Android app updates (`android.json` manifest, APK)
+      ├─ updater.rs          # Desktop self-updates (`latest.json` manifest)
+      ├─ apk_update.rs       # Android app updates (`android.json` manifest, APK, GitHub releases #141)
+      ├─ export.rs           # library export (JSON and CSV)
       ├─ jam/                # Jam (#25): api.rs (shared rules), backend.rs (the app's side), server.rs (local network), relay.rs (online), page/, remote/ (remote control, #336)
       ├─ logs/               # on-disk log, crash reports (#192)
       ├─ i18n.rs             # effective language, translated messages (`tr`, `trf!`), TIDAL locale
-      ├─ commands/           # auth.rs, player.rs, catalog.rs, settings/ (playback.rs, system.rs…): validate input then delegate
+      ├─ commands/           # auth.rs, player.rs, catalog.rs, collection.rs, custom_smart_lists/, settings/ (playback.rs, system.rs…)…: validate input then delegate
       ├─ tidal/              # auth.rs, api.rs, session.rs (sign-in state, token refresh), request.rs (authenticated calls), catalog.rs, home.rs (paged home), playlist.rs (cached pages), mix.rs (mixes, radios), hires.rs + twin.rs (hi-res editions), credits.rs, raw.rs (raw JSON), paging.rs (paged lists), models/, cache.rs, manifest.rs (DRM), soundtracks.rs (curated soundtracks, #399), folders.rs (playlist folders, #331), playlog.rs (play log reported to TIDAL, #34), pushkin.rs + pushkin/lifecycle.rs (one stream per account, #35)
-      ├─ player/             # actor.rs, command.rs (`Cmd`), dispatch.rs, playback.rs (engine window), controls.rs, queue.rs, state.rs
+      ├─ player/             # actor.rs, command.rs (`Cmd`), dispatch.rs, playback.rs (engine window), controls.rs, queue.rs, state.rs, eq.rs, exclusive.rs, blind/…
       ├─ mpv/                # engine.rs (mpv engine), process.rs, ipc.rs, events.rs, serve.rs (MPDs served over local HTTP)
-      ├─ store/              # SQLite (including snapshots.rs: copies of lists)
+      ├─ store/              # SQLite (including snapshots.rs, smart_rules/, scrobbles.rs…)
       ├─ e2e/                # `e2e` feature only (#111): in-memory keyring, fake engine; tidal/e2e.rs routes TIDAL to the fake server
       ├─ tls.rs              # TLS config of the app's WebSockets (Jam relay, tunnel, Pushkin)
-      ├─ handoff/            # playback handoff with the linked computer, phone side (#414): transport.rs, credentials.rs
+      ├─ handoff/            # playback handoff and in-app remote control with the linked computer (#414, #176, #192): transport.rs, credentials.rs, sealed.rs, history.rs, remote/
       ├─ foreign/            # links from other services: Jam (#229, links.rs, meta.rs, matching.rs), playlist import (#328, playlists.rs, import.rs)
-      └─ integrations/       # mod.rs (NowPlaying, Observers), smtc.rs, mpris/ (Linux), tray.rs, discord/ (Discord presence), scrobble/ (ListenBrainz #431, Last.fm #154)
+      └─ integrations/       # mod.rs (NowPlaying, Observers), smtc.rs, mpris/ (Linux), tray.rs, thumbbar/, notify/, hotkeys.rs, media_session.rs, page_visibility.rs, discord/ (Discord presence), scrobble/ (ListenBrainz #431, Last.fm #154)
 ```
 
 ## Player architecture
 
 - **Single actor.** One tokio task owns `Player` (queue + state). Everything goes through an `mpsc::Sender<Cmd>`: UI commands, engine events, SMTC. No `Mutex` on the player state.
-- **Playback engine** (`engine.rs`, 0.4.42, #24): the actor only sends semantic operations (`Op::Play`, `Preload`, `RemoveNext`, `DropPrevious`, `Seek`, `LoopCurrent`, `Volume`, `CurrentGain`…) and receives already translated `Event`s (`Position`, `Advanced`, `Ended(End::Eof | OutputFailed | Error)`, `Stopped`…). `mpv/engine.rs` (`MpvEngine`) translates both ways (`commands`, `translate`, pure tested logic; `cargo test live_engine_window -- --ignored --nocapture` with a real mpv). No mpv JSON command outside `mpv/`. Android's Media3 engine implements the same `Engine` trait. `AudioDevice` and `CacheSize` stay in `mpv` (desktop settings).
+- **Playback engine** (`engine.rs`, 0.4.42, #24): the actor only sends semantic operations (`Op::Play`, `Preload`, `RemoveNext`, `DropPrevious`, `Seek`, `LoopCurrent`, `Volume`, `CurrentFilters`…) and receives already translated `Event`s (`Position`, `Advanced`, `Ended(End::Eof | OutputFailed | Error)`, `Stopped`…). `mpv/engine.rs` (`MpvEngine`) translates both ways (`commands`, `translate`, pure tested logic; `cargo test live_engine_window -- --ignored --nocapture` with a real mpv). No mpv JSON command outside `mpv/`. Android's Media3 engine implements the same `Engine` trait. `AudioDevice` and `CacheSize` stay in `mpv` (desktop settings).
 - **Queue** (`player/queue.rs`):
   - `context: Vec<TrackId>` (original album / playlist), `order: Vec<usize>` (play order, shuffled or not), `pos`
-  - `manual: VecDeque<TrackId>` takes priority over the context ("Play next" = `push_front`, "Add to queue" = `push_back`)
-  - `history: Vec<TrackId>` for "Previous", independent of shuffle
+  - `manual: VecDeque<Entry>` takes priority over the context ("Play next" = `push_front`, "Add to queue" = `push_back`; each `Entry` pairs a `TrackId` with its `Origin`)
+  - `history: Vec<Entry>` for "Previous", independent of shuffle
   - `repeat: Off | All | One`
   - Shuffle = Fisher-Yates over the remaining tracks, current track first. Turning shuffle off restores the original order at the current track.
 - **mpv window of at most 2 entries**: current track + next one. Stream URLs are signed and expire, so nothing further is ever loaded.
@@ -147,7 +153,7 @@ pnpm tauri dev
 cd src-tauri; cargo fmt; cargo clippy --all-targets -- -D warnings; cargo test
 cargo test live_catalog -- --ignored --nocapture   # real endpoints (session required)
 cargo test dump_ui_fixtures -- --ignored          # UI preview data
-pnpm format                                       # Prettier on src/ (CI: pnpm format:check)
+pnpm format                                       # Prettier on src/ and e2e/ (CI: pnpm format:check)
 pnpm check
 pnpm test                                         # frontend tests (vitest)
 pnpm --dir e2e build; pnpm --dir e2e test          # end-to-end smoke tests, Windows (docs/release.md)
@@ -164,7 +170,8 @@ pnpm release:all -Publish                         # Windows + Android + Linux (W
 - Types shared between UI and Rust are defined on the Rust side. Those deriving `ts_rs::TS` (in tests only) are generated into `src/lib/bindings/` by `cargo test` and re-exported by `src/lib/ipc.ts` (#44, #112, `docs/interface.md`). A new IPC type derives `ts_rs::TS` too; the few left hand-written in `ipc.ts` say why.
 - Unit tests are mandatory for `player/queue.rs` (shuffle, repeat, manual queue, previous): it is pure logic, with no mpv or network.
 - **Language**: identifiers, code, docs (`*.md`), comments, `tracing` log messages and untranslated technical error details, commit messages, issues and PRs in English. Everything is in English since #8: French left in code is data, test values or the French half of a UI string. A message shown to the user goes through `tr` / `trf!`, never a bare French or English string. UI strings stay translated in `src/lib/i18n/` and `src-tauri/src/i18n.rs` (French and English). `CHANGELOG.md` is in English too: the app shows it to everyone, whatever its language.
-- Commits follow Conventional Commits (`feat(player): …`).- **Version**: `VERSION` at the root is the source of truth, shown in the app header. `0.<phase>.<patch>` before 1.0: patch for every change set **that modifies the shipped app** (code, config, dependencies), minor at the end of a phase. No version change for documentation alone (`*.md`), otherwise every doc fix would become an "update" once the updater is in place. CI checks it ("Version check" in `docs/release.md`). `src-tauri/Cargo.toml` must be updated at the same time (`build.rs` fails the build otherwise); `tauri.conf.json` has no version and takes Cargo's.
+- Commits follow Conventional Commits (`feat(player): …`).
+- **Version**: `VERSION` at the root is the source of truth, shown in the app header. `0.<phase>.<patch>` before 1.0: patch for every change set **that modifies the shipped app** (code, config, dependencies), minor at the end of a phase. No version change for documentation alone (`*.md`), otherwise every doc fix would become an "update" once the updater is in place. CI checks it ("Version check" in `docs/release.md`). `src-tauri/Cargo.toml` must be updated at the same time (`build.rs` fails the build otherwise); `tauri.conf.json` has no version and takes Cargo's.
 - License GPL-3.0 (`LICENSE`).
 
 ## Issues and pull requests

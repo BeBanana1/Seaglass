@@ -38,8 +38,8 @@ Tests marked `#[ignore]` (`cargo test live_… -- --ignored`) call the real TIDA
 
 - **Language**: code, comments, logs, docs, commits, issues and pull requests in English. Everything is in English: French in the code is only data, test values or the French half of a UI string. User-facing strings go through the dictionaries (`src/lib/i18n/` for the UI, `tr` / `trf!` in Rust) with both French and English.
 - **Rust**: no `unwrap()` / `expect()` outside tests and initialization; typed errors with `thiserror` in modules, `anyhow` only at the boundaries. Tauri commands return `Result<T, String>` or a serializable error, never panic.
-- **Shared types** are defined in Rust. Those deriving `ts_rs::TS` are generated into `src/lib/bindings/` by `cargo test` (commit them; CI fails if they differ) and re-exported by `src/lib/ipc.ts`; the others are still duplicated there by hand.
-- **Tests**: required for pure logic (the queue in `player/queue.rs` in particular). Frontend tests sit next to their module (`src/lib/<module>.test.ts`).
+- **Shared types** are defined in Rust. Every new IPC type must derive `ts_rs::TS`: `cargo test` generates them into `src/lib/bindings/` (commit them; CI fails if they differ) and `src/lib/ipc.ts` re-exports them; only a few documented exceptions remain hand-written there.
+- **Tests**: required for pure logic (the queue in `player/queue.rs` in particular). Frontend tests sit next to their module (`src/lib/<module>.test.ts` or `src/lib/stores/<store>.test.ts`).
 - **Themes** override components by class name: before renaming a CSS class, check [`docs/themes.md`](docs/themes.md) and `src/themes/`.
 - **Small modules**: past about 400 lines of code (tests, generated types, i18n dictionaries and fixtures not counted), look for a natural seam (a separate responsibility, a group of commands, a transport) and split along it. Without one, leave the file whole: line count alone is not a reason.
 

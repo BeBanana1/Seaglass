@@ -15,7 +15,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - chore: derive remote `GuestTrack::coverLarge` in Rust instead of the frontend and match TIDAL image paths in the website demo fixture check
 
-## 0.5.188
+## 0.5.188 (published 2026-12-06)
 
 - Android: add an opt-in setting to adjust the linked computer's volume in 5% steps with hardware volume buttons while the app is open, with a floating HUD and debounced updates (#192)
 
@@ -43,7 +43,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - Android: scope sidebar navigation styles to `.sidebar-nav` across all themes so Desert and other themes no longer affect the phone bottom bar (#187)
 
-## 0.5.181
+## 0.5.181 (published 2026-12-06)
 
 - Android: control the linked computer's playback and queue from the app through a unified device picker (#176)
 
@@ -63,7 +63,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - Signal path: stack stages along a continuous vertical rail on narrow screens, move the verdict and short reason to the card header, highlight the stage that degrades the signal, and apply monospace strictly to numbers and formats (#174)
 
-## 0.5.176
+## 0.5.176 (published 2026-12-05)
 
 - Audit follow-up: fix Svelte view async staleness/unmount races, clear all per-account UI caches on sign-out, pause idle backdrop animations and gate compact player signal-path rendering, harden `site/`, release scripts, and `e2e` driver signature checks, SHA-pin CI actions, and update `pin-project-lite` (#168)
 
@@ -104,7 +104,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - The update address in Settings › Application wraps on narrow screens instead of pushing the automatic updates switch off a phone screen (#148).
 
-## 0.5.166
+## 0.5.166 (published 2026-12-03)
 
 - Android: updates can come from the project's GitHub releases: the app accepts an APK attached to a release of the repository it reads (#141).
 
@@ -169,7 +169,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - Android: the linked computer can be set by scanning the QR code of the PC's remote (#115).
 
-## 0.5.150
+## 0.5.150 (published 2026-11-27)
 
 - chore: the comments of the translation dictionaries and of the language module are in English too (#8).
 
@@ -331,7 +331,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - The Jam panel says that a Jam is for private use: TIDAL's terms do not allow public or commercial playback (#39).
 
-## 0.5.110
+## 0.5.110 (published 2026-11-24)
 
 - Desktop: "Copy as image" in the Recap view copies a summary card of the period (listening time, plays, days, new artists and the top 5 tracks) in the active theme's colors (#16).
 
@@ -388,7 +388,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - The version log in Settings › Application is now written in English, like the rest of the project's documentation
 
-## 0.5.96
+## 0.5.96 (published 2026-11-18)
 
 - The signal path shows how far the track is in memory ("in memory up to 2:40") instead of the lead over playback, which went up and down in jolts while filling (#498)
 
@@ -412,7 +412,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - chore: project shareable without the author's server: updater public key built in from `SEAGLASS_UPDATER_PUBKEY`, no default address left in the release scripts or the relay (#489)
 
-## 0.5.90
+## 0.5.90 (published 2026-11-18)
 
 - Android: FLAC decoded by the phone's audio chip when it can do it without gaps between tracks (offload), to put less load on the CPU with the screen off; turned off when the equalizer is active (#474)
 
@@ -432,7 +432,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - Android: the app no longer starts with the desktop layout when the first call to the backend fails (#472)
 
-## 0.5.85
+## 0.5.85 (published 2026-11-18)
 
 - Notifications for new releases from followed artists, off by default (Settings › Notifications); a click opens the album, or the feed if there are several (#435)
 
@@ -484,7 +484,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - Blind test: the choices in 4-choice mode show the title on 2 lines instead of cropping it, in the app and on the Jam guest page (#446)
 
-## 0.5.72
+## 0.5.72 (published 2026-11-13)
 
 - chore: build without warnings: Android release that failed on an apksigner warning, dead code on Android, split bundle, non-incremental Kotlin compilation (#443)
 
@@ -508,7 +508,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - Sleep timer: pause at the end of the album, the playlist or the queue (#436).
 
-## 0.5.66
+## 0.5.66 (published 2026-11-13)
 
 - Playback handoff between the computer and the Android app: "Resume here" and "Continue on the computer" from the phone, with "Accept handoffs" on the computer (#414).
 
@@ -572,7 +572,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - Easter eggs: small details in the header on certain days and brief effects for a few searches, without sound. Can be turned off in Settings › Appearance (#399).
 
-## 0.5.50
+## 0.5.50 (published 2026-11-12)
 
 - New Title Sequence theme: the cut paper of 50s-60s title sequences, orange, red and cream flats on black paper, panels cut with scissors, crooked titles as stuck-on labels. The progress bar is a broken line and loading a spiral (#339).
 
@@ -632,7 +632,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - Desktop: mini player, a small window with the cover, the title, Previous, Play / Pause, Next and the heart, optionally always on top, which replaces the large window until you go back to it; opened by the playback bar button, Ctrl+M or the notification area, and reopened at the same place (#384).
 
-## 0.5.35
+## 0.5.35 (published 2026-11-12)
 
 - Block a track or an artist from a track's menu or "Now playing": it is no longer offered by mixes or radios, on all devices; list and "Unblock" in Settings › Playback (#334).
 
@@ -672,7 +672,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - Android: the home screen widget and the app icon's pin shortcuts, announced in 0.5.24 and 0.5.25, were missing from the published app (it had been built with an old copy of its Android code); they are there now (#370).
 
-## 0.5.25
+## 0.5.25 (published 2026-11-11)
 
 - Android: home screen widget with the cover, title, artist and the Previous, Play / Pause and Next buttons; tapping the cover opens "Now playing" (#329).
 
@@ -700,7 +700,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - "Undo" button after removing a track from a playlist: it goes back to its position (#349).
 
-## 0.5.18
+## 0.5.18 (published 2026-11-11)
 
 - "Undo" button for a few seconds after clearing the queue, removing a track from the queue, removing a favorite or removing an item from "Save for later" (#349).
 
@@ -765,7 +765,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - Android: no more "unused import" warning on `flush_blocking` when building, the re-export now only exists on desktop like its only caller (#307).
 
-## 0.5.2
+## 0.5.2 (published 2026-11-10)
 
 - Android: in driving mode, a tile plays its playlist or liked tracks in the order of their page (chosen sort included), and the › band on the right of each tile opens its page (#193).
 

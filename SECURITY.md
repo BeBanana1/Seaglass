@@ -20,8 +20,8 @@ You will get an answer within a week. Once a fix is published, the issue can be 
 
 In scope, for example:
 
-- leaking the TIDAL tokens (kept in the system credential store), signed stream URLs, or anything that should stay on the device;
-- the local servers: the Jam (`jam/`), the remote control and the playback handoff (`jam/remote/`), the manifest server for mpv (`mpv/serve.rs`);
+- leaking the TIDAL tokens, ListenBrainz/Last.fm credentials, or remote/handoff owner code and tunnel key (kept in the system credential store), signed stream URLs, or anything that should stay on the device;
+- the local servers: the Jam (`jam/`), the remote control and the playback handoff (`jam/remote/`, `handoff/`), the manifest server for mpv (`mpv/serve.rs`);
 - the Jam relay (`relay/`) and the end-to-end encryption of the handoff tunnel (`handoff/sealed.rs`);
 - the update chain: signature checks of the desktop updater and of the Android APK (`updater.rs`, `apk_update.rs`);
 - anything that lets a web page, a Jam guest or another local process run commands in the app.

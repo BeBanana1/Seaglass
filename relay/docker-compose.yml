@@ -14,6 +14,8 @@ services:
     environment:
       SEAGLASS_RELAY_KEY: ${SEAGLASS_RELAY_KEY:?must be set in .env (see .env.example)}
       RELAY_PUBLIC_URL: ${RELAY_PUBLIC_URL:?must be set in .env (see .env.example)}
+      RELAY_MAX_JAMS: ${RELAY_MAX_JAMS:-}
+      RELAY_MAX_JAMS_PER_ADDRESS: ${RELAY_MAX_JAMS_PER_ADDRESS:-}
     ports:
       - "127.0.0.1:${RELAY_PORT:-47880}:8080"
     read_only: true

@@ -45,6 +45,7 @@ changed=$(git diff --name-only "$tag" HEAD -- . \
   ':(exclude)spike/' \
   ':(exclude)relay/' \
   ':(exclude)site/' \
+  ':(exclude)e2e/' \
   ':(exclude).claude/' \
   ':(exclude).mcp.json' \
   ':(exclude).gitignore' \

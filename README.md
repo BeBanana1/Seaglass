@@ -38,7 +38,7 @@ Current version: see [`VERSION`](VERSION); what's new in [`CHANGELOG.md`](CHANGE
 - Queue: original context, "Play next", "Add to queue", shuffle, repeat (all / one track), previous, save the queue as a playlist, "Undo" button after a removal.
 - Queue, position and volume restored at startup, optional resume of playback on launch.
 - Track radio, mixes, automatic radio at the end of the queue.
-- **Playback handoff** between the computer and the Android app ("Resume here", "Continue on the computer"), over the local network or through the relay, end-to-end encrypted.
+- **Playback handoff and remote control** between the computer and the Android app ("Resume here", "Continue on the computer", plus controlling the linked computer's playback, queue and volume — including hardware volume keys — directly from the Android app through a unified device picker), over the local network or through the relay, end-to-end encrypted.
 - Android, screen off: the audio chip decodes AAC when it can (offload), and the player puts little load on the CPU (measurements in "Compared with the official app").
 
 ### Catalog and library
@@ -58,9 +58,9 @@ Current version: see [`VERSION`](VERSION); what's new in [`CHANGELOG.md`](CHANGE
 ### Stats and discovery
 
 - Listening stats over 7 days, 30 days, 12 months or the whole history, and a monthly and yearly recap.
-- Smart playlists computed on the device: "My top 50 this month", "On repeat", "Forgotten favorites", "Liked, never played".
+- Smart playlists computed on the device: four built-in lists ("My top 50 this month", "On repeat", "Forgotten favorites", "Liked, never played") plus custom smart playlists built from rules (play count, not played for, liked period, followed artists, hi-res, explicit, sort and limit).
 - Listening history synced between the computer and the linked Android app.
-- Optional scrobbling to ListenBrainz, kept offline and sent later.
+- Optional scrobbling to **ListenBrainz** and **Last.fm**, kept offline and sent later.
 - **Blind test** from a playlist, mix, album or liked tracks: guess the title or artist from 15 s clips, alone or with the Jam guests.
 
 ### Jam
@@ -69,19 +69,19 @@ Guests add tracks to the queue from their phone, with no app or account: they sc
 
 ### Interface
 
-- About twenty themes, some with light and dark variants: **Seaglass** (frosted glass over the cover art, colors matched to the album), **Studio**, **Atelier**, **Midnight** (pure black, for OLED screens), **Acidwave**, **Surrealism**, **Solarpunk**, **Cyberpunk**, **Neumorphism**, **Terminal**, **Risograph**, **Bauhaus**, **Aero**, **Alloy**, **Estampe**, **Art Deco**, **Cassette**, **Showing**, **Ship Computer**, **Film Noir**, **Grand Hotel**, **Desert** and **Title Sequence**.
+- 23 themes (25 variants with light and dark modes), each with its own look: **Seaglass** (frosted glass over the cover art, colors matched to the album), **Studio**, **Atelier**, **Midnight** (pure black, for OLED screens), **Acidwave**, **Surrealism**, **Solarpunk**, **Cyberpunk**, **Neumorphism**, **Terminal**, **Risograph**, **Bauhaus**, **Aero**, **Alloy**, **Estampe**, **Art Deco**, **Cassette**, **Showing**, **Ship Computer**, **Film Noir**, **Grand Hotel**, **Desert** and **Title Sequence**.
 - Per-theme accent color, interface size (80 to 150 %, desktop), reduced or full animations.
 - French and English, following the system language or chosen.
-- Desktop: command palette (Ctrl+K) to go to a page, run an action or search, and shortcuts Space, Ctrl+,, Esc, Alt+←, F11, Ctrl+"+" / "-" / 0.
+- Desktop: command palette (Ctrl+K) to go to a page, run an action or search, and shortcuts Space, `/`, Ctrl+M (mini player), Ctrl+A, Ctrl+↑ / Ctrl+↓ (volume), Ctrl+,, Esc, Alt+←, F11, Ctrl+"+" / "-" / 0.
 - Settings backup as text, to paste into Seaglass on another device.
 - A few easter eggs on certain days, which can be turned off.
 
 ### System integration
 
-- **Windows**: media keys and media flyout (SMTC), notification area icon, launch at sign-in, Discord presence.
-- **Linux**: media controls through MPRIS (media keys, desktop applet, `playerctl`, KDE Connect), Discord presence.
+- **Windows**: media keys and media flyout (SMTC), taskbar thumbnail playback buttons, notification area icon, launch at sign-in, Discord presence.
+- **Linux**: media controls through MPRIS (media keys, desktop applet, `playerctl`, KDE Connect), desktop notifications, Discord presence.
 - **Desktop**: optional global keyboard shortcuts, always-on-top mini player, **remote control** from a phone's browser on the same Wi-Fi.
-- **Android**: media notification and session (headphones, car stereo, watch), home screen widget, pins as app icon shortcuts, full-screen driving mode with large tiles.
+- **Android**: media notification and session (headphones, car stereo, watch), remote control of the linked computer from the app, home screen widget, pins as app icon shortcuts, full-screen driving mode with large tiles.
 - Signed automatic updates on all three platforms.
 - Logs and crash reports kept locally, copyable from Settings › Application.
 
@@ -95,8 +95,8 @@ Comparison made on 2026-11-18. Figures come from measurements on a Galaxy S21 (#
 
 - Parametric equalizer, with AutoEQ profile import and a setting per audio output on desktop. The official app has no equalizer.
 - Import of a Spotify, Deezer or Apple Music playlist by pasting its link, inside the app. The official app points to third-party services.
-- Built-in ListenBrainz scrobbling and Discord presence. The official app needs third-party tools.
-- About twenty themes, and the signal path shown down to the format sent to the output.
+- Built-in ListenBrainz and Last.fm scrobbling and Discord presence. The official app needs third-party tools.
+- 23 themes, and the signal path shown down to the format sent to the output.
 
 **Also in Seaglass**, with no verified comparison: the Jam (guests add tracks from their phone, with no app or account), the blind test alone or with others, the reorderable home page, stats and recap, smart playlists and duplicate cleanup, all computed on the device.
 
@@ -111,9 +111,9 @@ Comparison made on 2026-11-18. Figures come from measurements on a Galaxy S21 (#
 
 - **On par**: WASAPI exclusive mode exists in both apps.
 - **Better**: playback handed to mpv, with a detailed signal path (format received, decoding, format sent to the sound card).
-- **Also in Seaglass**, with no verified comparison: remote control from the phone's browser, the mini player, global shortcuts and playback handoff with the Android app.
+- **Also in Seaglass**, with no verified comparison: remote control from a phone's browser or the Android app, the mini player, global shortcuts and playback handoff with the Android app.
 - **Worse**: the installer is not code-signed (SmartScreen asks for confirmation), and the bundled mpv requires an AVX2 CPU.
-- Desktop performance has not been measured.
+- Windows performance has been measured (CPU, memory and idle power in [`docs/system.md`](docs/system.md)), though not compared against the official desktop app.
 
 ### Linux
 
@@ -191,6 +191,7 @@ What this means:
 
 ```powershell
 cd src-tauri; cargo fmt; cargo clippy --all-targets -- -D warnings; cargo test
+pnpm format:check
 pnpm check
 pnpm test
 ```
@@ -209,10 +210,11 @@ To provide yourself:
 |---|---|---|
 | `TIDAL_CLIENT_ID` / `TIDAL_CLIENT_SECRET` | signing in | `.env` (see [`docs/tidal.md`](docs/tidal.md)) |
 | Updater key (`tauri signer generate -w ~/.tauri/seaglass.key`) | publishing desktop updates | outside the repository; the public key is built in from the `.pub` |
-| `SEAGLASS_UPDATE_BASE_URL` + a public HTTPS folder | publishing versions | `.env`; `SEAGLASS_RELEASE_DEST` for uploading |
+| `SEAGLASS_UPDATE_BASE_URL` + a public HTTPS folder | publishing versions | `.env`; `SEAGLASS_RELEASE_DEST` (and `SEAGLASS_RELEASE_DEST_URL` when using GitHub releases) for uploading |
 | Android keystore | publishing the APK | see [`docs/android.md`](docs/android.md) |
 | `SEAGLASS_RELAY_BASE_URL` / `SEAGLASS_RELAY_KEY` + a relay | online Jam, playback handoff | `.env`, and [`relay/`](relay/README.md) |
 | `DISCORD_CLIENT_ID` | Discord presence | `.env` |
+| `LASTFM_API_KEY` / `LASTFM_API_SECRET` | Last.fm scrobbling | `.env` |
 
 ```
 # Relay for the online Jam and playback handoff (optional)
