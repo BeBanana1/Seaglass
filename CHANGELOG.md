@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.178
+
+- Signal path: theme treatment for Seaglass (album-tinted card and wire edges), Midnight (OLED black with 1 px wires), Estampe (framed print plate), and Solarpunk (botanical card with green-to-gold clean wires) (#175)
+
 ## 0.5.177
 
 - Signal path: stack stages along a continuous vertical rail on narrow screens, move the verdict and short reason to the card header, highlight the stage that degrades the signal, and apply monospace strictly to numbers and formats (#174)

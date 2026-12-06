@@ -109,3 +109,31 @@
     0 0 0 2px var(--accent),
     var(--shadow-raised);
 }
+
+/* Signal path: luminous botanical glasshouse card; clean wires flow green to gold. */
+:root[data-theme="solarpunk"] .signal {
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+  border-radius: 18px;
+  background: linear-gradient(
+    155deg,
+    rgb(255 255 246 / 0.84),
+    color-mix(in oklch, var(--album) 8%, #eef3dd)
+  );
+  box-shadow: var(--shadow-raised);
+  backdrop-filter: none;
+}
+
+:root[data-theme="solarpunk"] .signal :is(.dot, .stage-dot) {
+  box-shadow: none;
+}
+
+:root[data-theme="solarpunk"] .signal .path:not(.dense) .wire.clean {
+  background: linear-gradient(var(--wire-dir, 90deg), var(--ok), var(--sol-gold), var(--ok));
+  background-size: 200% 100%;
+}
+
+@container (max-width: 420px) {
+  :root[data-theme="solarpunk"] .signal .path:not(.dense) .wire.clean {
+    background-size: 100% 200%;
+  }
+}

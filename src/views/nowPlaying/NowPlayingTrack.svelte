@@ -222,6 +222,12 @@
     }
   }
 
+  /* Seaglass: follow the album cover's hue lightly. */
+  :global([data-theme="seaglass"]) .signal {
+    border-color: color-mix(in oklab, var(--album) 28%, var(--border));
+    background: color-mix(in oklab, var(--album) 14%, rgb(12 24 27 / 0.58));
+  }
+
   /* Studio: no blur, sharp grid, cover without a colored shadow. */
   :global([data-theme="studio"]) .art {
     box-shadow: none;

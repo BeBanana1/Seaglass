@@ -415,14 +415,24 @@
 
   .wire {
     --stage-tone: var(--border);
+    --wire-edge: var(--border);
     --wire-dir: 90deg;
     flex: 1;
     min-width: 18px;
     max-width: 60px;
     height: 2px;
-    background: linear-gradient(var(--wire-dir), var(--border), var(--stage-tone), var(--border));
+    background: linear-gradient(
+      var(--wire-dir),
+      var(--wire-edge),
+      var(--stage-tone),
+      var(--wire-edge)
+    );
     background-size: 200% 100%;
     animation: flow 2.4s steps(24) infinite;
+  }
+
+  :global([data-theme="seaglass"]) .stages .wire {
+    --wire-edge: color-mix(in oklab, var(--album) 40%, var(--border));
   }
 
   .stages .wire {
@@ -441,7 +451,7 @@
   }
 
   .stages .wire:not(.clean):not(.culprit) {
-    background: var(--border);
+    background: var(--wire-edge);
     animation: none;
   }
 
@@ -585,7 +595,7 @@
     }
 
     .stages .wire:not(.clean):not(.culprit) {
-      background: var(--border);
+      background: var(--wire-edge);
       animation: none;
     }
 

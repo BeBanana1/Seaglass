@@ -15,3 +15,32 @@
 :root[data-theme="midnight"] :is(.hero .label, .hero .meta) {
   color: var(--text-muted);
 }
+
+/* Signal path: pure OLED black with thin rules, no glow or animation. */
+:root[data-theme="midnight"] .signal {
+  background: #000;
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
+  backdrop-filter: none;
+}
+
+:root[data-theme="midnight"] .signal .verdict {
+  background: transparent;
+}
+
+:root[data-theme="midnight"] .signal :is(.dot, .stage-dot) {
+  box-shadow: none;
+}
+
+:root[data-theme="midnight"] .signal .path:not(.dense) .wire {
+  height: 1px;
+  background: var(--stage-tone);
+  animation: none;
+}
+
+@container (max-width: 420px) {
+  :root[data-theme="midnight"] .signal .path:not(.dense) .wire {
+    width: 1px;
+    height: auto;
+  }
+}
