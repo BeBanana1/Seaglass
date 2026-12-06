@@ -56,6 +56,7 @@ function sameGuestTrack(a: GuestTrack | null, b: GuestTrack | null): boolean {
     a.artists !== b.artists ||
     a.album !== b.album ||
     a.cover !== b.cover ||
+    (a.coverLarge ?? null) !== (b.coverLarge ?? null) ||
     a.duration !== b.duration ||
     (a.by ?? null) !== (b.by ?? null) ||
     (a.batch ?? null) !== (b.batch ?? null) ||

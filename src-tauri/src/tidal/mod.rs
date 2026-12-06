@@ -65,6 +65,11 @@ pub use catalog::LIBRARY_MAX;
 /// Generic helper (no TIDAL format): reused by the playlist import (#328).
 pub(crate) use paging::try_join_bounded;
 
+/// Upgrades a 160×160 TIDAL cover URL (from an older remote-control server) to 640×640.
+pub(crate) fn large_cover_url(url: &str) -> Option<String> {
+    raw::resized_from(url, 160, 640)
+}
+
 use crate::i18n::{tr, trf};
 
 #[derive(Debug, thiserror::Error)]
