@@ -303,8 +303,8 @@ pub async fn handoff_push(
     remote: State<'_, RemoteControlState>,
 ) -> CmdResult<()> {
     let link = linked().await?;
-    handoff::push(&link, &state.player).await?;
-    if let Ok(view) = link.fetch_remote_view_lan().await {
+    let via_lan = handoff::push(&link, &state.player).await?;
+    if via_lan && let Ok(view) = link.fetch_remote_view_lan().await {
         remote.select_computer(&app, link, Some(view));
     }
     handoff::history::spawn(&app, None);

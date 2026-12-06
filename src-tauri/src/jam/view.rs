@@ -39,6 +39,13 @@ pub struct GuestTrack {
     /// Jam batch that added it (#223): its author's page offers to remove it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub batch: Option<u32>,
+    /// Album ID when known (`None` for older servers, #176).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub album_id: Option<u64>,
+    /// Individual artist links when known (empty for older servers, #176).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub artist_refs: Vec<ArtistRef>,
 }
 
 impl From<&Track> for GuestTrack {
@@ -56,6 +63,8 @@ impl From<&Track> for GuestTrack {
             duration: t.duration,
             by: None,
             batch: None,
+            album_id: (t.album.id > 0).then_some(t.album.id),
+            artist_refs: t.artists.clone(),
         }
     }
 }

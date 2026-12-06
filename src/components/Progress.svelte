@@ -18,6 +18,22 @@
   let position = $state(0);
   /** Value being dragged: the bar no longer follows playback while it is held. */
   let dragging = $state<number | null>(null);
+  /** Optimistic position kept after releasing in remote mode until SSE confirms or times out. */
+  let pending = $state<number | null>(null);
+  let pendingTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingBaseline = "";
+
+  function clearPending() {
+    pending = null;
+    if (pendingTimer) {
+      clearTimeout(pendingTimer);
+      pendingTimer = null;
+    }
+  }
+
+  $effect(() => () => {
+    if (pendingTimer) clearTimeout(pendingTimer);
+  });
 
   // Timer only during playback (#88): once per second on Android (#473), 4 Hz on desktop (#120).
   // The displayed time only changes every second, and the bar advances by a few pixels per
@@ -31,14 +47,20 @@
 
   const isRemote = $derived(remoteControl.isComputer);
   const rv = $derived(remoteControl.view);
+  $effect(() => {
+    const sig = `${rv?.now?.id ?? ""}:${rv?.position ?? ""}`;
+    if (!isRemote || (pending !== null && sig !== pendingBaseline)) clearPending();
+  });
   const s = $derived(player.state);
   const hasTrack = $derived(isRemote ? !!rv?.now : !!s.track);
   const duration = $derived(isRemote ? (rv?.duration ?? 0) : s.duration);
-  const shown = $derived(dragging ?? position);
+  const shown = $derived(dragging ?? pending ?? position);
   /** August 1st (#399): the bar follows the second hand of a station clock, stop included.
    *  Not while dragging, nor in the time displayed as digits. */
   const bar = $derived(
-    dragging === null && eggs.date === "swissDay" ? stationClock(position, duration) : shown,
+    dragging === null && pending === null && eggs.date === "swissDay"
+      ? stationClock(position, duration)
+      : shown,
   );
   const ratio = $derived(duration ? Math.min(bar / duration, 1) : 0);
   /** Part already in memory (#453), as a lighter band under the progress. */
@@ -53,8 +75,16 @@
 
   async function seekTo(value: number) {
     dragging = null;
-    if (remoteControl.isComputer) await sendRemote({ kind: "seek", seconds: value });
-    else await commands.seek(value);
+    if (remoteControl.isComputer) {
+      pendingBaseline = `${rv?.now?.id ?? ""}:${rv?.position ?? ""}`;
+      pending = value;
+      if (pendingTimer) clearTimeout(pendingTimer);
+      pendingTimer = setTimeout(clearPending, 1500);
+      const ok = await sendRemote({ kind: "seek", seconds: value });
+      if (!ok) clearPending();
+    } else {
+      await commands.seek(value);
+    }
   }
 </script>
 

@@ -101,6 +101,8 @@ function toGuestTrack(t: Track): GuestTrack {
     duration: t.duration,
     by: null,
     batch: null,
+    albumId: t.album.id,
+    artistRefs: t.artists,
   };
 }
 

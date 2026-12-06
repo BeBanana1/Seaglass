@@ -212,21 +212,25 @@
           .map((a) => a.name)
           .join(
             ", ",
-          )}{:else}{#each track.artists as artist, i (artist.id)}{#if i > 0},&nbsp;{/if}<button
-            class="link"
-            onclick={() => go({ name: "artist", id: artist.id })}
-          >
-            {artist.name}
-          </button>{/each}{/if}
+          )}{:else}{#each track.artists as artist, i (`${i}-${artist.id}`)}{#if i > 0},&nbsp;{/if}{#if artist.id > 0}<button
+              class="link"
+              onclick={() => go({ name: "artist", id: artist.id })}
+            >
+              {artist.name}
+            </button>{:else}<span>{artist.name}</span>{/if}{/each}{/if}
     </span>
     {#if addedBy}<span class="added-by">{t.jam.addedBy(addedBy)}</span>{/if}
     {#if note}<span class="note">{note}</span>{/if}
   </div>
   {#if !compact}
     <span class="album">
-      <button class="link" onclick={() => go({ name: "album", id: track.album.id })}>
-        {track.album.title}
-      </button>
+      {#if track.album.id > 0}
+        <button class="link" onclick={() => go({ name: "album", id: track.album.id })}>
+          {track.album.title}
+        </button>
+      {:else}
+        <span>{track.album.title}</span>
+      {/if}
     </span>
   {/if}
   <div class="actions">

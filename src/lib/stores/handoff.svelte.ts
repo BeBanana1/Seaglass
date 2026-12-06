@@ -6,6 +6,7 @@ import { commands, events, type LinkedComputer } from "../ipc";
 import { t } from "../i18n.svelte";
 import { platform } from "../platform.svelte";
 import { closeMenu, menu, openMenu } from "./menu.svelte";
+import { player } from "./player.svelte";
 import { remoteControl, selectComputer, selectPhone } from "./remoteControl.svelte";
 import { pushToast } from "./toasts.svelte";
 
@@ -70,14 +71,21 @@ export function openDeviceMenu(anchor: HTMLElement, opts?: { onSelectComputer?: 
         label: t.handoff.computer(host),
         icon: "devices",
         checked: remoteControl.isComputer,
-        action: () =>
+        action: () => {
+          if (remoteControl.isComputer && remoteControl.connection !== "error") {
+            opts?.onSelectComputer?.();
+            return;
+          }
           void selectComputer().then((ok) => {
             if (ok) opts?.onSelectComputer?.();
-          }),
+          });
+        },
       },
       "separator",
       { label: t.handoff.pull, icon: "devices", action: pullHere },
-      { label: t.handoff.push, icon: "devices", action: pushToComputer },
+      ...(player.currentTrack
+        ? [{ label: t.handoff.push, icon: "devices" as const, action: pushToComputer }]
+        : []),
     ],
     from: anchor,
   });

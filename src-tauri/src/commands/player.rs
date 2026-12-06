@@ -68,12 +68,28 @@ pub async fn take_now_playing_request() -> CmdResult<bool> {
 }
 
 #[tauri::command]
-pub async fn play_next(state: State<'_, AppState>, track_id: u64) -> CmdResult<()> {
+pub async fn play_next(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    remote: State<'_, RemoteControlState>,
+    track_id: u64,
+) -> CmdResult<()> {
+    if remote.is_computer() {
+        remote.select_phone(&app);
+    }
     send_cmd(&state, Cmd::PlayNext(TrackId(track_id))).await
 }
 
 #[tauri::command]
-pub async fn add_to_queue(state: State<'_, AppState>, track_id: u64) -> CmdResult<()> {
+pub async fn add_to_queue(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    remote: State<'_, RemoteControlState>,
+    track_id: u64,
+) -> CmdResult<()> {
+    if remote.is_computer() {
+        remote.select_phone(&app);
+    }
     send_cmd(&state, Cmd::AddToQueue(TrackId(track_id))).await
 }
 
@@ -81,7 +97,9 @@ pub async fn add_to_queue(state: State<'_, AppState>, track_id: u64) -> CmdResul
 /// "Play next" with `next`, otherwise "Add to queue".
 #[tauri::command]
 pub async fn enqueue_tracks(
+    app: AppHandle,
     state: State<'_, AppState>,
+    remote: State<'_, RemoteControlState>,
     track_ids: Vec<u64>,
     next: bool,
 ) -> CmdResult<()> {
@@ -90,6 +108,9 @@ pub async fn enqueue_tracks(
             "la liste doit contenir entre 1 et {MAX_CONTEXT_LEN} titres",
             "the list must contain 1 to {MAX_CONTEXT_LEN} tracks"
         ));
+    }
+    if remote.is_computer() {
+        remote.select_phone(&app);
     }
     let ids = track_ids.into_iter().map(TrackId).collect();
     send_cmd(&state, Cmd::Enqueue { ids, next }).await
@@ -113,11 +134,16 @@ pub async fn move_in_queue(state: State<'_, AppState>, from: usize, to: usize) -
 /// changed since, nothing happens.
 #[tauri::command]
 pub async fn play_from_queue(
+    app: AppHandle,
     state: State<'_, AppState>,
+    remote: State<'_, RemoteControlState>,
     part: QueuePart,
     index: usize,
     track_id: u64,
 ) -> CmdResult<()> {
+    if remote.is_computer() {
+        remote.select_phone(&app);
+    }
     let id = TrackId(track_id);
     send_cmd(&state, Cmd::PlayFromQueue { part, index, id }).await
 }

@@ -5,6 +5,7 @@ import { untrack } from "svelte";
 import {
   commands,
   events,
+  type GuestTrack,
   type RemoteAction,
   type RemoteConnection,
   type RemoteControlSnapshot,
@@ -42,9 +43,43 @@ class RemoteControlStore {
 
 export const remoteControl = new RemoteControlStore();
 
-let prevNowJson = "";
-let prevManualJson = "";
-let prevUpcomingJson = "";
+let prevNow: GuestTrack | null = null;
+let prevManual: GuestTrack[] = [];
+let prevUpcoming: GuestTrack[] = [];
+
+function sameGuestTrack(a: GuestTrack | null, b: GuestTrack | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  if (
+    a.id !== b.id ||
+    a.title !== b.title ||
+    a.artists !== b.artists ||
+    a.album !== b.album ||
+    a.cover !== b.cover ||
+    a.duration !== b.duration ||
+    (a.by ?? null) !== (b.by ?? null) ||
+    (a.batch ?? null) !== (b.batch ?? null) ||
+    (a.albumId ?? null) !== (b.albumId ?? null)
+  ) {
+    return false;
+  }
+  const ar = a.artistRefs ?? [];
+  const br = b.artistRefs ?? [];
+  if (ar.length !== br.length) return false;
+  for (let i = 0; i < ar.length; i++) {
+    if (ar[i].id !== br[i].id || ar[i].name !== br[i].name) return false;
+  }
+  return true;
+}
+
+function sameGuestTrackList(a: GuestTrack[], b: GuestTrack[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (!sameGuestTrack(a[i], b[i])) return false;
+  }
+  return true;
+}
 
 function apply(s: RemoteControlSnapshot) {
   remoteControl.snapshot = s;
@@ -55,20 +90,20 @@ function apply(s: RemoteControlSnapshot) {
   remoteControl.view = s.view;
 
   const v = s.target === "computer" ? s.view : null;
-  const nowJson = v?.now ? JSON.stringify(v.now) : "";
-  if (nowJson !== prevNowJson) {
-    prevNowJson = nowJson;
-    remoteControl.currentTrack = v?.now ? guestToTrack(v.now) : null;
+  const nextNow = v?.now ?? null;
+  if (!sameGuestTrack(nextNow, prevNow)) {
+    prevNow = nextNow;
+    remoteControl.currentTrack = nextNow ? guestToTrack(nextNow) : null;
   }
-  const manualJson = v ? JSON.stringify(v.manual) : "";
-  if (manualJson !== prevManualJson) {
-    prevManualJson = manualJson;
-    remoteControl.manualTracks = v ? v.manual.map(guestToTrack) : [];
+  const nextManual = v ? v.manual : [];
+  if (!sameGuestTrackList(nextManual, prevManual)) {
+    prevManual = nextManual;
+    remoteControl.manualTracks = nextManual.map(guestToTrack);
   }
-  const upcomingJson = v ? JSON.stringify(v.upcoming) : "";
-  if (upcomingJson !== prevUpcomingJson) {
-    prevUpcomingJson = upcomingJson;
-    remoteControl.upcomingTracks = v ? v.upcoming.map(guestToTrack) : [];
+  const nextUpcoming = v ? v.upcoming : [];
+  if (!sameGuestTrackList(nextUpcoming, prevUpcoming)) {
+    prevUpcoming = nextUpcoming;
+    remoteControl.upcomingTracks = nextUpcoming.map(guestToTrack);
   }
 
   remoteControl.playing = !!v?.now && !v.paused && s.connection === "connected";
@@ -90,6 +125,11 @@ const page = $state({ visible: typeof document === "undefined" || !document.hidd
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
     page.visible = !document.hidden;
+    if (page.visible) {
+      // Drop stale position extrapolation until the resumed SSE connection delivers a fresh state.
+      remoteControl.clock = null;
+      remoteControl.advancing = false;
+    }
     if (platform.mobile && remoteControl.isComputer) {
       void commands.setRemoteVisible(page.visible);
     }
@@ -122,11 +162,13 @@ export async function selectComputer(): Promise<boolean> {
   }
 }
 
-export async function sendRemote(action: RemoteAction): Promise<void> {
+export async function sendRemote(action: RemoteAction): Promise<boolean> {
   try {
     await commands.remoteControlAction(action);
+    return true;
   } catch (e) {
     pushToast({ level: "error", message: String(e) });
+    return false;
   }
 }
 

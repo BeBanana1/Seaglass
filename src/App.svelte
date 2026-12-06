@@ -220,6 +220,7 @@
                 class="icon-action device-action"
                 class:active={remoteControl.isComputer}
                 bind:this={deviceButton}
+                disabled={handoff.busy}
                 onclick={() =>
                   deviceButton &&
                   openDeviceMenu(deviceButton, {

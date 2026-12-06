@@ -169,10 +169,12 @@ impl Link {
         })
     }
 
-    /// "Continue on the PC": the PC resumes `handoff`.
-    pub async fn give(&self, handoff: &Handoff) -> Result<(), String> {
+    /// "Continue on the PC": the PC resumes `handoff`. Returns `true` when sent over LAN.
+    pub async fn give(&self, handoff: &Handoff) -> Result<bool, String> {
         let body = serde_json::to_vec(handoff).map_err(|e| e.to_string())?;
-        self.post("api/handoff/give", Some(body)).await.map(drop)
+        self.post_with_transport("api/handoff/give", Some(body))
+            .await
+            .map(|(_, via_lan)| via_lan)
     }
 
     /// One exchange of the listening history (#430).
@@ -239,8 +241,8 @@ pub async fn pull(link: &Link, player: &mpsc::Sender<Cmd>) -> Result<(), String>
 }
 
 /// "Continue on the PC": the player here pauses and gives its playback to the PC. If the
-/// PC refuses it, playback resumes here.
-pub async fn push(link: &Link, player: &mpsc::Sender<Cmd>) -> Result<(), String> {
+/// PC refuses it, playback resumes here. Returns `true` when the handoff went over LAN.
+pub async fn push(link: &Link, player: &mpsc::Sender<Cmd>) -> Result<bool, String> {
     let (tx, rx) = oneshot::channel();
     player
         .send(Cmd::GetState(tx))
@@ -256,13 +258,15 @@ pub async fn push(link: &Link, player: &mpsc::Sender<Cmd>) -> Result<(), String>
         .await
         .map_err(|_| stopped())?
         .ok_or_else(|| tr("rien ne joue ici", "nothing is playing here").to_owned())?;
-    if let Err(e) = link.give(&handoff).await {
-        if was_playing {
-            let _ = player.send(Cmd::SetPaused(false)).await;
+    match link.give(&handoff).await {
+        Ok(via_lan) => Ok(via_lan),
+        Err(e) => {
+            if was_playing {
+                let _ = player.send(Cmd::SetPaused(false)).await;
+            }
+            Err(e)
         }
-        return Err(e);
     }
-    Ok(())
 }
 
 #[cfg(test)]

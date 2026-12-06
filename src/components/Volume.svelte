@@ -16,7 +16,28 @@
   const disabled = $derived(isRemote && !rv);
   /** Value being dragged, so that the slider does not jump between two states. */
   let dragging = $state<number | null>(null);
-  const shown = $derived(dragging ?? (v.muted ? 0 : v.level));
+  /** Optimistic value kept after releasing in remote mode until SSE confirms or times out. */
+  let pending = $state<number | null>(null);
+  let pendingTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingBaseline = "";
+  const shown = $derived(dragging ?? pending ?? (v.muted ? 0 : v.level));
+
+  function clearPending() {
+    pending = null;
+    if (pendingTimer) {
+      clearTimeout(pendingTimer);
+      pendingTimer = null;
+    }
+  }
+
+  $effect(() => () => {
+    if (pendingTimer) clearTimeout(pendingTimer);
+  });
+
+  $effect(() => {
+    const sig = `${v.muted}:${v.level}`;
+    if (!isRemote || (pending !== null && sig !== pendingBaseline)) clearPending();
+  });
   const icon = $derived(shown === 0 ? "volumeMute" : shown < 50 ? "volumeLow" : "volume");
   // Silent (muted or at 0): the icon restores the sound; the backend raises a level from 0.
   const label = $derived(shown === 0 ? t.player.unmute : t.player.mute);
@@ -45,7 +66,14 @@
 
   function onChange(value: number) {
     dragging = null;
-    if (remoteControl.isComputer) void sendRemote({ kind: "volume", level: value });
+    if (!remoteControl.isComputer) return;
+    pendingBaseline = `${v.muted}:${v.level}`;
+    pending = value;
+    if (pendingTimer) clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(clearPending, 1500);
+    void sendRemote({ kind: "volume", level: value }).then((ok) => {
+      if (!ok) clearPending();
+    });
   }
 
   function toggleMute() {

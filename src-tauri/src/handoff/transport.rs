@@ -1,6 +1,7 @@
 //! Calls to the linked PC: local network, then the encrypted relay, and messages for its
 //! refusals.
 
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -26,14 +27,28 @@ impl Link {
     /// Local network, then the relay if it is known (or the other way round if the last
     /// call only went through the relay).
     pub(super) async fn post(&self, path: &str, body: Option<Vec<u8>>) -> Result<Vec<u8>, String> {
-        let answer = match &self.relay {
-            None => self.post_lan(path, body).await,
+        self.post_with_transport(path, body)
+            .await
+            .map(|(body, _)| body)
+    }
+
+    /// Like [`Self::post`], also reporting whether the local network answered (`true`).
+    pub(super) async fn post_with_transport(
+        &self,
+        path: &str,
+        body: Option<Vec<u8>>,
+    ) -> Result<(Vec<u8>, bool), String> {
+        let (answer, via_lan) = match &self.relay {
+            None => (self.post_lan(path, body).await, true),
             Some(route) if PREFER_RELAY.load(Ordering::Relaxed) => {
                 match self.post_relay(route, path, body.as_deref()).await {
-                    Err(Unreachable) => self.post_lan(path, body).await.inspect(|_| {
-                        PREFER_RELAY.store(false, Ordering::Relaxed);
-                    }),
-                    answer => answer,
+                    Err(Unreachable) => (
+                        self.post_lan(path, body).await.inspect(|_| {
+                            PREFER_RELAY.store(false, Ordering::Relaxed);
+                        }),
+                        true,
+                    ),
+                    answer => (answer, false),
                 }
             }
             Some(route) => match self.post_lan(path, body.clone()).await {
@@ -43,14 +58,14 @@ impl Link {
                         tracing::info!("Handoff: computer reached through the relay");
                         PREFER_RELAY.store(true, Ordering::Relaxed);
                     }
-                    answer
+                    (answer, false)
                 }
-                answer => answer,
+                answer => (answer, true),
             },
         };
         let (status, body) = answer.map_err(|_| unreachable_pc())?;
         if status == 200 {
-            return Ok(body);
+            return Ok((body, via_lan));
         }
         Err(refused(status, &body))
     }
@@ -92,7 +107,8 @@ impl Link {
     }
 
     pub(crate) fn lan_stream_client() -> Option<reqwest::Client> {
-        lan_client(false).ok()
+        static CLIENT: OnceLock<Option<reqwest::Client>> = OnceLock::new();
+        CLIENT.get_or_init(|| build_lan_client(false)).clone()
     }
 
     pub(super) async fn post_lan(
@@ -100,7 +116,11 @@ impl Link {
         path: &str,
         body: Option<Vec<u8>>,
     ) -> Result<(u16, Vec<u8>), Unreachable> {
-        let client = lan_client(true)?;
+        static CLIENT: OnceLock<Option<reqwest::Client>> = OnceLock::new();
+        let client = CLIENT
+            .get_or_init(|| build_lan_client(true))
+            .as_ref()
+            .ok_or(Unreachable)?;
         let mut request = client
             .post(format!("{}{path}", self.base))
             .header("X-Jam-Code", &self.code);
@@ -173,7 +193,7 @@ impl Link {
     }
 }
 
-fn lan_client(with_request_timeout: bool) -> Result<reqwest::Client, Unreachable> {
+fn build_lan_client(with_request_timeout: bool) -> Option<reqwest::Client> {
     let mut builder = reqwest::Client::builder()
         .connect_timeout(CONNECT_TIMEOUT)
         .redirect(reqwest::redirect::Policy::none())
@@ -181,7 +201,7 @@ fn lan_client(with_request_timeout: bool) -> Result<reqwest::Client, Unreachable
     if with_request_timeout {
         builder = builder.timeout(REQUEST_TIMEOUT);
     }
-    builder.build().map_err(|_| Unreachable)
+    builder.build().ok()
 }
 
 /// Neither the local network nor the relay reached the PC.

@@ -7,6 +7,7 @@
   import { commands, type Pin, type PlaySource } from "../lib/ipc";
   import { player } from "../lib/stores/player.svelte";
   import { queue } from "../lib/stores/queue.svelte";
+  import { remoteControl, sendRemote } from "../lib/stores/remoteControl.svelte";
   import { MAX_DRIVE_TILES, movePin, pinKey, togglePin, ui } from "../lib/stores/ui.svelte";
   import { openMenu } from "../lib/stores/menu.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
@@ -19,12 +20,32 @@
   /** `onOpen`: leaves drive mode and opens the pin's page. */
   let { onClose, onOpen }: { onClose: () => void; onOpen: (route: Route) => void } = $props();
 
+  const isRemote = $derived(remoteControl.isComputer);
+  const rv = $derived(remoteControl.view);
   const s = $derived(player.state);
-  const track = $derived(player.currentTrack);
-  const playing = $derived(!s.paused && !s.idle);
+  const track = $derived(isRemote ? remoteControl.currentTrack : player.currentTrack);
+  const playing = $derived(isRemote ? remoteControl.playing : !s.paused && !s.idle);
+  const loading = $derived(
+    isRemote
+      ? remoteControl.connection === "connecting" || !!rv?.loading
+      : s.loading || s.buffering,
+  );
+  const shuffle = $derived(isRemote ? !!rv?.shuffle : s.shuffle);
+  const hasNext = $derived(isRemote ? !!rv?.hasNext : s.hasNext);
   const tiles = $derived(ui.settings.pins.slice(0, MAX_DRIVE_TILES));
   /** Tile whose playback is being prepared (tracks of the source are loading). */
   let starting = $state<string | null>(null);
+
+  const toggleShuffle = () =>
+    isRemote
+      ? void sendRemote({ kind: "shuffle", enabled: !shuffle })
+      : void commands.setShuffle(!s.shuffle);
+  const prev = () => (isRemote ? void sendRemote({ kind: "previous" }) : void commands.previous());
+  const togglePlay = () =>
+    isRemote
+      ? void sendRemote({ kind: "setPaused", paused: !(rv?.paused ?? true) })
+      : void commands.togglePause();
+  const next = () => (isRemote ? void sendRemote({ kind: "next" }) : void commands.next());
 
   onMount(() => {
     void commands.keepScreenOn(true).catch(() => {});
@@ -103,10 +124,11 @@
     <span class="drive-title">{t.drive.open}</span>
     <button
       class="drive-shuffle"
-      class:on={s.shuffle}
-      onclick={() => commands.setShuffle(!s.shuffle)}
-      aria-pressed={s.shuffle}
-      aria-label={s.shuffle ? t.player.shuffleOn : t.player.shuffleOff}
+      class:on={shuffle}
+      onclick={toggleShuffle}
+      disabled={isRemote && !rv}
+      aria-pressed={shuffle}
+      aria-label={shuffle ? t.player.shuffleOn : t.player.shuffleOff}
     >
       <Icon name="shuffle" size={26} />
     </button>
@@ -125,22 +147,22 @@
   </div>
 
   <div class="drive-transport">
-    <button onclick={() => commands.previous()} disabled={!track} aria-label={t.player.previous}>
+    <button onclick={prev} disabled={!track} aria-label={t.player.previous}>
       <Icon name="previous" size={36} />
     </button>
     <button
       class="drive-play"
-      onclick={() => commands.togglePause()}
+      onclick={togglePlay}
       disabled={!track}
       aria-label={playing ? t.player.pause : t.player.play}
     >
-      {#if s.loading || s.buffering}
+      {#if loading}
         <span class="spinner"></span>
       {:else}
         <Icon name={playing ? "pause" : "play"} size={44} filled />
       {/if}
     </button>
-    <button onclick={() => commands.next()} disabled={!s.hasNext} aria-label={t.player.next}>
+    <button onclick={next} disabled={!hasNext} aria-label={t.player.next}>
       <Icon name="next" size={36} />
     </button>
   </div>

@@ -39,4 +39,25 @@ describe("guestToTrack", () => {
     });
     expect(track.duration).toBe(210);
   });
+
+  it("uses albumId and artistRefs when provided by the computer", () => {
+    const track = guestToTrack({
+      id: 42,
+      title: "Midnight",
+      artists: "Artist A, Artist B",
+      album: "Album X",
+      cover: "https://resources.tidal.com/images/1/2/160x160.jpg",
+      duration: 210,
+      albumId: 77,
+      artistRefs: [
+        { id: 10, name: "Artist A" },
+        { id: 11, name: "Artist B" },
+      ],
+    });
+    expect(track.album.id).toBe(77);
+    expect(track.artists).toEqual([
+      { id: 10, name: "Artist A" },
+      { id: 11, name: "Artist B" },
+    ]);
+  });
 });

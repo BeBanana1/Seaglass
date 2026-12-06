@@ -42,7 +42,6 @@ export const fr = {
   playingOn: (host: string) => `Sur l'ordinateur (${host})`,
   connecting: "Connexion à l'ordinateur…",
   remoteEmpty: "Rien ne joue sur l'ordinateur.",
-  retry: "Réessayer",
   switchToPhone: "Revenir sur ce téléphone",
 };
 
@@ -87,6 +86,5 @@ export const en: typeof fr = {
   playingOn: (host: string) => `On computer (${host})`,
   connecting: "Connecting to computer…",
   remoteEmpty: "Nothing is playing on the computer.",
-  retry: "Retry",
   switchToPhone: "Switch to this phone",
 };

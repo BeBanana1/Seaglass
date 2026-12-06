@@ -11,17 +11,17 @@ export function largeCoverUrl(url: string | null): string | null {
   return url;
 }
 
-/** Converts a `GuestTrack` from `RemoteView` into a synthetic `Track` for shared UI components.
- *  Artist/album IDs stay `0` because the remote API omits them: navigation/artist-blocking
- *  must check `id > 0`. */
+/** Converts a `GuestTrack` from `RemoteView` into a `Track` for shared UI components.
+ *  Falls back to `id: 0` placeholders when talking to an older server without `albumId` /
+ *  `artistRefs`: navigation and artist-blocking check `id > 0`. */
 export function guestToTrack(g: GuestTrack): Track {
   return {
     id: g.id,
     title: g.title,
     version: null,
-    artists: g.artists ? [{ id: 0, name: g.artists }] : [],
+    artists: g.artistRefs?.length ? g.artistRefs : g.artists ? [{ id: 0, name: g.artists }] : [],
     album: {
-      id: 0,
+      id: g.albumId ?? 0,
       title: g.album,
       coverUrl: g.cover,
       coverSmallUrl: g.cover,
