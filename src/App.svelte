@@ -397,7 +397,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--mobile-gap);
-    padding: calc(var(--safe-top) + var(--mobile-gap)) var(--mobile-gap) 0;
+    padding: calc(var(--safe-top) + 6px) var(--mobile-gap) 0;
   }
 
   .shell.mobile .body {
