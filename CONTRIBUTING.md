@@ -6,7 +6,7 @@ Thanks for your interest. Seaglass is a personal project kept by one maintainer:
 
 - Read the five **non-negotiable principles** at the top of [`AGENTS.md`](AGENTS.md). In short: streaming only (nothing downloaded or cached on disk, no DRM circumvention), Rust is the source of truth (the UI has no business logic), everything TIDAL-related lives in `src-tauri/src/tidal/`, no secret in the repository, no TIDAL name or logo in the app's identity. A change that breaks one of them will not be merged.
 - For anything bigger than a small fix, **open an issue first** and describe what you want to do: it avoids work that would be refused for a reason you could not know.
-- New dependencies: the allowed stack is listed in `AGENTS.md` › Stack. Ask in the issue before adding anything else.
+- New dependencies: the allowed stack is listed in `AGENTS.md` › Stack. Ask in the issue before adding anything else. That is not a reason to avoid one: when a maintained, standard package does exactly the job, propose it (with its license, footprint and whether it ships in the app) rather than hand-writing an equivalent.
 - Before touching an area, read its notes in [`docs/`](docs/) (the table in `AGENTS.md` › Documentation says which file covers what). They record verified endpoints, measurements and pitfalls.
 
 ## Setting up
