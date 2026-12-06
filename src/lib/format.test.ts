@@ -144,40 +144,104 @@ describe("signalVerdict", () => {
   });
 
   it("without a stream or waiting for the output", () => {
-    expect(signalVerdict(null, null).tone).toBe("idle");
-    expect(signalVerdict(hires, null)).toMatchObject({ tone: "idle", label: "En attente" });
+    expect(signalVerdict(null, null)).toMatchObject({
+      tone: "idle",
+      stage: null,
+      reason: null,
+      reasonMono: false,
+    });
+    expect(signalVerdict(hires, null)).toMatchObject({
+      tone: "idle",
+      label: "En attente",
+      stage: null,
+      reason: null,
+      reasonMono: false,
+    });
   });
 
   it("flags a compressed stream", () => {
-    expect(signalVerdict({ ...hires, codec: "mp4a.40.2" }, out(44100)).tone).toBe("lossy");
+    expect(signalVerdict({ ...hires, codec: "mp4a.40.2" }, out(44100))).toMatchObject({
+      tone: "lossy",
+      stage: "source",
+      reason: "AAC",
+      reasonMono: true,
+    });
   });
 
   it("recognizes the native rate, with the detail specific to Android", () => {
     expect(signalVerdict(hires, out(96000))).toMatchObject({
       tone: "ok",
       label: "Fréquence native",
+      stage: null,
+      reason: null,
+      reasonMono: false,
     });
     platform.mobile = true;
     expect(signalVerdict(hires, out(96000)).detail).toMatch(/^Media3/);
   });
 
   it("flags resampling and a reduced depth", () => {
-    expect(signalVerdict(hires, out(48000))).toMatchObject({ tone: "warn", detail: "96 → 48 kHz" });
+    expect(signalVerdict(hires, out(48000))).toMatchObject({
+      tone: "warn",
+      detail: "96 → 48 kHz",
+      stage: "output",
+      reason: "96 → 48 kHz",
+      reasonMono: true,
+    });
     expect(signalVerdict(hires, out(96000, "s16"))).toMatchObject({
       tone: "warn",
       label: "Profondeur réduite",
+      stage: "decoding",
+      reason: "24 → 16 bits",
+      reasonMono: true,
+    });
+    // When decoding keeps full precision (`float`), the 16-bit reduction happens at output.
+    expect(
+      signalVerdict(hires, out(96000, "s16"), undefined, null, false, null, out(96000, "float")),
+    ).toMatchObject({
+      tone: "warn",
+      label: "Profondeur réduite",
+      stage: "output",
+      reason: "24 → 16 bits",
+      reasonMono: true,
+    });
+    expect(
+      signalVerdict(
+        { ...hires, bitDepth: 32 },
+        out(96000, "s16"),
+        undefined,
+        null,
+        false,
+        null,
+        out(96000, "s16"),
+      ),
+    ).toMatchObject({
+      tone: "warn",
+      stage: "decoding",
+      reason: "32 → 16 bits",
+      reasonMono: true,
     });
     // A 16-bit stream on a 16-bit output stays native.
-    expect(signalVerdict({ ...hires, bitDepth: 16 }, out(96000, "s16")).tone).toBe("ok");
+    expect(signalVerdict({ ...hires, bitDepth: 16 }, out(96000, "s16"))).toMatchObject({
+      tone: "ok",
+      stage: null,
+      reason: null,
+    });
   });
 
   it("drops the native verdict as soon as the volume is not at 100%", () => {
     expect(signalVerdict(hires, out(96000), { level: 60, muted: false })).toMatchObject({
       tone: "warn",
       label: "Volume logiciel",
+      stage: "decoding",
+      reason: "60 %",
+      reasonMono: true,
     });
     expect(signalVerdict(hires, out(96000), { level: 100, muted: true })).toMatchObject({
       label: "Son coupé",
+      stage: "decoding",
+      reason: null,
+      reasonMono: false,
     });
   });
 
@@ -185,18 +249,31 @@ describe("signalVerdict", () => {
     const v = signalVerdict(hires, out(48000), { level: 60, muted: false });
     expect(v.label).toBe("Rééchantillonné");
     expect(plain(v.detail)).toBe("96 → 48 kHz ; volume 60 %");
+    expect(v.stage).toBe("output");
+    expect(v.reason).toBe("96 → 48 kHz");
+    expect(v.reasonMono).toBe(true);
   });
 
   it("flags normalization, except when muted", () => {
     const v = signalVerdict(hires, out(96000), { level: 100, muted: false }, -6.5);
-    expect(v).toMatchObject({ tone: "warn", label: "Volume normalisé" });
+    expect(v).toMatchObject({
+      tone: "warn",
+      label: "Volume normalisé",
+      stage: "decoding",
+      reason: "−6,5 dB",
+      reasonMono: true,
+    });
     expect(v.detail).toBe("ReplayGain −6,5 dB appliqué par mpv, plus bit-perfect");
-    expect(signalVerdict(hires, out(96000), { level: 100, muted: true }, -6.5).label).toBe(
-      "Son coupé",
-    );
-    expect(signalVerdict(hires, out(48000), undefined, 2).detail).toBe(
-      "96 → 48 kHz ; ReplayGain +2 dB",
-    );
+    expect(signalVerdict(hires, out(96000), { level: 100, muted: true }, -6.5)).toMatchObject({
+      label: "Son coupé",
+      stage: "decoding",
+      reason: null,
+    });
+    expect(signalVerdict(hires, out(48000), undefined, 2)).toMatchObject({
+      detail: "96 → 48 kHz ; ReplayGain +2 dB",
+      stage: "output",
+      reason: "96 → 48 kHz",
+    });
   });
 
   it("announces bit-perfect only in exclusive mode (#245)", () => {
@@ -204,16 +281,28 @@ describe("signalVerdict", () => {
     expect(signalVerdict(hires, out(96000), full, null, true)).toMatchObject({
       tone: "ok",
       label: "Bit-perfect",
+      stage: null,
+      reason: null,
+      reasonMono: false,
     });
     // Rate refused by the device: mpv resamples, the cause is given.
-    expect(plain(signalVerdict(hires, out(48000), full, null, true).detail)).toBe(
+    const refused = signalVerdict(hires, out(48000), full, null, true);
+    expect(plain(refused.detail)).toBe(
       "96 → 48 kHz : fréquence refusée par le périphérique en exclusif",
     );
+    expect(refused).toMatchObject({
+      stage: "output",
+      reason: "96 → 48 kHz",
+      reasonMono: true,
+    });
     // Software volume kept in exclusive mode, but flagged.
     expect(signalVerdict(hires, out(96000), { level: 60, muted: false }, null, true)).toMatchObject(
       {
         tone: "warn",
         label: "Volume logiciel",
+        stage: "decoding",
+        reason: "60 %",
+        reasonMono: true,
       },
     );
   });
@@ -221,7 +310,13 @@ describe("signalVerdict", () => {
   it("flags the equalizer, in exclusive mode too, except when muted (#428)", () => {
     const full = { level: 100, muted: false };
     const v = signalVerdict(hires, out(96000), full, null, true, "HD 600");
-    expect(v).toMatchObject({ tone: "warn", label: "Égaliseur" });
+    expect(v).toMatchObject({
+      tone: "warn",
+      label: "Égaliseur",
+      stage: "decoding",
+      reason: "HD 600",
+      reasonMono: false,
+    });
     expect(v.detail).toBe("profil « HD 600 » appliqué par mpv, plus bit-perfect");
     expect(
       plain(
@@ -233,12 +328,21 @@ describe("signalVerdict", () => {
     expect(
       signalVerdict(hires, out(96000), { level: 100, muted: true }, null, false, "HD 600").label,
     ).toBe("Son coupé");
-    expect(plain(signalVerdict(hires, out(48000), full, null, false, "HD 600").detail)).toBe(
-      "96 → 48 kHz ; égaliseur « HD 600 »",
-    );
+    const eqResampled = signalVerdict(hires, out(48000), full, null, false, "HD 600");
+    expect(plain(eqResampled.detail)).toBe("96 → 48 kHz ; égaliseur « HD 600 »");
+    expect(eqResampled).toMatchObject({
+      stage: "output",
+      reason: "96 → 48 kHz",
+      reasonMono: true,
+    });
     expect(
-      signalVerdict({ ...hires, codec: "mp4a.40.2" }, out(96000), full, null, false, "HD 600").tone,
-    ).toBe("lossy");
+      signalVerdict({ ...hires, codec: "mp4a.40.2" }, out(96000), full, null, false, "HD 600"),
+    ).toMatchObject({
+      tone: "lossy",
+      stage: "source",
+      reason: "AAC",
+      reasonMono: true,
+    });
   });
 });
 

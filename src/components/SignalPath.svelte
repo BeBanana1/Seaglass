@@ -13,6 +13,7 @@
     signalVerdict,
     softwareGain,
     volumeLabel,
+    type SignalStage,
   } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
 
@@ -30,10 +31,11 @@
   /** Format actually written to the output (#245), otherwise the decoding one (Android). */
   const sink = $derived(s.deviceFormat ?? s.output);
   const verdict = $derived(
-    signalVerdict(s.stream, sink, s.volume, s.normalization, s.exclusive, s.equalizer),
+    signalVerdict(s.stream, sink, s.volume, s.normalization, s.exclusive, s.equalizer, s.output),
   );
   const mode = $derived(s.exclusive ? t.player.exclusive : t.player.shared);
-  /** Subtitle of the engine node: output format, and the volume if it modifies the signal. */
+
+  /** Subtitle of the engine node: output format, and any DSP/gain applied. */
   const decodeSub = $derived(
     [
       s.output ? outputFormat(s.output.format) : "—",
@@ -44,24 +46,61 @@
       .filter(Boolean)
       .join(" · "),
   );
+
+  interface SubPart {
+    prefix?: string;
+    text: string;
+    mono: boolean;
+  }
+
+  /** Card variant: mono only on numbers and formats, sans on labels and names. */
+  const decodeParts = $derived.by<SubPart[]>(() => {
+    const parts: SubPart[] = [
+      {
+        text: s.output ? outputFormat(s.output.format) : "—",
+        mono: !!s.output && s.output.format !== "offload",
+      },
+    ];
+    if (s.normalization !== null) {
+      parts.push({ prefix: "RG ", text: gainLabel(s.normalization), mono: true });
+    }
+    if (s.equalizer !== null) {
+      parts.push({ text: t.player.equalizerShort(s.equalizer), mono: false });
+    }
+    if (softwareGain(s.volume)) {
+      parts.push({
+        prefix: t.player.volumeShort(""),
+        text: volumeLabel(s.volume),
+        mono: !s.volume.muted,
+      });
+    }
+    return parts;
+  });
+
   /** In-memory cache (#453, #498): position reached, or whole track, and the next
    *  preloaded one. Nothing until the engine has received anything. */
   const cacheSub = $derived(s.track ? cacheLabel(s.cached, s.duration) : "");
   /** Stream taken from another hi-res edition of the same recording (#18). */
   const edition = $derived(s.stream?.hiresEdition ?? null);
   const editionHint = $derived(edition ? t.player.editionHint(edition.title) : undefined);
-  const sourceSub = $derived.by(() => {
+
+  const sourceKind = $derived.by(() => {
     if (!s.stream) return "";
-    const kind = edition
+    return edition
       ? t.player.hiresOtherEdition
       : s.stream.quality === "HI_RES_LOSSLESS"
         ? "Hi-Res"
         : s.stream.codec === "flac"
           ? "Lossless"
           : t.player.lossy;
-    // Average bitrate from the manifest (#3); the tightened version keeps the line short.
-    return s.stream.bitrate && !dense ? `${kind} · ${kbps(s.stream.bitrate)}` : kind;
   });
+
+  const sourceSub = $derived.by(() => {
+    if (!s.stream) return "";
+    // Average bitrate from the manifest (#3); the tightened version keeps the line short.
+    return s.stream.bitrate && !dense ? `${sourceKind} · ${kbps(s.stream.bitrate)}` : sourceKind;
+  });
+
   /** Device actually opened (#79), as a fallback if the choice is unplugged. */
   const device = $derived(s.outputDevice);
   /** The tightened version keeps "WASAPI · shared": the name goes in the tooltip. */
@@ -91,6 +130,26 @@
       .filter(Boolean)
       .join(" — ") || undefined,
   );
+
+  type StageState = "clean" | "culprit" | "neutral";
+  const STAGE_ORDER: Record<SignalStage, number> = { source: 0, decoding: 1, output: 2 };
+
+  function stageState(stage: SignalStage): StageState {
+    if (verdict.tone === "ok") return "clean";
+    if (verdict.tone === "idle" || !verdict.stage) return "neutral";
+    const current = STAGE_ORDER[stage];
+    const culprit = STAGE_ORDER[verdict.stage];
+    if (current < culprit) return "clean";
+    if (current === culprit) return "culprit";
+    return "neutral";
+  }
+
+  function wireState(index: 1 | 2): StageState {
+    if (verdict.tone === "ok") return "clean";
+    if (verdict.tone === "idle" || !verdict.stage) return "neutral";
+    if (index === 1) return verdict.stage === "source" ? "culprit" : "clean";
+    return verdict.stage === "source" ? "neutral" : "culprit";
+  }
 </script>
 
 {#if compact}
@@ -101,8 +160,8 @@
     <span class="dot"></span>
     {s.stream ? formatStream(s.stream) : "—"}
   </span>
-{:else}
-  <div class="path {verdict.tone}" class:dense>
+{:else if dense}
+  <div class="path dense {verdict.tone}">
     <div class="node" title={sourceTitle}>
       <span class="label">{t.player.source}</span>
       <span class="value mono">{s.stream ? formatStream(s.stream) : "—"}</span>
@@ -113,13 +172,6 @@
       <span class="label">{t.player.decoding}</span>
       <span class="value mono">{engineName()}</span>
       <span class="sub">{decodeSub}</span>
-      {#if cacheSub && !dense}
-        <!-- Two unbreakable parts: on a phone, "· next ready" moves to the line below (#162). -->
-        <span class="cache mono" title={t.player.cacheHint}>
-          <span class="cache-part">{cacheSub}</span>
-          {#if s.nextReady}{" "}<span class="cache-part">· {t.player.nextReady}</span>{/if}
-        </span>
-      {/if}
     </div>
     <span class="wire" aria-hidden="true"></span>
     <div class="node" title={outputTitle}>
@@ -130,7 +182,74 @@
     <div class="verdict" title={verdict.detail}>
       <span class="dot"></span>{verdict.label}
     </div>
-    {#if edition && !dense}
+  </div>
+{:else}
+  <div class="path {verdict.tone}">
+    <div class="verdict-row">
+      <div class="verdict" title={verdict.detail}>
+        <span class="dot"></span>{verdict.label}
+      </div>
+      {#if verdict.reason}
+        <span class="reason" class:mono={verdict.reasonMono}>{verdict.reason}</span>
+      {/if}
+    </div>
+    <div class="stages">
+      <div class="node source {stageState('source')}" title={sourceTitle}>
+        <span class="stage-dot" aria-hidden="true"></span>
+        <div class="stage-body">
+          <div class="stage-head">
+            <span class="label">{t.player.source}</span>
+            <span class="value mono">{s.stream ? formatStream(s.stream) : "—"}</span>
+          </div>
+          <span class="sub">
+            {#if sourceKind}
+              {sourceKind}{#if s.stream?.bitrate}{" · "}<span class="mono">
+                  {kbps(s.stream.bitrate)}
+                </span>{/if}
+            {/if}
+          </span>
+        </div>
+      </div>
+      <span class="wire wire-1 {wireState(1)}" aria-hidden="true"></span>
+      <div class="node decoding {stageState('decoding')}">
+        <span class="stage-dot" aria-hidden="true"></span>
+        <div class="stage-body">
+          <div class="stage-head">
+            <span class="label">{t.player.decoding}</span>
+            <span class="value">{engineName()}</span>
+          </div>
+          <span class="sub">
+            {#each decodeParts as part, i (i)}
+              {#if i > 0}{" · "}{/if}{#if part.prefix}{part.prefix}{/if}<span
+                class:mono={part.mono}
+              >
+                {part.text}
+              </span>
+            {/each}
+          </span>
+          {#if cacheSub}
+            <span class="cache" title={t.player.cacheHint}>
+              <span class="cache-part">{cacheSub}</span>
+              {#if s.nextReady}{" "}<span class="cache-part">· {t.player.nextReady}</span>{/if}
+            </span>
+          {/if}
+        </div>
+      </div>
+      <span class="wire wire-2 {wireState(2)}" aria-hidden="true"></span>
+      <div class="node output {stageState('output')}" title={outputTitle}>
+        <span class="stage-dot" aria-hidden="true"></span>
+        <div class="stage-body">
+          <div class="stage-head">
+            <span class="label">{t.player.output}</span>
+            <span class="value mono">{sink ? `${khz(sink.samplerate)} kHz` : "—"}</span>
+          </div>
+          <span class="sub output-device" class:device-fallback={!!device?.missing}>
+            {outputSub}
+          </span>
+        </div>
+      </div>
+    </div>
+    {#if edition}
       <p class="hires-edition" title={t.player.hiresEditionHint}>
         {t.player.hiresEdition} <span class="hires-edition-album">{edition.title}</span>
       </p>
@@ -152,7 +271,8 @@
     --tone: var(--text-muted);
   }
 
-  .dot {
+  .dot,
+  .stage-dot {
     display: inline-block;
     width: 7px;
     height: 7px;
@@ -173,18 +293,85 @@
     white-space: nowrap;
   }
 
+  .path:not(.dense) {
+    container-type: inline-size;
+  }
+
   .path {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .verdict-row {
     display: flex;
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
   }
 
+  .reason {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .stages {
+    display: grid;
+    grid-template-columns:
+      minmax(0, 1fr) minmax(16px, 32px) minmax(0, 1fr) minmax(16px, 32px)
+      minmax(0, 1fr);
+    align-items: start;
+    gap: 0 10px;
+  }
+
+  .stages .node {
+    --stage-tone: var(--text-muted);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 7px;
+    min-width: 0;
+  }
+
+  .stages .node.clean {
+    --stage-tone: var(--ok);
+  }
+
+  .stages .node.culprit {
+    --stage-tone: var(--tone);
+  }
+
+  .stage-dot {
+    margin-top: 3px;
+    background: var(--stage-tone);
+    box-shadow: none;
+  }
+
+  .stages .node.culprit .stage-dot {
+    box-shadow: 0 0 8px var(--stage-tone);
+  }
+
+  .stages .node.culprit .value {
+    color: var(--stage-tone);
+    font-weight: 600;
+  }
+
+  .stage-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .stage-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
   .node {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    min-width: 92px;
   }
 
   .label {
@@ -205,23 +392,10 @@
     color: var(--text-muted);
   }
 
-  /* In-memory cache (#453): an indented line, smaller than the others, out of the
-     flow so as not to shift the Decoding node relative to its neighbors. */
-  .node:has(.cache) {
-    position: relative;
-  }
-
-  .path:has(.cache) {
-    row-gap: 22px;
-  }
-
   .cache {
-    position: absolute;
-    top: calc(100% + 2px);
-    left: 0;
+    margin-top: 2px;
     font-size: 10px;
     color: var(--text-muted);
-    white-space: nowrap;
   }
 
   .cache-part {
@@ -231,10 +405,8 @@
 
   /* Windows device name, often long ("Speakers (… USB Audio)"). */
   .output-device {
-    max-width: 240px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    max-width: 100%;
+    overflow-wrap: break-word;
   }
 
   .device-fallback {
@@ -242,20 +414,41 @@
   }
 
   .wire {
+    --stage-tone: var(--border);
+    --wire-dir: 90deg;
     flex: 1;
     min-width: 18px;
     max-width: 60px;
     height: 2px;
-    background: linear-gradient(90deg, var(--border), var(--tone), var(--border));
+    background: linear-gradient(var(--wire-dir), var(--border), var(--stage-tone), var(--border));
     background-size: 200% 100%;
     animation: flow 2.4s steps(24) infinite;
+  }
+
+  .stages .wire {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin-top: 22px;
+  }
+
+  .stages .wire.clean {
+    --stage-tone: var(--ok);
+  }
+
+  .stages .wire.culprit {
+    --stage-tone: var(--tone);
+  }
+
+  .stages .wire:not(.clean):not(.culprit) {
+    background: var(--border);
+    animation: none;
   }
 
   .verdict {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    margin-left: auto;
     padding: 6px 12px;
     border: 1px solid color-mix(in oklab, var(--tone) 50%, transparent);
     border-radius: 999px;
@@ -267,7 +460,6 @@
 
   /* Full-width line under the chain: edition actually played (#18). */
   .hires-edition {
-    flex-basis: 100%;
     margin: 0;
     font-family: var(--meta-family);
     font-size: 12px;
@@ -280,6 +472,8 @@
   }
 
   .dense {
+    flex-direction: row;
+    align-items: center;
     flex-wrap: nowrap;
     gap: 8px;
   }
@@ -289,6 +483,7 @@
   }
 
   .dense .wire {
+    --stage-tone: var(--tone);
     min-width: 10px;
     max-width: 24px;
   }
@@ -302,29 +497,107 @@
     white-space: nowrap;
   }
 
+  .dense .output-device {
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .dense .verdict {
+    margin-left: auto;
     padding: 0;
     border: none;
     background: none;
     font-size: 0;
   }
 
+  @container (max-width: 420px) {
+    .stages {
+      grid-template-columns: 14px minmax(0, 1fr);
+      column-gap: 12px;
+      row-gap: 0;
+    }
+
+    .stages .node {
+      grid-column: 1 / -1;
+      grid-template-columns: 14px minmax(0, 1fr);
+      column-gap: 12px;
+      padding-bottom: 14px;
+    }
+
+    .stages .node.source {
+      grid-row: 1;
+    }
+
+    .stages .node.decoding {
+      grid-row: 2;
+    }
+
+    .stages .node.output {
+      grid-row: 3;
+      padding-bottom: 0;
+    }
+
+    .stage-dot {
+      grid-column: 1;
+      justify-self: center;
+      align-self: start;
+      margin-top: 5px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .stage-body {
+      grid-column: 2;
+    }
+
+    .stage-head {
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stage-head .value {
+      text-align: right;
+    }
+
+    .stages .wire {
+      --wire-dir: 180deg;
+      grid-column: 1;
+      justify-self: center;
+      align-self: stretch;
+      width: 2px;
+      height: auto;
+      margin-top: 12px;
+      margin-bottom: -5px;
+      background-size: 100% 200%;
+      animation: flow-y 2.4s steps(24) infinite;
+    }
+
+    .stages .wire-1 {
+      grid-row: 1;
+    }
+
+    .stages .wire-2 {
+      grid-row: 2;
+    }
+
+    .stages .wire:not(.clean):not(.culprit) {
+      background: var(--border);
+      animation: none;
+    }
+
+    .output-device {
+      white-space: normal;
+    }
+  }
+
   /* Android (#146, #158): the signal does not flow (animated `background-position` repaints
      the element on every frame). */
-  :global(:root[data-platform="android"]) .wire {
+  :global(:root[data-platform="android"]) :is(.wire, .stages .wire) {
     animation: none;
-  }
-
-  /* Android (#162): the nodes wrap on a narrow screen, so the Decoding node can start
-     mid-box and a line out of the flow ran past its right edge. Back in the flow, it widens
-     the node (which then wraps to its own row) or wraps before "· next ready". */
-  :global(:root[data-platform="android"]) .path:has(.cache) {
-    row-gap: 10px;
-  }
-
-  :global(:root[data-platform="android"]) .cache {
-    position: static;
-    white-space: normal;
   }
 
   @keyframes flow {
@@ -333,12 +606,19 @@
     }
   }
 
+  @keyframes flow-y {
+    to {
+      background-position: 0 -200%;
+    }
+  }
+
   :global([data-theme="studio"]) .chip,
   :global([data-theme="studio"]) .verdict {
     border-radius: 0;
   }
 
-  :global([data-theme="atelier"]) .dot {
+  :global([data-theme="atelier"]) .dot,
+  :global([data-theme="atelier"]) .stage-dot {
     box-shadow: none;
   }
 </style>

@@ -188,6 +188,8 @@
 }
 
 :root[data-theme="hotel"] .signal {
+  width: 100%;
+  text-align: left;
   border: 1px solid var(--gh-burgundy);
   border-radius: 2px;
   background: var(--gh-cream);
@@ -197,8 +199,12 @@
   backdrop-filter: none;
 }
 
-:root[data-theme="hotel"] .signal .path {
+:root[data-theme="hotel"] .signal .verdict-row {
   justify-content: center;
+}
+
+:root[data-theme="hotel"] .signal .hires-edition {
+  text-align: center;
 }
 
 :root[data-theme="hotel"] .verdict {

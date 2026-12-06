@@ -46,21 +46,32 @@ describe("fitText", () => {
 });
 
 describe("formatLine", () => {
+  const base = { stage: null, reason: null, reasonMono: false } as const;
+
   it("adds the verdict only when bit-perfect", () => {
-    expect(formatLine(hires, { tone: "ok", label: "Bit-perfect", detail: "" })).toBe(
+    expect(formatLine(hires, { ...base, tone: "ok", label: "Bit-perfect", detail: "" })).toBe(
       "FLAC 24/96 · Bit-perfect",
     );
-    expect(formatLine(hires, { tone: "warn", label: "Resampled", detail: "" })).toBe("FLAC 24/96");
+    expect(formatLine(hires, { ...base, tone: "warn", label: "Resampled", detail: "" })).toBe(
+      "FLAC 24/96",
+    );
   });
 
   it("has nothing without a stream", () => {
-    expect(formatLine(null, { tone: "idle", label: "", detail: "" })).toBeNull();
+    expect(formatLine(null, { ...base, tone: "idle", label: "", detail: "" })).toBeNull();
   });
 });
 
 describe("cardText", () => {
   it("takes the full title, every artist and the album", () => {
-    const text = cardText(track, hires, { tone: "ok", label: "Bit-perfect", detail: "" });
+    const text = cardText(track, hires, {
+      tone: "ok",
+      label: "Bit-perfect",
+      detail: "",
+      stage: null,
+      reason: null,
+      reasonMono: false,
+    });
     expect(text).toMatchObject({
       title: "Song (Live)",
       artists: "A, B",
