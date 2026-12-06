@@ -62,13 +62,16 @@
   filter: saturate(1.4) contrast(1.05);
 }
 
-/* Title rows. */
-:root[data-theme="acidwave"] .row:hover {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--accent) 10%, transparent),
-    transparent 70%
-  );
+/* Title rows: full-opacity left neon bar and accent title on pointer hover only. */
+@media (hover: hover) {
+  :root[data-theme="acidwave"] .row:not(.active, .selected, .highlighted):hover {
+    background: transparent;
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+
+  :root[data-theme="acidwave"] .row:not(.active, .selected, .highlighted):hover .title {
+    color: var(--accent);
+  }
 }
 
 :root[data-theme="acidwave"] .row.active .title {
@@ -158,16 +161,23 @@
 :root[data-theme="acidwave"] .sidebar-nav button.active,
 :root[data-theme="acidwave"] .sidebar-nav .pin.active {
   color: var(--accent);
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--accent) 14%, transparent),
-    transparent
-  );
+  background: transparent;
   box-shadow: inset 2px 0 0 var(--accent);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 :root[data-theme="acidwave"] .sidebar-nav .pin.active .pin-open {
   color: var(--accent);
+}
+
+:root[data-theme="acidwave"] .bottom-nav .tab.active {
+  color: var(--accent);
+  box-shadow: inset 0 2px 0 var(--accent);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+:root[data-theme="acidwave"] .bottom-nav .tab.active svg {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent));
 }
 
 :root[data-theme="acidwave"] input[type="search"] {
@@ -361,15 +371,18 @@
   letter-spacing: 0.06em;
 }
 
-:root[data-theme="acidwave"] .context-menu-item:hover,
 :root[data-theme="acidwave"] .context-menu-item:focus {
   color: var(--accent);
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--accent) 16%, transparent),
-    transparent
-  );
+  background: transparent;
   box-shadow: inset 2px 0 0 var(--accent);
+}
+
+@media (hover: hover) {
+  :root[data-theme="acidwave"] .context-menu-item:hover {
+    color: var(--accent);
+    background: transparent;
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
 }
 
 :root[data-theme="acidwave"] .context-menu-sep {
@@ -394,13 +407,12 @@
   border-radius: 0;
 }
 
-:root[data-theme="acidwave"] .picker-item:hover:not(:disabled) {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--accent) 16%, transparent),
-    transparent
-  );
-  box-shadow: inset 2px 0 0 var(--accent);
+@media (hover: hover) {
+  :root[data-theme="acidwave"] .picker-item:hover:not(:disabled) {
+    color: var(--accent);
+    background: transparent;
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
 }
 
 :root[data-theme="acidwave"] .picker-new-form .primary {
