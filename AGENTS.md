@@ -32,7 +32,7 @@ This file holds the instructions for any coding agent. It only keeps what matter
 | Updates | `tauri-plugin-updater` (signed NSIS installer, `latest.json` manifest) |
 | System | `tauri-plugin-autostart` (launch at startup, driven from Rust only), `tauri-plugin-single-instance` (single instance, #83), `tauri-plugin-opener` (links in the browser, from Rust only, #188), `tauri-plugin-global-shortcut` (global shortcuts, from Rust only, #413), `qrcode` without its default features (Jam QR code as SVG, #25), `tokio-tungstenite` (connection to the Jam relay, #25; with `rustls`, `rustls-platform-verifier` and `futures-util` as direct dependencies, already compiled by `reqwest`) |
 
-Ask before adding a dependency that is not in this list.
+Ask before adding a dependency that is not in this list. Asking is not avoiding: when a maintained, standard package does exactly the job, propose it rather than hand-writing and maintaining a local equivalent (a generation script, a copied file, a reimplementation). Weigh and state in the proposal: maintenance and popularity, GPL-compatible license, transitive dependencies and install scripts, build-time only vs shipped, cost in compile time and bundle / APK size. Prefer a dev-only or build-time dependency over a runtime one; for Rust, check whether a crate already compiled by the stack covers it first.
 
 ## Target layout
 
