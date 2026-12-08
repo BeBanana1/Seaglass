@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.194
+
+- "Save for later" button in the header of playlist and artist pages, next to the heart (#212)
+
 ## 0.5.193
 
 - The log now says why the saved session could not be resumed at launch (TLS refused, DNS, connection…), not only the "no TIDAL session" that follows (#210)

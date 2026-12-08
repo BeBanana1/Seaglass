@@ -42,7 +42,7 @@
     pin?: Pin;
     /** Add to favorites (album, someone else's playlist) or "Follow" (artist), #81. */
     favorite?: LikeTarget;
-    /** "Later" (album, #227). */
+    /** "Later" (album #227, playlist and artist #212). */
     later?: LikeTarget;
     meta?: Snippet;
     description?: string | null;

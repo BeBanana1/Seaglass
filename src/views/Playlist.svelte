@@ -231,6 +231,7 @@
         queueable
         pin={{ kind: "playlist", uuid: playlist.uuid, title: playlist.title }}
         favorite={playlist.mine ? undefined : { kind: "playlist", uuid: playlist.uuid }}
+        later={{ kind: "playlist", uuid: playlist.uuid }}
         onEdit={playlist.mine ? () => (editing = true) : undefined}
       >
         {#snippet meta()}
