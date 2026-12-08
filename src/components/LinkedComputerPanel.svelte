@@ -39,6 +39,8 @@
   let host = $state("");
   let code = $state("");
   let panelEl = $state<HTMLElement | null>(null);
+  let hostInput = $state<HTMLInputElement | null>(null);
+  let codeInput = $state<HTMLInputElement | null>(null);
   let linking = $state(false);
   let downloadingScanner = $state(false);
   let downloadPercent = $state<number | null>(null);
@@ -79,7 +81,17 @@
     if (!split) return false;
     host = split.host;
     code = split.code;
+    // One-way `value={…}`: Svelte skips the DOM write when the state did not change (the
+    // remembered address pasted again), which left the raw link shown in the field.
+    if (hostInput) hostInput.value = split.host;
+    if (codeInput) codeInput.value = split.code;
     return true;
+  }
+
+  /** Android keyboards compose text: rewriting the field mid-composition can double
+   *  characters, so formatting waits for `compositionend`. */
+  function composing(e: Event): boolean {
+    return (e as InputEvent).isComposing === true;
   }
 
   function onLinkPaste(e: ClipboardEvent) {
@@ -90,13 +102,19 @@
 
   function onHostInput(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
-    if (applyPasted(input.value)) return;
+    if (!composing(e) && applyPasted(input.value)) return;
     host = input.value;
   }
 
   function onCodeInput(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
     const raw = input.value;
+    // Raw while composing: equal to the field, so Svelte does not rewrite it, and "Link"
+    // is already enabled (`link_computer` ignores case and dashes).
+    if (composing(e)) {
+      code = raw;
+      return;
+    }
     if (applyPasted(raw)) return;
     const caret = input.selectionStart ?? raw.length;
     const formatted = formatRemoteCode(raw);
@@ -265,23 +283,28 @@
           enterkeyhint="next"
           placeholder={t.handoff.addressPlaceholder}
           value={host}
+          bind:this={hostInput}
           oninput={onHostInput}
+          oncompositionend={onHostInput}
           onpaste={onLinkPaste}
         />
       </label>
       <label class="text">
         <span class="setting-label">{t.handoff.codeLabel}</span>
+        <!-- No `maxlength`: a keyboard's clipboard suggestion inserts without a `paste` event,
+             and the cut link could not be split; `formatRemoteCode` caps the code. -->
         <input
           class="handoff-input handoff-code"
           type="text"
           autocomplete="off"
           autocapitalize="characters"
           spellcheck="false"
-          maxlength="14"
           enterkeyhint="done"
           placeholder={t.handoff.codePlaceholder}
           value={code}
+          bind:this={codeInput}
           oninput={onCodeInput}
+          oncompositionend={onCodeInput}
           onpaste={onLinkPaste}
         />
       </label>

@@ -140,10 +140,46 @@ fn parse_link_prefill(host: &str, code: &str) -> Option<LinkPrefill> {
         return None;
     }
     let parsed = Link::parse(&format!("{host}#{code}"))?;
+    let host = parsed.info().host;
+    if !is_local_address(&host) {
+        return None;
+    }
     Some(LinkPrefill {
-        host: parsed.info().host,
+        host,
         code: parsed.code().to_owned(),
     })
+}
+
+/// The web remote is only served on the local network, so a pre-fill (which any web page
+/// can trigger) only accepts a local address: private, CGNAT (Tailscale), link-local or
+/// loopback IPs, `.local` names and single-label names. A public host would receive the
+/// handoffs and the listening history after a single tap on "Link".
+fn is_local_address(host_port: &str) -> bool {
+    use std::net::IpAddr;
+    let Ok(url) = reqwest::Url::parse(&format!("http://{host_port}/")) else {
+        return false;
+    };
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    match host
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .parse::<IpAddr>()
+    {
+        Ok(IpAddr::V4(ip)) => {
+            let [a, b, ..] = ip.octets();
+            ip.is_private()
+                || ip.is_link_local()
+                || ip.is_loopback()
+                || (a == 100 && (b & 0xc0) == 64)
+        }
+        Ok(IpAddr::V6(ip)) => {
+            let first = ip.segments()[0];
+            ip.is_loopback() || (first & 0xfe00) == 0xfc00 || (first & 0xffc0) == 0xfe80
+        }
+        Err(_) => host.ends_with(".local") || !host.contains('.'),
+    }
 }
 
 /// Validates and stores a `seaglass://link?host=…&code=…` pre-fill (#202), then notifies
@@ -509,8 +545,25 @@ mod tests {
             ("http://user:pass@192.168.1.20:47801", "H4KX9QMT2WZP"),
             ("192.168.1.20:47801", "SHORT"),
             ("192.168.1.20:47801", "H4KX9QMT2WZ0"),
+            // Public hosts: any web page can open `seaglass://link`.
+            ("8.8.8.8:47801", "H4KX9QMT2WZP"),
+            ("100.128.0.1:47801", "H4KX9QMT2WZP"),
+            ("example.com:47801", "H4KX9QMT2WZP"),
+            ("evil.local.example.com", "H4KX9QMT2WZP"),
+            ("[2001:db8::1]:47801", "H4KX9QMT2WZP"),
         ] {
             assert_eq!(parse_link_prefill(host, code), None, "{host}");
+        }
+        for host in [
+            "10.0.0.5:47801",
+            "172.16.4.2:47801",
+            "100.101.102.103:47801",
+            "169.254.1.1:47801",
+            "[fd12::1]:47801",
+            "[fe80::1]:47801",
+            "desktop-pc:47801",
+        ] {
+            assert!(parse_link_prefill(host, "H4KX9QMT2WZP").is_some(), "{host}");
         }
         assert_eq!(parse_link_prefill(&"a".repeat(257), "H4KX9QMT2WZP"), None);
         assert_eq!(
