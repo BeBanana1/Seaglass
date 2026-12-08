@@ -47,8 +47,16 @@ const VIEWS = {
   nowplaying: "route=album&nowplaying=1",
   queue: "route=album&queue=1",
 };
-// Lets the page load and settle its entrance animations.
-const SETTLE_MS = 1500;
+/** Longest wait for the preview to open the view of the URL (a cold dev server in CI). */
+const READY_TIMEOUT_MS = 30_000;
+// Once the view is open, lets it load its data and settle its entrance animations.
+const SETTLE_MS = 1000;
+/** Speed of the page's animations once settled (#221). */
+const ANIMATION_RATE = 1000;
+/** Rounds without a running entrance animation before the page counts as still (#221). */
+const QUIET_ROUNDS = 3;
+const ROUND_MS = 100;
+const MAX_ROUNDS = 40;
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
@@ -244,24 +252,67 @@ async function openBrowser() {
 
 /** Audits one page in the browser of `send` / `evaluate`: its violations. */
 async function auditPage({ send, evaluate }, theme, view) {
+  // The preview marks the page once the view of the URL is open (`App.svelte`): before it, the
+  // page is still the home page, and it passed for the view asked for (#221). The previous
+  // page's mark goes first, in case it is still the one answering.
+  await evaluate(`delete document.documentElement.dataset.preview; true`);
   await send("Page.navigate", { url: `${PREVIEW}?${COMMON}&theme=${theme}&${VIEWS[view]}` });
-  await sleep(SETTLE_MS);
-  // Entrance animations finish first (a view mounted late would otherwise be frozen at
-  // opacity 0, and skipped), then the looping ones are paused: a still frame.
-  await evaluate(`(async () => {
-    await sleep(0);
-    async function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
-    for (let i = 0; i < 3; i++) {
-      const once = document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity);
-      await Promise.race([Promise.all(once.map((a) => a.finished.catch(() => {}))), sleep(3000)]);
-      await sleep(200);
+  const start = Date.now();
+  for (;;) {
+    // The previous page's context may be torn down during the navigation.
+    const ready = await evaluate(`document.documentElement.dataset.preview === "ready"`).catch(
+      () => false,
+    );
+    if (ready) break;
+    if (Date.now() - start > READY_TIMEOUT_MS) {
+      throw new Error(`${theme} ${view}: the preview did not open the view in time`);
     }
-    for (const a of document.getAnimations()) a.pause();
+    await sleep(50);
+  }
+  await sleep(SETTLE_MS);
+  // From here the page's animations run 1,000 times faster (the document timeline, which
+  // also drives animations created later): a view that mounts late (cold dev server, parallel
+  // jobs in CI) ends its entrance within a frame instead of being audited mid-fade (#221).
+  await send("Animation.setPlaybackRate", { playbackRate: ANIMATION_RATE });
+  // Entrance animations and transitions jump to their end state (`finish()`: a paused fade
+  // left "Now playing" translucent, #221), round after round while elements or animations
+  // still appear (a view mounted after the settling); then the looping ones are paused on
+  // their first frame: the same still frame on every run.
+  const rounds = await evaluate(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const loops = (a) => a.effect?.getTiming().iterations === Infinity;
+    const running = () =>
+      document.getAnimations().filter((a) => !loops(a) && a.playState !== "finished");
+    let added = false;
+    const observer = new MutationObserver(() => (added = true));
+    observer.observe(document.body, { childList: true, subtree: true });
+    let round = 0;
+    for (let quiet = 0; quiet < ${QUIET_ROUNDS} && round < ${MAX_ROUNDS}; round++) {
+      const once = running();
+      for (const a of once) {
+        try {
+          a.finish();
+        } catch {
+          a.cancel();
+        }
+      }
+      quiet = once.length || added ? 0 : quiet + 1;
+      added = false;
+      await sleep(${ROUND_MS});
+    }
+    observer.disconnect();
+    for (const a of document.getAnimations().filter(loops)) {
+      a.pause();
+      a.currentTime = 0;
+    }
     document.head.append(Object.assign(document.createElement("style"), {
       textContent: "*,*::before,*::after{transition:none!important}",
     }));
-    return true;
+    return round;
   })()`);
+  if (process.env.A11Y_DEBUG) {
+    process.stderr.write(`${theme} ${view}: still after ${rounds} rounds\n`);
+  }
   if (args.keyboard) {
     const violations = await tabThrough(send, evaluate);
     process.stderr.write(`${theme} ${view}: keyboard\n`);

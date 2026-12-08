@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { events } from "./lib/ipc";
   import { initPlayer, player } from "./lib/stores/player.svelte";
   import { initQueue } from "./lib/stores/queue.svelte";
@@ -129,6 +129,9 @@
       if (view.trackInfo && player.state.track) openTrackInfo(player.state.track);
       shell.driveOpen = view.drive;
       if (view.palette) togglePalette();
+      // The view the URL asks for is on screen: the accessibility audit waits for it (#221).
+      await tick();
+      document.documentElement.dataset.preview = "ready";
     }
   });
 
