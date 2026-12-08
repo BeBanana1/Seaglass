@@ -14,7 +14,8 @@
 //! and the key are learned from the PC on the local network and kept with the link.
 //!
 //! On the local network too, the calls are sealed with a key derived from the code (#220,
-//! `lan.rs`), so a listener on a shared Wi-Fi never reads the code.
+//! `lan.rs`), so a listener on a shared Wi-Fi never reads the code. Once the PC has answered
+//! sealed, the link keeps it in the credential store (#226): never plain HTTP with it again.
 
 pub mod history;
 pub mod remote;
@@ -44,6 +45,17 @@ pub struct Link {
     code: String,
     /// Route through the relay (#430), learned on the local network.
     relay: Option<RelayRoute>,
+    /// Where the link comes from and what the phone knows of the PC's sealed calls (#226).
+    lan: LanPin,
+}
+
+/// The sealed-calls pin of a link (#226, `lan.rs`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct LanPin {
+    /// Loaded from the credential store: a first sealed answer is kept there.
+    stored: bool,
+    /// The PC has answered sealed before: never plain HTTP with it.
+    sealed: bool,
 }
 
 /// What the UI shows of the linked computer (never the code).
@@ -138,6 +150,7 @@ impl Link {
             base,
             code,
             relay: None,
+            lan: LanPin::default(),
         })
     }
 
@@ -335,6 +348,30 @@ mod tests {
     fn the_stored_form_round_trips() {
         let link = Link::parse("http://192.168.1.105:47801/#H4KX-9QMT-2WZP").unwrap();
         assert_eq!(Link::parse(&link.stored()), Some(link));
+    }
+
+    #[test]
+    fn the_sealed_pin_only_holds_for_its_address() {
+        let link = || Link::parse("http://192.168.1.105:47801/#H4KX9QMT2WZP").unwrap();
+        let pinned = link().loaded(Some("http://192.168.1.105:47801/"));
+        assert_eq!(
+            pinned.lan,
+            LanPin {
+                stored: true,
+                sealed: true
+            }
+        );
+        assert_eq!(
+            pinned.pin_to_keep().as_deref(),
+            Some("http://192.168.1.105:47801/")
+        );
+        // Another PC's pin, or none: plain HTTP stays possible until it answers sealed.
+        for other in [Some("http://192.168.1.20:47801/"), None] {
+            let lan = link().loaded(other).lan;
+            assert!(lan.stored && !lan.sealed, "{other:?}");
+        }
+        // Parsed (being linked): never written to the store from `lan.rs`.
+        assert!(!link().lan.stored);
     }
 
     #[test]

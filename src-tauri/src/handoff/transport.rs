@@ -23,6 +23,10 @@ const RELAY_TIMEOUT: Duration = Duration::from_secs(45);
 /// until the relay stops answering.
 pub(super) static PREFER_RELAY: AtomicBool = AtomicBool::new(false);
 
+/// Status of a call refused by the phone itself: plain HTTP with a PC that answered sealed
+/// calls before (#226, `lan.rs`). Never sent by a PC; a refusal, so no relay either.
+pub(super) const NOT_SEALED: u16 = 426;
+
 impl Link {
     /// Local network, then the relay if it is known (or the other way round if the last
     /// call only went through the relay).
@@ -289,6 +293,10 @@ fn refusal(status: u16, kind: &str) -> String {
             "cet ordinateur ne connaît pas les transferts : mettez Seaglass à jour",
             "this computer does not support transfers: update Seaglass",
         ),
+        (NOT_SEALED, "sealed") => tr(
+            "l'ordinateur ne répond plus en chiffré sur le réseau local : appel refusé pour ne pas envoyer le code en clair. Mettez Seaglass à jour sur l'ordinateur ; s'il est à jour, un autre appareil du réseau se fait peut-être passer pour lui",
+            "the computer no longer answers sealed calls on the local network: call refused so the code is not sent in clear. Update Seaglass on the computer; if it is up to date, another device on the network may be posing as it",
+        ),
         _ => return trf!("transfert refusé ({})", "transfer refused ({})", status),
     }
     .to_owned()
@@ -303,5 +311,6 @@ mod tests {
         assert_ne!(refusal(403, "handoff"), refusal(403, "banned"));
         assert_ne!(refusal(409, "idle"), refusal(401, "code"));
         assert!(refusal(500, "backend").contains("500"));
+        assert!(!refusal(super::NOT_SEALED, "sealed").contains("426"));
     }
 }

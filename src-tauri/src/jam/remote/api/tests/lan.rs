@@ -160,10 +160,9 @@ async fn the_phone_seals_its_calls_and_follows_the_pc_clock() {
     assert_eq!(client.get(&url).send().await.unwrap().status(), 401);
 }
 
-/// A PC from before #220: the phone keeps plain HTTP, and never wastes an attempt on
-/// `POST /api/sealed`.
-#[tokio::test]
-async fn an_older_pc_is_reached_in_plain_http() {
+/// A PC from before #220 (or someone on the network answering for it): 404 to everything
+/// but `POST /api/join` with the code in clear. Returns the request lines it saw.
+async fn older_pc() -> (SocketAddr, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let seen = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -188,15 +187,30 @@ async fn an_older_pc_is_reached_in_plain_http() {
             log.lock().unwrap().push(line);
             let _ = s
                 .write_all(
-                    format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-                        .as_bytes(),
+                    format!(
+                        "HTTP/1.1 {status}
+Content-Length: 0
+Connection: close
+
+"
+                    )
+                    .as_bytes(),
                 )
                 .await;
         }
     });
+    (addr, seen)
+}
+
+/// A PC from before #220: the phone keeps plain HTTP, and never wastes an attempt on
+/// `POST /api/sealed`.
+#[tokio::test]
+async fn an_older_pc_is_reached_in_plain_http() {
+    let (addr, seen) = older_pc().await;
     let link = crate::handoff::Link::parse(&format!("http://{addr}/#{CODE}")).unwrap();
     link.check().await.unwrap();
     assert_eq!(link.sealed_with(), Some(false));
+    assert_eq!(link.pin_to_keep(), None, "nothing to pin");
     let url = link.events_url().await.unwrap();
     assert!(url.contains("code="), "{url}");
     let seen = seen.lock().unwrap().clone();
@@ -205,4 +219,59 @@ async fn an_older_pc_is_reached_in_plain_http() {
         ["GET /api/sealed HTTP/1.1", "POST /api/join HTTP/1.1"],
         "no sealed POST to an older PC"
     );
+}
+
+/// A link pinned to sealed calls (#226) whose PC now answers 404 to the probe: refused with
+/// a message, and the code never goes out in plain HTTP.
+#[tokio::test]
+async fn a_pinned_link_is_never_downgraded_to_plain_http() {
+    let (addr, seen) = older_pc().await;
+    let link = crate::handoff::Link::parse(&format!("http://{addr}/#{CODE}"))
+        .unwrap()
+        .pinned();
+    let refusal = crate::handoff::Link::not_sealed_message();
+    assert_eq!(link.check().await.unwrap_err(), refusal);
+    // Not kept as "plain": asked again at the next call, in case the PC is back.
+    assert_eq!(link.sealed_with(), None);
+    let (path, body) = crate::handoff::remote::RemoteAction::Next
+        .to_request()
+        .unwrap();
+    assert_eq!(
+        link.post_remote_lan(path, body).await,
+        Err(crate::handoff::RemoteError::Other(refusal.clone()))
+    );
+    assert_eq!(
+        link.events_url().await,
+        Err(crate::handoff::RemoteError::Other(refusal.clone()))
+    );
+    assert!(
+        seen.lock()
+            .unwrap()
+            .iter()
+            .all(|l| l == "GET /api/sealed HTTP/1.1"),
+        "only the probe, never a call with the code"
+    );
+
+    // Plain HTTP learned meanwhile by a link made again without the pin: the pinned link
+    // still refuses, without even asking.
+    let relinked = crate::handoff::Link::parse(&format!("http://{addr}/#{CODE}")).unwrap();
+    relinked.check_new().await.unwrap();
+    assert_eq!(relinked.sealed_with(), Some(false));
+    let before = seen.lock().unwrap().len();
+    assert_eq!(link.check().await.unwrap_err(), refusal);
+    assert_eq!(seen.lock().unwrap().len(), before);
+}
+
+/// A pinned link still works with a PC that takes sealed calls, and a link checked against
+/// one is pinned when saved.
+#[tokio::test]
+async fn a_sealed_answer_is_pinned() {
+    let (addr, _site) = start_with(true, true).await;
+    let link = crate::handoff::Link::parse(&format!("http://{addr}/#{CODE}")).unwrap();
+    assert_eq!(link.pin_to_keep(), None);
+    link.check_new().await.unwrap();
+    assert_eq!(link.pin_to_keep(), Some(format!("http://{addr}/")));
+    let pinned = link.pinned();
+    pinned.check().await.unwrap();
+    assert_eq!(pinned.sealed_with(), Some(true));
 }

@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.198
+
+- Once the linked computer has answered encrypted calls, the app refuses to go back to unencrypted ones with it, even after a restart, so a device posing as it on the network cannot make the code travel in clear (#226)
+
 ## 0.5.197
 
 - The app's calls to its linked computer on the local network (remote control, handoff, history) are now encrypted, so the remote's code can no longer be read on a shared Wi-Fi; a computer not yet updated is still reached as before (#220)
