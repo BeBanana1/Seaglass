@@ -115,6 +115,8 @@ pub struct Owner {
     relay: Mutex<Option<super::tunnel::RelayRoute>>,
     /// End of the pairing window (#62): `api/relay` only answers before it.
     pairing_until: Mutex<Option<Instant>>,
+    /// Sealed calls from the linked phone on the local network (#220).
+    lan: lan::Lan,
 }
 
 impl Owner {
@@ -128,6 +130,7 @@ impl Owner {
             refresh: Notify::new(),
             relay: Mutex::new(None),
             pairing_until: Mutex::new(None),
+            lan: lan::Lan::default(),
         }
     }
 
@@ -282,6 +285,15 @@ impl Owner {
                 };
             }
             "/api/search" => return self.search(body, ip, remote).await,
+            // Token for the linked phone's state stream (#220), so the code never travels in
+            // the URL. The phone asks for it through a sealed call; asked in plain HTTP, it
+            // still needs the code (checked above), so it gives nothing more.
+            "/api/events/token" => {
+                if !self.allow(ip, Action::State) {
+                    return Response::error(429, "slow");
+                }
+                return self.stream_token();
+            }
             _ => {}
         }
         let command = match command(path, body) {
@@ -401,6 +413,7 @@ struct SearchBody {
 mod command;
 mod handoff;
 mod history;
+pub(super) mod lan;
 pub(super) use history::PATH as HISTORY_PATH;
 #[cfg(test)]
 mod tests;

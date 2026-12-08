@@ -333,6 +333,14 @@ struct RemoteSite<R> {
 
 impl<R: Remote> Site for RemoteSite<R> {
     fn file(&self, path: &str) -> Option<Response> {
+        // Tells the linked phone this PC takes sealed calls (#220), even with handoffs only.
+        if path == super::server::SEALED_PATH {
+            return Some(Response::new(
+                200,
+                "text/plain; charset=utf-8",
+                api::lan::PROTOCOL,
+            ));
+        }
         if !self.owner.remote_enabled() {
             return None;
         }
@@ -372,6 +380,23 @@ impl<R: Remote> Site for RemoteSite<R> {
 
     fn push_interval(&self) -> Duration {
         REMOTE_PUSH_INTERVAL
+    }
+
+    async fn sealed(&self, key_id: Option<&str>, body: &[u8], ip: IpAddr) -> Response {
+        self.owner.sealed(key_id, body, ip, &self.remote).await
+    }
+
+    fn large_sealed(&self, ip: IpAddr, key_id: Option<&str>) -> bool {
+        self.owner.large_sealed(ip, key_id)
+    }
+
+    /// The linked phone opens it with a single-use token (#220), the browser page with the
+    /// code (#62).
+    fn check_stream(&self, ip: IpAddr, query: &str) -> Result<(), Response> {
+        match super::http::query_param(query, "token") {
+            Some(token) => self.owner.take_stream_token(ip, token),
+            None => self.check_code(ip, super::http::query_param(query, "code").unwrap_or("")),
+        }
     }
 }
 
