@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.192
+
+- Android: hi-res tracks (Max quality) now play in 24-bit instead of being decoded to 16-bit (Media3 float output, FLAC decoded by Android's own decoder since Samsung's mishandles it); the equalizer moves in front of the audio sink to keep working (#208)
+
 ## 0.5.191
 
 - Android: offer Play services update/enable dialog when QR scan fails on a resolvable error, add "Open in Seaglass" on the web remote (`seaglass://link`), and split manual computer linking into separate address (remembered) and self-formatting code fields (#202)

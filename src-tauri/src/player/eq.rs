@@ -1,6 +1,6 @@
 //! Parametric equalizer (#428): named profiles (preamp + peak or shelf filters), one active
 //! profile, off by default. Pure, tested logic; the mpv engine translates the profile into
-//! `af` filters (`mpv::filters`), Media3 into biquads (`EqAudioProcessor.kt`, #467).
+//! `af` filters (`mpv::filters`), Media3 into biquads (`Equalizer.kt`, #467).
 //!
 //! The bounds are checked on deserialization: a profile coming from the UI, from a backup or
 //! from the AutoEQ import (`player::autoeq`) is always valid.
@@ -273,7 +273,7 @@ pub(super) struct Equalizer {
     applied: Option<Arc<EqProfile>>,
 }
 
-/// Profile actually applied by the engine (mpv, or `EqAudioProcessor.kt` on Android).
+/// Profile actually applied by the engine (mpv, or `Equalizer.kt` on Android).
 fn engine_profile(settings: &EqSettings) -> Option<EqProfile> {
     settings.applied().cloned()
 }

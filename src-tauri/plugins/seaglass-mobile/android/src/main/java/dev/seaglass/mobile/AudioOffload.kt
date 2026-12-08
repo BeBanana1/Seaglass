@@ -29,8 +29,8 @@ internal class AudioOffload {
      * the CPU sleeps between two buffer refills. Media3 only uses it if the device can decode
      * this format **and** chain two tracks without a gap (`isGaplessSupportRequired`);
      * otherwise, decoding in the app as before. Off while an equalizer profile is active:
-     * with offload, the sink's `AudioProcessor`s are bypassed and the equalizer would be
-     * ignored. The volume (normalization included) is still applied by the `AudioTrack`. The
+     * with offload, no PCM goes through the app (`EqAudioSink` only sees the compressed
+     * stream) and the equalizer would be ignored. The volume (normalization included) is still applied by the `AudioTrack`. The
      * parameters only change if the choice changes: a change reselects the audio track (the
      * sink reconfigures, a short dropout is possible when the equalizer is enabled).
      */
