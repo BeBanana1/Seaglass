@@ -285,8 +285,9 @@ impl Owner {
                 };
             }
             "/api/search" => return self.search(body, ip, remote).await,
-            // The linked phone's state stream (#220): through a sealed call only, so the
-            // code never travels in the URL.
+            // Token for the linked phone's state stream (#220), so the code never travels in
+            // the URL. The phone asks for it through a sealed call; asked in plain HTTP, it
+            // still needs the code (checked above), so it gives nothing more.
             "/api/events/token" => {
                 if !self.allow(ip, Action::State) {
                     return Response::error(429, "slow");

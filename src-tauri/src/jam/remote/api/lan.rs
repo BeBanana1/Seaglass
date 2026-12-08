@@ -75,26 +75,60 @@ impl Tokens {
     }
 }
 
+impl Lan {
+    /// The key cached for `code`, if it is that code's.
+    fn cached(&self, code: &str) -> Option<LanKey> {
+        let cached = self.key.lock().ok()?;
+        cached
+            .as_ref()
+            .filter(|(for_code, _)| for_code == code)
+            .map(|(_, key)| key.clone())
+    }
+
+    fn store(&self, code: String, key: &LanKey) {
+        if let Ok(mut cached) = self.key.lock() {
+            *cached = Some((code, key.clone()));
+        }
+    }
+}
+
 impl Owner {
-    /// Key of the current code, derived once per code.
-    fn lan_key(&self) -> Option<LanKey> {
+    /// Key of the current code, derived once per code. PBKDF2 takes tens of milliseconds: on
+    /// a blocking thread, and never under a lock.
+    async fn lan_key(&self) -> Option<LanKey> {
         let code = self.code.lock().ok()?.clone();
-        let mut cached = self.lan.key.lock().ok()?;
-        if let Some((for_code, key)) = cached.as_ref()
-            && *for_code == code
-        {
-            return Some(key.clone());
+        if let Some(key) = self.lan.cached(&code) {
+            return Some(key);
+        }
+        let for_code = code.clone();
+        let key = tokio::task::spawn_blocking(move || LanKey::derive(&for_code))
+            .await
+            .ok()??;
+        self.lan.store(code, &key);
+        Some(key)
+    }
+
+    /// Same, from the head of a large request, where nothing can be awaited: derived on the
+    /// spot only if no sealed call came since the start or the last new code (the phone's
+    /// first calls are small ones, served by [`Self::lan_key`]).
+    fn lan_key_now(&self) -> Option<LanKey> {
+        let code = self.code.lock().ok()?.clone();
+        if let Some(key) = self.lan.cached(&code) {
+            return Some(key);
         }
         let key = LanKey::derive(&code)?;
-        *cached = Some((code, key.clone()));
+        self.lan.store(code, &key);
         Some(key)
     }
 
     /// Blocked address or wrong key id (counted as a wrong code): the error answer.
-    fn check_lan_id(&self, ip: IpAddr, given: Option<&str>) -> Result<LanKey, Response> {
-        let key = self
-            .lan_key()
-            .ok_or_else(|| Response::error(502, "backend"))?;
+    fn check_lan_id(
+        &self,
+        key: Option<LanKey>,
+        ip: IpAddr,
+        given: Option<&str>,
+    ) -> Result<LanKey, Response> {
+        let key = key.ok_or_else(|| Response::error(502, "backend"))?;
         let Ok(mut limits) = self.limits.lock() else {
             return Err(Response::error(502, "backend"));
         };
@@ -112,7 +146,7 @@ impl Owner {
     /// A large sealed body is only read for the right key, and only with handoffs on (the
     /// remote control's calls are small).
     pub fn large_sealed(&self, ip: IpAddr, key_id: Option<&str>) -> bool {
-        self.handoff_enabled() && self.check_lan_id(ip, key_id).is_ok()
+        self.handoff_enabled() && self.check_lan_id(self.lan_key_now(), ip, key_id).is_ok()
     }
 
     /// `POST /api/sealed`: opens the phone's request, serves it as in plain HTTP, seals the
@@ -124,7 +158,7 @@ impl Owner {
         ip: IpAddr,
         remote: &R,
     ) -> Response {
-        let key = match self.check_lan_id(ip, key_id) {
+        let key = match self.check_lan_id(self.lan_key().await, ip, key_id) {
             Ok(key) => key,
             Err(response) => return response,
         };

@@ -39,16 +39,28 @@ static PEERS: LazyLock<Mutex<HashMap<String, Peer>>> = LazyLock::new(Mutex::defa
 /// Key of the last code used, derived once (PBKDF2).
 static KEY: Mutex<Option<(String, LanKey)>> = Mutex::new(None);
 
-fn lan_key(code: &str) -> Option<LanKey> {
-    let mut cached = KEY.lock().ok()?;
-    if let Some((for_code, key)) = cached.as_ref()
-        && for_code == code
-    {
-        return Some(key.clone());
+/// The key of `code`. PBKDF2 takes about 0.1 s on a phone: on a blocking thread, and never
+/// under the lock.
+async fn lan_key(code: &str) -> Option<LanKey> {
+    if let Some(key) = cached_key(code) {
+        return Some(key);
     }
-    let key = LanKey::derive(code)?;
-    *cached = Some((code.to_owned(), key.clone()));
+    let for_code = code.to_owned();
+    let key = tokio::task::spawn_blocking(move || LanKey::derive(&for_code))
+        .await
+        .ok()??;
+    if let Ok(mut cached) = KEY.lock() {
+        *cached = Some((code.to_owned(), key.clone()));
+    }
     Some(key)
+}
+
+fn cached_key(code: &str) -> Option<LanKey> {
+    let cached = KEY.lock().ok()?;
+    cached
+        .as_ref()
+        .filter(|(for_code, _)| for_code == code)
+        .map(|(_, key)| key.clone())
 }
 
 #[derive(Deserialize)]
@@ -120,7 +132,7 @@ impl Link {
         path: &str,
         body: Option<&[u8]>,
     ) -> Result<(u16, Vec<u8>), Unreachable> {
-        let key = lan_key(&self.code).ok_or(Unreachable)?;
+        let key = lan_key(&self.code).await.ok_or(Unreachable)?;
         let body = String::from_utf8_lossy(body.unwrap_or_default()).into_owned();
         for retry in [false, true] {
             let offset = self.peer(|p| p.offset_ms).unwrap_or(0);
