@@ -21,12 +21,19 @@ internal object LaunchRequests {
     /** Pin requested before Rust plugged in the session (app launched by the shortcut). */
     private var pendingPin: String? = null
 
+    /** Computer link pre-fill requested before Rust plugged in the session (#202). */
+    private var pendingComputerLink: Pair<String, String>? = null
+
     /** The session's command channel (`Playback.attachSession`): sends what was waiting. */
     fun attach(commands: Channel) {
         channel = commands
         pendingPin?.let {
             pendingPin = null
             openPin(it)
+        }
+        pendingComputerLink?.let { (host, code) ->
+            pendingComputerLink = null
+            linkComputer(host, code)
         }
         pendingShare?.let {
             pendingShare = null
@@ -73,6 +80,20 @@ internal object LaunchRequests {
         val o = JSObject()
         o.put("command", "openLink")
         o.put("text", text)
+        channel.send(o)
+    }
+
+    /** `seaglass://link?host=…&code=…` from the PC's web remote (#202), on the main thread. */
+    fun linkComputer(host: String, code: String) {
+        val channel = channel
+        if (channel == null) {
+            pendingComputerLink = host to code
+            return
+        }
+        val o = JSObject()
+        o.put("command", "linkComputer")
+        o.put("host", host)
+        o.put("code", code)
         channel.send(o)
     }
 }

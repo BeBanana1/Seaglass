@@ -8,6 +8,8 @@ import { playPin } from "../lib/pins";
 import { pushToast } from "../lib/stores/toasts.svelte";
 import { platform } from "../lib/platform.svelte";
 import { openSharedLink } from "../lib/links";
+import { go } from "../lib/stores/nav.svelte";
+import { handoff } from "../lib/stores/handoff.svelte";
 
 // Tap on the Android notification (#163): request kept by Rust, taken once (also at
 // startup, if the notification reopened the app).
@@ -50,6 +52,17 @@ export async function openShared(shell: Shell) {
   await openSharedLink();
 }
 
+// `seaglass://link?host=…&code=…` from the PC's web remote (#202): opens Settings › App
+// and pre-fills both manual linking fields without auto-linking.
+async function openComputerLinkFromOutside(shell: Shell) {
+  const prefill = await commands.takeComputerLinkPrefill().catch(() => null);
+  if (!prefill) return;
+  handoff.prefill = prefill;
+  shell.driveOpen = false;
+  shell.nowPlayingOpen = false;
+  go({ name: "settings", section: "app" });
+}
+
 /** Listens for the requests and takes those already waiting at startup. */
 export function listenOutside(shell: Shell) {
   // Shared link (Android, #203) or a tapped new releases notification (#435).
@@ -62,5 +75,7 @@ export function listenOutside(shell: Shell) {
     void openDriveFromOutside(shell);
     void events.onOpenPin(() => playPinFromOutside(shell));
     void playPinFromOutside(shell);
+    void events.onOpenLinkComputer(() => openComputerLinkFromOutside(shell));
+    void openComputerLinkFromOutside(shell);
   }
 }

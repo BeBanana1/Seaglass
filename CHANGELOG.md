@@ -11,6 +11,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.191
+
+- Android: offer Play services update/enable dialog when QR scan fails on a resolvable error, add "Open in Seaglass" on the web remote (`seaglass://link`), and split manual computer linking into separate address (remembered) and self-formatting code fields (#202)
+- chore: update `serde_json` to 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659)
+
 ## 0.5.190
 
 - Android: wrap long Linked computer action buttons below their description at phone width instead of squeezing the text (#205)

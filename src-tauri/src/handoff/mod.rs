@@ -195,6 +195,10 @@ impl Link {
         self.relay.as_ref()
     }
 
+    pub(crate) fn code(&self) -> &str {
+        &self.code
+    }
+
     pub fn with_relay(self, relay: Option<RelayRoute>) -> Self {
         Self { relay, ..self }
     }

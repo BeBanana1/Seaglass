@@ -20,6 +20,12 @@
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { setUiToggle, ui } from "../lib/stores/ui.svelte";
   import { t, locale } from "../lib/i18n.svelte";
+  import {
+    codeCursorForIndex,
+    formatRemoteCode,
+    joinLinkInput,
+    splitPastedLink,
+  } from "../lib/handoffForm";
 
   const syncedAt = $derived(
     handoff.linked?.syncedAt
@@ -30,14 +36,38 @@
       : null,
   );
 
-  let text = $state("");
+  let host = $state("");
+  let code = $state("");
+  let panelEl = $state<HTMLElement | null>(null);
+  let hostInput = $state<HTMLInputElement | null>(null);
+  let codeInput = $state<HTMLInputElement | null>(null);
   let linking = $state(false);
   let downloadingScanner = $state(false);
   let downloadPercent = $state<number | null>(null);
   let alive = true;
   let stopDownloadListener: (() => void) | null = null;
 
-  onMount(loadLinkedComputer);
+  onMount(() => {
+    void loadLinkedComputer();
+    void commands
+      .lastComputerHost()
+      .then((remembered) => {
+        if (alive && remembered && !host) host = remembered;
+      })
+      .catch(() => {});
+  });
+
+  $effect(() => {
+    const prefill = handoff.prefill;
+    if (!prefill) return;
+    host = prefill.host;
+    code = formatRemoteCode(prefill.code);
+    handoff.prefill = null;
+    panelEl?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (handoff.linked) {
+      pushToast({ level: "info", message: t.handoff.alreadyLinkedHint });
+    }
+  });
 
   onDestroy(() => {
     alive = false;
@@ -46,13 +76,64 @@
     if (downloadingScanner) void commands.cancelQrScan().catch(() => {});
   });
 
+  function applyPasted(raw: string): boolean {
+    const split = splitPastedLink(raw);
+    if (!split) return false;
+    host = split.host;
+    code = split.code;
+    // One-way `value={…}`: Svelte skips the DOM write when the state did not change (the
+    // remembered address pasted again), which left the raw link shown in the field.
+    if (hostInput) hostInput.value = split.host;
+    if (codeInput) codeInput.value = split.code;
+    return true;
+  }
+
+  /** Android keyboards compose text: rewriting the field mid-composition can double
+   *  characters, so formatting waits for `compositionend`. */
+  function composing(e: Event): boolean {
+    return (e as InputEvent).isComposing === true;
+  }
+
+  function onLinkPaste(e: ClipboardEvent) {
+    const pasted = e.clipboardData?.getData("text") ?? "";
+    if (!applyPasted(pasted)) return;
+    e.preventDefault();
+  }
+
+  function onHostInput(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    if (!composing(e) && applyPasted(input.value)) return;
+    host = input.value;
+  }
+
+  function onCodeInput(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const raw = input.value;
+    // Raw while composing: equal to the field, so Svelte does not rewrite it, and "Link"
+    // is already enabled (`link_computer` ignores case and dashes).
+    if (composing(e)) {
+      code = raw;
+      return;
+    }
+    if (applyPasted(raw)) return;
+    const caret = input.selectionStart ?? raw.length;
+    const formatted = formatRemoteCode(raw);
+    const nextCaret = codeCursorForIndex(raw.slice(0, caret));
+    code = formatted;
+    if (input.value !== formatted) {
+      input.value = formatted;
+    }
+    input.setSelectionRange(nextCaret, nextCaret);
+  }
+
   async function link(e: SubmitEvent) {
     e.preventDefault();
-    if (linking || !text.trim()) return;
+    if (linking || !host.trim() || !code.trim()) return;
     linking = true;
     try {
-      handoff.linked = await commands.linkComputer(text);
-      text = "";
+      handoff.linked = await commands.linkComputer(joinLinkInput(host, code));
+      host = handoff.linked.host;
+      code = "";
       pushToast({ level: "info", message: t.handoff.linked });
     } catch (err) {
       pushToast({ level: "error", message: String(err) });
@@ -107,9 +188,11 @@
   }
 
   async function unlink() {
+    const previousHost = handoff.linked?.host ?? "";
     try {
       await commands.unlinkComputer();
       handoff.linked = null;
+      if (!host && previousHost) host = previousHost;
       pushToast({ level: "info", message: t.handoff.unlinked });
     } catch (err) {
       pushToast({ level: "error", message: String(err) });
@@ -120,7 +203,7 @@
   }
 </script>
 
-<div class="handoff-panel">
+<div class="handoff-panel" bind:this={panelEl}>
   {#if handoff.linked}
     <div class="setting-row handoff-link">
       <span class="text">
@@ -189,19 +272,43 @@
   {:else}
     <form class="setting-row handoff-link" onsubmit={link}>
       <label class="text">
-        <span class="setting-label">{t.handoff.linkLabel}</span>
+        <span class="setting-label">{t.handoff.addressLabel}</span>
         <input
           class="handoff-input"
           type="text"
           inputmode="url"
           autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          enterkeyhint="next"
+          placeholder={t.handoff.addressPlaceholder}
+          value={host}
+          bind:this={hostInput}
+          oninput={onHostInput}
+          oncompositionend={onHostInput}
+          onpaste={onLinkPaste}
+        />
+      </label>
+      <label class="text">
+        <span class="setting-label">{t.handoff.codeLabel}</span>
+        <!-- No `maxlength`: a keyboard's clipboard suggestion inserts without a `paste` event,
+             and the cut link could not be split; `formatRemoteCode` caps the code. -->
+        <input
+          class="handoff-input handoff-code"
+          type="text"
+          autocomplete="off"
           autocapitalize="characters"
           spellcheck="false"
-          placeholder={t.handoff.linkPlaceholder}
-          bind:value={text}
+          enterkeyhint="done"
+          placeholder={t.handoff.codePlaceholder}
+          value={code}
+          bind:this={codeInput}
+          oninput={onCodeInput}
+          oncompositionend={onCodeInput}
+          onpaste={onLinkPaste}
         />
-        <span class="hint">{t.handoff.linkHint}</span>
       </label>
+      <span class="hint">{t.handoff.linkHint}</span>
       <div class="handoff-buttons">
         <span class="sr-only" role="status" aria-live="polite">
           {downloadingScanner ? t.handoff.downloadingScanner : ""}
@@ -213,7 +320,11 @@
               : t.handoff.downloadingScanner
             : t.handoff.scan}
         </button>
-        <button class="update-check" type="submit" disabled={linking || !text.trim()}>
+        <button
+          class="update-check"
+          type="submit"
+          disabled={linking || !host.trim() || !code.trim()}
+        >
           {t.handoff.link}
         </button>
       </div>
@@ -298,6 +409,10 @@
     color: var(--text);
     font-family: var(--font-mono);
     font-size: 13px;
+  }
+
+  .handoff-code {
+    letter-spacing: 0.08em;
   }
 
   .handoff-input:focus-visible {

@@ -7,7 +7,6 @@ import android.util.Log
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.api.ApiException
-import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.moduleinstall.InstallStatusListener
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallClient
@@ -30,8 +29,10 @@ import java.util.concurrent.Executor
  */
 object QrScanner {
     private const val TAG = "SeaglassScan"
+    // `play-services-code-scanner:16.1.0`'s `startScan()` enforces `221500000` internally.
     private const val MIN_GMS_VERSION = 221500000
     private const val INSTALL_TIMEOUT_MS = 60_000L
+    private const val GMS_RESOLUTION_REQUEST = 9102
 
     /** Play services missing, disabled, invalid, or too old. */
     const val UNAVAILABLE = "scanner-unavailable"
@@ -96,15 +97,17 @@ object QrScanner {
             done(text, error)
         }
 
-        val gms = GoogleApiAvailability.getInstance()
-            .isGooglePlayServicesAvailable(activity, MIN_GMS_VERSION)
+        val availability = GoogleApiAvailability.getInstance()
+        val gms = availability.isGooglePlayServicesAvailable(activity, MIN_GMS_VERSION)
         if (gms == ConnectionResult.SERVICE_UPDATING) {
             Log.w(TAG, "Google Play services updating: code=$gms")
             finish(null, "$DOWNLOADING: gms=$gms")
             return
         }
         if (gms != ConnectionResult.SUCCESS) {
-            Log.w(TAG, "Google Play services unavailable: code=$gms")
+            val apkVersion = runCatching { availability.getApkVersion(activity) }.getOrDefault(-1)
+            Log.w(TAG, "Google Play services unavailable: code=$gms apkVersion=$apkVersion")
+            if (tryResolveGms(activity, gms, ::finish)) return
             finish(null, "$UNAVAILABLE: gms=$gms")
             return
         }
@@ -156,6 +159,14 @@ object QrScanner {
                             MlKitException.CODE_SCANNER_CANCELLED -> finish(null, null)
                             MlKitException.CODE_SCANNER_GOOGLE_PLAY_SERVICES_VERSION_TOO_OLD -> {
                                 Log.w(TAG, "Play services too old for QR scanner (code=$code)", e)
+                                if (tryResolveGms(
+                                        activity,
+                                        ConnectionResult.SERVICE_VERSION_UPDATE_REQUIRED,
+                                        ::finish,
+                                    )
+                                ) {
+                                    return@addOnFailureListener
+                                }
                                 finish(null, "$UNAVAILABLE: code=$code")
                             }
                             MlKitException.CODE_SCANNER_UNAVAILABLE,
@@ -255,8 +266,10 @@ object QrScanner {
                     .addOnCanceledListener { finish(null, null) }
                     .addOnFailureListener { e ->
                         Log.w(TAG, "QR scanner module install request failed", e)
-                        if (isPlayServicesMissing(e)) {
-                            finish(null, "$UNAVAILABLE: ${e.message}")
+                        val gmsCode = gmsErrorFrom(e)
+                        if (gmsCode != null) {
+                            if (tryResolveGms(activity, gmsCode, ::finish)) return@addOnFailureListener
+                            finish(null, "$UNAVAILABLE: status=$gmsCode")
                         } else {
                             finish(null, "$DOWNLOAD_FAILED: ${errorDetail(e)}")
                         }
@@ -265,19 +278,53 @@ object QrScanner {
             .addOnCanceledListener { finish(null, null) }
             .addOnFailureListener { e ->
                 Log.w(TAG, "QR scanner module availability check failed", e)
-                if (isPlayServicesMissing(e)) {
-                    finish(null, "$UNAVAILABLE: ${e.message}")
+                val gmsCode = gmsErrorFrom(e)
+                if (gmsCode != null) {
+                    if (tryResolveGms(activity, gmsCode, ::finish)) return@addOnFailureListener
+                    finish(null, "$UNAVAILABLE: status=$gmsCode")
                 } else {
                     finish(null, "$DOWNLOAD_FAILED: ${errorDetail(e)}")
                 }
             }
     }
 
-    private fun isPlayServicesMissing(e: Exception): Boolean {
-        val status = (e as? ApiException)?.statusCode ?: return false
-        return status == CommonStatusCodes.API_NOT_CONNECTED ||
-            status == ConnectionResult.SERVICE_VERSION_UPDATE_REQUIRED ||
-            status == ConnectionResult.SERVICE_DISABLED
+    private fun tryResolveGms(
+        activity: Activity,
+        gmsCode: Int,
+        finish: (String?, String?) -> Unit,
+    ): Boolean {
+        val availability = GoogleApiAvailability.getInstance()
+        if (!availability.isUserResolvableError(gmsCode) ||
+            activity.isFinishing ||
+            activity.isDestroyed
+        ) {
+            return false
+        }
+        val dialog = availability.getErrorDialog(activity, gmsCode, GMS_RESOLUTION_REQUEST) {
+            finish(null, null)
+        } ?: return false
+        // Clicking the positive action launches Play Store / Settings and dismisses the
+        // dialog without firing OnCancelListener; clear `active` cleanly on dismiss too.
+        dialog.setOnDismissListener { finish(null, null) }
+        val shown = runCatching { dialog.show() }
+            .onFailure { Log.w(TAG, "Could not show Play services resolution dialog", it) }
+            .isSuccess
+        if (shown) {
+            val apkVersion = runCatching { availability.getApkVersion(activity) }.getOrDefault(-1)
+            Log.i(TAG, "Showing Play services resolution dialog: code=$gmsCode apkVersion=$apkVersion")
+        }
+        return shown
+    }
+
+    private fun gmsErrorFrom(e: Exception): Int? {
+        val status = (e as? ApiException)?.statusCode ?: return null
+        return when (status) {
+            ConnectionResult.SERVICE_MISSING,
+            ConnectionResult.SERVICE_VERSION_UPDATE_REQUIRED,
+            ConnectionResult.SERVICE_DISABLED,
+            ConnectionResult.SERVICE_INVALID -> status
+            else -> null
+        }
     }
 
     private fun errorDetail(e: Exception): String =

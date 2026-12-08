@@ -90,6 +90,9 @@ let linkedComputer: { host: string; syncedAt: number | null; online: boolean } |
   params.get("linked") === "1"
     ? { host: "192.168.1.20:47801", syncedAt: Date.now() - 3_600_000, online: true }
     : null;
+let lastComputerHost: string | null = params.get("linked") === "1" ? "192.168.1.20:47801" : null;
+let pendingPrefill: { host: string; code: string } | null =
+  params.get("prefillLink") === "1" ? { host: "192.168.1.20:47801", code: "H4KX9QMT2WZP" } : null;
 
 function toGuestTrack(t: Track): GuestTrack {
   return {
@@ -184,18 +187,28 @@ export const jamHandlers: Handlers = {
   stop_remote: () => ((remoteOn = false), remoteUpdate()),
   set_handoff_accepted: ({ enabled }) => ((handoffOn = !!enabled), remoteUpdate()),
   linked_computer: () => linkedComputer,
+  last_computer_host: () => lastComputerHost,
+  take_computer_link_prefill: () => {
+    const out = pendingPrefill;
+    pendingPrefill = null;
+    return out;
+  },
   link_computer: ({ link }) => {
     const m = /^\s*(?:http:\/\/)?([^/#\s]+)\/?[#\s]/.exec(String(link));
     if (!m)
       throw new Error(
         "adresse non reconnue : copiez-la depuis Réglages › Application › Télécommande sur l'ordinateur",
       );
+    lastComputerHost = m[1];
     return (linkedComputer = { host: m[1], syncedAt: null, online: true });
   },
-  scan_computer_link: () => ({
-    status: "linked" as const,
-    link: (linkedComputer = { host: "192.168.1.20:47801", syncedAt: null, online: true }),
-  }),
+  scan_computer_link: () => {
+    lastComputerHost = "192.168.1.20:47801";
+    return {
+      status: "linked" as const,
+      link: (linkedComputer = { host: "192.168.1.20:47801", syncedAt: null, online: true }),
+    };
+  },
   cancel_qr_scan: () => undefined,
   unlink_computer: () => {
     linkedComputer = null;
