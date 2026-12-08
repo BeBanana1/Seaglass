@@ -37,6 +37,20 @@ use devices::Devices;
 use jams::Registry;
 use limits::Rate;
 
+/// What `GET /version` answers (#217): the crate version, then the commit the image was built
+/// from (`RELAY_GIT_SHA` build argument, `unknown` outside the Dockerfile), so whether a
+/// deploy carries a fix can be checked from outside. `/healthz` stays `ok`: the app compares
+/// it to exactly that when a relay is chosen (#452).
+pub fn version() -> String {
+    format!(
+        "seaglass-relay {} {}",
+        env!("CARGO_PKG_VERSION"),
+        option_env!("RELAY_GIT_SHA")
+            .filter(|sha| !sha.is_empty())
+            .unwrap_or("unknown")
+    )
+}
+
 /// Body of a guest request (like the local Jam).
 const MAX_BODY: usize = 2 * 1024;
 /// Message from the host (state of 20 tracks, answer with 30 results).
@@ -237,6 +251,7 @@ pub async fn serve(listener: TcpListener, config: Config) -> std::io::Result<()>
     tokio::spawn(sweeper(Arc::clone(&relay)));
     let app = Router::new()
         .route("/healthz", get(|| async { "ok" }))
+        .route("/version", get(|| async { version() }))
         .route("/host", get(host::connect))
         .route("/j/{id}", get(guest::redirect))
         .route("/j/{id}/", get(guest::page))

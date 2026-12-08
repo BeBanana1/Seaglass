@@ -9,6 +9,9 @@ services:
     build:
       context: ..
       dockerfile: relay/Dockerfile
+      args:
+        # `GET /version` reports it (#217): `RELAY_GIT_SHA=$(git rev-parse --short HEAD)`.
+        RELAY_GIT_SHA: ${RELAY_GIT_SHA:-}
     image: seaglass-relay:latest
     restart: unless-stopped
     environment:

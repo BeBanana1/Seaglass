@@ -34,8 +34,10 @@ Example with `jam.example.org`: replace it with your own domain name.
 
    ```sh
    cd relay
-   docker compose up -d --build
+   RELAY_GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d --build
    ```
+
+   `RELAY_GIT_SHA` is only reported by `GET /version` (see 6); without it, the relay says `unknown`.
 
 5. **Caddy**: add to the Caddyfile, then reload Caddy.
 
@@ -47,9 +49,11 @@ Example with `jam.example.org`: replace it with your own domain name.
 
    Caddy handles the WebSocket and the state stream (`text/event-stream`, sent unbuffered) on its own, and sets `X-Forwarded-For`, which the relay reads (`RELAY_TRUST_PROXY=1` in the image).
 
-6. **Check**: `curl http://127.0.0.1:47880/healthz` then `curl https://jam.example.org/healthz` answer `ok`. Logs: `docker compose logs -f relay`.
+6. **Check**: `curl http://127.0.0.1:47880/healthz` then `curl https://jam.example.org/healthz` answer `ok`; `curl https://jam.example.org/version` answers `seaglass-relay <version> <commit>` (#217), the version of `relay/Cargo.toml` and the commit built. Logs: `docker compose logs -f relay`.
 
-Update: `git pull` then `docker compose up -d --build`.
+Update: `git pull` then `RELAY_GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d --build`, and check `/version`.
+
+**Version**: `relay/Cargo.toml`'s version goes up with every change to `relay/` (or to the embedded page, `src-tauri/src/jam/page/`), so `/version` alone says whether a redeploy is due. `/healthz` stays `ok`: the app compares it to exactly that when a relay is chosen (#452).
 
 ## Development
 
