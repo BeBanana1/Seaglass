@@ -252,7 +252,7 @@ mod android {
                 return Ok(());
             }
             if let Action::LinkComputer { host, code } = action {
-                crate::commands::handoff::request_link_prefill(&ui, host, code);
+                crate::commands::handoff::link::request_link_prefill(&ui, host, code);
                 return Ok(());
             }
             let current = shared.lock().ok().and_then(|m| *m).unwrap_or_default();
