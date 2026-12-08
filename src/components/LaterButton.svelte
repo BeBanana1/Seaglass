@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Later" in a page header (album, #227). The state comes from the backend
+  // "Later" in a page header (album #227, playlist and artist #212). The state comes from the backend
   // (lib/stores/later.svelte.ts) and changes once confirmed, like the neighboring heart.
   import type { LikeTarget } from "../lib/ipc";
   import { isLaterPending, isSavedForLater, toggleLater } from "../lib/stores/later.svelte";

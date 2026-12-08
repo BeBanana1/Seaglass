@@ -61,6 +61,7 @@
       trackIds={page.topTracks.map((track) => track.id)}
       source={{ kind: "artist", id: page.artist.id, name: page.artist.name }}
       favorite={{ kind: "artist", id: page.artist.id }}
+      later={{ kind: "artist", id: page.artist.id }}
       onRadio={() => go({ name: "radio", seed: "artist", id })}
     >
       {#snippet meta()}
