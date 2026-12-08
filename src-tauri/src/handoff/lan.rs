@@ -9,8 +9,9 @@
 //! attempt, unlike a `POST /api/…` without a code): the phone then keeps plain HTTP with it,
 //! and says so in the log. Once a PC has answered sealed, the stored link keeps it (#226,
 //! `credentials.rs`): from then on a 404 there is refused rather than followed, since an
-//! active attacker on the network could answer it to read the code in plain HTTP. "Unlink"
-//! forgets it; linking again asks the PC afresh. A refusal for clocks out of step gives the
+//! active attacker on the network could answer it to read the code in plain HTTP. Linking
+//! the same PC again keeps it ([`Link::relinking`]); only "Unlink" forgets it, after which
+//! linking asks the PC afresh. A refusal for clocks out of step gives the
 //! PC's time: the phone retries once with the offset.
 
 use std::collections::HashMap;
@@ -110,13 +111,27 @@ impl Link {
         }
     }
 
-    /// Checks a link being made: the PC is asked afresh whether it takes sealed calls, and
-    /// `credentials::save` keeps its answer.
+    /// Checks a link being made: the PC is asked afresh whether it takes sealed calls (a 404
+    /// is still refused if the link is pinned, [`Self::relinking`]), and `credentials::save`
+    /// keeps its answer.
     pub async fn check_new(&self) -> Result<(), String> {
         if let Ok(mut peers) = PEERS.lock() {
             peers.remove(&self.base);
         }
         self.check().await
+    }
+
+    /// Link being made (typed, pasted, scanned), pinned if `pinned_base`, the stored pin, is
+    /// its address. Linking the same PC again must not drop the pin: that is what a user
+    /// does after a refusal, and an attacker answering 404 meanwhile would then read the code
+    /// in plain HTTP. Only "Unlink" forgets it. Never written from `lan.rs` (`stored` stays
+    /// false): `credentials::save` keeps it with the link.
+    pub fn relinking(self, pinned_base: Option<&str>) -> Self {
+        let lan = LanPin {
+            stored: false,
+            sealed: pinned_base == Some(self.base.as_str()),
+        };
+        Self { lan, ..self }
     }
 
     /// Link read from the credential store, pinned if `pinned_base` is its address.
@@ -267,17 +282,6 @@ impl Link {
     #[cfg(test)]
     pub(crate) fn skew_clock(&self, ms: i64) {
         self.peer(|p| p.offset_ms = ms);
-    }
-
-    /// Tests: the link pinned to sealed calls, as if read from the credential store, but
-    /// without ever writing there (`stored` stays false).
-    #[cfg(test)]
-    pub(crate) fn pinned(self) -> Self {
-        let lan = LanPin {
-            stored: false,
-            sealed: true,
-        };
-        Self { lan, ..self }
     }
 
     /// Tests: what a call refused for plain HTTP says.

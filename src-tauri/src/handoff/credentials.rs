@@ -44,15 +44,25 @@ pub async fn load() -> Result<Option<Link>, String> {
                 super::valid_relay_url(&r.url).is_some()
                     && super::sealed::TunnelKey::parse(&r.key).is_some()
             });
-        // Unreadable pin: an error, not "no pin", which would allow plain HTTP.
-        let pinned = match entry(KEYRING_LAN)?.get_password() {
-            Ok(base) => Some(base),
-            Err(keyring::Error::NoEntry) => None,
-            Err(e) => return Err(e.to_string()),
-        };
+        let pinned = read_pin()?;
         Ok(Some(link.with_relay(relay).loaded(pinned.as_deref())))
     })
     .await
+}
+
+/// Address of the PC pinned to sealed calls, if any: a link made again to it stays pinned
+/// (`Link::relinking`).
+pub async fn pinned_base() -> Result<Option<String>, String> {
+    blocking(read_pin).await
+}
+
+/// Unreadable pin: an error, not "no pin", which would allow plain HTTP.
+fn read_pin() -> Result<Option<String>, String> {
+    match entry(KEYRING_LAN)?.get_password() {
+        Ok(base) => Ok(Some(base)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 /// Keeps (or forgets) the relay route of the linked computer.

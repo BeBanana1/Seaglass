@@ -13,7 +13,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 ## 0.5.198
 
-- Once the linked computer has answered encrypted calls, the app refuses to go back to unencrypted ones with it, even after a restart, so a device posing as it on the network cannot make the code travel in clear (#226)
+- Once the linked computer has answered encrypted calls, the app refuses to go back to unencrypted ones with it, even after a restart or a new link (only Unlink resets it), so a device posing as it on the network cannot make the code travel in clear (#226)
 
 ## 0.5.197
 

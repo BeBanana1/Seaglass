@@ -185,18 +185,9 @@ async fn older_pc() -> (SocketAddr, Arc<Mutex<Vec<String>>>) {
                 _ => "404 Not Found",
             };
             log.lock().unwrap().push(line);
-            let _ = s
-                .write_all(
-                    format!(
-                        "HTTP/1.1 {status}
-Content-Length: 0
-Connection: close
-
-"
-                    )
-                    .as_bytes(),
-                )
-                .await;
+            let response =
+                format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            let _ = s.write_all(response.as_bytes()).await;
         }
     });
     (addr, seen)
@@ -228,7 +219,7 @@ async fn a_pinned_link_is_never_downgraded_to_plain_http() {
     let (addr, seen) = older_pc().await;
     let link = crate::handoff::Link::parse(&format!("http://{addr}/#{CODE}"))
         .unwrap()
-        .pinned();
+        .relinking(Some(&format!("http://{addr}/")));
     let refusal = crate::handoff::Link::not_sealed_message();
     assert_eq!(link.check().await.unwrap_err(), refusal);
     // Not kept as "plain": asked again at the next call, in case the PC is back.
@@ -252,8 +243,8 @@ async fn a_pinned_link_is_never_downgraded_to_plain_http() {
         "only the probe, never a call with the code"
     );
 
-    // Plain HTTP learned meanwhile by a link made again without the pin: the pinned link
-    // still refuses, without even asking.
+    // Plain HTTP learned meanwhile by a link made without the pin (after "Unlink" on
+    // another screen, say): the pinned link still refuses, without even asking.
     let relinked = crate::handoff::Link::parse(&format!("http://{addr}/#{CODE}")).unwrap();
     relinked.check_new().await.unwrap();
     assert_eq!(relinked.sealed_with(), Some(false));
@@ -271,7 +262,37 @@ async fn a_sealed_answer_is_pinned() {
     assert_eq!(link.pin_to_keep(), None);
     link.check_new().await.unwrap();
     assert_eq!(link.pin_to_keep(), Some(format!("http://{addr}/")));
-    let pinned = link.pinned();
+    let pinned = link.relinking(Some(&format!("http://{addr}/")));
     pinned.check().await.unwrap();
     assert_eq!(pinned.sealed_with(), Some(true));
+}
+
+/// Linking the pinned PC again (#226), which is what a user does after a refusal: a 404
+/// meanwhile is still refused, the code never goes out and the pin is kept. Another PC's
+/// pin does not hold this address.
+#[tokio::test]
+async fn linking_the_pinned_pc_again_keeps_the_pin() {
+    let (addr, seen) = older_pc().await;
+    let base = format!("http://{addr}/");
+    let relinked = crate::handoff::Link::parse(&format!("{base}#{CODE}"))
+        .unwrap()
+        .relinking(Some(&base));
+    assert_eq!(
+        relinked.check_new().await.unwrap_err(),
+        crate::handoff::Link::not_sealed_message()
+    );
+    assert!(
+        seen.lock()
+            .unwrap()
+            .iter()
+            .all(|l| l == "GET /api/sealed HTTP/1.1"),
+        "only the probe, never a call with the code"
+    );
+    assert_eq!(relinked.pin_to_keep(), Some(base.clone()));
+
+    let other = crate::handoff::Link::parse(&format!("{base}#{CODE}"))
+        .unwrap()
+        .relinking(Some("http://192.168.1.20:47801/"));
+    other.check_new().await.unwrap();
+    assert_eq!(other.pin_to_keep(), None);
 }

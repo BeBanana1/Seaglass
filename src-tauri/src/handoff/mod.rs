@@ -25,7 +25,7 @@ mod credentials;
 mod lan;
 mod transport;
 
-pub use credentials::{clear, load, save, save_relay};
+pub use credentials::{clear, load, pinned_base, save, save_relay};
 #[cfg(test)]
 pub(crate) use transport::RemoteError;
 use transport::{refused, unreachable_pc};

@@ -294,8 +294,8 @@ fn refusal(status: u16, kind: &str) -> String {
             "this computer does not support transfers: update Seaglass",
         ),
         (NOT_SEALED, "sealed") => tr(
-            "l'ordinateur ne répond plus en chiffré sur le réseau local : appel refusé pour ne pas envoyer le code en clair. Mettez Seaglass à jour sur l'ordinateur ; s'il est à jour, un autre appareil du réseau se fait peut-être passer pour lui",
-            "the computer no longer answers sealed calls on the local network: call refused so the code is not sent in clear. Update Seaglass on the computer; if it is up to date, another device on the network may be posing as it",
+            "l'ordinateur ne répond plus en chiffré sur le réseau local : appel refusé pour ne pas envoyer le code en clair. Mettez Seaglass à jour sur l'ordinateur ; s'il est à jour, un autre appareil du réseau se fait peut-être passer pour lui. Si vous y avez remis une version plus ancienne exprès, déliez l'ordinateur puis liez-le à nouveau",
+            "the computer no longer answers sealed calls on the local network: call refused so the code is not sent in clear. Update Seaglass on the computer; if it is up to date, another device on the network may be posing as it. If you put an older version back on it on purpose, unlink the computer, then link it again",
         ),
         _ => return trf!("transfert refusé ({})", "transfer refused ({})", status),
     }
