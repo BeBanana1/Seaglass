@@ -357,9 +357,11 @@ fn scanned_link(text: &str) -> CmdResult<Link> {
     Ok(link)
 }
 
-/// Checks `link` with the PC, then keeps it.
+/// Checks `link` with the PC, then keeps it (with whether the PC took sealed calls, #226).
+/// The PC pinned to sealed calls stays pinned when linked again: only "Unlink" drops it.
 async fn link_with(app: &AppHandle, link: Link) -> CmdResult<LinkInfo> {
-    link.check().await?;
+    let link = link.relinking(handoff::pinned_base().await?.as_deref());
+    link.check_new().await?;
     handoff::save(&link).await?;
     // Path through the relay (#430), learned here on the local network.
     let route = link.fetch_relay().await.unwrap_or_else(|e| {

@@ -7,8 +7,11 @@
 //!
 //! A PC from before this answers 404 to `GET /api/sealed` (a `GET` never costs a failed
 //! attempt, unlike a `POST /api/…` without a code): the phone then keeps plain HTTP with it,
-//! and says so in the log. Once a PC has answered sealed, the phone never falls back to
-//! plain HTTP with it (until the next launch). A refusal for clocks out of step gives the
+//! and says so in the log. Once a PC has answered sealed, the stored link keeps it (#226,
+//! `credentials.rs`): from then on a 404 there is refused rather than followed, since an
+//! active attacker on the network could answer it to read the code in plain HTTP. Linking
+//! the same PC again keeps it ([`Link::relinking`]); only "Unlink" forgets it, after which
+//! linking asks the PC afresh. A refusal for clocks out of step gives the
 //! PC's time: the phone retries once with the offset.
 
 use std::collections::HashMap;
@@ -17,15 +20,20 @@ use std::sync::{LazyLock, Mutex};
 use serde::Deserialize;
 
 use super::sealed::{self, LanKey};
-use super::transport::{RemoteError, Unreachable};
-use super::{Link, history};
+use super::transport::{NOT_SEALED, RemoteError, Unreachable, refused};
+use super::{LanPin, Link, credentials, history};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {
     Sealed,
     /// A PC from before #220.
     Plain,
+    /// Plain HTTP with a PC that has answered sealed before (#226): refused, never kept.
+    Refused,
 }
+
+/// What a refused call answers in place of the PC (`transport::refusal` explains it).
+const NOT_SEALED_BODY: &[u8] = br#"{"error":"sealed"}"#;
 
 /// What the phone learned of a PC (by address) since launch.
 #[derive(Debug, Default)]
@@ -36,6 +44,13 @@ struct Peer {
 }
 
 static PEERS: LazyLock<Mutex<HashMap<String, Peer>>> = LazyLock::new(Mutex::default);
+
+/// "Unlink": what was learned of every PC is forgotten.
+pub(super) fn forget_all() {
+    if let Ok(mut peers) = PEERS.lock() {
+        peers.clear();
+    }
+}
 /// Key of the last code used, derived once (PBKDF2).
 static KEY: Mutex<Option<(String, LanKey)>> = Mutex::new(None);
 
@@ -92,13 +107,55 @@ impl Link {
         match self.lan_mode().await? {
             Mode::Sealed => self.post_sealed(path, body.as_deref()).await,
             Mode::Plain => self.post_plain(path, body).await,
+            Mode::Refused => Ok((NOT_SEALED, NOT_SEALED_BODY.to_vec())),
         }
+    }
+
+    /// Checks a link being made: the PC is asked afresh whether it takes sealed calls (a 404
+    /// is still refused if the link is pinned, [`Self::relinking`]), and `credentials::save`
+    /// keeps its answer.
+    pub async fn check_new(&self) -> Result<(), String> {
+        if let Ok(mut peers) = PEERS.lock() {
+            peers.remove(&self.base);
+        }
+        self.check().await
+    }
+
+    /// Link being made (typed, pasted, scanned), pinned if `pinned_base`, the stored pin, is
+    /// its address. Linking the same PC again must not drop the pin: that is what a user
+    /// does after a refusal, and an attacker answering 404 meanwhile would then read the code
+    /// in plain HTTP. Only "Unlink" forgets it. Never written from `lan.rs` (`stored` stays
+    /// false): `credentials::save` keeps it with the link.
+    pub fn relinking(self, pinned_base: Option<&str>) -> Self {
+        let lan = LanPin {
+            stored: false,
+            sealed: pinned_base == Some(self.base.as_str()),
+        };
+        Self { lan, ..self }
+    }
+
+    /// Link read from the credential store, pinned if `pinned_base` is its address.
+    pub(super) fn loaded(self, pinned_base: Option<&str>) -> Self {
+        let lan = LanPin {
+            stored: true,
+            sealed: pinned_base == Some(self.base.as_str()),
+        };
+        Self { lan, ..self }
+    }
+
+    /// Address to pin when saving this link: the PC answered sealed (while checking it).
+    pub(crate) fn pin_to_keep(&self) -> Option<String> {
+        let sealed = self.lan.sealed || self.peer(|p| p.mode) == Some(Some(Mode::Sealed));
+        sealed.then(|| self.base.clone())
     }
 
     /// Does the PC take sealed calls? Asked once per launch with a `GET`.
     async fn lan_mode(&self) -> Result<Mode, Unreachable> {
-        if let Some(Some(mode)) = self.peer(|p| p.mode) {
-            return Ok(mode);
+        match self.peer(|p| p.mode).flatten() {
+            // Learned by a link made again since, without the pin: this one keeps it.
+            Some(Mode::Plain) if self.lan.sealed => return Ok(self.refuse_plain()),
+            Some(mode) => return Ok(mode),
+            None => {}
         }
         let response = Self::lan_client()?
             .get(format!("{}api/sealed", self.base))
@@ -112,6 +169,7 @@ impl Link {
         let text = response.text().await.map_err(|_| Unreachable)?;
         let mode = match status {
             200 if text.trim() == sealed::LAN_PROTOCOL => Mode::Sealed,
+            404 if self.lan.sealed => return Ok(self.refuse_plain()),
             404 => {
                 tracing::warn!(
                     "Handoff: the computer predates sealed calls, plain HTTP on the local network until it is updated"
@@ -124,7 +182,23 @@ impl Link {
             }
         };
         self.peer(|p| p.mode = Some(mode));
+        if mode == Mode::Sealed && self.lan.stored && !self.lan.sealed {
+            // Linked before #220 or before the PC was updated: pinned from now on.
+            match credentials::save_pin(self.base.clone()).await {
+                Ok(()) => tracing::info!("Handoff: the computer takes sealed calls, kept"),
+                Err(e) => tracing::warn!("Handoff: could not keep the sealed-calls pin ({e})"),
+            }
+        }
         Ok(mode)
+    }
+
+    /// The PC answered sealed before and no longer does: an attacker on the network may be
+    /// answering for it. Nothing is sent in plain HTTP.
+    fn refuse_plain(&self) -> Mode {
+        tracing::warn!(
+            "Handoff: the computer took sealed calls before and no longer does, call refused"
+        );
+        Mode::Refused
     }
 
     async fn post_sealed(
@@ -191,6 +265,7 @@ impl Link {
             .map_err(|_| RemoteError::Unreachable)?
         {
             Mode::Plain => Ok(format!("{}api/events?code={}", self.base, self.code)),
+            Mode::Refused => Err(RemoteError::Other(refused(NOT_SEALED, NOT_SEALED_BODY))),
             Mode::Sealed => {
                 let body = self.post_remote_lan("api/events/token", None).await?;
                 let token = serde_json::from_slice::<StreamToken>(&body)
@@ -207,6 +282,12 @@ impl Link {
     #[cfg(test)]
     pub(crate) fn skew_clock(&self, ms: i64) {
         self.peer(|p| p.offset_ms = ms);
+    }
+
+    /// Tests: what a call refused for plain HTTP says.
+    #[cfg(test)]
+    pub(crate) fn not_sealed_message() -> String {
+        refused(NOT_SEALED, NOT_SEALED_BODY)
     }
 
     /// Tests: did the phone learn that this PC takes sealed calls?

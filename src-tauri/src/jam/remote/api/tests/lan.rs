@@ -160,10 +160,9 @@ async fn the_phone_seals_its_calls_and_follows_the_pc_clock() {
     assert_eq!(client.get(&url).send().await.unwrap().status(), 401);
 }
 
-/// A PC from before #220: the phone keeps plain HTTP, and never wastes an attempt on
-/// `POST /api/sealed`.
-#[tokio::test]
-async fn an_older_pc_is_reached_in_plain_http() {
+/// A PC from before #220 (or someone on the network answering for it): 404 to everything
+/// but `POST /api/join` with the code in clear. Returns the request lines it saw.
+async fn older_pc() -> (SocketAddr, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let seen = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -186,17 +185,23 @@ async fn an_older_pc_is_reached_in_plain_http() {
                 _ => "404 Not Found",
             };
             log.lock().unwrap().push(line);
-            let _ = s
-                .write_all(
-                    format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-                        .as_bytes(),
-                )
-                .await;
+            let response =
+                format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            let _ = s.write_all(response.as_bytes()).await;
         }
     });
+    (addr, seen)
+}
+
+/// A PC from before #220: the phone keeps plain HTTP, and never wastes an attempt on
+/// `POST /api/sealed`.
+#[tokio::test]
+async fn an_older_pc_is_reached_in_plain_http() {
+    let (addr, seen) = older_pc().await;
     let link = crate::handoff::Link::parse(&format!("http://{addr}/#{CODE}")).unwrap();
     link.check().await.unwrap();
     assert_eq!(link.sealed_with(), Some(false));
+    assert_eq!(link.pin_to_keep(), None, "nothing to pin");
     let url = link.events_url().await.unwrap();
     assert!(url.contains("code="), "{url}");
     let seen = seen.lock().unwrap().clone();
@@ -205,4 +210,89 @@ async fn an_older_pc_is_reached_in_plain_http() {
         ["GET /api/sealed HTTP/1.1", "POST /api/join HTTP/1.1"],
         "no sealed POST to an older PC"
     );
+}
+
+/// A link pinned to sealed calls (#226) whose PC now answers 404 to the probe: refused with
+/// a message, and the code never goes out in plain HTTP.
+#[tokio::test]
+async fn a_pinned_link_is_never_downgraded_to_plain_http() {
+    let (addr, seen) = older_pc().await;
+    let link = crate::handoff::Link::parse(&format!("http://{addr}/#{CODE}"))
+        .unwrap()
+        .relinking(Some(&format!("http://{addr}/")));
+    let refusal = crate::handoff::Link::not_sealed_message();
+    assert_eq!(link.check().await.unwrap_err(), refusal);
+    // Not kept as "plain": asked again at the next call, in case the PC is back.
+    assert_eq!(link.sealed_with(), None);
+    let (path, body) = crate::handoff::remote::RemoteAction::Next
+        .to_request()
+        .unwrap();
+    assert_eq!(
+        link.post_remote_lan(path, body).await,
+        Err(crate::handoff::RemoteError::Other(refusal.clone()))
+    );
+    assert_eq!(
+        link.events_url().await,
+        Err(crate::handoff::RemoteError::Other(refusal.clone()))
+    );
+    assert!(
+        seen.lock()
+            .unwrap()
+            .iter()
+            .all(|l| l == "GET /api/sealed HTTP/1.1"),
+        "only the probe, never a call with the code"
+    );
+
+    // Plain HTTP learned meanwhile by a link made without the pin (after "Unlink" on
+    // another screen, say): the pinned link still refuses, without even asking.
+    let relinked = crate::handoff::Link::parse(&format!("http://{addr}/#{CODE}")).unwrap();
+    relinked.check_new().await.unwrap();
+    assert_eq!(relinked.sealed_with(), Some(false));
+    let before = seen.lock().unwrap().len();
+    assert_eq!(link.check().await.unwrap_err(), refusal);
+    assert_eq!(seen.lock().unwrap().len(), before);
+}
+
+/// A pinned link still works with a PC that takes sealed calls, and a link checked against
+/// one is pinned when saved.
+#[tokio::test]
+async fn a_sealed_answer_is_pinned() {
+    let (addr, _site) = start_with(true, true).await;
+    let link = crate::handoff::Link::parse(&format!("http://{addr}/#{CODE}")).unwrap();
+    assert_eq!(link.pin_to_keep(), None);
+    link.check_new().await.unwrap();
+    assert_eq!(link.pin_to_keep(), Some(format!("http://{addr}/")));
+    let pinned = link.relinking(Some(&format!("http://{addr}/")));
+    pinned.check().await.unwrap();
+    assert_eq!(pinned.sealed_with(), Some(true));
+}
+
+/// Linking the pinned PC again (#226), which is what a user does after a refusal: a 404
+/// meanwhile is still refused, the code never goes out and the pin is kept. Another PC's
+/// pin does not hold this address.
+#[tokio::test]
+async fn linking_the_pinned_pc_again_keeps_the_pin() {
+    let (addr, seen) = older_pc().await;
+    let base = format!("http://{addr}/");
+    let relinked = crate::handoff::Link::parse(&format!("{base}#{CODE}"))
+        .unwrap()
+        .relinking(Some(&base));
+    assert_eq!(
+        relinked.check_new().await.unwrap_err(),
+        crate::handoff::Link::not_sealed_message()
+    );
+    assert!(
+        seen.lock()
+            .unwrap()
+            .iter()
+            .all(|l| l == "GET /api/sealed HTTP/1.1"),
+        "only the probe, never a call with the code"
+    );
+    assert_eq!(relinked.pin_to_keep(), Some(base.clone()));
+
+    let other = crate::handoff::Link::parse(&format!("{base}#{CODE}"))
+        .unwrap()
+        .relinking(Some("http://192.168.1.20:47801/"));
+    other.check_new().await.unwrap();
+    assert_eq!(other.pin_to_keep(), None);
 }
