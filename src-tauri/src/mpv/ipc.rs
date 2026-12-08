@@ -273,13 +273,7 @@ mod tests {
         ];
         for line in lines {
             srv_write
-                .write_all(
-                    format!(
-                        "{line}
-"
-                    )
-                    .as_bytes(),
-                )
+                .write_all(format!("{line}\n").as_bytes())
                 .await
                 .unwrap();
         }
