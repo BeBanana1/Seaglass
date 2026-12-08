@@ -8,10 +8,17 @@
 //! it carries its date and the PC remembers recent nonces ([`Replay`]).
 //!
 //! Packet: base64 (nonce ‖ ciphertext ‖ tag).
+//!
+//! The same AEAD protects the phone's calls to its PC **on the local network** (#220), with a
+//! key derived from the owner code ([`LanKey`]) and its own label: there, the packet goes as
+//! raw bytes.
 
 use std::collections::{HashMap, VecDeque};
 
+use std::num::NonZeroU32;
+
 use aws_lc_rs::aead::{Aad, CHACHA20_POLY1305, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
+use aws_lc_rs::{digest, pbkdf2};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde::{Deserialize, Serialize};
@@ -62,24 +69,35 @@ impl TunnelKey {
     }
 
     fn seal(&self, aad: &[u8], plain: &[u8]) -> (String, NonceBytes) {
+        let (packet, nonce) = self.seal_raw(aad, plain);
+        if packet.is_empty() {
+            return (String::new(), nonce);
+        }
+        (STANDARD.encode(packet), nonce)
+    }
+
+    /// nonce ‖ ciphertext ‖ tag; empty if sealing failed (only beyond 256 GiB per packet).
+    fn seal_raw(&self, aad: &[u8], plain: &[u8]) -> (Vec<u8>, NonceBytes) {
         let nonce: NonceBytes = rand::random();
         let mut data = plain.to_vec();
-        // Can only fail beyond 256 GiB per packet.
         let sealed = self.0.seal_in_place_append_tag(
             Nonce::assume_unique_for_key(nonce),
             Aad::from(aad),
             &mut data,
         );
         if sealed.is_err() {
-            return (String::new(), nonce);
+            return (Vec::new(), nonce);
         }
         let mut packet = nonce.to_vec();
         packet.extend_from_slice(&data);
-        (STANDARD.encode(packet), nonce)
+        (packet, nonce)
     }
 
     fn open(&self, aad: &[u8], packet: &str) -> Option<(Vec<u8>, NonceBytes)> {
-        let mut bytes = STANDARD.decode(packet.trim()).ok()?;
+        self.open_raw(aad, STANDARD.decode(packet.trim()).ok()?)
+    }
+
+    fn open_raw(&self, aad: &[u8], mut bytes: Vec<u8>) -> Option<(Vec<u8>, NonceBytes)> {
         if bytes.len() < NONCE_LEN {
             return None;
         }
@@ -157,6 +175,113 @@ pub fn open_response(
     serde_json::from_slice(&plain).ok()
 }
 
+/// PBKDF2 rounds of the LAN key: once per code on each side (about 0.1 s on a phone), and
+/// about 10⁵ times the cost of each guess for whoever searches the code's 60 bits offline
+/// from a captured packet. Fewer in tests, where every server derives it.
+const LAN_ROUNDS: u32 = if cfg!(test) { 1_000 } else { 100_000 };
+
+/// Key of the phone's calls to its PC on the local network (#220), derived from the owner
+/// code: no change to the QR code or the linking, and a "New code" changes it too.
+#[derive(Clone)]
+pub struct LanKey {
+    key: TunnelKey,
+    /// Sent in clear (`X-Jam-Lan`) so the PC can refuse a wrong key before reading a large
+    /// body: a hash of the key, which tells no more than a captured packet.
+    id: String,
+}
+
+impl std::fmt::Debug for LanKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("LanKey(…)")
+    }
+}
+
+impl LanKey {
+    /// `code` in its canonical form (12 characters, upper case, no dash); `None` only if the
+    /// AEAD refused a 32-byte key, which it never does.
+    pub fn derive(code: &str) -> Option<Self> {
+        let mut bytes = [0u8; 32];
+        let rounds = NonZeroU32::new(LAN_ROUNDS).unwrap_or(NonZeroU32::MIN);
+        pbkdf2::derive(
+            pbkdf2::PBKDF2_HMAC_SHA256,
+            rounds,
+            b"seaglass-lan-v1",
+            code.as_bytes(),
+            &mut bytes,
+        );
+        let mut tagged = b"seaglass-lan-v1 id ".to_vec();
+        tagged.extend_from_slice(&bytes);
+        let id = hex(&digest::digest(&digest::SHA256, &tagged).as_ref()[..16]);
+        let key = UnboundKey::new(&CHACHA20_POLY1305, &bytes).ok()?;
+        Some(Self {
+            key: TunnelKey(std::sync::Arc::new(LessSafeKey::new(key))),
+            id,
+        })
+    }
+
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// True if `given` is this key's id (constant time).
+    pub fn id_matches(&self, given: &str) -> bool {
+        same_secret(&self.id, given)
+    }
+}
+
+/// Exact comparison of two secrets, in a time that does not depend on where they differ.
+pub fn same_secret(expected: &str, given: &str) -> bool {
+    expected.len() == given.len()
+        && expected
+            .bytes()
+            .zip(given.bytes())
+            .fold(0u8, |acc, (a, b)| acc | (a ^ b))
+            == 0
+}
+
+/// What `GET /api/sealed` answers on a PC that takes sealed calls on the local network.
+pub const LAN_PROTOCOL: &str = "seaglass-lan-v1";
+
+const LAN_REQUEST_AAD: &[u8] = b"seaglass-lan-v1 request";
+
+fn lan_response_aad(request: &NonceBytes) -> Vec<u8> {
+    let mut aad = b"seaglass-lan-v1 response ".to_vec();
+    aad.extend_from_slice(request);
+    aad
+}
+
+pub fn seal_lan_request(key: &LanKey, request: &Request) -> (Vec<u8>, NonceBytes) {
+    let plain = serde_json::to_vec(request).unwrap_or_default();
+    key.key.seal_raw(LAN_REQUEST_AAD, &plain)
+}
+
+/// `None` if the packet cannot be read with this key (or was modified).
+pub fn open_lan_request(key: &LanKey, packet: &[u8]) -> Option<(Request, NonceBytes)> {
+    let (plain, nonce) = key.key.open_raw(LAN_REQUEST_AAD, packet.to_vec())?;
+    Some((serde_json::from_slice(&plain).ok()?, nonce))
+}
+
+pub fn seal_lan_response(key: &LanKey, request: &NonceBytes, response: &Response) -> Vec<u8> {
+    let plain = serde_json::to_vec(response).unwrap_or_default();
+    key.key.seal_raw(&lan_response_aad(request), &plain).0
+}
+
+pub fn open_lan_response(key: &LanKey, request: &NonceBytes, packet: &[u8]) -> Option<Response> {
+    let (plain, _) = key
+        .key
+        .open_raw(&lan_response_aad(request), packet.to_vec())?;
+    serde_json::from_slice(&plain).ok()
+}
+
+/// Why [`Replay`] refuses a request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refused {
+    /// Dated more than [`MAX_SKEW_MS`] away: old, or clocks out of step.
+    Stale,
+    /// Nonce already seen.
+    Seen,
+}
+
 /// PC side: refuses a request that is too old or already seen.
 #[derive(Default)]
 pub struct Replay {
@@ -167,8 +292,13 @@ pub struct Replay {
 impl Replay {
     /// True if the request dated `at`, with nonce `nonce`, is accepted (it is remembered).
     pub fn accept(&mut self, nonce: NonceBytes, at: i64, now: i64) -> bool {
+        self.check(nonce, at, now).is_ok()
+    }
+
+    /// Like [`Self::accept`], saying why a request is refused.
+    pub fn check(&mut self, nonce: NonceBytes, at: i64, now: i64) -> Result<(), Refused> {
         if at.abs_diff(now) > MAX_SKEW_MS as u64 {
-            return false;
+            return Err(Refused::Stale);
         }
         // Nonces that left the window are no longer needed: a request that old would be refused by
         // its date.
@@ -182,11 +312,11 @@ impl Replay {
             }
         }
         if self.seen.contains_key(&nonce) {
-            return false;
+            return Err(Refused::Seen);
         }
         self.seen.insert(nonce, now);
         self.order.push_back(nonce);
-        true
+        Ok(())
     }
 }
 
@@ -256,11 +386,66 @@ mod tests {
     }
 
     #[test]
+    fn lan_keys_come_from_the_code() {
+        let key = LanKey::derive("AB23CDEF45GH").unwrap();
+        let same = LanKey::derive("AB23CDEF45GH").unwrap();
+        let other = LanKey::derive("ZZ23CDEF45GH").unwrap();
+        assert_eq!(key.id(), same.id());
+        assert_eq!(key.id().len(), 32);
+        assert_ne!(key.id(), other.id());
+        assert!(key.id_matches(same.id()));
+        assert!(!key.id_matches(other.id()));
+        assert!(!key.id_matches(""));
+        assert!(!key.id().contains("AB23"));
+    }
+
+    #[test]
+    fn a_lan_request_and_its_response_round_trip() {
+        let key = LanKey::derive("AB23CDEF45GH").unwrap();
+        let (packet, nonce) = seal_lan_request(&key, &request());
+        assert!(!String::from_utf8_lossy(&packet).contains("AB23CDEF45GH"));
+        let (opened, seen) =
+            open_lan_request(&LanKey::derive("AB23CDEF45GH").unwrap(), &packet).unwrap();
+        assert_eq!(opened, request());
+        assert_eq!(seen, nonce);
+        let response = Response {
+            status: 200,
+            body: "ok".into(),
+        };
+        let sealed = seal_lan_response(&key, &nonce, &response);
+        assert_eq!(open_lan_response(&key, &nonce, &sealed), Some(response));
+        // Bound to its request, and never read as a request.
+        assert!(open_lan_response(&key, &[0; NONCE_LEN], &sealed).is_none());
+        assert!(open_lan_request(&key, &sealed).is_none());
+    }
+
+    #[test]
+    fn lan_packets_need_the_right_code_and_stay_off_the_relay() {
+        let key = LanKey::derive("AB23CDEF45GH").unwrap();
+        let (packet, _) = seal_lan_request(&key, &request());
+        assert!(open_lan_request(&LanKey::derive("ZZ23CDEF45GH").unwrap(), &packet).is_none());
+        let mut tampered = packet.clone();
+        tampered[NONCE_LEN] ^= 1;
+        assert!(open_lan_request(&key, &tampered).is_none());
+        assert!(open_lan_request(&key, &packet[..5]).is_none());
+        // Same key bytes, other label: a LAN packet is no relay packet.
+        let relay = STANDARD.encode(&packet);
+        assert!(open_request(&key.key, TUNNEL, &relay).is_none());
+    }
+
+    #[test]
     fn replays_and_old_requests_are_refused() {
         let mut replay = Replay::default();
         let now = 10_000_000;
         assert!(replay.accept([1; NONCE_LEN], now, now));
-        assert!(!replay.accept([1; NONCE_LEN], now, now + 1));
+        assert_eq!(
+            replay.check([1; NONCE_LEN], now, now + 1),
+            Err(Refused::Seen)
+        );
+        assert_eq!(
+            replay.check([4; NONCE_LEN], now + MAX_SKEW_MS + 1, now),
+            Err(Refused::Stale)
+        );
         assert!(replay.accept([2; NONCE_LEN], now - MAX_SKEW_MS, now));
         assert!(!replay.accept([3; NONCE_LEN], now - MAX_SKEW_MS - 1, now));
         // Memory stays bounded.

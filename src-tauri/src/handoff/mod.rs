@@ -12,12 +12,16 @@
 //! The same link syncs the listening history (`history`, #430). Off the local network, both
 //! go through the relay, end-to-end encrypted (`sealed`, `transport.rs`): the online address
 //! and the key are learned from the PC on the local network and kept with the link.
+//!
+//! On the local network too, the calls are sealed with a key derived from the code (#220,
+//! `lan.rs`), so a listener on a shared Wi-Fi never reads the code.
 
 pub mod history;
 pub mod remote;
 pub mod sealed;
 
 mod credentials;
+mod lan;
 mod transport;
 
 pub use credentials::{clear, load, save, save_relay};

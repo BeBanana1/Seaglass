@@ -1,0 +1,208 @@
+//! Sealed calls from the linked phone on the local network (#220), served for real.
+
+use super::handoff::{sample, start_with};
+use super::*;
+use crate::handoff::sealed::{self, LanKey};
+
+/// Raw `POST /api/sealed` with `X-Jam-Lan: key_id` (none if empty).
+async fn post_sealed(addr: SocketAddr, key_id: &str, packet: &[u8]) -> (u16, Vec<u8>) {
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    let id = if key_id.is_empty() {
+        String::new()
+    } else {
+        format!("X-Jam-Lan: {key_id}\r\n")
+    };
+    let head = format!(
+        "POST /api/sealed HTTP/1.1\r\nHost: 127.0.0.1\r\n{id}Content-Length: {}\r\n\r\n",
+        packet.len()
+    );
+    s.write_all(head.as_bytes()).await.unwrap();
+    s.write_all(packet).await.unwrap();
+    let mut out = Vec::new();
+    s.read_to_end(&mut out).await.unwrap();
+    let end = out.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
+    let status = std::str::from_utf8(&out[9..12]).unwrap().parse().unwrap();
+    (status, out[end..].to_vec())
+}
+
+fn request(path: &str, at: i64) -> sealed::Request {
+    sealed::Request {
+        at,
+        path: path.into(),
+        code: CODE.into(),
+        body: String::new(),
+    }
+}
+
+#[tokio::test]
+async fn the_pc_says_it_takes_sealed_calls() {
+    // Even with handoffs only, where nothing of the remote page is served.
+    let (addr, _site) = start_with(false, true).await;
+    let (status, body) = call(addr, "GET", "/api/sealed", "", "").await;
+    assert_eq!((status, body.as_str()), (200, sealed::LAN_PROTOCOL));
+}
+
+#[tokio::test]
+async fn a_sealed_call_is_served_and_cannot_be_replayed() {
+    let (addr, site) = start_with(true, true).await;
+    let key = LanKey::derive(CODE).unwrap();
+    let now = crate::jam::clock::now_ms();
+    let (packet, nonce) = sealed::seal_lan_request(&key, &request("/api/next", now));
+    let (status, body) = post_sealed(addr, key.id(), &packet).await;
+    assert_eq!(status, 200);
+    let answer = sealed::open_lan_response(&key, &nonce, &body).unwrap();
+    assert_eq!(answer.status, 200);
+    assert_eq!(last(&site.remote), Some(Command::Next));
+
+    let (status, body) = post_sealed(addr, key.id(), &packet).await;
+    assert_eq!(status, 409);
+    assert!(String::from_utf8_lossy(&body).contains("replay"));
+    assert_eq!(site.remote.commands.lock().unwrap().len(), 1);
+
+    // The code inside is still checked.
+    let mut wrong = request("/api/next", now);
+    wrong.code = "ZZ23CDEF45GH".into();
+    let (packet, nonce) = sealed::seal_lan_request(&key, &wrong);
+    let (_, body) = post_sealed(addr, key.id(), &packet).await;
+    assert_eq!(
+        sealed::open_lan_response(&key, &nonce, &body)
+            .unwrap()
+            .status,
+        401
+    );
+}
+
+#[tokio::test]
+async fn a_request_out_of_time_gets_the_pc_clock() {
+    let (addr, _site) = start_with(true, true).await;
+    let key = LanKey::derive(CODE).unwrap();
+    let now = crate::jam::clock::now_ms();
+    let (packet, _) = sealed::seal_lan_request(&key, &request("/api/join", now - 3_600_000));
+    let (status, body) = post_sealed(addr, key.id(), &packet).await;
+    assert_eq!(status, 409);
+    let refusal: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(refusal["error"], "clock");
+    assert!(refusal["now"].as_i64().unwrap() >= now);
+}
+
+#[tokio::test]
+async fn a_wrong_key_counts_as_a_wrong_code() {
+    let (addr, _site) = start_with(true, true).await;
+    let key = LanKey::derive(CODE).unwrap();
+    let other = LanKey::derive("ZZ23CDEF45GH").unwrap();
+    let now = crate::jam::clock::now_ms();
+    let (packet, _) = sealed::seal_lan_request(&other, &request("/api/join", now));
+    assert_eq!(post_sealed(addr, "", &packet).await.0, 401);
+    // The right id with a packet sealed under another key: damaged, not a guess.
+    assert_eq!(post_sealed(addr, key.id(), &packet).await.0, 400);
+    for _ in 1..MAX_FAILURES {
+        assert_eq!(post_sealed(addr, other.id(), &packet).await.0, 401);
+    }
+    assert_eq!(post_sealed(addr, other.id(), &packet).await.0, 429);
+    // The address is blocked for the plain calls too.
+    assert_eq!(post(addr, "/api/join", "").await.0, 429);
+}
+
+#[tokio::test]
+async fn a_large_sealed_body_is_only_read_for_the_right_key() {
+    let (addr, site) = start_with(false, true).await;
+    let key = LanKey::derive(CODE).unwrap();
+    let mut give = request("/api/handoff/give", crate::jam::clock::now_ms());
+    give.body = serde_json::to_string(&sample(3_000)).unwrap();
+    let (packet, nonce) = sealed::seal_lan_request(&key, &give);
+    assert!(packet.len() > 2 * 1024);
+    let (status, body) = post_sealed(addr, key.id(), &packet).await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        sealed::open_lan_response(&key, &nonce, &body)
+            .unwrap()
+            .status,
+        200
+    );
+    assert_eq!(site.remote.given.lock().unwrap().len(), 1);
+    // Wrong id: the connection is closed before the body is read.
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    let head = format!(
+        "POST /api/sealed HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Jam-Lan: {}\r\nContent-Length: {}\r\n\r\n",
+        LanKey::derive("ZZ23CDEF45GH").unwrap().id(),
+        packet.len()
+    );
+    s.write_all(head.as_bytes()).await.unwrap();
+    let mut out = Vec::new();
+    let _ = s.read_to_end(&mut out).await;
+    assert!(out.is_empty());
+}
+
+/// The phone's client: sealed calls, clock offset, state stream token.
+#[tokio::test]
+async fn the_phone_seals_its_calls_and_follows_the_pc_clock() {
+    let (addr, site) = start_with(true, true).await;
+    let link = crate::handoff::Link::parse(&format!("http://{addr}/#{CODE}")).unwrap();
+    link.check().await.unwrap();
+    assert_eq!(link.sealed_with(), Some(true));
+
+    // Phone an hour behind: refused once, then followed.
+    link.skew_clock(-3_600_000);
+    link.check().await.unwrap();
+    let (path, body) = crate::handoff::remote::RemoteAction::Next
+        .to_request()
+        .unwrap();
+    link.post_remote_lan(path, body).await.unwrap();
+    assert_eq!(last(&site.remote), Some(Command::Next));
+
+    // The stream opens with a single-use token, never with the code.
+    let url = link.events_url().await.unwrap();
+    assert!(url.contains("token=") && !url.contains(CODE), "{url}");
+    let client = crate::handoff::Link::lan_stream_client().unwrap();
+    let stream = client.get(&url).send().await.unwrap();
+    assert_eq!(stream.status(), 200);
+    drop(stream);
+    assert_eq!(client.get(&url).send().await.unwrap().status(), 401);
+}
+
+/// A PC from before #220: the phone keeps plain HTTP, and never wastes an attempt on
+/// `POST /api/sealed`.
+#[tokio::test]
+async fn an_older_pc_is_reached_in_plain_http() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+    let log = Arc::clone(&seen);
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut s, _)) = listener.accept().await else {
+                return;
+            };
+            let mut buf = vec![0; 4096];
+            let n = s.read(&mut buf).await.unwrap_or(0);
+            let head = String::from_utf8_lossy(&buf[..n]).to_string();
+            let line = head.lines().next().unwrap_or("").to_owned();
+            let coded = head
+                .to_ascii_lowercase()
+                .contains("x-jam-code: ab23cdef45gh");
+            let status = match line.split(' ').nth(1) {
+                Some("/api/join") if coded => "200 OK",
+                Some("/api/join") => "401 Unauthorized",
+                _ => "404 Not Found",
+            };
+            log.lock().unwrap().push(line);
+            let _ = s
+                .write_all(
+                    format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                        .as_bytes(),
+                )
+                .await;
+        }
+    });
+    let link = crate::handoff::Link::parse(&format!("http://{addr}/#{CODE}")).unwrap();
+    link.check().await.unwrap();
+    assert_eq!(link.sealed_with(), Some(false));
+    let url = link.events_url().await.unwrap();
+    assert!(url.contains("code="), "{url}");
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(
+        seen,
+        ["GET /api/sealed HTTP/1.1", "POST /api/join HTTP/1.1"],
+        "no sealed POST to an older PC"
+    );
+}

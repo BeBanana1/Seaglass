@@ -1,8 +1,8 @@
 //! In-app remote control of the linked computer (#176), phone side, local network only.
 //!
 //! Unlike handoff and history sync, remote control never goes through the online relay: it
-//! reuses the PC's local HTTP API (`POST /api/state`, `GET /api/events?code=…`, and the
-//! remote playback/queue endpoints) directly on the Wi-Fi.
+//! reuses the PC's local HTTP API (`POST /api/state`, `GET /api/events`, and the remote
+//! playback/queue endpoints) directly on the Wi-Fi, sealed (#220, `handoff/lan.rs`).
 
 mod protocol;
 mod volume;

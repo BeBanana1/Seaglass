@@ -22,7 +22,10 @@ pub(super) fn sample(len: u64) -> Handoff {
     }
 }
 
-async fn start_with(remote: bool, handoff: bool) -> (SocketAddr, Arc<RemoteSite<FakeRemote>>) {
+pub(super) async fn start_with(
+    remote: bool,
+    handoff: bool,
+) -> (SocketAddr, Arc<RemoteSite<FakeRemote>>) {
     let (addr, site) = start().await;
     site.owner.set_features(remote, handoff);
     (addr, site)
@@ -139,7 +142,11 @@ async fn the_phone_remote_client_controls_and_streams_the_server() {
 
     // Open SSE stream, then send a remote action and verify the live update arrives.
     let client = crate::handoff::Link::lan_stream_client().unwrap();
-    let mut stream = client.get(link.events_url()).send().await.unwrap();
+    let mut stream = client
+        .get(link.events_url().await.unwrap())
+        .send()
+        .await
+        .unwrap();
     assert_eq!(stream.status(), 200);
 
     let (path, body) = RemoteAction::SetPaused { paused: true }

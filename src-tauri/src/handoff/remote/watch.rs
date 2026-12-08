@@ -160,7 +160,7 @@ async fn stream_events(
 ) -> Result<(), RemoteError> {
     let client = Link::lan_stream_client().ok_or(RemoteError::Unreachable)?;
     let mut response = client
-        .get(link.events_url())
+        .get(link.events_url().await?)
         .send()
         .await
         .map_err(|_| RemoteError::Unreachable)?;

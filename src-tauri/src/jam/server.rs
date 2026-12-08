@@ -23,6 +23,8 @@ use super::api::{BACKEND_TIMEOUT, Backend, Core};
 use super::http::{Head, Method, Request, Response, query_param, read_request, write_response};
 
 const MAX_CONNECTIONS: usize = 32;
+/// Sealed requests from the linked phone (#220); `GET` on it says the server knows them.
+pub(super) const SEALED_PATH: &str = "/api/sealed";
 /// Open pages following the state, on top of ordinary requests.
 const MAX_STREAMS: usize = 64;
 /// Time to receive a request (more for a large body, `http::read_time`), then to send
@@ -71,6 +73,25 @@ pub trait Site: Send + Sync + 'static {
     /// Periodic state reread interval while a page listens.
     fn push_interval(&self) -> Duration {
         PUSH_INTERVAL
+    }
+    /// `POST /api/sealed`: a request sealed by the linked phone (#220), with the id of its
+    /// key (`X-Jam-Lan`). Only the remote control's server knows it.
+    fn sealed(
+        &self,
+        _key_id: Option<&str>,
+        _body: &[u8],
+        _ip: IpAddr,
+    ) -> impl Future<Output = Response> + Send {
+        std::future::ready(Response::not_found())
+    }
+    /// True if a sealed request may carry a body over 2 KiB: the key id is checked before
+    /// the body is read, as the code is for `large_body`.
+    fn large_sealed(&self, _ip: IpAddr, _key_id: Option<&str>) -> bool {
+        false
+    }
+    /// May `GET /api/events?<query>` follow the state? By default, its `code`.
+    fn check_stream(&self, ip: IpAddr, query: &str) -> Result<(), Response> {
+        self.check_code(ip, query_param(query, "code").unwrap_or(""))
     }
 }
 
@@ -170,8 +191,13 @@ async fn accept_loop<S: Site>(listener: TcpListener, shared: Arc<Shared<S>>) {
             // Large body (playback handoff): only where the site accepts it, and with the
             // right code, checked before reading.
             let allow_large = |head: &Head| {
-                head.method == Method::Post
-                    && shared.site.large_body(&head.path)
+                if head.method != Method::Post {
+                    return false;
+                }
+                if head.path == SEALED_PATH {
+                    return shared.site.large_sealed(ip, head.lan.as_deref());
+                }
+                shared.site.large_body(&head.path)
                     && shared
                         .site
                         .check_code(ip, head.code.as_deref().unwrap_or(""))
@@ -184,8 +210,7 @@ async fn accept_loop<S: Site>(listener: TcpListener, shared: Arc<Shared<S>>) {
             if req.head.method == Method::Get && req.head.path == "/api/events" {
                 // A stream lasts: it frees the slot of ordinary requests.
                 drop(permit);
-                let given = query_param(&req.head.query, "code").unwrap_or("");
-                if let Err(response) = shared.site.check_code(ip, given) {
+                if let Err(response) = shared.site.check_stream(ip, &req.head.query) {
                     let _ =
                         tokio::time::timeout(IO_TIMEOUT, write_response(&mut stream, &response))
                             .await;
@@ -302,6 +327,10 @@ fn client_ip(addr: SocketAddr) -> IpAddr {
 
 async fn route<S: Site>(req: Request, ip: IpAddr, shared: &Shared<S>) -> Response {
     match (req.head.method, req.head.path.as_str()) {
+        (Method::Post, SEALED_PATH) => {
+            let key_id = req.head.lan.as_deref();
+            shared.site.sealed(key_id, &req.body, ip).await
+        }
         (Method::Post, path) if path.starts_with("/api/") => {
             let code = req.head.code.as_deref();
             shared.site.api(path, code, &req.body, ip).await

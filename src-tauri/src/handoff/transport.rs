@@ -100,27 +100,28 @@ impl Link {
         })
     }
 
-    /// URL for the PC's Server-Sent Events stream (`GET /api/events?code=…`).
-    /// Never log this URL: it carries the owner code.
-    pub(crate) fn events_url(&self) -> String {
-        format!("{}api/events?code={}", self.base, self.code)
-    }
-
     pub(crate) fn lan_stream_client() -> Option<reqwest::Client> {
         static CLIENT: OnceLock<Option<reqwest::Client>> = OnceLock::new();
         CLIENT.get_or_init(|| build_lan_client(false)).clone()
     }
 
-    pub(super) async fn post_lan(
+    /// Client of the calls on the local network (with a request timeout).
+    pub(super) fn lan_client() -> Result<&'static reqwest::Client, Unreachable> {
+        static CLIENT: OnceLock<Option<reqwest::Client>> = OnceLock::new();
+        CLIENT
+            .get_or_init(|| build_lan_client(true))
+            .as_ref()
+            .ok_or(Unreachable)
+    }
+
+    /// Plain HTTP, the code in `X-Jam-Code`: only for a PC from before sealed calls (#220,
+    /// `lan.rs`).
+    pub(super) async fn post_plain(
         &self,
         path: &str,
         body: Option<Vec<u8>>,
     ) -> Result<(u16, Vec<u8>), Unreachable> {
-        static CLIENT: OnceLock<Option<reqwest::Client>> = OnceLock::new();
-        let client = CLIENT
-            .get_or_init(|| build_lan_client(true))
-            .as_ref()
-            .ok_or(Unreachable)?;
+        let client = Self::lan_client()?;
         let mut request = client
             .post(format!("{}{path}", self.base))
             .header("X-Jam-Code", &self.code);

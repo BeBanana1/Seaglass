@@ -31,6 +31,8 @@ pub struct Head {
     pub query: String,
     /// `X-Jam-Code` header.
     pub code: Option<String>,
+    /// `X-Jam-Lan` header: id of the key of a sealed request from the linked phone (#220).
+    pub lan: Option<String>,
     pub content_length: usize,
 }
 
@@ -133,6 +135,7 @@ pub fn parse_head(raw: &[u8]) -> Option<Head> {
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
     let (path, query) = (path.to_owned(), query.to_owned());
     let mut code = None;
+    let mut lan = None;
     let mut content_length = 0;
     let mut has_content_length = false;
     let mut has_host = false;
@@ -152,6 +155,8 @@ pub fn parse_head(raw: &[u8]) -> Option<Head> {
             has_host = true;
         } else if name.eq_ignore_ascii_case("x-jam-code") {
             code = Some(value.to_owned());
+        } else if name.eq_ignore_ascii_case("x-jam-lan") {
+            lan = Some(value.to_owned());
         } else if name.eq_ignore_ascii_case("transfer-encoding") {
             // Chunked body: never sent by `fetch` for a body of this size.
             return None;
@@ -162,6 +167,7 @@ pub fn parse_head(raw: &[u8]) -> Option<Head> {
         path,
         query,
         code,
+        lan,
         content_length,
     })
 }
@@ -292,6 +298,7 @@ mod tests {
                 path: "/api/search".into(),
                 query: "x=1".into(),
                 code: Some("AB12CD".into()),
+                lan: None,
                 content_length: 12,
             }
         );
