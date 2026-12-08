@@ -22,9 +22,12 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import app.tauri.plugin.Channel
 import app.tauri.plugin.JSObject
 import kotlin.math.min
@@ -79,8 +82,8 @@ internal object Playback {
     private var muted = false
     private var currentGain: Double? = null
     private var nextGain: Double? = null
-    /** Equalizer (#467), in the audio sink; the profile applies to the whole playback. */
-    private val equalizer = EqAudioProcessor()
+    /** Equalizer (#467), in front of the audio sink; the profile applies to the whole playback. */
+    private val equalizer = Equalizer()
     /** Audio offload (#474): what the chip decodes, and whether it is allowed now. */
     private val offload = AudioOffload()
     private var metadata: MediaMetadata = MediaMetadata.EMPTY
@@ -267,19 +270,50 @@ internal object Playback {
             )
             .setTargetBufferBytes(TARGET_BUFFER_BYTES)
             .build()
-        // Media3's default sink, with the equalizer at the end of the processing chain.
+        // Media3's default sink, behind the equalizer (`EqAudioSink`). Float output (#208):
+        // hi-res tracks keep their 24 bits instead of being decoded to 16. The sink then skips
+        // its custom audio processors for high-resolution PCM, hence the equalizer in front of
+        // it rather than in it; and Media3 would ask every decoder for float, which Samsung's
+        // FLAC decoder gets wrong, hence `SeaglassAudioRenderer` (Google's FLAC decoder first,
+        // 16-bit default for the other formats). Offload is decided before any decoder and
+        // does not change.
         val renderers = object : DefaultRenderersFactory(appContext) {
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
-            ): AudioSink = DefaultAudioSink.Builder(context)
-                .setEnableFloatOutput(enableFloatOutput)
-                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioProcessors(arrayOf(equalizer))
-                .setAudioOffloadSupportProvider(offload.support(context))
-                .build()
-        }
+            ): AudioSink = EqAudioSink(
+                DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioOffloadSupportProvider(offload.support(context))
+                    .build(),
+                equalizer,
+            )
+
+            override fun buildAudioRenderers(
+                context: Context,
+                extensionRendererMode: Int,
+                mediaCodecSelector: MediaCodecSelector,
+                enableDecoderFallback: Boolean,
+                audioSink: AudioSink,
+                eventHandler: Handler,
+                eventListener: AudioRendererEventListener,
+                out: ArrayList<Renderer>,
+            ) {
+                out.add(
+                    SeaglassAudioRenderer(
+                        context,
+                        codecAdapterFactory,
+                        mediaCodecSelector,
+                        enableDecoderFallback,
+                        eventHandler,
+                        eventListener,
+                        audioSink,
+                    ),
+                )
+            }
+        }.setEnableAudioFloatOutput(true)
         val player = ExoPlayer.Builder(appContext, renderers)
             .setLoadControl(loadControl)
             .setAudioAttributes(attributes, true)

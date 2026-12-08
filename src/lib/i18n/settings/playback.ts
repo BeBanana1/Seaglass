@@ -75,7 +75,7 @@ export const fr = {
       label: "Max",
       note:
         "FLAC jusqu'à 24 bits / 192 kHz quand le titre existe en hi-res, jusqu'à 5 Mbit/s. " +
-        "Android ramène le son à 16 bits ; utile surtout avec un DAC USB.",
+        "Les 24 bits sont conservés ; utile surtout avec un DAC USB (le Bluetooth réencode le son).",
     },
   },
   mobileQualityNext: "Pris en compte à partir du titre suivant.",
@@ -199,7 +199,7 @@ export const en: typeof fr = {
       label: "Max",
       note:
         "FLAC up to 24-bit / 192 kHz when the track exists in hi-res, up to 5 Mbit/s. " +
-        "Android brings the sound down to 16 bits; mostly useful with a USB DAC.",
+        "The 24 bits are kept; mostly useful with a USB DAC (Bluetooth re-encodes the sound).",
     },
   },
   mobileQualityNext: "Applies from the next track.",

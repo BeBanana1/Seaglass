@@ -53,7 +53,7 @@ pub fn op_args(op: &Op) -> Option<Value> {
     })
 }
 
-/// Equalizer profile for `EqAudioProcessor.kt`: effective preamp and filters, or `null`.
+/// Equalizer profile for `Equalizer.kt`: effective preamp and filters, or `null`.
 fn eq_args(filters: &Filters) -> Value {
     filters.eq.as_deref().map_or(
         Value::Null,

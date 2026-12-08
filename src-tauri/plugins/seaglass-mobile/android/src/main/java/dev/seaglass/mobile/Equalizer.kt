@@ -3,10 +3,9 @@ package dev.seaglass.mobile
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
-import androidx.media3.common.audio.AudioProcessor.AudioFormat
-import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow
@@ -24,72 +23,106 @@ internal data class EqSpec(val preamp: Double, val filters: List<EqFilterSpec>)
  * "Audio EQ Cookbook", the same as `libavfilter` on the desktop (`equalizer`, `bass`,
  * `treble` with `t=q`) and as AutoEQ.
  *
- * Placed in the `DefaultAudioSink` (`Playback.build`): it receives 16-bit PCM (the sink
- * brings 24-bit down to 16 without float output) or float. Always active for these two
- * formats: without a profile, it copies the signal as is, which allows enabling the
- * equalizer on the fly without reconfiguring the sink. The profile is set from the main
- * thread (`profile`) and taken into account at the next buffer, on the audio thread.
+ * Run by `EqAudioSink` on the decoder's output, before Media3's sink: since float output
+ * (#208) the sink skips its custom `AudioProcessor`s for high-resolution PCM, so the
+ * equalizer can no longer live there. Handles 16, 24 and 32-bit integer PCM and float, in the
+ * stream's own encoding. Without a profile, the input goes through untouched (no copy), which
+ * allows enabling the equalizer on the fly without reconfiguring the sink. The profile is set
+ * from the main thread (`profile`) and taken into account at the next buffer, on the audio
+ * thread.
  */
 @OptIn(UnstableApi::class)
-internal class EqAudioProcessor : BaseAudioProcessor() {
+internal class Equalizer {
     @Volatile
     var profile: EqSpec? = null
 
+    private var encoding = C.ENCODING_INVALID
+    private var rate = 0
+    private var channels = 0
     private var applied: EqSpec? = null
     private var preampLinear = 1.0
     private var stages: Array<Biquad> = emptyArray()
+    private var output: ByteBuffer = EMPTY
 
-    override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
-        if ((inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
-                inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) ||
-            inputAudioFormat.sampleRate <= 0 ||
-            inputAudioFormat.channelCount <= 0
-        ) {
-            Log.w(TAG, "format ${inputAudioFormat.encoding} not supported: equalizer inactive")
-            return AudioFormat.NOT_SET
+    /** New input format. PCM encodings other than the four handled leave the equalizer off. */
+    fun configure(pcmEncoding: Int, sampleRate: Int, channelCount: Int) {
+        val supported = pcmEncoding in SUPPORTED && sampleRate > 0 && channelCount > 0
+        if (!supported) {
+            Log.w(TAG, "format $pcmEncoding not supported: equalizer inactive")
         }
-        return inputAudioFormat
+        encoding = if (supported) pcmEncoding else C.ENCODING_INVALID
+        rate = sampleRate
+        channels = channelCount
+        reset()
     }
 
-    override fun onFlush() {
-        // New configuration or seek: coefficients recomputed for the current sample rate,
-        // filter memory reset to zero.
+    /** Compressed stream (offload): nothing to equalize. */
+    fun disable() {
+        encoding = C.ENCODING_INVALID
+        reset()
+    }
+
+    /**
+     * New configuration, seek or flush: coefficients recomputed for the current sample rate at
+     * the next buffer, filter memory reset to zero.
+     */
+    fun reset() {
         applied = null
         stages = emptyArray()
+        preampLinear = 1.0
     }
 
-    override fun onReset() {
-        onFlush()
-    }
-
-    override fun queueInput(inputBuffer: ByteBuffer) {
-        val size = inputBuffer.remaining()
-        if (size == 0) return
+    /**
+     * Equalized copy of `input`'s remaining bytes, `input` then consumed; `null` when there is
+     * nothing to do (no profile, unsupported format, empty buffer): pass `input` on as is. The
+     * returned buffer is reused by the next call: the caller hands it over until it is consumed.
+     */
+    fun process(input: ByteBuffer): ByteBuffer? {
+        if (encoding == C.ENCODING_INVALID || !input.hasRemaining()) return null
         val spec = profile
         if (spec != applied) rebuild(spec)
-        val out = replaceOutputBuffer(size)
-        if (spec == null) {
-            out.put(inputBuffer)
-            out.flip()
-            return
+        if (spec == null) return null
+        val size = input.remaining()
+        if (output.capacity() < size) {
+            output = ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN)
+        } else {
+            output.clear()
         }
-        val channels = inputAudioFormat.channelCount
-        if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) {
-            var c = 0
-            while (inputBuffer.remaining() >= 2) {
-                val s = process(c, inputBuffer.getShort() / 32768.0) * 32768.0
+        // PCM in Media3's encodings is little-endian whatever the buffer's own byte order.
+        val src = input.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+        input.position(input.limit())
+        val out = output
+        var c = 0
+        when (encoding) {
+            C.ENCODING_PCM_16BIT -> while (src.remaining() >= 2) {
+                val s = process(c, src.getShort() / 32768.0) * 32768.0
                 out.putShort(s.coerceIn(-32768.0, 32767.0).toInt().toShort())
                 c = if (c + 1 == channels) 0 else c + 1
             }
-        } else {
-            var c = 0
-            while (inputBuffer.remaining() >= 4) {
-                val s = process(c, inputBuffer.getFloat().toDouble())
+            C.ENCODING_PCM_24BIT -> while (src.remaining() >= 3) {
+                val raw = (src.get().toInt() and 0xFF) or
+                    ((src.get().toInt() and 0xFF) shl 8) or
+                    (src.get().toInt() shl 16)
+                val s = (process(c, raw / 8388608.0) * 8388608.0)
+                    .coerceIn(-8388608.0, 8388607.0).toInt()
+                out.put(s.toByte())
+                out.put((s shr 8).toByte())
+                out.put((s shr 16).toByte())
+                c = if (c + 1 == channels) 0 else c + 1
+            }
+            C.ENCODING_PCM_32BIT -> while (src.remaining() >= 4) {
+                val s = process(c, src.getInt() / 2147483648.0) * 2147483648.0
+                out.putInt(s.coerceIn(-2147483648.0, 2147483647.0).toLong().toInt())
+                c = if (c + 1 == channels) 0 else c + 1
+            }
+            else -> while (src.remaining() >= 4) {
+                val s = process(c, src.getFloat().toDouble())
                 out.putFloat(s.coerceIn(-1.0, 1.0).toFloat())
                 c = if (c + 1 == channels) 0 else c + 1
             }
         }
         out.flip()
+        return out
     }
 
     private fun process(channel: Int, sample: Double): Double {
@@ -105,8 +138,7 @@ internal class EqAudioProcessor : BaseAudioProcessor() {
             preampLinear = 1.0
             return
         }
-        val rate = inputAudioFormat.sampleRate.toDouble()
-        val channels = inputAudioFormat.channelCount
+        val rate = rate.toDouble()
         if (rate <= 0.0 || channels <= 0 || !spec.preamp.isFinite()) {
             stages = emptyArray()
             preampLinear = 1.0
@@ -126,7 +158,11 @@ internal class EqAudioProcessor : BaseAudioProcessor() {
             }
             .map { Biquad(it, rate, channels) }
             .toTypedArray()
-        Log.i(TAG, "equalizer: ${stages.size} filters at ${rate.toInt()} Hz, preamp ${spec.preamp} dB")
+        Log.i(
+            TAG,
+            "equalizer: ${stages.size} filters at ${rate.toInt()} Hz, " +
+                "preamp ${spec.preamp} dB, ${encodingName(encoding)}",
+        )
     }
 
     /** Biquad in transposed direct form II, one memory per channel. */
@@ -196,5 +232,20 @@ internal class EqAudioProcessor : BaseAudioProcessor() {
 
     private companion object {
         const val TAG = "SeaglassPlayback"
+        val EMPTY: ByteBuffer = ByteBuffer.allocateDirect(0).order(ByteOrder.LITTLE_ENDIAN)
+        val SUPPORTED = setOf(
+            C.ENCODING_PCM_16BIT,
+            C.ENCODING_PCM_24BIT,
+            C.ENCODING_PCM_32BIT,
+            C.ENCODING_PCM_FLOAT,
+        )
+
+        fun encodingName(encoding: Int): String = when (encoding) {
+            C.ENCODING_PCM_16BIT -> "s16"
+            C.ENCODING_PCM_24BIT -> "s24"
+            C.ENCODING_PCM_32BIT -> "s32"
+            C.ENCODING_PCM_FLOAT -> "float"
+            else -> "none"
+        }
     }
 }
