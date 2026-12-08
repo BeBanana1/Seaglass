@@ -13,7 +13,9 @@ import { isLiked, toggleLike } from "./stores/likes.svelte";
 import {
   back,
   canGoBack,
+  canGoForward,
   current,
+  forward,
   go,
   openSettings,
   replace,
@@ -201,6 +203,15 @@ export const ACTIONS: Action[] = [
     shortcut: "Alt+←",
     available: canGoBack,
     run: back,
+  },
+  {
+    id: "go.forward",
+    group: "go",
+    label: () => a().forward,
+    keywords: ["forward", "next page", "suivant", "avancer"],
+    shortcut: "Alt+→",
+    available: canGoForward,
+    run: forward,
   },
 
   // Playback

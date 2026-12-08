@@ -22,7 +22,13 @@
   import { clearSessionStores, Shell } from "./app/shell.svelte";
   import { canClose, closeTop } from "./app/back";
   import { listenOutside, openShared } from "./app/outside";
-  import { onContextmenu, onFocusChange, onKeydown, onPaste } from "./app/windowEvents";
+  import {
+    onContextmenu,
+    onFocusChange,
+    onKeydown,
+    onMouseSideButton,
+    onPaste,
+  } from "./app/windowEvents";
   import Login from "./views/Login.svelte";
   import Home from "./views/Home.svelte";
   import Feed from "./views/Feed.svelte";
@@ -175,6 +181,8 @@
   onkeydown={(e) => onKeydown(shell, e)}
   onpaste={(e) => onPaste(shell, e)}
   oncontextmenu={onContextmenu}
+  onmousedown={onMouseSideButton}
+  onmouseup={onMouseSideButton}
   onfocusin={(e) => onFocusChange(shell, e)}
   onfocusout={(e) => onFocusChange(shell, e)}
 />
