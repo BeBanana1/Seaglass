@@ -241,12 +241,14 @@
     background: var(--bg-raised);
   }
 
+  /* #205: minimum basis so long action buttons wrap below on phone width instead of
+     squeezing the text; short buttons ("Sync", "Unlink") and desktop rows stay side by side. */
   .text {
     display: flex;
     flex-direction: column;
     gap: 4px;
     min-width: 0;
-    flex: 1;
+    flex: 1 1 160px;
   }
 
   .setting-label {
@@ -258,11 +260,24 @@
     color: var(--text-muted);
   }
 
+  /* Toggle switch row: always stays side by side (40 px switch fits on phone width). */
+  .handoff-volume-keys {
+    flex-wrap: nowrap;
+  }
+
+  .handoff-volume-keys .text {
+    flex: 1;
+  }
+
   /* Field over the full width, "Link" below: side by side, the field overflowed onto the
-     button at phone width. */
+     button at phone width. Reset flex-basis so column flex does not force a vertical height. */
   form.handoff-link {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  form.handoff-link .text {
+    flex: 1 1 auto;
   }
 
   .handoff-buttons {
@@ -292,11 +307,16 @@
 
   .update-check {
     flex-shrink: 0;
+    max-width: 100%;
     padding: 6px 14px;
     border: 1px solid var(--border) !important;
     border-radius: 999px;
     font-weight: 600;
     background: var(--control-bg, none);
+  }
+
+  .setting-row > .update-check {
+    margin-left: auto;
   }
 
   .update-check:hover:not(:disabled) {
