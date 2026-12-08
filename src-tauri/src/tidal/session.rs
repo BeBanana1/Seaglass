@@ -14,6 +14,23 @@ use super::{Result, TidalError};
 /// Margin before expiry from which the access token is refreshed.
 const REFRESH_MARGIN: Duration = Duration::from_secs(60);
 
+/// The error followed by its causes ("network: error sending request: … : handshake …"):
+/// reqwest's own message says nothing of what failed underneath. The log file redacts URLs
+/// on every line (#165).
+fn with_causes(e: &TidalError) -> String {
+    let mut text = e.to_string();
+    let mut cause = match e {
+        TidalError::Http(inner) => std::error::Error::source(inner),
+        other => std::error::Error::source(other),
+    };
+    while let Some(c) = cause {
+        text.push_str(": ");
+        text.push_str(&c.to_string());
+        cause = c.source();
+    }
+    text
+}
+
 pub(super) struct AuthState {
     access: String,
     expires_at: Instant,
@@ -26,7 +43,12 @@ impl TidalClient {
     pub async fn current_session(&self) -> Result<Option<SessionInfo>> {
         self.restored
             .get_or_try_init(|| async { self.restore().await })
-            .await?;
+            .await
+            .inspect_err(|e| {
+                // The UI retries with a backoff (#252); without this line the log only showed
+                // the "no TIDAL session" that followed, not why (TLS refused by a VPN exit, DNS…).
+                tracing::warn!("session restore failed, retrying: {}", with_causes(e));
+            })?;
         Ok(self.session().await)
     }
 
