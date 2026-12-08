@@ -1,5 +1,5 @@
-//! Linked computer and playback handoff (#414), phone side: link by pasting
-//! the address of the PC's remote control, "Resume here", "Continue on the PC".
+//! Linking the computer (#414, #202, #215), phone side: address typed or pasted, the
+//! `seaglass://link` pre-fill, the QR scanner (#115, #178), and the last address linked.
 
 use std::sync::Mutex;
 #[cfg(target_os = "android")]
@@ -10,10 +10,7 @@ use std::sync::{
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use super::{AppState, CmdResult};
-use crate::handoff::remote::{
-    PlaybackTarget, RemoteAction, RemoteControlSnapshot, RemoteControlState,
-};
+use super::super::{AppState, CmdResult};
 use crate::handoff::{self, Link, LinkInfo};
 use crate::i18n::{self, Lang, tr};
 
@@ -213,34 +210,11 @@ pub async fn last_computer_host(state: State<'_, AppState>) -> CmdResult<Option<
     Ok(store.get_setting::<String>(KEY_LAST_HOST).ok().flatten())
 }
 
-async fn linked() -> CmdResult<Link> {
-    handoff::load()
-        .await?
-        .ok_or_else(|| tr("aucun ordinateur lié", "no linked computer").to_owned())
-}
-
-/// Linked computer, or `null`.
-#[tauri::command]
-pub async fn linked_computer(state: State<'_, AppState>) -> CmdResult<Option<LinkInfo>> {
-    let Some(link) = handoff::load().await? else {
-        return Ok(None);
-    };
-    let synced_at = state
-        .store
-        .as_ref()
-        .and_then(|s| s.sync_state().ok())
-        .and_then(|s| s.synced_at);
-    Ok(Some(LinkInfo {
-        synced_at,
-        ..link.info()
-    }))
-}
-
 /// Links the computer whose remote control address is `link` (with its code after
 /// `#`): verified with the PC before being kept.
 #[tauri::command]
 pub async fn link_computer(app: AppHandle, link: String) -> CmdResult<LinkInfo> {
-    link_with(&app, &link).await
+    link_with(&app, parse_link(&link)?).await
 }
 
 /// Scans the QR code of the PC's remote control (#115, #178), then links it like
@@ -272,7 +246,7 @@ pub async fn scan_computer_link(app: AppHandle) -> CmdResult<ScanComputerResult>
         .await;
     match scanned {
         Ok(Some(text)) => Ok(ScanComputerResult::Linked {
-            link: link_with(&app, &text).await?,
+            link: link_with(&app, scanned_link(&text)?).await?,
         }),
         Ok(None) => Ok(ScanComputerResult::Cancelled),
         Err(raw) => classify_scan_error(&raw),
@@ -354,15 +328,37 @@ fn extract_error_code<'a>(raw: &'a str, prefix: &str) -> Option<&'a str> {
     (!code.is_empty()).then_some(code)
 }
 
-/// Parses `link` (`url#code`, or address and code), checks it with the PC, then keeps it.
-async fn link_with(app: &AppHandle, link: &str) -> CmdResult<LinkInfo> {
-    let link = Link::parse(link).ok_or_else(|| {
+/// Parses `link` (`url#code`, or address and code).
+fn parse_link(link: &str) -> CmdResult<Link> {
+    Link::parse(link).ok_or_else(|| {
         tr(
             "adresse non reconnue : copiez-la depuis Réglages › Application › Télécommande sur l'ordinateur",
             "address not recognized: copy it from Settings › App › Remote on the computer",
         )
         .to_owned()
-    })?;
+    })
+}
+
+/// A scanned QR code links at once, without a tap: like the `seaglass://link` pre-fill, it
+/// only accepts a local address (#215). The PC's QR code only ever holds its LAN address,
+/// while a crafted one pointing at a public host would receive the listening history and
+/// the handoffs. An address typed by hand stays unrestricted: the user chose it.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn scanned_link(text: &str) -> CmdResult<Link> {
+    let link = parse_link(text)?;
+    if !is_local_address(&link.info().host) {
+        tracing::warn!("QR code refused: not a local network address");
+        return Err(tr(
+            "ce QR code ne mène pas à un ordinateur du réseau local : scannez celui de Réglages › Application › Télécommande sur l'ordinateur",
+            "this QR code does not lead to a computer on the local network: scan the one in Settings › App › Remote on the computer",
+        )
+        .to_owned());
+    }
+    Ok(link)
+}
+
+/// Checks `link` with the PC, then keeps it.
+async fn link_with(app: &AppHandle, link: Link) -> CmdResult<LinkInfo> {
     link.check().await?;
     handoff::save(&link).await?;
     // Path through the relay (#430), learned here on the local network.
@@ -379,99 +375,6 @@ async fn link_with(app: &AppHandle, link: &str) -> CmdResult<LinkInfo> {
     }
     handoff::history::spawn(app, None);
     Ok(info)
-}
-
-/// Forgets the linked computer.
-#[tauri::command]
-pub async fn unlink_computer(
-    app: AppHandle,
-    remote: State<'_, RemoteControlState>,
-) -> CmdResult<()> {
-    handoff::clear().await?;
-    remote.select_phone(&app);
-    Ok(())
-}
-
-/// "Resume here": the linked computer's playback moves to this device.
-#[tauri::command]
-pub async fn handoff_pull(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    remote: State<'_, RemoteControlState>,
-) -> CmdResult<()> {
-    handoff::pull(&linked().await?, &state.player).await?;
-    remote.select_phone(&app);
-    handoff::history::spawn(&app, None);
-    Ok(())
-}
-
-/// "Continue on the computer": playback from here moves to the linked computer.
-#[tauri::command]
-pub async fn handoff_push(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    remote: State<'_, RemoteControlState>,
-) -> CmdResult<()> {
-    let link = linked().await?;
-    let via_lan = handoff::push(&link, &state.player).await?;
-    if via_lan && let Ok(view) = link.fetch_remote_view_lan().await {
-        remote.select_computer(&app, link, Some(view));
-    }
-    handoff::history::spawn(&app, None);
-    Ok(())
-}
-
-/// Active playback target and mirrored PC state (#176).
-#[tauri::command]
-pub async fn remote_control_state(
-    remote: State<'_, RemoteControlState>,
-) -> CmdResult<RemoteControlSnapshot> {
-    Ok(remote.snapshot())
-}
-
-/// Switches the active playback target between this phone and the linked computer (#176).
-#[tauri::command]
-pub async fn set_playback_target(
-    app: AppHandle,
-    target: PlaybackTarget,
-    remote: State<'_, RemoteControlState>,
-) -> CmdResult<RemoteControlSnapshot> {
-    match target {
-        PlaybackTarget::Phone => Ok(remote.select_phone(&app)),
-        PlaybackTarget::Computer => {
-            let link = linked().await?;
-            Ok(remote.select_computer(&app, link, None))
-        }
-    }
-}
-
-/// Suspends or resumes the background SSE connection to the PC when the app goes hidden (#176).
-#[tauri::command]
-pub async fn set_remote_visible(
-    app: AppHandle,
-    visible: bool,
-    remote: State<'_, RemoteControlState>,
-) -> CmdResult<()> {
-    remote.set_visible(&app, visible);
-    Ok(())
-}
-
-/// Sends a playback or queue control command to the linked computer over the local network (#176).
-#[tauri::command]
-pub async fn remote_control_action(
-    app: AppHandle,
-    action: RemoteAction,
-    remote: State<'_, RemoteControlState>,
-) -> CmdResult<()> {
-    remote.send_action(&app, action).await
-}
-
-/// Syncs the listening history with the linked computer (#430): `force` for the
-/// Settings button, otherwise nothing if the last sync is very recent (opening the
-/// statistics). Date of the last successful sync, `null` without a linked computer.
-#[tauri::command]
-pub async fn sync_history(app: AppHandle, force: bool) -> CmdResult<Option<i64>> {
-    handoff::history::sync_now(&app, force).await
 }
 
 #[cfg(test)]
@@ -520,6 +423,20 @@ mod tests {
             assert!(!unknown.contains("unexpected internal failure"));
             assert!(!unknown.contains("code"));
         }
+    }
+
+    #[test]
+    fn a_scanned_link_must_be_local() {
+        let code = "H4KX9QMT2WZP";
+        assert!(scanned_link(&format!("http://203.0.113.5:47801/#{code}")).is_err());
+        assert!(scanned_link(&format!("http://example.com:47801/#{code}")).is_err());
+        for host in ["192.168.1.20:47801", "100.64.1.2:47801"] {
+            let link = scanned_link(&format!("http://{host}/#{code}")).unwrap();
+            assert_eq!(link.info().host, host);
+        }
+        assert!(scanned_link("not a link").is_err());
+        // Typed by hand: no restriction.
+        assert!(parse_link(&format!("http://203.0.113.5:47801/#{code}")).is_ok());
     }
 
     #[test]

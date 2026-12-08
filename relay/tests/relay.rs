@@ -137,6 +137,17 @@ async fn http(
 }
 
 #[tokio::test]
+async fn health_and_version_are_public() {
+    let addr = start(|_| {}).await;
+    let (status, _, body) = http(addr, "GET", "/healthz", "", "").await;
+    assert_eq!((status, body.as_str()), (200, "ok"));
+    let (status, _, body) = http(addr, "GET", "/version", "", "").await;
+    assert_eq!(status, 200);
+    assert_eq!(body, seaglass_relay::version());
+    assert!(body.starts_with(&format!("seaglass-relay {} ", env!("CARGO_PKG_VERSION"))));
+}
+
+#[tokio::test]
 async fn hosts_need_the_build_key() {
     let addr = start(|_| {}).await;
     let refused = connect_host(addr, "mauvaise").await.unwrap_err();

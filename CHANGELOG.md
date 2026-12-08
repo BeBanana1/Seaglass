@@ -11,6 +11,14 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.196
+
+- Android: the QR scanner only links a computer on the local network, like the `seaglass://link` pre-fill; an address typed by hand stays free (#215)
+- Desktop: at a gapless track change, the last position of the previous track can no longer show on the new one for a moment, nor preload the next track early (#216)
+- Desktop: the mouse side buttons go back and forward between pages, and Alt + → goes forward again to a page left with Back (#222)
+- chore: the relay reports its version and commit on `/version` (relay 0.2.0) (#217)
+- chore: linking and the remote control's connection to the PC move into their own files (#218)
+
 ## 0.5.195
 
 - Atelier: warning text (signal path verdict, import and audio output notices) is a little darker, for a wider contrast margin (#221)

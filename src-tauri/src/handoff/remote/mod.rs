@@ -6,29 +6,25 @@
 
 mod protocol;
 mod volume;
+mod watch;
 
 pub use protocol::RemoteAction;
 pub(crate) use protocol::SseParser;
 
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 use tokio::task::JoinHandle;
 
 use super::Link;
-use super::transport::RemoteError;
 use crate::i18n::tr;
 use crate::jam::remote::RemoteView;
+use watch::{set_error, spawn_watch};
 
 pub const EVENT: &str = "remote-control-state";
 /// Fired when Android hardware volume keys step the linked PC's volume (#192).
 pub const VOLUME_EVENT: &str = "remote-volume-step";
-
-const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(45);
-const INITIAL_BACKOFF: Duration = Duration::from_secs(1);
-const MAX_BACKOFF: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -273,176 +269,5 @@ impl RemoteControlState {
             return Err(err.message());
         }
         Ok(())
-    }
-}
-
-fn spawn_watch(
-    app: AppHandle,
-    inner: Arc<Mutex<Inner>>,
-    link: Link,
-    generation: u64,
-) -> JoinHandle<()> {
-    tokio::spawn(watch_loop(app, inner, link, generation))
-}
-
-fn is_current(inner: &Arc<Mutex<Inner>>, generation: u64) -> bool {
-    inner
-        .lock()
-        .is_ok_and(|g| g.generation == generation && g.snapshot.target == PlaybackTarget::Computer)
-}
-
-fn set_connected(
-    inner: &Arc<Mutex<Inner>>,
-    app: &AppHandle,
-    generation: u64,
-    mut view: RemoteView,
-) {
-    let snap = {
-        let Ok(mut guard) = inner.lock() else {
-            return;
-        };
-        if guard.generation != generation || guard.snapshot.target != PlaybackTarget::Computer {
-            return;
-        }
-        volume::apply_pending_volume(&mut guard, &mut view);
-        let next = RemoteControlSnapshot {
-            target: PlaybackTarget::Computer,
-            connection: RemoteConnection::Connected,
-            error: None,
-            host: guard.snapshot.host.clone(),
-            view: Some(view),
-        };
-        let changed = guard.snapshot != next;
-        guard.snapshot = next.clone();
-        volume::sync_volume_keys(&mut guard, inner);
-        if !changed {
-            return;
-        }
-        next
-    };
-    let _ = app.emit(EVENT, &snap);
-}
-
-fn set_error(
-    inner: &Arc<Mutex<Inner>>,
-    app: &AppHandle,
-    generation: u64,
-    err: &RemoteError,
-    stop_task: bool,
-) {
-    let snap = {
-        let Ok(mut guard) = inner.lock() else {
-            return;
-        };
-        if guard.generation != generation || guard.snapshot.target != PlaybackTarget::Computer {
-            return;
-        }
-        if matches!(err, RemoteError::CodeRefused) {
-            guard.code_refused = true;
-        }
-        volume::clear_volume_step(&mut guard);
-        if stop_task {
-            if let Some(task) = guard.task.take() {
-                task.abort();
-            }
-            guard.generation = guard.generation.wrapping_add(1);
-        }
-        let next = RemoteControlSnapshot {
-            target: PlaybackTarget::Computer,
-            connection: RemoteConnection::Error,
-            error: Some(err.message()),
-            host: guard.snapshot.host.clone(),
-            view: if err.is_fatal() {
-                None
-            } else {
-                guard.snapshot.view.clone()
-            },
-        };
-        let changed = guard.snapshot != next;
-        guard.snapshot = next.clone();
-        volume::sync_volume_keys(&mut guard, inner);
-        if !changed {
-            return;
-        }
-        next
-    };
-    let _ = app.emit(EVENT, &snap);
-}
-
-async fn watch_loop(app: AppHandle, inner: Arc<Mutex<Inner>>, link: Link, generation: u64) {
-    let mut backoff = INITIAL_BACKOFF;
-    loop {
-        if !is_current(&inner, generation) {
-            return;
-        }
-        // Check `POST /api/state` first: `/api/events` on a handoffs-only PC answers 200 and
-        // stays silent, whereas `POST /api/state` returns 404 immediately.
-        match link.fetch_remote_view_lan().await {
-            Ok(view) => {
-                set_connected(&inner, &app, generation, view);
-                backoff = INITIAL_BACKOFF;
-            }
-            Err(err) => {
-                set_error(&inner, &app, generation, &err, err.is_fatal());
-                if err.is_fatal() {
-                    return;
-                }
-                tokio::time::sleep(backoff).await;
-                backoff = (backoff * 2).min(MAX_BACKOFF);
-                continue;
-            }
-        }
-        match stream_events(&inner, &app, &link, generation).await {
-            Ok(()) => return,
-            Err(err) => {
-                if !is_current(&inner, generation) {
-                    return;
-                }
-                set_error(&inner, &app, generation, &err, err.is_fatal());
-                if err.is_fatal() {
-                    return;
-                }
-                tokio::time::sleep(backoff).await;
-                backoff = (backoff * 2).min(MAX_BACKOFF);
-            }
-        }
-    }
-}
-
-async fn stream_events(
-    inner: &Arc<Mutex<Inner>>,
-    app: &AppHandle,
-    link: &Link,
-    generation: u64,
-) -> Result<(), RemoteError> {
-    let client = Link::lan_stream_client().ok_or(RemoteError::Unreachable)?;
-    let mut response = client
-        .get(link.events_url())
-        .send()
-        .await
-        .map_err(|_| RemoteError::Unreachable)?;
-    match response.status().as_u16() {
-        200 => {}
-        401 => return Err(RemoteError::CodeRefused),
-        404 => return Err(RemoteError::RemoteDisabled),
-        429 => return Err(RemoteError::RateLimited),
-        _ => return Err(RemoteError::Unreachable),
-    }
-    let mut parser = SseParser::default();
-    loop {
-        if !is_current(inner, generation) {
-            return Ok(());
-        }
-        let chunk = match tokio::time::timeout(STREAM_IDLE_TIMEOUT, response.chunk()).await {
-            Ok(Ok(Some(bytes))) => bytes,
-            Ok(Ok(None)) | Ok(Err(_)) | Err(_) => return Err(RemoteError::Unreachable),
-        };
-        let payloads = parser.push(&chunk).map_err(|()| RemoteError::Unreachable)?;
-        for payload in payloads {
-            match serde_json::from_str::<RemoteView>(&payload) {
-                Ok(view) => set_connected(inner, app, generation, view),
-                Err(e) => tracing::warn!("Remote control: ignored malformed SSE state ({e})"),
-            }
-        }
     }
 }

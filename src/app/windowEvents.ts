@@ -1,5 +1,5 @@
-// Window handlers: keyboard shortcuts, pasted link, WebView2's context menu, focus of the
-// text fields on Android.
+// Window handlers: keyboard shortcuts, mouse side buttons, pasted link, WebView2's context
+// menu, focus of the text fields on Android.
 
 import type { Shell } from "./shell.svelte";
 import { commands } from "../lib/ipc";
@@ -98,10 +98,25 @@ export function onKeydown(shell: Shell, e: KeyboardEvent) {
     void commands.togglePause().catch(() => {});
   } else if (e.altKey && e.key === "ArrowLeft") {
     runAction("go.back");
+  } else if (e.altKey && e.key === "ArrowRight") {
+    runAction("go.forward");
   } else if (e.ctrlKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && !typing) {
     e.preventDefault();
     runAction(e.key === "ArrowUp" ? "play.volumeUp" : "play.volumeDown");
   }
+}
+
+// Mouse side buttons (#222): back (3) and forward (4), the same on WebView2 and WebKitGTK.
+// The default action is prevented on both press and release, so the WebView does nothing
+// of its own; the page changes on release, as in a browser. Desktop only: Android keeps
+// its system Back.
+const MOUSE_BACK = 3;
+const MOUSE_FORWARD = 4;
+
+export function onMouseSideButton(e: MouseEvent) {
+  if (platform.mobile || (e.button !== MOUSE_BACK && e.button !== MOUSE_FORWARD)) return;
+  e.preventDefault();
+  if (e.type === "mouseup") runAction(e.button === MOUSE_BACK ? "go.back" : "go.forward");
 }
 
 // No WebView2 menu (Back, Refresh, Print…) outside text fields and selections, where it is

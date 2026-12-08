@@ -99,6 +99,9 @@ async fn open_pipe(name: &str) -> Result<Pipe> {
 
 const MAX_PENDING_EVENTS: usize = 512;
 
+/// `time-pos` and `demuxer-cache-time` are coalesced (only the latest is kept, #166), but
+/// they keep their place: any other event first flushes the pending ones, so a position of
+/// the previous track never reaches the player after `playlist-pos` (#216).
 fn queue_event(
     ev: MpvEvent,
     pending_events: &mut VecDeque<MpvEvent>,
@@ -109,13 +112,23 @@ fn queue_event(
         MpvEvent::Property(Property::TimePos(_)) => *latest_pos = Some(ev),
         MpvEvent::Property(Property::DemuxerCacheTime(_)) => *latest_cache = Some(ev),
         ev => {
-            if pending_events.len() >= MAX_PENDING_EVENTS {
-                tracing::warn!("mpv event backlog full, dropping oldest event");
-                pending_events.pop_front();
+            for flushed in [latest_pos.take(), latest_cache.take()]
+                .into_iter()
+                .flatten()
+            {
+                push_bounded(pending_events, flushed);
             }
-            pending_events.push_back(ev);
+            push_bounded(pending_events, ev);
         }
     }
+}
+
+fn push_bounded(pending_events: &mut VecDeque<MpvEvent>, ev: MpvEvent) {
+    if pending_events.len() >= MAX_PENDING_EVENTS {
+        tracing::warn!("mpv event backlog full, dropping oldest event");
+        pending_events.pop_front();
+    }
+    pending_events.push_back(ev);
 }
 
 async fn io_task<S>(
@@ -241,5 +254,50 @@ mod tests {
             }
         }
         assert!(saw_time_pos);
+    }
+
+    /// A gapless transition (#216): the last position of track A, read while the channel is
+    /// full, must not reach the player after the switch to track B.
+    #[tokio::test]
+    async fn a_coalesced_position_keeps_its_place_before_the_track_change() {
+        let (client_pipe, server_pipe) = tokio::io::duplex(4096);
+        let (events_tx, mut events_rx) = mpsc::channel(1);
+        let (_tx, rx) = mpsc::channel(8);
+        tokio::spawn(io_task(client_pipe, rx, events_tx));
+
+        let (_srv_read, mut srv_write) = tokio::io::split(server_pipe);
+        let lines = [
+            json!({"event": "property-change", "id": 1, "name": "playlist-pos", "data": 0}),
+            json!({"event": "property-change", "id": 2, "name": "time-pos", "data": 205.0}),
+            json!({"event": "property-change", "id": 1, "name": "playlist-pos", "data": 1}),
+        ];
+        for line in lines {
+            srv_write
+                .write_all(format!("{line}\n").as_bytes())
+                .await
+                .unwrap();
+        }
+        // Everything is read before the channel (capacity 1) drains.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+
+        let mut events = Vec::new();
+        while let Ok(Some(ev)) =
+            tokio::time::timeout(Duration::from_millis(200), events_rx.recv()).await
+        {
+            events.push(ev);
+        }
+        drop(srv_write);
+        let switch = events
+            .iter()
+            .position(|ev| *ev == MpvEvent::Property(Property::PlaylistPos(Some(1))))
+            .expect("track change received");
+        let stale = events
+            .iter()
+            .position(|ev| *ev == MpvEvent::Property(Property::TimePos(Some(205.0))))
+            .expect("position received");
+        assert!(
+            stale < switch,
+            "stale position after the track change: {events:?}"
+        );
     }
 }

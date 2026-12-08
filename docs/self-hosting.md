@@ -92,6 +92,6 @@ Every option (`-PublishOnly`, `-Notes`, per-platform scripts): [`release.md`](re
 
 - **Updates**: install a build of version N from your folder, publish N+1, then start the installed copy. About 20 seconds later it offers "Install and restart" (desktop) or the new APK (Android). Nothing offered: check that `<SEAGLASS_UPDATE_BASE_URL>/latest.json` (or `android.json`) opens in a browser and names the new version, and that the installed build was made with your `.env` and your key (a build signed by another key is never offered).
 - **Manifests online**: `curl -sI <SEAGLASS_UPDATE_BASE_URL>/latest.json` answers `200`.
-- **Relay**: `curl https://<relay>/healthz` answers `ok`; then start an online Jam in the app (not "On the local network") and open its link from a phone on mobile data.
+- **Relay**: `curl https://<relay>/healthz` answers `ok` and `/version` the relay's version and commit (#217); then start an online Jam in the app (not "On the local network") and open its link from a phone on mobile data.
 - **Discord**: with Discord open on the same computer, play a track: the presence appears after a few seconds.
 - **Last.fm**: in Settings › Application › Last.fm, connect an account, play past the scrobble threshold, and confirm the scrobble appears in your Last.fm history.
