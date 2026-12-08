@@ -11,6 +11,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.195
+
+- Atelier: warning text (signal path verdict, import and audio output notices) is a little darker, for a wider contrast margin (#221)
+- chore: the accessibility audit waits for the preview to open the view asked for, then runs late entrance animations to their end instead of freezing them mid-fade (#221)
+
 ## 0.5.194
 
 - "Save for later" button in the header of playlist and artist pages, next to the heart (#212)
