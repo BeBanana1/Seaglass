@@ -26,22 +26,50 @@ function showJoin(error) {
 
 async function join(candidate) {
   code = candidate.replace(/[\s-]/g, "").toUpperCase();
+  // The first call derives the code's key (PBKDF2, about a second on a phone).
+  const button = $("connect");
+  button.disabled = true;
+  button.textContent = t.connecting;
   try {
     await api("join");
   } catch (e) {
     if (!lostAccess(e)) showJoin(message(e.kind));
     return;
+  } finally {
+    button.disabled = false;
+    button.textContent = t.connect;
   }
   localStorage.setItem(CODE_KEY, code);
+  keepKey();
   $("join").hidden = true;
   $("remote").hidden = false;
   updateAppLink();
   openEvents();
 }
 
-function openEvents() {
+/** Bumped on every close: a stream asked for before it is not opened. */
+let eventsRound = 0;
+let eventsRetry = null;
+const EVENTS_RETRY_MS = 3000;
+
+/**
+ * State stream with a single-use token, asked through a sealed call (#227): the code never
+ * goes in the URL. On an error the page asks for a fresh token itself: the browser's own
+ * reconnection would reuse the spent one, and each refusal counts against this address.
+ */
+async function openEvents() {
   closeEvents();
-  events = new EventSource(`api/events?code=${encodeURIComponent(code)}`);
+  const round = eventsRound;
+  let token;
+  try {
+    ({ token } = await api("events/token"));
+  } catch (e) {
+    // A code changed from the computer is refused here.
+    if (round === eventsRound && !lostAccess(e)) retryEvents();
+    return;
+  }
+  if (round !== eventsRound || typeof token !== "string") return;
+  events = new EventSource(`api/events?token=${encodeURIComponent(token)}`);
   events.onmessage = (event) => {
     try {
       render(JSON.parse(event.data));
@@ -49,18 +77,22 @@ function openEvents() {
       // Unreadable message: the next one will replace it.
     }
   };
-  // The browser reconnects on its own; a code changed from the computer makes it fail in a
-  // loop: check it once.
-  events.onerror = async () => {
-    try {
-      await api("join");
-    } catch (e) {
-      lostAccess(e);
-    }
+  events.onerror = () => {
+    closeEvents();
+    retryEvents();
   };
 }
 
+function retryEvents() {
+  clearTimeout(eventsRetry);
+  eventsRetry = setTimeout(() => {
+    if (code && !$("remote").hidden) openEvents();
+  }, EVENTS_RETRY_MS);
+}
+
 function closeEvents() {
+  eventsRound += 1;
+  clearTimeout(eventsRetry);
   events?.close();
   events = null;
 }

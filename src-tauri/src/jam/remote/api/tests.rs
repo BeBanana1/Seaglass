@@ -175,6 +175,11 @@ async fn serves_its_own_page_without_code() {
     let text = script.find("const TEXT = {").unwrap_or(usize::MAX);
     let startup = script.find("// --- Startup").unwrap_or(0);
     assert!(text < startup);
+    // Sealed calls only (#227): the library after the dictionary, whose "use strict" opens
+    // the script, and the code never in a header.
+    let sealing = script.find("var SeaglassSealed=").unwrap_or(0);
+    assert!(text < sealing && sealing < startup);
+    assert!(!script.contains("X-Jam-Code"));
     // The guests' page is not served here.
     assert_eq!(call(addr, "GET", "/jam.js", "", "").await.0, 404);
 }
@@ -452,6 +457,8 @@ async fn the_relay_route_waits_for_a_pairing_window() {
 #[tokio::test]
 #[ignore]
 async fn remote_page_preview() {
+    // The page derives the sealing key with the release's rounds (#227).
+    crate::handoff::sealed::TEST_ROUNDS.store(100_000, std::sync::atomic::Ordering::Relaxed);
     let listener = TcpListener::bind("127.0.0.1:47899").await.unwrap();
     let site = Arc::new(RemoteSite {
         owner: Arc::new(Owner::new(CODE.into())),

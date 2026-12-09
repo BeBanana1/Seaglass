@@ -21,7 +21,7 @@ This file holds the instructions for any coding agent. It only keeps what matter
 |---|---|
 | App | Tauri 2 |
 | Backend | Rust stable, `tokio`, `serde`, `reqwest` (rustls), `thiserror` + `anyhow`, `tracing` |
-| Frontend | Svelte 5 + TypeScript + Vite, `pnpm`, `vitest` tests, Prettier (+ `prettier-plugin-svelte`), `@phosphor-icons/core` (dev only: SVG icon assets bundled at build time, #181), `axe-core` (dev only: accessibility audit, #113) |
+| Frontend | Svelte 5 + TypeScript + Vite, `pnpm`, `vitest` tests, Prettier (+ `prettier-plugin-svelte`), `@phosphor-icons/core` (dev only: SVG icon assets bundled at build time, #181), `axe-core` (dev only: accessibility audit, #113), `@noble/hashes` + `@noble/ciphers` (dev only: built into the remote page's committed `sealed.js`, `pnpm build:remote-crypto`, #227) |
 | Audio | mpv driven over JSON IPC (named pipe on Windows, Unix socket on Linux; Tauri sidecar in Windows release builds); Media3 on Android |
 | Storage | SQLite (`rusqlite`) for the queue, settings and metadata cache |
 | Secrets | `keyring` (Windows Credential Manager, Linux Secret Service via `sync-secret-service`) and Android Keystore |

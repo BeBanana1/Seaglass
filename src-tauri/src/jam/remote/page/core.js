@@ -2,9 +2,15 @@
 
 const $ = (id) => document.getElementById(id);
 const CODE_KEY = "seaglass-remote-code";
+/** The code's sealing key (#227), kept next to the code so PBKDF2 runs once per code. */
+const LAN_KEY = "seaglass-remote-key";
 const SEARCH_DELAY = 400;
 
 let code = localStorage.getItem(CODE_KEY) || "";
+/** `{ code, key, id }`: the sealing key of `code`, once derived. */
+let lan = null;
+/** PC's clock minus this phone's, in ms, learned from a `clock` refusal. */
+let clockOffset = 0;
 let events = null;
 let state = null;
 /** Moment `state.position` was received, to advance the bar between two sends. */
@@ -19,20 +25,91 @@ class ApiError extends Error {
   }
 }
 
-async function api(path, body) {
-  let res;
+/** The key kept for `code`, if any. */
+function storedKey() {
   try {
-    res = await fetch(`api/${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Jam-Code": code },
-      body: JSON.stringify(body || {}),
-    });
+    const kept = JSON.parse(localStorage.getItem(LAN_KEY) || "null");
+    const key = kept && kept.code === code && SeaglassSealed.fromHex(kept.key);
+    if (key && key.length === 32 && /^[0-9a-f]{32}$/.test(kept.id)) return { code, key, id: kept.id };
   } catch {
-    throw new ApiError("network");
+    // Unreadable: derived again.
   }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data.error || "backend");
-  return data;
+  return null;
+}
+
+/** Kept once the PC accepted it (`join`), so a wrong code is never kept. */
+function keepKey() {
+  if (lan?.code !== code) return;
+  const kept = { code, key: SeaglassSealed.toHex(lan.key), id: lan.id };
+  localStorage.setItem(LAN_KEY, JSON.stringify(kept));
+}
+
+function forgetCode() {
+  localStorage.removeItem(CODE_KEY);
+  localStorage.removeItem(LAN_KEY);
+  code = "";
+  lan = null;
+}
+
+async function lanKey() {
+  if (lan?.code === code) return lan;
+  const forCode = code;
+  const found = storedKey() || { code: forCode, ...(await SeaglassSealed.deriveKey(forCode)) };
+  if (forCode === code) lan = found;
+  return found;
+}
+
+/**
+ * Call to the PC, sealed (#227) as the linked phone's are (#220, `handoff/lan.rs`): the code
+ * never travels in clear on the local network. Same request inside as in plain HTTP.
+ */
+async function api(path, body) {
+  let key;
+  try {
+    key = await lanKey();
+  } catch {
+    throw new ApiError("backend");
+  }
+  const plain = JSON.stringify(body || {});
+  for (const retry of [false, true]) {
+    const request = { at: Date.now() + clockOffset, path: `/api/${path}`, code: key.code, body: plain };
+    const { packet, nonce } = SeaglassSealed.seal(key.key, request);
+    let res;
+    try {
+      res = await fetch("api/sealed", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", "X-Jam-Lan": key.id },
+        body: packet,
+      });
+    } catch {
+      throw new ApiError("network");
+    }
+    if (res.ok) {
+      let answer = null;
+      try {
+        answer = SeaglassSealed.open(key.key, nonce, new Uint8Array(await res.arrayBuffer()));
+      } catch {
+        throw new ApiError("network");
+      }
+      if (!answer) throw new ApiError("backend");
+      let data = {};
+      try {
+        data = JSON.parse(answer.body) || {};
+      } catch {
+        // Empty or not JSON: nothing to read.
+      }
+      if (answer.status < 200 || answer.status > 299) throw new ApiError(data.error || "backend");
+      return data;
+    }
+    const data = await res.json().catch(() => ({}));
+    // Clocks out of step: once more with the PC's time.
+    if (res.status === 409 && data.error === "clock" && !retry && Number.isFinite(data.now)) {
+      clockOffset = data.now - Date.now();
+      continue;
+    }
+    throw new ApiError(data.error || "backend");
+  }
+  throw new ApiError("backend");
 }
 
 function message(kind) {
@@ -50,8 +127,7 @@ function message(kind) {
 /** Code refused (changed from the computer) or address blocked: back to the code screen. */
 function lostAccess(e) {
   if (!["code", "blocked"].includes(e.kind)) return false;
-  localStorage.removeItem(CODE_KEY);
-  code = "";
+  forgetCode();
   showJoin(message(e.kind));
   return true;
 }
