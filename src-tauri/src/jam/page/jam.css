@@ -698,7 +698,8 @@ body.locked {
   list-style: none;
 }
 
-.player {
+/* Scoped to the board: the remote page (#336) loads this sheet and has its own #player block. */
+.game-board .player {
   display: grid;
   grid-template-columns: 1.6em minmax(0, 1fr) auto auto;
   align-items: center;
@@ -707,11 +708,11 @@ body.locked {
   border-radius: 8px;
 }
 
-.player.me {
+.game-board .player.me {
   background: var(--raised);
 }
 
-.player .rank {
+.game-board .player .rank {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -722,20 +723,20 @@ body.locked {
   white-space: nowrap;
 }
 
-.player .you {
+.game-board .player .you {
   color: var(--muted);
 }
 
-.player .gain {
+.game-board .player .gain {
   font-size: 0.85rem;
   color: var(--muted);
 }
 
-.player .gain.good {
+.game-board .player .gain.good {
   color: var(--accent);
 }
 
-.player .score {
+.game-board .player .score {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
