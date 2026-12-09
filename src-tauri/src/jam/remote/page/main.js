@@ -5,8 +5,7 @@ $("join-form").addEventListener("submit", (event) => {
   join($("code").value);
 });
 $("forget").addEventListener("click", () => {
-  localStorage.removeItem(CODE_KEY);
-  code = "";
+  forgetCode();
   showJoin();
 });
 $("query").placeholder = t.searchPlaceholder;

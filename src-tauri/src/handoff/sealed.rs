@@ -78,7 +78,11 @@ impl TunnelKey {
 
     /// nonce ‖ ciphertext ‖ tag; empty if sealing failed (only beyond 256 GiB per packet).
     fn seal_raw(&self, aad: &[u8], plain: &[u8]) -> (Vec<u8>, NonceBytes) {
-        let nonce: NonceBytes = rand::random();
+        self.seal_with(rand::random(), aad, plain)
+    }
+
+    /// [`Self::seal_raw`] with a given nonce: tests' fixed vectors only.
+    fn seal_with(&self, nonce: NonceBytes, aad: &[u8], plain: &[u8]) -> (Vec<u8>, NonceBytes) {
         let mut data = plain.to_vec();
         let sealed = self.0.seal_in_place_append_tag(
             Nonce::assume_unique_for_key(nonce),
@@ -177,8 +181,22 @@ pub fn open_response(
 
 /// PBKDF2 rounds of the LAN key: once per code on each side (about 0.1 s on a phone), and
 /// about 10⁵ times the cost of each guess for whoever searches the code's 60 bits offline
-/// from a captured packet. Fewer in tests, where every server derives it.
-const LAN_ROUNDS: u32 = if cfg!(test) { 1_000 } else { 100_000 };
+/// from a captured packet. Fewer in tests, where every server derives it ([`TEST_ROUNDS`]).
+/// The browser remote page derives the same key (#227, `ROUNDS` in
+/// `jam/remote/page/crypto/entry.js`).
+const LAN_ROUNDS_RELEASE: u32 = 100_000;
+
+/// Tests: rounds of [`LanKey::derive`]. The remote page's preview sets the release count,
+/// which the page uses.
+#[cfg(test)]
+pub static TEST_ROUNDS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1_000);
+
+fn lan_rounds() -> u32 {
+    #[cfg(test)]
+    return TEST_ROUNDS.load(std::sync::atomic::Ordering::Relaxed);
+    #[cfg(not(test))]
+    LAN_ROUNDS_RELEASE
+}
 
 /// Key of the phone's calls to its PC on the local network (#220), derived from the owner
 /// code: no change to the QR code or the linking, and a "New code" changes it too.
@@ -200,8 +218,12 @@ impl LanKey {
     /// `code` in its canonical form (12 characters, upper case, no dash); `None` only if the
     /// AEAD refused a 32-byte key, which it never does.
     pub fn derive(code: &str) -> Option<Self> {
+        Self::derive_with(code, lan_rounds())
+    }
+
+    fn derive_with(code: &str, rounds: u32) -> Option<Self> {
         let mut bytes = [0u8; 32];
-        let rounds = NonZeroU32::new(LAN_ROUNDS).unwrap_or(NonZeroU32::MIN);
+        let rounds = NonZeroU32::new(rounds).unwrap_or(NonZeroU32::MIN);
         pbkdf2::derive(
             pbkdf2::PBKDF2_HMAC_SHA256,
             rounds,
@@ -432,6 +454,38 @@ mod tests {
         let relay = STANDARD.encode(&packet);
         assert!(open_request(&key.key, TUNNEL, &relay).is_none());
     }
+
+    /// The browser remote page's sealing (#227) gives the same bytes: the same values are
+    /// checked by `src/lib/remoteSealed.test.ts` against the page's `sealed.js`.
+    #[test]
+    fn lan_sealing_matches_the_remote_page() {
+        let key = LanKey::derive_with("AB23CDEF45GH", LAN_ROUNDS_RELEASE).unwrap();
+        assert_eq!(key.id(), "0ca9312854957af14d6a2401daaf380e");
+        let request = Request {
+            at: 1_767_225_600_000,
+            path: "/api/join".into(),
+            code: "AB23CDEF45GH".into(),
+            body: "{}".into(),
+        };
+        let nonce: NonceBytes = std::array::from_fn(|i| i as u8 + 1);
+        let plain = serde_json::to_vec(&request).unwrap();
+        let (packet, _) = key.key.seal_with(nonce, LAN_REQUEST_AAD, &plain);
+        assert_eq!(hex(&packet), PAGE_REQUEST);
+        assert_eq!(open_lan_request(&key, &packet), Some((request, nonce)));
+        let response = Response {
+            status: 200,
+            body: "{\"ok\":true}".into(),
+        };
+        let plain = serde_json::to_vec(&response).unwrap();
+        let answer_nonce: NonceBytes = std::array::from_fn(|i| i as u8 + 13);
+        let (answer, _) = key
+            .key
+            .seal_with(answer_nonce, &lan_response_aad(&nonce), &plain);
+        assert_eq!(hex(&answer), PAGE_RESPONSE);
+    }
+
+    const PAGE_REQUEST: &str = "0102030405060708090a0b0cff063e55a81a34f80b61d329761fd5570911325ce721703ef865c7665def0bbdbe166e66d1a7345e24896d1772b89e2235d3e460322afb443a1068544cd72f69d51d20279b756c6a36aaa39b3207ee395545bd77d4de066112";
+    const PAGE_RESPONSE: &str = "0d0e0f101112131415161718eea040bbf61d66961ad25eab1b6eeaa9b17d78e357f34040fc1cab997843896557b78ad6f02bc2d61e5c6b82477b467a711329b4a8";
 
     #[test]
     fn replays_and_old_requests_are_refused() {

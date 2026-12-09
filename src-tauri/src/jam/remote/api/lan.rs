@@ -16,7 +16,7 @@
 //! - The state stream (`GET /api/events`) cannot carry a header: the phone asks for a
 //!   single-use token through a sealed `api/events/token`, valid [`TOKEN_TTL`].
 //!
-//! The browser remote page stays plain HTTP (#62): it cannot hold the key.
+//! The browser remote page (#62) seals its calls the same way (#227, `page/crypto/`).
 
 use std::collections::VecDeque;
 use std::net::IpAddr;

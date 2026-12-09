@@ -94,6 +94,15 @@ jobs:
           pnpm test
           pnpm build
 
+      # The remote page's crypto bundle (#227, docs/jam.md): committed, rebuilt here from
+      # `entry.js` and the pinned `@noble` packages. Changing either without committing the
+      # rebuilt `sealed.js` fails.
+      - name: Remote page crypto bundle
+        run: |
+          pnpm build:remote-crypto
+          git status --porcelain -- src-tauri/src/jam/remote/page/crypto/
+          test -z "$(git status --porcelain -- src-tauri/src/jam/remote/page/crypto/)"
+
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: rustfmt, clippy

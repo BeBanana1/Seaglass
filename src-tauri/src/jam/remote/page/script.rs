@@ -4,6 +4,10 @@
 concat!(
     include_str!("text.js"),
     "\n",
+    // The sealing library (#227), built by `pnpm build:remote-crypto`: after `text.js`, whose
+    // `"use strict"` must open the script.
+    include_str!("crypto/sealed.js"),
+    "\n",
     include_str!("core.js"),
     "\n",
     include_str!("live.js"),

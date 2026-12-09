@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.199
+
+- Desktop: the browser remote page encrypts its calls to the computer on the local network too, so its code no longer travels in clear on a shared Wi-Fi (#227)
+
 ## 0.5.198
 
 - Once the linked computer has answered encrypted calls, the app refuses to go back to unencrypted ones with it, even after a restart or a new link (only Unlink resets it), so a device posing as it on the network cannot make the code travel in clear (#226)

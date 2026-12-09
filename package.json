@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:remote-crypto": "vite build --config vite.remote-crypto.config.ts",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "format": "prettier --write src e2e",
@@ -17,6 +18,8 @@
     "@tauri-apps/api": "^2.12.4"
   },
   "devDependencies": {
+    "@noble/ciphers": "2.4.0",
+    "@noble/hashes": "2.4.0",
     "@phosphor-icons/core": "2.1.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@tauri-apps/cli": "^2.12.4",
