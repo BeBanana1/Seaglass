@@ -1,9 +1,8 @@
 ---
-// Download cards (#517). Static: /download.js (public/) fills each platform from its manifest
-// in /updates/ (windows.json, android.json, linux.json, written by the release scripts); a card
-// stays hidden until its manifest is online. Its button points to the GitHub release when
-// /updates/github.json has the same version (#139), otherwise to the server. The script also puts the visitor's system first
-// and marks it (#48). The steps live in the installation guide, not here. External script:
+// Download cards (#517). Static: /download.js (public/) fills each platform from
+// /downloads.json, the manifests of the latest release (windows.json, android.json, linux.json)
+// written by scripts/publish-site.ps1 when the site is built (#232); a platform missing there
+// keeps its card hidden. The script also puts the visitor's system first and marks it (#48). The steps live in the installation guide, not here. External script:
 // the server's CSP forbids inline code.
 ---
 

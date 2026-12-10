@@ -10,7 +10,8 @@
   3. Puts the files to publish in `release/`:
        release/linux.json                          manifest read by the download page
        release/<version>/Seaglass_<version>_amd64.AppImage
-  4. With -Publish: copies the AppImage then the manifest to SEAGLASS_RELEASE_DEST, sets the
+  4. With -Publish: copies the AppImage then the manifest to SEAGLASS_RELEASE_DEST if it is
+     set (#232: otherwise the GitHub release is the publication), sets the
      tag `v<version>` if it does not exist (otherwise it must point to HEAD), then attaches
      the AppImage to the tag's GitHub release (`github-release.ps1`, unless -SkipGitHubRelease).
 
@@ -32,7 +33,7 @@
     SEAGLASS_LINUX_GLIBC_MAX   newest glibc allowed (default: 2.35, Ubuntu 22.04's)
     SEAGLASS_UPDATE_BASE_URL   public URL of the updates folder (required; environment or .env)
     SEAGLASS_UPDATER_PUBKEY    updater public key (default: <private key>.pub)
-    SEAGLASS_RELEASE_DEST      publishing destination (see release.ps1)
+    SEAGLASS_RELEASE_DEST      server copy, optional with GitHub (see release.ps1)
     SEAGLASS_SIGNING_KEY       updater private key (default: ~/.tauri/seaglass.key)
     TAURI_SIGNING_PRIVATE_KEY_PASSWORD
                                key password (see release.ps1)
@@ -77,7 +78,6 @@ if ($dirty -and ($Publish -or -not $AllowDirty)) {
 $tagExists = [bool](git tag --list $tag)
 if ($Publish) {
     Assert-ReleaseBranch
-    if (-not $env:SEAGLASS_RELEASE_DEST) { Fail "SEAGLASS_RELEASE_DEST is not set" }
     if ($tagExists -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
         Fail "tag $tag exists on another commit: bump VERSION before publishing"
     }
@@ -89,6 +89,8 @@ $updateBase = Use-UpdateBaseUrl
 # The manifests and files published to the server carry its own address (#141): the same one
 # unless the app reads the GitHub release.
 $serverUrl = Get-ServerBaseUrl $updateBase
+# $null: no server copy, the GitHub release is the publication (#232).
+$dest = Get-ReleaseDest $updateBase
 $imageName = "Seaglass_${version}_amd64.AppImage"
 $out = Join-Path $root "release\$version"
 $imageOut = Join-Path $out $imageName
@@ -199,24 +201,27 @@ if (-not $Publish) {
     exit 0
 }
 
-Step "publishing to $env:SEAGLASS_RELEASE_DEST"
-$dest = $env:SEAGLASS_RELEASE_DEST
-# The manifest goes last: the page only offers the version once the AppImage is in place.
-$ssh = Split-SshDestination $dest
-if ($ssh) {
-    $sshHost, $remotePath = $ssh
-    ssh -n $sshHost "mkdir -p '$remotePath/$version' && chmod 755 '$remotePath/$version'"
-    if ($LASTEXITCODE -ne 0) { Fail "could not create the version folder" }
-    scp $imageOut $sigOut "$dest/$version/"
-    if ($LASTEXITCODE -ne 0) { Fail "scp failed (AppImage)" }
-    scp $manifestPath "$dest/linux.json"
-    if ($LASTEXITCODE -ne 0) { Fail "scp failed (manifest)" }
-    ssh -n $sshHost "chmod 644 '$remotePath/$version/$imageName' '$remotePath/$version/$imageName.sig' '$remotePath/linux.json'"
-    if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
+if ($dest) {
+    Step "publishing to $dest"
+    # The manifest goes last: the page only offers the version once the AppImage is in place.
+    $ssh = Split-SshDestination $dest
+    if ($ssh) {
+        $sshHost, $remotePath = $ssh
+        ssh -n $sshHost "mkdir -p '$remotePath/$version' && chmod 755 '$remotePath/$version'"
+        if ($LASTEXITCODE -ne 0) { Fail "could not create the version folder" }
+        scp $imageOut $sigOut "$dest/$version/"
+        if ($LASTEXITCODE -ne 0) { Fail "scp failed (AppImage)" }
+        scp $manifestPath "$dest/linux.json"
+        if ($LASTEXITCODE -ne 0) { Fail "scp failed (manifest)" }
+        ssh -n $sshHost "chmod 644 '$remotePath/$version/$imageName' '$remotePath/$version/$imageName.sig' '$remotePath/linux.json'"
+        if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
+    } else {
+        New-Item -ItemType Directory -Force (Join-Path $dest $version) | Out-Null
+        Copy-Item $imageOut, $sigOut (Join-Path $dest $version) -Force
+        Copy-Item $manifestPath (Join-Path $dest 'linux.json') -Force
+    }
 } else {
-    New-Item -ItemType Directory -Force (Join-Path $dest $version) | Out-Null
-    Copy-Item $imageOut, $sigOut (Join-Path $dest $version) -Force
-    Copy-Item $manifestPath (Join-Path $dest 'linux.json') -Force
+    Write-Host "    no SEAGLASS_RELEASE_DEST: the GitHub release is the publication"
 }
 
 if ($tagExists) {
@@ -227,21 +232,10 @@ if ($tagExists) {
     git push origin $tag
     if ($LASTEXITCODE -ne 0) { Fail "tag push failed" }
 }
+if ($SkipGitHubRelease) {
+    Write-Host "Seaglass $version ready, GitHub release left to the caller." -ForegroundColor Green
+    exit 0
+}
+Invoke-GitHubRelease $version $dest 'the AppImage'
 Write-Host "Seaglass $version AppImage published." -ForegroundColor Green
 Write-Host "    updates: offered once latest.json is uploaded by the Windows publication (release.ps1)"
-if ($SkipGitHubRelease) { exit 0 }
-
-# The AppImage is already online: a failure here is only a warning (#108): the server already
-# serves it, only the builds that read the GitHub release (#141) wait for it.
-try {
-    & (Join-Path $PSScriptRoot 'github-release.ps1') -Version $version
-    $githubOk = $LASTEXITCODE -eq 0
-} catch {
-    Write-Host "ERROR: $_" -ForegroundColor Red
-    $githubOk = $false
-}
-if (-not $githubOk) {
-    Write-Host ("WARNING: AppImage not attached to the GitHub release, it stays published.`n" +
-        "    Builds that read the GitHub release (#141) do not see it yet.`n" +
-        "    To redo it alone: powershell -File scripts/github-release.ps1") -ForegroundColor Yellow
-}

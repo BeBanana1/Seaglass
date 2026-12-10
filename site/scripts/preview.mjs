@@ -1,7 +1,7 @@
 // Local preview of the built site (`pnpm build` then `pnpm preview`) under the server's real
 // headers (Caddy block in docs/release.md), so a CSP violation shows up in the browser console
-// before publishing. /updates/* is fetched from the live server: the download page shows the
-// published versions.
+// before publishing. The download page reads dist/downloads.json, written by
+// `scripts/publish-site.ps1 -NoPublish` (#232); after a bare `pnpm build` it shows no version.
 import { createServer } from "node:http";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { dirname, extname, join, resolve, sep } from "node:path";
@@ -9,7 +9,6 @@ import { fileURLToPath } from "node:url";
 
 const dist = await realpath(join(dirname(fileURLToPath(import.meta.url)), "..", "dist"));
 const port = Number(process.env.PORT ?? 4321);
-const LIVE = "https://seaglass.bebanana.ch";
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; " +
   "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -47,12 +46,6 @@ createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   res.setHeader("Content-Security-Policy", url.pathname.startsWith("/try/") ? TRY_CSP : CSP);
   res.setHeader("X-Content-Type-Options", "nosniff");
-  if (url.pathname.startsWith("/updates/")) {
-    const live = await fetch(LIVE + url.pathname).catch(() => null);
-    res.writeHead(live?.status ?? 502, { "Content-Type": "application/json" });
-    res.end(live ? Buffer.from(await live.arrayBuffer()) : "");
-    return;
-  }
   let decoded;
   try {
     decoded = decodeURIComponent(url.pathname);

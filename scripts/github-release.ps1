@@ -5,11 +5,12 @@
 .DESCRIPTION
   Called by `release.ps1`, `release-android.ps1` or `release-linux.ps1` with -Publish, or by
   `release-all.ps1` once the tag is pushed, or alone if that step failed. Nothing is rebuilt:
-  the attachments are exactly the files published on the update server, taken from
-  `release/` (those that exist; at least the installer, the APK or the AppImage):
+  the attachments are the files of the build, taken from `release/` (those that exist; at
+  least the installer, the APK or the AppImage):
     release/<version>/Seaglass_<version>_x64-setup.exe
     release/<version>/Seaglass_<version>_x64-setup.exe.sig   (if it exists)
     release/latest.json                       (only if it describes this version)
+    release/windows.json                      (only if it describes this version)
     release/<version>/Seaglass_<version>_arm64.apk
     release/android.json                      (only if it describes this version)
     release/<version>/Seaglass_<version>_amd64.AppImage
@@ -22,19 +23,13 @@
 
   The manifests attached are copies (`release/github/`) whose addresses point to the
   release's own attachments (#141): builds compiled with the GitHub address
-  (`https://github.com/<owner>/<repo>/releases/latest/download`) read them there. So that
+  (`https://github.com/<owner>/<repo>/releases/latest/download`) read them there, and so does
+  `publish-site.ps1` for the download page (windows.json, android.json, linux.json, #232). So that
   `latest/download/` never serves a half-uploaded release, a new release is created without
   being "Latest", the packages go up before the manifests, every manifest address is checked
   against the attachments, and only then the release becomes "Latest" (unless a higher `v*`
   tag exists: a rerun for an older version never moves it back). A platform missing from the
   latest release has no manifest there (404, no update): publish with `release-all.ps1`.
-
-  Then writes `release/github.json` (#139), the download links of the website: for each
-  platform attached (windows, android, linux), the version and the attachment's address as
-  GitHub gives it, merged with the previous file (a run that only attaches the APK keeps the
-  Windows entry). It goes to SEAGLASS_RELEASE_DEST next to the other manifests; the page only
-  uses an entry whose version is the one of the platform's manifest, otherwise the server's
-  link. Without a destination, or if the copy fails: a warning, the release stays.
 
   Goes through the GitHub CLI (`gh`), never through its default login: the token is given
   explicitly, so that a release never goes out under another account signed in on the PC.
@@ -99,6 +94,9 @@ if (Test-Path $setup) {
     if (Test-Path "$setup.sig") { $packages += "$setup.sig" }
     $desktop = Read-Manifest 'latest.json'
     if ($desktop) { $manifests += $desktop; $notes = $desktop.notes }
+    # The download page's manifest (#232), read by publish-site.ps1.
+    $page = Read-Manifest 'windows.json'
+    if ($page) { $manifests += $page }
 }
 $apk = Join-Path $root "release\$Version\Seaglass_${Version}_arm64.apk"
 if (Test-Path $apk) {
@@ -241,61 +239,4 @@ try {
 } finally { $env:GH_TOKEN = $previousToken }
 
 Write-Host "GitHub release: https://github.com/$repo/releases/tag/$tag" -ForegroundColor Green
-
-# --- Website links (#139) ---------------------------------------------------------------
-# Everything above is done: a failure here is only a warning, the page keeps the server's links.
-function Warn($message) { Write-Host "WARNING: $message" -ForegroundColor Yellow }
-
-$urls = @{}
-foreach ($line in @($assets)) {
-    $name, $url = "$line" -split "`t", 2
-    if ($name -and $url) { $urls[$name.Trim()] = $url.Trim() }
-}
-$linksPath = Join-Path $root 'release\github.json'
-$links = [ordered]@{}
-if (Test-Path $linksPath) {
-    try {
-        $previous = Get-Content $linksPath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
-        foreach ($property in $previous.PSObject.Properties) { $links[$property.Name] = $property.Value }
-    } catch { Warn "release\github.json unreadable: rewritten" }
-}
-$platformFiles = [ordered]@{ windows = $setup; android = $apk; linux = $appImage }
-$added = @()
-foreach ($platform in $platformFiles.Keys) {
-    $file = $platformFiles[$platform]
-    if (-not (Test-Path $file)) { continue }
-    $url = $urls[(Split-Path $file -Leaf)]
-    if (-not $url -or -not $url.StartsWith('https://github.com/')) {
-        Warn "no GitHub address for $(Split-Path $file -Leaf)"
-        continue
-    }
-    $links[$platform] = [ordered]@{ version = $Version; url = $url }
-    $added += $platform
-}
-if (-not $added) { Warn "no website link written"; exit 0 }
-$json = $links | ConvertTo-Json -Depth 3
-[System.IO.File]::WriteAllText($linksPath, $json, [System.Text.UTF8Encoding]::new($false))
-Write-Host "    website links: release\github.json ($($added -join ', '))"
-
-$dest = Get-ReleaseSetting 'SEAGLASS_RELEASE_DEST'
-if (-not $dest) {
-    Warn "SEAGLASS_RELEASE_DEST not set: release\github.json not published, the website keeps the server's links"
-    exit 0
-}
-# Same target forms as the release scripts: "host:..." / "user@host:..." or a folder.
-$ssh = Split-SshDestination $dest
-if ($ssh) {
-    $sshHost, $remotePath = $ssh
-    scp $linksPath "$dest/github.json"
-    if ($LASTEXITCODE -ne 0) { Warn "scp failed (github.json): the website keeps the server's links"; exit 0 }
-    # scp carries over Windows permissions that are too wide.
-    ssh -n $sshHost "chmod 644 '$remotePath/github.json'"
-    if ($LASTEXITCODE -ne 0) { Warn "could not set the permissions of github.json on the server" }
-} else {
-    try {
-        New-Item -ItemType Directory -Force $dest | Out-Null
-        Copy-Item $linksPath (Join-Path $dest 'github.json') -Force -ErrorAction Stop
-    } catch { Warn "copy failed (github.json): $($_.Exception.Message)"; exit 0 }
-}
-Write-Host "    website links published: github.json" -ForegroundColor Green
 exit 0

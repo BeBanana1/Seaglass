@@ -11,7 +11,10 @@
      step 2 build, checked through their stamp), sets the tag, then creates the GitHub
      release with the installer, the APK and the AppImage (`github-release.ps1`). Windows
      goes last: it uploads latest.json, which also announces the AppImage to the updater
-     (#314).
+     (#314). The server copies only happen when SEAGLASS_RELEASE_DEST is set (#232): without
+     it, the GitHub release is the publication, and its failure stops the script.
+  4. With -Publish and SEAGLASS_SITE_DEST set: republishes the website (`publish-site.ps1`),
+     whose download page is built from the release just published (#232).
 
   -SkipLinux leaves Linux out (WSL or its build distribution missing).
 
@@ -47,6 +50,7 @@ $windows = Join-Path $PSScriptRoot 'release.ps1'
 $android = Join-Path $PSScriptRoot 'release-android.ps1'
 $linux = Join-Path $PSScriptRoot 'release-linux.ps1'
 $github = Join-Path $PSScriptRoot 'github-release.ps1'
+$site = Join-Path $PSScriptRoot 'publish-site.ps1'
 
 # --- 1. Checks -------------------------------------------------------------------
 # Repeated by each script; done here to fail before the builds.
@@ -56,7 +60,8 @@ $tag = "v$version"
 if (git status --porcelain) { Fail "there are uncommitted changes" }
 if ($Publish) {
     Assert-ReleaseBranch
-    if (-not $env:SEAGLASS_RELEASE_DEST) { Fail "SEAGLASS_RELEASE_DEST is not set" }
+    # $null: no server copy, the GitHub release is the publication (#232).
+    $dest = Get-ReleaseDest (Use-UpdateBaseUrl)
     if ((git tag --list $tag) -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
         Fail "tag $tag exists on another commit: bump VERSION before publishing"
     }
@@ -108,13 +113,27 @@ if ($LASTEXITCODE -ne 0) {
         "    powershell -File scripts/release.ps1 -PublishOnly")
 }
 
-# Everything is online: a failure here is only a warning (#108): the server already
-# serves it, only the builds that read the GitHub release (#141) wait for it.
+# With a server copy, everything is already online there: a failure here is only a warning
+# (#108). Without one (#232), the GitHub release is the publication.
 Step "GitHub release $tag"
 powershell @ps $github -Version $version
 if ($LASTEXITCODE -ne 0) {
-    Write-Host ("WARNING: GitHub release not created, the updates stay published.`n" +
-        "    Builds that read the GitHub release (#141) do not see it yet.`n" +
-        "    To redo it alone: powershell -File scripts/github-release.ps1") -ForegroundColor Yellow
+    $redo = "To redo it alone: powershell -File scripts/github-release.ps1"
+    if (-not $dest) { Fail "GitHub release failed: $tag is tagged but not published.`n    $redo" }
+    Write-Host ("WARNING: GitHub release not created, the updates stay published on the server.`n" +
+        "    Builds that read the GitHub release (#141) do not see it yet.`n    $redo") -ForegroundColor Yellow
 }
 Write-Host "`nSeaglass $version published for $platforms." -ForegroundColor Green
+
+# The download page is built from the release (#232): republish the site, demo included. A
+# failure leaves the previous page, which still offers the previous version.
+if (Get-ReleaseSetting 'SEAGLASS_SITE_DEST') {
+    Step "Website"
+    powershell @ps $site
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host ("WARNING: website not republished, its download page still shows the previous version.`n" +
+            "    To redo it alone: powershell -File scripts/publish-site.ps1") -ForegroundColor Yellow
+    }
+} else {
+    Write-Host "SEAGLASS_SITE_DEST not set: website not republished." -ForegroundColor Yellow
+}

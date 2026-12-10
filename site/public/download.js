@@ -1,7 +1,8 @@
 // Script of the download page (site/src/components/DownloadCards.astro, #517), served from
-// public/: the server's CSP forbids inline scripts. Each platform is published on its own by
-// its release script: its card only appears if its manifest is online and points to an HTTPS address.
-// The button prefers the file attached to the GitHub release (#139, see `link`).
+// public/: the server's CSP forbids inline scripts. /downloads.json is written when the site is
+// built (scripts/publish-site.ps1, #232) from the manifests of the latest release, so visitors
+// make no request to GitHub: { windows, android, linux }, each the platform's manifest
+// (version, url, size, notes). A card only appears if its platform is there with an HTTPS address.
 const platforms = ["windows", "android", "linux"];
 
 // The visitor's system (#48), whose card goes first. Android before Linux: its user agent says
@@ -15,14 +16,7 @@ function detect() {
   return null;
 }
 
-// GitHub release links (#139), written by scripts/github-release.ps1: an entry is only used for
-// the version its platform's manifest announces, so a release step still running, failed or
-// absent (an instance without GitHub) leaves the update server's link. Never hides a card.
-const github = fetch("/updates/github.json", { cache: "no-cache" })
-  .then((r) => (r.ok ? r.json() : null))
-  .catch(() => null);
-
-function safeHttpsUrl(raw, expectedHost) {
+function safeHttpsUrl(raw) {
   if (typeof raw !== "string") return null;
   let parsed;
   try {
@@ -31,19 +25,11 @@ function safeHttpsUrl(raw, expectedHost) {
     return null;
   }
   if (parsed.protocol !== "https:" || parsed.username || parsed.password) return null;
-  if (expectedHost && parsed.hostname !== expectedHost) return null;
   return parsed.href;
 }
 
-function link(id, m, links) {
-  const entry = links && links[id];
-  const githubUrl =
-    entry && entry.version === m.version ? safeHttpsUrl(entry.url, "github.com") : null;
-  return githubUrl ?? safeHttpsUrl(m.url);
-}
-
-function show(id, m, links) {
-  const href = link(id, m, links);
+function show(id, m) {
+  const href = safeHttpsUrl(m.url);
   const linkEl = document.getElementById(`${id}-link`);
   const metaEl = document.getElementById(`${id}-meta`);
   const cardEl = document.getElementById(id);
@@ -79,23 +65,20 @@ function showNotes(m) {
   document.getElementById("notes-card").hidden = false;
 }
 
-Promise.all(
-  platforms.map((id) =>
-    fetch(`/updates/${id}.json`, { cache: "no-cache" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then(async (m) => {
-        if (!m || !safeHttpsUrl(m.url)) return false;
-        if (!show(id, m, await github)) return false;
-        if (id === "windows") showNotes(m);
-        return true;
-      })
-      .catch(() => false),
-  ),
-).then((shown) => {
-  if (!shown.some(Boolean)) {
-    document.getElementById("none").hidden = false;
-    return;
-  }
-  const mine = detect();
-  if (mine && shown[platforms.indexOf(mine)]) recommend(mine);
-});
+fetch("/downloads.json", { cache: "no-cache" })
+  .then((r) => (r.ok ? r.json() : null))
+  .catch(() => null)
+  .then((data) => {
+    const shown = platforms.map((id) => {
+      const m = data && typeof data === "object" ? data[id] : null;
+      if (!m || typeof m !== "object" || !show(id, m)) return false;
+      if (id === "windows") showNotes(m);
+      return true;
+    });
+    if (!shown.some(Boolean)) {
+      document.getElementById("none").hidden = false;
+      return;
+    }
+    const mine = detect();
+    if (mine && shown[platforms.indexOf(mine)]) recommend(mine);
+  });

@@ -43,10 +43,23 @@ function Get-GitHubUpdateRepo([string]$url) {
     return $null
 }
 
+# Where the release scripts copy the files and manifests (#232): SEAGLASS_RELEASE_DEST, or
+# $null when nothing goes to a server. Optional when the app reads the GitHub release: the
+# release is then the publication. Required otherwise: nothing else would serve the update.
+function Get-ReleaseDest([string]$updateBase) {
+    $dest = Get-ReleaseSetting 'SEAGLASS_RELEASE_DEST'
+    if (-not $dest -and -not (Get-GitHubUpdateRepo $updateBase)) {
+        Fail ("SEAGLASS_RELEASE_DEST is not set (environment or .env): the app reads $updateBase,`n" +
+            "    so the files must be copied there")
+    }
+    return $dest
+}
+
 # Public address of SEAGLASS_RELEASE_DEST, written into the manifests published there (#141).
-# By default the updates folder itself. When the app reads the GitHub release, the server
-# still serves the installed versions built with its address: SEAGLASS_RELEASE_DEST_URL is
-# then required, and the release must go to the repository the app reads.
+# By default the updates folder itself. When the app reads the GitHub release, the release
+# must go to the repository the app reads; the manifests then carry the GitHub address
+# (github-release.ps1 rewrites them to the attachments), unless a server also gets a copy
+# (SEAGLASS_RELEASE_DEST, #232): SEAGLASS_RELEASE_DEST_URL is then its public address.
 function Get-ServerBaseUrl([string]$updateBase) {
     $url = Get-ReleaseSetting 'SEAGLASS_RELEASE_DEST_URL'
     $repo = Get-GitHubUpdateRepo $updateBase
@@ -56,9 +69,10 @@ function Get-ServerBaseUrl([string]$updateBase) {
             Fail ("SEAGLASS_UPDATE_BASE_URL reads the releases of $repo, but SEAGLASS_GITHUB_REPO is " +
                 "'$releaseRepo':`n    the app would refuse every update")
         }
+        if (-not (Get-ReleaseSetting 'SEAGLASS_RELEASE_DEST')) { return $updateBase }
         if (-not $url) {
             Fail ("SEAGLASS_RELEASE_DEST_URL is not set (environment or .env): public address of`n" +
-                "    SEAGLASS_RELEASE_DEST, read by the versions installed before the GitHub address")
+                "    SEAGLASS_RELEASE_DEST, written into the manifests copied there")
         }
     }
     if (-not $url) { return $updateBase }
@@ -67,6 +81,25 @@ function Get-ServerBaseUrl([string]$updateBase) {
         Fail "SEAGLASS_RELEASE_DEST_URL must be the https:// address of the server folder"
     }
     return $url
+}
+
+# GitHub release of a version just published (#108), from release.ps1, release-android.ps1 and
+# release-linux.ps1. With a server copy ($dest) it is a complement: a failure only warns, the
+# server already serves the update. Without one (#232) it is the publication itself: a
+# failure stops the script. $what names what was published ("the installer"...).
+function Invoke-GitHubRelease([string]$version, [string]$dest, [string]$what) {
+    try {
+        & (Join-Path $PSScriptRoot 'github-release.ps1') -Version $version
+        $ok = $LASTEXITCODE -eq 0
+    } catch {
+        Write-Host "ERROR: $_" -ForegroundColor Red
+        $ok = $false
+    }
+    if ($ok) { return }
+    $redo = "To redo it alone: powershell -File scripts/github-release.ps1"
+    if (-not $dest) { Fail "GitHub release failed: $what is not published.`n    $redo" }
+    Write-Host ("WARNING: GitHub release not done, $what stays published on the server.`n" +
+        "    Builds that read the GitHub release (#141) do not see it yet.`n    $redo") -ForegroundColor Yellow
 }
 
 # Public key of the desktop updater, compiled into the app (build.rs): variable

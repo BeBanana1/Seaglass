@@ -12,9 +12,11 @@
        release/latest.json                       manifest read by the updater
        release/windows.json                      read by the website's download page (#517)
        release/<version>/Seaglass_<version>_x64-setup.exe
-  5. With -Publish: copies `release/` to SEAGLASS_RELEASE_DEST, sets and pushes the git tag
-     `v<version>` (unless it is already on HEAD: Android release), then creates the GitHub
-     release of the tag (`github-release.ps1`, unless -SkipGitHubRelease).
+  5. With -Publish: copies `release/` to SEAGLASS_RELEASE_DEST if it is set, sets and pushes
+     the git tag `v<version>` (unless it is already on HEAD: Android release), then creates the
+     GitHub release of the tag (`github-release.ps1`, unless -SkipGitHubRelease). Without
+     SEAGLASS_RELEASE_DEST (#232), the GitHub release is the publication: the app must read it
+     (SEAGLASS_UPDATE_BASE_URL on `releases/latest/download`).
 
   -PublishOnly skips steps 2 to 4 and publishes the last build, if it was made on this
   commit with a clean tree (`release-all.ps1` builds Windows and Android before publishing).
@@ -22,8 +24,9 @@
   Environment variables:
     SEAGLASS_UPDATE_BASE_URL  public URL of the updates folder (required; environment or .env)
     SEAGLASS_UPDATER_PUBKEY   updater public key (default: <private key>.pub)
-    SEAGLASS_RELEASE_DEST     publishing destination: local folder or UNC, or scp target
-                              "user@host:/path" or "ssh-alias:/path"
+    SEAGLASS_RELEASE_DEST     server copy (optional when the app reads the GitHub release):
+                              local folder or UNC, or scp target "user@host:/path" or
+                              "ssh-alias:/path"
     SEAGLASS_MPV_PATH         mpv.exe to bundle (default: the one on the PATH), matching
                               mpv.lock; frozen copy set up by update-mpv-lock.ps1
     SEAGLASS_SIGNING_KEY      updater private key (default: ~/.tauri/seaglass.key)
@@ -78,7 +81,6 @@ if ($Publish) {
     if ($tagExists -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
         Fail "tag $tag exists on another commit: bump VERSION before publishing"
     }
-    if (-not $env:SEAGLASS_RELEASE_DEST) { Fail "SEAGLASS_RELEASE_DEST is not set" }
 }
 if (-not (Test-Path .env)) { Fail ".env missing: the client ID is injected at build time" }
 
@@ -91,6 +93,8 @@ $updateBase = Use-UpdateBaseUrl
 # The manifests and files published to the server carry its own address (#141): the same one
 # unless the app reads the GitHub release.
 $serverUrl = Get-ServerBaseUrl $updateBase
+# $null: no server copy, the GitHub release is the publication (#232).
+$dest = Get-ReleaseDest $updateBase
 Use-UpdaterPubkey $keyPath
 
 if (-not $PublishOnly) {
@@ -170,8 +174,8 @@ if (-not $PublishOnly) {
     $item = Get-Item $setup
     $size = [math]::Round($item.Length / 1MB, 1)
 
-    # Manifest of the website's download page (#517), same format as android.json: the page
-    # is static (/download/ page of site/) and reads it from the updates folder.
+    # Manifest of the website's download page (#517), same format as android.json: attached to
+    # the GitHub release (#232), read by publish-site.ps1 when it builds the page.
     $download = [ordered]@{
         version  = $version
         url      = "$serverUrl/$version/$setupName"
@@ -185,7 +189,7 @@ if (-not $PublishOnly) {
 
     Write-Host "    installer: release\$version\$setupName ($size MB)"
     Write-Host "    manifest : release\latest.json -> $serverUrl/latest.json ($($announced -join ', '))"
-    Write-Host "    page     : release\windows.json -> $serverUrl/windows.json"
+    Write-Host "    page     : release\windows.json"
 } else {
     $setupName = "Seaglass_${version}_x64-setup.exe"
     $out = Join-Path $root "release\$version"
@@ -204,38 +208,41 @@ if (-not $Publish) {
     exit 0
 }
 
-Step "publishing to $env:SEAGLASS_RELEASE_DEST"
-$dest = $env:SEAGLASS_RELEASE_DEST
-# latest.json may also announce the AppImage (#314): it must already be online.
-Assert-ManifestOnline $manifestPath $dest @('windows-x86_64')
-# The manifest goes last: the updater only sees the version once the installer is in place.
-# scp target: "host:..." or "user@host:..." (at least 2 characters before ":", so as not to
-# mistake it for a drive letter such as "D:").
-$ssh = Split-SshDestination $dest
-if ($ssh) {
-    $sshHost, $remotePath = $ssh
-    # Only the Windows files: release/<version>/ may also hold the APK.
-    ssh -n $sshHost "mkdir -p '$remotePath/$version'"
-    if ($LASTEXITCODE -ne 0) { Fail "could not create the version folder" }
-    scp (Join-Path $out $setupName) (Join-Path $out "$setupName.sig") "$dest/$version/"
-    if ($LASTEXITCODE -ne 0) { Fail "scp failed (installer)" }
-    # scp carries over Windows permissions that are too wide (folder writable by all): reset
-    # them to 755 / 644 before making the version visible.
-    ssh -n $sshHost "chmod 755 '$remotePath/$version' && chmod 644 '$remotePath/$version'/*"
-    if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
-    # The download page's manifest (#517), then the updater's last.
-    scp $downloadPath "$dest/windows.json"
-    if ($LASTEXITCODE -ne 0) { Fail "scp failed (windows.json)" }
-    scp $manifestPath "$dest/latest.json"
-    if ($LASTEXITCODE -ne 0) { Fail "scp failed (manifest)" }
-    ssh -n $sshHost "chmod 644 '$remotePath/windows.json' '$remotePath/latest.json'"
-    if ($LASTEXITCODE -ne 0) { Fail "could not set manifest permissions on the server" }
+if ($dest) {
+    Step "publishing to $dest"
+    # latest.json may also announce the AppImage (#314): it must already be online.
+    Assert-ManifestOnline $manifestPath $dest @('windows-x86_64')
+    # The manifest goes last: the updater only sees the version once the installer is in place.
+    # scp target: "host:..." or "user@host:..." (at least 2 characters before ":", so as not to
+    # mistake it for a drive letter such as "D:").
+    $ssh = Split-SshDestination $dest
+    if ($ssh) {
+        $sshHost, $remotePath = $ssh
+        # Only the Windows files: release/<version>/ may also hold the APK.
+        ssh -n $sshHost "mkdir -p '$remotePath/$version'"
+        if ($LASTEXITCODE -ne 0) { Fail "could not create the version folder" }
+        scp (Join-Path $out $setupName) (Join-Path $out "$setupName.sig") "$dest/$version/"
+        if ($LASTEXITCODE -ne 0) { Fail "scp failed (installer)" }
+        # scp carries over Windows permissions that are too wide (folder writable by all): reset
+        # them to 755 / 644 before making the version visible.
+        ssh -n $sshHost "chmod 755 '$remotePath/$version' && chmod 644 '$remotePath/$version'/*"
+        if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
+        # The download page's manifest (#517), then the updater's last.
+        scp $downloadPath "$dest/windows.json"
+        if ($LASTEXITCODE -ne 0) { Fail "scp failed (windows.json)" }
+        scp $manifestPath "$dest/latest.json"
+        if ($LASTEXITCODE -ne 0) { Fail "scp failed (manifest)" }
+        ssh -n $sshHost "chmod 644 '$remotePath/windows.json' '$remotePath/latest.json'"
+        if ($LASTEXITCODE -ne 0) { Fail "could not set manifest permissions on the server" }
+    } else {
+        New-Item -ItemType Directory -Force $dest | Out-Null
+        New-Item -ItemType Directory -Force (Join-Path $dest $version) | Out-Null
+        Copy-Item (Join-Path $out $setupName), (Join-Path $out "$setupName.sig") (Join-Path $dest $version) -Force
+        Copy-Item $downloadPath (Join-Path $dest 'windows.json') -Force
+        Copy-Item $manifestPath (Join-Path $dest 'latest.json') -Force
+    }
 } else {
-    New-Item -ItemType Directory -Force $dest | Out-Null
-    New-Item -ItemType Directory -Force (Join-Path $dest $version) | Out-Null
-    Copy-Item (Join-Path $out $setupName), (Join-Path $out "$setupName.sig") (Join-Path $dest $version) -Force
-    Copy-Item $downloadPath (Join-Path $dest 'windows.json') -Force
-    Copy-Item $manifestPath (Join-Path $dest 'latest.json') -Force
+    Write-Host "    no SEAGLASS_RELEASE_DEST: the GitHub release is the publication"
 }
 
 if ($tagExists) {
@@ -246,20 +253,9 @@ if ($tagExists) {
     git push origin $tag
     if ($LASTEXITCODE -ne 0) { Fail "tag push failed" }
 }
+if ($SkipGitHubRelease) {
+    Write-Host "Seaglass $version ready, GitHub release left to the caller." -ForegroundColor Green
+    exit 0
+}
+Invoke-GitHubRelease $version $dest 'the installer'
 Write-Host "Seaglass $version published." -ForegroundColor Green
-if ($SkipGitHubRelease) { exit 0 }
-
-# The update is already online: a failure here is only a warning (#108): the server already
-# serves it, only the builds that read the GitHub release (#141) wait for it.
-try {
-    & (Join-Path $PSScriptRoot 'github-release.ps1') -Version $version
-    $githubOk = $LASTEXITCODE -eq 0
-} catch {
-    Write-Host "ERROR: $_" -ForegroundColor Red
-    $githubOk = $false
-}
-if (-not $githubOk) {
-    Write-Host ("WARNING: GitHub release not created, the update stays published.`n" +
-        "    Builds that read the GitHub release (#141) do not see it yet.`n" +
-        "    To redo it alone: powershell -File scripts/github-release.ps1") -ForegroundColor Yellow
-}
