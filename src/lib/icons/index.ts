@@ -2,7 +2,6 @@
    licensed under the MIT License. */
 
 import { boldIcons } from "./bold";
-import { duotoneIcons } from "./duotone";
 import { fillIcons } from "./fill";
 import { lightIcons } from "./light";
 import { regularIcons } from "./regular";
@@ -21,20 +20,16 @@ const sets: Record<IconFamily, RawIconMap> = {
   light: lightIcons,
   regular: regularIcons,
   bold: boldIcons,
-  duotone: duotoneIcons,
 };
 
 const cache = new Map<string, IconLayer[]>();
 
-/** Extracts `<path>` layers (`d` and optional duotone `opacity="0.2"`) from a Phosphor SVG. */
+/** Extracts the `<path>` layers (`d`) from a Phosphor SVG. */
 export function parseIconSvg(raw: string): IconLayer[] {
   const layers: IconLayer[] = [];
   for (const match of raw.matchAll(/<path\b([^>]*)>/g)) {
-    const attrs = match[1];
-    const d = /\bd="([^"]+)"/.exec(attrs)?.[1];
-    if (!d) continue;
-    const tone = /\bopacity="0\.2"/.test(attrs);
-    layers.push(tone ? { d, tone: true } : { d });
+    const d = /\bd="([^"]+)"/.exec(match[1])?.[1];
+    if (d) layers.push({ d });
   }
   return layers;
 }
@@ -74,4 +69,4 @@ export function resolveIcon(
 }
 
 export const ICON_NAMES = [...Object.keys(regularIcons), "play", "pause"] as IconName[];
-export const ICON_WEIGHTS: IconWeight[] = ["light", "regular", "bold", "duotone", "fill"];
+export const ICON_WEIGHTS: IconWeight[] = ["light", "regular", "bold", "fill"];

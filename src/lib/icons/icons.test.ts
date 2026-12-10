@@ -14,12 +14,6 @@ describe("icons", () => {
     }
   });
 
-  it("uses bold open arrows and chevrons in duotone so they stay open", () => {
-    for (const name of ["back", "up", "down", "chevronRight"] as const) {
-      expect(resolveIcon("duotone", name)).toEqual(resolveIcon("bold", name));
-    }
-  });
-
   it("resolves distinct fill paths for every solid-state icon", () => {
     for (const name of [
       "bookmark",
@@ -42,11 +36,5 @@ describe("icons", () => {
   it("falls back to the requested theme family when an icon has no fill variant", () => {
     expect(resolveIcon("fill", "settings", "bold")).toEqual(resolveIcon("bold", "settings"));
     expect(resolveIcon("fill", "settings", "bold")).not.toEqual(resolveIcon("regular", "settings"));
-  });
-
-  it("keeps duotone secondary layers for dual-tone icons", () => {
-    const house = resolveIcon("duotone", "home");
-    expect(house.length).toBeGreaterThan(1);
-    expect(house.some((l) => l.tone)).toBe(true);
   });
 });

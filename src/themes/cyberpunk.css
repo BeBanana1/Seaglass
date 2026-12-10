@@ -278,8 +278,3 @@
   font-family: var(--font-mono);
   font-size: 10px;
 }
-
-:root[data-theme="cyberpunk"] {
-  --icon-duotone-fill: var(--cy-cyan);
-  --icon-duotone-opacity: 0.3;
-}

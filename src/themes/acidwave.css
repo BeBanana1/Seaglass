@@ -431,8 +431,3 @@
   text-transform: uppercase;
   color: var(--accent);
 }
-
-:root[data-theme="acidwave"] {
-  --icon-duotone-fill: var(--accent);
-  --icon-duotone-opacity: 0.3;
-}
