@@ -38,13 +38,13 @@ Two keys, both **outside the repository**, both to **back up**: an installed cop
 
 ## 4. Update hosting
 
-You need a **public folder served over HTTPS**, without authentication (the app reads it anonymously; what protects updates is the signature, not access to the folder: [`release.md`](release.md), "No authentication on that folder").
+The simplest is your **GitHub releases** (second bullet): no server at all. Otherwise you need a **public folder served over HTTPS**, without authentication (the app reads it anonymously; what protects updates is the signature, not access to the folder: [`release.md`](release.md), "No authentication on that folder").
 
 - `SEAGLASS_UPDATE_BASE_URL`: the public address of that folder, for example `https://updates.example.org/seaglass` (no trailing `/`). Built into the app.
-- **Or your GitHub releases** (#141): `SEAGLASS_UPDATE_BASE_URL=https://github.com/<owner>/<repo>/releases/latest/download`, the same repository as `SEAGLASS_GITHUB_REPO` (the scripts check it). `scripts/github-release.ps1` attaches manifests pointing to the release's own files and only marks it "Latest" once they are all up, so the apps download from GitHub. The scripts still copy every release to `SEAGLASS_RELEASE_DEST` (website manifests, and the copies installed with a server address); its public address then goes in `SEAGLASS_RELEASE_DEST_URL` (otherwise it is `SEAGLASS_UPDATE_BASE_URL`). Publish with `release-all.ps1`: a platform missing from the latest release has no manifest there.
-- `SEAGLASS_RELEASE_DEST`: where the scripts copy to, the same folder seen from your PC: a local or UNC path, or an scp target (`user@host:/srv/updates/seaglass` or an `~/.ssh/config` alias). A deploy user with only write access to that folder is enough.
+- **Or your GitHub releases** (#141): `SEAGLASS_UPDATE_BASE_URL=https://github.com/<owner>/<repo>/releases/latest/download`, the same repository as `SEAGLASS_GITHUB_REPO` (the scripts check it). `scripts/github-release.ps1` attaches manifests pointing to the release's own files and only marks it "Latest" once they are all up, so the apps download from GitHub. Leave `SEAGLASS_RELEASE_DEST` unset and nothing goes to a server (#232): the GitHub release is the publication, and a failure to create it stops the script. Set it only to also keep a copy on a server (for copies built with that server's address); its public address then goes in `SEAGLASS_RELEASE_DEST_URL`. Publish with `release-all.ps1`: a platform missing from the latest release has no manifest there.
+- `SEAGLASS_RELEASE_DEST` (required with a server folder, optional with GitHub): where the scripts copy to, the same folder seen from your PC: a local or UNC path, or an scp target (`user@host:/srv/updates/seaglass` or an `~/.ssh/config` alias). A deploy user with only write access to that folder is enough.
 
-The scripts upload, for each version: `<version>/` with the installer, the APK, the AppImage and their signatures, then the manifests `android.json`, `linux.json`, `windows.json` and, last, `latest.json` (the desktop updater's manifest). A client never sees a manifest before the file it points to.
+With a server folder, the scripts upload, for each version: `<version>/` with the installer, the APK, the AppImage and their signatures, then the manifests `android.json`, `linux.json`, `windows.json` and, last, `latest.json` (the desktop updater's manifest). A client never sees a manifest before the file it points to.
 
 Minimal Caddy block (any static HTTPS server works):
 
@@ -60,7 +60,7 @@ updates.example.org {
 
 `no-cache` on the manifests makes clients see a new version at once. The author's full configuration, with security headers and the website on the same domain: [`release.md`](release.md), "Caddy block".
 
-**Website** (optional): the download page reads the same manifests. `scripts/publish-site.ps1` publishes `site/` to `SEAGLASS_SITE_DEST`: [`release.md`](release.md), "Website". It expects the manifests under `/updates/` of its own domain; with another layout, adapt the paths in `site/`. Its buttons point to your GitHub release when `scripts/github-release.ps1` has published `github.json` next to them (#139); without a GitHub release, they keep pointing to your server. It also builds the app demo served at `/try/` from your latest `v*` tag; that folder needs its own CSP (same section).
+**Website** (optional): `scripts/publish-site.ps1` publishes `site/` to `SEAGLASS_SITE_DEST`: [`release.md`](release.md), "Website". When it builds the site, it reads the manifests `windows.json`, `android.json` and `linux.json` at `SEAGLASS_UPDATE_BASE_URL` (your latest GitHub release, or your server folder) and writes them into the download page (#232), so the page shows the release that was latest at that moment: `release-all.ps1 -Publish` republishes the site after each release when `SEAGLASS_SITE_DEST` is set. It also builds the app demo served at `/try/` from your latest `v*` tag; that folder needs its own CSP (same section).
 
 ## 5. Releasing
 

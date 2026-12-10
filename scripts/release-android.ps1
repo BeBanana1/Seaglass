@@ -10,7 +10,8 @@
   4. Puts the files to publish in `release/`:
        release/android.json                       manifest read by the app (apk_update.rs)
        release/<version>/Seaglass_<version>_arm64.apk
-  5. With -Publish: copies the APK then the manifest to SEAGLASS_RELEASE_DEST, sets the tag
+  5. With -Publish: copies the APK then the manifest to SEAGLASS_RELEASE_DEST if it is set
+     (#232: otherwise the GitHub release is the publication), sets the tag
      `v<version>` if it does not exist (same tag as the Windows installer: it must then
      point to HEAD), then attaches the APK to the tag's GitHub release (`github-release.ps1`,
      unless -SkipGitHubRelease).
@@ -31,7 +32,7 @@
     SEAGLASS_UPDATE_BASE_URL       public URL of the updates folder
                                    (required; environment or .env; compiled into the app,
                                    which only accepts this address)
-    SEAGLASS_RELEASE_DEST          publishing destination (see release.ps1)
+    SEAGLASS_RELEASE_DEST          server copy, optional with GitHub (see release.ps1)
     ANDROID_HOME, NDK_HOME         default: %LOCALAPPDATA%\Android\Sdk and its latest NDK
 
 .EXAMPLE
@@ -73,7 +74,6 @@ if ($dirty -and ($Publish -or -not $AllowDirty)) {
 $tagExists = [bool](git tag --list $tag)
 if ($Publish) {
     Assert-ReleaseBranch
-    if (-not $env:SEAGLASS_RELEASE_DEST) { Fail "SEAGLASS_RELEASE_DEST is not set" }
     if ($tagExists -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
         Fail "tag $tag exists on another commit: bump VERSION before publishing"
     }
@@ -91,6 +91,8 @@ $updateBase = Use-UpdateBaseUrl
 # The manifests and files published to the server carry its own address (#141): the same one
 # unless the app reads the GitHub release.
 $serverUrl = Get-ServerBaseUrl $updateBase
+# $null: no server copy, the GitHub release is the publication (#232).
+$dest = Get-ReleaseDest $updateBase
 
 # Android tools.
 $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
@@ -218,24 +220,27 @@ if (-not $Publish) {
     exit 0
 }
 
-Step "publishing to $env:SEAGLASS_RELEASE_DEST"
-$dest = $env:SEAGLASS_RELEASE_DEST
-# The manifest goes last: the app only sees the version once the APK is in place.
-$ssh = Split-SshDestination $dest
-if ($ssh) {
-    $sshHost, $remotePath = $ssh
-    ssh -n $sshHost "mkdir -p '$remotePath/$version' && chmod 755 '$remotePath/$version'"
-    if ($LASTEXITCODE -ne 0) { Fail "could not create the version folder" }
-    scp $apkOut "$dest/$version/$apkName"
-    if ($LASTEXITCODE -ne 0) { Fail "scp failed (APK)" }
-    scp $manifestPath "$dest/android.json"
-    if ($LASTEXITCODE -ne 0) { Fail "scp failed (manifest)" }
-    ssh -n $sshHost "chmod 644 '$remotePath/$version/$apkName' '$remotePath/android.json'"
-    if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
+if ($dest) {
+    Step "publishing to $dest"
+    # The manifest goes last: the app only sees the version once the APK is in place.
+    $ssh = Split-SshDestination $dest
+    if ($ssh) {
+        $sshHost, $remotePath = $ssh
+        ssh -n $sshHost "mkdir -p '$remotePath/$version' && chmod 755 '$remotePath/$version'"
+        if ($LASTEXITCODE -ne 0) { Fail "could not create the version folder" }
+        scp $apkOut "$dest/$version/$apkName"
+        if ($LASTEXITCODE -ne 0) { Fail "scp failed (APK)" }
+        scp $manifestPath "$dest/android.json"
+        if ($LASTEXITCODE -ne 0) { Fail "scp failed (manifest)" }
+        ssh -n $sshHost "chmod 644 '$remotePath/$version/$apkName' '$remotePath/android.json'"
+        if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
+    } else {
+        New-Item -ItemType Directory -Force (Join-Path $dest $version) | Out-Null
+        Copy-Item $apkOut (Join-Path $dest "$version\$apkName") -Force
+        Copy-Item $manifestPath (Join-Path $dest 'android.json') -Force
+    }
 } else {
-    New-Item -ItemType Directory -Force (Join-Path $dest $version) | Out-Null
-    Copy-Item $apkOut (Join-Path $dest "$version\$apkName") -Force
-    Copy-Item $manifestPath (Join-Path $dest 'android.json') -Force
+    Write-Host "    no SEAGLASS_RELEASE_DEST: the GitHub release is the publication"
 }
 
 if ($tagExists) {
@@ -246,20 +251,9 @@ if ($tagExists) {
     git push origin $tag
     if ($LASTEXITCODE -ne 0) { Fail "tag push failed" }
 }
+if ($SkipGitHubRelease) {
+    Write-Host "Seaglass $version ready, GitHub release left to the caller." -ForegroundColor Green
+    exit 0
+}
+Invoke-GitHubRelease $version $dest 'the APK'
 Write-Host "Seaglass $version APK published." -ForegroundColor Green
-if ($SkipGitHubRelease) { exit 0 }
-
-# The APK is already online: a failure here is only a warning (#108): the server already
-# serves it, only the builds that read the GitHub release (#141) wait for it.
-try {
-    & (Join-Path $PSScriptRoot 'github-release.ps1') -Version $version
-    $githubOk = $LASTEXITCODE -eq 0
-} catch {
-    Write-Host "ERROR: $_" -ForegroundColor Red
-    $githubOk = $false
-}
-if (-not $githubOk) {
-    Write-Host ("WARNING: APK not attached to the GitHub release, it stays published.`n" +
-        "    Builds that read the GitHub release (#141) do not see it yet.`n" +
-        "    To redo it alone: powershell -File scripts/github-release.ps1") -ForegroundColor Yellow
-}

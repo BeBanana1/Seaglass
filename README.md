@@ -1,6 +1,5 @@
 # Seaglass
 
-[![Latest version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fseaglass.bebanana.ch%2Fupdates%2Flatest.json&query=%24.version&label=latest%20version&prefix=v&color=brightgreen&cacheSeconds=3600)](https://seaglass.bebanana.ch/download)
 [![CI](https://github.com/BeBanana1/Seaglass/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BeBanana1/Seaglass/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/BeBanana1/Seaglass?label=release)](https://github.com/BeBanana1/Seaglass/releases/latest)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
@@ -231,7 +230,7 @@ SEAGLASS_UPDATE_BASE_URL=https://updates.example.org/seaglass
 
 1. Bump `VERSION` (and `src-tauri/Cargo.toml`), add the `CHANGELOG.md` entry, commit.
 2. `pnpm release:all`: builds the Windows installer, the APK and the AppImage (in WSL), signed, with the update manifests, without publishing anything. `pnpm release` only builds the Windows installer.
-3. `pnpm release:all -Publish`: publishes to the updates folder, adds the `v<version>` tag and creates the GitHub release.
+3. `pnpm release:all -Publish`: adds the `v<version>` tag, creates the GitHub release the app updates from (plus a server copy if `SEAGLASS_RELEASE_DEST` is set) and republishes the website.
 
 Details, environment variables and keys in [`docs/release.md`](docs/release.md). The private signing keys (updater and APK) must be backed up: without them, installed versions will refuse every update.
 

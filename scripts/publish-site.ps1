@@ -4,9 +4,11 @@
 .DESCRIPTION
   Builds the site (`pnpm build` in site/: copies the README screenshots and the icon, runs
   Astro, then moves the inline code out of the pages for the server's CSP), then copies
-  site/dist/ to SEAGLASS_SITE_DEST. Nothing depends on a release: the download page reads the
-  manifests of the updates folder (/updates/windows.json, android.json, linux.json) written by
-  the release scripts.
+  site/dist/ to SEAGLASS_SITE_DEST. The download page reads /downloads.json, written here
+  (#232) from the manifests of the latest release (`<SEAGLASS_UPDATE_BASE_URL>/<platform>.json`
+  for windows, android and linux: the GitHub release's attachments, or a server folder), so
+  visitors make no request to GitHub. A platform without its manifest gets no card; none at
+  all stops the publication. `release-all.ps1 -Publish` runs this script after the release.
   The app demo (/try/, #28) is built after the site, into site/dist/try/: the app's own
   interface and themes with its mock backend (`vite build --mode demo`), from the latest
   published version (highest v* tag) checked out in a temporary git worktree, so the demo
@@ -19,6 +21,8 @@
   Settings (environment, then .env at the root):
     SEAGLASS_SITE_DEST   destination: local folder or UNC, or scp target
                          "user@host:/path" or "ssh-alias:/path"
+    SEAGLASS_UPDATE_BASE_URL
+                         where the manifests are read, the address built into the app
 .PARAMETER DemoRef
   Git reference the demo is built from, instead of the latest v* tag ("HEAD": the working
   tree as it is, uncommitted changes included).
@@ -65,11 +69,62 @@ function Build-Demo($ref, $out) {
     }
 }
 
+# The download page's data (#232): each platform's manifest of the latest release, read from
+# the address built into the app (for GitHub, `releases/latest/download/` redirects to the
+# release marked Latest), written to $path as { windows, android, linux }. A missing manifest
+# (404) leaves its platform out. Returns the platforms written.
+function Write-Downloads($path) {
+    $base = Get-ReleaseSetting 'SEAGLASS_UPDATE_BASE_URL'
+    if (-not $base) { Fail "SEAGLASS_UPDATE_BASE_URL is not set (environment or .env): the download page reads its manifests there" }
+    $base = $base.TrimEnd('/')
+    $downloads = [ordered]@{}
+    foreach ($id in 'windows', 'android', 'linux') {
+        $url = "$base/$id.json"
+        # To a file: GitHub serves attachments as application/octet-stream, which
+        # Invoke-WebRequest would hand back as bytes.
+        $tmp = [IO.Path]::GetTempFileName()
+        try {
+            try {
+                Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing -TimeoutSec 30
+            } catch {
+                $status = $_.Exception.Response.StatusCode.value__
+                if ($status -eq 404) { Write-Host "    $id`: no manifest ($url)"; continue }
+                Fail "could not read $url`: $($_.Exception.Message)"
+            }
+            $manifest = [IO.File]::ReadAllText($tmp, [Text.Encoding]::UTF8) | ConvertFrom-Json
+        } finally {
+            Remove-Item $tmp -ErrorAction SilentlyContinue
+        }
+        if ("$($manifest.version)" -notmatch '^\d+\.\d+\.\d+$' -or "$($manifest.url)" -notmatch '^https://' -or
+            -not ($manifest.size -is [int] -or $manifest.size -is [long])) {
+            Fail "$url is not a download manifest (version, https url, size)"
+        }
+        $downloads[$id] = [ordered]@{
+            version = $manifest.version
+            url     = $manifest.url
+            size    = $manifest.size
+            notes   = "$($manifest.notes)"
+        }
+        Write-Host "    $id $($manifest.version)"
+    }
+    if ($downloads.Count) {
+        [IO.File]::WriteAllText($path, ($downloads | ConvertTo-Json -Depth 3), (New-Object Text.UTF8Encoding $false))
+    }
+    @($downloads.Keys)
+}
+
 Step "build"
 pnpm --dir $site install --frozen-lockfile
 if ($LASTEXITCODE -ne 0) { Fail "pnpm install failed in site/" }
 pnpm --dir $site build
 if ($LASTEXITCODE -ne 0) { Fail "the website build failed" }
+
+Step "download page"
+$found = Write-Downloads (Join-Path $dist 'downloads.json')
+if (-not $found) {
+    if (-not $NoPublish) { Fail "no release manifest found: the download page would offer nothing" }
+    Write-Host "WARNING: no release manifest found, the download page offers nothing" -ForegroundColor Yellow
+}
 
 if (-not $DemoRef) {
     $DemoRef = git tag --list 'v*' --sort=-v:refname | Select-Object -First 1
@@ -107,6 +162,8 @@ $pages = @($all | Where-Object { $_ -like '*.html' })
 foreach ($page in 'index.html', 'download/index.html', 'try/index.html') {
     if (-not ($pages -contains $page)) { Fail "the build has no $page" }
 }
+# An asset: copied before the pages, so the download page never goes online without it.
+if (-not ($assets -contains 'downloads.json')) { Fail "the build has no downloads.json" }
 
 Step "website -> $dest"
 # scp target: "host:..." or "user@host:..." (at least 2 characters before ":", so as not to

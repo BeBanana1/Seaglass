@@ -1,5 +1,5 @@
-// Project website (#517, Astro + Starlight since #18). Served by the maintainer's server next to
-// /updates/ (docs/release.md, "Website"), whose CSP allows no inline code: stylesheets are never
+// Project website (#517, Astro + Starlight since #18). Served by the maintainer's server
+// (docs/release.md, "Website"), whose CSP allows no inline code: stylesheets are never
 // inlined, and scripts/no-inline.mjs moves the inline scripts left after the build into files.
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
