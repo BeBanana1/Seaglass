@@ -14,14 +14,14 @@ describe("theme catalog", () => {
     for (const t of THEME_INFO) expect(familyOf(t.family)).toBe(t.family);
   });
 
-  it("assigns one of the four icon families to every theme", () => {
+  it("assigns one of the three icon families to every theme", () => {
     for (const t of THEME_INFO) {
-      expect(["light", "regular", "bold", "duotone"]).toContain(t.icons);
+      expect(["light", "regular", "bold"]).toContain(t.icons);
     }
     expect(iconFamilyOf("seaglass")).toBe("regular");
     expect(iconFamilyOf("studio")).toBe("light");
     expect(iconFamilyOf("bauhaus")).toBe("bold");
-    expect(iconFamilyOf("acidwave")).toBe("duotone");
+    expect(iconFamilyOf("acidwave")).toBe("bold");
     expect(iconFamilyOf("aero")).toBe("regular");
     expect(iconFamilyOf("alloy-dark")).toBe("bold");
   });

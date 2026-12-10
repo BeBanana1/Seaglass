@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.201
+
+- Themes: drop the duotone icon fill; Acidwave, Cyberpunk and Riso use bold icons.
+
 ## 0.5.200
 
 - Desktop: the browser remote control page lays out its player again: track, position bar, playback buttons and volume each on their own row, instead of overlapping and running off the edge on a phone (#230)

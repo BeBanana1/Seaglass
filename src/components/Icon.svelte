@@ -15,7 +15,7 @@
 
   const family = $derived(iconFamilyOf(ui.settings.theme));
   // `play` and `pause` stay solid (`fill`) across all themes; `back` stays open in the theme
-  // weight (`duotone` maps `back` to `bold` directly in `duotone.ts`).
+  // weight.
   const weight = $derived<IconWeight>(
     name === "play" || name === "pause" || (filled && name !== "back") ? "fill" : family,
   );
@@ -24,7 +24,7 @@
 
 <svg viewBox="0 0 256 256" width={size} height={size} aria-hidden="true">
   {#each layers as layer (layer)}
-    <path d={layer.d} class:tone={layer.tone} />
+    <path d={layer.d} />
   {/each}
 </svg>
 
@@ -33,10 +33,5 @@
     display: block;
     fill: currentColor;
     flex-shrink: 0;
-  }
-
-  .tone {
-    fill: var(--icon-duotone-fill, currentColor);
-    opacity: var(--icon-duotone-opacity, 0.2);
   }
 </style>
