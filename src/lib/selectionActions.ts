@@ -27,7 +27,7 @@ export function enqueueSelection(next: boolean) {
   if (picked.length === 0) return;
   return run(async () => {
     await commands.enqueueTracks(picked, next);
-    pushToast({ level: "info", message: t.menu.selection.queued(picked.length) });
+    pushToast({ level: "info", message: t.menu.selection.queued(picked.length, next) });
   });
 }
 

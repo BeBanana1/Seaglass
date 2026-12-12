@@ -7,6 +7,9 @@ export const fr = {
   moveDown: "Descendre",
   playNext: "Lire ensuite",
   addToQueue: "Ajouter à la file",
+  // Toast of "Play next" / "Add to queue" on one track (#239).
+  trackQueued: (title: string, next: boolean) =>
+    next ? `« ${title} » sera lu ensuite` : `« ${title} » ajouté à la file`,
   unlike: "Retirer des titres likés",
   like: "Ajouter aux titres likés",
   addToPlaylist: "Ajouter à une playlist…",
@@ -49,7 +52,14 @@ export const fr = {
     unlikeAll: "Retirer des titres likés",
     selectAll: "Tout sélectionner",
     clear: "Annuler la sélection",
-    queued: (n: number) => (n > 1 ? `${n} titres ajoutés à la file` : "1 titre ajouté à la file"),
+    queued: (n: number, next: boolean) =>
+      next
+        ? n > 1
+          ? `${n} titres seront lus ensuite`
+          : "1 titre sera lu ensuite"
+        : n > 1
+          ? `${n} titres ajoutés à la file`
+          : "1 titre ajouté à la file",
     liked: (n: number) => (n > 1 ? `${n} titres likés` : "1 titre liké"),
     unliked: (n: number) =>
       n > 1 ? `${n} titres retirés des favoris` : "1 titre retiré des favoris",
@@ -65,6 +75,8 @@ export const en: typeof fr = {
   moveDown: "Move down",
   playNext: "Play next",
   addToQueue: "Add to queue",
+  trackQueued: (title: string, next: boolean) =>
+    next ? `“${title}” will play next` : `Added “${title}” to the queue`,
   unlike: "Remove from liked tracks",
   like: "Add to liked tracks",
   addToPlaylist: "Add to playlist…",
@@ -101,8 +113,14 @@ export const en: typeof fr = {
     unlikeAll: "Remove from liked tracks",
     selectAll: "Select all",
     clear: "Clear selection",
-    queued: (n: number) =>
-      n > 1 ? `${n} tracks added to the queue` : "1 track added to the queue",
+    queued: (n: number, next: boolean) =>
+      next
+        ? n > 1
+          ? `${n} tracks will play next`
+          : "1 track will play next"
+        : n > 1
+          ? `${n} tracks added to the queue`
+          : "1 track added to the queue",
     liked: (n: number) => (n > 1 ? `${n} tracks liked` : "1 track liked"),
     unliked: (n: number) =>
       n > 1 ? `${n} tracks removed from liked tracks` : "1 track removed from liked tracks",
