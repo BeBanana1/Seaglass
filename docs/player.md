@@ -42,8 +42,8 @@ Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.
   - What counts as a loss:
     - a resolution failed on `TidalError::is_network()` (connect, DNS, timeout, reset, a body cut short; a status or bad JSON is not one);
     - Media3's `End::Network`;
-    - a **cut**: an `Eof` more than 5 s before the duration the *engine* reported (not TIDAL's, so a 30 s preview is not one), outside a blind test, unless a try at the same place made less than 1 s of progress (the file really ends there);
-    - a **stall**: loaded, playing and buffering for 10 s;
+    - a **cut**: an `Eof` more than 5 s before the duration the *engine* reported (not TIDAL's, so a 30 s preview is not one), outside a blind test. If a try at the same place made less than 1 s of progress, the stream really ends there: the track fails (toast, counts toward the 3 failures, no listen credited) rather than looping;
+    - a **stall**, desktop only: loaded, playing and buffering for 10 s. Media3 times out and reports `End::Network` itself, and a rebuffer on weak mobile data can take longer;
     - an engine error during an episode.
   - What happens then:
     - The engine stops, so the preloaded track does not play in its place.

@@ -99,11 +99,26 @@ impl NetworkRetry {
     }
 }
 
-/// An end of file at `position` of `track` is a cut, not the end of the track.
-fn is_cut(position: f64, duration: f64, episode: Option<&Episode>, track: TrackId) -> bool {
+/// What an end of file is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum EndKind {
+    /// The end of the track.
+    Natural,
+    /// The network cut the stream: tried again at the same place.
+    Cut,
+    /// Early again right after a try at the same place: the stream ends there, the track
+    /// fails (no listen credited, counts toward the failures).
+    Short,
+}
+
+fn end_kind(position: f64, duration: f64, episode: Option<&Episode>, track: TrackId) -> EndKind {
     let early = duration > 0.0 && position + CUT_MARGIN < duration;
     let stuck = episode.is_some_and(|e| e.track == track && position < e.position + MIN_PROGRESS);
-    early && !stuck
+    match (early, stuck) {
+        (false, _) => EndKind::Natural,
+        (true, false) => EndKind::Cut,
+        (true, true) => EndKind::Short,
+    }
 }
 
 /// What a loss leads to.
@@ -138,17 +153,18 @@ fn step(episode: &mut Option<Episode>, track: TrackId, position: f64) -> Step {
 }
 
 impl Player {
-    /// The `eof` that just came is a cut (outside a blind test: each round is a clip).
-    pub(super) fn is_cut(&self) -> bool {
-        self.blind.is_none()
-            && self.queue.current().is_some_and(|id| {
-                is_cut(
-                    self.state.time_pos,
-                    self.network.engine_duration,
-                    self.network.episode.as_ref(),
-                    id,
-                )
-            })
+    /// What the `eof` that just came is (always natural in a blind test: each round is a
+    /// clip).
+    pub(super) fn end_kind(&self) -> EndKind {
+        match (self.blind.is_some(), self.queue.current()) {
+            (false, Some(id)) => end_kind(
+                self.state.time_pos,
+                self.network.engine_duration,
+                self.network.episode.as_ref(),
+                id,
+            ),
+            _ => EndKind::Natural,
+        }
     }
 
     /// An engine error on the current track belongs to a loss being retried.
@@ -231,7 +247,8 @@ impl Player {
 
     /// Time for the pending try, unless something else was loaded since.
     pub(super) fn on_retry_connection(&mut self, request: u64) {
-        if request != self.load_req || self.network.timer.take().is_none() {
+        let pending = self.network.timer.take().is_some();
+        if request != self.load_req || !pending {
             return;
         }
         if let Some(id) = self.queue.current() {
@@ -249,8 +266,13 @@ impl Player {
     }
 
     /// Loaded, playing and buffering for too long: the connection no longer answers (checked
-    /// every second).
+    /// every second). Desktop only: mpv's curl stream has no read timeout, while Media3 times
+    /// out, retries and reports `End::Network` itself, and a rebuffer on weak mobile data
+    /// can take longer than this without being lost.
     pub(super) async fn check_stall(&mut self) {
+        if cfg!(mobile) {
+            return;
+        }
         let stalled = self
             .network
             .buffering_since
@@ -270,25 +292,39 @@ mod tests {
 
     #[test]
     fn an_early_eof_is_a_cut() {
-        assert!(is_cut(7.0, 20.0, None, A));
-        assert!(!is_cut(19.5, 20.0, None, A), "natural end");
-        assert!(
-            !is_cut(29.8, 30.0, None, A),
+        assert_eq!(end_kind(7.0, 20.0, None, A), EndKind::Cut);
+        assert_eq!(end_kind(19.5, 20.0, None, A), EndKind::Natural);
+        assert_eq!(
+            end_kind(29.8, 30.0, None, A),
+            EndKind::Natural,
             "preview stream ending at its own duration"
         );
-        assert!(!is_cut(7.0, 0.0, None, A), "duration unknown");
+        assert_eq!(
+            end_kind(7.0, 0.0, None, A),
+            EndKind::Natural,
+            "duration unknown"
+        );
     }
 
     #[test]
-    fn an_eof_without_progress_after_a_try_is_a_real_end() {
+    fn an_early_eof_without_progress_after_a_try_is_short() {
         let e = Episode {
             track: A,
             position: 7.0,
             tries: 1,
         };
-        assert!(!is_cut(7.5, 20.0, Some(&e), A));
-        assert!(is_cut(9.0, 20.0, Some(&e), A));
-        assert!(is_cut(7.5, 20.0, Some(&e), B), "another track");
+        assert_eq!(end_kind(7.5, 20.0, Some(&e), A), EndKind::Short);
+        assert_eq!(end_kind(9.0, 20.0, Some(&e), A), EndKind::Cut);
+        assert_eq!(
+            end_kind(19.5, 20.0, Some(&e), A),
+            EndKind::Natural,
+            "played to the end after the try"
+        );
+        assert_eq!(
+            end_kind(7.5, 20.0, Some(&e), B),
+            EndKind::Cut,
+            "another track"
+        );
     }
 
     #[test]

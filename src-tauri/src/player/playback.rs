@@ -4,6 +4,7 @@
 
 use super::actor::{Cmd, Player, Slot};
 use super::command::Unresolved;
+use super::network::EndKind;
 use super::queue::Repeat;
 use super::settings::HiresUpgrade;
 use super::upgrade;
@@ -270,8 +271,16 @@ impl Player {
         match end {
             // Stream cut by the network (#238): the engine played what it had. It comes before
             // the move to a preloaded track, while position and duration still hold.
-            End::Eof if self.loaded && self.is_cut() => {
+            End::Eof if self.loaded && self.end_kind() == EndKind::Cut => {
                 self.on_connection_lost("stream cut short").await
+            }
+            // Early again right after a try at the same place: the stream really ends there.
+            End::Eof if self.loaded && self.end_kind() == EndKind::Short => {
+                let message = tr(
+                    "lecture impossible : le flux s'arrête avant la fin du morceau",
+                    "cannot play: the stream ends before the end of the track",
+                );
+                self.on_track_failed(message.into()).await
             }
             // Natural end with nothing preloaded (no preload, or it failed).
             End::Eof if self.loaded && self.next_loaded.is_none() => {
