@@ -36,19 +36,24 @@ impl Player {
     }
 
     /// After a restore, the track is not in the engine yet: it is loaded at the saved
-    /// position.
+    /// position. While a try after a lost connection is pending, the button shows Pause:
+    /// it cancels the try (#238).
     pub(super) async fn toggle_pause(&mut self) {
-        if self.loaded {
+        if self.network.pending() {
+            self.cancel_connection_retry();
+        } else if self.loaded {
             self.engine_op(Op::TogglePause).await;
         } else if let Some(id) = self.queue.current() {
             self.load_current(id, self.state.time_pos);
         }
     }
 
-    /// Media keys: Play starts a restored track, Pause does nothing when nothing is
-    /// loaded.
+    /// Media keys: Play starts a restored track (or tries a lost connection again at once),
+    /// Pause does nothing when nothing is loaded, except cancel a pending try.
     pub(super) async fn set_paused(&mut self, paused: bool) {
-        if self.loaded {
+        if paused && self.network.pending() {
+            self.cancel_connection_retry();
+        } else if self.loaded {
             self.engine_op(Op::SetPaused(paused)).await;
         } else if !paused && let Some(id) = self.queue.current() {
             self.load_current(id, self.state.time_pos);

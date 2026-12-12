@@ -28,6 +28,8 @@ impl Player {
         self.preloading = false;
         self.state.loading = false;
         self.pending_start = None;
+        // A try after a lost connection would find nothing to load into (#238).
+        self.network.on_load();
         self.load_req += 1;
         self.preload_req += 1;
         if let Some(h) = self.resolve_task.take() {

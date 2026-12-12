@@ -188,7 +188,7 @@ impl TidalClient {
             .await?
             .json()
             .await
-            .map_err(|e| TidalError::Decode(format!("{path}: {e}")))?;
+            .map_err(|e| super::json_error(&path, e))?;
         let decoded = manifest::decode(&raw.manifest_mime_type, &raw.manifest)?;
         Ok((raw, decoded))
     }
