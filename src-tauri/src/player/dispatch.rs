@@ -189,6 +189,7 @@ impl Player {
                 slot,
                 result,
             } => self.on_resolved(request, slot, result).await,
+            Cmd::RetryConnection(request) => self.on_retry_connection(request),
             Cmd::RadioResolved {
                 request,
                 seed,
@@ -218,7 +219,13 @@ impl Player {
                 self.maybe_preload();
                 self.blind_on_position().await;
             }
-            Event::Duration(d) if self.loaded => s.duration = d.unwrap_or(0.0),
+            Event::Duration(d) if self.loaded => {
+                s.duration = d.unwrap_or(0.0);
+                // Unavailable between two files (after the `eof`): the last value holds.
+                if let Some(d) = d {
+                    self.network.set_engine_duration(d);
+                }
+            }
             // After a gapless transition, the engine sends the new track's value: a drop is
             // always applied (`set_cached`).
             Event::Cached(t) if self.loaded => s.set_cached(t),
@@ -230,7 +237,10 @@ impl Player {
                 self.log_paused(p);
             }
             Event::Paused(_) => {}
-            Event::Buffering(b) => s.buffering = b,
+            Event::Buffering(b) => {
+                s.buffering = b;
+                self.network.note_buffering(b);
+            }
             Event::Format(a) => s.set_output(a),
             Event::DeviceFormat(a) => s.set_device_format(a),
             Event::Driver(ao) => s.output_driver = ao,

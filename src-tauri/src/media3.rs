@@ -101,6 +101,13 @@ enum Native {
     },
 }
 
+/// Media3 gave up on the stream's connection (`PlaybackException` code name first in the
+/// detail, `Playback.onPlayerError`), after its own retries (#238). A refused URL
+/// (`ERROR_CODE_IO_BAD_HTTP_STATUS`) is not one: it gets a new URL.
+fn is_network_error(detail: &str) -> bool {
+    detail.starts_with("ERROR_CODE_IO_NETWORK_CONNECTION_")
+}
+
 /// Engine event; `None` if it is unreadable (logged) or of no interest.
 pub fn translate(json: &str) -> Option<Event> {
     let native = match serde_json::from_str::<Native>(json) {
@@ -131,6 +138,7 @@ pub fn translate(json: &str) -> Option<Event> {
         Native::Advanced => Event::Advanced,
         Native::Ended { reason, error } => Event::Ended(match reason.as_str() {
             "eof" => End::Eof,
+            _ if error.as_deref().is_some_and(is_network_error) => End::Network(error),
             _ => End::Error(error),
         }),
     })
@@ -322,7 +330,25 @@ mod tests {
                 "ERROR_CODE_IO_BAD_HTTP_STATUS".into()
             ))))
         );
+        assert_eq!(
+            translate(
+                r#"{"type":"ended","reason":"error","error":"ERROR_CODE_IO_NETWORK_CONNECTION_FAILED : Unable to connect"}"#
+            ),
+            Some(Event::Ended(End::Network(Some(
+                "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED : Unable to connect".into()
+            ))))
+        );
         assert_eq!(translate(r#"{"type":"unknown"}"#), None);
+    }
+
+    #[test]
+    fn only_connection_codes_are_network_errors() {
+        assert!(is_network_error("ERROR_CODE_IO_NETWORK_CONNECTION_FAILED"));
+        assert!(is_network_error(
+            "ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT : timeout"
+        ));
+        assert!(!is_network_error("ERROR_CODE_IO_BAD_HTTP_STATUS : 403"));
+        assert!(!is_network_error("ERROR_CODE_DECODING_FAILED"));
     }
 
     #[test]

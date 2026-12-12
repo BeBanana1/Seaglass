@@ -89,12 +89,19 @@ pub struct AudioParams {
 /// End of a file that matters to the actor.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum End {
-    /// Natural end of the track.
+    /// End of the file. Natural, or a stream cut by the network that the engine played up
+    /// to what it had: mpv reports a cut as an `eof` (#238), the actor compares the position
+    /// with the duration.
     Eof,
     /// The output device could not open: fallback, not a stream error (#79).
     OutputFailed,
     /// Unreadable stream (expired URL, network…), with the engine's detail.
     Error(Option<String>),
+    /// The stream's connection was lost and the engine gave up on it (Media3's network
+    /// codes): the track itself is fine, it is loaded again later (#238). Not built on
+    /// desktop, where mpv reports a cut as an `Eof`.
+    #[cfg_attr(desktop, allow(dead_code))]
+    Network(Option<String>),
 }
 
 /// Engine event, already translated.

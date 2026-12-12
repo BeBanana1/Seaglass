@@ -3,6 +3,7 @@
 //! Stream URLs are signed and expire: nothing further is ever loaded.
 
 use super::actor::{Cmd, Player, Slot};
+use super::command::Unresolved;
 use super::queue::Repeat;
 use super::settings::HiresUpgrade;
 use super::upgrade;
@@ -41,6 +42,7 @@ impl Player {
         self.preloading = false;
         self.next_loaded = None;
         self.loaded = false;
+        self.network.on_load();
         self.pending_start = Some(start);
         self.state.loading = true;
         self.state.ended = false;
@@ -58,12 +60,13 @@ impl Player {
 
     /// Preloads the next track under 30 s from the end (except repeat One: `loop-file`, and
     /// the "End of track" sleep timer: nothing must follow gaplessly; blind test: each round
-    /// is loaded alone, #434).
+    /// is loaded alone, #434). A failed preload waits a few seconds before the next try.
     pub(super) fn maybe_preload(&mut self) {
         let remaining = self.state.duration - self.state.time_pos;
         if self.next_loaded.is_some()
             || self.blind.is_some()
             || self.preloading
+            || self.network.preload_waits()
             || self.state.duration <= 0.0
             || remaining >= PRELOAD_BEFORE_END
             || self.queue.repeat() == Repeat::One
@@ -141,7 +144,10 @@ impl Player {
                 Ok::<_, crate::tidal::TidalError>(Box::new((track, stream)))
             }
             .await
-            .map_err(|e| e.to_string());
+            .map_err(|e| Unresolved {
+                network: e.is_network(),
+                message: e.to_string(),
+            });
             let _ = tx
                 .send(Cmd::Resolved {
                     request,
@@ -156,7 +162,7 @@ impl Player {
         &mut self,
         request: u64,
         slot: Slot,
-        result: Result<Box<(Track, Stream)>, String>,
+        result: Result<Box<(Track, Stream)>, Unresolved>,
     ) {
         match slot {
             Slot::Current { start } if request == self.load_req => {
@@ -165,7 +171,10 @@ impl Player {
                 let start = self.pending_start.take().unwrap_or(start);
                 let (track, stream) = match result {
                     Ok(resolved) => *resolved,
-                    Err(e) => return self.on_track_failed(e).await,
+                    Err(e) if e.network && self.blind.is_none() => {
+                        return self.on_connection_lost(&e.message).await;
+                    }
+                    Err(e) => return self.on_track_failed(e.message).await,
                 };
                 let Some(url) = self.stream_url(&track, &stream) else {
                     return;
@@ -214,7 +223,10 @@ impl Player {
                         }
                     }
                     // Without a preload, the end of the track triggers a regular load.
-                    Err(e) => tracing::warn!("cannot preload {id}: {e}"),
+                    Err(e) => {
+                        tracing::warn!("cannot preload {id}: {}", e.message);
+                        self.network.preload_failed();
+                    }
                 }
             }
             _ => {} // Resolution superseded by a newer one.
@@ -240,6 +252,7 @@ impl Player {
                 .map_or(self.state.duration, |t| f64::from(t.duration));
             self.log_advanced(session, track.album.id, previous);
             self.retried = None;
+            self.network.set_engine_duration(0.0);
             self.state.duration = f64::from(track.duration);
             self.state.track = Some(track);
             self.state.stream = Some(format);
@@ -255,6 +268,11 @@ impl Player {
 
     pub(super) async fn on_end_file(&mut self, end: End) {
         match end {
+            // Stream cut by the network (#238): the engine played what it had. It comes before
+            // the move to a preloaded track, while position and duration still hold.
+            End::Eof if self.loaded && self.is_cut() => {
+                self.on_connection_lost("stream cut short").await
+            }
             // Natural end with nothing preloaded (no preload, or it failed).
             End::Eof if self.loaded && self.next_loaded.is_none() => {
                 self.log_ended();
@@ -283,10 +301,29 @@ impl Player {
                 }
             }
             End::OutputFailed => {}
-            End::Error(error) if self.loaded || self.state.loading => {
+            // The engine gave up on the connection (Media3), or an error while a lost
+            // connection is being retried: tried again at the same place (#238). Not while
+            // paused: a try would start playback the user stopped.
+            End::Network(error) | End::Error(error)
+                if (self.loaded || self.state.loading)
+                    && !self.state.paused
+                    && self.in_connection_loss() =>
+            {
+                let detail = error.unwrap_or_default();
+                self.on_connection_lost(&detail).await
+            }
+            End::Network(error)
+                if (self.loaded || self.state.loading)
+                    && !self.state.paused
+                    && self.blind.is_none() =>
+            {
+                let detail = error.unwrap_or_default();
+                self.on_connection_lost(&detail).await
+            }
+            End::Error(error) | End::Network(error) if self.loaded || self.state.loading => {
                 self.on_playback_error(error).await
             }
-            End::Error(_) => {}
+            End::Error(_) | End::Network(_) => {}
         }
     }
 

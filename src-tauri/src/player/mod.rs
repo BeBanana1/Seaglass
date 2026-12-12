@@ -10,6 +10,7 @@ pub mod eq;
 mod exclusive;
 pub mod handoff;
 mod listen;
+mod network;
 pub mod normalize;
 pub mod output;
 mod persist;

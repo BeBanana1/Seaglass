@@ -100,8 +100,11 @@ pub enum Cmd {
     Resolved {
         request: u64,
         slot: Slot,
-        result: Result<Box<(Track, Stream)>, String>,
+        result: Result<Box<(Track, Stream)>, Unresolved>,
     },
+    /// Time for the pending try after a lost connection, if load request `0` is still the
+    /// current one (#238, `network.rs`).
+    RetryConnection(u64),
     /// Hi-res edition found for the current track, to offer ("Ask" mode).
     HiresOffer {
         request: u64,
@@ -115,6 +118,14 @@ pub enum Cmd {
     },
     /// Another client of the account started playing (#35, `takeover.rs`).
     PlaybackTaken(PlaybackTaken),
+}
+
+/// Why a resolution failed: the message for the toast, and whether the network is to blame
+/// (the track itself may be fine, #238).
+#[derive(Debug)]
+pub struct Unresolved {
+    pub message: String,
+    pub network: bool,
 }
 
 /// Where a resolved stream goes in the engine window.

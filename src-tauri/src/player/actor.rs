@@ -15,6 +15,7 @@ use tokio::sync::mpsc;
 use super::blind::{self, BlindTest};
 use super::eq::Equalizer;
 use super::listen::ListenTracker;
+use super::network::NetworkRetry;
 use super::normalize::Normalizer;
 use super::output::Output;
 use super::playlog::PlayLogTracker;
@@ -89,6 +90,8 @@ pub(super) struct Player {
     /// Track for which a new URL was already requested after an error.
     pub(super) retried: Option<TrackId>,
     pub(super) failures: u32,
+    /// Lost connection: tries again at the same position (#238).
+    pub(super) network: NetworkRetry,
     /// Rules for the quality requested from TIDAL (Android settings, #325, #365, #366).
     pub(super) quality: QualityPolicy,
     /// Play another hi-res edition of a track that is not hi-res (#18), or offer it (#59).
@@ -224,6 +227,7 @@ pub fn spawn(
             next_loaded: None,
             retried: None,
             failures: 0,
+            network: NetworkRetry::default(),
             quality: QualityPolicy::new(&settings),
             hires_upgrade: settings.hires_upgrade,
             hires_answers: HashMap::new(),
@@ -275,6 +279,7 @@ impl Player {
                     self.persist_if_due();
                     self.check_sleep_timer().await;
                     self.check_blind_deadline().await;
+                    self.check_stall().await;
                 }
             }
             self.emit();

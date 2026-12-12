@@ -126,6 +126,26 @@ pub enum TidalError {
 
 pub type Result<T> = std::result::Result<T, TidalError>;
 
+impl TidalError {
+    /// Transient network failure (connect, DNS, timeout, reset, body cut short): the
+    /// resource itself may be fine and trying again later makes sense (#238). An HTTP status,
+    /// a redirect loop or a body that is not the expected JSON is not one.
+    pub fn is_network(&self) -> bool {
+        matches!(self, Self::Http(e)
+            if !(e.is_status() || e.is_builder() || e.is_redirect() || e.is_decode()))
+    }
+}
+
+/// Failure of `.json()` on an answer: only a body that is not the expected JSON is `Decode`,
+/// a body cut short by the network stays a network error (#238).
+pub(super) fn json_error(path: &str, e: reqwest::Error) -> TidalError {
+    if e.is_decode() {
+        TidalError::Decode(format!("{path}: {}", e.without_url()))
+    } else {
+        e.into()
+    }
+}
+
 /// The URL is stripped from the error: segment URLs are signed (`?token=…`) and the message
 /// ends up in the logs and in toasts (#144).
 impl From<reqwest::Error> for TidalError {
@@ -153,5 +173,33 @@ mod tests {
         let message = TidalError::from(raw).to_string();
         assert!(!message.contains("secret-signature"), "{message}");
         assert!(!message.contains("127.0.0.1"), "{message}");
+    }
+
+    /// Connect and timeout failures are network errors; statuses, bad JSON or a refused
+    /// stream are not (#238).
+    #[tokio::test]
+    async fn tells_network_errors_apart() {
+        let client = reqwest::Client::new();
+        let refused = client
+            .get("http://127.0.0.1:9/")
+            .send()
+            .await
+            .expect_err("nothing listens on port 9");
+        assert!(TidalError::from(refused).is_network());
+        let timeout = client
+            .get("http://127.0.0.1:9/")
+            .timeout(Duration::from_millis(1))
+            .send()
+            .await
+            .expect_err("1 ms timeout");
+        assert!(TidalError::from(timeout).is_network());
+        let not_json = serde_json::from_str::<u32>("x").expect_err("not JSON");
+        assert!(!TidalError::Decode(not_json.to_string()).is_network());
+        let api = TidalError::Api {
+            status: 404,
+            message: "not found".into(),
+        };
+        assert!(!api.is_network());
+        assert!(!TidalError::Drm("Widevine".into()).is_network());
     }
 }
