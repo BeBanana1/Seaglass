@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { commands, type Track } from "../lib/ipc";
+  import type { Track } from "../lib/ipc";
   import { coverSmall, formatTime, fullTitle } from "../lib/format";
   import { go } from "../lib/stores/nav.svelte";
   import {
@@ -10,13 +10,13 @@
     type MenuEntry,
   } from "../lib/stores/menu.svelte";
   import { trackMenu } from "../lib/trackMenu";
+  import { enqueueTrack } from "../lib/enqueueTrack";
   import Icon from "./Icon.svelte";
   import LaterRowButton from "./LaterRowButton.svelte";
   import LikeButton from "./LikeButton.svelte";
   import NowBars from "./NowBars.svelte";
   import { t } from "../lib/i18n.svelte";
   import { platform } from "../lib/platform.svelte";
-  import { pushToast } from "../lib/stores/toasts.svelte";
   import { swipeRight } from "../lib/swipe";
   import { eggs } from "../lib/eggs/eggs.svelte";
   import { parsecs } from "../lib/eggs/playback";
@@ -133,14 +133,7 @@
   // queue itself nor of "Up next" (without queue actions), nor during a selection.
   const swipeable = $derived(platform.mobile && actions && !onRemove && !selecting);
 
-  async function swipeToQueue() {
-    try {
-      await commands.addToQueue(track.id);
-      pushToast({ level: "info", message: t.views.row.queued(fullTitle(track)) });
-    } catch (e) {
-      pushToast({ level: "error", message: String(e) });
-    }
-  }
+  const swipeToQueue = () => enqueueTrack(track, false);
 
   function toggleMore() {
     if (!moreButton) return;
@@ -243,14 +236,14 @@
     {:else}
       <button
         class="queue-action"
-        onclick={() => commands.playNext(track.id)}
+        onclick={() => enqueueTrack(track, true)}
         title={t.menu.playNext}
       >
         <Icon name="playNext" size={16} />
       </button>
       <button
         class="queue-action"
-        onclick={() => commands.addToQueue(track.id)}
+        onclick={() => enqueueTrack(track, false)}
         title={t.menu.addToQueue}
       >
         <Icon name="add" size={16} />

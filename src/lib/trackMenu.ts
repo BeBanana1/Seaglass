@@ -1,6 +1,7 @@
 // Entries of a track's context menu (#52). Each action goes through a backend command.
 
 import { commands, type BlockTarget, type Track } from "./ipc";
+import { enqueueTrack } from "./enqueueTrack";
 import { fullTitle } from "./format";
 import { isLiked, toggleLike } from "./stores/likes.svelte";
 import { isSavedForLater, toggleLater } from "./stores/later.svelte";
@@ -85,8 +86,8 @@ export function trackMenu(
     entries.push({ label: m.removeFromQueue, icon: "close", action: onRemove });
   } else if (queueable) {
     entries.push(
-      { label: m.playNext, icon: "playNext", action: () => run(() => commands.playNext(track.id)) },
-      { label: m.addToQueue, icon: "add", action: () => run(() => commands.addToQueue(track.id)) },
+      { label: m.playNext, icon: "playNext", action: () => enqueueTrack(track, true) },
+      { label: m.addToQueue, icon: "add", action: () => enqueueTrack(track, false) },
     );
   }
   if (entries.length > 0) entries.push("separator");

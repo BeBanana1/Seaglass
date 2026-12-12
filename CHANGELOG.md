@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.202
+
+- Queue: "Play next" and "Add to queue" on one track show a toast naming it, from the row buttons and the context menu; the toasts say "will play next" or "added to the queue" (#239).
+
 ## 0.5.201 (published 2026-12-10)
 
 - Themes: drop the duotone icon fill; Acidwave, Cyberpunk and Riso use bold icons.
