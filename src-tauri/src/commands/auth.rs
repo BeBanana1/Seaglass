@@ -43,6 +43,7 @@ async fn finish_login(
         .map_err(err)?;
     // Copies of a previous account's lists (#181): never shown to this one.
     super::snapshots::clear(state).await;
+    crate::integrations::notify_car_library_changed("root");
     Ok(session)
 }
 
@@ -189,6 +190,7 @@ pub async fn logout(app: AppHandle, state: State<'_, AppState>) -> CmdResult<()>
     super::snapshots::clear(&state).await;
     super::search_history::clear(&state).await;
     super::play_history::clear(&state).await;
+    crate::integrations::notify_car_library_changed("root");
     Ok(())
 }
 

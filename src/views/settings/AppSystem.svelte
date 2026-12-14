@@ -242,6 +242,14 @@
   </div>
 {/if}
 
+<!-- #204: Android Auto lists the app only with "Unknown sources" for a sideloaded APK. -->
+{#if !desktop}
+  <div class="group android-auto">
+    <h2>{t.settings.androidAuto}</h2>
+    <p class="hint">{t.settings.androidAutoHint}</p>
+  </div>
+{/if}
+
 <!-- #452: relay of the online Jam and of handoffs, built in or chosen. -->
 <div class="group relay">
   <h2>{t.jam.relay.title}</h2>

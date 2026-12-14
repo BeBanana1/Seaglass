@@ -8,23 +8,31 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.CommandButton
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
+import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
 /**
  * Playback service (#24): keeps the app alive with the screen off and publishes the media
  * session (notification, lock screen, Bluetooth keys). The player belongs to `Playback`.
+ *
+ * A library service since #204: Android Auto only lists media apps that can be browsed. The
+ * library comes from Rust (`CarLibrary`). Android Auto may bind the service in a process
+ * where the app was never opened, without Rust: the session then has an `OfflinePlayer`
+ * that says so, replaced by the real player when the engine starts (`attachPlayer`).
  */
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
     companion object {
         const val SHUFFLE = "dev.seaglass.SHUFFLE"
         const val REPEAT = "dev.seaglass.REPEAT"
@@ -40,7 +48,7 @@ class PlaybackService : MediaSessionService() {
             private set
     }
 
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
 
     /** The session's image loader: the widget reuses the artwork it already loaded (#329). */
     internal val bitmapLoader get() = session?.bitmapLoader
@@ -78,11 +86,10 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        // Restarted by the system without a player (process recreated): nothing to publish.
-        val player = Playback.remote ?: return stopSelf()
-        val created = MediaSession.Builder(this, player)
+        val remote = Playback.remote
+        val player = remote ?: OfflinePlayer(getString(R.string.car_open_phone))
+        val created = MediaLibrarySession.Builder(this, player, callback)
             .setSessionActivity(nowPlayingIntent())
-            .setCallback(callback)
             .setCustomLayout(layout())
             .build()
         session = created
@@ -90,6 +97,32 @@ class PlaybackService : MediaSessionService() {
         // No controller connects at startup: the session is added here so that the
         // notification shows up as soon as playback starts.
         addSession(created)
+        // Restarted by the system without a player (process recreated): nothing to play.
+        // A binding (Android Auto) keeps the service and its session alive regardless.
+        if (remote == null) stopSelf()
+    }
+
+    /** The engine started after the session (#204): the car now controls the real player. */
+    fun attachPlayer(player: RemotePlayer) {
+        val s = session ?: return
+        if (s.player !== player) {
+            val previous = s.player
+            s.player = player
+            if (previous is OfflinePlayer) previous.release()
+            if (Playback.isSessionAttached()) notifyLibraryChanged(CarLibrary.ROOT)
+        }
+    }
+
+    /** Tells connected car browsers to reload `parentId` (#204). */
+    fun notifyLibraryChanged(parentId: String) {
+        CarLibrary.clearKnown()
+        val s = session ?: return
+        if (parentId == CarLibrary.ROOT) {
+            s.notifyChildrenChanged(CarLibrary.ROOT, 1, null)
+            s.notifyChildrenChanged(CarLibrary.PINS, Int.MAX_VALUE, null)
+        } else {
+            s.notifyChildrenChanged(parentId, Int.MAX_VALUE, null)
+        }
     }
 
     /** Shuffle or repeat changed (from the app or the notification). */
@@ -130,12 +163,12 @@ class PlaybackService : MediaSessionService() {
         return listOf(shuffle, repeat)
     }
 
-    private val callback = object : MediaSession.Callback {
+    private val callback = object : MediaLibrarySession.Callback {
         override fun onConnect(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
-            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                 .add(SessionCommand(SHUFFLE, Bundle.EMPTY))
                 .add(SessionCommand(REPEAT, Bundle.EMPTY))
                 .build()
@@ -170,9 +203,63 @@ class PlaybackService : MediaSessionService() {
             }
             return Futures.immediateFuture(SessionResult(result))
         }
+
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(CarLibrary.root(), CarLibrary.rootParams()))
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            CarLibrary.children(this@PlaybackService, parentId, page, pageSize)
+
+        override fun onGetItem(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(CarLibrary.item(mediaId))
+
+        /**
+         * An entry chosen in the car (`playFromMediaId`, #204): Rust plays it through the
+         * engine. The items handed back to the session are ignored by `RemotePlayer`, and the
+         * `play` that follows is swallowed (`carSelected`): it would first resume the old track.
+         */
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val chosen = mediaItems.getOrNull(startIndex.coerceAtLeast(0))
+                ?: return Futures.immediateFailedFuture(UnsupportedOperationException("nothing to play"))
+            return CarLibrary.play(this@PlaybackService, chosen.mediaId, mediaItems, startIndex)
+        }
+
+        /**
+         * Play without a loaded track: since `COMMAND_SET_MEDIA_ITEM` is granted (#204),
+         * Media3 asks here first. Nothing to set: Rust resumes its own queue on `play`, which
+         * Media3 sends right after.
+         */
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = Futures.immediateFuture(
+            MediaSession.MediaItemsWithStartPosition(emptyList(), 0, 0L),
+        )
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     /** App swiped away from recents: the service is only kept if music is playing. */
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -182,8 +269,13 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         main.removeCallbacks(endHold)
+        CarLibrary.cancelAll()
         if (current === this) current = null
-        session?.release()
+        session?.let { s ->
+            val player = s.player
+            s.release()
+            if (player is OfflinePlayer) player.release()
+        }
         session = null
         super.onDestroy()
     }
@@ -201,20 +293,26 @@ class RemotePlayer(player: ExoPlayer) : ForwardingPlayer(player) {
         /**
          * Commands never offered: ExoPlayer's window (current track + next one) and its
          * volume belong to the engine, driven by Rust. Also removed from the commands
-         * granted to controllers in `onConnect`.
+         * granted to controllers in `onConnect`. `COMMAND_SET_MEDIA_ITEM` is granted since
+         * #204 (Android Auto plays through it), but the items never reach ExoPlayer.
          */
         val BLOCKED = intArrayOf(
-            Player.COMMAND_SET_MEDIA_ITEM,
             Player.COMMAND_CHANGE_MEDIA_ITEMS,
             Player.COMMAND_SEEK_TO_MEDIA_ITEM,
             Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
             Player.COMMAND_SET_SPEED_AND_PITCH,
             Player.COMMAND_SET_VOLUME,
         )
+
+        /** The session's `play` after a choice in the car comes within this window. */
+        private const val CAR_PLAY_WINDOW_MS = 1_500L
     }
 
     /** Session listeners: notified when Rust changes the repeat or the shuffle. */
     private val listeners = mutableListOf<Player.Listener>()
+
+    /** Time of the last choice in the car (`SystemClock.elapsedRealtime`), 0: none. */
+    private var carSelectedAt = 0L
 
     override fun addListener(listener: Player.Listener) {
         listeners.add(listener)
@@ -226,16 +324,55 @@ class RemotePlayer(player: ExoPlayer) : ForwardingPlayer(player) {
         super.removeListener(listener)
     }
 
-    override fun play() = Playback.command("play")
+    /** Rust starts the chosen list itself: the session's next `play` is not forwarded. */
+    fun carSelected() {
+        carSelectedAt = SystemClock.elapsedRealtime()
+    }
 
-    override fun pause() = Playback.command("pause")
+    private fun takeCarSelection(): Boolean {
+        val pending = carSelectedAt != 0L &&
+            SystemClock.elapsedRealtime() - carSelectedAt < CAR_PLAY_WINDOW_MS
+        carSelectedAt = 0L
+        return pending
+    }
 
-    override fun setPlayWhenReady(playWhenReady: Boolean) = Playback.command(if (playWhenReady) "play" else "pause")
+    override fun play() {
+        if (!takeCarSelection()) Playback.command("play")
+    }
+
+    override fun pause() {
+        carSelectedAt = 0L
+        Playback.command("pause")
+    }
+
+    override fun setPlayWhenReady(playWhenReady: Boolean) {
+        if (!playWhenReady) {
+            carSelectedAt = 0L
+            return Playback.command("pause")
+        }
+        if (!takeCarSelection()) Playback.command("play")
+    }
 
     // The session prepares an idle player before `play`: Rust is the one reloading the track.
     override fun prepare() {}
 
-    override fun stop() = Playback.command("pause")
+    override fun stop() {
+        carSelectedAt = 0L
+        Playback.command("pause")
+    }
+
+    // Entries set by the session (car, #204): Rust has already been asked to play them.
+    override fun setMediaItem(mediaItem: MediaItem) {}
+
+    override fun setMediaItem(mediaItem: MediaItem, startPositionMs: Long) {}
+
+    override fun setMediaItem(mediaItem: MediaItem, resetPosition: Boolean) {}
+
+    override fun setMediaItems(mediaItems: MutableList<MediaItem>) {}
+
+    override fun setMediaItems(mediaItems: MutableList<MediaItem>, resetPosition: Boolean) {}
+
+    override fun setMediaItems(mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long) {}
 
     override fun seekToNext() = Playback.command("next")
 

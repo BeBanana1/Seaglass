@@ -114,6 +114,10 @@ export const fr = {
   tidalLinksEnable: "Activer",
   tidalLinksChange: "Modifier",
 
+  androidAuto: "Android Auto",
+  androidAutoHint:
+    "Les épingles s'affichent dans la voiture une fois Seaglass ouvert sur le téléphone. Installée hors du Play Store, l'app n'apparaît dans Android Auto qu'après avoir activé « Sources inconnues » : réglages d'Android Auto, touchez 10 fois « Version », puis menu ⋮ › Paramètres pour les développeurs.",
+
   playHistory: "Historique d'écoute",
   playHistoryHint:
     "Gardé dans Seaglass, pour « Écoutés dans Seaglass », « À la une » et les statistiques ; échangé seulement avec l'appareil lié (ordinateur ↔ téléphone). Cet historique n'est pas envoyé à TIDAL, qui reçoit chaque écoute à part, comme avec ses applications. Effacer n'efface que cet appareil.",
@@ -298,6 +302,10 @@ export const en: typeof fr = {
     "Off: TIDAL links open in the browser. In the settings page, choose “Add links”, then tick tidal.com.",
   tidalLinksEnable: "Turn on",
   tidalLinksChange: "Change",
+
+  androidAuto: "Android Auto",
+  androidAutoHint:
+    "Your pins show up in the car once Seaglass is open on the phone. Installed outside the Play Store, the app only appears in Android Auto after turning on “Unknown sources”: in Android Auto's settings, tap “Version” 10 times, then ⋮ menu › Developer settings.",
 
   playHistory: "Listening history",
   playHistoryHint:

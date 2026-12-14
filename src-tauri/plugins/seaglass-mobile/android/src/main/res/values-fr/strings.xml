@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="install_rejected">Seaglass : installation refusée (%1$d)</string>
+    <string name="car_open_phone">Ouvrez Seaglass sur votre téléphone</string>
+    <string name="car_unavailable">Bibliothèque indisponible, réessayez</string>
 </resources>

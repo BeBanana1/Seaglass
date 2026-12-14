@@ -128,7 +128,14 @@ pub fn run() {
                 launch,
                 may_resume,
             );
-            attach_integrations(app, &player);
+            let player_handle = player.clone();
+            app.manage(AppState {
+                tidal: Arc::clone(&tidal),
+                player,
+                player_changes,
+                store,
+            });
+            attach_integrations(app, &player_handle);
             // The window is created hidden (`visible: false`): shown here, except at launch at
             // startup if the notification area icon exists.
             #[cfg(desktop)]
@@ -138,13 +145,7 @@ pub fn run() {
             } else {
                 tray::show_main(app.handle());
             }
-            spawn_session_watch(app.handle().clone(), Arc::clone(&tidal));
-            app.manage(AppState {
-                tidal,
-                player,
-                player_changes,
-                store,
-            });
+            spawn_session_watch(app.handle().clone(), tidal);
             // After `AppState`, which it reads: new releases badge (#415).
             commands::feed::spawn_watch(app.handle().clone());
             #[cfg(desktop)]

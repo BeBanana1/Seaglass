@@ -253,6 +253,7 @@ pub async fn set_ui_settings(
     }
     store_and_apply(&app, &state, &settings)?;
     super::shortcuts::sync(&settings.pins);
+    crate::integrations::notify_car_library_changed("root");
     Ok(())
 }
 
@@ -328,6 +329,7 @@ pub async fn set_language(state: State<'_, AppState>, language: LanguagePref) ->
     i18n::set(lang);
     // Translated labels of the icon's shortcuts (#335).
     super::shortcuts::sync(&settings.pins);
+    crate::integrations::notify_car_library_changed("root");
     Ok(lang)
 }
 
@@ -375,6 +377,7 @@ pub async fn set_pins(state: State<'_, AppState>, pins: Vec<Pin>) -> CmdResult<V
     settings.pins = pins::normalize(pins).map_err(err)?;
     save(&state, &settings)?;
     super::shortcuts::sync(&settings.pins);
+    crate::integrations::notify_car_library_changed("pins");
     Ok(settings.pins)
 }
 

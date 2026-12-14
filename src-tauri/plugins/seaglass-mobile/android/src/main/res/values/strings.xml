@@ -2,4 +2,9 @@
 <resources>
     <!-- Toast when Android refuses the update after its confirmation (ApkInstaller). -->
     <string name="install_rejected">Seaglass: installation refused (%1$d)</string>
+    <!-- Android Auto (#204): the app has not been opened since the phone started, so there is
+         no library or player yet. Shown on the car screen. -->
+    <string name="car_open_phone">Open Seaglass on your phone</string>
+    <!-- Android Auto (#204): the library did not answer in time (network). -->
+    <string name="car_unavailable">Library unavailable, try again</string>
 </resources>
