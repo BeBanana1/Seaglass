@@ -39,9 +39,9 @@ Checked and sound:
 - **`site/`.** No inline code is left (checked at build). The download page only shows HTTPS addresses without userinfo, through `textContent`.
 - **CI.** Every action is pinned to a SHA with `contents: read`, a weekly run catches new advisories, and the accessibility audit covers every theme.
 
-Findings:
+Findings, followed up in `#245` to `#249`:
 
-- **The Android Auto library is open to any app** (`#204`).
+- **The Android Auto library is open to any app** (`#204`, follow-up `#245`).
   - `PlaybackService` is exported, as it must be. Since it became a `MediaLibraryService`, its callback accepts every controller with `DEFAULT_SESSION_AND_LIBRARY_COMMANDS`, and `onGetLibraryRoot`, `onGetChildren` and `onSetMediaItems` never look at the caller's package.
   - Any installed app that declares the `MediaBrowserService` action in its `<queries>` can therefore, with no permission:
     - list the pins and their tracks (liked tracks, "Save for later", smart lists drawn from the listening history);
@@ -49,16 +49,16 @@ Findings:
     - start a pin.
   - `#145` kept every controller (earbuds, lock screen) for the playback commands. Browsing is a separate surface.
   - The usual answer is a caller check on the library calls only, with the playback commands left open: UAMP's `PackageValidator` lets through Android Auto and Automotive by signature, the system, and the app itself. Try it on the DHU and in a car before choosing the allowlist.
-- **No Android build in CI.**
+- **No Android build in CI** (`#246`).
   - `ci.yml` and `ci-changes.sh` never build for Android. The `#[cfg(target_os = "android")]` code (71 places in 25 files: `android.rs`, `car.rs`'s `browse` / `play` / `notify_changed`, parts of `lib.rs`…) and the plugin's Kotlin (about 3,600 lines) are only compiled by `release-android.ps1`. A break therefore shows up at release time.
   - A `cargo check --target aarch64-linux-android` needs the NDK, because `aws-lc-sys` compiles C; the Ubuntu runner image carries it. A Kotlin compile needs the generated Gradle project.
   - Weigh it against the CI time, behind `ci-changes.sh`.
-- **The issue numbers of two trackers mix.** The rule in `AGENTS.md` (a `#n` up to 528 in a commit older than 2026-11-22 is Gitea's) does not cover code and docs, which carry no date.
+- **The issue numbers of two trackers mix** (`#247`). The rule in `AGENTS.md` (a `#n` up to 528 in a commit older than 2026-11-22 is Gitea's) does not cover code and docs, which carry no date.
   - `#204` is "Saving a mix" (Gitea, 0.4.78) in `docs/tidal.md` and `LikedIds.ts`.
   - `#204` is also Android Auto (GitHub) in `car.rs`, `PlaybackService.kt` and `docs/android.md`.
   - Every new GitHub issue up to 528 will collide the same way.
-- **`serde` 1.0.229 is yanked**, with `serde_core` and `serde_derive`, in the app and the relay. `cargo update -p serde` moves to 1.0.230.
-- **A defensive gap in `CarLibrary.complete`.** It drops the pending request and its timeout before reading the items. An item without `id` or `title` would throw and leave the car's future pending forever. Rust always sends both.
+- **`serde` 1.0.229 is yanked** (`#248`), with `serde_core` and `serde_derive`, in the app and the relay. `cargo update -p serde` moves to 1.0.230.
+- **A defensive gap in `CarLibrary.complete`** (`#249`, like the next two). It drops the pending request and its timeout before reading the items. An item without `id` or `title` would throw and leave the car's future pending forever. Rust always sends both.
 - **Module size.**
   - `integrations/car.rs` has 485 lines of code. Its seam is the pure tree (ids, items, cache, tested on the desktop) versus the Android glue (`ensure_signed_in`, `tracks_of`, `play_id`, `browse`, `play`). Splitting there would also drop its nine `cfg_attr(…, allow(dead_code))`.
   - `lib.rs` (510) and `scrobble/runner.rs` (424) are above the threshold too. This audit did not look for their seams.
