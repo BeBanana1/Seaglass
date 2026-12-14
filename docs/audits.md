@@ -2,6 +2,82 @@
 
 Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.md)).
 
+## Audit of 2026-12-14 (0.5.204)
+
+Audit of the whole repository at `f6334e7`. It reads closely what changed since the 2026-12-08 audit (Android Auto `#204`, lost connection retry `#238`, sealed local network calls `#220`, `#226` and `#227`, releases on GitHub only `#232`, queue toast `#239`), and the areas earlier audits left out (themes, `site/`, CI and release scripts). With `cargo fmt`, `cargo clippy --all-targets -- -D warnings` (app, `--features e2e`, and relay), `cargo test` (919 app tests, 44 ignored; 37 relay tests), `pnpm check`, `pnpm test` (221 tests), `pnpm format:check`, the version check, `cargo audit` (no vulnerability; warnings below) and `pnpm audit` (root, `site/`, `e2e/`: none).
+
+The findings of 2026-12-08 are all fixed:
+
+- A scanned QR code only links a local address (`#215`, `scanned_link`).
+- Coalesced mpv positions are flushed before any other event, within the same bound (`#216`, tested).
+- The relay answers `/version` (`#217`).
+- `commands/handoff/` and `handoff/remote/` are split (`#218`, 323 and 246 lines of code at most).
+- The owner code no longer travels in clear on the local network: `#220` for the phone, `#227` for the browser remote page.
+
+Checked and sound:
+
+- **Sealed local network calls.**
+  - The owner code has 60 bits. The key comes from PBKDF2-HMAC-SHA256 with 100,000 rounds.
+  - ChaCha20-Poly1305 binds each packet to its direction with its AAD, and each answer to its request's nonce.
+  - The clock window is 5 min, with one retry on the PC's time. Nonces are remembered against replay. Stream tokens are single-use, last 60 s, and 16 at most wait.
+  - The key id is compared in constant time and checked before a large body is read.
+  - The pin (`#226`) refuses plain HTTP from a PC that answered sealed before. Only the very first link on a hostile network can still be downgraded, as documented.
+- **Android Auto** (`integrations/car.rs`).
+  - Media ids are parsed there only, and bounded (64 characters of `[A-Za-z0-9-]`).
+  - A played id is accepted only for a pin of the settings and a track of its current list.
+  - Lists are capped at 500 entries, and the pin cache holds 8 pins for 5 min.
+- **Lost connection** (`player/network.rs`).
+  - The backoff is bounded (1 to 16 s, then pause), and any new load aborts the pending try.
+  - A cut play credits no listen.
+  - The stall watchdog runs on the desktop only.
+- **Network and storage.** Every non-test `reqwest` client has a timeout. SQL built with `format!` only interpolates constants (`LOCAL`, internal table names).
+- **Frontend.**
+  - The CSP and capabilities are unchanged, and the only `{@html}` are still the QR SVGs generated in Rust.
+  - The UI makes no `fetch` and never reaches TIDAL.
+  - Every English dictionary is typed `typeof fr`, so a missing key fails `pnpm check`.
+- **Release scripts.** Passwords come from the environment or the credential manager. `keytool` reads its password with `-storepass:env`. The updater key reaches WSL through `WSLENV`, never through a file.
+- **`site/`.** No inline code is left (checked at build). The download page only shows HTTPS addresses without userinfo, through `textContent`.
+- **CI.** Every action is pinned to a SHA with `contents: read`, a weekly run catches new advisories, and the accessibility audit covers every theme.
+
+Findings:
+
+- **The Android Auto library is open to any app** (`#204`).
+  - `PlaybackService` is exported, as it must be. Since it became a `MediaLibraryService`, its callback accepts every controller with `DEFAULT_SESSION_AND_LIBRARY_COMMANDS`, and `onGetLibraryRoot`, `onGetChildren` and `onSetMediaItems` never look at the caller's package.
+  - Any installed app that declares the `MediaBrowserService` action in its `<queries>` can therefore, with no permission:
+    - list the pins and their tracks (liked tracks, "Save for later", smart lists drawn from the listening history);
+    - make the app call TIDAL with the user's session;
+    - start a pin.
+  - `#145` kept every controller (earbuds, lock screen) for the playback commands. Browsing is a separate surface.
+  - The usual answer is a caller check on the library calls only, with the playback commands left open: UAMP's `PackageValidator` lets through Android Auto and Automotive by signature, the system, and the app itself. Try it on the DHU and in a car before choosing the allowlist.
+- **No Android build in CI.**
+  - `ci.yml` and `ci-changes.sh` never build for Android. The `#[cfg(target_os = "android")]` code (71 places in 25 files: `android.rs`, `car.rs`'s `browse` / `play` / `notify_changed`, parts of `lib.rs`…) and the plugin's Kotlin (about 3,600 lines) are only compiled by `release-android.ps1`. A break therefore shows up at release time.
+  - A `cargo check --target aarch64-linux-android` needs the NDK, because `aws-lc-sys` compiles C; the Ubuntu runner image carries it. A Kotlin compile needs the generated Gradle project.
+  - Weigh it against the CI time, behind `ci-changes.sh`.
+- **The issue numbers of two trackers mix.** The rule in `AGENTS.md` (a `#n` up to 528 in a commit older than 2026-11-22 is Gitea's) does not cover code and docs, which carry no date.
+  - `#204` is "Saving a mix" (Gitea, 0.4.78) in `docs/tidal.md` and `LikedIds.ts`.
+  - `#204` is also Android Auto (GitHub) in `car.rs`, `PlaybackService.kt` and `docs/android.md`.
+  - Every new GitHub issue up to 528 will collide the same way.
+- **`serde` 1.0.229 is yanked**, with `serde_core` and `serde_derive`, in the app and the relay. `cargo update -p serde` moves to 1.0.230.
+- **A defensive gap in `CarLibrary.complete`.** It drops the pending request and its timeout before reading the items. An item without `id` or `title` would throw and leave the car's future pending forever. Rust always sends both.
+- **Module size.**
+  - `integrations/car.rs` has 485 lines of code. Its seam is the pure tree (ids, items, cache, tested on the desktop) versus the Android glue (`ensure_signed_in`, `tracks_of`, `play_id`, `browse`, `play`). Splitting there would also drop its nine `cfg_attr(…, allow(dead_code))`.
+  - `lib.rs` (510) and `scrobble/runner.rs` (424) are above the threshold too. This audit did not look for their seams.
+- **Docs drift.**
+  - The layout in `AGENTS.md` lists neither `integrations/car.rs` nor `handoff/lan.rs`.
+  - `docs/android.md` still opens its media session bullet with `MediaSessionService`.
+  - `page/crypto/entry.js` points to `LAN_ROUNDS`, which is named `LAN_ROUNDS_RELEASE`.
+  - Several bullets of `docs/android.md` and `docs/release.md` run to hundreds of words in a single paragraph, which makes them hard to scan and to keep up to date.
+- **Synchronous key derivation.** `lan_key_now` (`jam/remote/api/lan.rs`) derives the PBKDF2 key on an async thread when the first sealed call after a launch or a "New code" is a large one. It costs tens of milliseconds, once, and only with handoffs on. This is acceptable.
+- **Local housekeeping.** Three stale worktrees sit under `.claude/worktrees/`, and the 131 local branches are all merged.
+
+Not covered:
+
+- on-device testing: the S21, and Android Auto on the DHU or in a car, including whether the TIDAL artwork shows in the car's lists;
+- the end-to-end suite and the 44 ignored live tests;
+- the deployed relay;
+- the Kotlin outside `CarLibrary.kt` and `PlaybackService.kt`;
+- new performance measurements.
+
 ## Audit of 2026-12-08 (0.5.194)
 
 Audit of the 35 commits since the 2026-12-05 audit: the fixes of `#164` to `#168`, and `#174` to `#212` (remote control of the linked computer from the phone `#176`, volume keys `#192`, immediate SSE and relay push `#189`, QR scanner and easier linking `#178` / `#202`, Media3 float output `#208`, session restore log `#210`, Phosphor icons `#181`). With `cargo fmt`, `cargo clippy --all-targets -- -D warnings` (app, `--features e2e`, and relay), `cargo test` (882 app tests, 36 relay tests), `pnpm check`, `pnpm test` (214 tests), `pnpm format:check`, the version check, `cargo audit` (app and relay: no vulnerability, only the 9 warnings listed below) and `pnpm audit` (root, `site/`, `e2e/`: none).
@@ -67,7 +143,8 @@ Full-repository security, stability, concurrency, and performance audit (app Rus
 ## Dependency advisories that cannot be fixed (2026-11-22)
 
 - **`glib` 0.18, RUSTSEC-2024-0429** (unsound `VariantStrIter` iterators, Dependabot asks for `>= 0.20`): pulled in by Tauri itself on Linux (`tauri`, `tauri-runtime-wry`, `wry`, `tao`, `muda`, `webkit2gtk` through `gtk` 0.18, `cargo tree -i glib@0.18.5 --target x86_64-unknown-linux-gnu`). The Rust GTK 3 bindings stopped at 0.18; 0.20 only exists for GTK 4, so no compatible version exists until Tauri moves to GTK 4. Seaglass never calls `VariantStrIter` and the crate is Linux-only. `cargo audit` only warns on it; the Dependabot alert is dismissed as "vulnerable code is not actually used". Recheck when Tauri changes its GTK version.
-- Same situation, warnings only: `proc-macro-error` (build-time macro), `zbus_names` / `zvariant` / `zvariant_derive` (D-Bus, Linux), all unmaintained, no fixed upgrade.
+- Same situation, warnings only: `proc-macro-error` (RUSTSEC-2024-0370, build-time macro, unmaintained, no fixed upgrade).
+- **`zbus_names` / `zvariant` / `zvariant_derive`** (RUSTSEC-2026-0371 / 0370 / 0372, D-Bus, Linux, warnings only): no longer maintained on their own, merged into `zbus` 6.0 (advisories of 2026-10-16). Seaglass's MPRIS uses `zbus` 5 and could move, but `tauri-plugin-opener` and `tauri-plugin-single-instance` still pull `zbus` 5 (`cargo tree -i zbus_names@4.3.5 --target x86_64-unknown-linux-gnu`), so the warnings would stay. Recheck when the plugins move to `zbus` 6.
 - **`chrono` 0.4.45, RUSTSEC-2026-0543** (unmaintained, warning only, seen on 2026-11-25): pulled in by `tauri-utils` through `serde_with`, not by Seaglass. Recheck when Tauri drops it.
 
 ## Audit of 2026-11-25 (0.5.117)
