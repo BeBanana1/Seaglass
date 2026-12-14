@@ -102,9 +102,18 @@ object Bridge {
             LinkHandling.openSettings(appContext())
             null
         }
-        // Android Auto's library (#204): completes the request waiting in `CarLibrary`.
+        // Android Auto's library (#204): completes requests waiting in `CarLibrary` and relays refreshes.
         "browseResult" -> {
-            CarLibrary.complete(args)
+            CarLibrary.complete(appContext(), args)
+            null
+        }
+        "carPlayResult" -> {
+            CarLibrary.completePlay(args)
+            null
+        }
+        "carLibraryChanged" -> {
+            val parent = args.string("parent") ?: CarLibrary.ROOT
+            Playback.onMain { PlaybackService.current?.notifyLibraryChanged(parent) }
             null
         }
         "remoteVolumeKeys" -> {

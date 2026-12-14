@@ -62,6 +62,15 @@ pub fn take_drive_request() -> bool {
     DRIVE_REQUEST.swap(false, Ordering::Relaxed)
 }
 
+/// Notifies Android Auto that a node of its browse tree changed (`"root"` or `"pins"`, #204).
+/// No-op outside Android.
+pub fn notify_car_library_changed(parent: &'static str) {
+    #[cfg(target_os = "android")]
+    car::notify_changed(parent);
+    #[cfg(not(target_os = "android"))]
+    let _ = parent;
+}
+
 /// Integrations attached to the player, notified on every state change it emits.
 #[derive(Default)]
 pub struct Observers {

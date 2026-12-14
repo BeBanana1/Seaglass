@@ -131,9 +131,12 @@ internal object Playback {
         context?.let { NowPlayingWidget.refresh(it) }
     }
 
+    fun isSessionAttached(): Boolean = commands != null
+
     fun attachSession(channel: Channel) {
         commands = channel
         LaunchRequests.attach(channel)
+        PlaybackService.current?.notifyLibraryChanged(CarLibrary.ROOT)
         refreshWidget()
     }
 

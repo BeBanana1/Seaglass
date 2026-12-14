@@ -109,6 +109,19 @@ class PlaybackService : MediaLibraryService() {
             val previous = s.player
             s.player = player
             if (previous is OfflinePlayer) previous.release()
+            if (Playback.isSessionAttached()) notifyLibraryChanged(CarLibrary.ROOT)
+        }
+    }
+
+    /** Tells connected car browsers to reload `parentId` (#204). */
+    fun notifyLibraryChanged(parentId: String) {
+        CarLibrary.clearKnown()
+        val s = session ?: return
+        if (parentId == CarLibrary.ROOT) {
+            s.notifyChildrenChanged(CarLibrary.ROOT, 1, null)
+            s.notifyChildrenChanged(CarLibrary.PINS, Int.MAX_VALUE, null)
+        } else {
+            s.notifyChildrenChanged(parentId, Int.MAX_VALUE, null)
         }
     }
 
@@ -196,7 +209,7 @@ class PlaybackService : MediaLibraryService() {
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(CarLibrary.root(), null))
+            Futures.immediateFuture(LibraryResult.ofItem(CarLibrary.root(), CarLibrary.rootParams()))
 
         override fun onGetChildren(
             session: MediaLibrarySession,
@@ -206,7 +219,7 @@ class PlaybackService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
-            CarLibrary.children(this@PlaybackService, parentId)
+            CarLibrary.children(this@PlaybackService, parentId, page, pageSize)
 
         override fun onGetItem(
             session: MediaLibrarySession,
@@ -228,13 +241,8 @@ class PlaybackService : MediaLibraryService() {
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
             val chosen = mediaItems.getOrNull(startIndex.coerceAtLeast(0))
-            if (chosen == null || !CarLibrary.play(chosen.mediaId)) {
-                return Futures.immediateFailedFuture(UnsupportedOperationException("nothing to play"))
-            }
-            (mediaSession.player as? RemotePlayer)?.carSelected()
-            return Futures.immediateFuture(
-                MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex.coerceAtLeast(0), 0L),
-            )
+                ?: return Futures.immediateFailedFuture(UnsupportedOperationException("nothing to play"))
+            return CarLibrary.play(this@PlaybackService, chosen.mediaId, mediaItems, startIndex)
         }
 
         /**
@@ -261,6 +269,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         main.removeCallbacks(endHold)
+        CarLibrary.cancelAll()
         if (current === this) current = null
         session?.let { s ->
             val player = s.player
@@ -296,7 +305,7 @@ class RemotePlayer(player: ExoPlayer) : ForwardingPlayer(player) {
         )
 
         /** The session's `play` after a choice in the car comes within this window. */
-        private const val CAR_PLAY_WINDOW_MS = 3_000L
+        private const val CAR_PLAY_WINDOW_MS = 1_500L
     }
 
     /** Session listeners: notified when Rust changes the repeat or the shuffle. */
@@ -331,17 +340,26 @@ class RemotePlayer(player: ExoPlayer) : ForwardingPlayer(player) {
         if (!takeCarSelection()) Playback.command("play")
     }
 
-    override fun pause() = Playback.command("pause")
+    override fun pause() {
+        carSelectedAt = 0L
+        Playback.command("pause")
+    }
 
     override fun setPlayWhenReady(playWhenReady: Boolean) {
-        if (!playWhenReady) return Playback.command("pause")
+        if (!playWhenReady) {
+            carSelectedAt = 0L
+            return Playback.command("pause")
+        }
         if (!takeCarSelection()) Playback.command("play")
     }
 
     // The session prepares an idle player before `play`: Rust is the one reloading the track.
     override fun prepare() {}
 
-    override fun stop() = Playback.command("pause")
+    override fun stop() {
+        carSelectedAt = 0L
+        Playback.command("pause")
+    }
 
     // Entries set by the session (car, #204): Rust has already been asked to play them.
     override fun setMediaItem(mediaItem: MediaItem) {}

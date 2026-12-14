@@ -72,8 +72,11 @@ enum Action {
         request: String,
         parent: String,
     },
-    /// Android Auto plays an entry of the library (#204).
-    CarPlay(String),
+    /// Android Auto plays an entry of the library (#204): answered through `carPlayResult`.
+    CarPlay {
+        request: String,
+        id: String,
+    },
 }
 
 impl Action {
@@ -110,7 +113,10 @@ impl Action {
                 request: raw.request?,
                 parent: raw.parent?,
             },
-            "carPlay" => Self::CarPlay(raw.id?),
+            "carPlay" => Self::CarPlay {
+                request: raw.request?,
+                id: raw.id?,
+            },
             other => {
                 tracing::warn!("unknown session action: {other}");
                 return None;
@@ -138,7 +144,7 @@ impl Action {
             | Self::RemoteVolumeStep(_)
             | Self::LinkComputer { .. }
             | Self::Browse { .. }
-            | Self::CarPlay(_) => {
+            | Self::CarPlay { .. } => {
                 return None;
             }
         })
@@ -278,8 +284,8 @@ mod android {
                 super::super::car::browse(&ui, request, parent);
                 return Ok(());
             }
-            if let Action::CarPlay(id) = action {
-                super::super::car::play(&ui, id);
+            if let Action::CarPlay { request, id } = action {
+                super::super::car::play(&ui, request, id);
                 return Ok(());
             }
             let current = shared.lock().ok().and_then(|m| *m).unwrap_or_default();
@@ -444,10 +450,20 @@ mod tests {
         );
         assert_eq!(Action::parse(r#"{"command":"browse","request":"7"}"#), None);
         assert_eq!(
-            Action::parse(r#"{"command":"carPlay","id":"shuffle/later"}"#),
-            Some(Action::CarPlay("shuffle/later".into()))
+            Action::parse(r#"{"command":"carPlay","request":"9","id":"shuffle/later"}"#),
+            Some(Action::CarPlay {
+                request: "9".into(),
+                id: "shuffle/later".into(),
+            })
         );
-        assert_eq!(Action::parse(r#"{"command":"carPlay"}"#), None);
+        assert_eq!(
+            Action::parse(r#"{"command":"carPlay","id":"shuffle/later"}"#),
+            None
+        );
+        assert_eq!(
+            Action::parse(r#"{"command":"carPlay","request":"9"}"#),
+            None
+        );
         assert_eq!(Action::parse(r#"{"command":"openLink"}"#), None);
         assert_eq!(Action::parse(r#"{"command":"seek"}"#), None);
         assert_eq!(Action::parse(r#"{"command":"rewind"}"#), None);
