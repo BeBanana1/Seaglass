@@ -8,6 +8,8 @@
     allow(dead_code)
 )]
 
+#[cfg(any(target_os = "android", test))]
+pub mod car;
 #[cfg(desktop)]
 pub mod discord;
 #[cfg(desktop)]

@@ -29,6 +29,11 @@ struct Raw {
     /// Linked computer host and code, for `linkComputer` (#202).
     host: Option<String>,
     code: Option<String>,
+    /// Android Auto (#204): request number and parent node, for `browse`; media id, for
+    /// `carPlay`.
+    request: Option<String>,
+    parent: Option<String>,
+    id: Option<String>,
 }
 
 /// Recognized action. Not a `Cmd` directly: dropping one in a test would pull in the notification
@@ -62,6 +67,13 @@ enum Action {
         host: String,
         code: String,
     },
+    /// Android Auto lists a node of the library (#204): answered through `browseResult`.
+    Browse {
+        request: String,
+        parent: String,
+    },
+    /// Android Auto plays an entry of the library (#204).
+    CarPlay(String),
 }
 
 impl Action {
@@ -94,6 +106,11 @@ impl Action {
                 host: raw.host?,
                 code: raw.code?,
             },
+            "browse" => Self::Browse {
+                request: raw.request?,
+                parent: raw.parent?,
+            },
+            "carPlay" => Self::CarPlay(raw.id?),
             other => {
                 tracing::warn!("unknown session action: {other}");
                 return None;
@@ -119,7 +136,9 @@ impl Action {
             | Self::OpenLink(_)
             | Self::OpenPin(_)
             | Self::RemoteVolumeStep(_)
-            | Self::LinkComputer { .. } => {
+            | Self::LinkComputer { .. }
+            | Self::Browse { .. }
+            | Self::CarPlay(_) => {
                 return None;
             }
         })
@@ -253,6 +272,14 @@ mod android {
             }
             if let Action::LinkComputer { host, code } = action {
                 crate::commands::handoff::link::request_link_prefill(&ui, host, code);
+                return Ok(());
+            }
+            if let Action::Browse { request, parent } = action {
+                super::super::car::browse(&ui, request, parent);
+                return Ok(());
+            }
+            if let Action::CarPlay(id) = action {
+                super::super::car::play(&ui, id);
                 return Ok(());
             }
             let current = shared.lock().ok().and_then(|m| *m).unwrap_or_default();
@@ -408,6 +435,19 @@ mod tests {
             Action::parse(r#"{"command":"linkComputer","code":"H4KX9QMT2WZP"}"#),
             None
         );
+        assert_eq!(
+            Action::parse(r#"{"command":"browse","request":"7","parent":"pins"}"#),
+            Some(Action::Browse {
+                request: "7".into(),
+                parent: "pins".into(),
+            })
+        );
+        assert_eq!(Action::parse(r#"{"command":"browse","request":"7"}"#), None);
+        assert_eq!(
+            Action::parse(r#"{"command":"carPlay","id":"shuffle/later"}"#),
+            Some(Action::CarPlay("shuffle/later".into()))
+        );
+        assert_eq!(Action::parse(r#"{"command":"carPlay"}"#), None);
         assert_eq!(Action::parse(r#"{"command":"openLink"}"#), None);
         assert_eq!(Action::parse(r#"{"command":"seek"}"#), None);
         assert_eq!(Action::parse(r#"{"command":"rewind"}"#), None);

@@ -103,6 +103,8 @@ internal object Playback {
         buffering = null
         send("driver") { put("value", "audiotrack") }
         updateIdle(player)
+        // Android Auto may have bound the service before the app was opened (#204).
+        remote?.let { PlaybackService.current?.attachPlayer(it) }
         startService()
         if (!observing) {
             ProcessLifecycleOwner.get().lifecycle.addObserver(appLifecycle)
@@ -141,6 +143,13 @@ internal object Playback {
         o.put("command", name)
         if (positionMs != null) o.put("position", positionMs / 1000.0)
         commands?.send(o) ?: Log.w(TAG, "command \"$name\" without a plugged-in session")
+    }
+
+    /** Action that expects an answer from Rust (Android Auto, #204). False: Rust is not plugged in. */
+    fun sendAction(action: JSObject): Boolean {
+        val channel = commands ?: return false
+        channel.send(action)
+        return true
     }
 
     /** Repeat requested by a controller (#254): `off`, `all` or `one`. */

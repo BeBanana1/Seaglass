@@ -102,6 +102,11 @@ object Bridge {
             LinkHandling.openSettings(appContext())
             null
         }
+        // Android Auto's library (#204): completes the request waiting in `CarLibrary`.
+        "browseResult" -> {
+            CarLibrary.complete(args)
+            null
+        }
         "remoteVolumeKeys" -> {
             RemoteVolumeKeys.active = args.optBoolean("active", false)
             null

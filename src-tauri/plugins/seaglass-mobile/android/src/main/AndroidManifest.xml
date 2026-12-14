@@ -28,12 +28,20 @@
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="barcode_ui" />
-        <!-- Exported: the notification, the lock screen and headphones connect to it. -->
+        <!-- Android Auto (#204): Seaglass is a car media app; the car browses PlaybackService. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <!-- Exported: the notification, the lock screen, headphones and Android Auto connect
+             to it. A library service (#204): Android Auto only lists browsable media apps, and
+             still finds them through the legacy `MediaBrowserService` action. -->
         <service
             android:name="dev.seaglass.mobile.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>

@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.204
+
+- Android: Android Auto. Seaglass shows up as a car media app with its controls, and the pins can be browsed and played from the car screen while the app is running on the phone (#204).
+
 ## 0.5.203
 
 - Lost connection: the track is loaded again where it stopped (after 1, 2, 4, 8 then 16 s), then paused, instead of moving on silently with the rest missing (#238).

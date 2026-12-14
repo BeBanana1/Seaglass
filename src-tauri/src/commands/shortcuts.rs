@@ -41,8 +41,9 @@ fn shortcuts(pins: &[Pin]) -> Vec<Shortcut> {
         .collect()
 }
 
+/// Label of a pin outside the UI: app icon shortcuts, Android Auto (#204).
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-fn label(pin: &Pin) -> String {
+pub(crate) fn label(pin: &Pin) -> String {
     match pin {
         Pin::Playlist { title, .. } if !title.is_empty() => title.clone(),
         Pin::Playlist { .. } => "Playlist".into(),

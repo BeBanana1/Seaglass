@@ -136,7 +136,7 @@ Same playlist, in FLAC 16-bit / 44.1 kHz in both apps: Seaglass streamed it, the
 
 - **Better**: less battery, screen off as well as on. A different quality on Wi-Fi and mobile data, optionally lowered when the battery is low. On mobile data, the audio chip decodes AAC (offload), if Dolby Atmos is turned off in the phone's settings.
 - **Also in Seaglass**, with no verified comparison: driving mode with large tiles, the widget and pins as app icon shortcuts.
-- **Worse**: no Android Auto (driving mode partly replaces it). In Max quality, 24-bit is reduced to 16-bit, and there is no bit-perfect output to a USB DAC. Scrolling is a little less smooth. The APK installs outside the Play Store.
+- **Worse**: Android Auto only lists the pins, and only once Seaglass has been opened on the phone since it started. Being installed outside the Play Store, it only appears in the car after turning on *Unknown sources* once in Android Auto's developer settings (Android Auto settings, tap *Version* 10 times). In Max quality, 24-bit is reduced to 16-bit, and there is no bit-perfect output to a USB DAC. Scrolling is a little less smooth. The APK installs outside the Play Store.
 
 ## Installation
 
