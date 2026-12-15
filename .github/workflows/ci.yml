@@ -216,6 +216,40 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test --all-targets
 
+  # The `#[cfg(target_os = "android")]` code (JNI bridge, Android Auto, APK updates) is compiled
+  # by neither job above (GitHub #246): checked here for the phone's target, without linking, so
+  # no Gradle nor Android SDK. `aws-lc-sys` compiles C for the target: the NDK's clang, from the
+  # runner image. No rust-cache: the repository's caches are at GitHub's 10 GB limit, and a
+  # cold run stays shorter than the `windows` jobs it runs alongside. The plugin's Kotlin is
+  # still only compiled by `scripts/release-android.ps1`.
+  android:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # As in `windows`: `tauri::generate_context!` only needs `dist/` to exist.
+      - name: Placeholder frontend
+        run: mkdir -p dist && echo '<!doctype html>' > dist/index.html
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: clippy
+          targets: aarch64-linux-android
+
+      - name: NDK
+        run: |
+          bin="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$bin/aarch64-linux-android24-clang"
+          echo "CC_aarch64_linux_android=$bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
+          echo "AR_aarch64_linux_android=$bin/llvm-ar" >> "$GITHUB_ENV"
+
+      - name: Rust
+        working-directory: src-tauri
+        run: cargo clippy --all-targets --target aarch64-linux-android -- -D warnings
+
   # End-to-end smoke tests (#111, docs/release.md), in parallel with `windows` (#146): the real
   # app built with the `e2e` feature (fake TIDAL server, fake engine, secrets in memory), started
   # by the harness with WebView2's DevTools on a fixed port, then driven by WebdriverIO through
