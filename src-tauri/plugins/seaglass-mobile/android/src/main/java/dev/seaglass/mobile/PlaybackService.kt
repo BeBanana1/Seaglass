@@ -17,6 +17,7 @@ import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
@@ -27,7 +28,8 @@ import com.google.common.util.concurrent.ListenableFuture
  * session (notification, lock screen, Bluetooth keys). The player belongs to `Playback`.
  *
  * A library service since #204: Android Auto only lists media apps that can be browsed. The
- * library comes from Rust (`CarLibrary`). Android Auto may bind the service in a process
+ * library comes from Rust (`CarLibrary`), for the callers `CarCallers` allows only (GitHub
+ * #245): the service is exported. Android Auto may bind the service in a process
  * where the app was never opened, without Rust: the session then has an `OfflinePlayer`
  * that says so, replaced by the real player when the engine starts (`attachPlayer`).
  */
@@ -168,14 +170,23 @@ class PlaybackService : MediaLibraryService() {
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
-            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+            // The library and "start a pin" (`COMMAND_SET_MEDIA_ITEM`) only for the callers
+            // `CarCallers` lets through (GitHub #245).
+            val library = CarCallers.allowed(this@PlaybackService, controller)
+            val granted = if (library) {
+                MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
+            } else {
+                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+            }
+            val commands = granted.buildUpon()
                 .add(SessionCommand(SHUFFLE, Bundle.EMPTY))
                 .add(SessionCommand(REPEAT, Bundle.EMPTY))
                 .build()
-            // No controller is filtered (#145, Buds and lock screen): only the commands that
-            // none of them needs to use are removed (#254).
+            // Playback stays open to every controller (#145, Buds and lock screen): only the
+            // commands that none of them needs to use are removed (#254).
             val player = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
                 .removeAll(*RemotePlayer.BLOCKED)
+                .apply { if (!library) remove(Player.COMMAND_SET_MEDIA_ITEM) }
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
@@ -204,12 +215,19 @@ class PlaybackService : MediaLibraryService() {
             return Futures.immediateFuture(SessionResult(result))
         }
 
+        // The library callbacks check the caller again (GitHub #245): Media3 already refuses
+        // them to a controller without the library commands, this does not rely on it.
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(CarLibrary.root(), CarLibrary.rootParams()))
+        ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(
+            if (CarCallers.allowed(this@PlaybackService, browser)) {
+                LibraryResult.ofItem(CarLibrary.root(), CarLibrary.rootParams())
+            } else {
+                LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
+            },
+        )
 
         override fun onGetChildren(
             session: MediaLibrarySession,
@@ -219,14 +237,23 @@ class PlaybackService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
-            CarLibrary.children(this@PlaybackService, parentId, page, pageSize)
+            if (CarCallers.allowed(this@PlaybackService, browser)) {
+                CarLibrary.children(this@PlaybackService, parentId, page, pageSize)
+            } else {
+                Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+            }
 
         override fun onGetItem(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             mediaId: String,
-        ): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(CarLibrary.item(mediaId))
+        ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(
+            if (CarCallers.allowed(this@PlaybackService, browser)) {
+                CarLibrary.item(mediaId)
+            } else {
+                LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
+            },
+        )
 
         /**
          * An entry chosen in the car (`playFromMediaId`, #204): Rust plays it through the
@@ -240,6 +267,9 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            if (!CarCallers.allowed(this@PlaybackService, controller)) {
+                return Futures.immediateFailedFuture(SecurityException("caller not allowed"))
+            }
             val chosen = mediaItems.getOrNull(startIndex.coerceAtLeast(0))
                 ?: return Futures.immediateFailedFuture(UnsupportedOperationException("nothing to play"))
             return CarLibrary.play(this@PlaybackService, chosen.mediaId, mediaItems, startIndex)
@@ -294,7 +324,8 @@ class RemotePlayer(player: ExoPlayer) : ForwardingPlayer(player) {
          * Commands never offered: ExoPlayer's window (current track + next one) and its
          * volume belong to the engine, driven by Rust. Also removed from the commands
          * granted to controllers in `onConnect`. `COMMAND_SET_MEDIA_ITEM` is granted since
-         * #204 (Android Auto plays through it), but the items never reach ExoPlayer.
+         * #204 (Android Auto plays through it), to the callers `CarCallers` allows only
+         * (GitHub #245), and the items never reach ExoPlayer.
          */
         val BLOCKED = intArrayOf(
             Player.COMMAND_CHANGE_MEDIA_ITEMS,
