@@ -1,4 +1,4 @@
-//! Restart of the engine after an unexpected stop (#255): mpv crashed, or froze and was
+//! Restart of the engine after an unexpected stop (gitea#255): mpv crashed, or froze and was
 //! stopped by the command timeout (`mpv/engine.rs`).
 
 use std::time::{Duration, Instant};
@@ -43,7 +43,7 @@ impl Player {
             return;
         }
         let now = Instant::now();
-        // No AVX2 or mpv missing: a restart would fail the same way (#92, #261).
+        // No AVX2 or mpv missing: a restart would fail the same way (gitea#92, gitea#261).
         if issue == MpvIssue::Stopped && restart_allowed(self.last_restart, now) {
             self.last_restart = Some(now);
             tracing::warn!("mpv stopped, restarting");

@@ -1,4 +1,4 @@
-//! Playback handoffs (#414) served for real, with the fake player.
+//! Playback handoffs (gitea#414) served for real, with the fake player.
 
 use rand::SeedableRng;
 use rand::rngs::StdRng;

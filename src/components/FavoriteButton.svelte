@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Favorite of an album, a playlist or a mix (heart), "Follow" for an artist (#81, #204).
+  // Favorite of an album, a playlist or a mix (heart), "Follow" for an artist (gitea#81, gitea#204).
   // The state comes from the backend (lib/stores/likes.svelte.ts), changes once confirmed.
   import type { LikeTarget } from "../lib/ipc";
   import { isFavorite, isPending, toggleFavorite } from "../lib/stores/likes.svelte";

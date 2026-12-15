@@ -1,5 +1,5 @@
 <!-- Accent color (Appearance section of the settings): the theme's own, a suggested color
-     or a free color. Kept for the current theme only (#250): each theme has its own. -->
+     or a free color. Kept for the current theme only (gitea#250): each theme has its own. -->
 <script lang="ts">
   import { ACCENT_PRESETS, currentAccent, setAccent } from "../lib/stores/ui.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";

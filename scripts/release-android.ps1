@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds, signs and (on request) publishes the Seaglass Android APK (#24).
+  Builds, signs and (on request) publishes the Seaglass Android APK (gitea#24).
 
 .DESCRIPTION
   1. Checks the git tree, `.env`, the Android release key and the version (`VERSION`).
@@ -85,8 +85,8 @@ if (-not (Test-Path $keystore)) { Fail "Android release key not found: $keystore
 $keystore = (Resolve-Path $keystore).Path
 $alias = if ($env:SEAGLASS_ANDROID_KEY_ALIAS) { $env:SEAGLASS_ANDROID_KEY_ALIAS } else { 'seaglass' }
 
-# Same address compiled into the app (#452, read by build.rs) and written into the manifest.
-# No default value (#489).
+# Same address compiled into the app (gitea#452, read by build.rs) and written into the manifest.
+# No default value (gitea#489).
 $updateBase = Use-UpdateBaseUrl
 # The manifests and files published to the server carry its own address (#141): the same one
 # unless the app reads the GitHub release.
@@ -160,7 +160,7 @@ if (-not $PublishOnly) {
     Step "signature"
     # apksigner writes a JDK warning to stderr ("A restricted method in java.lang.System has
     # been called"): under PowerShell 5.1, with $ErrorActionPreference = 'Stop', `2>&1` turns
-    # it into a terminating error (#443). Only the exit code matters here; the lines are
+    # it into a terminating error (gitea#443). Only the exit code matters here; the lines are
     # turned back into text for the filters.
     $previousPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'

@@ -62,7 +62,7 @@ pub enum ToHost {
     },
 }
 
-/// Device tunnel (#430, `GET /device`): a user's PC, reachable by its paired phone.
+/// Device tunnel (gitea#430, `GET /device`): a user's PC, reachable by its paired phone.
 /// The bodies are end-to-end encrypted packets, opaque here.
 ///
 /// 1. The PC sends `hello` with the identifier and the secret it drew itself.

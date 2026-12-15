@@ -2,7 +2,7 @@
 
 /**
  * A library category (tracks, albums, artists, playlists), newest first, possibly cut
- * at the loading cap (#91).
+ * at the loading cap (gitea#91).
  */
 export type LibraryList<T> = { items: Array<T>, 
 /**

@@ -1,4 +1,4 @@
-//! Interface size (#337): WebView zoom, desktop only (Android already has the
+//! Interface size (gitea#337): WebView zoom, desktop only (Android already has the
 //! system's display size setting). The zoom enlarges everything at once, themes'
 //! `px` included, without touching the CSS.
 
@@ -27,7 +27,7 @@ impl Zoom {
     }
 
     /// Desktop only, like `apply`: without it, the Android build warns about an
-    /// unused method (#357).
+    /// unused method (gitea#357).
     #[cfg(any(desktop, test))]
     pub fn factor(self) -> f64 {
         f64::from(self.0) / 100.0

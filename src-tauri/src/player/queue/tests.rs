@@ -366,7 +366,7 @@ fn clear_upcoming_then_new_items_play_normally() {
     assert_eq!(drain(&mut q), vec![11]);
 }
 
-// --- Automatic radio (#78) ---------------------------------------------------------
+// --- Automatic radio (gitea#78) ---------------------------------------------------------
 
 /// 3-track album played to the last track.
 fn finished_album() -> Queue {

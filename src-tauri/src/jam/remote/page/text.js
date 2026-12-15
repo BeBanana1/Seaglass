@@ -1,4 +1,4 @@
-// Seaglass remote control (#336): served by the app on the local network, drives the PC's
+// Seaglass remote control (gitea#336): served by the app on the local network, drives the PC's
 // player. All text goes through `textContent` (titles coming from TIDAL).
 //
 // The script is split by area into the files listed in `script.rs`, which assembles them

@@ -1,4 +1,4 @@
-// Single registry of the app's actions (#412): the command palette lists them with
+// Single registry of the app's actions (gitea#412): the command palette lists them with
 // their shortcut, and the keyboard shortcuts of `App.svelte` run them through `runAction`.
 // An action added here appears in the palette; its shortcut, if it has one, is declared
 // in `shortcut` (displayed text) and recognized in `App.svelte`.

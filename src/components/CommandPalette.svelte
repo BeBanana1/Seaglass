@@ -1,4 +1,4 @@
-<!-- Command palette (#412, desktop): a field, opened with Ctrl+K, to go to a page,
+<!-- Command palette (gitea#412, desktop): a field, opened with Ctrl+K, to go to a page,
      run an action from the registry (`lib/actions.ts`) or search for a track, an album, an
      artist or a playlist (`search` command, like the Search page). -->
 <script lang="ts">

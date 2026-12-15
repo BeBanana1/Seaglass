@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Solarpunk backdrop (#65): green city in the distance, diffuse sun, wind turbine, ferns and
+  // Solarpunk backdrop (gitea#65): green city in the distance, diffuse sun, wind turbine, ferns and
   // tendrils on the edges. The center is left to the content. Leaves only sway
   // during playback (`data-playing` on <html>).
   let { intense = false }: { intense?: boolean } = $props();

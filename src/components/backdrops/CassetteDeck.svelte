@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Cassette backdrop (#338): dark walnut (stretched `feTurbulence` grain), crossed by the
+  // Cassette backdrop (gitea#338): dark walnut (stretched `feTurbulence` grain), crossed by the
   // wide bands of a cassette sleeve (orange, mustard, olive) and a cream hairline.
   // Nothing is animated.
   let { intense = false }: { intense?: boolean } = $props();

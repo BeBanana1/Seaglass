@@ -17,7 +17,7 @@
 
   const playback = $derived(s.playback);
   const normalization = $derived(playback?.normalization ?? null);
-  /** Exclusive mode (#245): normalization is suspended, its choices grayed out. */
+  /** Exclusive mode (gitea#245): normalization is suspended, its choices grayed out. */
   const exclusive = $derived(playback?.exclusive === true);
 
   function setNormalization(mode: Normalization) {
@@ -86,7 +86,7 @@
         : ""}
   </p>
 </div>
-<!-- Equalizer (#428, Android #467). -->
+<!-- Equalizer (gitea#428, Android gitea#467). -->
 {#if playback}
   <div class="group">
     <h2>{t.equalizer.title}</h2>
@@ -114,7 +114,7 @@
     </button>
   </label>
 </div>
-<!-- #368: content filter, applied on the Rust side to the lists loaded afterwards. -->
+<!-- gitea#368: content filter, applied on the Rust side to the lists loaded afterwards. -->
 <div class="group">
   <h2>{t.settings.content}</h2>
   <label class="setting-row">
@@ -150,7 +150,7 @@
     </button>
   </label>
 </div>
-<!-- #334: blocks saved with the service (a track's menu blocks it). -->
+<!-- gitea#334: blocks saved with the service (a track's menu blocks it). -->
 <div class="group">
   <h2>{t.settings.blocked}</h2>
   <p class="hint">{t.settings.blockedHint}</p>

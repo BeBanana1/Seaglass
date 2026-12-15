@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Cyberpunk backdrop (#66): dark backlit skyline, lit windows, vertical
+  // Cyberpunk backdrop (gitea#66): dark backlit skyline, lit windows, vertical
   // signs, neon haze on the horizon, rain and scan lines. The center stays dark
   // for the content; rain only falls during playback (`data-playing` on <html>).
   let { intense = false }: { intense?: boolean } = $props();

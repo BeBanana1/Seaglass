@@ -1,4 +1,4 @@
-//! Scrobbling integrations: ListenBrainz (#431) and Last.fm (#154).
+//! Scrobbling integrations: ListenBrainz (gitea#431) and Last.fm (#154).
 //!
 //! Both services share the queue worker, retry backoff, keyring storage, and refused-session
 //! handling in `runner`. They are started together at launch and notified from `player::persist`.

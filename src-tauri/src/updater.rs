@@ -7,16 +7,16 @@
 //! without an action from them, and playback is never cut off on its own.
 //!
 //! `check_for_updates` (Settings button) runs the same check on demand. It
-//! answers as soon as the manifest is read (#187): the installer download (about forty
+//! answers as soon as the manifest is read (gitea#187): the installer download (about forty
 //! MB) goes on in the background and ends with `update-ready`.
 //!
-//! Linux (#314): only from an AppImage (`APPIMAGE`, validated by Tauri). The plugin
+//! Linux (gitea#314): only from an AppImage (`APPIMAGE`, validated by Tauri). The plugin
 //! rewrites that file, then the app restarts itself. Without an AppImage, it would take
 //! the current executable as its target and replace the bare binary with an AppImage: updates
 //! are disabled there (`supported`).
 //!
-//! Address (#452): `latest.json` of the compiled folder (`servers::update_base`), absent from
-//! `tauri.conf.json`. Public key (#489): compiled too (`servers::updater_pubkey`,
+//! Address (gitea#452): `latest.json` of the compiled folder (`servers::update_base`), absent from
+//! `tauri.conf.json`. Public key (gitea#489): compiled too (`servers::updater_pubkey`,
 //! passed to the plugin in `lib.rs`). Without an address or a key, nothing is checked. The periodic
 //! check follows the "Automatic updates" switch; the button, always.
 
@@ -38,7 +38,7 @@ const FIRST_CHECK_DELAY: Duration = Duration::from_secs(20);
 const ENDPOINT_ENV: &str = "SEAGLASS_UPDATE_URL";
 
 /// Manifest to read: `SEAGLASS_UPDATE_URL` at launch, otherwise `latest.json` of the
-/// compiled folder (#452). `None`: app compiled without updates (neither address nor public key).
+/// compiled folder (gitea#452). `None`: app compiled without updates (neither address nor public key).
 fn endpoint() -> Option<String> {
     crate::servers::updater_pubkey()?;
     std::env::var(ENDPOINT_ENV)
@@ -54,7 +54,7 @@ pub struct UpdateInfo {
     pub current_version: String,
     /// Release notes (free text from the manifest).
     pub notes: Option<String>,
-    /// True while the installer is downloading: `update-ready` will follow (#187).
+    /// True while the installer is downloading: `update-ready` will follow (gitea#187).
     pub downloading: bool,
 }
 
@@ -172,7 +172,7 @@ async fn check(
         .endpoints(vec![url])
         .map_err(|e| e.to_string())?;
     // The installer closes the app through `std::process::exit`: the queue must be saved
-    // (#260) and mpv stopped before.
+    // (gitea#260) and mpv stopped before.
     let mpv = Arc::clone(mpv);
     let handle = app.clone();
     let updater = builder

@@ -2,7 +2,7 @@
 //! `tracks/{id}`.
 //!
 //! Lets the player display the queue without a network request; the durable copy of the queued
-//! tracks lives in `store` (SQLite). Bounded (#90): beyond `CAPACITY` tracks, the least
+//! tracks lives in `store` (SQLite). Bounded (gitea#90): beyond `CAPACITY` tracks, the least
 //! recently used are evicted, except the tracks pinned by the player (those of the
 //! queue), which stay whatever size is reached.
 

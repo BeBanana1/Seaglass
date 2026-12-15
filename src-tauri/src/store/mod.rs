@@ -1,13 +1,13 @@
 //! SQLite persistence: queue, playback position, settings and metadata of the queued
-//! tracks; copies of displayed lists (`snapshots`, #181); listening history (`plays`,
-//! #202), its statistics (`stats`, #326) and smart playlists (`smart`, #383), the month and
-//! year recap (`recap`, #417) and its exchange with another device (`sync`, #430);
-//! Scrobble send queue (`scrobbles`, #431, #154); TIDAL play log send queue (`playlogs`,
+//! tracks; copies of displayed lists (`snapshots`, gitea#181); listening history (`plays`,
+//! gitea#202), its statistics (`stats`, gitea#326) and smart playlists (`smart`, gitea#383), the month and
+//! year recap (`recap`, gitea#417) and its exchange with another device (`sync`, gitea#430);
+//! Scrobble send queue (`scrobbles`, gitea#431, #154); TIDAL play log send queue (`playlogs`,
 //! #34).
 //!
 //! The `tracks` table only holds the tracks referenced by the saved queue: each save of
 //! the queue writes only the missing tracks and deletes those no longer referenced, in the
-//! same transaction (#90). The set of present ids is kept in memory under the same lock as
+//! same transaction (gitea#90). The set of present ids is kept in memory under the same lock as
 //! the connection, and updated only after the commit.
 
 use std::collections::{HashMap, HashSet};

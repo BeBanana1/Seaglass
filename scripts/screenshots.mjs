@@ -1,4 +1,4 @@
-// README screenshots (#507): headless Edge over the DevTools protocol, on the UI preview
+// README screenshots (gitea#507): headless Edge over the DevTools protocol, on the UI preview
 // without Tauri (mock backend, catalog pages only: no account data). No dependency: Node's
 // built-in WebSocket and fetch.
 //

@@ -28,7 +28,7 @@ pub(super) const PAGE_SIZE: u32 = 100;
 const PLAYLISTS_PAGE_SIZE: u32 = 50;
 /// Cap of the tracks loaded for an album or a playlist.
 pub(super) const MAX_TRACKS: usize = 10_000;
-/// Cap of each library category (#91: 2,000 before the parallel
+/// Cap of each library category (gitea#91: 2,000 before the parallel
 /// paging). Reading a whole list must stay under `MAX_CONTEXT_LEN` (`commands/player.rs`).
 pub const LIBRARY_MAX: usize = 10_000;
 const TOP_TRACKS: u32 = 10;

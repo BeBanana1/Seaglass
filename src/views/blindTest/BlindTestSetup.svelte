@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Blind test setup form (#434): mode, round count, and Jam party options.
+  // Blind test setup form (gitea#434): mode, round count, and Jam party options.
   import type { BlindMode } from "../../lib/ipc";
   import { t } from "../../lib/i18n.svelte";
   import type { BlindPool } from "../../lib/stores/blindTest.svelte";

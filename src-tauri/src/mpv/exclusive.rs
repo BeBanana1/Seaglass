@@ -1,4 +1,4 @@
-//! WASAPI exclusive mode (#245): mpv opens the device for itself alone, bypassing Windows'
+//! WASAPI exclusive mode (gitea#245): mpv opens the device for itself alone, bypassing Windows'
 //! mixer. Pure logic here; the actor decides when to turn it on.
 
 /// Value of `--audio-exclusive` / `audio-exclusive`.

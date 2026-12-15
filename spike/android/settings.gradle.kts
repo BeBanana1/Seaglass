@@ -1,4 +1,4 @@
-// Android spike (#24): throwaway project, independent of the Tauri app.
+// Android spike (gitea#24): throwaway project, independent of the Tauri app.
 pluginManagement {
     repositories {
         google()

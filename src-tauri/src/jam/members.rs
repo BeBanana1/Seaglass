@@ -1,10 +1,10 @@
-//! Guests who added tracks during the Jam (#288): the host sees them and can ban them.
+//! Guests who added tracks during the Jam (gitea#288): the host sees them and can ban them.
 //!
 //! A guest is recognized by their **key**: their browser's token, or their address for a
 //! page without a token (`owner_key`). This is not a strong identity: a banned guest can
 //! come back in a private window. On the local network, a ban also blocks their address
 //! (one device = one address); online, it does not: on mobile data, several guests often
-//! go out through the same address (#256).
+//! go out through the same address (gitea#256).
 
 use std::collections::HashSet;
 use std::net::IpAddr;

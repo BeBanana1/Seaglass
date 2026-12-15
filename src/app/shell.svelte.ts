@@ -33,16 +33,16 @@ export class Shell {
   ready = $state(false);
   queueOpen = $state(false);
   nowPlayingOpen = $state(false);
-  /** Driving mode (#193, Android): full screen above everything else. */
+  /** Driving mode (gitea#193, Android): full screen above everything else. */
   driveOpen = $state(false);
-  /** "Now playing" opened from the Android notification (#240): the page below is any page. */
+  /** "Now playing" opened from the Android notification (gitea#240): the page below is any page. */
   nowPlayingFromOutside = false;
-  // Android: a text field has the focus, so the keyboard is open (#151).
+  // Android: a text field has the focus, so the keyboard is open (gitea#151).
   typing = $state(false);
 
   // Saved session not restored because of a passing error (no network yet when launched
   // with Windows, TIDAL outage): the refresh token is kept, so it retries instead of asking
-  // to sign in again (#252).
+  // to sign in again (gitea#252).
   restoreError = $state<string | null>(null);
   #restoreTimer: ReturnType<typeof setTimeout> | undefined;
   #restoreDelay = 5_000;
@@ -74,7 +74,7 @@ export class Shell {
   };
 
   // Opened from the notification, "Now playing" closes onto the page the track plays from
-  // (#240), on top of the page that was there: Back returns to it afterwards.
+  // (gitea#240), on top of the page that was there: Back returns to it afterwards.
   closeNowPlaying = () => {
     this.nowPlayingOpen = false;
     if (!this.nowPlayingFromOutside) return;

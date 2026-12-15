@@ -4,7 +4,7 @@
 //! `mixes/{id}/items` (paged `{ item, type: "track" }`), v2 `favorites/mixes` (cursor-paged),
 //! `tracks/{id}/radio` and `artists/{id}/radio` (pages of tracks). The same mix comes in
 //! three shapes depending on the endpoint: see `RawMix`.
-//! Blocked tracks and artists are removed from mixes and radios (#334, `blocks.rs`).
+//! Blocked tracks and artists are removed from mixes and radios (gitea#334, `blocks.rs`).
 
 use std::collections::HashMap;
 
@@ -79,7 +79,7 @@ impl TidalClient {
         Ok(out)
     }
 
-    /// Ids of the saved mixes (#204): v2 `favorites/mixes/ids`, by cursor
+    /// Ids of the saved mixes (gitea#204): v2 `favorites/mixes/ids`, by cursor
     /// (`{content: ["<id>", …], cursor}`), sorted by id. `favorites/ids` does not have them.
     pub(super) async fn favorite_mix_ids(&self) -> Result<Vec<String>> {
         let mut out = Vec::new();

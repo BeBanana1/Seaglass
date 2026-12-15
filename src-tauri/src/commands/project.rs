@@ -1,4 +1,4 @@
-//! Links to the project's pages (#188, website #517), opened in the system browser by
+//! Links to the project's pages (gitea#188, website gitea#517), opened in the system browser by
 //! `tauri-plugin-opener`. The URLs are fixed here: the UI only picks a page, never an
 //! address, and has no permission of the plugin.
 

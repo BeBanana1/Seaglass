@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Lyrics of the current track (#5). Timestamped: the current line follows the
+  // Lyrics of the current track (gitea#5). Timestamped: the current line follows the
   // interpolated position (like the progress bar) and stays centered; click = go to the line.
   // Without timestamps: plain text.
   import { commands, type Lyrics, type TrackId } from "../lib/ipc";
@@ -62,7 +62,7 @@
     return found;
   }
 
-  // Frame loop only during playback (#88); restarted when the lyrics arrive.
+  // Frame loop only during playback (gitea#88); restarted when the lyrics arrive.
   $effect(() => {
     const lines = synced;
     if (!lines) return;

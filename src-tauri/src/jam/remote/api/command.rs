@@ -92,7 +92,7 @@ pub(super) async fn context<R: Remote>(
     }
     Ok(Command::Play {
         ids: tracks.iter().take(MAX_CONTEXT).map(|t| t.id).collect(),
-        // "Play" turns shuffle off, "Shuffle" turns it on (#526).
+        // "Play" turns shuffle off, "Shuffle" turns it on (gitea#526).
         shuffle: Some(shuffle),
         source: Some(source),
     })

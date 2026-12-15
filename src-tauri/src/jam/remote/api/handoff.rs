@@ -1,4 +1,4 @@
-//! Playback handoff (#414): the Android app of a linked phone takes over what is playing
+//! Playback handoff (gitea#414): the Android app of a linked phone takes over what is playing
 //! on the PC (`take`), or hands it back (`give`). Same code and limits as the remote
 //! control, served only if "Accept handoffs" is on.
 

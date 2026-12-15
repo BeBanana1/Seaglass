@@ -9,10 +9,10 @@ export type LinkedComputer = {
  */
 host: string, 
 /**
- * Last successful history sync (ms, #430).
+ * Last successful history sync (ms, gitea#430).
  */
 syncedAt: number | null, 
 /**
- * Also reachable through the relay, off the local network (#430).
+ * Also reachable through the relay, off the local network (gitea#430).
  */
 online: boolean, };

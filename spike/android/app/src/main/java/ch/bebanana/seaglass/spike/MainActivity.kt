@@ -26,7 +26,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.ui.PlayerControlView
 
 /**
- * Spike #24: check that Media3 plays TIDAL's MPDs (FLAC in fMP4, signed segments)
+ * Spike gitea#24: check that Media3 plays TIDAL's MPDs (FLAC in fMP4, signed segments)
  * and note the decoded format. Single screen, throwaway.
  *
  * Launch from the PC (see `spike/android/README.md`):

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Credits of the whole album (#206), below the track list. Requested on the first click
+  // Credits of the whole album (gitea#206), below the track list. Requested on the first click
   // only (one request per page of 100 tracks), then collapsible.
   import { commands, type AlbumCreditGroup, type Track } from "../lib/ipc";
   import { creditRole } from "../lib/format";

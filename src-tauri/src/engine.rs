@@ -1,5 +1,5 @@
 //! Contract between the player actor and the engine that decodes the sound: mpv on desktop,
-//! Media3 on Android (#24, `media3.rs`).
+//! Media3 on Android (gitea#24, `media3.rs`).
 //!
 //! The engine holds a **window of at most 2 entries**: the current track (0) and the
 //! preloaded next one (1). The actor decides everything (queue, preload, errors); the
@@ -21,7 +21,7 @@ use std::sync::Arc;
 use crate::mpv::{AudioDevice, CacheSize};
 use crate::player::eq::EqProfile;
 
-/// A file's filters: normalization gain (#82) then equalizer (#428), in that
+/// A file's filters: normalization gain (gitea#82) then equalizer (gitea#428), in that
 /// order.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Filters {
@@ -67,7 +67,7 @@ pub enum Op {
     CurrentFilters(Filters),
     /// Output device identifier (`auto` = system default).
     OutputDevice(String),
-    /// WASAPI exclusive mode (#245): the engine reopens the output without interrupting the track.
+    /// WASAPI exclusive mode (gitea#245): the engine reopens the output without interrupting the track.
     Exclusive(bool),
 }
 
@@ -93,7 +93,7 @@ pub enum End {
     /// to what it had: mpv reports a cut as an `eof` (#238), the actor compares the position
     /// with the duration.
     Eof,
-    /// The output device could not open: fallback, not a stream error (#79).
+    /// The output device could not open: fallback, not a stream error (gitea#79).
     OutputFailed,
     /// Unreadable stream (expired URL, network…), with the engine's detail.
     Error(Option<String>),
@@ -108,15 +108,15 @@ pub enum End {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     Position(Option<f64>),
-    /// Position (seconds) up to which the current track is already in memory (#453): mpv's
+    /// Position (seconds) up to which the current track is already in memory (gitea#453): mpv's
     /// demuxer cache, Media3's `bufferedPosition`. Nothing on disk.
     Cached(Option<f64>),
     Duration(Option<f64>),
     Paused(bool),
     Buffering(bool),
-    /// `None` between two files: no effect on the display (#12).
+    /// `None` between two files: no effect on the display (gitea#12).
     Format(Option<AudioParams>),
-    /// Format actually written to the output (#245): Windows mix in shared mode, format
+    /// Format actually written to the output (gitea#245): Windows mix in shared mode, format
     /// opened on the device in exclusive mode. `None` while reopening.
     DeviceFormat(Option<AudioParams>),
     /// Output driver (`wasapi`…).
@@ -127,7 +127,7 @@ pub enum Event {
     /// File opened and decodable.
     Loaded,
     Ended(End),
-    /// Known output devices, sent again on plugging (#79).
+    /// Known output devices, sent again on plugging (gitea#79).
     Devices(Vec<AudioDevice>),
     /// The engine stopped (process ended or crashed).
     Stopped,
@@ -147,7 +147,7 @@ pub use crate::media3::{Launch, Media3Engine as ActiveEngine};
 #[cfg(all(desktop, not(feature = "e2e")))]
 pub use crate::mpv::engine::{Launch, MpvEngine as ActiveEngine};
 
-/// Engine problem to show as a banner after a failed launch or a stop (#92).
+/// Engine problem to show as a banner after a failed launch or a stop (gitea#92).
 pub fn diagnose() -> Option<crate::mpv::MpvIssue> {
     #[cfg(desktop)]
     return Some(crate::mpv::MpvIssue::diagnose());

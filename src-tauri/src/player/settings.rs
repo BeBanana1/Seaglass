@@ -20,38 +20,38 @@ const KEY: &str = "playback.settings";
     ts(export, export_to = "../../src/lib/bindings/")
 )]
 pub struct PlaybackSettings {
-    /// Size of mpv's cache, in MiB (#16).
+    /// Size of mpv's cache, in MiB (gitea#16).
     pub cache_size: CacheSize,
     /// Track without a hi-res version: play the hi-res edition of the same recording if it
-    /// exists (#18), or offer it (#59).
+    /// exists (gitea#18), or offer it (gitea#59).
     pub hires_upgrade: HiresUpgrade,
-    /// Volume normalization through ReplayGain (#82), off by default.
+    /// Volume normalization through ReplayGain (gitea#82), off by default.
     pub normalization: Normalization,
-    /// Parametric equalizer (#428, Android #467), off by default.
+    /// Parametric equalizer (gitea#428, Android gitea#467), off by default.
     pub equalizer: EqSettings,
-    /// Chosen output device (#79); `None` = the system's default device. Kept even when
+    /// Chosen output device (gitea#79); `None` = the system's default device. Kept even when
     /// unplugged: the player falls back to the default and returns to it when it is plugged
     /// back in.
     pub audio_device: Option<AudioDevice>,
-    /// WASAPI exclusive mode (#245), off by default: other apps get no sound during
+    /// WASAPI exclusive mode (gitea#245), off by default: other apps get no sound during
     /// playback, and normalization is suspended. No effect on Android.
     pub exclusive: bool,
-    /// End of queue: carry on with the last track's radio (#78). Off by default.
+    /// End of queue: carry on with the last track's radio (gitea#78). Off by default.
     pub auto_radio: bool,
-    /// Desktop: pause when the output device in use disappears (headset unplugged, #348). On
+    /// Desktop: pause when the output device in use disappears (headset unplugged, gitea#348). On
     /// by default.
     pub pause_on_unplug: bool,
-    /// Desktop: resume playback when the app launches (#353). Off by default.
+    /// Desktop: resume playback when the app launches (gitea#353). Off by default.
     pub resume_on_launch: bool,
     /// Desktop: volume, normalization, exclusive mode and equalizer profile kept per output
-    /// device (#416, `player::profiles`). Off by default: global settings.
+    /// device (gitea#416, `player::profiles`). Off by default: global settings.
     pub device_profiles: bool,
-    /// Android: quality requested from TIDAL on an unmetered network (Wi-Fi, #365, #366),
+    /// Android: quality requested from TIDAL on an unmetered network (Wi-Fi, gitea#365, gitea#366),
     /// Lossless by default. No effect on desktop, which is always Hi-Res Lossless.
     pub wifi_quality: MobileQuality,
-    /// Android: quality on a metered network (mobile data, tethering, #365).
+    /// Android: quality on a metered network (mobile data, tethering, gitea#365).
     pub cellular_quality: MobileQuality,
-    /// Android: cap the quality when the battery is low (#365, `player::quality`). Off by
+    /// Android: cap the quality when the battery is low (gitea#365, `player::quality`). Off by
     /// default.
     pub low_battery_quality: bool,
 }
@@ -76,10 +76,10 @@ impl Default for PlaybackSettings {
     }
 }
 
-/// Playback quality on Android (#325, #366), the tiers of the TIDAL API. Listening there
+/// Playback quality on Android (gitea#325, gitea#366), the tiers of the TIDAL API. Listening there
 /// often goes through Bluetooth, which re-encodes the sound: "High" (AAC 320 kbit/s) needs
 /// about three times less data than FLAC, "Low" (HE-AAC 96 kbit/s) ten times less.
-/// Ascending order: `Ord` is used to cap (#365).
+/// Ascending order: `Ord` is used to cap (gitea#365).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(
@@ -173,7 +173,7 @@ impl PlaybackSettings {
     }
 
     /// Reads the saved settings. `mobileQuality` (a single quality, 0.5.22 to 0.5.29) becomes
-    /// the quality of both networks (#365).
+    /// the quality of both networks (gitea#365).
     fn from_saved(mut saved: serde_json::Value) -> serde_json::Result<Self> {
         if let Some(map) = saved.as_object_mut()
             && let Some(old) = map.remove("mobileQuality")
@@ -212,9 +212,12 @@ mod tests {
         );
         assert!(!s.auto_radio, "automatic radio off by default");
         assert!(!s.exclusive, "exclusive mode off by default");
-        assert!(s.pause_on_unplug, "pause on unplug by default (#348)");
-        assert!(!s.resume_on_launch, "no resume at launch by default (#353)");
-        assert!(!s.device_profiles, "global settings by default (#416)");
+        assert!(s.pause_on_unplug, "pause on unplug by default (gitea#348)");
+        assert!(
+            !s.resume_on_launch,
+            "no resume at launch by default (gitea#353)"
+        );
+        assert!(!s.device_profiles, "global settings by default (gitea#416)");
     }
 
     #[test]

@@ -1,7 +1,7 @@
 // --- Shared helpers ------------------------------------------------------------
 
 const $ = (id) => document.getElementById(id);
-/** Code stored per Jam (#256): on the relay, all Jams share the origin, and an old code
+/** Code stored per Jam (gitea#256): on the relay, all Jams share the origin, and an old code
  * would waste an attempt on the new one. The path is `/j/<id>/` (relay) or `/` (local
  * network). The old shared key is removed. */
 const CODE_KEY = `seaglass-jam-code:${location.pathname}`;
@@ -19,7 +19,7 @@ let events = null;
 const pending = new Set();
 const pendingAlbums = new Set();
 
-/** Token of this browser (#223): the host only lets an addition be removed by its author.
+/** Token of this browser (gitea#223): the host only lets an addition be removed by its author.
  * `getRandomValues` also exists over plain HTTP (local network), `randomUUID` does not. */
 const guest =
   localStorage.getItem(GUEST_KEY) ||
@@ -59,7 +59,7 @@ async function api(path, body) {
   let res;
   try {
     // Relative paths: the page is served at `/` (local network) or `/j/<id>/` (relay).
-    // The token goes with every request: the host can exclude a guest (#288).
+    // The token goes with every request: the host can exclude a guest (gitea#288).
     res = await fetch(`api/${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Jam-Code": code },
@@ -104,7 +104,7 @@ function message(kind) {
   );
 }
 
-/** Code refused, address blocked, guest excluded (#288) or Jam ended (relay): back to the
+/** Code refused, address blocked, guest excluded (gitea#288) or Jam ended (relay): back to the
  * join screen. */
 function lostAccess(e) {
   if (!["code", "blocked", "ended", "banned"].includes(e.kind)) return false;

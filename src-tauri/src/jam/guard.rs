@@ -1,7 +1,7 @@
 //! Access code and per-guest and per-address limits: pure logic, clock passed as an
 //! argument.
 //!
-//! On mobile data, several guests often exit through the same address (#256): each
+//! On mobile data, several guests often exit through the same address (gitea#256): each
 //! action is thus counted per guest (browser token, otherwise the address) at the
 //! thresholds below, and per address with a threshold `IP_FACTOR` times wider. The token is
 //! not a strong identity (a browser can draw another whenever it wants): the per-address
@@ -17,7 +17,7 @@ use rand::Rng;
 const ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 pub const CODE_LEN: usize = 6;
 /// Failed attempts per address over `FAILURE_WINDOW` before the address is blocked; the
-/// block lifts when the oldest attempts leave the window (#256).
+/// block lifts when the oldest attempts leave the window (gitea#256).
 pub const MAX_FAILURES: usize = 10;
 pub const FAILURE_WINDOW: Duration = Duration::from_secs(15 * 60);
 pub const ADDS_PER_MINUTE: usize = 10;
@@ -25,9 +25,9 @@ pub const ADDS_PER_MINUTE: usize = 10;
 pub const SEARCHES_PER_MINUTE: usize = 60;
 /// Play / pause (#222): enough for normal use, not to turn it into a game.
 pub const CONTROLS_PER_MINUTE: usize = 6;
-/// Removals of one's own adds (#223).
+/// Removals of one's own adds (gitea#223).
 pub const REMOVES_PER_MINUTE: usize = 30;
-/// Thresholds of an address = thresholds of a guest × this factor (#256).
+/// Thresholds of an address = thresholds of a guest × this factor (gitea#256).
 pub const IP_FACTOR: usize = 5;
 /// Addresses and guests tracked at most; inactive ones are forgotten when the table is full.
 const MAX_ADDRESSES: usize = 1024;
@@ -36,15 +36,15 @@ const MAX_GUESTS: usize = 4096;
 const MAX_OFFERED: usize = 5000;
 const WINDOW: Duration = Duration::from_secs(60);
 
-/// Owner commands per minute (remote control, #336): a volume or position slider
+/// Owner commands per minute (remote control, gitea#336): a volume or position slider
 /// sends one per gesture, never a burst.
 pub const COMMANDS_PER_MINUTE: usize = 120;
-/// Blind test answers per minute (#441): one per round is plenty.
+/// Blind test answers per minute (gitea#441): one per round is plenty.
 pub const ANSWERS_PER_MINUTE: usize = 30;
-/// Volume set by a guest (#449): one send per slider gesture, counted apart from
+/// Volume set by a guest (gitea#449): one send per slider gesture, counted apart from
 /// pause so that one does not block the other.
 pub const VOLUMES_PER_MINUTE: usize = 30;
-/// Votes to skip a track (#433): one per track is enough, the margin covers refusals
+/// Votes to skip a track (gitea#433): one per track is enough, the margin covers refusals
 /// (track changed in the meantime).
 pub const VOTES_PER_MINUTE: usize = 20;
 /// State / join / relay-route reads per minute.
@@ -92,13 +92,13 @@ pub enum Action {
     Add,
     Control,
     Remove,
-    /// Owner command (remote control, #336).
+    /// Owner command (remote control, gitea#336).
     Command,
-    /// Blind test answer (#441).
+    /// Blind test answer (gitea#441).
     Answer,
-    /// Volume set by a guest (#449).
+    /// Volume set by a guest (gitea#449).
     Volume,
-    /// Vote to skip the track (#433).
+    /// Vote to skip the track (gitea#433).
     Vote,
     /// State / join / relay-route read.
     State,
@@ -346,7 +346,7 @@ mod tests {
             assert!(limits.allow(IP, "lea", Action::Add, t0));
         }
         assert!(!limits.allow(IP, "lea", Action::Add, t0 + Duration::from_secs(30)));
-        // Another guest behind the same address has their own adds (#256).
+        // Another guest behind the same address has their own adds (gitea#256).
         assert!(limits.allow(IP, "max", Action::Add, t0));
         // Searches and playback commands have their own counter.
         assert!(limits.allow(IP, "lea", Action::Search, t0));

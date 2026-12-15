@@ -86,7 +86,7 @@ Guests add tracks to the queue from their phone, with no app or account: they sc
 
 ## Compared with the official app
 
-Comparison made on 2026-11-18. Figures come from measurements on a Galaxy S21 (#451, method and details in [`docs/android.md`](docs/android.md) › "Performance measurements"). For the official app, only what was verified is listed here, and it keeps evolving: some points may have changed since.
+Comparison made on 2026-11-18. Figures come from measurements on a Galaxy S21 (gitea#451, method and details in [`docs/android.md`](docs/android.md) › "Performance measurements"). For the official app, only what was verified is listed here, and it keeps evolving: some points may have changed since.
 
 ### On all platforms
 

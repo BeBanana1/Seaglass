@@ -1,4 +1,4 @@
-//! Linux notification (#435): `org.freedesktop.Notifications` on the session bus, like
+//! Linux notification (gitea#435): `org.freedesktop.Notifications` on the session bus, like
 //! `notify-send`. The `default` action (click on the notification) arrives through the
 //! `ActionInvoked` signal; it is awaited until the notification closes, at most 24 h.
 

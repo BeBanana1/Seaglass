@@ -15,15 +15,15 @@ pub struct Fake {
     pub added: Mutex<Vec<u64>>,
     pub named: Mutex<Vec<(u64, String)>>,
     pub paused: Mutex<Option<bool>>,
-    /// Blind test in progress (#441); the answers received, in order.
+    /// Blind test in progress (gitea#441); the answers received, in order.
     pub blind: Mutex<Option<BlindTestView>>,
     pub answers: Mutex<Vec<GuestAnswer>>,
-    /// The host's volume (#449).
+    /// The host's volume (gitea#449).
     pub volume: Mutex<Volume>,
-    /// Current track (7 by default, `Some(None)` = nothing) and lyrics requested (#448).
+    /// Current track (7 by default, `Some(None)` = nothing) and lyrics requested (gitea#448).
     pub now: Mutex<Option<Option<u64>>>,
     pub lyrics_calls: Mutex<Vec<u64>>,
-    /// Tracks skipped by the guests' vote (#433).
+    /// Tracks skipped by the guests' vote (gitea#433).
     pub skips: Mutex<usize>,
 }
 

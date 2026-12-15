@@ -3,6 +3,6 @@ import type { RadioSeed } from "./RadioSeed";
 import type { SmartList } from "./SmartList";
 
 /**
- * Origin of a playback context (#124), passed to `playTracks`.
+ * Origin of a playback context (gitea#124), passed to `playTracks`.
  */
 export type PlaySource = { "kind": "album", id: number, title: string, } | { "kind": "playlist", uuid: string, title: string, } | { "kind": "mix", id: string, title: string, } | { "kind": "radio", seed: RadioSeed, id: number, title: string, } | { "kind": "artist", id: number, name: string, } | { "kind": "contributor", id: number, name: string, } | { "kind": "likedTracks" } | { "kind": "later" } | { "kind": "search", query: string, } | { "kind": "smart", list: SmartList, } | { "kind": "customSmart", id: string, title: string, } | { "kind": "import", link: string, title: string, };

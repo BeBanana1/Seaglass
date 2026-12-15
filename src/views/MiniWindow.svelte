@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Desktop mini player (#384): the only view of the `mini` window, in place of the app.
+  // Desktop mini player (gitea#384): the only view of the `mini` window, in place of the app.
   // It shows the player state and sends its commands, nothing else; Rust opens and
   // closes the window, and shows the main window again when it closes.
   import { onMount } from "svelte";
@@ -39,7 +39,7 @@
     if (color) document.documentElement.style.setProperty("--album", color);
   });
 
-  // Frame loop only while playing (#88).
+  // Frame loop only while playing (gitea#88).
   $effect(() => {
     const duration = player.state.duration;
     return followPosition((p) => (ratio = duration ? Math.min(p / duration, 1) : 0));

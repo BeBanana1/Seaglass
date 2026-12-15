@@ -1,4 +1,4 @@
-//! Guests' answers to the host's blind test (#441). The game (rounds, points,
+//! Guests' answers to the host's blind test (gitea#441). The game (rounds, points,
 //! reveal) is held by the player actor; here, the Jam's safeguards.
 
 use std::net::IpAddr;

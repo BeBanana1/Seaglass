@@ -1,4 +1,4 @@
-//! The blind test's clip on the engine side (#434, #445): loading the round's track alone,
+//! The blind test's clip on the engine side (gitea#434, gitea#445): loading the round's track alone,
 //! following it until it plays, stopping it at the end of the clip, replaying it and
 //! replacing a track that cannot be played.
 
@@ -6,7 +6,7 @@ use super::super::actor::Player;
 use super::super::queue::Queue;
 use crate::engine::Op;
 
-/// Loading of the clip (#445). `loading` drops as soon as the URL is resolved, before the
+/// Loading of the clip (gitea#445). `loading` drops as soon as the URL is resolved, before the
 /// engine plays: the UI would otherwise follow a position that does not move yet, then
 /// jump back at the first real position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

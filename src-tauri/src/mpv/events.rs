@@ -30,12 +30,12 @@ pub enum Property {
     AudioParams(Option<AudioParams>),
     CurrentAo(Option<String>),
     IdleActive(bool),
-    /// WASAPI devices known to mpv, notified again when one is plugged in (#79).
+    /// WASAPI devices known to mpv, notified again when one is plugged in (gitea#79).
     AudioDeviceList(Vec<AudioDevice>),
-    /// Format actually written to the output (#245): Windows' mix format in shared mode,
+    /// Format actually written to the output (gitea#245): Windows' mix format in shared mode,
     /// the one opened on the device in exclusive mode.
     AudioOutParams(Option<AudioParams>),
-    /// Position up to which the demuxer has already read the current file (#453), in
+    /// Position up to which the demuxer has already read the current file (gitea#453), in
     /// seconds; a plain number, rather than the whole `demuxer-cache-state` object.
     DemuxerCacheTime(Option<f64>),
 }

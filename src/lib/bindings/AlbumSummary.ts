@@ -3,7 +3,7 @@ import type { ArtistRef } from "./ArtistRef";
 
 export type AlbumSummary = { id: number, title: string, artists: Array<ArtistRef>, coverUrl: string | null, 
 /**
- * Same cover at 640×640, for the home banner (#89).
+ * Same cover at 640×640, for the home banner (gitea#89).
  */
 coverLargeUrl: string | null, 
 /**
@@ -19,6 +19,6 @@ releaseDate: string | null, numberOfTracks: number | null,
  */
 albumType: string | null, explicit: boolean, 
 /**
- * AI-generated according to the service (`ai` field, #369).
+ * AI-generated according to the service (`ai` field, gitea#369).
  */
 ai: boolean, hires: boolean, };

@@ -43,7 +43,7 @@ pub async fn autostart_enabled(app: AppHandle) -> CmdResult<bool> {
     }
 }
 
-/// True if the Discord presence can be offered (#215): desktop, Discord application id
+/// True if the Discord presence can be offered (gitea#215): desktop, Discord application id
 /// built in or given at launch.
 #[tauri::command]
 pub async fn discord_available() -> CmdResult<bool> {
@@ -53,7 +53,7 @@ pub async fn discord_available() -> CmdResult<bool> {
     Ok(false)
 }
 
-/// True if exclusive mode can be offered (#245): mpv on Windows only (#17).
+/// True if exclusive mode can be offered (gitea#245): mpv on Windows only (gitea#17).
 #[tauri::command]
 pub async fn exclusive_available() -> CmdResult<bool> {
     Ok(crate::player::exclusive_supported())
@@ -72,7 +72,7 @@ pub async fn set_autostart(app: AppHandle, enabled: bool) -> CmdResult<bool> {
     manager.is_enabled().map_err(err)
 }
 
-/// A `Run` entry created by a version older than #83 lacks `--minimized`: rewritten at
+/// A `Run` entry created by a version older than gitea#83 lacks `--minimized`: rewritten at
 /// launch if it is on (turned off in the Task Manager, it is not touched).
 #[cfg(desktop)]
 pub(crate) fn refresh_autostart(app: &AppHandle) {

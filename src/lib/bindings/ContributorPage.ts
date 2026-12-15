@@ -3,7 +3,7 @@ import type { ArtistSummary } from "./ArtistSummary";
 import type { Contribution } from "./Contribution";
 
 /**
- * Page of a contributor (#429): tracks a person is credited on, in batches.
+ * Page of a contributor (gitea#429): tracks a person is credited on, in batches.
  */
 export type ContributorPage = { artist: ArtistSummary, 
 /**

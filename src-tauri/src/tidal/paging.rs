@@ -1,6 +1,6 @@
 //! Paged lists: the first page gives `totalNumberOfItems`, the next ones then go out in
 //! parallel (at most `CONCURRENCY` requests in flight) and are put back in offset order
-//! (#90).
+//! (gitea#90).
 
 use std::future::Future;
 use std::pin::Pin;
@@ -31,7 +31,7 @@ impl TidalClient {
         Ok(self.get_list(path, params, page_size, max).await?.items)
     }
 
-    /// Like `get_all`, saying whether the list was cut at the cap (#91).
+    /// Like `get_all`, saying whether the list was cut at the cap (gitea#91).
     pub(super) async fn get_list<T: DeserializeOwned>(
         &self,
         path: &str,

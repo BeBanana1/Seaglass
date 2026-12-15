@@ -1,4 +1,4 @@
-// Frontend test data (#264): minimal tracks, only the useful fields.
+// Frontend test data (gitea#264): minimal tracks, only the useful fields.
 
 import type { TrackEntry } from "../ipc";
 

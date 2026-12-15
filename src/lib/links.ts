@@ -1,4 +1,4 @@
-// Pasted TIDAL links (#203): the backend recognizes the link and gives the page to open; a
+// Pasted TIDAL links (gitea#203): the backend recognizes the link and gives the page to open; a
 // track opens its album, track highlighted. On Android, the system's "Share" menu
 // goes through the backend, which keeps the page until the UI takes it (`openSharedLink`).
 
@@ -42,7 +42,7 @@ export async function openTidalLink(text: string): Promise<boolean> {
   }
 }
 
-/** Link shared to the app (Android, #203) or page of a tapped notification (#435), to
+/** Link shared to the app (Android, gitea#203) or page of a tapped notification (gitea#435), to
  * the `open-link` event or at startup. */
 export async function openSharedLink() {
   const target = await commands.takeSharedLink().catch(() => null);

@@ -1,4 +1,4 @@
-// Reordering a list by HTML5 drag and drop (manual queue #80, playlist #201).
+// Reordering a list by HTML5 drag and drop (manual queue gitea#80, playlist gitea#201).
 // The caller puts the handlers on each row and reads `marker` for the insertion
 // indicator; `onMove(from, to)` receives the final position of the moved entry.
 

@@ -1,4 +1,4 @@
-//! Device tunnels (#430): a user's computer stays reachable by its paired phone outside
+//! Device tunnels (gitea#430): a user's computer stays reachable by its paired phone outside
 //! the local network, for playback handoff and listening history.
 //!
 //! Unlike a Jam, the relay creates and keeps nothing: the PC draws its own identifier and

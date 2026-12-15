@@ -1,5 +1,5 @@
-//! Links from other services pasted in the Jam's search (#229): Deezer, Spotify, Apple Music,
-//! YouTube Music, and TIDAL. Behavior checked on 2026-11-06 (issue #229):
+//! Links from other services pasted in the Jam's search (gitea#229): Deezer, Spotify, Apple Music,
+//! YouTube Music, and TIDAL. Behavior checked on 2026-11-06 (issue gitea#229):
 //!
 //! - **Deezer**: public API `api.deezer.com/track/<id>` (ISRC) and `album/<id>` (UPC), then TIDAL's
 //!   `tracks?isrc=` / `albums?upc=`: exact match.
@@ -12,7 +12,7 @@
 //! only followed to a recognized link. The guest always confirms the result: nothing is added on
 //! its own.
 //!
-//! **Playlist** links (#328) are not for the Jam: they open the import (`playlists.rs` reads the
+//! **Playlist** links (gitea#328) are not for the Jam: they open the import (`playlists.rs` reads the
 //! tracks, `import.rs` looks for their matches).
 
 pub mod import;
@@ -110,7 +110,7 @@ async fn resolve_source(tidal: &TidalClient, mut source: Source) -> Result<Found
             albums: vec![tidal.album_summary(id).await.map_err(terr)?],
             ..Found::default()
         }),
-        // A playlist is imported from the app (#328), not in the Jam.
+        // A playlist is imported from the app (gitea#328), not in the Jam.
         Source::TidalOther
         | Source::Short(_)
         | Source::Tidal(Kind::Playlist, _)

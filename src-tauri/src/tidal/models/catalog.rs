@@ -18,7 +18,7 @@ pub struct AlbumSummary {
     pub title: String,
     pub artists: Vec<ArtistRef>,
     pub cover_url: Option<String>,
-    /// Same cover at 640×640, for the home banner (#89).
+    /// Same cover at 640×640, for the home banner (gitea#89).
     pub cover_large_url: Option<String>,
     /// Dominant color of the cover (`#rrggbb`).
     pub color: Option<String>,
@@ -28,7 +28,7 @@ pub struct AlbumSummary {
     /// `ALBUM`, `EP` or `SINGLE`.
     pub album_type: Option<String>,
     pub explicit: bool,
-    /// AI-generated according to the service (`ai` field, #369).
+    /// AI-generated according to the service (`ai` field, gitea#369).
     #[serde(default)]
     pub ai: bool,
     pub hires: bool,
@@ -69,7 +69,7 @@ pub struct PlaylistSummary {
     pub mine: bool,
 }
 
-/// Playlist folder of the library (#331). A single level: no subfolders.
+/// Playlist folder of the library (gitea#331). A single level: no subfolders.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
@@ -103,7 +103,7 @@ pub struct MixSummary {
     pub mix_type: Option<String>,
 }
 
-/// "Save for later" item (#196): a track (with the date it was added) or a card.
+/// "Save for later" item (gitea#196): a track (with the date it was added) or a card.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[cfg_attr(
@@ -199,7 +199,7 @@ pub struct ArtistPage {
     pub singles: Vec<AlbumSummary>,
 }
 
-/// Bottom of the album page (#350), loaded after it: other editions of the same album
+/// Bottom of the album page (gitea#350), loaded after it: other editions of the same album
 /// (deluxe, remaster…) and other albums of the artist, the album shown excluded.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -213,7 +213,7 @@ pub struct AlbumRelated {
     pub by_artist: Vec<AlbumSummary>,
 }
 
-/// Extras of the artist page (#205), loaded after it.
+/// Extras of the artist page (gitea#205), loaded after it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
@@ -277,7 +277,7 @@ pub struct PlaylistPage {
     pub playlist: PlaylistSummary,
     /// In playlist order.
     pub tracks: Vec<TrackEntry>,
-    /// ETag of the playlist when the page was read (#152): to give back to `playlist` to know
+    /// ETag of the playlist when the page was read (gitea#152): to give back to `playlist` to know
     /// whether it changed since.
     pub revision: Option<String>,
 }

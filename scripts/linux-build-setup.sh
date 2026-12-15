@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sets up the WSL distribution used for Linux builds (Ubuntu 22.04, #313). Safe to rerun.
+# Sets up the WSL distribution used for Linux builds (Ubuntu 22.04, gitea#313). Safe to rerun.
 #
 # Ubuntu 22.04: the oldest base that has WebKitGTK 4.1 (required by Tauri 2). Its glibc
 # (2.35) sets the AppImage minimum: Ubuntu 22.04, Debian 12, Mint 21, Fedora 36 and

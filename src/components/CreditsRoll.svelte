@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Easter egg (#399): 7 clicks on the version (Settings › Application) scroll the
+  // Easter egg (gitea#399): 7 clicks on the version (Settings › Application) scroll the
   // acknowledgements and licenses like end credits. A click or Escape closes it, it
   // closes by itself at the end. Reduced motion: a static list.
   import { t } from "../lib/i18n.svelte";

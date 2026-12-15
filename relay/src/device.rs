@@ -1,5 +1,5 @@
 //! Connection of a PC (`GET /device`, WebSocket) and calls from its paired phone
-//! (`POST /d/<id>`), #430. Bodies are end-to-end encrypted: the relay passes them as is.
+//! (`POST /d/<id>`), gitea#430. Bodies are end-to-end encrypted: the relay passes them as is.
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;

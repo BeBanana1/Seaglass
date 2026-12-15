@@ -1,4 +1,4 @@
-// New items in the feed (#415), mirror of the counter held by the backend (`feed-unseen`
+// New items in the feed (gitea#415), mirror of the counter held by the backend (`feed-unseen`
 // event, emitted after each read of the feed and every 6 h): the navigation's badge.
 
 import { events } from "../ipc";

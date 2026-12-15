@@ -1,4 +1,4 @@
-// Easter eggs (#399): declarative registry and triggers, pure logic without DOM.
+// Easter eggs (gitea#399): declarative registry and triggers, pure logic without DOM.
 //
 // Common rules: allusions, never a title, a name, a line or an image taken over
 // as is; no sound, no network request; a search effect lasts one to two

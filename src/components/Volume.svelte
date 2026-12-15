@@ -41,7 +41,7 @@
   const icon = $derived(shown === 0 ? "volumeMute" : shown < 50 ? "volumeLow" : "volume");
   // Silent (muted or at 0): the icon restores the sound; the backend raises a level from 0.
   const label = $derived(shown === 0 ? t.player.unmute : t.player.mute);
-  // Easter egg (#399): at maximum, the label goes up to 11. Accessibility keeps 100%.
+  // Easter egg (gitea#399): at maximum, the label goes up to 11. Accessibility keeps 100%.
   const levelText = $derived(
     shown === 100 && ui.settings.easterEggs ? "11" : t.format.percent(shown),
   );

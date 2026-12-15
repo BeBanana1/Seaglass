@@ -48,7 +48,7 @@ pub struct LyricLine {
     pub text: String,
 }
 
-/// Detailed info of a track (#3), asked for when the panel opens.
+/// Detailed info of a track (gitea#3), asked for when the panel opens.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
@@ -76,9 +76,9 @@ pub struct TrackInfo {
     pub copyright: Option<String>,
     pub track_number: Option<u32>,
     pub volume_number: Option<u32>,
-    /// Other hi-res edition of the same recording (#18, #55), if the track is not hi-res.
+    /// Other hi-res edition of the same recording (gitea#18, gitea#55), if the track is not hi-res.
     pub hires_edition: Option<HiresEdition>,
-    /// Credits grouped by role (#84); empty if TIDAL has none.
+    /// Credits grouped by role (gitea#84); empty if TIDAL has none.
     pub credits: Vec<CreditGroup>,
 }
 
@@ -110,7 +110,7 @@ pub struct Contributor {
     pub artist_id: Option<u64>,
 }
 
-/// Credits of a whole album (#206): a role and its contributors, with the tracks each one
+/// Credits of a whole album (gitea#206): a role and its contributors, with the tracks each one
 /// appears on.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -140,7 +140,7 @@ pub struct AlbumContributor {
     pub tracks: Vec<TrackId>,
 }
 
-/// Page of a contributor (#429): tracks a person is credited on, in batches.
+/// Page of a contributor (gitea#429): tracks a person is credited on, in batches.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(

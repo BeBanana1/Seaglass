@@ -1,4 +1,4 @@
-//! "Save for later" (#196): a TIDAL list where tracks, albums, artists and playlists are
+//! "Save for later" (gitea#196): a TIDAL list where tracks, albums, artists and playlists are
 //! set aside. It only exists in the official JSON:API (`openapi.tidal.com/v2`), which
 //! accepts the PKCE client's token. Verified on 2026-11-05
 //! (`cargo test live_later -- --ignored --nocapture`):
@@ -196,7 +196,7 @@ impl TidalClient {
             .collect())
     }
 
-    /// Artists by identifier ("Save for later", photos for the listening statistics, #326);
+    /// Artists by identifier ("Save for later", photos for the listening statistics, gitea#326);
     /// an artist that disappeared is absent from the result.
     pub async fn artists_by_id(&self, ids: &[u64]) -> Result<HashMap<u64, ArtistSummary>> {
         let mut futures = Vec::new();

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Playlist folder (#331): its playlists as cards, Rename and Delete.
+  // Playlist folder (gitea#331): its playlists as cards, Rename and Delete.
   // The playlists come from the library (Playlists tab), filtered by the folder.
   import type { MediaItem } from "../lib/ipc";
   import { library, loadLibrary } from "../lib/stores/library.svelte";

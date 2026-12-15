@@ -1,4 +1,4 @@
-//! Winks of the interface (#399): a simple switch, on by default. The
+//! Winks of the interface (gitea#399): a simple switch, on by default. The
 //! triggers (dates, searches) are pure presentation and live in the frontend
 //! (`src/lib/eggs/`).
 

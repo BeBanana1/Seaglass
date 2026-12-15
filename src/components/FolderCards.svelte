@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Playlist folder cards (#331), at the top of Library › Playlists. Nothing is
+  // Playlist folder cards (gitea#331), at the top of Library › Playlists. Nothing is
   // rendered without a folder. Same grid and classes as the cards (`.card`): the themes
   // style them the same; `.folder-card` in addition.
   import type { PlaylistFolder, PlaylistSummary } from "../lib/ipc";

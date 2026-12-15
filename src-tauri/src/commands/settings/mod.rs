@@ -53,9 +53,9 @@ pub enum Theme {
     Acidwave,
     /// Dreamy vector landscape, flat pastels and floating objects.
     Surreal,
-    /// Hopeful, green future: light, deep greens, solar gold (#65).
+    /// Hopeful, green future: light, deep greens, solar gold (gitea#65).
     Solarpunk,
-    /// Neon city and targeting interface: yellow, cyan, magenta, cut corners (#66).
+    /// Neon city and targeting interface: yellow, cyan, magenta, cut corners (gitea#66).
     Cyberpunk,
     /// Soft tone-on-tone reliefs, light: raised controls, flat lists (#67).
     Neumorph,
@@ -64,37 +64,37 @@ pub enum Theme {
     NeumorphDark,
     /// Monochrome CRT screen, all monospace; the accent is the phosphor color (#68).
     Terminal,
-    /// Risograph-printed zine: paper, two inks, halftone, misregistration (#69).
+    /// Risograph-printed zine: paper, two inks, halftone, misregistration (gitea#69).
     Riso,
-    /// Bauhaus poster: grid, primaries, geometric shapes (#70).
+    /// Bauhaus poster: grid, primaries, geometric shapes (gitea#70).
     Bauhaus,
-    /// Aircraft livery spec sheet: glacier blue, slate, signal yellow (#101).
+    /// Aircraft livery spec sheet: glacier blue, slate, signal yellow (gitea#101).
     Aero,
-    /// Neo-retro bodywork in satin aluminum, amber pixel lights, light (#175).
+    /// Neo-retro bodywork in satin aluminum, amber pixel lights, light (gitea#175).
     Alloy,
-    /// Dark version of Alloy, gunmetal (#175).
+    /// Dark version of Alloy, gunmetal (gitea#175).
     #[serde(rename = "alloy-dark")]
     AlloyDark,
     /// OLED black: pure black background, thin rules, no blur or decor; only the cover in
-    /// color (#338).
+    /// color (gitea#338).
     Midnight,
-    /// Japanese print: washi paper, indigo ink, vermilion seal, flat waves (#338).
+    /// Japanese print: washi paper, indigo ink, vermilion seal, flat waves (gitea#338).
     Estampe,
-    /// Art deco: midnight blue, gold rules, corner fans, cartouches with cut corners (#338).
+    /// Art deco: midnight blue, gold rules, corner fans, cartouches with cut corners (gitea#338).
     Artdeco,
-    /// 70s-80s hi-fi: walnut, burnt orange, amplifier faces, reels and VU meters (#338).
+    /// 70s-80s hi-fi: walnut, burnt orange, amplifier faces, reels and VU meters (gitea#338).
     Cassette,
-    /// The movie theater: theater black, red velvet, ivory title cards (#339).
+    /// The movie theater: theater black, red velvet, ivory title cards (gitea#339).
     Seance,
-    /// Spaceship screens of 70s-80s sci-fi: amber, numbered blocks, indicator lights (#339).
+    /// Spaceship screens of 70s-80s sci-fi: amber, numbered blocks, indicator lights (gitea#339).
     Onboard,
-    /// Film noir: strict black and white, venetian blinds, typewriter (#339).
+    /// Film noir: strict black and white, venetian blinds, typewriter (gitea#339).
     Noir,
-    /// Grand hotel: pastel, symmetrical comedy, dusty pink and burgundy, cartouches (#339).
+    /// Grand hotel: pastel, symmetrical comedy, dusty pink and burgundy, cartouches (gitea#339).
     Hotel,
-    /// Desert: sand, ochres, low horizon, a rare deep blue accent (#339).
+    /// Desert: sand, ochres, low horizon, a rare deep blue accent (gitea#339).
     Desert,
-    /// Cut-paper title sequence of the 50s-60s: black paper, orange and red cutouts (#339).
+    /// Cut-paper title sequence of the 50s-60s: black paper, orange and red cutouts (gitea#339).
     Generique,
 }
 
@@ -107,11 +107,11 @@ pub enum Theme {
 )]
 pub struct UiSettings {
     pub theme: Theme,
-    /// Order and hidden sections of the home page (#21, #22).
+    /// Order and hidden sections of the home page (gitea#21, gitea#22).
     pub home: HomeLayout,
-    /// Sidebar shortcuts, in display order (#10).
+    /// Sidebar shortcuts, in display order (gitea#10).
     pub pins: Vec<Pin>,
-    /// Accent color chosen for each theme (`#rrggbb`, #23, #250); a theme not there: the accent
+    /// Accent color chosen for each theme (`#rrggbb`, gitea#23, gitea#250); a theme not there: the accent
     /// of its CSS.
     #[serde(deserialize_with = "accent::accents")]
     pub accents: Accents,
@@ -120,33 +120,33 @@ pub struct UiSettings {
     #[serde(skip_serializing, deserialize_with = "accent::legacy")]
     #[cfg_attr(test, ts(skip))]
     accent: Option<String>,
-    /// Favorite themes (#390), family ids, at the top of the settings gallery.
+    /// Favorite themes (gitea#390), family ids, at the top of the settings gallery.
     #[serde(deserialize_with = "favorites::favorites")]
     pub favorite_themes: Vec<Theme>,
-    /// App language (#7); `system` follows Windows' display language.
+    /// App language (gitea#7); `system` follows Windows' display language.
     pub language: LanguagePref,
-    /// Sort remembered per playlist and for the liked tracks, newest first (#93).
+    /// Sort remembered per playlist and for the liked tracks, newest first (gitea#93).
     pub sorts: Vec<ListSort>,
-    /// Closing the main window: quit, or minimize to the notification area (#83).
+    /// Closing the main window: quit, or minimize to the notification area (gitea#83).
     pub close_action: CloseAction,
-    /// Discord presence (#215): show the current track to one's contacts. Off by default.
+    /// Discord presence (gitea#215): show the current track to one's contacts. Off by default.
     pub discord: bool,
-    /// Interface size in percent (#337), specific to each device; one value of `zoom::LEVELS`.
+    /// Interface size in percent (gitea#337), specific to each device; one value of `zoom::LEVELS`.
     pub zoom: Zoom,
-    /// Interface animations (#351): follow the system, reduce them or keep them.
+    /// Interface animations (gitea#351): follow the system, reduce them or keep them.
     pub motion: Motion,
-    /// Interface easter eggs (#399), on by default.
+    /// Interface easter eggs (gitea#399), on by default.
     pub easter_eggs: EasterEggs,
-    /// Content hidden from what the service offers (#368).
+    /// Content hidden from what the service offers (gitea#368).
     pub content: ContentFilter,
-    /// Global keyboard shortcuts (#413, desktop), off by default.
+    /// Global keyboard shortcuts (gitea#413, desktop), off by default.
     pub global_shortcuts: global_shortcuts::GlobalShortcuts,
-    /// Periodic update check (#452), on by default. Without a built-in update address, the
+    /// Periodic update check (gitea#452), on by default. Without a built-in update address, the
     /// switch is not offered.
     pub auto_updates: DefaultOn,
-    /// Jam (#452): off, it disappears from the UI (Settings, "Now playing").
+    /// Jam (gitea#452): off, it disappears from the UI (Settings, "Now playing").
     pub jam: DefaultOn,
-    /// Notification of the followed artists' new releases (#435). Off by default.
+    /// Notification of the followed artists' new releases (gitea#435). Off by default.
     pub release_notifications: bool,
     /// Android (#192): hardware volume buttons adjust the linked PC's volume while the app is open.
     pub remote_volume_keys: bool,
@@ -258,7 +258,7 @@ pub async fn set_ui_settings(
 }
 
 /// Saves the interface settings and passes on those that act outside the UI (language of
-/// the messages, closing the window, Discord, zoom). Also used by the import (#352).
+/// the messages, closing the window, Discord, zoom). Also used by the import (gitea#352).
 fn store_and_apply(app: &AppHandle, state: &AppState, settings: &UiSettings) -> CmdResult<()> {
     save(state, settings)?;
     i18n::set(settings.language.resolve());
@@ -280,7 +280,7 @@ fn store_and_apply(app: &AppHandle, state: &AppState, settings: &UiSettings) -> 
     Ok(())
 }
 
-/// Global shortcuts (#413): whether they are possible here, and the actions whose
+/// Global shortcuts (gitea#413): whether they are possible here, and the actions whose
 /// combination could not be registered (taken by another app).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -327,7 +327,7 @@ pub async fn set_language(state: State<'_, AppState>, language: LanguagePref) ->
     save(&state, &settings)?;
     let lang = language.resolve();
     i18n::set(lang);
-    // Translated labels of the icon's shortcuts (#335).
+    // Translated labels of the icon's shortcuts (gitea#335).
     super::shortcuts::sync(&settings.pins);
     crate::integrations::notify_car_library_changed("root");
     Ok(lang)
@@ -348,7 +348,7 @@ pub async fn set_home_layout(
     Ok(settings.home)
 }
 
-/// Shows or hides the home page's "Featured" banner (#185).
+/// Shows or hides the home page's "Featured" banner (gitea#185).
 #[tauri::command]
 pub async fn set_home_featured(state: State<'_, AppState>, shown: bool) -> CmdResult<HomeLayout> {
     let _guard = UI_SETTINGS_LOCK.lock().await;
@@ -463,7 +463,7 @@ mod tests {
         assert_eq!(
             s.motion,
             Motion::System,
-            "animations: system by default (#351)"
+            "animations: system by default (gitea#351)"
         );
         let s: UiSettings = serde_json::from_str(r#"{"motion":"reduced"}"#).unwrap();
         assert_eq!(s.motion, Motion::Reduced);

@@ -2,7 +2,7 @@
 import type { TrackId } from "./TrackId";
 
 /**
- * Change to a list (#382). For a playlist, `index` = position when the operation
+ * Change to a list (gitea#382). For a playlist, `index` = position when the operation
  * applies; favorites ignore it.
  */
 export type ListOp = { "op": "remove", index: number, trackId: TrackId, } | { "op": "insert", index: number, trackId: TrackId, } | { "op": "replace", index: number, trackId: TrackId, with: TrackId, };

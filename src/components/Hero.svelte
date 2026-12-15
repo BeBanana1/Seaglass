@@ -13,7 +13,7 @@
   }: {
     album: AlbumSummary;
     context: string;
-    /** Skip to another album (#185); absent if there is no other. */
+    /** Skip to another album (gitea#185); absent if there is no other. */
     onskip?: () => void;
   } = $props();
 
@@ -200,7 +200,7 @@
     transform: none;
   }
 
-  /* Android (#24, #184): low banner, cover to the right of the text, to also see the first
+  /* Android (gitea#24, gitea#184): low banner, cover to the right of the text, to also see the first
      row of the home page in full. Title limited to two lines. */
   :global(:root[data-platform="android"]) .hero {
     gap: 14px;

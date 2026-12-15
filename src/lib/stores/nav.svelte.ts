@@ -12,28 +12,28 @@ export type Route =
   | { name: "feed" }
   | { name: "search" }
   | { name: "library"; tab: LibraryTab }
-  /** Local listening statistics (#326), opened from the library. */
+  /** Local listening statistics (gitea#326), opened from the library. */
   | { name: "stats" }
-  /** Recap of the month and the year (#417), opened from the statistics. */
+  /** Recap of the month and the year (gitea#417), opened from the statistics. */
   | { name: "recap" }
-  /** Local smart playlist (#383). */
+  /** Local smart playlist (gitea#383). */
   | { name: "smart"; list: SmartList }
   /** Custom smart playlist (#153). */
   | { name: "customSmart"; id: string }
   | { name: "settings"; section: SettingsSection }
-  /** `track`: highlighted track (pasted link, #203). */
+  /** `track`: highlighted track (pasted link, gitea#203). */
   | { name: "album"; id: number; track?: number }
   | { name: "artist"; id: number }
-  /** Tracks where a person is credited (#429), opened from the credits. */
+  /** Tracks where a person is credited (gitea#429), opened from the credits. */
   | { name: "contributor"; id: number }
   | { name: "playlist"; uuid: string }
-  /** Playlist folder of the library (#331). */
+  /** Playlist folder of the library (gitea#331). */
   | { name: "folder"; id: string }
   | { name: "mix"; id: string }
-  /** Playlist from another service, to import (#328). */
+  /** Playlist from another service, to import (gitea#328). */
   | { name: "import"; link: string }
   | { name: "radio"; seed: RadioSeed; id: number }
-  /** Blind test (#434): setup, game in progress or score. */
+  /** Blind test (gitea#434): setup, game in progress or score. */
   | { name: "blindTest" };
 
 const MAX_HISTORY = 50;

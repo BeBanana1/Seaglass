@@ -1,4 +1,4 @@
-//! Listen submission to ListenBrainz (#431), optional, desktop and Android.
+//! Listen submission to ListenBrainz (gitea#431), optional, desktop and Android.
 //!
 //! The user's token, checked by `validate-token`, is kept in the keyring with its account name: its
 //! presence is the only switch. The player announces the start of a track (`now_playing`, not

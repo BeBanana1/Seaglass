@@ -13,7 +13,7 @@ import type {
   Track,
 } from "../ipc";
 
-// Playlist folders (#331): none by default (nothing must show), a demo folder with
+// Playlist folders (gitea#331): none by default (nothing must show), a demo folder with
 // `?folders=1`.
 let mockFolders: PlaylistFolder[] =
   params.get("folders") === "1"
@@ -39,7 +39,7 @@ if (params.has("mine") && !own.some((p) => p.uuid === fx.playlist.playlist.uuid)
 }
 const ownPages = new Map<string, PlaylistPage>();
 
-/** Mock "Clean up" report (#382): an unavailable track replaced, a duplicate edition, an
+/** Mock "Clean up" report (gitea#382): an unavailable track replaced, a duplicate edition, an
  *  unavailable track with no replacement (unchecked), after a short delay (`invoke`). */
 function cleanupReport(tracks: Track[]): CleanupReport {
   const [a, b, c, d, e] = tracks;
@@ -117,11 +117,11 @@ function addToOwn(uuid: string, trackIds: number[]): number {
 }
 
 const cachedPlaylists = new Map<string, PlaylistPage>();
-/** Last track removed from a playlist, for the undo (#349). */
+/** Last track removed from a playlist, for the undo (gitea#349). */
 let removedFromPlaylist: PlaylistPage["tracks"][number] | null = null;
 let removedMany: PlaylistPage["tracks"][number][] = [];
 
-/** `?slow=<ms>`: latency of the `playlist` command, to see "Loading…" (#152). */
+/** `?slow=<ms>`: latency of the `playlist` command, to see "Loading…" (gitea#152). */
 export const slowPlaylist = Math.max(0, Number(params.get("slow")) || 0);
 
 /** Current page, with a revision derived from its tracks (the real backend's ETag). */
@@ -137,7 +137,7 @@ function currentPlaylist(uuid: string): PlaylistPage {
 }
 
 export const playlistsHandlers: Handlers = {
-  // Like the real backend (#152): `null` if nothing changed since `revision`, and a copy kept
+  // Like the real backend (gitea#152): `null` if nothing changed since `revision`, and a copy kept
   // for `cached_playlist` (cleared by the edits made in the app).
   playlist: ({ uuid, revision }) => {
     const page = currentPlaylist(String(uuid));
@@ -195,7 +195,7 @@ export const playlistsHandlers: Handlers = {
     removedFromPlaylist = null;
     return true;
   },
-  // Multiple selection (#332): the removed positions are kept for the undo.
+  // Multiple selection (gitea#332): the removed positions are kept for the undo.
   remove_many_from_playlist: ({ uuid, items }) => {
     cachedPlaylists.delete(String(uuid));
     const page = ownPage(String(uuid));

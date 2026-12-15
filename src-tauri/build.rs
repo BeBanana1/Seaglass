@@ -2,9 +2,9 @@ use std::path::Path;
 
 /// Variables read from `../.env` (gitignored) and injected at compile time.
 /// An environment variable of the same name at launch still takes priority (see `tidal::auth`).
-/// `SEAGLASS_RELAY_KEY`: key of the online Jam relay (#25), becomes
+/// `SEAGLASS_RELAY_KEY`: key of the online Jam relay (gitea#25), becomes
 /// `SEAGLASS_SEAGLASS_RELAY_KEY`; without it, only the local Jam is offered.
-/// `DISCORD_CLIENT_ID`: Discord application for the presence (#215); without it, the setting is hidden.
+/// `DISCORD_CLIENT_ID`: Discord application for the presence (gitea#215); without it, the setting is hidden.
 /// `LASTFM_API_KEY` / `LASTFM_API_SECRET`: Last.fm scrobbling (#154); without both, the setting is hidden.
 const EMBEDDED_ENV: [&str; 6] = [
     "TIDAL_CLIENT_ID",
@@ -15,8 +15,8 @@ const EMBEDDED_ENV: [&str; 6] = [
     "LASTFM_API_SECRET",
 ];
 
-/// Service addresses (#452, see `src/servers.rs`) and the updater's public key
-/// (#489), become `SEAGLASS_BUILD_<…>`. The build environment wins over `.env`: the
+/// Service addresses (gitea#452, see `src/servers.rs`) and the updater's public key
+/// (gitea#489), become `SEAGLASS_BUILD_<…>`. The build environment wins over `.env`: the
 /// release scripts put there the address that is also used to write the manifests,
 /// and the key read next to the private key. When absent, the service is absent.
 const SERVER_ENV: [(&str, &str); 3] = [

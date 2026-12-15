@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Clean up" a list (#382): your playlist or your liked tracks. The backend proposes
+  // "Clean up" a list (gitea#382): your playlist or your liked tracks. The backend proposes
   // the changes (duplicates, unavailable tracks and their replacements) with each one's
   // operation; you check, you apply, and a toast offers "Undo".
   import { onMount } from "svelte";

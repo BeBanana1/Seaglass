@@ -1,4 +1,4 @@
-// Interface language (#7). The backend decides the effective language (the setting, or the
+// Interface language (gitea#7). The backend decides the effective language (the setting, or the
 // system's display language); the UI only picks the dictionary to show.
 //
 // Strings are grouped by area in `i18n/`: each file exports `fr` (the source) and `en`, typed

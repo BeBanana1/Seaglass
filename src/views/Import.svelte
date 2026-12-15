@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Import of a playlist from another service (#328): the backend reads the playlist and looks up
+  // Import of a playlist from another service (gitea#328): the backend reads the playlist and looks up
   // each track on TIDAL (`importPlaylist`), the page shows the tracks found, those to
   // check (unchecked until the user keeps them) and the ones not found. Nothing
   // is saved before "Create a playlist".

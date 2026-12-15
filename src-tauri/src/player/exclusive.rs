@@ -1,4 +1,4 @@
-//! WASAPI exclusive mode (#245): the engine opens the device for itself alone.
+//! WASAPI exclusive mode (gitea#245): the engine opens the device for itself alone.
 //! Normalization is suspended (no filter set); the software volume stays available,
 //! and the signal path then says the signal is no longer bit-perfect.
 
@@ -7,7 +7,7 @@ use crate::engine::Op;
 use crate::i18n::{tr, trf};
 
 /// Can the engine open an output in exclusive mode? mpv on Windows only: Media3
-/// has no usable exclusive mode, and on Linux (#17) neither PipeWire nor PulseAudio
+/// has no usable exclusive mode, and on Linux (gitea#17) neither PipeWire nor PulseAudio
 /// offers it through mpv (direct ALSA on `hw:` is still to be studied).
 pub fn supported() -> bool {
     cfg!(all(desktop, windows))

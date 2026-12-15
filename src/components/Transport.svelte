@@ -80,7 +80,7 @@
     title={t.player.repeat[repeat]}
   >
     <Icon name="repeat" size={size - 2} />
-    <!-- #399: the same track 10 times in a row, the 1 becomes ∞. -->
+    <!-- gitea#399: the same track 10 times in a row, the 1 becomes ∞. -->
     {#if repeat === "one"}<span class="one" class:infinite={eggs.infinite}>
         {eggs.infinite ? "∞" : "1"}
       </span>{/if}
@@ -143,7 +143,7 @@
     font-size: 12px;
   }
 
-  /* Easter eggs (#399). Search "play it again": the repeat blinks once. */
+  /* Easter eggs (gitea#399). Search "play it again": the repeat blinks once. */
   :global(:root[data-egg="playItAgain"]) .repeat {
     animation: egg-blink 0.6s ease-in-out 2;
   }

@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Android mini-player (#24), above the bottom navigation: a tap opens
+  // Android mini-player (gitea#24), above the bottom navigation: a tap opens
   // "Now playing" full screen, where the other controls are.
-  // No progress bar (#473, #480): a moving bar forces the WebView to recompose
+  // No progress bar (gitea#473, gitea#480): a moving bar forces the WebView to recompose
   // the page, 4 times per second with a timer (24% of a core during playback on the S21),
   // on every screen refresh with a compositor animation (98%). The
   // position is read in "Now playing", as in the TIDAL app.
@@ -114,7 +114,7 @@
     </button>
   </div>
 {:else if s.blindTest}
-  <!-- Blind test (#434): title hidden, a tap goes back to the game. -->
+  <!-- Blind test (gitea#434): title hidden, a tap goes back to the game. -->
   <div class="mini-player panel">
     <button class="mini-open" onclick={() => open({ name: "blindTest" })}>
       <span class="mini-cover blind"><Icon name="quiz" size={22} /></span>

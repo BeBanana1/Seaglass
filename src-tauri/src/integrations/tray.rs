@@ -1,6 +1,6 @@
-//! Notification area icon (#83): left click = show the window, or hide it if it is already in the
+//! Notification area icon (gitea#83): left click = show the window, or hide it if it is already in the
 //! foreground (#226); a menu with the current track, Play/Pause, Next, Previous, Show, Mini player
-//! (#384), Quit. The commands go through `Cmd`, like SMTC; the menu is kept up to date as an
+//! (gitea#384), Quit. The commands go through `Cmd`, like SMTC; the menu is kept up to date as an
 //! observer of the actor.
 //!
 //! "Close the window" setting: with `tray`, closing the main window hides it instead of quitting,
@@ -88,7 +88,7 @@ pub fn show_on_second_launch(args: impl IntoIterator<Item = String>) -> bool {
     !args.into_iter().any(|a| a == MINIMIZED_ARG)
 }
 
-/// Shows the main window. The mini player (#384) replaces it: it closes, and closing it shows the
+/// Shows the main window. The mini player (gitea#384) replaces it: it closes, and closing it shows the
 /// main window again too.
 pub fn show_main(app: &AppHandle) {
     if let Some(mini) = app.get_webview_window(mini_player::LABEL) {

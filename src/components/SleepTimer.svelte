@@ -1,10 +1,10 @@
 <script lang="ts" module>
-  // Easter egg (#399): timer set to one o'clock here, shared by the bar and "Now playing".
+  // Easter egg (gitea#399): timer set to one o'clock here, shared by the bar and "Now playing".
   const chosen = $state<{ hour: boolean; setAt: number | null }>({ hour: false, setAt: null });
 </script>
 
 <script lang="ts">
-  // Sleep timer (#85): moon button, durations menu, remaining time shown
+  // Sleep timer (gitea#85): moon button, durations menu, remaining time shown
   // while it is active. The deadline comes from the backend (`player-state`), the countdown
   // is computed here. In the player bar and in "Now playing".
   import { commands, type SleepRequest } from "../lib/ipc";
@@ -36,7 +36,7 @@
   });
 
   const remaining = $derived(endsAt === null ? null : formatTime(Math.max(0, endsAt - now) / 1000));
-  /** October 21st (#399): the timer reads like a three-line dial. */
+  /** October 21st (gitea#399): the timer reads like a three-line dial. */
   const circuits = $derived(eggs.date === "timeCircuits" && endsAt !== null);
   const clock = (ms: number) =>
     new Date(ms).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });

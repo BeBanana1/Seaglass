@@ -5,7 +5,7 @@ import type { StreamFormat } from "./StreamFormat";
 import type { Track } from "./Track";
 
 /**
- * Detailed info of a track (#3), asked for when the panel opens.
+ * Detailed info of a track (gitea#3), asked for when the panel opens.
  */
 export type TrackInfo = { track: Track, 
 /**
@@ -29,10 +29,10 @@ trackGain: number | null, trackPeak: number | null, albumGain: number | null, al
  */
 key: string | null, keyScale: string | null, copyright: string | null, trackNumber: number | null, volumeNumber: number | null, 
 /**
- * Other hi-res edition of the same recording (#18, #55), if the track is not hi-res.
+ * Other hi-res edition of the same recording (gitea#18, gitea#55), if the track is not hi-res.
  */
 hiresEdition: HiresEdition | null, 
 /**
- * Credits grouped by role (#84); empty if TIDAL has none.
+ * Credits grouped by role (gitea#84); empty if TIDAL has none.
  */
 credits: Array<CreditGroup>, };

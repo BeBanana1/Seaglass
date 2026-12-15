@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Month and year recap (#417): everything is computed by the backend (`recap`), the page
+  // Month and year recap (gitea#417): everything is computed by the backend (`recap`), the page
   // only shows the result for the period picked among those that have listens.
   import { commands, type MediaItem, type Recap, type RecapPeriod } from "../lib/ipc";
   import { go } from "../lib/stores/nav.svelte";
@@ -26,7 +26,7 @@
   let recap = $state<Recap | null>(null);
   let error = $state<string | null>(null);
 
-  /** Reloaded when listens arrive from the linked device (#430). */
+  /** Reloaded when listens arrive from the linked device (gitea#430). */
   let version = $state(0);
 
   $effect(() => {

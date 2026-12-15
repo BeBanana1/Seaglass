@@ -1,4 +1,4 @@
-<!-- Relay for online Jam and transfers (#452): the one compiled in by default, another
+<!-- Relay for online Jam and transfers (gitea#452): the one compiled in by default, another
      (address checked by the backend), or none. The key is never read back: only
      "a key is saved". Classes `.setting-row`, `.setting-switch` and `.update-check`
      taken from Settings: the themes already style them. -->

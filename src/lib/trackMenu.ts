@@ -1,4 +1,4 @@
-// Entries of a track's context menu (#52). Each action goes through a backend command.
+// Entries of a track's context menu (gitea#52). Each action goes through a backend command.
 
 import { commands, type BlockTarget, type Track } from "./ipc";
 import { enqueueTrack } from "./enqueueTrack";
@@ -17,18 +17,18 @@ export interface TrackMenuOptions {
   onPlay?: () => void;
   /** Track of the manual queue: "Remove" replaces the additions to the queue. */
   onRemove?: () => void;
-  /** Track of the manual queue that can move up / down one notch (#80). */
+  /** Track of the manual queue that can move up / down one notch (gitea#80). */
   onMoveUp?: () => void;
   onMoveDown?: () => void;
   /** "Play next" / "Add to queue". */
   queueable?: boolean;
   /** Track of one of your playlists: "Remove from this playlist". */
   onRemoveFromPlaylist?: () => void;
-  /** After a confirmed block (#334): "Now playing" moves to the next track. */
+  /** After a confirmed block (gitea#334): "Now playing" moves to the next track. */
   onBlocked?: () => void;
-  /** List that allows multiple selection (#332): "Select". */
+  /** List that allows multiple selection (gitea#332): "Select". */
   onSelect?: () => void;
-  /** Track being played (#518): "Copy as image" renders the "Now playing" card. */
+  /** Track being played (gitea#518): "Copy as image" renders the "Now playing" card. */
   onShareImage?: () => void;
 }
 
@@ -45,7 +45,7 @@ async function run(action: () => Promise<unknown>) {
   }
 }
 
-/** Blocks (#334), then offers to undo: the block applies on all devices. */
+/** Blocks (gitea#334), then offers to undo: the block applies on all devices. */
 async function block(target: BlockTarget, message: string, onBlocked?: () => void) {
   try {
     await commands.setBlocked(target, true);

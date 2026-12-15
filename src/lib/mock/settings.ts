@@ -18,24 +18,24 @@ export let ui: UiSettings = {
   accents: params.get("accent")
     ? { [(params.get("theme") as Theme) ?? "seaglass"]: `#${params.get("accent")}` }
     : {},
-  // `?favorites=alloy,terminal`: favorite themes (#390).
+  // `?favorites=alloy,terminal`: favorite themes (gitea#390).
   favoriteThemes: (params.get("favorites")?.split(",") ?? []) as Theme[],
   // `?lang=en`: interface in English.
   language: (params.get("lang") as LanguagePref) ?? "system",
-  // `?tray=1`: closing the window hides it in the notification area (#83).
+  // `?tray=1`: closing the window hides it in the notification area (gitea#83).
   closeAction: params.has("tray") ? "tray" : "quit",
-  // `?discord=1`: Discord presence on (#215).
+  // `?discord=1`: Discord presence on (gitea#215).
   discord: params.has("discord"),
   sorts: [],
   zoom: 100,
-  // `?motion=reduced|full`: animations reduced or forced (#351).
+  // `?motion=reduced|full`: animations reduced or forced (gitea#351).
   motion: (params.get("motion") as UiSettings["motion"]) ?? "system",
-  // `?eggs=off`: easter eggs off (#399); `?date=` and `?egg=` in `lib/eggs/`.
+  // `?eggs=off`: easter eggs off (gitea#399); `?date=` and `?egg=` in `lib/eggs/`.
   easterEggs: params.get("eggs") !== "off",
-  // `?explicit=hide`: explicit content hidden (#368); `?ai=show`: AI-generated music shown
-  // (#369). The mock backend does not filter.
+  // `?explicit=hide`: explicit content hidden (gitea#368); `?ai=show`: AI-generated music shown
+  // (gitea#369). The mock backend does not filter.
   content: { hideExplicit: params.get("explicit") === "hide", hideAi: params.get("ai") !== "show" },
-  // `?hotkeys=1`: global shortcuts on (#413); `?hotkeys=taken`: the first one is taken.
+  // `?hotkeys=1`: global shortcuts on (gitea#413); `?hotkeys=taken`: the first one is taken.
   globalShortcuts: {
     enabled: params.has("hotkeys"),
     bindings: {
@@ -48,7 +48,7 @@ export let ui: UiSettings = {
       showWindow: "Ctrl+Alt+KeyS",
     },
   },
-  // `?autoupdates=off`: periodic check off; `?jam=off`: Jam hidden (#452).
+  // `?autoupdates=off`: periodic check off; `?jam=off`: Jam hidden (gitea#452).
   autoUpdates: params.get("autoupdates") !== "off",
   jam: params.get("jam") !== "off",
   releaseNotifications: false,
@@ -111,7 +111,7 @@ function mockUpdate() {
 let notificationTaken = false;
 
 export const settingsHandlers: Handlers = {
-  // `?updates=none`: app built without an update server (#452). Otherwise the GitHub release
+  // `?updates=none`: app built without an update server (gitea#452). Otherwise the GitHub release
   // address the published builds use (#141), long enough to show wrapping on a phone (#148).
   update_server: () =>
     params.get("updates") === "none"
@@ -121,9 +121,9 @@ export const settingsHandlers: Handlers = {
   // `?update=1`: simulates an update ready to install.
   update_status: () => (mockDownloaded ? mockUpdate() : null),
   install_update: () => null,
-  // `?updates=manual`: Linux outside an AppImage, no automatic update (#314).
+  // `?updates=manual`: Linux outside an AppImage, no automatic update (gitea#314).
   updates_available: () => params.get("updates") !== "manual",
-  // Without `?update=1`, the app is "up to date". `?update=download`: as on desktop (#187),
+  // Without `?update=1`, the app is "up to date". `?update=download`: as on desktop (gitea#187),
   // the answer comes before the installer, `update-ready` 2 s later.
   check_for_updates: () => {
     const u = mockUpdate();
@@ -175,7 +175,7 @@ export const settingsHandlers: Handlers = {
     else console.info("open_rewind");
     return null;
   },
-  // #192: `?crash=1` simulates a crash on the previous launch (toast and report).
+  // gitea#192: `?crash=1` simulates a crash on the previous launch (toast and report).
   take_crash_notice: () => params.get("crash") === "1",
   last_crash_report: () =>
     params.get("crash") === "1"
@@ -195,7 +195,7 @@ export const settingsHandlers: Handlers = {
   ],
   current_log: () => "2026-11-11T10:00:00Z  INFO seaglass_lib: Seaglass (aperçu)\n",
   open_log_dir: () => null,
-  // #330: simulated progress over three playlists.
+  // gitea#330: simulated progress over three playlists.
   export_library: async () => {
     for (let done = 0; done <= 3; done++) {
       emit("library-export", { done, total: 3 });
@@ -243,16 +243,16 @@ export const settingsHandlers: Handlers = {
     available: true,
     failed: ui.globalShortcuts.enabled && params.get("hotkeys") === "taken" ? ["playPause"] : [],
   }),
-  // `?notification=1`: tap on the Android notification at launch (#163, #240), once.
+  // `?notification=1`: tap on the Android notification at launch (gitea#163, gitea#240), once.
   take_now_playing_request: () => {
     const asked = params.get("notification") === "1" && !notificationTaken;
     notificationTaken = true;
     return asked;
   },
   take_shared_link: () => null,
-  // Driving mode (#193): `?platform=android&drive=1` opens it at launch (`initialView`).
+  // Driving mode (gitea#193): `?platform=android&drive=1` opens it at launch (`initialView`).
   take_drive_request: () => false,
-  // Pin shortcut (#335): `?platform=android&pinshortcut=1` plays the first pin.
+  // Pin shortcut (gitea#335): `?platform=android&pinshortcut=1` plays the first pin.
   take_pin_request: () => {
     const pin = pinShortcutParam ? (ui.pins[0] ?? null) : null;
     pinShortcutParam = false;

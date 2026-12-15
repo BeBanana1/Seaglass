@@ -1,6 +1,6 @@
-<!-- Linked computer (#414), Settings › Application, Android: link by typing the address and the
+<!-- Linked computer (gitea#414), Settings › Application, Android: link by typing the address and the
      remote-control code of the PC, then "Resume here" / "Continue on the computer"
-     (also in "Now playing") and synced listening history (#430). `.setting-row`
+     (also in "Now playing") and synced listening history (gitea#430). `.setting-row`
      and `.update-check` classes reused from Settings: the themes already style them;
      own: `.handoff-link`, `.handoff-input`, `.handoff-buttons`, `.handoff-actions`,
      `.handoff-history`. QR code scan (#115) next to "Link". -->

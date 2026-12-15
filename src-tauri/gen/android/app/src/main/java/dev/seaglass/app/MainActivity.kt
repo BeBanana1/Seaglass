@@ -11,7 +11,7 @@ class MainActivity : TauriActivity() {
   // Back is asked of the UI (`src/lib/backButton.ts`): `window.__seaglassBack()` closes what
   // is open and returns true, otherwise Android receives Back and sends the app to the
   // background. Not through the WebView history (Wry's `handleBackNavigation`): it ignores
-  // entries pushed without a user gesture, such as those of a view opened by a link (#193).
+  // entries pushed without a user gesture, such as those of a view opened by a link (gitea#193).
   override val handleBackNavigation: Boolean = false
 
   override fun onCreate(savedInstanceState: Bundle?) {

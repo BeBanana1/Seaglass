@@ -1,5 +1,5 @@
 <script lang="ts">
-  // AutoEQ profile import form (#428): file selection or pasted text, parsed on the Rust side.
+  // AutoEQ profile import form (gitea#428): file selection or pasted text, parsed on the Rust side.
   import { commands, type EqProfile } from "../../lib/ipc";
   import { t } from "../../lib/i18n.svelte";
   import { pushToast } from "../../lib/stores/toasts.svelte";
@@ -94,7 +94,7 @@
     align-items: stretch;
   }
 
-  /* Phone (#467): prevent flex children from widening the container. */
+  /* Phone (gitea#467): prevent flex children from widening the container. */
   .eq-import > * {
     min-width: 0;
   }

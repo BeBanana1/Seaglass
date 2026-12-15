@@ -36,7 +36,7 @@ pub struct Decoded {
     pub codec: String,
     /// URL of the DASH initialization segment, to inspect before playback.
     pub init_url: Option<String>,
-    /// Average bitrate declared by the MPD (`bandwidth`), in kbps (#3). Absent from BTS
+    /// Average bitrate declared by the MPD (`bandwidth`), in kbps (gitea#3). Absent from BTS
     /// manifests.
     pub bitrate: Option<u32>,
 }

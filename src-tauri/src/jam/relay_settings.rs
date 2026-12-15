@@ -1,4 +1,4 @@
-//! Configurable relay (#452): the online Jam and the transfer tunnel (#430) go through a
+//! Configurable relay (gitea#452): the online Jam and the transfer tunnel (gitea#430) go through a
 //! relay (`relay/`) that anyone can host. By default, the built-in one
 //! (`servers::relay_base`); the user can give another one, or turn the relay off.
 //!
@@ -8,7 +8,7 @@
 //!
 //! Kept apart from the interface settings (`relay.settings`): `set_ui_settings` receives
 //! the UI's whole object and would bypass the address validation. Not exported by the
-//! settings backup (#352). A change applies to the next Jam, and to the tunnel at its next
+//! settings backup (gitea#352). A change applies to the next Jam, and to the tunnel at its next
 //! opening.
 
 use std::sync::RwLock;

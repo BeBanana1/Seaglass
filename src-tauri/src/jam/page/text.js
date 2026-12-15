@@ -1,4 +1,4 @@
-// Jam guests' page (#25). No remote data enters the HTML: everything goes through
+// Jam guests' page (gitea#25). No remote data enters the HTML: everything goes through
 // textContent.
 //
 // The script is split by area into the files listed in `script.rs`, which assembles them
@@ -73,7 +73,7 @@ const TEXT = {
     lyricsCredit: (p) => `Paroles fournies par ${p}`,
     closed: "Ajouts suspendus par l'hôte.",
     limit: (n) => `Jusqu'à ${n} titre${n > 1 ? "s" : ""} en attente par personne.`,
-    // Multiplayer blind test (#441).
+    // Multiplayer blind test (gitea#441).
     game: "Blind test",
     gameRound: (n, total) => `Manche ${n} / ${total}`,
     gameListen: "Écoutez… Le titre s'affichera à la révélation.",

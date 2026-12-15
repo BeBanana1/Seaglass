@@ -20,20 +20,20 @@ import type {
 
 let context: Track[] = fx.album.tracks;
 let index = Math.min(1, context.length - 1);
-/** `?autoradio=1`: the rest of the queue is the current track's radio (#78). */
+/** `?autoradio=1`: the rest of the queue is the current track's radio (gitea#78). */
 let radioSeed: Track | null = null;
 if (params.has("autoradio") && context[index]) {
   radioSeed = context[index];
   context = [radioSeed, ...radioPage.tracks.filter((t) => t.id !== radioSeed?.id)];
   index = 0;
 }
-/** "Playing from" (#124): the demo album, except on the seed track of a radio. */
+/** "Playing from" (gitea#124): the demo album, except on the seed track of a radio. */
 let playSource: PlaySource | null = radioSeed
   ? null
   : { kind: "album", id: fx.album.album.id, title: fx.album.album.title };
-/** `?manual=1`: a few tracks in the manual queue, to reorder them (#80). */
+/** `?manual=1`: a few tracks in the manual queue, to reorder them (gitea#80). */
 export const manual: Track[] = params.has("manual") ? fx.playlist.tracks.slice(0, 4) : [];
-/** The queue before the last clear or removal (#349), like `Player::undo_queue`. */
+/** The queue before the last clear or removal (gitea#349), like `Player::undo_queue`. */
 let queueUndo: {
   manual: Track[];
   context: Track[];
@@ -43,14 +43,14 @@ let queueUndo: {
 } | null = null;
 /** `?volume=60` or `?volume=muted`: audio chain no longer bit-perfect. */
 const volumeParam = params.get("volume");
-/** `?hiresedition=Thriller`: stream from another hi-res edition (#18), whose album can be opened (#111). */
+/** `?hiresedition=Thriller`: stream from another hi-res edition (gitea#18), whose album can be opened (gitea#111). */
 const hiresEditionParam = params.get("hiresedition");
 export const hiresEdition =
   hiresEditionParam === null ? null : { id: fx.album.album.id, title: hiresEditionParam };
-/** `?hiresoffer=Thriller`: "Ask" setting, banner offering a hi-res edition (#59). */
+/** `?hiresoffer=Thriller`: "Ask" setting, banner offering a hi-res edition (gitea#59). */
 const hiresOfferParam = params.get("hiresoffer");
 
-/** In-memory cache (#453): `?cached=whole` (whole track), `?cached=40` (40 s ahead), 90 s
+/** In-memory cache (gitea#453): `?cached=whole` (whole track), `?cached=40` (40 s ahead), 90 s
  *  ahead by default. */
 function mockCached(position: number, duration: number): number {
   const param = params.get("cached");
@@ -58,7 +58,7 @@ function mockCached(position: number, duration: number): number {
   return Math.min(position + ahead, duration);
 }
 
-/** `?sleep=30` (30 min timer), `?sleep=track` (end of the track, #85) or `?sleep=context` (end of the queue, #436). */
+/** `?sleep=30` (30 min timer), `?sleep=track` (end of the track, gitea#85) or `?sleep=context` (end of the queue, gitea#436). */
 function mockSleep(param: string | null): SleepState | null {
   if (param === "track") return { kind: "endOfTrack" };
   if (param === "context") return { kind: "endOfContext" };
@@ -79,7 +79,7 @@ function offerFormat(album: string): StreamFormat {
 }
 
 export const state: PlayerState = {
-  // `?idle=1`: nothing playing (empty "Now playing" view, #399).
+  // `?idle=1`: nothing playing (empty "Now playing" view, gitea#399).
   track: params.has("idle") ? null : (context[index] ?? null),
   stream: {
     quality: "HI_RES_LOSSLESS",
@@ -120,12 +120,12 @@ export const state: PlayerState = {
   normalization: null,
   equalizer: null,
   sleep: mockSleep(params.get("sleep")),
-  // `?ended=1`: queue ended ("The End" card of the Séance theme, #399). Soundtrack: true for
+  // `?ended=1`: queue ended ("The End" card of the Séance theme, gitea#399). Soundtrack: true for
   // the Interstellar album of the fixtures, like the backend's list.
   soundtrack: context[index]?.album.id === 156749593,
   ended: params.has("ended"),
   blindTest: false,
-  /** `?mpv=cpu`, `?mpv=stopped` or `?mpv=missing`: "mpv is not running" banner (#92, #261). */
+  /** `?mpv=cpu`, `?mpv=stopped` or `?mpv=missing`: "mpv is not running" banner (gitea#92, gitea#261). */
   mpvIssue:
     ({ cpu: "cpuUnsupported", stopped: "stopped", missing: "missing" } as const)[
       params.get("mpv") ?? ""
@@ -311,7 +311,7 @@ export const playerHandlers: Handlers = {
     return [...v.manual, ...v.upcoming].map((t) => t.id);
   },
   playback_settings: () => playback,
-  // Preview (#492): battery saver on, as on the S21.
+  // Preview (gitea#492): battery saver on, as on the S21.
   quality_cap: () =>
     playback.lowBatteryQuality && playback.wifiQuality !== "low"
       ? { quality: "low", chosen: playback.wifiQuality, reason: "powerSave", battery: 61 }
@@ -368,7 +368,7 @@ export const playerHandlers: Handlers = {
     radioSeed = null;
     playSource = source ? (JSON.parse(JSON.stringify(source)) as PlaySource) : null;
     index = shuffle ? Math.floor(Math.random() * context.length) : Number(startIndex);
-    // `null` keeps the mode, `false` ("Play") turns it off (#526).
+    // `null` keeps the mode, `false` ("Play") turns it off (gitea#526).
     if (typeof shuffle === "boolean") state.shuffle = shuffle;
     setCurrent(context[index]);
   },

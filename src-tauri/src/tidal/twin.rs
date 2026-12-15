@@ -1,4 +1,4 @@
-//! Hi-res twin album (#55): some labels publish the hi-res master as a separate album,
+//! Hi-res twin album (gitea#55): some labels publish the hi-res master as a separate album,
 //! with the same title and **other ISRCs** (Eagles, "Hotel California (2013
 //! Remaster)": `20767338` in 16/44.1, `68709104` in 24/192). `tracks?isrc=` does not see
 //! it, nor does search (it deduplicates editions), but the artist's discography
@@ -6,7 +6,7 @@
 //!
 //! Fallback of `hires_edition` when the ISRC gives nothing: hi-res albums of the main
 //! artist with the identical title, then the track of the same name and duration. Also
-//! serves the "This album exists in Hi-Res" link of the album page (#59).
+//! serves the "This album exists in Hi-Res" link of the album page (gitea#59).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, RwLock, Weak};
@@ -109,7 +109,7 @@ impl TidalClient {
     }
 
     /// Hi-res album of the main artist with the same title as album `id`, if that one is not
-    /// hi-res (#59). One album request, then the discography (cached per artist).
+    /// hi-res (gitea#59). One album request, then the discography (cached per artist).
     pub async fn hires_twin_album(&self, id: u64) -> Result<Option<AlbumSummary>> {
         let raw: RawAlbumFull = self.get(&format!("albums/{id}"), &[]).await?;
         let album = AlbumSummary::from(raw);

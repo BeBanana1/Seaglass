@@ -1,7 +1,7 @@
-// Multiple selection of tracks (#332). Only one list at a time holds the selection
+// Multiple selection of tracks (gitea#332). Only one list at a time holds the selection
 // (`owner`); it is cleared when that list goes away (page change).
 //
-// Lists of thousands of tracks (#88): each track has its own reactive cell, created outside
+// Lists of thousands of tracks (gitea#88): each track has its own reactive cell, created outside
 // rendering, so checking a track only redraws its row. A `SvelteSet` is not enough: `has`
 // on a missing item depends on the version of the whole set, so each addition would
 // re-evaluate every unchecked row.

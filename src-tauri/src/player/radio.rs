@@ -1,4 +1,4 @@
-//! Automatic radio at the end of the queue (#78, `PlaybackSettings::auto_radio` setting).
+//! Automatic radio at the end of the queue (gitea#78, `PlaybackSettings::auto_radio` setting).
 //!
 //! Requested at preload time, when nothing follows the current track: the radio arrives
 //! before the end of the track and its first track is preloaded like any other (gapless
@@ -47,7 +47,7 @@ impl Player {
                 .radio(RadioSeed::Track, seed.0)
                 .await
                 .map(|page| {
-                    // The content filter (#368) also applies to the automatic radio.
+                    // The content filter (gitea#368) also applies to the automatic radio.
                     crate::content::filtered(page.tracks)
                         .into_iter()
                         .map(|t| t.id)
@@ -70,13 +70,13 @@ impl Player {
     /// End of the queue reached (last track finished, nothing preloaded): playback will
     /// resume when the radio arrives, if it is on its way.
     pub(super) fn on_queue_end(&mut self) {
-        // Blind test (#434): the revealed track played to the end, the next round waits.
+        // Blind test (gitea#434): the revealed track played to the end, the next round waits.
         if self.blind.is_some() {
             return;
         }
         self.maybe_request_radio();
         self.radio.waiting = self.radio.pending;
-        // Without a radio on its way, the queue is really over ("End" card, #399).
+        // Without a radio on its way, the queue is really over ("End" card, gitea#399).
         self.state.ended = !self.radio.waiting;
     }
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Aero backdrop (#101): aircraft livery sheet. Vertical yellow band on the right,
+  // Aero backdrop (gitea#101): aircraft livery sheet. Vertical yellow band on the right,
   // yellow / slate diagonal band at the bottom left (not in "Now playing"), dot grid,
   // graduated ruler at the bottom.
   // Only the bottom ruler scrolls, slowly, during playback (`data-playing` on <html>).

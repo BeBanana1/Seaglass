@@ -1,4 +1,4 @@
-//! What the guests' page receives (#25): tracks, albums and state, nothing else leaves
+//! What the guests' page receives (gitea#25): tracks, albums and state, nothing else leaves
 //! the app.
 
 use serde::{Deserialize, Serialize};
@@ -39,7 +39,7 @@ pub struct GuestTrack {
     /// Guest who added it to the manual queue.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
-    /// Jam batch that added it (#223): its author's page offers to remove it.
+    /// Jam batch that added it (gitea#223): its author's page offers to remove it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub batch: Option<u32>,
     /// Album ID when known (`None` for older servers, #176).
@@ -117,7 +117,7 @@ impl From<&Track> for GuestTrack {
     }
 }
 
-/// Album from a Jam search (#223).
+/// Album from a Jam search (gitea#223).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GuestAlbum {
@@ -153,23 +153,23 @@ pub struct GuestState {
     pub paused: bool,
     /// Guests can pause and resume (#222, the host's choice).
     pub controls: bool,
-    /// Guests can add (the host can suspend additions, #288).
+    /// Guests can add (the host can suspend additions, gitea#288).
     pub adds: bool,
-    /// Guests can add a whole album (#288).
+    /// Guests can add a whole album (gitea#288).
     pub albums: bool,
-    /// Pending tracks at most per guest, if the host set a limit (#288).
+    /// Pending tracks at most per guest, if the host set a limit (gitea#288).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
     /// Manual queue (with the guest's name) then the rest of the context, `MAX_QUEUE` at most.
     pub queue: Vec<GuestTrack>,
-    /// Blind test open to guests (#441).
+    /// Blind test open to guests (gitea#441).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub blind: Option<GuestBlind>,
-    /// Volume, only if the host lets guests set it (#449).
+    /// Volume, only if the host lets guests set it (gitea#449).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub volume: Option<GuestVolume>,
     /// Instant (ms since the epoch, host's time) when the current track would have started,
-    /// while playing (#448, `clock.rs`).
+    /// while playing (gitea#448, `clock.rs`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub started_at: Option<i64>,
     /// Position in ms, while paused.
@@ -178,12 +178,12 @@ pub struct GuestState {
     /// The current track has lyrics; absent until a guest has asked for them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lyrics: Option<bool>,
-    /// Vote to skip the current track (#433), only if the host allows it.
+    /// Vote to skip the current track (gitea#433), only if the host allows it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skip: Option<GuestSkip>,
 }
 
-/// Volume as the guests see it (#449).
+/// Volume as the guests see it (gitea#449).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GuestVolume {
@@ -194,7 +194,7 @@ pub struct GuestVolume {
     pub muted: bool,
 }
 
-/// Blind test as the guests see it (#441): never the answer before the reveal, nor the
+/// Blind test as the guests see it (gitea#441): never the answer before the reveal, nor the
 /// players' entries.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]

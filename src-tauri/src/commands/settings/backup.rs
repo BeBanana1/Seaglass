@@ -1,4 +1,4 @@
-//! Backup of the settings as a JSON text (#352), copied and pasted through the clipboard:
+//! Backup of the settings as a JSON text (gitea#352), copied and pasted through the clipboard:
 //! interface and playback preferences only. No token, no session, no queue, no
 //! history. The output device and exclusive mode, specific to the machine, are not
 //! exported.

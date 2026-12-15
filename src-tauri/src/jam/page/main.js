@@ -21,7 +21,7 @@ $("query").addEventListener("input", () => {
   scheduleSearch();
 });
 
-// Custom cross (#224): the one of `type="search"` does not exist everywhere (iOS Safari,
+// Custom cross (gitea#224): the one of `type="search"` does not exist everywhere (iOS Safari,
 // Firefox).
 $("clear").setAttribute("aria-label", t.clear);
 $("clear").addEventListener("click", () => {
@@ -74,7 +74,7 @@ for (const [id, which] of [
 
 // Host's QR code: the code comes after `#`, never sent to the server. Removed from the
 // address so it does not stay in the history or get shared by mistake.
-// A malformed fragment (lone `%`) would make `decodeURIComponent` throw: ignored (#262).
+// A malformed fragment (lone `%`) would make `decodeURIComponent` throw: ignored (gitea#262).
 let fromQr = "";
 try {
   fromQr = decodeURIComponent(location.hash.slice(1));

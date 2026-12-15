@@ -1,5 +1,5 @@
-//! Audio settings kept per output device (#416): volume, normalization, exclusive mode and
-//! equalizer profile (#428) of each device actually used (the choice, or with "system
+//! Audio settings kept per output device (gitea#416): volume, normalization, exclusive mode and
+//! equalizer profile (gitea#428) of each device actually used (the choice, or with "system
 //! default" the Windows device behind it), applied when the output changes.
 //!
 //! Each change is noted in the profile of the current device; a still-unknown device
@@ -29,7 +29,7 @@ pub(super) struct DeviceProfile {
     pub volume: Volume,
     pub normalization: Normalization,
     pub exclusive: bool,
-    /// Equalizer profile applied (#428), `None` = equalizer off. Missing from the profiles
+    /// Equalizer profile applied (gitea#428), `None` = equalizer off. Missing from the profiles
     /// noted before 0.5.81: off.
     #[serde(default)]
     pub equalizer: Option<u32>,
@@ -379,7 +379,7 @@ mod tests {
         );
     }
 
-    /// Profiles noted before the equalizer (#428): reread, equalizer off.
+    /// Profiles noted before the equalizer (gitea#428): reread, equalizer off.
     #[test]
     fn profiles_without_equalizer_are_kept() {
         let old = r#"[{"id":"wasapi/{dac}","profile":{"volume":{"level":100,"muted":false},"normalization":"off","exclusive":true}}]"#;

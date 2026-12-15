@@ -1,4 +1,4 @@
-// Easter eggs tied to playback and the keyboard (#399, batch B): pure logic, no DOM.
+// Easter eggs tied to playback and the keyboard (gitea#399, batch B): pure logic, no DOM.
 
 import type { TrackId } from "../ipc";
 

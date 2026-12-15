@@ -10,7 +10,7 @@ order: Array<string>,
  */
 hidden: Array<string>, 
 /**
- * "Featured" banner hidden (#185). It is not a row of the feed: the UI draws it
+ * "Featured" banner hidden (gitea#185). It is not a row of the feed: the UI draws it
  * from the albums of the displayed sections.
  */
 featuredHidden: boolean, };

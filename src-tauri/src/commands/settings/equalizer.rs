@@ -1,4 +1,4 @@
-//! Equalizer (#428): the profiles are saved with the playback settings
+//! Equalizer (gitea#428): the profiles are saved with the playback settings
 //! (`set_playback_settings`); here only the import of an AutoEQ profile, parsed on the
 //! Rust side so that the UI has no rule of its own.
 

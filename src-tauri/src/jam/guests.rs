@@ -1,10 +1,10 @@
-//! Guest adds, for the duration of a Jam (#25): displayed name, author and batch of each track.
+//! Guest adds, for the duration of a Jam (gitea#25): displayed name, author and batch of each track.
 //!
 //! Kept here, in memory, and not in the player's queue: the queue stays the host's
 //! (persisted, with no notion of guest), and the Jam stops with the app. The host's UI and the
 //! guests' page show the name next to the tracks of the manual queue.
 //!
-//! A **batch** is one add: a track, or the tracks of an album (#223). The author is the
+//! A **batch** is one add: a track, or the tracks of an album (gitea#223). The author is the
 //! token drawn by the guest's browser: only they can remove their batches. The first name
 //! is not an identity (anyone can type the same one).
 
@@ -57,7 +57,7 @@ pub struct Guests {
     by_track: HashMap<u64, Added>,
     order: VecDeque<u64>,
     next_batch: u32,
-    /// Guests who added, and those the host excluded (#288).
+    /// Guests who added, and those the host excluded (gitea#288).
     pub members: Members,
 }
 
@@ -110,7 +110,7 @@ impl Guests {
         taken
     }
 
-    /// Tracks of this guest still waiting in the manual queue (#288).
+    /// Tracks of this guest still waiting in the manual queue (gitea#288).
     pub fn pending(&self, owner: &str, manual: &[u64]) -> usize {
         manual
             .iter()
@@ -123,7 +123,7 @@ impl Guests {
     }
 
     /// Tracks from the Jam still waiting in the manual queue, all guests
-    /// together (#256).
+    /// together (gitea#256).
     pub fn pending_total(&self, manual: &[u64]) -> usize {
         manual
             .iter()
@@ -131,7 +131,7 @@ impl Guests {
             .count()
     }
 
-    /// Removes all tracks of this guest, whatever the batch (exclusion, #288).
+    /// Removes all tracks of this guest, whatever the batch (exclusion, gitea#288).
     pub fn take_all(&mut self, owner: &str) -> Vec<u64> {
         let taken: Vec<u64> = self
             .order

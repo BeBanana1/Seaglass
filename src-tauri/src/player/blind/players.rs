@@ -1,4 +1,4 @@
-//! Players of a blind test (#434, #441): the host and, through the Jam, the guests. Answers
+//! Players of a blind test (gitea#434, gitea#441): the host and, through the Jam, the guests. Answers
 //! of the current round, points, fastest-player bonus, streaks. Pure logic.
 
 use serde::Serialize;

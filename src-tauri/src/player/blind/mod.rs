@@ -1,7 +1,7 @@
-//! Blind test (#434): the actor plays clips from a list and hides the track until the
+//! Blind test (gitea#434): the actor plays clips from a list and hides the track until the
 //! round is revealed. The queue from before the game is set aside (`saved`): it is the one
 //! saved, shown and changed by "Add to queue" during the game, and it comes back paused at
-//! the end. With several players (#441), the Jam's guests answer from their phones
+//! the end. With several players (gitea#441), the Jam's guests answer from their phones
 //! (`jam.rs`). The clip itself, on the engine side, is in `clip.rs`.
 
 mod answer;
@@ -38,13 +38,13 @@ pub enum BlindCmd {
         rounds: usize,
         /// Name of the source list, shown.
         title: String,
-        /// Alone, or with the Jam's guests (#441).
+        /// Alone, or with the Jam's guests (gitea#441).
         party: Party,
         reply: oneshot::Sender<Result<(), String>>,
     },
     /// The host's answer.
     Answer(Answer),
-    /// A Jam guest's answer (#441) to round `round`; returns their player id.
+    /// A Jam guest's answer (gitea#441) to round `round`; returns their player id.
     GuestAnswer {
         /// The guest's key in the Jam (browser token or address), never shown.
         key: String,
@@ -71,7 +71,7 @@ pub(super) struct BlindTest {
     saved_position: f64,
     /// With several players: automatic reveal, `REVEAL_AFTER` after the clip ends.
     reveal_at: Option<(Instant, i64)>,
-    /// How far the clip has loaded (#445).
+    /// How far the clip has loaded (gitea#445).
     clip: Clip,
 }
 
@@ -100,12 +100,12 @@ pub struct BlindTestView {
     /// Revealed rounds, the last one being the current round once revealed.
     pub results: Vec<RoundResult>,
     pub party: Party,
-    /// Ranking (#441); only the host in a solo game.
+    /// Ranking (gitea#441); only the host in a solo game.
     pub players: Vec<PlayerView>,
     /// Planned automatic reveal (ms since the epoch), with several players.
     #[cfg_attr(test, ts(type = "number | null"))]
     pub reveal_at: Option<i64>,
-    /// The clip really plays (#445): the ring only starts then.
+    /// The clip really plays (gitea#445): the ring only starts then.
     pub clip_playing: bool,
 }
 

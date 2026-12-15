@@ -8,7 +8,7 @@ export type PlaylistPage = { playlist: PlaylistSummary,
  */
 tracks: Array<TrackEntry>, 
 /**
- * ETag of the playlist when the page was read (#152): to give back to `playlist` to know
+ * ETag of the playlist when the page was read (gitea#152): to give back to `playlist` to know
  * whether it changed since.
  */
 revision: string | null, };

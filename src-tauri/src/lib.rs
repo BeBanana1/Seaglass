@@ -61,17 +61,17 @@ pub fn run() {
     logs::init();
 
     // The desktop single instance must be the first plugin: this one comes after.
-    // Opening links in the system browser (#188), called only from Rust
+    // Opening links in the system browser (gitea#188), called only from Rust
     // (`commands::project`): no permission of the plugin on the UI side.
     platform_builder(tauri::Builder::default())
         .plugin(tauri_plugin_opener::init())
-        // Jam (#25): stopped until the host starts it.
+        // Jam (gitea#25): stopped until the host starts it.
         .manage(jam::JamState::default())
-        // Remote control (#336): turned back on below if it was on.
+        // Remote control (gitea#336): turned back on below if it was on.
         .manage(jam::remote::RemoteState::default())
         // In-app remote control of the linked computer (#176).
         .manage(handoff::remote::RemoteControlState::default())
-        // Feed (#415): keys of the last feed read.
+        // Feed (gitea#415): keys of the last feed read.
         .manage(commands::feed::FeedState::default())
         .setup(|app| {
             #[cfg(target_os = "android")]
@@ -90,9 +90,9 @@ pub fn run() {
             ui_settings.apply_to_backend();
             app.state::<handoff::remote::RemoteControlState>()
                 .set_volume_keys_enabled(app.handle(), ui_settings.remote_volume_keys);
-            // Before the remote control, whose tunnel goes through the relay (#452).
+            // Before the remote control, whose tunnel goes through the relay (gitea#452).
             jam::relay_settings::load(store.as_deref());
-            // Sending listens to ListenBrainz (#431) and Last.fm (#154), if connected.
+            // Sending listens to ListenBrainz (gitea#431) and Last.fm (#154), if connected.
             integrations::scrobble::start(app.handle().clone(), store.clone());
             // TIDAL play log (#34): listens reported so that they are counted.
             player::start_play_log(Arc::clone(&tidal), store.clone());
@@ -114,7 +114,7 @@ pub fn run() {
             let launch = engine::Launch {
                 app: app.handle().clone(),
             };
-            // Resuming playback at launch (#353): never at session startup (`--minimized`) or after
+            // Resuming playback at launch (gitea#353): never at session startup (`--minimized`) or after
             // a crash; desktop only.
             #[cfg(desktop)]
             let may_resume = !std::env::args().any(|a| a == tray::MINIMIZED_ARG)
@@ -146,11 +146,11 @@ pub fn run() {
                 tray::show_main(app.handle());
             }
             spawn_session_watch(app.handle().clone(), tidal);
-            // After `AppState`, which it reads: new releases badge (#415).
+            // After `AppState`, which it reads: new releases badge (gitea#415).
             commands::feed::spawn_watch(app.handle().clone());
             #[cfg(desktop)]
             {
-                // After `AppState`: the global shortcuts handler (#413) takes the player from it.
+                // After `AppState`: the global shortcuts handler (gitea#413) takes the player from it.
                 integrations::hotkeys::init(app.handle());
                 integrations::hotkeys::apply(app.handle(), &ui_settings.global_shortcuts);
                 commands::remote::restore(app.handle());
@@ -159,7 +159,7 @@ pub fn run() {
             }
             #[cfg(target_os = "android")]
             apk_update::spawn(app.handle().clone());
-            // Listening history with the linked computer (#430), if there is one.
+            // Listening history with the linked computer (gitea#430), if there is one.
             handoff::history::spawn_at_launch(app.handle());
             Ok(())
         })
@@ -386,9 +386,9 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("the application failed to launch")
         .run(|_app, _event| {
-            // Tauri quits without running destructors: last save of the queue (#260), then mpv is
+            // Tauri quits without running destructors: last save of the queue (gitea#260), then mpv is
             // stopped. A postponed update ("Later") is installed at this point.
-            // Quitting with the mini player open (#384): its position is kept while the window
+            // Quitting with the mini player open (gitea#384): its position is kept while the window
             // still exists.
             #[cfg(desktop)]
             if let RunEvent::ExitRequested { .. } = _event {
@@ -405,7 +405,7 @@ pub fn run() {
         });
 }
 
-/// Saves the queue and the position at once before the app quits (#260).
+/// Saves the queue and the position at once before the app quits (gitea#260).
 #[cfg(desktop)]
 pub(crate) fn flush_player(app: &tauri::AppHandle) {
     if let Some(state) = app.try_state::<AppState>() {
@@ -417,7 +417,7 @@ pub(crate) fn flush_player(app: &tauri::AppHandle) {
 #[cfg(desktop)]
 fn platform_builder(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     builder
-        // A single instance (#83): launching Seaglass again, for example while it is minimized to
+        // A single instance (gitea#83): launching Seaglass again, for example while it is minimized to
         // the notification area, shows the existing window again instead of opening a second
         // player. Registered first, as the plugin asks.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
@@ -425,7 +425,7 @@ fn platform_builder(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
                 tray::show_main(app);
             }
         }))
-        // Built-in public key (#489): `tauri.conf.json` has none. Without it, `updater` checks
+        // Built-in public key (gitea#489): `tauri.conf.json` has none. Without it, `updater` checks
         // nothing.
         .plugin({
             let builder = tauri_plugin_updater::Builder::new();
@@ -437,7 +437,7 @@ fn platform_builder(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
         })
         // Launch at startup (the user's `Run` key, current exe). Driven only by the `settings`
         // commands: no permission on the UI side. The app launched this way starts hidden in the
-        // notification area (#83).
+        // notification area (gitea#83).
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .arg(tray::MINIMIZED_ARG)
@@ -453,7 +453,7 @@ fn platform_builder(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
                 let _ = window.hide();
                 integrations::page_visibility::sync_main(window.app_handle());
             }
-            // Mini player (#384): closing it brings the main window back.
+            // Mini player (gitea#384): closing it brings the main window back.
             WindowEvent::CloseRequested { .. }
                 if window.label() == commands::mini_player::LABEL =>
             {
@@ -461,7 +461,7 @@ fn platform_builder(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
             }
             // Click on the notification area icon: hide if in the foreground (#226).
             WindowEvent::Focused(focused) if window.label() == "main" => tray::note_focus(*focused),
-            // Fullscreen (#131) changes the size: the UI follows the window's actual state.
+            // Fullscreen (gitea#131) changes the size: the UI follows the window's actual state.
             // Minimize and restore come as a resize: the page stops drawing while minimized (#121).
             WindowEvent::Resized(_) => {
                 if window.label() == "main" {
@@ -511,7 +511,7 @@ fn attach_integrations(app: &tauri::App, player: &tokio::sync::mpsc::Sender<play
             Ok(smtc) => observers.smtc = Some(smtc),
             Err(e) => tracing::warn!("SMTC unavailable: {e}"),
         }
-        // Buttons under the thumbnail (#333): `setup` runs on the window's thread.
+        // Buttons under the thumbnail (gitea#333): `setup` runs on the window's thread.
         match hwnd
             .and_then(|h| integrations::thumbbar::start(app.handle(), h.0 as isize, player.clone()))
         {
@@ -559,7 +559,7 @@ fn open_store(app: &tauri::App) -> Option<Arc<Store>> {
     }
 }
 
-/// Event sent when TIDAL refuses the refresh along the way (#259): the UI goes back to the
+/// Event sent when TIDAL refuses the refresh along the way (gitea#259): the UI goes back to the
 /// sign-in screen.
 const SESSION_LOST_EVENT: &str = "session-lost";
 

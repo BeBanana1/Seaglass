@@ -1,5 +1,5 @@
 // Android Back: closes what is on top (menu, dialog, "Now playing"), leaves the search in a
-// list, goes back to the previous page, then to the home page (#240): only Back on the home
+// list, goes back to the previous page, then to the home page (gitea#240): only Back on the home
 // page leaves the app.
 
 import type { Shell } from "./shell.svelte";
@@ -36,10 +36,10 @@ export function closeTop(shell: Shell) {
   else if (trackInfo.track) closeTrackInfo();
   else if (jam.dialogOpen) closeJamDialog();
   else if (shell.driveOpen) shell.driveOpen = false;
-  // Lyrics or queue in full screen (#173): Back first returns to "Now playing".
+  // Lyrics or queue in full screen (gitea#173): Back first returns to "Now playing".
   else if (shell.nowPlayingOpen && ui.nowPlayingPanel) ui.nowPlayingPanel = null;
   else if (shell.nowPlayingOpen) shell.closeNowPlaying();
-  // Multiple selection (#332): Back clears it before leaving the page.
+  // Multiple selection (gitea#332): Back clears it before leaving the page.
   else if (selection.count > 0) selection.clear();
   else if (listSearch.active) exitListSearch();
   else if (canGoBack()) back();

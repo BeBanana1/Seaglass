@@ -102,7 +102,7 @@ impl TidalClient {
             req = req.form(form);
         }
         if let Some(json) = call.json {
-            // JSON:API of `openapi.tidal.com` (#196): any other content type is refused there.
+            // JSON:API of `openapi.tidal.com` (gitea#196): any other content type is refused there.
             req = req
                 .header(reqwest::header::CONTENT_TYPE, JSON_API)
                 .body(json.to_string());

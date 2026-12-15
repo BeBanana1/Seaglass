@@ -1,4 +1,4 @@
-//! Bottom of the album page (#350): other versions of the album and other albums by the artist.
+//! Bottom of the album page (gitea#350): other versions of the album and other albums by the artist.
 //!
 //! Endpoint checked on 2026-11-12 (`cargo test live_album_related -- --ignored --nocapture`):
 //! `pages/album?albumId=&deviceType=BROWSER&locale=` → `{ rows: [{ modules: [...] }] }`, with
@@ -8,7 +8,7 @@
 //! `showMore.apiPath`. An album missing in the country answers 404.
 //!
 //! « Other versions » does not always include the hi-res twin under the same title (`twin.rs`):
-//! the search of #55 / #59 is still needed, the UI only removes that twin from the row.
+//! the search of gitea#55 / gitea#59 is still needed, the UI only removes that twin from the row.
 
 use base64::Engine as _;
 use serde::Deserialize;

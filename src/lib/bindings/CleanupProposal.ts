@@ -2,7 +2,7 @@
 import type { Track } from "./Track";
 
 /**
- * Change proposed by "Clean up" (#382). `index` = position in the list read
+ * Change proposed by "Clean up" (gitea#382). `index` = position in the list read
  * (0 = first track).
  */
 export type CleanupProposal = { "kind": "duplicate", index: number, track: Track, keptIndex: number, 

@@ -24,7 +24,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
 /**
- * Playback service (#24): keeps the app alive with the screen off and publishes the media
+ * Playback service (gitea#24): keeps the app alive with the screen off and publishes the media
  * session (notification, lock screen, Bluetooth keys). The player belongs to `Playback`.
  *
  * A library service since #204: Android Auto only lists media apps that can be browsed. The
@@ -40,7 +40,7 @@ class PlaybackService : MediaLibraryService() {
         const val REPEAT = "dev.seaglass.REPEAT"
 
         /**
-         * How long the service stays in the foreground after a pause (#247), as Media3 does
+         * How long the service stays in the foreground after a pause (gitea#247), as Media3 does
          * since 1.6.
          */
         private const val PAUSED_HOLD_MS = 10 * 60_000L
@@ -52,7 +52,7 @@ class PlaybackService : MediaLibraryService() {
 
     private var session: MediaLibrarySession? = null
 
-    /** The session's image loader: the widget reuses the artwork it already loaded (#329). */
+    /** The session's image loader: the widget reuses the artwork it already loaded (gitea#329). */
     internal val bitmapLoader get() = session?.bitmapLoader
 
     private val main = Handler(Looper.getMainLooper())
@@ -70,7 +70,7 @@ class PlaybackService : MediaLibraryService() {
      * during playback only. On pause, it therefore handed the service back to the
      * background; with the app not visible, Android stopped it a minute later ("app
      * idle"), the media session was destroyed and the next press on the headphones
-     * reached nowhere (#247). So the service stays in the foreground for
+     * reached nowhere (gitea#247). So the service stays in the foreground for
      * `PAUSED_HOLD_MS` after the last playback, as long as a track is loaded.
      */
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
@@ -133,7 +133,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * Tap on the notification (#163): `NowPlayingActivity` relays the request to Rust then
+     * Tap on the notification (gitea#163): `NowPlayingActivity` relays the request to Rust then
      * brings the app to the foreground, which opens on "Now playing".
      */
     private fun nowPlayingIntent(): PendingIntent = PendingIntent.getActivity(
@@ -143,7 +143,7 @@ class PlaybackService : MediaLibraryService() {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** Shuffle and repeat buttons (#163), state and labels coming from Rust. */
+    /** Shuffle and repeat buttons (gitea#163), state and labels coming from Rust. */
     private fun layout(): List<CommandButton> {
         val modes = Playback.modes
         val shuffle = CommandButton.Builder(
@@ -171,7 +171,7 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
             // The library and "start a pin" (`COMMAND_SET_MEDIA_ITEM`) only for the callers
-            // `CarCallers` lets through (GitHub #245).
+            // `CarCallers` lets through (#245).
             val library = CarCallers.allowed(this@PlaybackService, controller)
             val granted = if (library) {
                 MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
@@ -182,8 +182,8 @@ class PlaybackService : MediaLibraryService() {
                 .add(SessionCommand(SHUFFLE, Bundle.EMPTY))
                 .add(SessionCommand(REPEAT, Bundle.EMPTY))
                 .build()
-            // Playback stays open to every controller (#145, Buds and lock screen): only the
-            // commands that none of them needs to use are removed (#254).
+            // Playback stays open to every controller (gitea#145, Buds and lock screen): only the
+            // commands that none of them needs to use are removed (gitea#254).
             val player = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
                 .removeAll(*RemotePlayer.BLOCKED)
                 .apply { if (!library) remove(Player.COMMAND_SET_MEDIA_ITEM) }
@@ -215,7 +215,7 @@ class PlaybackService : MediaLibraryService() {
             return Futures.immediateFuture(SessionResult(result))
         }
 
-        // The library callbacks check the caller again (GitHub #245): Media3 already refuses
+        // The library callbacks check the caller again (#245): Media3 already refuses
         // them to a controller without the library commands, this does not rely on it.
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
@@ -315,7 +315,7 @@ class PlaybackService : MediaLibraryService() {
  * The player as the session sees it: play, pause, seek, next, previous, repeat and shuffle
  * go back to Rust, which holds the queue (like SMTC on the desktop). Nothing is applied
  * directly to the ExoPlayer, and what the session has no business doing (changing the
- * entries, the speed, the volume) is not offered to controllers (#254).
+ * entries, the speed, the volume) is not offered to controllers (gitea#254).
  */
 @OptIn(UnstableApi::class)
 class RemotePlayer(player: ExoPlayer) : ForwardingPlayer(player) {
@@ -325,7 +325,7 @@ class RemotePlayer(player: ExoPlayer) : ForwardingPlayer(player) {
          * volume belong to the engine, driven by Rust. Also removed from the commands
          * granted to controllers in `onConnect`. `COMMAND_SET_MEDIA_ITEM` is granted since
          * #204 (Android Auto plays through it), to the callers `CarCallers` allows only
-         * (GitHub #245), and the items never reach ExoPlayer.
+         * (#245), and the items never reach ExoPlayer.
          */
         val BLOCKED = intArrayOf(
             Player.COMMAND_CHANGE_MEDIA_ITEMS,

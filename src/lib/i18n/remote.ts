@@ -1,4 +1,4 @@
-// Remote (#336) and playback handoff (#414, #62): Settings › App.
+// Remote (gitea#336) and playback handoff (gitea#414, #62): Settings › App.
 
 export const fr = {
   title: "Télécommande",

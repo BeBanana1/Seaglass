@@ -1,4 +1,4 @@
-//! Library export (#330): metadata only (lists of tracks), never
+//! Library export (gitea#330): metadata only (lists of tracks), never
 //! audio. A complete `library.json`, plus one CSV per list for spreadsheets and
 //! transfer tools between services. Pure logic: reading the lists and writing
 //! the files are in `commands/export.rs`.

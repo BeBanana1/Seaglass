@@ -2,6 +2,6 @@
 import type { TrackId } from "./TrackId";
 
 /**
- * What can be added to favorites (#4, #81), mixes included (#204).
+ * What can be added to favorites (gitea#4, gitea#81), mixes included (gitea#204).
  */
 export type LikeTarget = { "kind": "track", id: TrackId, } | { "kind": "album", id: number, } | { "kind": "artist", id: number, } | { "kind": "playlist", uuid: string, } | { "kind": "mix", id: string, };

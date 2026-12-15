@@ -1,4 +1,4 @@
-//! Drive mode (#193): open request (`seaglass://drive` link, app shortcut) and
+//! Drive mode (gitea#193): open request (`seaglass://drive` link, app shortcut) and
 //! screen kept on. A tile reads its source like the Play button of its page
 //! (`src/lib/pins.ts`): same order, remembered sort included.
 

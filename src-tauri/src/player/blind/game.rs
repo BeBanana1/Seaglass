@@ -1,4 +1,4 @@
-//! Blind test game (#434): drawing the rounds, clips, answers and score. Pure logic, with
+//! Blind test game (gitea#434): drawing the rounds, clips, answers and score. Pure logic, with
 //! no engine or network; the actor drives it from `blind/mod.rs`.
 
 use rand::Rng;
@@ -101,11 +101,11 @@ pub struct RoundResult {
     /// Choice picked and right choice (`Choices` mode).
     pub chosen: Option<usize>,
     pub correct: Option<usize>,
-    /// All players, from most points to fewest (#441).
+    /// All players, from most points to fewest (gitea#441).
     pub players: Vec<PlayerResult>,
 }
 
-/// Who plays: the host alone, or with the Jam guests (#441).
+/// Who plays: the host alone, or with the Jam guests (gitea#441).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(

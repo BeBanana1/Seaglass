@@ -26,13 +26,13 @@ pub struct PlayerState {
     pub stream: Option<StreamFormat>,
     /// Format actually sent to the audio output by mpv.
     pub output: Option<AudioParams>,
-    /// Format actually written to the output (#245): Windows mix in shared mode, format
+    /// Format actually written to the output (gitea#245): Windows mix in shared mode, format
     /// opened on the device in exclusive mode. `None` on Android.
     pub device_format: Option<AudioParams>,
     pub output_driver: Option<String>,
-    /// WASAPI exclusive mode active (#245).
+    /// WASAPI exclusive mode active (gitea#245).
     pub exclusive: bool,
-    /// Output device actually in use (#79).
+    /// Output device actually in use (gitea#79).
     pub output_device: Option<OutputDevice>,
     /// A track is being resolved (metadata + manifest).
     pub loading: bool,
@@ -42,7 +42,7 @@ pub struct PlayerState {
     /// Position in seconds; the UI interpolates between two events.
     pub time_pos: f64,
     pub duration: f64,
-    /// Position up to which the current track is already in memory, in seconds (#453); 0 if
+    /// Position up to which the current track is already in memory, in seconds (gitea#453); 0 if
     /// unknown. Rounded to the second by `set_cached`.
     pub cached: f64,
     /// The next track is preloaded in the engine (2-entry window).
@@ -53,33 +53,33 @@ pub struct PlayerState {
     pub has_next: bool,
     /// mpv software volume; any setting other than 100 unmuted is no longer bit-perfect.
     pub volume: Volume,
-    /// Hi-res edition offered for the current track ("Ask" setting, #59): its format, the
+    /// Hi-res edition offered for the current track ("Ask" setting, gitea#59): its format, the
     /// album in `hires_edition`.
     pub hires_offer: Option<StreamFormat>,
-    /// Normalization gain applied to the current track, in dB (#82); `None` if the signal
+    /// Normalization gain applied to the current track, in dB (gitea#82); `None` if the signal
     /// is not modified (setting off, gain unknown or zero).
     pub normalization: Option<f64>,
-    /// Equalizer profile applied (#428); `None` if the equalizer is off.
+    /// Equalizer profile applied (gitea#428); `None` if the equalizer is off.
     pub equalizer: Option<String>,
-    /// Active sleep timer (#85).
+    /// Active sleep timer (gitea#85).
     pub sleep: Option<SleepState>,
-    /// mpv is not running (failed launch or stop), with its probable cause (#92). In the
+    /// mpv is not running (failed launch or stop), with its probable cause (gitea#92). In the
     /// state rather than a toast: the launch failure comes before the webview listens.
     pub mpv_issue: Option<MpvIssue>,
-    /// The current track comes from a chosen soundtrack (easter egg #399), recomputed on
+    /// The current track comes from a chosen soundtrack (easter egg gitea#399), recomputed on
     /// each emission.
     pub soundtrack: bool,
-    /// The queue stopped by itself, nothing follows (easter egg #399); reset to false at
+    /// The queue stopped by itself, nothing follows (easter egg gitea#399); reset to false at
     /// the next load. `idle` is not enough: it is also true at startup.
     pub ended: bool,
-    /// Blind test game in progress (#434): no `track` until the round is
+    /// Blind test game in progress (gitea#434): no `track` until the round is
     /// revealed.
     pub blind_test: bool,
 }
 
 impl PlayerState {
     /// True if only `time_pos` and `cached` differ: those changes are limited to
-    /// ~4 Hz. Without copying the state (called on every position received, #147): both
+    /// ~4 Hz. Without copying the state (called on every position received, gitea#147): both
     /// fields are swapped for the time of the comparison.
     pub fn differs_only_by_time(&mut self, other: &Self) -> bool {
         if self.time_pos == other.time_pos && self.cached == other.cached {
@@ -93,7 +93,7 @@ impl PlayerState {
         same
     }
 
-    /// Applies the position held in memory (#453). The cache fills in small packets: only
+    /// Applies the position held in memory (gitea#453). The cache fills in small packets: only
     /// a gap of one second or more, a decrease (new track, seek) and the end of the track are
     /// kept, so as not to wake the UI on every packet.
     pub fn set_cached(&mut self, end: Option<f64>) {
@@ -122,7 +122,7 @@ impl PlayerState {
         }
     }
 
-    /// Format of the current listen, recorded with it (#524); `None` before the stream is
+    /// Format of the current listen, recorded with it (gitea#524); `None` before the stream is
     /// known.
     pub fn played_format(&self) -> Option<PlayFormat> {
         let stream = self.stream.as_ref()?;
@@ -138,7 +138,7 @@ impl PlayerState {
     /// Same rule as the UI's "Bit-perfect" verdict (`signalVerdict` in `lib/format.ts`):
     /// FLAC in exclusive mode, written at the stream's sample rate, not reduced to 16 bits,
     /// with no software volume, normalization or equalizer. The written format is the
-    /// device's (#245), otherwise the decoder's.
+    /// device's (gitea#245), otherwise the decoder's.
     fn bit_perfect(&self, stream: &StreamFormat) -> bool {
         let Some(output) = self.device_format.as_ref().or(self.output.as_ref()) else {
             return false;
@@ -174,9 +174,9 @@ pub struct QueueView {
     pub manual: Vec<Track>,
     /// Next tracks of the context.
     pub upcoming: Vec<Track>,
-    /// Starting track when the context is a radio that extends the queue (#78).
+    /// Starting track when the context is a radio that extends the queue (gitea#78).
     pub radio: Option<Track>,
-    /// Where the current track comes from ("Playing from", #124), if it comes from the context.
+    /// Where the current track comes from ("Playing from", gitea#124), if it comes from the context.
     pub source: Option<PlaySource>,
 }
 
@@ -317,7 +317,7 @@ mod tests {
         assert_eq!(PlayerState::default().played_format(), None);
     }
 
-    /// Track change with the same format: mpv sends `null` then nothing more (#12).
+    /// Track change with the same format: mpv sends `null` then nothing more (gitea#12).
     #[test]
     fn output_survives_track_change_with_same_format() {
         let mut s = PlayerState::default();

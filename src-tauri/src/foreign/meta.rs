@@ -1,4 +1,4 @@
-//! What the public pages and APIs of other services say about a track or an album (#229): reading
+//! What the public pages and APIs of other services say about a track or an album (gitea#229): reading
 //! `<meta>` tags, cleaning up YouTube titles. Pure logic, tested.
 
 /// Track or album looked up on TIDAL by its name (no known ISRC or barcode).
@@ -119,7 +119,7 @@ pub fn youtube(title: &str, author: &str) -> Wanted {
 }
 
 /// Words that, after "-", name a version and not the title ("Dreams - 2004 Remaster", "Danger Zone
-/// - From "Top Gun"", Spotify's style, #328).
+/// - From "Top Gun"", Spotify's style, gitea#328).
 const VERSION_WORDS: [&str; 26] = [
     "remaster",
     "remastered",
@@ -183,7 +183,7 @@ fn strip_brackets(title: &str) -> String {
             _ => {}
         }
     }
-    // `to_ascii_lowercase` keeps the length in bytes: the index found holds for `out` (#262), which
+    // `to_ascii_lowercase` keeps the length in bytes: the index found holds for `out` (gitea#262), which
     // `to_lowercase` does not guarantee ("İ" grows longer, for example).
     let lower = out.to_ascii_lowercase();
     let cut = [" ft. ", " ft ", " feat. ", " feat ", " featuring "]
@@ -258,7 +258,7 @@ mod tests {
             "Get Lucky"
         );
         assert_eq!(strip_decorations("Stay feat. Justin Bieber"), "Stay");
-        // Spotify-style version suffixes (#328).
+        // Spotify-style version suffixes (gitea#328).
         assert_eq!(strip_decorations("Dreams - 2004 Remaster"), "Dreams");
         assert_eq!(strip_decorations("Paranoid - 2012 - Remaster"), "Paranoid");
         assert_eq!(
@@ -271,7 +271,7 @@ mod tests {
         );
         assert_eq!(strip_decorations("Hey - You"), "Hey - You");
         assert_eq!(strip_decorations("- Live"), "- Live");
-        // "İ" grows longer in lowercase (2 → 3 bytes): the cut stays at the right place (#262).
+        // "İ" grows longer in lowercase (2 → 3 bytes): the cut stays at the right place (gitea#262).
         assert_eq!(strip_decorations("İstanbul feat. Ayla"), "İstanbul");
         assert_eq!(strip_decorations("İİİ Song feat. X"), "İİİ Song");
         assert_eq!(

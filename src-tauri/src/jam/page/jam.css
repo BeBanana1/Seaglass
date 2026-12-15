@@ -51,7 +51,7 @@ h2 {
   letter-spacing: 0.08em;
 }
 
-/* Buttons to the music apps (#225), top right: logo only, name in a tooltip. */
+/* Buttons to the music apps (gitea#225), top right: logo only, name in a tooltip. */
 .apps {
   display: flex;
   flex-wrap: wrap;
@@ -206,7 +206,7 @@ button:disabled {
   letter-spacing: -0.1em;
 }
 
-/* Lyrics (#448): button under the artist, full-screen panel. */
+/* Lyrics (gitea#448): button under the artist, full-screen panel. */
 .now .lyrics-open {
   margin-top: 4px;
   font-size: 0.85rem;
@@ -296,7 +296,7 @@ body.locked {
   font-size: 0.75rem;
 }
 
-/* Vote to skip the track (#433), under the current track. */
+/* Vote to skip the track (gitea#433), under the current track. */
 .guest-skip {
   display: flex;
   align-items: center;
@@ -321,7 +321,7 @@ body.locked {
   flex: none;
 }
 
-/* Volume set by the guests (#449), under the current track. */
+/* Volume set by the guests (gitea#449), under the current track. */
 .guest-volume {
   display: flex;
   align-items: center;
@@ -374,7 +374,7 @@ body.locked {
   gap: 8px;
 }
 
-/* Tracks / Albums of a search (#223). */
+/* Tracks / Albums of a search (gitea#223). */
 .tabs {
   display: flex;
   gap: 8px;
@@ -533,7 +533,7 @@ body.locked {
   padding-right: 52px;
 }
 
-/* The native cross is hidden: the `.clear` button replaces it (#224). */
+/* The native cross is hidden: the `.clear` button replaces it (gitea#224). */
 .search input::-webkit-search-cancel-button {
   appearance: none;
   -webkit-appearance: none;
@@ -571,7 +571,7 @@ body.locked {
   box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
 }
 
-/* Host rules (#288): additions suspended, limit per guest. */
+/* Host rules (gitea#288): additions suspended, limit per guest. */
 .notice {
   margin: 0 0 12px;
   padding: 8px 12px;
@@ -585,7 +585,7 @@ body.locked {
   color: var(--danger);
 }
 
-/* Multiplayer blind test (#441). */
+/* Multiplayer blind test (gitea#441). */
 .game {
   margin: 8px 0 16px;
   padding: 14px;
@@ -644,7 +644,7 @@ body.locked {
   max-width: 100%;
 }
 
-/* Title on 2 lines at most rather than one truncated line (#446). */
+/* Title on 2 lines at most rather than one truncated line (gitea#446). */
 .choice .title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -698,7 +698,7 @@ body.locked {
   list-style: none;
 }
 
-/* Scoped to the board: the remote page (#336) loads this sheet and has its own #player block. */
+/* Scoped to the board: the remote page (gitea#336) loads this sheet and has its own #player block. */
 .game-board .player {
   display: grid;
   grid-template-columns: 1.6em minmax(0, 1fr) auto auto;

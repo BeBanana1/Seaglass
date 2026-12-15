@@ -9,8 +9,8 @@
 
   let { s }: { s: SettingsState } = $props();
 
-  // Android (#24): no audio output or cache (mpv settings), quality chosen among TIDAL's
-  // tiers (#366).
+  // Android (gitea#24): no audio output or cache (mpv settings), quality chosen among TIDAL's
+  // tiers (gitea#366).
   const desktop = $derived(!platform.mobile);
 
   const CACHE_SIZES: CacheSize[] = [32, 64, 128, 256];
@@ -24,7 +24,7 @@
   const playback = $derived(s.playback);
   const cacheSize = $derived(playback?.cacheSize ?? null);
   const hiresUpgrade = $derived(playback?.hiresUpgrade ?? null);
-  /** Exclusive mode (#245): normalization is suspended, its choices grayed out. */
+  /** Exclusive mode (gitea#245): normalization is suspended, its choices grayed out. */
   const exclusive = $derived(playback?.exclusive === true);
   const exclusiveAvailable = $derived(s.exclusiveAvailable);
   const qualityCap = $derived(s.qualityCap);
@@ -42,7 +42,7 @@
       s.savePlayback({ ...playback, hiresUpgrade: mode });
   }
 
-  /** Quality of a network (#365): `wifiQuality` (unmetered) or `cellularQuality`. */
+  /** Quality of a network (gitea#365): `wifiQuality` (unmetered) or `cellularQuality`. */
   function setNetworkQuality(network: NetworkQualityKey, quality: MobileQuality) {
     if (playback && quality !== playback[network])
       s.savePlayback({ ...playback, [network]: quality });
@@ -247,7 +247,7 @@
     color: var(--text-muted);
   }
 
-  /* Quality per network (#365, Android): subtitles of the same section. */
+  /* Quality per network (gitea#365, Android): subtitles of the same section. */
   .network-quality {
     margin: 18px 0 10px;
     font-size: 14px;
@@ -262,7 +262,7 @@
     margin-top: 20px;
   }
 
-  /* Battery cap right now (#492): more visible than an ordinary note. */
+  /* Battery cap right now (gitea#492): more visible than an ordinary note. */
   .quality-cap {
     color: var(--warn);
   }

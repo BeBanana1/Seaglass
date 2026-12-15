@@ -45,7 +45,7 @@
   let topPlayed = $state<AlbumSummary[]>([]);
 
   /** Most played albums, then those of the sections shown, without duplicates, with the title
-   *  of their row (#185, #202). */
+   *  of their row (gitea#185, #202). */
   const candidates = $derived.by(() => {
     const seen = new Set<number>();
     const list: { album: AlbumSummary; context: string }[] = [];
@@ -78,7 +78,7 @@
     featuredId = candidates[(current + 1) % candidates.length].album.id;
   }
 
-  /** First page, then the whole home page if there are more pages (#207). */
+  /** First page, then the whole home page if there are more pages (gitea#207). */
   async function load() {
     const feed = await commands.home();
     rows = cached = feed.sections;
@@ -113,7 +113,7 @@
     }
   }
 
-  // Plays received from the linked device (#430): the sync at launch is enough here.
+  // Plays received from the linked device (gitea#430): the sync at launch is enough here.
   onMount(() => watchHistory(refreshPlayHistory, false));
 
   onMount(async () => {

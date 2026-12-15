@@ -45,7 +45,7 @@ impl TidalClient {
             .get_or_try_init(|| async { self.restore().await })
             .await
             .inspect_err(|e| {
-                // The UI retries with a backoff (#252); without this line the log only showed
+                // The UI retries with a backoff (gitea#252); without this line the log only showed
                 // the "no TIDAL session" that followed, not why (TLS refused by a VPN exit, DNS…).
                 tracing::warn!("session restore failed, retrying: {}", with_causes(e));
             })?;
@@ -113,7 +113,7 @@ impl TidalClient {
     }
 
     /// Waits for the session to be lost along the way: TIDAL refused the refresh, the user
-    /// must sign in again (#259). A signal sent with no one waiting is kept for the next
+    /// must sign in again (gitea#259). A signal sent with no one waiting is kept for the next
     /// call.
     pub async fn session_lost(&self) {
         self.session_lost.notified().await;
@@ -156,14 +156,14 @@ impl TidalClient {
         let mut guard = self.auth.write().await;
         let state = guard.as_mut().ok_or(TidalError::NotLoggedIn)?;
         // Requests that waited for this lock find the token already refreshed by the first
-        // one: a single refresh per expiry or per 401 (#148).
+        // one: a single refresh per expiry or per 401 (gitea#148).
         if usable(state, rejected, Instant::now()) {
             return Ok((state.access.clone(), state.session.country_code.clone()));
         }
         let tokens = match auth::refresh(&self.http, &self.creds, &state.refresh).await {
             Ok(tokens) => tokens,
             // Refresh token revoked or expired: otherwise the state would stay "signed in"
-            // and every request would retry a refresh bound to fail (#259).
+            // and every request would retry a refresh bound to fail (gitea#259).
             Err(TidalError::Auth(reason)) => {
                 tracing::warn!("refresh refused ({reason}), sign-in needed");
                 *guard = None;
@@ -190,7 +190,7 @@ fn usable(state: &AuthState, rejected: Option<&str>, now: Instant) -> bool {
 }
 
 /// Keeps the refresh token returned by a refresh if it replaces the old one. TIDAL returns
-/// none today (#252); if it started to while invalidating the old one, the app would
+/// none today (gitea#252); if it started to while invalidating the old one, the app would
 /// otherwise lose its session at the next launch.
 fn keep_rotated(current: &mut String, new: Option<String>) {
     let Some(new) = new.filter(|n| n != current) else {
@@ -228,7 +228,7 @@ mod tests {
         }
     }
 
-    /// A request that waited for the lock reuses the token another one refreshed (#148).
+    /// A request that waited for the lock reuses the token another one refreshed (gitea#148).
     #[test]
     fn a_refreshed_token_is_reused() {
         let now = Instant::now();

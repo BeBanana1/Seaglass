@@ -1,4 +1,4 @@
-//! Reading links from other services (#229): pure logic, tested. Only the service, the type and a
+//! Reading links from other services (gitea#229): pure logic, tested. Only the service, the type and a
 //! validated identifier come out of it; the rest of the text is never reused.
 
 use reqwest::Url;
@@ -12,7 +12,7 @@ const MAX_TEXT_LEN: usize = 2_000;
 pub enum Kind {
     Track,
     Album,
-    /// Playlist to import (#328); the Jam does not take them.
+    /// Playlist to import (gitea#328); the Jam does not take them.
     Playlist,
 }
 
@@ -31,7 +31,7 @@ pub enum Source {
         country: String,
     },
     YouTube(String),
-    /// Apple Music playlist (#328): `pl.<hex>` (editorial) or `pl.u-<…>` (a user's); `slug` = name
+    /// Apple Music playlist (gitea#328): `pl.<hex>` (editorial) or `pl.u-<…>` (a user's); `slug` = name
     /// in the address, without which Apple redirects.
     ApplePlaylist {
         id: String,

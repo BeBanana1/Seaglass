@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Art deco backdrop (#338): rising sun in golden rays at the bottom of the screen, stepped
+  // Art deco backdrop (gitea#338): rising sun in golden rays at the bottom of the screen, stepped
   // arcs around it, stepped ziggurats in the top corners, chevron frieze at the bottom.
   // Everything is symmetrical and fixed: nothing is animated.
   let { intense = false }: { intense?: boolean } = $props();

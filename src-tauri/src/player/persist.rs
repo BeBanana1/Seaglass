@@ -13,7 +13,7 @@ use crate::tidal::models::{AlbumSummary, Track, TrackId};
 
 const PERSIST_INTERVAL: Duration = Duration::from_secs(2);
 /// Position alone during playback: on Android, a write every 10 s is enough (hours of
-/// listening with the screen off, #147). When paused, the normal pace resumes so that the
+/// listening with the screen off, gitea#147). When paused, the normal pace resumes so that the
 /// position is kept if the system kills the app.
 #[cfg(desktop)]
 const POSITION_INTERVAL: Duration = PERSIST_INTERVAL;
@@ -23,7 +23,7 @@ const POSITION_INTERVAL: Duration = Duration::from_secs(10);
 /// Maximum delay of a shutdown save: beyond it, the app quits without waiting for it.
 const FLUSH_TIMEOUT: Duration = Duration::from_secs(1);
 
-/// Asks the actor for an immediate save and waits for it `FLUSH_TIMEOUT` at most (#260).
+/// Asks the actor for an immediate save and waits for it `FLUSH_TIMEOUT` at most (gitea#260).
 /// Blocking, without a tokio runtime: callable from `RunEvent::Exit` as from the updater.
 #[cfg_attr(mobile, allow(dead_code))]
 pub fn flush_blocking(player: &mpsc::Sender<Cmd>) {
@@ -94,7 +94,7 @@ impl Player {
         );
     }
 
-    /// Resume at launch (#353): waits for the TIDAL session outside the actor, then asks it
+    /// Resume at launch (gitea#353): waits for the TIDAL session outside the actor, then asks it
     /// to play the restored track. Without a session (signed out, no network), nothing.
     pub(super) fn resume_when_signed_in(&self) {
         if self.queue.current().is_none() {
@@ -148,7 +148,7 @@ impl Player {
         self.last_write = self.write().map(tokio::task::spawn_blocking);
     }
 
-    /// Shutdown save (#260): everything pending, and the position even if unchanged. Waits
+    /// Shutdown save (gitea#260): everything pending, and the position even if unchanged. Waits
     /// for the previous write, then its own, before answering.
     pub(super) fn flush(&mut self, reply: std::sync::mpsc::Sender<()>) {
         if self.state.track.is_some() {
@@ -184,8 +184,8 @@ impl Player {
         }
         let store = self.store.as_ref().map(Arc::clone)?;
         // Only the queue is copied: the store only asks the cache for the tracks that are not
-        // in the database yet (#90).
-        // During a blind test (#434), the queue and position from before the game.
+        // in the database yet (gitea#90).
+        // During a blind test (gitea#434), the queue and position from before the game.
         let queue = self.persist_queue.then(|| self.main_queue().clone());
         let tidal = Arc::clone(&self.tidal);
         let position = self.main_position();
@@ -217,7 +217,7 @@ impl Player {
 
     /// Position received: the listen is recorded once the threshold is crossed
     /// (`listen.rs`), outside the actor.
-    /// Blind test clips (#434) do not count.
+    /// Blind test clips (gitea#434) do not count.
     pub(super) fn note_listen(&mut self) {
         if self.blind.is_some() {
             return;
@@ -233,7 +233,7 @@ impl Player {
         let counted = self
             .listen
             .on_position(track.id, duration, self.state.time_pos);
-        // Start of the track announced to scrobbling services (#431, #154) once it really plays.
+        // Start of the track announced to scrobbling services (gitea#431, #154) once it really plays.
         if !self.state.paused && self.listen.announce(track.id) {
             scrobble::now_playing(track);
         }
@@ -269,7 +269,7 @@ impl Player {
     }
 }
 
-/// End of track too close for a resume at launch (#353).
+/// End of track too close for a resume at launch (gitea#353).
 const RESUME_MARGIN: f64 = 5.0;
 
 /// A resume at launch is worth it if more than `RESUME_MARGIN` seconds remain; unknown

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Scoreboard of a multiplayer blind test (#441): rank, player, points of the revealed
+  // Scoreboard of a multiplayer blind test (gitea#441): rank, player, points of the revealed
   // round (or "answered" during the round), score. Everything comes from the backend.
   import type { BlindPlayer, BlindPlayerResult } from "../lib/ipc";
   import { t } from "../lib/i18n.svelte";

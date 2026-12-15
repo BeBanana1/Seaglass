@@ -1,4 +1,4 @@
-//! Switches on by default (#452): automatic updates, Jam.
+//! Switches on by default (gitea#452): automatic updates, Jam.
 
 use serde::{Deserialize, Serialize};
 

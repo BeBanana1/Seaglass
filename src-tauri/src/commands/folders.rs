@@ -1,4 +1,4 @@
-//! Playlist folders (#331): reading, creating, renaming, filing, deleting.
+//! Playlist folders (gitea#331): reading, creating, renaming, filing, deleting.
 
 use tauri::State;
 

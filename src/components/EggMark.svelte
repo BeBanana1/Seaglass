@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Easter egg of the day (#399): a small drawing placed on the app name, in the header.
+  // Easter egg of the day (gitea#399): a small drawing placed on the app name, in the header.
   // Placed in `.brand`, which it covers: positions are a percentage of its width.
   // No looping animation; those that play once disappear with "reduce
   // animations".

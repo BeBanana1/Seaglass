@@ -6,7 +6,7 @@ export type AlbumRef = { id: number, title: string,
  */
 coverUrl: string | null, 
 /**
- * Same cover at 160×160, for list thumbnails (#89).
+ * Same cover at 160×160, for list thumbnails (gitea#89).
  */
 coverSmallUrl: string | null, 
 /**

@@ -50,7 +50,7 @@ async fn serves_the_page_without_code() {
     assert_eq!(call(addr, "GET", "/secret", "", "").await.0, 404);
 }
 
-/// Blind test with several players (#441): the single-segment route also goes through the
+/// Blind test with several players (gitea#441): the single-segment route also goes through the
 /// relay.
 #[tokio::test]
 async fn guests_answer_the_blind_test_over_http() {
@@ -67,7 +67,7 @@ async fn guests_answer_the_blind_test_over_http() {
     );
 }
 
-/// Preview of the guest page during a blind test (#441):
+/// Preview of the guest page during a blind test (gitea#441):
 /// `cargo test jam_blind_preview -- --ignored --nocapture`, then the address shown
 /// (10 min). The round is revealed 3 s after the first answer, then the next one starts
 /// 8 s later.
@@ -259,8 +259,8 @@ async fn events_push_the_state_and_its_changes() {
 #[tokio::test]
 async fn guests_never_reach_the_owner_commands() {
     let (addr, _) = start().await;
-    // Remote control commands (#336): unknown to the Jam server. The volume has its
-    // guest route, closed by default (#449).
+    // Remote control commands (gitea#336): unknown to the Jam server. The volume has its
+    // guest route, closed by default (gitea#449).
     assert_eq!(call(addr, "POST", "/api/volume", CODE, "{}").await.0, 403);
     for path in ["/api/next", "/api/seek", "/api/play-album"] {
         assert_eq!(call(addr, "POST", path, CODE, "{}").await.0, 404, "{path}");

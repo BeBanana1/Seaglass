@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Blind test (#434): game settings, current round, reveal and score. The game (draw,
+  // Blind test (gitea#434): game settings, current round, reveal and score. The game (draw,
   // answer matching, score) is run by the backend: this page shows `blind-test` and sends the
   // answers.
   import { commands, type BlindMode, type BlindRoundResult } from "../lib/ipc";
@@ -15,7 +15,7 @@
 
   let mode = $state<BlindMode>("typing");
   let rounds = $state(10);
-  /** Together, through the Jam (#441). */
+  /** Together, through the Jam (gitea#441). */
   let withJam = $state(true);
   let hostPlays = $state(true);
   let busy = $state(false);

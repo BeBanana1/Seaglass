@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Generique backdrop (#339): large paper cutout shapes laid askew on black paper
+  // Generique backdrop (gitea#339): large paper cutout shapes laid askew on black paper
   // (orange, red, cream), a broken line running across, a crisp drop shadow under
   // each cutout. Asymmetrical, nothing aligned. Nothing is animated.
   let { intense = false }: { intense?: boolean } = $props();

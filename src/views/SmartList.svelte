@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Local smart playlist (#383): the list is computed by the backend (`smart_list`),
+  // Local smart playlist (gitea#383): the list is computed by the backend (`smart_list`),
   // the page shows it like a mix. "Add to a playlist" saves it on TIDAL.
   import { commands, type PlaySource, type SmartList, type Track } from "../lib/ipc";
   import { formatLongDuration } from "../lib/format";

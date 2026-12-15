@@ -1,4 +1,4 @@
-//! Local listening statistics (#326): most played tracks, albums and artists over a
+//! Local listening statistics (gitea#326): most played tracks, albums and artists over a
 //! period, listening time. Computed in SQL over this device's history
 //! (`store::stats`); only the tracks of old plays (before 0.5.33, recorded
 //! without their metadata) and the artists' pictures are requested from TIDAL, once, then

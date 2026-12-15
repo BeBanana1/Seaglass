@@ -1,4 +1,4 @@
-//! Linking the computer (#414, #202, #215), phone side: address typed or pasted, the
+//! Linking the computer (gitea#414, #202, #215), phone side: address typed or pasted, the
 //! `seaglass://link` pre-fill, the QR scanner (#115, #178), and the last address linked.
 
 use std::sync::Mutex;
@@ -363,7 +363,7 @@ async fn link_with(app: &AppHandle, link: Link) -> CmdResult<LinkInfo> {
     let link = link.relinking(handoff::pinned_base().await?.as_deref());
     link.check_new().await?;
     handoff::save(&link).await?;
-    // Path through the relay (#430), learned here on the local network.
+    // Path through the relay (gitea#430), learned here on the local network.
     let route = link.fetch_relay().await.unwrap_or_else(|e| {
         tracing::info!("Linked computer without a path through the relay ({e})");
         None

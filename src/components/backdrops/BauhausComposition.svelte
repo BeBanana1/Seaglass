@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Bauhaus backdrop (#70): fixed geometric composition on the edges (disc, half disc,
+  // Bauhaus backdrop (gitea#70): fixed geometric composition on the edges (disc, half disc,
   // bars, grid hairlines). The quarter circle and the right bar rotate very
   // slowly during playback (`data-playing` on <html>).
   let { intense = false }: { intense?: boolean } = $props();

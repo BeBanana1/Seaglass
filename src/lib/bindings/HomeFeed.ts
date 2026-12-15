@@ -6,6 +6,6 @@ import type { HomeSection } from "./HomeSection";
  */
 export type HomeFeed = { sections: Array<HomeSection>, 
 /**
- * More pages exist: the UI then calls `home_rest` (#207).
+ * More pages exist: the UI then calls `home_rest` (gitea#207).
  */
 more: boolean, };

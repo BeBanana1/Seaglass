@@ -1,4 +1,4 @@
-//! Last known version of each playlist modified in the app (#201).
+//! Last known version of each playlist modified in the app (gitea#201).
 //!
 //! The playlists API is eventually consistent: right after a write, `playlists/{uuid}` may
 //! still return the old ETag, and a write sent with that ETag to a lagging replica is

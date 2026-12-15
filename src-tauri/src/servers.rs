@@ -1,4 +1,4 @@
-//! Addresses of the online services (#452): nothing is hardcoded in the code.
+//! Addresses of the online services (gitea#452): nothing is hardcoded in the code.
 //!
 //! Compile-time values (read by `build.rs` from the environment, otherwise from `.env`):
 //! - `SEAGLASS_UPDATE_BASE_URL`: updates folder (`latest.json`, `android.json`,
@@ -8,7 +8,7 @@
 //! - `SEAGLASS_RELAY_BASE_URL`: relay for online Jam and transfers, by default;
 //!   the user can pick another one in Settings (`jam::relay`).
 //!
-//! - `SEAGLASS_UPDATER_PUBKEY` (#489): public key of the desktop updater (content of the
+//! - `SEAGLASS_UPDATER_PUBKEY` (gitea#489): public key of the desktop updater (content of the
 //!   `.pub` file from `tauri signer generate`). Absent: no updates on the
 //!   desktop, even with an address. The release scripts read it next to the private
 //!   key; `tauri.conf.json` contains none.
@@ -35,7 +35,7 @@ pub fn update_base() -> Option<&'static str> {
     compiled(option_env!("SEAGLASS_BUILD_UPDATE_BASE_URL"))
 }
 
-/// Public key of the desktop updater (#489); `None`: no desktop updates.
+/// Public key of the desktop updater (gitea#489); `None`: no desktop updates.
 pub fn updater_pubkey() -> Option<&'static str> {
     compiled(option_env!("SEAGLASS_BUILD_UPDATER_PUBKEY"))
 }

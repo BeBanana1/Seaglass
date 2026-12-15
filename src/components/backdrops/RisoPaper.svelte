@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Risograph backdrop (#69): grainy paper and halftone geometric shapes on the edges,
+  // Risograph backdrop (gitea#69): grainy paper and halftone geometric shapes on the edges,
   // printed in two inks that overlap (multiply) with a slight offset.
   // Nothing is animated: a print does not move.
   let { intense = false }: { intense?: boolean } = $props();

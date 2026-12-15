@@ -1,4 +1,4 @@
-//! Sort remembered per list (#93): each playlist, and Library › Tracks, keeps the
+//! Sort remembered per list (gitea#93): each playlist, and Library › Tracks, keeps the
 //! last sort chosen. Pure logic: the list is stored in `UiSettings::sorts`, the
 //! most recently sorted first. The filter is not remembered.
 
@@ -79,7 +79,7 @@ fn default_sort(list: &str) -> TrackSort {
     }
 }
 
-/// True if the sorts coming from a backup (#352) are those that `update` could have
+/// True if the sorts coming from a backup (gitea#352) are those that `update` could have
 /// saved: valid lists, no more than `MAX_SORTS`.
 pub(crate) fn are_valid(sorts: &[ListSort]) -> bool {
     sorts.len() <= MAX_SORTS

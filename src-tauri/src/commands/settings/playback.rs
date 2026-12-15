@@ -1,4 +1,4 @@
-//! Playback settings (#79, #492): read and saved in SQLite, applied live by the player.
+//! Playback settings (gitea#79, gitea#492): read and saved in SQLite, applied live by the player.
 
 use tauri::State;
 
@@ -20,7 +20,7 @@ pub async fn playback_settings(state: State<'_, AppState>) -> CmdResult<Playback
         .map_err(err)
 }
 
-/// Quality currently lowered by the battery (#492), for Settings › Playback; `None` if the
+/// Quality currently lowered by the battery (gitea#492), for Settings › Playback; `None` if the
 /// battery changes nothing.
 #[cfg(target_os = "android")]
 #[tauri::command]
@@ -63,7 +63,7 @@ pub async fn set_playback_settings(
         .map_err(|_| crate::i18n::tr("lecteur arrêté", "player stopped").to_owned())
 }
 
-/// Output devices known to mpv (#79); the list then follows the `audio-devices` event
+/// Output devices known to mpv (gitea#79); the list then follows the `audio-devices` event
 /// (device plugged in, default device changed).
 #[tauri::command]
 pub async fn audio_devices(state: State<'_, AppState>) -> CmdResult<AudioDevices> {

@@ -1,4 +1,4 @@
-//! Listening history synced with the linked phone (#430): same code, same limits and same
+//! Listening history synced with the linked phone (gitea#430): same code, same limits and same
 //! switch ("Accept handoffs") as the playback handoff.
 
 use std::net::IpAddr;

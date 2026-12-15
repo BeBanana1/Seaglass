@@ -29,9 +29,9 @@ kotlin {
 dependencies {
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation(project(":tauri-android"))
-    // Foreground or not (#147), to space out position updates; already pulled in by the app.
+    // Foreground or not (gitea#147), to space out position updates; already pulled in by the app.
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
-    // Playback (#24): first validated by the spike on the S21 with 1.5.1
+    // Playback (gitea#24): first validated by the spike on the S21 with 1.5.1
     // (`spike/android/README.md`); 1.11.1 since #138, for its default dynamic scheduling.
     val media3 = "1.11.1"
     implementation("androidx.media3:media3-exoplayer:$media3")

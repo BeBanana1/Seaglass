@@ -1,13 +1,13 @@
 //! Local listening history (#202): nothing is sent to TIDAL or anywhere else (the optional
-//! sending to ListenBrainz has its own queue, `scrobbles.rs`, #431).
+//! sending to ListenBrainz has its own queue, `scrobbles.rs`, gitea#431).
 //!
 //! One row per counted play (rule of `player::listen`), only the `MAX_PLAYS` most recent.
 //! The rows only keep ids, the main artist, the duration and the source (`PlaySource`,
-//! #124); the metadata lives once per track and per album in `played_tracks` and
+//! gitea#124); the metadata lives once per track and per album in `played_tracks` and
 //! `played_albums` (last copy seen, enough to show a card without a request), pruned with
-//! the rows (#326). `played_artists` keeps the photo of the artists in the statistics,
+//! the rows (gitea#326). `played_artists` keeps the photo of the artists in the statistics,
 //! asked of TIDAL once (`NULL`: artist without a photo). The statistics are in `stats.rs`,
-//! the exchange with another device in `sync.rs` (#430).
+//! the exchange with another device in `sync.rs` (gitea#430).
 
 use rusqlite::{Connection, params};
 
@@ -55,7 +55,7 @@ const INDEXES: &str = "
     CREATE INDEX IF NOT EXISTS plays_at ON plays (played_at);
 ";
 
-/// Adds the main artist and the duration (#326), and takes the album copies out of the
+/// Adds the main artist and the duration (gitea#326), and takes the album copies out of the
 /// rows: the last copy of each album goes to `played_albums`, the artist is taken from that
 /// copy (the track's artists, `player::persist::album_of`). The duration of old plays stays
 /// unknown until their track is completed (`save_played_tracks`).
@@ -83,7 +83,7 @@ pub(super) fn migrate(conn: &Connection) -> Result<()> {
              COMMIT;",
         )?;
     }
-    // Source device of a received play (#430); `NULL` = played here.
+    // Source device of a received play (gitea#430); `NULL` = played here.
     let has_device: bool = conn.query_row(
         "SELECT COUNT(*) > 0 FROM pragma_table_info('plays') WHERE name = 'device'",
         [],
@@ -103,7 +103,7 @@ pub struct Play<'a> {
     pub source: Option<&'a PlaySource>,
     /// Milliseconds since the Unix epoch.
     pub played_at: i64,
-    /// Format actually played (#524); `None` when unknown.
+    /// Format actually played (gitea#524); `None` when unknown.
     pub format: Option<&'a PlayFormat>,
 }
 
@@ -239,7 +239,7 @@ impl Store {
 
 /// Keeps the `MAX_PLAYS` most recent plays **by date**, in batches of `PRUNE_BATCH`, then
 /// removes the metadata that no play refers to anymore. The date rather than the id: a play
-/// received from another device (#430) comes with a recent id.
+/// received from another device (gitea#430) comes with a recent id.
 pub(super) fn prune(conn: &Connection) -> Result<()> {
     let count: i64 = conn.query_row("SELECT COUNT(*) FROM plays", [], |r| r.get(0))?;
     if count <= MAX_PLAYS + PRUNE_BATCH {

@@ -14,14 +14,14 @@
   import AlbumCredits from "../components/AlbumCredits.svelte";
   import CardGrid from "../components/CardGrid.svelte";
 
-  /** `track`: title to highlight (pasted link, #203). */
+  /** `track`: title to highlight (pasted link, gitea#203). */
   let { id, track }: { id: number; track?: number } = $props();
 
   let page = $state<AlbumPage | null>(null);
   let error = $state<string | null>(null);
-  /** Same album in hi-res from the artist (#59), looked up after the page is shown. */
+  /** Same album in hi-res from the artist (gitea#59), looked up after the page is shown. */
   let twin = $state<AlbumSummary | null>(null);
-  /** Other versions and other albums by the artist (#350), requested after the page is shown. */
+  /** Other versions and other albums by the artist (gitea#350), requested after the page is shown. */
   let related = $state<AlbumRelated | null>(null);
 
   $effect(() => {
@@ -59,7 +59,7 @@
 
   const asItems = (albums: AlbumSummary[]): MediaItem[] =>
     albums.map((a) => ({ kind: "album", ...a }));
-  // The hi-res twin already has its banner (#59): not twice.
+  // The hi-res twin already has its banner (gitea#59): not twice.
   const versions = $derived(
     related ? asItems(related.versions.filter((a) => a.id !== twin?.id)) : [],
   );

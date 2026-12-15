@@ -1,4 +1,4 @@
-//! "Clean up" a user's playlist or their liked tracks (#382): report, then
+//! "Clean up" a user's playlist or their liked tracks (gitea#382): report, then
 //! changes chosen by the user, and their undo.
 
 use tauri::{AppHandle, State};

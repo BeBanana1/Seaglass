@@ -1,8 +1,8 @@
 <script lang="ts">
-  // Alloy backdrop (#175): the side panel of an aluminium car body. Brushed metal (fine
+  // Alloy backdrop (gitea#175): the side panel of an aluminium car body. Brushed metal (fine
   // horizontal grain), wide diagonal highlight, character line (dark hairline + light one)
   // separating a darker rocker panel, slanted vents at the bottom left.
-  // Nothing animated: fixed gradients, no blur (#146, #158). Colors come from the theme
+  // Nothing animated: fixed gradients, no blur (gitea#146, gitea#158). Colors come from the theme
   // tokens (`--al-metal`, `--al-hi`, `--al-lo`), so the same scene serves both variants.
   let { intense = false }: { intense?: boolean } = $props();
 </script>

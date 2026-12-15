@@ -28,7 +28,7 @@
   } = $props();
 
   const s = $derived(player.state);
-  /** Format actually written to the output (#245), otherwise the decoding one (Android). */
+  /** Format actually written to the output (gitea#245), otherwise the decoding one (Android). */
   const sink = $derived(s.deviceFormat ?? s.output);
   const verdict = $derived(
     signalVerdict(s.stream, sink, s.volume, s.normalization, s.exclusive, s.equalizer, s.output),
@@ -77,10 +77,10 @@
     return parts;
   });
 
-  /** In-memory cache (#453, #498): position reached, or whole track, and the next
+  /** In-memory cache (gitea#453, gitea#498): position reached, or whole track, and the next
    *  preloaded one. Nothing until the engine has received anything. */
   const cacheSub = $derived(s.track ? cacheLabel(s.cached, s.duration) : "");
-  /** Stream taken from another hi-res edition of the same recording (#18). */
+  /** Stream taken from another hi-res edition of the same recording (gitea#18). */
   const edition = $derived(s.stream?.hiresEdition ?? null);
   const editionHint = $derived(edition ? t.player.editionHint(edition.title) : undefined);
 
@@ -97,11 +97,11 @@
 
   const sourceSub = $derived.by(() => {
     if (!s.stream) return "";
-    // Average bitrate from the manifest (#3); the tightened version keeps the line short.
+    // Average bitrate from the manifest (gitea#3); the tightened version keeps the line short.
     return s.stream.bitrate && !dense ? `${sourceKind} · ${kbps(s.stream.bitrate)}` : sourceKind;
   });
 
-  /** Device actually opened (#79), as a fallback if the choice is unplugged. */
+  /** Device actually opened (gitea#79), as a fallback if the choice is unplugged. */
   const device = $derived(s.outputDevice);
   /** The tightened version keeps "WASAPI · shared": the name goes in the tooltip. */
   const outputSub = $derived(
@@ -468,7 +468,7 @@
     background: color-mix(in oklab, var(--tone) 10%, transparent);
   }
 
-  /* Full-width line under the chain: edition actually played (#18). */
+  /* Full-width line under the chain: edition actually played (gitea#18). */
   .hires-edition {
     margin: 0;
     font-family: var(--meta-family);
@@ -604,7 +604,7 @@
     }
   }
 
-  /* Android (#146, #158): the signal does not flow (animated `background-position` repaints
+  /* Android (gitea#146, gitea#158): the signal does not flow (animated `background-position` repaints
      the element on every frame). */
   :global(:root[data-platform="android"]) :is(.wire, .stages .wire) {
     animation: none;

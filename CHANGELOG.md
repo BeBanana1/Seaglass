@@ -5,11 +5,17 @@ it is a release (installer and APK online), which also includes the intermediate
 versions. Versions from before 2026-11-10 come from the old "Status" line
 of `CLAUDE.md`; those that were not there reuse the subject of the commits that set their number.
 The log was written in French until 0.5.96 and translated to English in 0.5.97.
+Up to 0.5.106, an issue number `#n` is one of the former Gitea tracker; from 0.5.107 on,
+one of GitHub.
 
-This log is also shown in the app (Settings › Application, #340). An entry specific to
+This log is also shown in the app (Settings › Application, gitea#340). An entry specific to
 a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows and
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
+
+## 0.5.208
+
+- chore: Gitea issue numbers in the code and docs written `gitea#n`, so that a bare `#n` is always a GitHub one (#247).
 
 ## 0.5.207
 

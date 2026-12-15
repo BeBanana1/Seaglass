@@ -2,7 +2,7 @@
 
 ; Windows keeps an exe's icon in its cache, keyed by path: after an update
 ; that changes the logo, the taskbar and the Task Manager still showed the
-; old one (#139). We signal the modified file, then an association change,
+; old one (gitea#139). We signal the modified file, then an association change,
 ; which makes Explorer reread the icons.
 !macro NSIS_HOOK_POSTINSTALL
   ; SHCNE_UPDATEITEM, SHCNF_PATHW

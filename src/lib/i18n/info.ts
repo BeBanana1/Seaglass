@@ -1,4 +1,4 @@
-// "Track info" window (#3).
+// "Track info" window (gitea#3).
 
 export const fr = {
   title: "Infos du titre",

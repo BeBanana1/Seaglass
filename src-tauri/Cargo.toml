@@ -1,6 +1,6 @@
 [package]
 name = "seaglass"
-version = "0.5.207"
+version = "0.5.208"
 description = "Seaglass, client de streaming non officiel"
 authors = ["Seaglass contributors"]
 edition = "2024"
@@ -37,21 +37,21 @@ tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util", "process", "fs"] }
-# Online Jam (#25): outgoing connection to the relay, certificates checked by the system store
+# Online Jam (gitea#25): outgoing connection to the relay, certificates checked by the system store
 # like `reqwest` (rustls and futures-util are already compiled by reqwest and tauri).
 tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect", "__rustls-tls"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
 rustls-platform-verifier = "0.7"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
-# Handoff and history through the relay (#430), end-to-end encrypted (ChaCha20-Poly1305): the
+# Handoff and history through the relay (gitea#430), end-to-end encrypted (ChaCha20-Poly1305): the
 # crate of the rustls provider above, already compiled, same features.
 aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
-# Jam QR code (#25), rendered as SVG: without the default image generation.
+# Jam QR code (gitea#25), rendered as SVG: without the default image generation.
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 
-# Desktop only: notification area, launch at startup, single instance, updates. Android (#24)
+# Desktop only: notification area, launch at startup, single instance, updates. Android (gitea#24)
 # has none of them; the features of `tauri` add up.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
@@ -60,7 +60,7 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 
-# Android: HTTPS checked by the system certificate store (#24), initialized at startup with the
+# Android: HTTPS checked by the system certificate store (gitea#24), initialized at startup with the
 # JVM and context set by tao. Already pulled in by reqwest and tauri.
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.22"
@@ -68,11 +68,11 @@ ndk-context = "0.1"
 # Native bridge (Kotlin): TIDAL sign-in in its own WebView, then Media3.
 tauri-plugin-seaglass-mobile = { path = "plugins/seaglass-mobile" }
 
-# Linux (#17): tokens in the Secret Service (GNOME Keyring, KWallet). Without a backend,
+# Linux (gitea#17): tokens in the Secret Service (GNOME Keyring, KWallet). Without a backend,
 # `keyring` only has an in-memory store and the session is lost on exit.
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
-# Media controls (MPRIS, #312). Same version and features as those pulled in by
+# Media controls (MPRIS, gitea#312). Same version and features as those pulled in by
 # tauri-plugin-opener and tauri-plugin-single-instance: no extra crate to compile.
 zbus = "5"
 

@@ -43,7 +43,7 @@ pub struct AlbumRef {
     pub title: String,
     /// URL of a 320×320 cover, if available.
     pub cover_url: Option<String>,
-    /// Same cover at 160×160, for list thumbnails (#89).
+    /// Same cover at 160×160, for list thumbnails (gitea#89).
     pub cover_small_url: Option<String>,
     /// Same cover at 640×640, for "Now playing".
     pub cover_large_url: Option<String>,
@@ -101,13 +101,13 @@ pub struct Track {
     pub artists: Vec<ArtistRef>,
     pub album: AlbumRef,
     pub explicit: bool,
-    /// AI-generated according to the service (`ai` field, #369). Missing from tracks saved
+    /// AI-generated according to the service (`ai` field, gitea#369). Missing from tracks saved
     /// before 0.5.29.
     #[serde(default)]
     pub ai: bool,
     /// Available in 24 bits (`HIRES_LOSSLESS` tag).
     pub hires: bool,
-    /// Identifier of the recording, shared by all its editions (#18). Missing from tracks
+    /// Identifier of the recording, shared by all its editions (gitea#18). Missing from tracks
     /// saved before 0.4.8.
     #[serde(default)]
     pub isrc: Option<String>,
@@ -133,7 +133,7 @@ pub struct TrackEntry {
 }
 
 /// A library category (tracks, albums, artists, playlists), newest first, possibly cut
-/// at the loading cap (#91).
+/// at the loading cap (gitea#91).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(

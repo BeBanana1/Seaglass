@@ -1,4 +1,4 @@
-//! Playlist ETags on the real API (#152), ignored by default.
+//! Playlist ETags on the real API (gitea#152), ignored by default.
 //!
 //! `cargo test live_playlist_etag -- --ignored --nocapture`: creates a throwaway playlist,
 //! modifies it then deletes it (no other playlist is touched). Checks what the playlist

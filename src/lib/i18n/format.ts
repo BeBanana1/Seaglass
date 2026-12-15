@@ -57,7 +57,7 @@ export const fr = {
   minor: " mineur",
   bits: (n: number) => `${n} bits`,
   float32: "32 bits flottant",
-  /** Android offload (#474): the compressed stream is decoded by the phone's audio chip. */
+  /** Android offload (gitea#474): the compressed stream is decoded by the phone's audio chip. */
   offload: "décodé par la puce audio",
 };
 

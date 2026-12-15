@@ -30,7 +30,7 @@ import type { LibraryTab, Route, SettingsSection } from "../stores/nav.svelte";
 
 export { playbackTick } from "./player";
 
-/** `?hirestwin=1`: the album page offers a hi-res twin album (#59). */
+/** `?hirestwin=1`: the album page offers a hi-res twin album (gitea#59). */
 const hiresTwin = params.has("hirestwin");
 
 /** "Played in Seaglass" at the top of the feed, like the real backend. */
@@ -95,7 +95,7 @@ const handlers: Handlers = {
   ...detailsHandlers,
   ...settingsHandlers,
   auth_status: () => {
-    // Session not resumed (no network at launch, #252): sign-in screen that retries.
+    // Session not resumed (no network at launch, gitea#252): sign-in screen that retries.
     if (params.has("authfail")) throw new Error("réseau : error sending request");
     return params.has("loggedout") ? null : { userId: 1, countryCode: "CH" };
   },
@@ -105,7 +105,7 @@ const handlers: Handlers = {
   browser_login_start: () => "https://login.tidal.com/authorize?response_type=code&client_id=demo",
   browser_login_finish: () => ({ userId: 1, countryCode: "CH" }),
   logout: () => null,
-  // Like the backend (#207): the first page first (half of the rows), then everything.
+  // Like the backend (gitea#207): the first page first (half of the rows), then everything.
   home: () => ({
     sections: arrangeHome(withPlayed(withRewind(fx.home.slice(0, homeFirstPage))), ui.home),
     more: homeFirstPage < fx.home.length,
@@ -122,7 +122,7 @@ const handlers: Handlers = {
   },
   // Approximation of the Rust parser: a track always opens the demo album.
   open_link: ({ text }) => {
-    // #328: a playlist from another service opens the import.
+    // gitea#328: a playlist from another service opens the import.
     if (/(deezer\.com|open\.spotify\.com|music\.apple\.com)\/.*playlist/i.test(String(text))) {
       return { kind: "import", link: String(text).trim() };
     }
@@ -139,7 +139,7 @@ const handlers: Handlers = {
       return kind === "playlist" ? { kind, uuid: id } : { kind, id };
     return { kind, id: Number(id) };
   },
-  // #328: simulated progress, then tracks found, to check and not found.
+  // gitea#328: simulated progress, then tracks found, to check and not found.
   import_playlist: async () => {
     const pool = [...fx.search.tracks, ...fx.album.tracks];
     const total = Math.min(pool.length, 12);
@@ -235,7 +235,7 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
   const delay =
     cmd === "playlist" ? slowPlaylist : cmd === "home_rest" || cmd.endsWith("_cleanup") ? 500 : 0;
   await new Promise((r) => setTimeout(r, 120 + delay));
-  // A handler can be asynchronous (progress emitted along the way, #330).
+  // A handler can be asynchronous (progress emitted along the way, gitea#330).
   const result = structuredClone(await handler(args)) as T;
   if (__DEMO__) saveDemoUi();
   return result;
@@ -245,7 +245,7 @@ export async function listen<T>(event: string, cb: (e: { payload: T }) => void) 
   const set = listeners.get(event) ?? new Set();
   set.add(cb as Listener);
   listeners.set(event, set);
-  // Feed read in the background at launch (#415), like `commands::feed::spawn_watch`.
+  // Feed read in the background at launch (gitea#415), like `commands::feed::spawn_watch`.
   if (event === "feed-unseen") {
     setTimeout(() => emit("feed-unseen", (fx.feed ?? []).filter((i) => !i.seen).length), 500);
   }

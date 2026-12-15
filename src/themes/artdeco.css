@@ -1,4 +1,4 @@
-/* Art deco theme (#338): 1920s poster.
+/* Art deco theme (gitea#338): 1920s poster.
    Tokens (midnight blue, gold, double rule, cut corners of buttons) are in app.css; here,
    the decoration: fans at panel corners, capitalized titles, cartouches, poster frame in
    "Now playing". Per-component-class overrides (higher specificity than Svelte's scoped

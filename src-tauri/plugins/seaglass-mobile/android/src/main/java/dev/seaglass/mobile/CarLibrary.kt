@@ -139,7 +139,7 @@ internal object CarLibrary {
     /**
      * Answer of Rust (`browseResult`), on the calling thread. The request is already taken off
      * the pending ones and its timeout cancelled: a malformed answer must still complete the
-     * car's future, with an error, or the car would wait for good (GitHub #249).
+     * car's future, with an error, or the car would wait for good (#249).
      */
     fun complete(appContext: Context, args: JSONObject) {
         val request = args.optString("request")

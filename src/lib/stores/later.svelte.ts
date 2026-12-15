@@ -1,4 +1,4 @@
-// "Save for later" (#196), mirror of the ids held by the backend: used by the menus'
+// "Save for later" (gitea#196), mirror of the ids held by the backend: used by the menus'
 // "Save for later" / "Remove from Save for later" entries.
 
 import { commands, events, type LikedIds, type LikeTarget } from "../ipc";

@@ -1,4 +1,4 @@
-// "Add to playlist…" dialog (#4), shown by components/PlaylistPicker.svelte.
+// "Add to playlist…" dialog (gitea#4), shown by components/PlaylistPicker.svelte.
 
 import type { TrackId } from "../ipc";
 

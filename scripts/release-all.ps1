@@ -11,7 +11,7 @@
      step 2 build, checked through their stamp), sets the tag, then creates the GitHub
      release with the installer, the APK and the AppImage (`github-release.ps1`). Windows
      goes last: it uploads latest.json, which also announces the AppImage to the updater
-     (#314). The server copies only happen when SEAGLASS_RELEASE_DEST is set (#232): without
+     (gitea#314). The server copies only happen when SEAGLASS_RELEASE_DEST is set (#232): without
      it, the GitHub release is the publication, and its failure stops the script.
   4. With -Publish and SEAGLASS_SITE_DEST set: republishes the website (`publish-site.ps1`),
      whose download page is built from the release just published (#232).
@@ -91,7 +91,7 @@ if (-not $Publish) {
 
 # --- 3. Publishing ---------------------------------------------------------------------
 # Windows last: its publication uploads latest.json, which also announces the AppImage
-# (#314); it checks that every announced file is already online.
+# (gitea#314); it checks that every announced file is already online.
 Step "Android ${version}: publishing"
 powershell @ps $android -PublishOnly -SkipGitHubRelease
 if ($LASTEXITCODE -ne 0) {
@@ -114,7 +114,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # With a server copy, everything is already online there: a failure here is only a warning
-# (#108). Without one (#232), the GitHub release is the publication.
+# (gitea#108). Without one (#232), the GitHub release is the publication.
 Step "GitHub release $tag"
 powershell @ps $github -Version $version
 if ($LASTEXITCODE -ne 0) {

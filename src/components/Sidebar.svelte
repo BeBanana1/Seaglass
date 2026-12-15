@@ -125,7 +125,7 @@
     background: var(--bg-raised);
   }
 
-  /* Feed news not yet seen (#415). */
+  /* Feed news not yet seen (gitea#415). */
   .nav-badge {
     float: right;
     min-width: 18px;

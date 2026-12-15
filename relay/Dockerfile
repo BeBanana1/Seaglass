@@ -1,4 +1,4 @@
-# Jam relay (#25). Build context: the repository root (the guest page
+# Jam relay (gitea#25). Build context: the repository root (the guest page
 # comes from src-tauri/src/jam/page/). See relay/README.md.
 FROM rust:1-bookworm AS build
 # Commit the image is built from, reported by `GET /version` (#217); passed by

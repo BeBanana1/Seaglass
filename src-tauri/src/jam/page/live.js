@@ -46,7 +46,7 @@ function render(state) {
       el("div", "title", state.now.title),
       el("div", "sub", state.now.artists),
     );
-    // Lyrics (#448): hidden during a blind test, or when the host knows there are none.
+    // Lyrics (gitea#448): hidden during a blind test, or when the host knows there are none.
     if (!state.blind && state.lyrics !== false) {
       const open = el("button", "link lyrics-open", t.lyrics);
       open.type = "button";
@@ -61,7 +61,7 @@ function render(state) {
   renderVolume(state.volume);
   renderSkip(state);
   followLyrics(state);
-  // Host rules (#288): additions suspended, limit per guest, albums.
+  // Host rules (gitea#288): additions suspended, limit per guest, albums.
   const notice = $("notice");
   const lines = [];
   if (state.blind) lines.push(t.gameNotice);
@@ -144,7 +144,7 @@ function pauseButton(paused) {
   return button;
 }
 
-/** Volume (#449), if the host allows it: the slider stops at the host's ceiling, and is not
+/** Volume (gitea#449), if the host allows it: the slider stops at the host's ceiling, and is not
  * moved by the pushed state while the guest is holding it. */
 let volumeDragging = false;
 function renderVolume(volume) {
@@ -170,7 +170,7 @@ async function sendVolume() {
   if (lastState) renderVolume(lastState.volume);
 }
 
-// --- Vote to skip (#433) ---------------------------------------------------------
+// --- Vote to skip (gitea#433) ---------------------------------------------------------
 // One vote per track: the page remembers the track it voted for, the count comes back
 // via the stream.
 

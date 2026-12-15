@@ -18,10 +18,10 @@ pub enum Cmd {
         ids: Vec<TrackId>,
         start: usize,
         /// `Some(true)`: turns shuffle on and starts on a random track (`start` is ignored).
-        /// `Some(false)`: turns shuffle off, as the "Play" buttons do (#526). `None`: keeps
+        /// `Some(false)`: turns shuffle off, as the "Play" buttons do (gitea#526). `None`: keeps
         /// the current mode (a track picked in a list).
         shuffle: Option<bool>,
-        /// Album, playlist… the context comes from ("Playing from", #124).
+        /// Album, playlist… the context comes from ("Playing from", gitea#124).
         source: Option<PlaySource>,
     },
     PlayNext(TrackId),
@@ -33,7 +33,7 @@ pub enum Cmd {
         next: bool,
     },
     RemoveFromQueue(usize),
-    /// Removes entries from the manual queue by id (Jam guests, #223).
+    /// Removes entries from the manual queue by id (Jam guests, gitea#223).
     RemoveFromQueueIds(Vec<TrackId>),
     /// Moves an entry of the manual queue (`from` ends up at index `to`).
     MoveInQueue {
@@ -42,10 +42,10 @@ pub enum Cmd {
     },
     /// Clears the manual queue and the rest of the context; the current track goes on.
     ClearQueue,
-    /// Undoes the last "Clear queue" or track removal (#349); answers `false` if the queue
+    /// Undoes the last "Clear queue" or track removal (gitea#349); answers `false` if the queue
     /// changed since.
     RestoreQueue(oneshot::Sender<bool>),
-    /// Plays a queue track as the UI shows it (#167); ignored if it is no longer `id`.
+    /// Plays a queue track as the UI shows it (gitea#167); ignored if it is no longer `id`.
     PlayFromQueue {
         part: QueuePart,
         index: usize,
@@ -59,42 +59,42 @@ pub enum Cmd {
     SetRepeat(Repeat),
     /// Level 0–100, already checked by the command.
     SetVolume(u8),
-    /// One volume step from the level heard (global shortcuts, #413, desktop only).
+    /// One volume step from the level heard (global shortcuts, gitea#413, desktop only).
     #[cfg(desktop)]
     StepVolume(i8),
     SetMuted(bool),
     /// Saved playback settings, applied live (mpv cache size, hi-res edition).
     SetPlaybackSettings(PlaybackSettings),
-    /// Answer to the banner offering the hi-res edition of the current track (#59).
+    /// Answer to the banner offering the hi-res edition of the current track (gitea#59).
     AnswerHiresOffer(bool),
-    /// Sleep timer (#85), already checked; `None` cancels it.
+    /// Sleep timer (gitea#85), already checked; `None` cancels it.
     SetSleepTimer(Option<SleepRequest>),
     GetState(oneshot::Sender<PlayerState>),
-    /// Saves the queue, position and volume at once, on close (#260); the answer goes out
+    /// Saves the queue, position and volume at once, on close (gitea#260); the answer goes out
     /// once the write is done. Synchronous channel: awaited from the main thread
     /// (`RunEvent::Exit`) or the updater, outside tokio.
     Flush(std::sync::mpsc::Sender<()>),
     GetQueue(oneshot::Sender<QueueView>),
-    /// Handoff to another device (#414): snapshot of the playback, then pause; `None` if
+    /// Handoff to another device (gitea#414): snapshot of the playback, then pause; `None` if
     /// nothing is playing.
     TakeHandoff(oneshot::Sender<Option<Handoff>>),
     /// Resumes a handed-off playback, already checked (`Handoff::received`); answers `false`
     /// if it has no current track.
     ApplyHandoff(Box<Handoff>, oneshot::Sender<bool>),
-    /// Full play order, capped (#327).
+    /// Full play order, capped (gitea#327).
     GetPlayOrder(usize, oneshot::Sender<Vec<TrackId>>),
-    /// Output devices known to mpv, for Settings (#79).
+    /// Output devices known to mpv, for Settings (gitea#79).
     GetAudioDevices(oneshot::Sender<AudioDevices>),
     /// Explicit play (`false`) or pause (`true`): media keys (SMTC, Android media session)
-    /// and Jam guests (#222).
+    /// and Jam guests (gitea#222).
     SetPaused(bool),
     /// Session resumed at launch: plays the restored track if nothing was started in the
-    /// meantime (#353).
+    /// meantime (gitea#353).
     ResumeOnLaunch,
     /// Attaches the system integrations (SMTC…), created after the actor.
     /// Boxed: the integration handles would make every command heavier.
     AttachObservers(Box<Observers>),
-    /// Blind test (#434).
+    /// Blind test (gitea#434).
     BlindTest(BlindCmd),
     /// Result of a network resolution (metadata + stream) started by the actor.
     Resolved {
@@ -110,7 +110,7 @@ pub enum Cmd {
         request: u64,
         offer: StreamFormat,
     },
-    /// Radio of track `seed`, asked for when the queue runs out (#78).
+    /// Radio of track `seed`, asked for when the queue runs out (gitea#78).
     RadioResolved {
         request: u64,
         seed: TrackId,

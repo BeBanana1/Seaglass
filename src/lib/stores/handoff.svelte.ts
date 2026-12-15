@@ -1,5 +1,5 @@
-// Playback handoff with the linked computer (#414), phone side, and synced listening
-// history (#430). The backend keeps the link (Keystore) and does the exchanges; this store
+// Playback handoff with the linked computer (gitea#414), phone side, and synced listening
+// history (gitea#430). The backend keeps the link (Keystore) and does the exchanges; this store
 // only keeps what the UI shows.
 
 import { commands, events, type LinkPrefill, type LinkedComputer } from "../ipc";
@@ -94,7 +94,7 @@ export function openDeviceMenu(anchor: HTMLElement, opts?: { onSelectComputer?: 
   });
 }
 
-/** "Sync" in Settings: listening history exchanged right away (#430). */
+/** "Sync" in Settings: listening history exchanged right away (gitea#430). */
 export async function syncHistoryNow() {
   if (handoff.syncing) return;
   handoff.syncing = true;

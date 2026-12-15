@@ -46,7 +46,7 @@
   animation: term-caret 1.1s steps(1) infinite;
 }
 
-/* Android (#158): static cursor, no looping animated decoration. */
+/* Android (gitea#158): static cursor, no looping animated decoration. */
 :root[data-platform="android"][data-theme="terminal"] .brand::after {
   animation: none;
 }
@@ -64,7 +64,7 @@
   box-shadow: inset 0 0 0 1px currentColor;
 }
 
-/* Covers and photos always in color (#110): only the scanlines go over them. */
+/* Covers and photos always in color (gitea#110): only the scanlines go over them. */
 
 /* Inverse video: selection and active elements. */
 :root[data-theme="terminal"]

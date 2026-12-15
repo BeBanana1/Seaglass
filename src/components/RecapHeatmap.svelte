@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Recap heatmap (#521): plays by weekday (rows, Monday first) and local hour (columns),
+  // Recap heatmap (gitea#521): plays by weekday (rows, Monday first) and local hour (columns),
   // hand-made SVG. The cell opacity follows its share of the busiest cell.
   let {
     grid,

@@ -7,7 +7,7 @@
   import { pinLabel } from "../lib/pins";
   import Icon from "./Icon.svelte";
 
-  // Desktop: sidebar. Android: driving mode tiles (#193), 8 at most.
+  // Desktop: sidebar. Android: driving mode tiles (gitea#193), 8 at most.
   let { pin }: { pin: Pin } = $props();
 
   const pinned = $derived(isPinned(pin));

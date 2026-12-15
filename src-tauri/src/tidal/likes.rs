@@ -1,5 +1,5 @@
 //! Favorites kept in memory to show hearts and "Follow" buttons without a request:
-//! tracks (#4), albums, followed artists and playlists (#81), mixes (#204).
+//! tracks (gitea#4), albums, followed artists and playlists (gitea#81), mixes (gitea#204).
 //!
 //! Loaded at once by `users/{id}/favorites/ids` (identifiers only, the whole library),
 //! then kept up to date by the writes made in the app and by each full read of a library

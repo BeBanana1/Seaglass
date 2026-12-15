@@ -16,7 +16,7 @@ import { motionReduced } from "../motion";
 import { toggleFavorite } from "../themes";
 
 /** Side panels of the "Now playing" view: queue, lyrics, or both side by side (wide window
- *  only, #119; elsewhere "both" shows the lyrics). */
+ *  only, gitea#119; elsewhere "both" shows the lyrics). */
 export type NowPlayingPanel = "queue" | "lyrics" | "both" | null;
 
 export const ui = $state<{
@@ -70,7 +70,7 @@ function contrastOn(hex: string): string {
   return luminance > 0.179 ? "#0a0a0b" : "#ffffff";
 }
 
-/** Choices offered for animations (#351). */
+/** Choices offered for animations (gitea#351). */
 export const MOTIONS: Motion[] = ["system", "reduced", "full"];
 
 /** The system's "reduce motion" setting, followed live. */
@@ -111,7 +111,7 @@ export async function initUi() {
   reducedMotion.addEventListener("change", applyMotion);
 }
 
-/** Interface animations (#351), applied right away. */
+/** Interface animations (gitea#351), applied right away. */
 export async function setMotion(motion: Motion) {
   if (motion === ui.settings.motion) return;
   const previous = ui.settings;
@@ -139,7 +139,7 @@ export async function setTheme(theme: Theme) {
   }
 }
 
-/** Color chosen for the current theme (#250), `null`: the theme's own. */
+/** Color chosen for the current theme (gitea#250), `null`: the theme's own. */
 export function currentAccent(): string | null {
   return ui.settings.accents[ui.settings.theme] ?? null;
 }
@@ -161,7 +161,7 @@ export async function setAccent(accent: string | null) {
   }
 }
 
-/** Adds a theme family to the favorites or removes it (#390). */
+/** Adds a theme family to the favorites or removes it (gitea#390). */
 export async function toggleFavoriteTheme(family: Theme) {
   const previous = ui.settings;
   ui.settings = {
@@ -176,7 +176,7 @@ export async function toggleFavoriteTheme(family: Theme) {
   }
 }
 
-/** Discord presence (#215), applied at once by the backend. */
+/** Discord presence (gitea#215), applied at once by the backend. */
 export async function setDiscord(discord: boolean) {
   const previous = ui.settings;
   ui.settings = { ...ui.settings, discord };
@@ -188,8 +188,8 @@ export async function setDiscord(discord: boolean) {
   }
 }
 
-/** Switches read by the backend: automatic updates, Jam (#452), new release notifications
- * (#435). */
+/** Switches read by the backend: automatic updates, Jam (gitea#452), new release notifications
+ * (gitea#435). */
 export async function setUiToggle(
   key: "autoUpdates" | "jam" | "releaseNotifications" | "remoteVolumeKeys",
   value: boolean,
@@ -204,7 +204,7 @@ export async function setUiToggle(
   }
 }
 
-/** Easter eggs (#399): the date and the searches read them again at once. */
+/** Easter eggs (gitea#399): the date and the searches read them again at once. */
 export async function setEasterEggs(easterEggs: boolean) {
   const previous = ui.settings;
   ui.settings = { ...ui.settings, easterEggs };
@@ -216,7 +216,7 @@ export async function setEasterEggs(easterEggs: boolean) {
   }
 }
 
-/** Content filter (#368), applied by the backend to the lists loaded afterwards. */
+/** Content filter (gitea#368), applied by the backend to the lists loaded afterwards. */
 export async function setContentFilter(content: ContentFilter) {
   const previous = ui.settings;
   ui.settings = { ...ui.settings, content };
@@ -228,7 +228,7 @@ export async function setContentFilter(content: ContentFilter) {
   }
 }
 
-/** Global shortcuts (#413): registered by the backend, which then reports those it could
+/** Global shortcuts (gitea#413): registered by the backend, which then reports those it could
  *  not take (`globalShortcutsStatus`). */
 export async function setGlobalShortcuts(globalShortcuts: GlobalShortcuts) {
   const previous = ui.settings;
@@ -241,7 +241,7 @@ export async function setGlobalShortcuts(globalShortcuts: GlobalShortcuts) {
   }
 }
 
-/** "Close the window" setting (#83), applied by the backend on close. */
+/** "Close the window" setting (gitea#83), applied by the backend on close. */
 export async function setCloseAction(closeAction: CloseAction) {
   const previous = ui.settings;
   ui.settings = { ...ui.settings, closeAction };
@@ -253,7 +253,7 @@ export async function setCloseAction(closeAction: CloseAction) {
   }
 }
 
-/** Interface sizes (#337), the same as `zoom::LEVELS` on the Rust side. */
+/** Interface sizes (gitea#337), the same as `zoom::LEVELS` on the Rust side. */
 export const ZOOM_LEVELS = [80, 90, 100, 110, 125, 150];
 
 /** Interface size, applied to the WebView's zoom by the backend. */
@@ -304,7 +304,7 @@ export function pinKey(pin: Pin): string {
 
 const samePin = (a: Pin, b: Pin) => pinKey(a) === pinKey(b);
 
-/** Driving mode tiles (#193): the first pins, 8 at most on Android. */
+/** Driving mode tiles (gitea#193): the first pins, 8 at most on Android. */
 export const MAX_DRIVE_TILES = 8;
 
 export function isPinned(pin: Pin): boolean {
@@ -354,7 +354,7 @@ export async function refreshCustomSmartPinTitle(id: string, title: string) {
   await savePins(pins.map((p) => (p.kind === "customSmart" && p.id === id ? { ...p, title } : p)));
 }
 
-/** Remembered sort of a list (playlist uuid or `likedTracks`, #93), otherwise `fallback`. */
+/** Remembered sort of a list (playlist uuid or `likedTracks`, gitea#93), otherwise `fallback`. */
 export function listSort(list: string, fallback: TrackSort): TrackSort {
   const saved = ui.settings.sorts.find((s) => s.list === list);
   return saved ? { key: saved.key, descending: saved.descending } : fallback;

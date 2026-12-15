@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Move to a folder…" (#331): existing folders, "No folder", creation.
+  // "Move to a folder…" (gitea#331): existing folders, "No folder", creation.
   // Opened by `openFolderPicker` (lib/stores/folders.svelte.ts). Reuses the classes of the
   // playlist picker (`.playlist-picker`, `.picker-item`, `.picker-new-form`): the
   // themes style it the same way.

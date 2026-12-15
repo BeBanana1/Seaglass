@@ -9,7 +9,7 @@ import android.os.PowerManager
 import org.json.JSONObject
 
 /**
- * Network and battery when Rust resolves a track (#365): the requested quality depends on
+ * Network and battery when Rust resolves a track (gitea#365): the requested quality depends on
  * them. Read on demand by `Bridge`, with no permanent listener: a change counts from the
  * next track.
  */

@@ -1,4 +1,4 @@
-// Entries of a card's context menu (album, artist, playlist, mix), #81.
+// Entries of a card's context menu (album, artist, playlist, mix), gitea#81.
 
 import type { LikeTarget, MediaItem } from "./ipc";
 import { isFavorite, toggleFavorite } from "./stores/likes.svelte";
@@ -94,7 +94,7 @@ export function cardMenu(item: MediaItem): MenuEntry[] {
     });
   }
 
-  // "Save for later" (#196): albums, artists and playlists, yours included; not mixes.
+  // "Save for later" (gitea#196): albums, artists and playlists, yours included; not mixes.
   const later = laterTarget(item);
   if (later) {
     const saved = isSavedForLater(later);
@@ -106,7 +106,7 @@ export function cardMenu(item: MediaItem): MenuEntry[] {
     });
   }
 
-  // Folders (#331): only a playlist of the library (your own or a followed one).
+  // Folders (gitea#331): only a playlist of the library (your own or a followed one).
   if (item.kind === "playlist" && library.playlists.items?.some((p) => p.uuid === item.uuid)) {
     entries.push({
       label: m.moveToFolder,

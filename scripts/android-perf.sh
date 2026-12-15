@@ -2,7 +2,7 @@
 # Measures over a window: CPU (utime+stime) of the app and of its WebView renderer
 # process, busiest threads, bytes received on Wi-Fi (wlan0) and mobile data (rmnet*),
 # battery charge counter, frames (gfxinfo).
-# Usage (#451, #114, see docs/android.md "Performance measurements"):
+# Usage (gitea#451, #114, see docs/android.md "Performance measurements"):
 #   adb push scripts/android-perf.sh /data/local/tmp/
 #   adb shell [PKG=<package>] sh /data/local/tmp/android-perf.sh <seconds> [nogfx]
 #   adb shell sh /data/local/tmp/android-perf.sh start [nogfx]   # then unplug, measure...

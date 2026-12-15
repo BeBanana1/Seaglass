@@ -1,6 +1,6 @@
-//! Copies of the lists kept from one launch to the next (#181): playlist pages and library
+//! Copies of the lists kept from one launch to the next (gitea#181): playlist pages and library
 //! tabs. The UI displays the copy at once, then the up to date version: a
-//! playlist is revalidated by its ETag (#152), a library tab is always read again
+//! playlist is revalidated by its ETag (gitea#152), a library tab is always read again
 //! in full (the API gives no revision).
 //!
 //! Writes and reads on a blocking thread (`spawn_blocking`): the database is shared

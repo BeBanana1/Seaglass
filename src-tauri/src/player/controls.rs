@@ -86,7 +86,7 @@ impl Player {
     }
 
     /// Repeat One = the track loops in the engine (`loop-file=inf` with mpv), without a
-    /// reload; lifted while the sleep timer targets the end of the track (#85).
+    /// reload; lifted while the sleep timer targets the end of the track (gitea#85).
     pub(super) async fn apply_loop_file(&mut self) {
         if self.engine.is_err() {
             return;

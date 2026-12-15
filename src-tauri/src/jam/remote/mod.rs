@@ -1,4 +1,4 @@
-//! Remote control (#336): drive the PC's player from a phone's browser, on the local
+//! Remote control (gitea#336): drive the PC's player from a phone's browser, on the local
 //! network.
 //!
 //! Reuses the Jam's server (`server.rs`, HTTP, state stream, safeguards) on a port of its
@@ -67,7 +67,7 @@ pub fn is_code(code: &str) -> bool {
 pub struct RemoteStatus {
     /// Remote control page and commands served.
     pub remote: bool,
-    /// Playback handoffs accepted (#414); the server runs if either is on.
+    /// Playback handoffs accepted (gitea#414); the server runs if either is on.
     pub handoff: bool,
     pub url: String,
     pub code: String,
@@ -84,7 +84,7 @@ pub struct RemoteStatus {
     pub relay: bool,
 }
 
-/// Listening history served to the linked phone (#430).
+/// Listening history served to the linked phone (gitea#430).
 pub struct History {
     pub store: Arc<Store>,
     /// Called with the number of listens received and added here.
@@ -96,7 +96,7 @@ struct Running {
     owner: Arc<Owner>,
     task: JoinHandle<()>,
     site: Arc<RemoteSite<AppRemote>>,
-    /// Identity on the relay (#430); `None` without a built-in relay key.
+    /// Identity on the relay (gitea#430); `None` without a built-in relay key.
     tunnel: Option<TunnelSettings>,
     /// Tunnel open while handoffs are accepted.
     tunnel_task: Option<JoinHandle<()>>,
@@ -288,9 +288,9 @@ impl RemoteState {
 /// What the remote control's server serves.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Features {
-    /// Remote control page and commands (#336).
+    /// Remote control page and commands (gitea#336).
     pub remote: bool,
-    /// Playback handoffs to and from the Android app (#414).
+    /// Playback handoffs to and from the Android app (gitea#414).
     pub handoff: bool,
 }
 

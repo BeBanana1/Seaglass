@@ -1,4 +1,4 @@
-<!-- Persistent banner when mpv is not running (#92, #261). Read from `player-state` rather than
+<!-- Persistent banner when mpv is not running (gitea#92, gitea#261). Read from `player-state` rather than
      received as a toast: a launch failure comes before the webview listens to events.
      No close button: as long as mpv is not running, nothing can be played. -->
 <script lang="ts">

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Blind test" button of the headers (#434): remembers the list and opens the game
+  // "Blind test" button of the headers (gitea#434): remembers the list and opens the game
   // page. Hidden below `BLIND_MIN_TRACKS` tracks.
   import type { TrackId } from "../lib/ipc";
   import { t } from "../lib/i18n.svelte";

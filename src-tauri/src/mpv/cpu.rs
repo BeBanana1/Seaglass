@@ -1,4 +1,4 @@
-//! Processor requirement of the bundled mpv (#92).
+//! Processor requirement of the bundled mpv (gitea#92).
 //!
 //! The installer ships the x86-64-v3 build of mpv (zhongfly), which requires AVX2: on a
 //! processor without it (Intel before Haswell, some Pentium / Celeron / Atom), mpv crashes

@@ -1,4 +1,4 @@
-//! News feed (#14) and new releases from followed artists (#415).
+//! News feed (gitea#14) and new releases from followed artists (gitea#415).
 //!
 //! The "seen" state is kept locally (`feed_seen` setting, per account), not at TIDAL: the feed
 //! is completed with releases that TIDAL does not put there (`tidal/releases.rs`). Opening
@@ -76,7 +76,7 @@ pub async fn mark_feed_seen(
 }
 
 /// Reads the feed in the background at launch then every 6 h, for the badge and the
-/// notifications of new releases (`feed_alerts`, #435).
+/// notifications of new releases (`feed_alerts`, gitea#435).
 pub fn spawn_watch(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(WATCH_DELAY).await;

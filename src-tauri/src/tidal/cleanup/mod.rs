@@ -1,4 +1,4 @@
-//! « Clean up » a user's playlist or liked tracks (#382): duplicates and tracks
+//! « Clean up » a user's playlist or liked tracks (gitea#382): duplicates and tracks
 //! removed from the catalog, with a playable replacement when one is found.
 //!
 //! Checked on 2026-11-12 (`cargo test live_cleanup_probe -- --ignored --nocapture`):

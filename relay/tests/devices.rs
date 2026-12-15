@@ -1,4 +1,4 @@
-//! Device tunnels (#430) end to end: a fake PC over WebSocket, its phone over HTTP. Bodies
+//! Device tunnels (gitea#430) end to end: a fake PC over WebSocket, its phone over HTTP. Bodies
 //! are opaque to the relay: the tests check that they go through intact.
 
 use std::net::SocketAddr;

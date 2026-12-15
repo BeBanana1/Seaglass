@@ -1,5 +1,5 @@
 //! Previous / Play-Pause / Next buttons under the window's thumbnail in the Windows
-//! taskbar (#333), through `ITaskbarList3::ThumbBarAddButtons`.
+//! taskbar (gitea#333), through `ITaskbarList3::ThumbBarAddButtons`.
 //!
 //! Clicks arrive as `WM_COMMAND` on the main window: it is subclassed (`SetWindowSubclass`,
 //! which coexists with tao's subclassing) from the main thread, which owns it. All the Win32

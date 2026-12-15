@@ -1,4 +1,4 @@
-//! Desktop mini player (#384): a small borderless window, optionally always on top,
+//! Desktop mini player (gitea#384): a small borderless window, optionally always on top,
 //! that replaces the main window while it is open. It loads the same UI, which recognizes
 //! itself by its window label and only displays `player-state` and sends the player
 //! commands. The position and "always on top" are kept in the SQLite

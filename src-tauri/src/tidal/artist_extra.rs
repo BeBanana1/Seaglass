@@ -1,4 +1,4 @@
-//! Extras of the artist page (#205): biography, similar artists, « Appears on ».
+//! Extras of the artist page (gitea#205): biography, similar artists, « Appears on ».
 //!
 //! Endpoints checked on 2026-11-05 (`cargo test live_artist_extra -- --ignored --nocapture`):
 //! - `artists/{id}/bio` → `{source, lastUpdated, text}`, 404 if the artist has none. The text

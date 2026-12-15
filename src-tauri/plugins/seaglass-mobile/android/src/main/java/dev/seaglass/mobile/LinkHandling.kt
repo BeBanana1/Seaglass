@@ -10,7 +10,7 @@ import android.provider.Settings
 import org.json.JSONObject
 
 /**
- * `https://tidal.com/…` links opened in the app (#203). We do not own the domain: no
+ * `https://tidal.com/…` links opened in the app (gitea#203). We do not own the domain: no
  * verification is possible, so since Android 12 the system sends them to the browser until
  * the user gives them to Seaglass in "Open by default". Before Android 12, it offers the
  * app in the usual chooser: nothing to set up.

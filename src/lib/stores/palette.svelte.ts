@@ -1,4 +1,4 @@
-// Command palette (#412): open or not. Desktop only.
+// Command palette (gitea#412): open or not. Desktop only.
 
 export const palette = $state<{ open: boolean }>({ open: false });
 

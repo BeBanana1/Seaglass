@@ -1,4 +1,4 @@
-//! Audio output devices (#79): mpv's `audio-device-list`, the choice saved in the playback
+//! Audio output devices (gitea#79): mpv's `audio-device-list`, the choice saved in the playback
 //! settings and the device actually asked of mpv.
 //!
 //! Checked with mpv 0.41: the property can be observed (initial value sent right at
@@ -13,7 +13,7 @@ use serde_json::Value;
 
 /// Value of `audio-device` for the system's default device.
 pub const AUTO: &str = "auto";
-/// Output drivers passed to `--ao`, in order of preference. On Linux (#17), mpv takes the
+/// Output drivers passed to `--ao`, in order of preference. On Linux (gitea#17), mpv takes the
 /// first one that opens: PipeWire, then PulseAudio (WSLg, older desktops), then ALSA.
 #[cfg(windows)]
 pub const AO: &str = "wasapi";

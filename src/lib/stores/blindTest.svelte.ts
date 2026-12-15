@@ -1,4 +1,4 @@
-// Blind test (#434): mirror of the game held by the backend (`blind-test`), and the list
+// Blind test (gitea#434): mirror of the game held by the backend (`blind-test`), and the list
 // chosen for the next game. No game logic here.
 
 import { commands, events, type BlindTestView, type TrackId } from "../ipc";

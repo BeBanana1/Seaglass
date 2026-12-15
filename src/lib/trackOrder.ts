@@ -64,7 +64,7 @@ export function filterTracks(list: ListedTrack[], query: string): ListedTrack[] 
 }
 
 /**
- * Playback context of a click on track `index` of the displayed list (#496): the whole
+ * Playback context of a click on track `index` of the displayed list (gitea#496): the whole
  * sorted list, not only the filter results, which serves to find a track. `start`
  * is the place of the clicked track in `sorted` (per entry, for duplicates in a playlist).
  */

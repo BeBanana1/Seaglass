@@ -13,15 +13,15 @@ export type JamStatus = {
  */
 guests: Record<string, string>, 
 /**
- * The host's rules (#222, #288), kept from one Jam to the next.
+ * The host's rules (#222, gitea#288), kept from one Jam to the next.
  */
 rules: JamRules, 
 /**
- * Guests may add (suspension specific to the Jam, #288).
+ * Guests may add (suspension specific to the Jam, gitea#288).
  */
 addsOpen: boolean, 
 /**
- * Guests who added, banned ones included (#288).
+ * Guests who added, banned ones included (gitea#288).
  */
 members: Array<JamGuest>, mode: JamMode, 
 /**

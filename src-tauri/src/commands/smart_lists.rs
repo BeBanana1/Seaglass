@@ -1,4 +1,4 @@
-//! Local smart playlists (#383): fixed lists computed from the listening history
+//! Local smart playlists (gitea#383): fixed lists computed from the listening history
 //! of this device (`store::smart`) and the liked tracks, without writing anything to
 //! TIDAL. The result goes through the same filters as what the service offers: unavailable
 //! tracks, content filter (explicit, AI) and blocked tracks or artists.

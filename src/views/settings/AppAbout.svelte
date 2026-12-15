@@ -10,7 +10,7 @@
 
   let { s, onLogout }: { s: SettingsState; onLogout?: () => void } = $props();
 
-  // Android (#24): no desktop updater, so "Check" does not depend on `updatesAvailable`.
+  // Android (gitea#24): no desktop updater, so "Check" does not depend on `updatesAvailable`.
   const desktop = $derived(!platform.mobile);
 
   const updatesAvailable = $derived(s.updatesAvailable);
@@ -43,7 +43,7 @@
     </button>
   </div>
   {#if s.changelogOpen}<ChangelogList />{/if}
-  <!-- #452: nothing to check without a built-in server; periodic check can be turned off. -->
+  <!-- gitea#452: nothing to check without a built-in server; periodic check can be turned off. -->
   {#if updateServer !== null}
     {#if !desktop || updatesAvailable}
       <label class="setting-row">
@@ -104,7 +104,7 @@
   <p>{t.settings.clientNotice}</p>
   <p>{t.settings.streamingOnly}</p>
   <p>{t.settings.license}</p>
-  <!-- #188: fixed URLs on the Rust side, opened in the system browser. -->
+  <!-- gitea#188: fixed URLs on the Rust side, opened in the system browser. -->
   <div class="project-links">
     <button class="update-check" onclick={() => openProject("website")}>
       {t.settings.website}
@@ -125,7 +125,7 @@
   </div>
 </div>
 
-<!-- #189: under About, on both platforms (no longer in the desktop header). -->
+<!-- gitea#189: under About, on both platforms (no longer in the desktop header). -->
 {#if onLogout}
   <div class="group">
     <h2>{t.settings.account}</h2>
@@ -232,7 +232,7 @@
     cursor: default;
   }
 
-  /* #189: destructive action in red, each theme's red (`--danger`). `:root` comes before the
+  /* gitea#189: destructive action in red, each theme's red (`--danger`). `:root` comes before the
      `.update-check` overrides of the theme files; the background stays theirs. */
   :global(:root) .update-check.logout {
     color: var(--danger);

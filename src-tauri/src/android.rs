@@ -1,4 +1,4 @@
-//! Android-specific initialization (#24).
+//! Android-specific initialization (gitea#24).
 
 use std::any::Any;
 use std::sync::Mutex;
@@ -26,7 +26,7 @@ pub fn init_tls() -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-/// System language (#186), ISO 639 code from `Locale.getDefault().getLanguage()` (`fr`, `en`…).
+/// System language (gitea#186), ISO 639 code from `Locale.getDefault().getLanguage()` (`fr`, `en`…).
 /// System class: found by `FindClass` even from a native thread.
 pub fn system_language() -> Result<String, String> {
     use jni::objects::JString;
@@ -67,7 +67,7 @@ static WINDOW_LOST: Mutex<Option<Instant>> = Mutex::new(None);
 /// would attach the window to the dying activity, whose WebView crashes and kills the app.
 const REBUILD_DELAY: Duration = Duration::from_secs(1);
 
-/// Keeps the process alive without an activity, so that the music goes on (#24).
+/// Keeps the process alive without an activity, so that the music goes on (gitea#24).
 ///
 /// Swiping the app away from the recents destroys the activity; tao turns that into the close of the last
 /// window and Tauri would then quit the process, player included, despite the playback
@@ -120,7 +120,7 @@ pub fn keep_alive(app: &AppHandle, event: &RunEvent) {
 /// Stores the `keyring` secrets (refresh token) in the Android Keystore, through the
 /// Kotlin plugin (`SecretStore.kt`): without it, `keyring` only has an in-memory store on
 /// Android and the sign-in is lost at every launch. Call before the first access.
-/// Through direct JNI (#169): a token refresh can happen while the app is swiped away
+/// Through direct JNI (gitea#169): a token refresh can happen while the app is swiped away
 /// from the recents, with no activity for the plugin commands.
 pub fn install_keystore() {
     keyring::set_default_credential_builder(Box::new(KeystoreBuilder));

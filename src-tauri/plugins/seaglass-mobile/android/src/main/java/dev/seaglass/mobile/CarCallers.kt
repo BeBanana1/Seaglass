@@ -11,7 +11,7 @@ import androidx.media3.session.MediaSession
 import java.security.MessageDigest
 
 /**
- * Who may browse the car library and start a pin from it (GitHub #245). `PlaybackService` is
+ * Who may browse the car library and start a pin from it (#245). `PlaybackService` is
  * exported for Android Auto, so any installed app can bind it: without this check, it could
  * list the pins (liked tracks, listening history) and make the app call TIDAL with the user's
  * session, as often as it likes.
@@ -25,7 +25,7 @@ import java.security.MessageDigest
  *   `MediaSession.isAutoCompanionController` only compares the package name, which another app
  *   can take where Android Auto is not installed.
  *
- * Everyone else keeps the playback commands (earbuds, lock screen, notification, Gitea #145),
+ * Everyone else keeps the playback commands (earbuds, lock screen, notification, gitea#145),
  * but not the library.
  */
 @OptIn(UnstableApi::class)

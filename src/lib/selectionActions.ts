@@ -1,4 +1,4 @@
-// Actions on the multiple selection (#332), shared by the action bar and the context
+// Actions on the multiple selection (gitea#332), shared by the action bar and the context
 // menu of a selected track. Each action clears the selection once started.
 
 import { commands, type TrackId } from "./ipc";

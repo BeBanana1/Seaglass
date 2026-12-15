@@ -4,7 +4,7 @@ import type { ArtistSummary } from "./ArtistSummary";
 import type { Bio } from "./Bio";
 
 /**
- * Extras of the artist page (#205), loaded after it.
+ * Extras of the artist page (gitea#205), loaded after it.
  */
 export type ArtistExtra = { bio: Bio | null, similar: Array<ArtistSummary>, 
 /**

@@ -11,7 +11,7 @@ import { openSharedLink } from "../lib/links";
 import { go } from "../lib/stores/nav.svelte";
 import { handoff } from "../lib/stores/handoff.svelte";
 
-// Tap on the Android notification (#163): request kept by Rust, taken once (also at
+// Tap on the Android notification (gitea#163): request kept by Rust, taken once (also at
 // startup, if the notification reopened the app).
 async function openFromNotification(shell: Shell) {
   if (!(await commands.takeNowPlayingRequest().catch(() => false))) return;
@@ -21,7 +21,7 @@ async function openFromNotification(shell: Shell) {
   }
 }
 
-// `seaglass://drive` link or app shortcut (#193): request kept by Rust, taken once (also
+// `seaglass://drive` link or app shortcut (gitea#193): request kept by Rust, taken once (also
 // at startup). Signed out, it is dropped: there is nothing to play there.
 async function openDriveFromOutside(shell: Shell) {
   if (!(await commands.takeDriveRequest().catch(() => false))) return;
@@ -30,7 +30,7 @@ async function openDriveFromOutside(shell: Shell) {
   shell.driveOpen = true;
 }
 
-// Pin shortcut (long press on the icon) or `seaglass://pin/…` link (#335): the pin plays
+// Pin shortcut (long press on the icon) or `seaglass://pin/…` link (gitea#335): the pin plays
 // like a driving mode tile, then "Now playing" opens. Signed out, the request is dropped.
 async function playPinFromOutside(shell: Shell) {
   const pin = await commands.takePinRequest().catch(() => null);
@@ -45,7 +45,7 @@ async function playPinFromOutside(shell: Shell) {
   }
 }
 
-// Link shared from another app (#203): only when signed in, otherwise it waits.
+// Link shared from another app (gitea#203): only when signed in, otherwise it waits.
 export async function openShared(shell: Shell) {
   if (!shell.session) return;
   shell.nowPlayingOpen = false;
@@ -65,7 +65,7 @@ async function openComputerLinkFromOutside(shell: Shell) {
 
 /** Listens for the requests and takes those already waiting at startup. */
 export function listenOutside(shell: Shell) {
-  // Shared link (Android, #203) or a tapped new releases notification (#435).
+  // Shared link (Android, gitea#203) or a tapped new releases notification (gitea#435).
   void events.onSharedLink(() => openShared(shell));
   void openShared(shell);
   if (platform.mobile) {

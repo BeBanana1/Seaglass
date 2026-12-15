@@ -9,7 +9,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Commands that Rust calls directly over JNI (#169), without going through the activity.
+ * Commands that Rust calls directly over JNI (gitea#169), without going through the activity.
  *
  * Tauri runs a plugin command in the activity's `PluginManager`: when the app is swiped
  * away from recents, there is none left and the call panics in wry, while the player and
@@ -148,7 +148,7 @@ object Bridge {
         eq = if (args.isNull("eq")) null else eqSpec(args.getJSONObject("eq"))
     }
 
-    /** Equalizer profile (#467): `{preamp, filters: [{kind, freq, gain, q}]}`. */
+    /** Equalizer profile (gitea#467): `{preamp, filters: [{kind, freq, gain, q}]}`. */
     private fun eqSpec(o: JSONObject): EqSpec {
         val list = o.getJSONArray("filters")
         val filters = (0 until list.length()).map {

@@ -1,4 +1,4 @@
-<!-- Sending listens to ListenBrainz (#431): paste the token (verified by the backend), see
+<!-- Sending listens to ListenBrainz (gitea#431): paste the token (verified by the backend), see
      the connected account and the pending listens, remove. The token is never read back by
      the UI. `.setting-row` and `.update-check` classes reused from Settings: the themes
      already style them. -->

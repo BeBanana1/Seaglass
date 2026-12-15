@@ -1,4 +1,4 @@
-//! List cleanup (#382), on the real API, ignored by default.
+//! List cleanup (gitea#382), on the real API, ignored by default.
 //!
 //! - `cargo test live_cleanup_probe -- --ignored --nocapture`: read only. For each user
 //!   playlist, compares `numberOfTracks`, `playlists/{uuid}/tracks` and
@@ -154,7 +154,7 @@ async fn ids(client: &TidalClient, uuid: &str) -> Vec<u64> {
 }
 
 /// Reads again until `expected` is seen: right after a write, the API may return the old
-/// state (#201).
+/// state (gitea#201).
 async fn wait_for(client: &TidalClient, uuid: &str, expected: &[u64]) -> Vec<u64> {
     let mut seen = Vec::new();
     for _ in 0..10 {

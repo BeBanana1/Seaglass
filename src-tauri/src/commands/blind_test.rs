@@ -1,4 +1,4 @@
-//! Blind test (#434): commands validated then sent to the player actor, which holds the
+//! Blind test (gitea#434): commands validated then sent to the player actor, which holds the
 //! game. The state goes out in the `blind-test` event.
 
 use tauri::State;
@@ -18,7 +18,7 @@ const MAX_ANSWER: usize = 200;
 
 /// Starts a game of `rounds` rounds drawn from `track_ids`; `title` is the name of the
 /// list, displayed. A game in progress is replaced (the earlier queue stays the one from
-/// before the first game). With `jam`, the guests of the current Jam play too (#441); the
+/// before the first game). With `jam`, the guests of the current Jam play too (gitea#441); the
 /// host answers if they want to (`host_plays`).
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
@@ -91,7 +91,7 @@ pub async fn blind_test_replay(state: State<'_, AppState>) -> CmdResult<()> {
     send(&state, BlindCmd::Replay).await
 }
 
-/// Reveals the round without waiting for the missing answers (with several players, #441).
+/// Reveals the round without waiting for the missing answers (with several players, gitea#441).
 #[tauri::command]
 pub async fn blind_test_reveal(state: State<'_, AppState>) -> CmdResult<()> {
     send(&state, BlindCmd::Reveal).await

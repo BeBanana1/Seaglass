@@ -48,7 +48,7 @@ function mockLyrics(trackId: number): Lyrics | null {
   };
 }
 
-/** Mock track info (#3): a hi-res track in 24/48, otherwise 16/44.1 with the `?hiresedition=` edition. */
+/** Mock track info (gitea#3): a hi-res track in 24/48, otherwise 16/44.1 with the `?hiresedition=` edition. */
 function mockTrackInfo(trackId: number): TrackInfo {
   const track = allTracks.get(trackId);
   if (!track) throw new Error(`titre ${trackId} introuvable`);
@@ -138,7 +138,7 @@ function mockAlbumCredits(): AlbumCreditGroup[] {
   ];
 }
 
-/** A contributor's tracks (#429): batches of 8 from the fixtures' tracks, to show "More tracks". */
+/** A contributor's tracks (gitea#429): batches of 8 from the fixtures' tracks, to show "More tracks". */
 function mockContributor(offset: number): ContributorPage {
   const pool = [...fx.album.tracks, ...fx.search.tracks];
   const roles = [["Producer", "Composer"], ["Mixing Engineer"], ["Bass"], ["RecordingArranger"]];

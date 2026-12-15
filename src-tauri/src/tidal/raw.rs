@@ -80,7 +80,7 @@ pub(super) struct RawTrack {
     duration: u32,
     #[serde(default)]
     explicit: bool,
-    /// AI-generated music according to the service (#369, undocumented field seen on
+    /// AI-generated music according to the service (gitea#369, undocumented field seen on
     /// 2026-11-12).
     ai: Option<bool>,
     #[serde(default)]
@@ -188,7 +188,7 @@ pub(super) struct RawHome {
     #[serde(default)]
     pub items: Vec<RawHomeRow>,
     /// `{cursor}`: to pass back as `cursor=` for the next page; `null` on the last one
-    /// (#207: two pages seen on 2026-11-05).
+    /// (gitea#207: two pages seen on 2026-11-05).
     pub page: Option<RawHomePage>,
 }
 
@@ -378,7 +378,7 @@ mod tests {
         assert_eq!(t[0].id, TrackId(2));
     }
 
-    /// `ai` true, false, `null` or absent (#369): only `true` marks the track.
+    /// `ai` true, false, `null` or absent (gitea#369): only `true` marks the track.
     #[test]
     fn ai_flag_is_read() {
         let raw: Vec<RawTrack> = serde_json::from_str(
@@ -414,7 +414,7 @@ mod tests {
 
     #[test]
     fn stored_album_ref_without_sizes_is_read() {
-        // Track saved in SQLite before #89: only the 320 cover exists.
+        // Track saved in SQLite before gitea#89: only the 320 cover exists.
         let url = |n| format!("https://resources.tidal.com/images/ab/cd/{n}x{n}.jpg");
         let json = format!(
             r#"{{"id":3,"title":"c","coverUrl":"{}","color":null}}"#,

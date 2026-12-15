@@ -1,4 +1,4 @@
-// Parametric equalizer (#428): Settings › Playback › Equalizer.
+// Parametric equalizer (gitea#428): Settings › Playback › Equalizer.
 
 import type { EqFilterKind } from "../ipc";
 

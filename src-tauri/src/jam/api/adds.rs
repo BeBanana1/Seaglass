@@ -1,5 +1,5 @@
-//! Guest adds and removals (#223), under the host's rules (#288): duplicates,
-//! per-guest limit, albums, suspended adds; cap of the Jam in the queue (#256).
+//! Guest adds and removals (gitea#223), under the host's rules (gitea#288): duplicates,
+//! per-guest limit, albums, suspended adds; cap of the Jam in the queue (gitea#256).
 
 use std::net::IpAddr;
 
@@ -65,7 +65,7 @@ impl Core {
             Ok(Err(e)) => return Err(backend_error(&e)),
             Err(_) => return Err(backend_error("player did not respond")),
         };
-        // Blind test with guests (#441): the queue waits for the end of the game.
+        // Blind test with guests (gitea#441): the queue waits for the end of the game.
         if snapshot.jam_game().is_some() {
             return Err(Response::error(403, "game"));
         }
@@ -82,7 +82,7 @@ impl Core {
         })
     }
 
-    /// The tracks of an album at the end of the queue, in a single batch (#223).
+    /// The tracks of an album at the end of the queue, in a single batch (gitea#223).
     pub(super) async fn add_album<B: Backend>(
         &self,
         body: &[u8],
@@ -167,7 +167,7 @@ impl Core {
         Some(batch)
     }
 
-    /// Removes a guest's batch, or just one of its tracks (#223). Only the batch's author,
+    /// Removes a guest's batch, or just one of its tracks (gitea#223). Only the batch's author,
     /// recognized by its token, can do it.
     pub(super) async fn remove<B: Backend>(
         &self,

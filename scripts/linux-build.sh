@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the AppImage in the WSL build distribution (#313), called by release-linux.ps1.
+# Builds the AppImage in the WSL build distribution (gitea#313), called by release-linux.ps1.
 #
 #   linux-build.sh <source tree (/mnt/...)> <output folder (/mnt/...)> <maximum glibc> \
 #                  <list of files to copy (/mnt/...)>
@@ -33,7 +33,7 @@ work="$HOME/seaglass-release"
 source "$HOME/.cargo/env"
 
 echo "==> copying the tree to $work"
-# Only the files of the list are copied (#418): every file read from /mnt is expensive.
+# Only the files of the list are copied (gitea#418): every file read from /mnt is expensive.
 # The previous copy is emptied, except `src-tauri/target`; timestamps are kept, so cargo
 # only recompiles what changed.
 mkdir -p "$work/src-tauri"
@@ -43,7 +43,7 @@ rsync -a --files-from="$files" "$src/" "$work/"
 echo "    $(wc -l < "$files") files"
 
 echo "==> building the AppImage"
-# Frontend already built. The AppImage is signed for the updater (#314): the key and its
+# Frontend already built. The AppImage is signed for the updater (gitea#314): the key and its
 # password come through the environment (TAURI_SIGNING_PRIVATE_KEY*, passed on by WSLENV),
 # never through a file.
 if [ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
@@ -60,7 +60,7 @@ if [[ ! "$SEAGLASS_UPDATER_PUBKEY" =~ ^[A-Za-z0-9+/=_-]+$ ]]; then
 fi
 config=$(mktemp)
 trap 'rm -f "$config"' EXIT
-# Public key (#489): the CLI checks the signature with `plugins.updater.pubkey`, which is
+# Public key (gitea#489): the CLI checks the signature with `plugins.updater.pubkey`, which is
 # empty in `tauri.conf.json`. Base64, with no character to escape in JSON.
 printf '{"build":{"beforeBuildCommand":""},"plugins":{"updater":{"pubkey":"%s"}}}\n' \
     "$SEAGLASS_UPDATER_PUBKEY" > "$config"

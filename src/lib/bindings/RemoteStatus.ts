@@ -9,7 +9,7 @@ export type RemoteStatus = {
  */
 remote: boolean, 
 /**
- * Playback handoffs accepted (#414); the server runs if either is on.
+ * Playback handoffs accepted (gitea#414); the server runs if either is on.
  */
 handoff: boolean, url: string, code: string, 
 /**

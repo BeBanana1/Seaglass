@@ -1,4 +1,4 @@
-// Easter eggs (#399): the few strings they show.
+// Easter eggs (gitea#399): the few strings they show.
 
 export const fr = {
   /** February 2: the day that starts over. */

@@ -1,4 +1,4 @@
-//! Picks the TIDAL tracks and albums that match a link from another service (#229). Pure logic,
+//! Picks the TIDAL tracks and albums that match a link from another service (gitea#229). Pure logic,
 //! tested: a stable sort keeps TIDAL's order on equal scores.
 
 use super::meta::{Wanted, first_artist, strip_decorations};
@@ -82,7 +82,7 @@ pub fn rank_tracks(mut tracks: Vec<Track>, wanted: &Wanted) -> Vec<Track> {
     tracks
 }
 
-/// What the best candidate of a search is worth for an import (#328): `None` if its name is not
+/// What the best candidate of a search is worth for an import (gitea#328): `None` if its name is not
 /// like the wanted track's (nothing found), `Some(true)` if title, artist and duration (when known)
 /// agree, `Some(false)` if it is doubtful.
 pub fn verdict(track: &Track, wanted: &Wanted) -> Option<bool> {

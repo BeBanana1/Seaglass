@@ -1,9 +1,9 @@
-//! Full screen of the main window (#131), desktop only: Android is already in
+//! Full screen of the main window (gitea#131), desktop only: Android is already in
 //! full screen. The UI only asks and displays the state returned here.
 //!
 //! On Windows, a borderless window that covers the screen exactly is switched by DWM
 //! to "independent flip" after ~2 s when it has focus, and WebView2 lags one frame
-//! behind (#191). So it overflows by one pixel off the screen: the window still covers it
+//! behind (gitea#191). So it overflows by one pixel off the screen: the window still covers it
 //! (taskbar hidden) without matching it exactly.
 
 use std::sync::atomic::{AtomicBool, Ordering};

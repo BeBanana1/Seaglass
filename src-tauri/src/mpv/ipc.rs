@@ -44,7 +44,7 @@ impl MpvHandle {
         rx.await.map_err(|_| MpvError::Closed)?
     }
 
-    /// Frozen mpv: receives the commands without ever replying (timeout tests, #255).
+    /// Frozen mpv: receives the commands without ever replying (timeout tests, gitea#255).
     #[cfg(test)]
     pub fn unresponsive() -> Self {
         let (tx, mut rx) = mpsc::channel::<Request>(32);

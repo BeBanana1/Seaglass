@@ -13,7 +13,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * The app's secrets (#24, TIDAL refresh token): encrypted with AES-256 GCM by a key
+ * The app's secrets (gitea#24, TIDAL refresh token): encrypted with AES-256 GCM by a key
  * generated in the Android Keystore, which never leaves it. Only the IV and the ciphertext
  * are stored in the app's private preferences. No value is logged.
  */

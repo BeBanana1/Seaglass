@@ -121,7 +121,7 @@ impl Backend for AppBackend {
             .await
             .map_err(|_| stopped())?;
         let queue = rx.await.map_err(|_| stopped())?;
-        // The game is only asked for if the state announces one (#441).
+        // The game is only asked for if the state announces one (gitea#441).
         let blind = if player.blind_test {
             let (tx, rx) = oneshot::channel();
             self.player

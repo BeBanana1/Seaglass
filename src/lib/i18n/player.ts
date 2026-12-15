@@ -5,7 +5,7 @@ export const fr = {
   openNowPlaying: "Vue « En lecture »",
   signalPath: "Chaîne audio",
   queue: "File d'attente",
-  /** Title of the queue in the Grand hotel theme (#339). */
+  /** Title of the queue in the Grand hotel theme (gitea#339). */
   queueHotel: "Programme",
   shuffleOn: "Lecture aléatoire : activée",
   shuffleOff: "Lecture aléatoire : désactivée",

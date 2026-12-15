@@ -181,7 +181,7 @@
   animation: surreal-float 7s steps(70) infinite alternate;
 }
 
-/* Android (#158): static covers, no looping animated decoration. */
+/* Android (gitea#158): static covers, no looping animated decoration. */
 :root[data-platform="android"][data-theme="surreal"] header .image,
 :root[data-platform="android"][data-theme="surreal"] .now-playing .art,
 :root[data-platform="android"][data-theme="surreal"] .now-playing .art::after,
@@ -287,7 +287,7 @@
   background: color-mix(in oklch, var(--album) 18%, #fffaf4);
 }
 
-/* Hearts and "Add to a playlist" (#4): pill entries. */
+/* Hearts and "Add to a playlist" (gitea#4): pill entries. */
 :root[data-theme="surreal"] .playlist-picker input {
   border-radius: 999px;
   background: rgb(255 255 255 / 0.75);
@@ -305,7 +305,7 @@
   color: color-mix(in oklch, var(--album) 55%, #c2416b);
 }
 
-/* Track info (#3): italic section headings, tinted by the album. */
+/* Track info (gitea#3): italic section headings, tinted by the album. */
 :root[data-theme="surreal"] .info-section h4 {
   font-style: italic;
   letter-spacing: 0.02em;

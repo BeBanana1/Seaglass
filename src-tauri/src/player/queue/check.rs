@@ -1,4 +1,4 @@
-//! Queue received from another device (playback handoff, #414): checked before being given
+//! Queue received from another device (playback handoff, gitea#414): checked before being given
 //! to the actor, which indexes `context[order[pos]]` without checking again.
 
 use std::collections::HashSet;

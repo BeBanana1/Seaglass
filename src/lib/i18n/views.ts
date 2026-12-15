@@ -55,7 +55,7 @@ export const fr = {
     placeholder: "Titres, artistes, albums, playlists…",
     searching: "Recherche…",
     noResults: "Aucun résultat.",
-    /** Film noir theme (#339): the same thing, told by a tired detective. */
+    /** Film noir theme (gitea#339): the same thing, told by a tired detective. */
     noResultsNoir:
       "Rien. Pas une empreinte, pas un témoin. La ville a avalé votre piste, comme les autres.",
     tracks: "Titres",
@@ -116,7 +116,7 @@ export const fr = {
     similar: "Artistes similaires",
     credits: "Crédits",
   },
-  // Tracks where a person is credited (#429).
+  // Tracks where a person is credited (gitea#429).
   contributor: {
     eyebrow: "Crédits",
     tracks: (n: number) => `${num(n)} ${n > 1 ? "titres" : "titre"}`,
@@ -154,7 +154,7 @@ export const fr = {
         ? `${num(n)} ${n > 1 ? "changements annulés" : "changement annulé"} ; ${num(skipped)} ${skipped > 1 ? "titres indisponibles n'ont" : "titre indisponible n'a"} pas pu revenir`
         : `${num(n)} ${n > 1 ? "changements annulés" : "changement annulé"}`,
   },
-  // Importing a playlist from another service (#328).
+  // Importing a playlist from another service (gitea#328).
   import: {
     eyebrow: "Playlist à importer",
     services: { deezer: "Deezer", spotify: "Spotify", apple: "Apple Music" },
@@ -183,7 +183,7 @@ export const fr = {
     empty: "Aucun titre disponible.",
     openRewind: "Voir mon Rewind",
   },
-  // Local smart playlists (#383).
+  // Local smart playlists (gitea#383).
   smart: {
     title: "Listes intelligentes",
     eyebrow: "Liste intelligente",

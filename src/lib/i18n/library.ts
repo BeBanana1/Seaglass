@@ -2,7 +2,7 @@
 
 import { num } from "./state.svelte";
 
-/** Library categories loaded with a cap (#91). */
+/** Library categories loaded with a cap (gitea#91). */
 export type LimitedTab = "playlists" | "albums" | "artists" | "tracks";
 
 export const fr = {
@@ -18,7 +18,7 @@ export const fr = {
   },
   empty: "Rien ici pour l'instant.",
   noMatch: (query: string) => `Aucun titre ne correspond à « ${query} ».`,
-  // Category cut at the loading cap (#91); unknown `total`: `null`.
+  // Category cut at the loading cap (gitea#91); unknown `total`: `null`.
   truncated: (tab: LimitedTab, shown: number, total: number | null) => {
     const of = total !== null && total > shown ? ` sur ${num(total)}` : "";
     if (tab === "playlists")
@@ -30,7 +30,7 @@ export const fr = {
       : text;
   },
   likedTracks: "Titres likés",
-  // "Save for later" (#196).
+  // "Save for later" (gitea#196).
   later: {
     empty:
       "Rien de côté. « Enregistrer pour plus tard » dans le menu d'un titre, d'un album ou d'une playlist l'ajoute ici.",
@@ -56,7 +56,7 @@ export const fr = {
     duration: "Durée",
   },
 
-  // Local listening stats (#326).
+  // Local listening stats (gitea#326).
   stats: {
     open: "Statistiques",
     title: "Statistiques d'écoute",
@@ -76,7 +76,7 @@ export const fr = {
     note: "Calculées sur cet appareil, à partir de l'historique d'écoute de Seaglass (avec celui de l'appareil lié, s'il y en a un) : elles ne sont pas envoyées à TIDAL. Elles sont effacées avec l'historique (déconnexion, Réglages › Application).",
   },
 
-  // Month and year recap (#417).
+  // Month and year recap (gitea#417).
   recap: {
     open: "Rétrospective",
     title: "Rétrospective",
@@ -123,7 +123,7 @@ export const fr = {
     note: "Calculée sur cet appareil, en heure locale. Les découvertes sont les artistes et titres jamais écoutés avant dans Seaglass.",
   },
 
-  // Playlist folders (#331).
+  // Playlist folders (gitea#331).
   folders: {
     count: (n: number) => `${num(n)} ${n > 1 ? "playlists" : "playlist"}`,
     rename: "Renommer",

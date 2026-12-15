@@ -1,4 +1,4 @@
-//! Coverage of the activity feed (#415), on the real API:
+//! Coverage of the activity feed (gitea#415), on the real API:
 //! `cargo test live_feed_coverage -- --ignored --nocapture`.
 //!
 //! Compares the feed's `NEW_ALBUM_RELEASE` entries with the recent albums and singles of

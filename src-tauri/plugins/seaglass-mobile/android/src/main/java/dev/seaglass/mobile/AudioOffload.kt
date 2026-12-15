@@ -11,7 +11,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioOffloadSupportProvider
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 
 /**
- * Audio offload (#474) of `Playback`'s player: which formats the audio chip receives, and
+ * Audio offload (gitea#474) of `Playback`'s player: which formats the audio chip receives, and
  * whether offload is allowed for the current track. Moved out of `Playback.kt` (#45).
  */
 @OptIn(UnstableApi::class)
@@ -25,7 +25,7 @@ internal class AudioOffload {
     }
 
     /**
-     * Audio offload (#474): the FLAC goes compressed to the audio chip, which decodes it, and
+     * Audio offload (gitea#474): the FLAC goes compressed to the audio chip, which decodes it, and
      * the CPU sleeps between two buffer refills. Media3 only uses it if the device can decode
      * this format **and** chain two tracks without a gap (`isGaplessSupportRequired`);
      * otherwise, decoding in the app as before. Off while an equalizer profile is active:
@@ -54,7 +54,7 @@ internal class AudioOffload {
     }
 
     /**
-     * Formats the audio chip receives in offload (#474), HE-AAC excluded (#492): on the S21,
+     * Formats the audio chip receives in offload (gitea#474), HE-AAC excluded (gitea#492): on the S21,
      * HE-AAC offload to Bluetooth headphones does open the output, but the HAL never renders
      * anything (`get_render_position: No data available` in a loop) and ExoPlayer recreates
      * the AudioTrack every ~5 s, with no sound at all. AAC-LC (High quality) works there,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Action bar for multiple selection (#332). Android: in place of the mini-player;
+  // Action bar for multiple selection (gitea#332). Android: in place of the mini-player;
   // desktop: floating above the playback bar.
   import { selection } from "../lib/stores/selection.svelte";
   import { likes } from "../lib/stores/likes.svelte";

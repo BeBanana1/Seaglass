@@ -1,10 +1,10 @@
-//! Jam (#25): guests add tracks to the host's queue from a web page, with no app or
+//! Jam (gitea#25): guests add tracks to the host's queue from a web page, with no app or
 //! account. Only the host's machine plays.
 //!
 //! Two modes, same rules (`api.rs`), and the app's side of them in `backend.rs`:
 //! - **Online** (`relay.rs`): the app connects to the relay (`relay/`), guests open
 //!   `https://<relay>/j/<id>/`, with no shared Wi-Fi. Relay built in or chosen in Settings
-//!   (#452, `relay_settings.rs`).
+//!   (gitea#452, `relay_settings.rs`).
 //! - **Local network** (`server.rs`): the app opens a port (47800, otherwise a free one).
 //!   Desktop only: on a phone on mobile data (or sharing its connection), the address would
 //!   be useless, and the app opens no port on Android.
@@ -129,11 +129,11 @@ pub struct JamStatus {
     /// Name of the guest on each track the Jam added.
     #[cfg_attr(test, ts(type = "Record<string, string>"))]
     pub guests: HashMap<u64, String>,
-    /// The host's rules (#222, #288), kept from one Jam to the next.
+    /// The host's rules (#222, gitea#288), kept from one Jam to the next.
     pub rules: JamRules,
-    /// Guests may add (suspension specific to the Jam, #288).
+    /// Guests may add (suspension specific to the Jam, gitea#288).
     pub adds_open: bool,
-    /// Guests who added, banned ones included (#288).
+    /// Guests who added, banned ones included (gitea#288).
     pub members: Vec<GuestInfo>,
 }
 
@@ -171,7 +171,7 @@ fn status_of(info: &Mutex<JamInfo>, core: &Core) -> Option<JamStatus> {
     })
 }
 
-/// "Jam" setting (#452): off, it disappears from the UI and no longer starts.
+/// "Jam" setting (gitea#452): off, it disappears from the UI and no longer starts.
 static ENABLED: AtomicBool = AtomicBool::new(true);
 
 pub fn set_enabled(enabled: bool) {
@@ -197,7 +197,7 @@ impl JamState {
         status_of(&running.info, &running.core)
     }
 
-    /// The host's rules (#222, #288), applied to the running Jam if there is one.
+    /// The host's rules (#222, gitea#288), applied to the running Jam if there is one.
     pub fn set_rules(&self, rules: JamRules) -> Option<JamStatus> {
         let slot = self.0.lock().ok()?;
         let running = slot.as_ref()?;
@@ -205,7 +205,7 @@ impl JamState {
         status_of(&running.info, &running.core)
     }
 
-    /// Suspends or reopens the guests' additions (#288).
+    /// Suspends or reopens the guests' additions (gitea#288).
     pub fn set_adds_open(&self, open: bool) -> Option<JamStatus> {
         let slot = self.0.lock().ok()?;
         let running = slot.as_ref()?;
@@ -213,7 +213,7 @@ impl JamState {
         status_of(&running.info, &running.core)
     }
 
-    /// Bans a guest (their pending tracks are removed) or lets them back in (#288).
+    /// Bans a guest (their pending tracks are removed) or lets them back in (gitea#288).
     pub async fn set_guest_banned(&self, id: u32, banned: bool) -> Option<JamStatus> {
         let (info, core, backend) = {
             let slot = self.0.lock().ok()?;
@@ -250,7 +250,7 @@ impl JamState {
         }
         let code = guard::new_code();
         let guests: Arc<Mutex<Guests>> = Arc::default();
-        // Local network: one address = one device, a ban blocks it too (#288).
+        // Local network: one address = one device, a ban blocks it too (gitea#288).
         let ban_ips = mode == JamMode::Local;
         let core = Arc::new(Core::with_rules(
             code.clone(),

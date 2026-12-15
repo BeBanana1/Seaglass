@@ -1,4 +1,4 @@
-// Window full screen (#131), mirror of the state held by the backend. Desktop only: on
+// Window full screen (gitea#131), mirror of the state held by the backend. Desktop only: on
 // Android, the app is already full screen and the commands do not exist.
 
 import { commands, events } from "../ipc";

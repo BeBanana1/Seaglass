@@ -695,7 +695,7 @@
   --control-bg: linear-gradient(#3a3f46, #2a2e34);
 }
 
-/* --- Midnight: OLED black (#338) ----------------------------------------------------- */
+/* --- Midnight: OLED black (gitea#338) ----------------------------------------------------- */
 /* Pure black everywhere (a black pixel is off on an AMOLED screen): panels, bar and
    dialogs are told apart by a thin rule, never by a surface, a blur or a shadow.
    No background; `themes/midnight.css` only turns off the home banner. The accent
@@ -1262,7 +1262,7 @@ body {
   transition: background-color 0.4s;
 }
 
-/* Android (#24): the page goes under the system bars (`viewport-fit=cover`), the shell and
+/* Android (gitea#24): the page goes under the system bars (`viewport-fit=cover`), the shell and
    "Now playing" keep away from them by those margins. No tap highlight, no native menu or
    bounce on long press and scrolling. */
 :root {
@@ -1327,7 +1327,7 @@ input {
   box-shadow: var(--panel-shadow);
 }
 
-/* Android (#146): no backdrop blur under the panels. The animated background made it
+/* Android (gitea#146): no backdrop blur under the panels. The animated background made it
    recompute on every frame (120 Hz on the S21). In Seaglass, the background is already blurred
    at 90 px: nothing changes to the eye. In the other themes with blurred panels, a bit of `--bg`
    in the surface keeps the decoration discreet under the content. */
@@ -1398,7 +1398,7 @@ input {
   color: var(--text-muted);
 }
 
-/* Reduced animations (#351): attribute set by `stores/ui.svelte.ts` according to the setting
+/* Reduced animations (gitea#351): attribute set by `stores/ui.svelte.ts` according to the setting
    and the system's "reduce animations". */
 :root[data-motion="reduced"] *,
 :root[data-motion="reduced"] *::before,

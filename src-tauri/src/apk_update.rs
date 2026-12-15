@@ -1,4 +1,4 @@
-//! Updates of the Android app (#24): Tauri's updater does not handle Android.
+//! Updates of the Android app (gitea#24): Tauri's updater does not handle Android.
 //!
 //! The `android.json` manifest (written by `scripts/release-android.ps1`) is read 20 s after
 //! startup then every 6 h, never in debug (a debug APK, signed with another
@@ -8,7 +8,7 @@
 //! Kotlin plugin hands it to `PackageInstaller`: Android asks for confirmation and checks
 //! itself that the APK carries the same signing key as the installed app.
 //!
-//! Address (#452): `android.json` of the compiled folder (`servers::update_base`); without it,
+//! Address (gitea#452): `android.json` of the compiled folder (`servers::update_base`); without it,
 //! nothing is checked. The periodic check follows "Automatic updates". The folder is either
 //! one on a server, whose APKs must be under it, or the latest GitHub release (#141,
 //! `https://github.com/<owner>/<repo>/releases/latest/download`), whose APKs must be

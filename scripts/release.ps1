@@ -10,7 +10,7 @@
      (`pnpm tauri build`).
   4. Puts the files to publish in `release/`:
        release/latest.json                       manifest read by the updater
-       release/windows.json                      read by the website's download page (#517)
+       release/windows.json                      read by the website's download page (gitea#517)
        release/<version>/Seaglass_<version>_x64-setup.exe
   5. With -Publish: copies `release/` to SEAGLASS_RELEASE_DEST if it is set, sets and pushes
      the git tag `v<version>` (unless it is already on HEAD: Android release), then creates the
@@ -87,8 +87,8 @@ if (-not (Test-Path .env)) { Fail ".env missing: the client ID is injected at bu
 $keyPath = if ($env:SEAGLASS_SIGNING_KEY) { $env:SEAGLASS_SIGNING_KEY } else { Join-Path $HOME '.tauri\seaglass.key' }
 if (-not (Test-Path $keyPath)) { Fail "signing key not found: $keyPath" }
 
-# Same address compiled into the app (#452, read by build.rs) and written into the manifests;
-# public key compiled in too (#489). No default value.
+# Same address compiled into the app (gitea#452, read by build.rs) and written into the manifests;
+# public key compiled in too (gitea#489). No default value.
 $updateBase = Use-UpdateBaseUrl
 # The manifests and files published to the server carry its own address (#141): the same one
 # unless the app reads the GitHub release.
@@ -166,7 +166,7 @@ if (-not $PublishOnly) {
     # From CHANGELOG.md (#49): latest.json is shared with Linux, windows.json feeds the website.
     if (-not $Notes) { $Notes = Get-ReleaseNotes $version 'desktop' }
     # Stamp before the manifest: it decides which platforms are announced (Linux if it was
-    # built on this commit, #314).
+    # built on this commit, gitea#314).
     Write-BuildStamp 'windows' $version
     $announced = Write-UpdaterManifest $version $Notes $serverUrl
     $manifestPath = Join-Path $root 'release\latest.json'
@@ -174,7 +174,7 @@ if (-not $PublishOnly) {
     $item = Get-Item $setup
     $size = [math]::Round($item.Length / 1MB, 1)
 
-    # Manifest of the website's download page (#517), same format as android.json: attached to
+    # Manifest of the website's download page (gitea#517), same format as android.json: attached to
     # the GitHub release (#232), read by publish-site.ps1 when it builds the page.
     $download = [ordered]@{
         version  = $version
@@ -210,7 +210,7 @@ if (-not $Publish) {
 
 if ($dest) {
     Step "publishing to $dest"
-    # latest.json may also announce the AppImage (#314): it must already be online.
+    # latest.json may also announce the AppImage (gitea#314): it must already be online.
     Assert-ManifestOnline $manifestPath $dest @('windows-x86_64')
     # The manifest goes last: the updater only sees the version once the installer is in place.
     # scp target: "host:..." or "user@host:..." (at least 2 characters before ":", so as not to
@@ -227,7 +227,7 @@ if ($dest) {
         # them to 755 / 644 before making the version visible.
         ssh -n $sshHost "chmod 755 '$remotePath/$version' && chmod 644 '$remotePath/$version'/*"
         if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
-        # The download page's manifest (#517), then the updater's last.
+        # The download page's manifest (gitea#517), then the updater's last.
         scp $downloadPath "$dest/windows.json"
         if ($LASTEXITCODE -ne 0) { Fail "scp failed (windows.json)" }
         scp $manifestPath "$dest/latest.json"

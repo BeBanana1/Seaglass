@@ -1,4 +1,4 @@
-//! Listening history synced with the linked computer (#430).
+//! Listening history synced with the linked computer (gitea#430).
 //!
 //! Same link and same server as the handoff: the phone always acts. Each call (`POST
 //! api/plays/sync`) sends a batch of listens from here (since the last send) and asks for the PC's
@@ -176,7 +176,7 @@ pub async fn sync_now(app: &AppHandle, force: bool) -> Result<Option<i64>, Strin
     let Some(mut link) = super::load().await? else {
         return Ok(None);
     };
-    // Link from before #430 or PC without a tunnel until now: ask for the relay route (local
+    // Link from before gitea#430 or PC without a tunnel until now: ask for the relay route (local
     // network only; without an answer, the next sync will try again).
     if link.relay().is_none()
         && let Ok(Some(route)) = link.fetch_relay().await

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds and (on request) publishes the Seaglass Linux AppImage (#313).
+  Builds and (on request) publishes the Seaglass Linux AppImage (gitea#313).
 
 .DESCRIPTION
   1. Checks the git tree, `.env`, the version (`VERSION`) and the WSL build distribution.
@@ -18,7 +18,7 @@
   -PublishOnly skips steps 2 and 3 and publishes the last build, if it was made on this
   commit with a clean tree (`release-all.ps1` builds every platform before publishing).
 
-  The AppImage is signed for the updater (#314) with the Windows installer's key (same
+  The AppImage is signed for the updater (gitea#314) with the Windows installer's key (same
   password, `signing-key.ps1`), passed to WSL through the environment. The build rewrites
   `release/latest.json` (`updater-manifest.ps1`): it announces the AppImage, and the Windows
   installer if it was built on this commit. This manifest is only uploaded by the Windows
@@ -83,8 +83,8 @@ if ($Publish) {
     }
 }
 
-# Same address compiled into the app (#452, read by build.rs, passed to WSL) and written into
-# the manifest. No default value (#489).
+# Same address compiled into the app (gitea#452, read by build.rs, passed to WSL) and written into
+# the manifest. No default value (gitea#489).
 $updateBase = Use-UpdateBaseUrl
 # The manifests and files published to the server carry its own address (#141): the same one
 # unless the app reads the GitHub release.
@@ -130,7 +130,7 @@ if (-not $PublishOnly) {
     Remove-Item $imageOut, $sigOut -ErrorAction SilentlyContinue
     $wslRoot = & $toWsl $root
     $wslOut = & $toWsl $out
-    # Only the repository's files go into WSL (#418): reading /mnt/g there is costly per
+    # Only the repository's files go into WSL (gitea#418): reading /mnt/g there is costly per
     # file, and the tree holds tens of thousands of files the build does not need
     # (worktrees, `relay/target`, Android builds). Tracked files and untracked files that
     # are not ignored (test build with -AllowDirty), except deleted ones, plus `.env` and

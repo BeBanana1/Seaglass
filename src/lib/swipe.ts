@@ -1,4 +1,4 @@
-// Swiping a track row to the right (Android, #174): adds the track to the queue.
+// Swiping a track row to the right (Android, gitea#174): adds the track to the queue.
 // Deliberately not very sensitive, so that scrolling never triggers anything:
 // - `touch-action: pan-y` (the row's CSS): vertical scrolling stays with the browser, which
 //   cancels the gesture (`pointercancel`) as soon as it takes over;

@@ -1,4 +1,4 @@
-//! Favorite themes (#390), at the top of the settings gallery. Pure logic.
+//! Favorite themes (gitea#390), at the top of the settings gallery. Pure logic.
 //!
 //! `UiSettings::favorite_themes` keeps the family identifier (the light theme of
 //! Neumorphism or Alloy, not its dark variant: the UI does the grouping), without duplicates.

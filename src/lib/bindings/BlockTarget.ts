@@ -2,6 +2,6 @@
 import type { TrackId } from "./TrackId";
 
 /**
- * What can be blocked (#334): offered neither by mixes nor by radios.
+ * What can be blocked (gitea#334): offered neither by mixes nor by radios.
  */
 export type BlockTarget = { "kind": "track", id: TrackId, } | { "kind": "artist", id: number, };

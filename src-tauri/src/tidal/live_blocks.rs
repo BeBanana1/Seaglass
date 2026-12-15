@@ -1,4 +1,4 @@
-//! Blocks on the real API (#334), ignored by default.
+//! Blocks on the real API (gitea#334), ignored by default.
 //!
 //! `cargo test live_blocks -- --ignored --nocapture`: **modifies the account**. Blocks then
 //! unblocks a track and an artist that are not in the lists; nothing that was already

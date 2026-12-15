@@ -1,4 +1,4 @@
-//! Film soundtracks (nod #399): `models::Album` has no genre or "soundtrack" type, so
+//! Film soundtracks (nod gitea#399): `models::Album` has no genre or "soundtrack" type, so
 //! this is a short list of albums picked by hand (the user's decision), with no detection
 //! from the title. A list to maintain: a missing album simply does not get the wide
 //! format in "Now playing".

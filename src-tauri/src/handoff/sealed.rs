@@ -1,5 +1,5 @@
 //! End-to-end encrypted packets between the phone and its linked computer, when they go through the
-//! relay (#430). The relay only sees a sequence of bytes.
+//! relay (gitea#430). The relay only sees a sequence of bytes.
 //!
 //! ChaCha20-Poly1305 (`aws-lc-rs`), a 256-bit key drawn by the PC and given to the phone on the
 //! local network only, a random 96-bit nonce per packet. The associated data binds each packet to

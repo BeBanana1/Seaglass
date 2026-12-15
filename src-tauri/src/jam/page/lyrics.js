@@ -1,4 +1,4 @@
-// --- Lyrics (#448) ----------------------------------------------------------------
+// --- Lyrics (gitea#448) ----------------------------------------------------------------
 // Lyrics of the current track only, requested from the host. Synchronized: the current
 // line follows the position, derived from the track's start point (`startedAt`, host time,
 // corrected by the clock offset received with the lyrics) or from the paused position.

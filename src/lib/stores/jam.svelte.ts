@@ -1,4 +1,4 @@
-// Jam (#25): the Jam's state, relay connection and guest names, received from the backend.
+// Jam (gitea#25): the Jam's state, relay connection and guest names, received from the backend.
 // On Android, online only (no Jam on the local network).
 
 import { commands, events, type JamMode, type JamRules, type JamStatus } from "../ipc";
@@ -17,18 +17,18 @@ export const jam = $state<{
   dialogOpen: false,
 });
 
-/** The Jam is offered: turned on in Settings (#452), and desktop (local network at
+/** The Jam is offered: turned on in Settings (gitea#452), and desktop (local network at
  *  least) or a usable relay. */
 export function jamAvailable(desktop: boolean): boolean {
   return ui.settings.jam && (desktop || jam.onlineAvailable);
 }
 
-/** Relay changed in Settings (#452): is the online Jam still offered? */
+/** Relay changed in Settings (gitea#452): is the online Jam still offered? */
 export async function refreshJamOnline() {
   jam.onlineAvailable = await commands.jamOnlineAvailable();
 }
 
-/** "Jam" switch (#452): when turned off, the backend stops the current one. */
+/** "Jam" switch (gitea#452): when turned off, the backend stops the current one. */
 export async function setJamEnabled(enabled: boolean) {
   await setUiToggle("jam", enabled);
   if (!enabled) {
@@ -77,7 +77,7 @@ export async function startJam(mode: JamMode) {
   }
 }
 
-/** Host rules (#222, #288): saved, then applied to the current Jam. */
+/** Host rules (#222, gitea#288): saved, then applied to the current Jam. */
 export async function setJamRules(rules: JamRules) {
   jam.status = await commands.setJamRules(rules);
 }

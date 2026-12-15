@@ -1,4 +1,4 @@
-//! Pasted TIDAL links (#203): `tidal.com/browse/<type>/<id>`, `tidal.com/<type>/<id>`,
+//! Pasted TIDAL links (gitea#203): `tidal.com/browse/<type>/<id>`, `tidal.com/<type>/<id>`,
 //! `listen.tidal.com/…`, with or without scheme, trailing `/u` or parameters, possibly in the
 //! middle of a share text. The text is never sent as is: only the type and
 //! a validated identifier (numeric, uuid or mix id) come out of it. On Android, the same
@@ -45,16 +45,16 @@ pub enum LinkTarget {
     Mix {
         id: String,
     },
-    /// Playlist from another service to import (#328): `link` = clean address, read again by
+    /// Playlist from another service to import (gitea#328): `link` = clean address, read again by
     /// `import_playlist`.
     Import {
         link: String,
     },
-    /// News feed: grouped notification of new releases (#435).
+    /// News feed: grouped notification of new releases (gitea#435).
     Feed,
 }
 
-/// Internal link to the feed, given by Android's grouped notification (#435) to `ShareActivity`.
+/// Internal link to the feed, given by Android's grouped notification (gitea#435) to `ShareActivity`.
 pub(crate) const FEED_LINK: &str = "seaglass://feed";
 
 /// What a link designates, before resolving a track into an album.
@@ -73,8 +73,8 @@ pub async fn open_link(state: State<'_, AppState>, text: String) -> CmdResult<Op
     resolve(&state.tidal, &text).await
 }
 
-/// Link shared to the app on Android ("Share" menu, #203) or page of a tapped
-/// notification (#435), kept until the UI takes it: the app may start with it, before
+/// Link shared to the app on Android ("Share" menu, gitea#203) or page of a tapped
+/// notification (gitea#435), kept until the UI takes it: the app may start with it, before
 /// the WebView is listening.
 static SHARED: Mutex<Option<LinkTarget>> = Mutex::new(None);
 
@@ -104,7 +104,7 @@ pub fn share(app: &AppHandle, text: String) {
 }
 
 /// Keeps `target` for the UI and announces it: "Share" menu, tap on a notification of
-/// new releases (#435).
+/// new releases (gitea#435).
 pub fn open(app: &AppHandle, target: LinkTarget) {
     if let Ok(mut shared) = SHARED.lock() {
         *shared = Some(target);
@@ -136,7 +136,7 @@ pub async fn take_shared_link() -> CmdResult<Option<LinkTarget>> {
     Ok(SHARED.lock().ok().and_then(|mut s| s.take()))
 }
 
-/// `https://tidal.com/…` links given to the app on Android 12+ (#203): the domain is not
+/// `https://tidal.com/…` links given to the app on Android 12+ (gitea#203): the domain is not
 /// ours, the user must enable them in "Open by default".
 #[derive(Debug, Clone, Serialize, serde::Deserialize)]
 pub struct LinkHandling {
@@ -185,7 +185,7 @@ async fn resolve(tidal: &TidalClient, text: &str) -> CmdResult<Option<LinkTarget
         return Ok(Some(LinkTarget::Feed));
     }
     let Some(link) = parse(text) else {
-        // Playlist from another service (#328): the import page opens.
+        // Playlist from another service (gitea#328): the import page opens.
         return match crate::foreign::playlist_ref(text).await {
             Some(Ok(PlaylistRef::YouTube)) => Err(playlists::youtube_unsupported()),
             Some(Ok(playlist)) => Ok(Some(LinkTarget::Import {

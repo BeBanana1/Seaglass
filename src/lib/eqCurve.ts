@@ -1,4 +1,4 @@
-// Response curve of an equalizer profile (#428), for display only: the sound
+// Response curve of an equalizer profile (gitea#428), for display only: the sound
 // is filtered by mpv (`mpv/filters.rs`). Biquads from R. Bristow-Johnson's "Audio EQ
 // Cookbook", the same as libavfilter's (`equalizer`, `bass`, `treble` with `t=q`) and
 // AutoEQ's.

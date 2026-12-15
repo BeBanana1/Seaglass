@@ -7,7 +7,7 @@ export interface MenuItem {
   label: string;
   icon?: IconName;
   filled?: boolean;
-  /** Choice in a list of options (sort, #182): a check mark instead of the icon if true. */
+  /** Choice in a list of options (sort, gitea#182): a check mark instead of the icon if true. */
   checked?: boolean;
   action: () => unknown;
 }

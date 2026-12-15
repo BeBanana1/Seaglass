@@ -1,4 +1,4 @@
-//! Import of an AutoEQ profile (#428): the "ParametricEQ.txt" file, the Equalizer APO format
+//! Import of an AutoEQ profile (gitea#428): the "ParametricEQ.txt" file, the Equalizer APO format
 //! that AutoEQ publishes for each headphone.
 //!
 //! ```text

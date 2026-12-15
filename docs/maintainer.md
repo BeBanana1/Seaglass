@@ -18,7 +18,7 @@ Instructions specific to the maintainer's machine and accounts, for any coding a
 
 ## Gitea archive
 
-- The former repository on `https://git.bebanana.ch` (Gitea, private, sign-in required everywhere) is only an archive: the old issues and PRs up to #528, with the history **before** the 2026-11-22 rewrite (author addresses replaced before publishing on GitHub, so every commit hash changed; a `#n` up to 528 in an old commit refers to a Gitea issue or PR). A Gitea pull mirror keeps a private copy of the GitHub repository. Local remote: `gitea`. Nothing is pushed there anymore.
+- The former repository on `https://git.bebanana.ch` (Gitea, private, sign-in required everywhere) is only an archive: the old issues and PRs (`gitea#1` to `gitea#528`), with the history **before** the 2026-11-22 rewrite (author addresses replaced before publishing on GitHub, so every commit hash changed). Code and docs write them `gitea#n`; a `#n` in a commit message older than 2026-11-22 or a `CHANGELOG.md` entry up to 0.5.106 is a Gitea one (`AGENTS.md`, "Repository"). A Gitea pull mirror keeps a private copy of the GitHub repository. Local remote: `gitea`. Nothing is pushed there anymore.
 
 ## Machines and devices
 

@@ -1,4 +1,4 @@
-//! Exchange of the listening history with another device (#430).
+//! Exchange of the listening history with another device (gitea#430).
 //!
 //! A play is identified by its track and its timestamp (ms): the merge keeps one row per
 //! pair, whatever device sends it, and a batch can be sent again safely. `plays.device`
@@ -52,7 +52,7 @@ pub struct SyncPlay {
     /// Secondes.
     #[serde(default)]
     pub duration: Option<i64>,
-    /// Format played (#524); absent from older versions, which ignore it.
+    /// Format played (gitea#524); absent from older versions, which ignore it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<PlayFormat>,
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Easter eggs (#399): SVG filter turning covers into big pixels (keyboard sequence), applied
+  // Easter eggs (gitea#399): SVG filter turning covers into big pixels (keyboard sequence), applied
   // to images only during the effect. The images themselves do not change.
 </script>
 

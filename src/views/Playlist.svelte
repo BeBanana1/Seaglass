@@ -32,14 +32,14 @@
   import { platform } from "../lib/platform.svelte";
   import { ui } from "../lib/stores/ui.svelte";
 
-  /** Easter egg (#399): one empty playlist in ten announces a missing track. Drawn once
+  /** Easter egg (gitea#399): one empty playlist in ten announces a missing track. Drawn once
    *  per opened page. */
   const missingTrack =
     Math.random() < 0.1 || (import.meta.env.DEV && location.search.includes("egg=404"));
 
   const SORT_KEYS: SortKey[] = ["position", "added", "title", "artist", "album", "duration"];
   const DEFAULT_SORT = PLAYLIST_DEFAULT_SORT;
-  // "Loading…" only if opening takes a while: nothing flickers on a fast page (#152).
+  // "Loading…" only if opening takes a while: nothing flickers on a fast page (gitea#152).
   const LOADING_DELAY_MS = 300;
 
   let { uuid }: { uuid: string } = $props();
@@ -61,7 +61,7 @@
     query = "";
     editing = false;
     cleaning = false;
-    // Remembered sort for this playlist (#93); the filter starts empty.
+    // Remembered sort for this playlist (gitea#93); the filter starts empty.
     sort = untrack(() => listSort(target, DEFAULT_SORT));
     const timer = setTimeout(() => (slow = true), LOADING_DELAY_MS);
     open(target);
@@ -79,7 +79,7 @@
     saveListSort(uuid, next).catch((e) => pushToast({ level: "error", message: String(e) }));
   }
 
-  // Copy kept by the backend shown at once (#152), then checked: it is only
+  // Copy kept by the backend shown at once (gitea#152), then checked: it is only
   // replaced if the playlist changed since.
   async function open(target: string) {
     const cached = await commands.cachedPlaylist(target).catch(() => null);
@@ -112,7 +112,7 @@
     if (!entry) return;
     try {
       await commands.removeFromPlaylist(uuid, entry.position - 1, entry.track.id);
-      // Undoable (#349): the track returns to its position, with a new date added.
+      // Undoable (gitea#349): the track returns to its position, with a new date added.
       const [playlist, position, id] = [uuid, entry.position - 1, entry.track.id];
       pushUndoToast(
         t.views.playlist.removed(fullTitle(entry.track)),
@@ -125,7 +125,7 @@
     notePlaylistChange(uuid);
   }
 
-  // Multiple selection (#332): all the displayed positions of the selected tracks, in
+  // Multiple selection (gitea#332): all the displayed positions of the selected tracks, in
   // one request; undoable, each track returns to its position.
   async function removeSelected(ids: ReadonlySet<TrackId>) {
     const playlist = uuid;
@@ -158,7 +158,7 @@
     notePlaylistChange(playlist);
   }
 
-  // Reordering (#201): only on your playlists, in the original order and without a
+  // Reordering (gitea#201): only on your playlists, in the original order and without a
   // filter (the displayed positions are then those of the playlist). The displayed order changes
   // after confirmation, without rereading the playlist: right after a write, the API
   // sometimes still returns the old order.
@@ -207,7 +207,7 @@
   }
 
   // Play / Shuffle follow the sort; a click on a track sets the whole sorted list
-  // as the context, even filtered (#496), and starts from that track.
+  // as the context, even filtered (gitea#496), and starts from that track.
   const sorted = $derived(page ? sortTracks(listTracks(page.tracks), sort) : []);
   const shown = $derived(filterTracks(sorted, query));
 </script>
@@ -219,7 +219,7 @@
     {#if slow}<p class="muted">{t.common.loading}</p>{/if}
   {:else}
     {@const playlist = page.playlist}
-    <!-- Android: header hidden during a search in the playlist (#151). -->
+    <!-- Android: header hidden during a search in the playlist (gitea#151). -->
     {#if !listSearch.active}
       <PageHeader
         image={playlist.imageUrl}
@@ -250,7 +250,7 @@
         total={page.tracks.length}
       />
     {/if}
-    <!-- Android: no numbers, they clutter more than they help (#162). -->
+    <!-- Android: no numbers, they clutter more than they help (gitea#162). -->
     {#if shown.length === 0 && query.trim()}
       <p class="muted empty">{t.library.noMatch(query.trim())}</p>
     {:else if page.tracks.length === 0}

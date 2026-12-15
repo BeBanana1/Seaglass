@@ -3,7 +3,7 @@
 import { num } from "./state.svelte";
 
 export const fr = {
-  /** Badge of AI-generated tracks and albums (#369). */
+  /** Badge of AI-generated tracks and albums (gitea#369). */
   ai: "IA",
   nav: {
     home: "Accueil",

@@ -1,6 +1,6 @@
-# Linux (#17)
+# Linux (gitea#17)
 
-Status: the AppImage is built and published alongside Windows and Android (`pnpm release:all`, #313), with signed automatic updates (#314). mpv comes from the system (`apt install mpv`), it is not bundled.
+Status: the AppImage is built and published alongside Windows and Android (`pnpm release:all`, gitea#313), with signed automatic updates (gitea#314). mpv comes from the system (`apt install mpv`), it is not bundled.
 
 ## What differs from the Windows desktop
 
@@ -9,16 +9,16 @@ Status: the AppImage is built and published alongside Windows and Android (`pnpm
 | Audio output | `--ao=wasapi` | `--ao=pipewire,pulse,alsa`: mpv takes the first one that opens (`mpv::device::AO`) |
 | Device list | `wasapi/` entries | entries of the first driver present among `pipewire/`, `pulse/`, `alsa/` (`device::pick`): otherwise PipeWire shows up again through its PulseAudio layer and through ALSA |
 | Default device name | `IMMDeviceEnumerator` | unknown (`system_default_id` returns `None`): the signal path shows "system default" |
-| Exclusive mode (#245) | `--audio-exclusive` | not offered: neither PipeWire nor PulseAudio provide it through mpv, the switch is hidden (`exclusive_available`) |
-| mpv | bundled; `PATH` only in debug (#261) | the system's (`PATH`, in release too: `execvp` does not search the current folder) |
+| Exclusive mode (gitea#245) | `--audio-exclusive` | not offered: neither PipeWire nor PulseAudio provide it through mpv, the switch is hidden (`exclusive_available`) |
+| mpv | bundled; `PATH` only in debug (gitea#261) | the system's (`PATH`, in release too: `execvp` does not search the current folder) |
 | Stopping mpv on a crash | Job Object (`mpv/job.rs`) | `prctl(PR_SET_PDEATHSIG, SIGKILL)` (`process::die_with_parent`) |
 | mpv IPC | named pipe | Unix socket in `$XDG_RUNTIME_DIR` (falling back to the temporary folder) |
 | Sign-in | WebView2 window, redirect intercepted | system browser, redirect address pasted into the app (see below) |
-| Media controls | SMTC | MPRIS (`integrations/mpris/`, `zbus` 5, #312; details in [`system.md`](system.md)) |
-| Notifications | WinRT toast | `org.freedesktop.Notifications` over D-Bus (`integrations/notify/dbus.rs`, #435) |
-| Discord presence | Windows named pipe | `$XDG_RUNTIME_DIR/discord-ipc-<n>` (plus `/tmp`, XDG config/cache/runtime dirs, #215) |
-| Updates | signed NSIS installer | signed AppImage (`latest.json`, #314) |
-| Tokens | Credential Manager (`windows-native`) | Secret Service (`sync-secret-service` + `crypto-rust`, a Linux-target-only dependency in `Cargo.toml`): needs a keyring (GNOME Keyring, KWallet). Without a backend, `keyring` 3 falls back to an **in-memory** store and the session is lost on close: that was the case before (#17). With no service available, sign-in fails with an error instead of silently losing the session. `secret-service` and `zbus` 4 appear in `Cargo.lock` through an optional `keyring` feature, without being compiled |
+| Media controls | SMTC | MPRIS (`integrations/mpris/`, `zbus` 5, gitea#312; details in [`system.md`](system.md)) |
+| Notifications | WinRT toast | `org.freedesktop.Notifications` over D-Bus (`integrations/notify/dbus.rs`, gitea#435) |
+| Discord presence | Windows named pipe | `$XDG_RUNTIME_DIR/discord-ipc-<n>` (plus `/tmp`, XDG config/cache/runtime dirs, gitea#215) |
+| Updates | signed NSIS installer | signed AppImage (`latest.json`, gitea#314) |
+| Tokens | Credential Manager (`windows-native`) | Secret Service (`sync-secret-service` + `crypto-rust`, a Linux-target-only dependency in `Cargo.toml`): needs a keyring (GNOME Keyring, KWallet). Without a backend, `keyring` 3 falls back to an **in-memory** store and the session is lost on close: that was the case before (gitea#17). With no service available, sign-in fails with an error instead of silently losing the session. `secret-service` and `zbus` 4 appear in `Cargo.lock` through an optional `keyring` feature, without being compiled |
 
 Bit-perfect: PipeWire follows the stream's sample rate if `default.clock.allowed-rates` contains
 44.1 and 48 kHz (and their multiples) in its configuration; otherwise it resamples. Direct
@@ -79,7 +79,7 @@ system GStreamer, showed it. With linuxdeploy's `gstreamer` plugin (it needs
 The AppImage is launched with `--appimage-extract-and-run` (no FUSE in WSL). The
 `wsl.exe` session that launched it must stay open: the app stops with it.
 
-## Release (#313)
+## Release (gitea#313)
 
 The published AppImage is built on **Ubuntu 22.04**, in a dedicated WSL distribution
 (`Ubuntu-22.04`), not in the test one (24.04). An AppImage requires the glibc of the
@@ -97,11 +97,11 @@ Debian 12, Mint 21, Fedora 36 and newer (stated on the download page).
   which accepts `-SkipLinux`). `pnpm build` on Windows, then `scripts/linux-build.sh` in
   the distribution: copies only the repository's files into `~/seaglass-release`
   (`git ls-files`, plus `.env` and `dist/`, list in `release/.build/linux-files.txt`),
-  after emptying the previous copy except `src-tauri/target` (#418). Reading `/mnt/g` is
+  after emptying the previous copy except `src-tauri/target` (gitea#418). Reading `/mnt/g` is
   expensive per file: the old `rsync` of the whole tree took `.claude/worktrees` along (88,000
   files, 62 GB) and `relay/target`, and it was the slowest step of the build; copying ~560
   files takes about 8 s. Then
-  `cargo tauri build --bundles appimage`, signed for the updater (#314, key through `WSLENV`), then
+  `cargo tauri build --bundles appimage`, signed for the updater (gitea#314, key through `WSLENV`), then
   a **glibc check**: the highest `GLIBC_x.y` required by the binary and by the `.so` files
   of the `AppDir` must be ≤ `SEAGLASS_LINUX_GLIBC_MAX` (2.35 by default), otherwise the build
   fails. Outputs: `release/<version>/Seaglass_<version>_amd64.AppImage` and its `.sig`,
@@ -116,11 +116,11 @@ Debian 12, Mint 21, Fedora 36 and newer (stated on the download page).
   start; the build distribution has no session bus (its systemd user session
   does not start), so MPRIS is missing there, with a simple warning.
 - **mpv 0.34** (Ubuntu 22.04, the oldest version targeted; Debian 12 has 0.35):
-  `loadfile` with named arguments (#316) accepted, with `start` and `af` applied;
+  `loadfile` with named arguments (gitea#316) accepted, with `start` and `af` applied;
   `seaglass.conf` only gives the two already known warnings (`media-controls`,
   `wasapi-exclusive-buffer`).
 
-## Updates (#314)
+## Updates (gitea#314)
 
 How it works and the manifest: `release.md` ("Updates" and "Updater manifest"
 bullets). End-to-end test on 2026-11-11 (0.5.8), with a **throwaway test key**
@@ -144,7 +144,7 @@ fake 0.5.9 through `"version"` in `--config`), launched on 24.04 as a **real App
 During these tests, WSLg's `pulse` output froze (mpv stuck at 0 % with or without
 the app): playback could not be rechecked on the updated AppImage.
 
-## mpv environment under AppImage (#320)
+## mpv environment under AppImage (gitea#320)
 
 The `AppRun` sets variables that point into the mount point (`LD_LIBRARY_PATH`,
 `GST_PLUGIN_*`, `GIO_MODULE_DIR`, `GTK_*`, `GDK_PIXBUF_MODULE_FILE`, `PYTHONHOME`,
@@ -196,13 +196,13 @@ A real desktop (GNOME, KDE) has this keyring as soon as the session opens.
 - Session kept after restarting the app, gapless playback between the tracks
   of an album, queue and current track resumed paused on restart.
 
-- `loadfile` (#316): the positional form `loadfile <url> <flags> -1 <options>` only exists
+- `loadfile` (gitea#316): the positional form `loadfile <url> <flags> -1 <options>` only exists
   since mpv 0.38 (`index` argument added before `options`). Ubuntu 24.04's mpv 0.37
   answered `invalid parameter` to any resume at a position and to normalization. The
   engine now sends `loadfile` with **named arguments**
   (`{"name": "loadfile", "url", "flags", "options"}`), understood by 0.37 as well as 0.41:
   `live_per_file_af` passes in both cases, and resuming the queue at 91 s plays.
-- Media controls (MPRIS, #312) driven by `playerctl`: see `system.md`. To try it
+- Media controls (MPRIS, gitea#312) driven by `playerctl`: see `system.md`. To try it
   without an AppImage: `cargo tauri build --no-bundle` with the same configuration, then
   `target/release/seaglass` (same data folder, same keyring).
 

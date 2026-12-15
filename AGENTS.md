@@ -3,7 +3,7 @@
 Unofficial TIDAL client for Windows, Android and Linux, with a fully custom UI and lossless / bit-perfect playback handed to mpv on desktop (Media3 on Android).
 Personal project, Windows first.
 
-> Status: current version in `VERSION`, log in [`CHANGELOG.md`](CHANGELOG.md) (a published version has a `v<version>` tag). Phases 0 to 5 shipped (WASAPI exclusive mode in 0.5.0, #245). Android APK (#24, [`docs/android.md`](docs/android.md)) and Linux AppImage (#17, [`docs/linux.md`](docs/linux.md)) are shipped and updated alongside Windows (`pnpm release:all`).
+> Status: current version in `VERSION`, log in [`CHANGELOG.md`](CHANGELOG.md) (a published version has a `v<version>` tag). Phases 0 to 5 shipped (WASAPI exclusive mode in 0.5.0, gitea#245). Android APK (gitea#24, [`docs/android.md`](docs/android.md)) and Linux AppImage (gitea#17, [`docs/linux.md`](docs/linux.md)) are shipped and updated alongside Windows (`pnpm release:all`).
 
 This file holds the instructions for any coding agent. It only keeps what matters for every task. Implementation notes live in `docs/`: see "Documentation" below and read the area's file before touching it. What is specific to one tool stays in its own file (`CLAUDE.md` and `.claude/` for Claude Code, `GEMINI.md` for Gemini CLI).
 
@@ -25,12 +25,12 @@ This file holds the instructions for any coding agent. It only keeps what matter
 | Audio | mpv driven over JSON IPC (named pipe on Windows, Unix socket on Linux; Tauri sidecar in Windows release builds); Media3 on Android |
 | Storage | SQLite (`rusqlite`) for the queue, settings and metadata cache |
 | Secrets | `keyring` (Windows Credential Manager, Linux Secret Service via `sync-secret-service`) and Android Keystore |
-| Integrations | Windows SMTC (`windows` crate), MPRIS on Linux (`zbus` 5, already pulled in by the plugins, #312), notification area icon (`tauri`, `tray-icon` feature), Discord presence (hand-written IPC, #215), ListenBrainz (#431) and Last.fm (`md-5`, #154) scrobbling |
+| Integrations | Windows SMTC (`windows` crate), MPRIS on Linux (`zbus` 5, already pulled in by the plugins, gitea#312), notification area icon (`tauri`, `tray-icon` feature), Discord presence (hand-written IPC, gitea#215), ListenBrainz (gitea#431) and Last.fm (`md-5`, #154) scrobbling |
 | Type generation | `ts-rs` (dev-dependency only: TypeScript types for the UI from the Rust ones, #44) |
 | End-to-end tests | WebDriver for WebView2 (`msedgedriver`, fetched to match the runtime, attached to the app), `webdriverio` in its own package `e2e/`, `e2e` Cargo feature (fake TIDAL server and engine, #111) |
-| Website | Astro + Starlight in `site/` (own package, not shipped in the app, GitHub #18) |
+| Website | Astro + Starlight in `site/` (own package, not shipped in the app, #18) |
 | Updates | `tauri-plugin-updater` (signed NSIS installer and Linux AppImage, `latest.json` manifest) and Android APK updates (`apk_update.rs`, `android.json`, GitHub releases #141) |
-| System | `tauri-plugin-autostart` (launch at startup, driven from Rust only), `tauri-plugin-single-instance` (single instance, #83), `tauri-plugin-opener` (links in the browser, from Rust only, #188), `tauri-plugin-global-shortcut` (global shortcuts, from Rust only, #413), `qrcode` without its default features (Jam QR code as SVG, #25), `tokio-tungstenite` (connection to the Jam relay, #25; with `rustls`, `rustls-platform-verifier` and `futures-util` as direct dependencies, already compiled by `reqwest`), `aws-lc-rs` (ChaCha20-Poly1305 end-to-end encryption for handoff/history tunnel, #430), `jni` + `ndk-context` + `tauri-plugin-seaglass-mobile` (Android native bridge) |
+| System | `tauri-plugin-autostart` (launch at startup, driven from Rust only), `tauri-plugin-single-instance` (single instance, gitea#83), `tauri-plugin-opener` (links in the browser, from Rust only, gitea#188), `tauri-plugin-global-shortcut` (global shortcuts, from Rust only, gitea#413), `qrcode` without its default features (Jam QR code as SVG, gitea#25), `tokio-tungstenite` (connection to the Jam relay, gitea#25; with `rustls`, `rustls-platform-verifier` and `futures-util` as direct dependencies, already compiled by `reqwest`), `aws-lc-rs` (ChaCha20-Poly1305 end-to-end encryption for handoff/history tunnel, gitea#430), `jni` + `ndk-context` + `tauri-plugin-seaglass-mobile` (Android native bridge) |
 
 Ask before adding a dependency that is not in this list. Asking is not avoiding: when a maintained, standard package does exactly the job, propose it rather than hand-writing and maintaining a local equivalent (a generation script, a copied file, a reimplementation). Weigh and state in the proposal: maintenance and popularity, GPL-compatible license, transitive dependencies and install scripts, build-time only vs shipped, cost in compile time and bundle / APK size. Prefer a dev-only or build-time dependency over a runtime one; for Rust, check whether a crate already compiled by the stack covers it first.
 
@@ -46,9 +46,9 @@ seaglass/
 ├─ .github/                  # CI (workflows/ci.yml, workflows/codeql.yml, dependabot.yml), issue and PR templates
 ├─ scripts/                  # release, Android/Linux/site publishing, screenshots, CI helpers
 ├─ spike/                    # phase 0: throwaway Python scripts
-├─ relay/                    # Jam relay (#25): separate crate, Docker behind Caddy
+├─ relay/                    # Jam relay (gitea#25): separate crate, Docker behind Caddy
 ├─ e2e/                      # end-to-end smoke tests (#111): fake TIDAL server, WebdriverIO, own package
-├─ site/                     # project website (#517): Astro + Starlight (GitHub #18), own package, scripts/publish-site.ps1
+├─ site/                     # project website (gitea#517): Astro + Starlight (#18), own package, scripts/publish-site.ps1
 ├─ src/                      # Svelte frontend
 │  ├─ app/                   # App.svelte's logic: shell state, Android Back, outside requests, window events
 │  ├─ lib/ipc.ts             # typed wrappers for Tauri commands and events
@@ -65,32 +65,32 @@ seaglass/
    ├─ mpv/seaglass.conf        # mpv config dedicated to the app
    └─ src/
       ├─ lib.rs              # Tauri setup, task startup
-      ├─ content.rs          # filter on offered content (explicit #368, AI #369)
+      ├─ content.rs          # filter on offered content (explicit gitea#368, AI gitea#369)
       ├─ engine.rs           # playback engine contract (`Op`, `Event`, `Engine` trait)
       ├─ android.rs          # Android JNI bridge helpers (secrets, links, shortcuts, crash setup, remote volume keys)
       ├─ media3.rs           # Android Media3 engine (plugin `plugins/seaglass-mobile`)
       ├─ updater.rs          # Desktop self-updates (`latest.json` manifest)
       ├─ apk_update.rs       # Android app updates (`android.json` manifest, APK, GitHub releases #141)
       ├─ export.rs           # library export (JSON and CSV)
-      ├─ jam/                # Jam (#25): api.rs (shared rules), backend.rs (the app's side), server.rs (local network), relay.rs (online), page/, remote/ (remote control, #336)
+      ├─ jam/                # Jam (gitea#25): api.rs (shared rules), backend.rs (the app's side), server.rs (local network), relay.rs (online), page/, remote/ (remote control, gitea#336)
       ├─ logs/               # on-disk log, crash reports (#192)
       ├─ i18n.rs             # effective language, translated messages (`tr`, `trf!`), TIDAL locale
       ├─ commands/           # auth.rs, player.rs, catalog.rs, collection.rs, custom_smart_lists/, settings/ (playback.rs, system.rs…)…: validate input then delegate
-      ├─ tidal/              # auth.rs, api.rs, session.rs (sign-in state, token refresh), request.rs (authenticated calls), catalog.rs, home.rs (paged home), playlist.rs (cached pages), mix.rs (mixes, radios), hires.rs + twin.rs (hi-res editions), credits.rs, raw.rs (raw JSON), paging.rs (paged lists), models/, cache.rs, manifest.rs (DRM), soundtracks.rs (curated soundtracks, #399), folders.rs (playlist folders, #331), playlog.rs (play log reported to TIDAL, #34), pushkin.rs + pushkin/lifecycle.rs (one stream per account, #35)
+      ├─ tidal/              # auth.rs, api.rs, session.rs (sign-in state, token refresh), request.rs (authenticated calls), catalog.rs, home.rs (paged home), playlist.rs (cached pages), mix.rs (mixes, radios), hires.rs + twin.rs (hi-res editions), credits.rs, raw.rs (raw JSON), paging.rs (paged lists), models/, cache.rs, manifest.rs (DRM), soundtracks.rs (curated soundtracks, gitea#399), folders.rs (playlist folders, gitea#331), playlog.rs (play log reported to TIDAL, #34), pushkin.rs + pushkin/lifecycle.rs (one stream per account, #35)
       ├─ player/             # actor.rs, command.rs (`Cmd`), dispatch.rs, playback.rs (engine window), controls.rs, queue.rs, state.rs, eq.rs, exclusive.rs, blind/…
       ├─ mpv/                # engine.rs (mpv engine), process.rs, ipc.rs, events.rs, serve.rs (MPDs served over local HTTP)
       ├─ store/              # SQLite (including snapshots.rs, smart_rules/, scrobbles.rs…)
       ├─ e2e/                # `e2e` feature only (#111): in-memory keyring, fake engine; tidal/e2e.rs routes TIDAL to the fake server
       ├─ tls.rs              # TLS config of the app's WebSockets (Jam relay, tunnel, Pushkin)
-      ├─ handoff/            # playback handoff and in-app remote control with the linked computer (#414, #176, #192): transport.rs, credentials.rs, sealed.rs, lan.rs (sealed calls on the local network), history.rs, remote/
-      ├─ foreign/            # links from other services: Jam (#229, links.rs, meta.rs, matching.rs), playlist import (#328, playlists.rs, import.rs)
-      └─ integrations/       # mod.rs (NowPlaying, Observers), smtc.rs, mpris/ (Linux), tray.rs, thumbbar/, notify/, hotkeys.rs, media_session.rs, car/ (Android Auto, GitHub #204), page_visibility.rs, discord/ (Discord presence), scrobble/ (ListenBrainz #431, Last.fm #154)
+      ├─ handoff/            # playback handoff and in-app remote control with the linked computer (gitea#414, #176, #192): transport.rs, credentials.rs, sealed.rs, lan.rs (sealed calls on the local network), history.rs, remote/
+      ├─ foreign/            # links from other services: Jam (gitea#229, links.rs, meta.rs, matching.rs), playlist import (gitea#328, playlists.rs, import.rs)
+      └─ integrations/       # mod.rs (NowPlaying, Observers), smtc.rs, mpris/ (Linux), tray.rs, thumbbar/, notify/, hotkeys.rs, media_session.rs, car/ (Android Auto, #204), page_visibility.rs, discord/ (Discord presence), scrobble/ (ListenBrainz gitea#431, Last.fm #154)
 ```
 
 ## Player architecture
 
 - **Single actor.** One tokio task owns `Player` (queue + state). Everything goes through an `mpsc::Sender<Cmd>`: UI commands, engine events, SMTC. No `Mutex` on the player state.
-- **Playback engine** (`engine.rs`, 0.4.42, #24): the actor only sends semantic operations (`Op::Play`, `Preload`, `RemoveNext`, `DropPrevious`, `Seek`, `LoopCurrent`, `Volume`, `CurrentFilters`…) and receives already translated `Event`s (`Position`, `Advanced`, `Ended(End::Eof | OutputFailed | Error)`, `Stopped`…). `mpv/engine.rs` (`MpvEngine`) translates both ways (`commands`, `translate`, pure tested logic; `cargo test live_engine_window -- --ignored --nocapture` with a real mpv). No mpv JSON command outside `mpv/`. Android's Media3 engine implements the same `Engine` trait. `AudioDevice` and `CacheSize` stay in `mpv` (desktop settings).
+- **Playback engine** (`engine.rs`, 0.4.42, gitea#24): the actor only sends semantic operations (`Op::Play`, `Preload`, `RemoveNext`, `DropPrevious`, `Seek`, `LoopCurrent`, `Volume`, `CurrentFilters`…) and receives already translated `Event`s (`Position`, `Advanced`, `Ended(End::Eof | OutputFailed | Error)`, `Stopped`…). `mpv/engine.rs` (`MpvEngine`) translates both ways (`commands`, `translate`, pure tested logic; `cargo test live_engine_window -- --ignored --nocapture` with a real mpv). No mpv JSON command outside `mpv/`. Android's Media3 engine implements the same `Engine` trait. `AudioDevice` and `CacheSize` stay in `mpv` (desktop settings).
 - **Queue** (`player/queue.rs`):
   - `context: Vec<TrackId>` (original album / playlist), `order: Vec<usize>` (play order, shuffled or not), `pos`
   - `manual: VecDeque<Entry>` takes priority over the context ("Play next" = `push_front`, "Add to queue" = `push_back`; each `Entry` pairs a `TrackId` with its `Origin`)
@@ -113,8 +113,8 @@ seaglass/
 1. ~~**Skeleton**~~ ✅: Tauri + Svelte, `mpv/` module (process + IPC + events), `login` (PKCE), `search`, `play`, `toggle_pause`, `seek` commands. Minimal player actor (one track at a time).
 2. ~~**Queue**~~ ✅: `queue.rs` (tested), gapless, retry on error, repeat One through `loop-file`, SQLite persistence.
 3. ~~**Views**~~ ✅: home, multi-type search, album, artist, playlist, library (playlists, albums, artists, tracks).
-4. ~~**Integrations + UI**~~ ✅: SMTC; Seaglass / Studio / Atelier / Acidwave / Surrealism themes, "Now playing" view, signal path, keyboard shortcuts. Discord presence in 0.4.92 (#215); ListenBrainz (#431) and Last.fm (#154) scrobbling.
-5. ~~**Polish**~~ ✅: NSIS installer, bundled mpv + Job Object, signed updates, release script; update hosting (v0.4.4 published); CI; mixes and radios (0.4.8); WASAPI exclusive mode (0.5.0, #245).
+4. ~~**Integrations + UI**~~ ✅: SMTC; Seaglass / Studio / Atelier / Acidwave / Surrealism themes, "Now playing" view, signal path, keyboard shortcuts. Discord presence in 0.4.92 (gitea#215); ListenBrainz (gitea#431) and Last.fm (#154) scrobbling.
+5. ~~**Polish**~~ ✅: NSIS installer, bundled mpv + Job Object, signed updates, release script; update hosting (v0.4.4 published); CI; mixes and radios (0.4.8); WASAPI exclusive mode (0.5.0, gitea#245).
 
 ## Documentation
 
@@ -176,7 +176,7 @@ pnpm release:all -Publish                         # Windows + Android + Linux (W
 
 ## Issues and pull requests
 
-- **Repository**: [`BeBanana1/Seaglass`](https://github.com/BeBanana1/Seaglass) on GitHub (issues, PRs, CI, releases). The former Gitea repository is a private archive (`docs/maintainer.md`): a `#n` up to 528 in a commit older than 2026-11-22 refers to a Gitea issue or PR, not a GitHub one.
+- **Repository**: [`BeBanana1/Seaglass`](https://github.com/BeBanana1/Seaglass) on GitHub (issues, PRs, CI, releases). The former Gitea repository is a private archive (`docs/maintainer.md`). In code and docs, a Gitea issue or PR is written `gitea#n` and a bare `#n` is always a GitHub one (#247). Two places keep the old form: commit messages older than 2026-11-22 and `CHANGELOG.md` entries up to 0.5.106, whose `#n` (up to 528) are Gitea's.
 - **Labels**: `platform/android` | `platform/windows` | `platform/linux` (one at most; none = all), `type/bug` | `feature` | `improvement` | `perf` | `security` | `chore` | `docs` (one), `area/player` | `tidal` | `ui` | `theme` | `library` | `release` | `ci` (several allowed), `status/needs-info` | `blocked` | `wontdo` | `duplicate` (one at most; GitHub does not enforce it). Every issue created or handled gets at least one `type/` and one `area/`; `status/needs-info` when it waits for an answer from the maintainer or the reporter, removed once they answered; `status/wontdo` on a rejected proposal.
 - To handle an issue: read it with its comments, post a comment with the plan before coding, work on an `issue-<n>-<topic>` branch, reference the issue in the commit (`fix(ui): … (#8)`) and open a PR to `main` with `Closes #<n>`. Answer in the issue when a question comes up rather than guessing.
 - **Several issues in a row**: open each issue's PR as soon as its branch is verified and pushed, before moving to the next one, so that CI jobs spread out instead of piling up at the end. Each change set bumps `VERSION` and `CHANGELOG.md`: branch off the previous branch rather than `main` (stacked PRs, otherwise they conflict) and state the merge order in each description. On GitHub, a stacked PR only moves its base to `main` when the branch below it is deleted on merge ("Automatically delete head branches"); otherwise it merges into that branch and never reaches `main` (seen with #2): check the base before merging.

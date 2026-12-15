@@ -47,7 +47,7 @@ pub async fn album(state: State<'_, AppState>, id: u64) -> CmdResult<AlbumPage> 
     state.tidal.album(id).await.map(filtered).map_err(err)
 }
 
-/// Other versions of the album and other albums by the artist (#350), after the page itself.
+/// Other versions of the album and other albums by the artist (gitea#350), after the page itself.
 #[tauri::command]
 pub async fn album_related(state: State<'_, AppState>, id: u64) -> CmdResult<AlbumRelated> {
     Ok(filtered(state.tidal.album_related(id).await))
@@ -59,7 +59,7 @@ pub async fn artist(state: State<'_, AppState>, id: u64) -> CmdResult<ArtistPage
 }
 
 /// Up-to-date playlist page, or `null` if it has not changed since `revision` (the
-/// `revision` of the page already displayed, #152).
+/// `revision` of the page already displayed, gitea#152).
 #[tauri::command]
 pub async fn playlist(
     state: State<'_, AppState>,
@@ -91,13 +91,13 @@ pub(super) fn check_playlist_uuid(uuid: &str) -> CmdResult<()> {
     }
 }
 
-/// Biography, similar artists and "Appears on" (#205), after the page itself.
+/// Biography, similar artists and "Appears on" (gitea#205), after the page itself.
 #[tauri::command]
 pub async fn artist_extra(state: State<'_, AppState>, id: u64) -> CmdResult<ArtistExtra> {
     Ok(filtered(state.tidal.artist_extra(id).await))
 }
 
-/// Tracks where a person is credited (#429), in batches: `offset` = `nextOffset` of the
+/// Tracks where a person is credited (gitea#429), in batches: `offset` = `nextOffset` of the
 /// previous batch, 0 for the page.
 #[tauri::command]
 pub async fn contributor(
@@ -152,7 +152,7 @@ pub async fn library_tracks(
     Ok(tracks)
 }
 
-// As for tracks, each full list updates the displayed favorites (#81).
+// As for tracks, each full list updates the displayed favorites (gitea#81).
 #[tauri::command]
 pub async fn library_albums(
     app: AppHandle,
@@ -196,7 +196,7 @@ pub async fn library_playlists(
 )]
 pub struct HomeFeed {
     pub sections: Vec<HomeSection>,
-    /// More pages exist: the UI then calls `home_rest` (#207).
+    /// More pages exist: the UI then calls `home_rest` (gitea#207).
     pub more: bool,
 }
 
@@ -225,7 +225,7 @@ pub async fn home_rest(state: State<'_, AppState>) -> CmdResult<Vec<HomeSection>
 
 /// "Listened in Seaglass" (#202) at the head of the feed: the saved layout then applies
 /// to it as to TIDAL's rows.
-/// The content filter (#368) applies to both.
+/// The content filter (gitea#368) applies to both.
 async fn with_local_row(state: &AppState, mut rows: Vec<HomeRow>) -> Vec<HomeRow> {
     if let Some(row) = super::play_history::home_row(state).await {
         rows.insert(0, row);
@@ -239,9 +239,9 @@ pub async fn lyrics(state: State<'_, AppState>, track_id: TrackId) -> CmdResult<
     state.tidal.lyrics(track_id).await.map_err(err)
 }
 
-/// Detailed info of a track (#3), on demand (one read request). `played` says whether
+/// Detailed info of a track (gitea#3), on demand (one read request). `played` says whether
 /// Seaglass would play the hi-res edition found instead of the track without asking
-/// (automatic setting; in "Ask" mode, the playback bar offers it, #59).
+/// (automatic setting; in "Ask" mode, the playback bar offers it, gitea#59).
 #[tauri::command]
 pub async fn track_info(state: State<'_, AppState>, track_id: TrackId) -> CmdResult<TrackInfo> {
     let mut info = state.tidal.track_info(track_id).await.map_err(err)?;
@@ -256,7 +256,7 @@ pub async fn track_info(state: State<'_, AppState>, track_id: TrackId) -> CmdRes
     Ok(info)
 }
 
-/// Credits of the whole album (#206), on demand.
+/// Credits of the whole album (gitea#206), on demand.
 #[tauri::command]
 pub async fn album_credits(
     state: State<'_, AppState>,
@@ -265,7 +265,7 @@ pub async fn album_credits(
     state.tidal.album_credits(album_id).await.map_err(err)
 }
 
-/// Hi-res album with the same title by the main artist, for an album that is not one (#59).
+/// Hi-res album with the same title by the main artist, for an album that is not one (gitea#59).
 #[tauri::command]
 pub async fn hires_twin_album(
     state: State<'_, AppState>,

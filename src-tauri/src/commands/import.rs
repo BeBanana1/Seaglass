@@ -1,8 +1,8 @@
-//! Import of a playlist from another service (#328): preview of the TIDAL matches. Nothing
+//! Import of a playlist from another service (gitea#328): preview of the TIDAL matches. Nothing
 //! is written here: "Create a playlist" goes through `create_playlist` with the tracks the
 //! user kept.
 //!
-//! The content filter (#368) does not apply: the user chose this list.
+//! The content filter (gitea#368) does not apply: the user chose this list.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 

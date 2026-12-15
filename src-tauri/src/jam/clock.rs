@@ -1,4 +1,4 @@
-//! Playback position as seen by guests (#448): pure logic, clock passed as an argument.
+//! Playback position as seen by guests (gitea#448): pure logic, clock passed as an argument.
 //!
 //! The guests' state is pushed whenever its JSON changes (`push_loop`, one
 //! read per second): a raw position would make it change every time. So we send

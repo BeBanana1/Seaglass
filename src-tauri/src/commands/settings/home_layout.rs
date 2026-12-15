@@ -1,5 +1,5 @@
 //! Home page layout chosen by the user: order of the sections and hidden
-//! sections (#21, #22). Pure logic, with no network or database: the setting is stored in
+//! sections (gitea#21, gitea#22). Pure logic, with no network or database: the setting is stored in
 //! `UiSettings::home` and applied to the feed on every load of the home page.
 //!
 //! Sections are identified by `HomeRow::key` (the API's `moduleId`). The feed
@@ -30,7 +30,7 @@ pub struct HomeLayout {
     pub order: Vec<String>,
     /// Keys of the hidden sections.
     pub hidden: BTreeSet<String>,
-    /// "Featured" banner hidden (#185). It is not a row of the feed: the UI draws it
+    /// "Featured" banner hidden (gitea#185). It is not a row of the feed: the UI draws it
     /// from the albums of the displayed sections.
     pub featured_hidden: bool,
 }

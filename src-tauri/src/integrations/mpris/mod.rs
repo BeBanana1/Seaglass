@@ -1,4 +1,4 @@
-//! Linux media controls (#312): an MPRIS server, the equivalent of the Windows SMTC (media keys,
+//! Linux media controls (gitea#312): an MPRIS server, the equivalent of the Windows SMTC (media keys,
 //! desktop applet, `playerctl`, KDE Connect).
 
 pub mod logic;

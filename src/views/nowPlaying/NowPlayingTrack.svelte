@@ -31,7 +31,7 @@
 
   const isRemote = $derived(remoteControl.isComputer);
   const stream = $derived(isRemote ? null : player.state.stream);
-  /** Other hi-res edition actually played (#111). */
+  /** Other hi-res edition actually played (gitea#111). */
   const edition = $derived(stream?.hiresEdition ?? null);
   const from = $derived(isRemote ? null : playedFrom(queue.view.source));
   let deviceBadge = $state<HTMLButtonElement>();
@@ -81,7 +81,7 @@
       <span class="album muted-album">{track.album.title}</span>
     {/if}
     {#if edition && stream}
-      <!-- Stream taken from another hi-res edition (#18, #111): the track stays the one
+      <!-- Stream taken from another hi-res edition (gitea#18, gitea#111): the track stays the one
            chosen (like, playlists, queue), only the sound's source is shown. -->
       <div class="played-from played-edition" title={t.player.hiresEditionHint}>
         <span class="played-from-label">{t.views.nowPlaying.playedEdition}</span>
@@ -205,7 +205,7 @@
     text-decoration: underline;
   }
 
-  /* "Played from" (#124): discreet label, clickable name. */
+  /* "Played from" (gitea#124): discreet label, clickable name. */
   .played-from {
     display: flex;
     align-items: baseline;
@@ -294,7 +294,7 @@
     backdrop-filter: none;
   }
 
-  /* Android (#146): no blur recomputed every frame under the animated signal path. */
+  /* Android (gitea#146): no blur recomputed every frame under the animated signal path. */
   :global(:root[data-platform="android"]) .signal {
     backdrop-filter: none;
   }
@@ -319,7 +319,7 @@
     padding: calc(var(--safe-top) + 56px) 20px calc(var(--safe-bottom) + 24px);
   }
 
-  /* #195: everything down to play / pause fits above the phone's buttons. No "Now playing"
+  /* gitea#195: everything down to play / pause fits above the phone's buttons. No "Now playing"
      label (the whole screen says it), cover height bounded on short screens, album and
      "Played from" on one line, tighter controls. */
   :global(:root[data-platform="android"]) .art {
