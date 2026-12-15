@@ -1,19 +1,7 @@
-//! Android Auto (#204): the library the car browses, and what it plays.
-//!
-//! The Kotlin service (`PlaybackService.kt`, a Media3 `MediaLibraryService`) only translates:
-//! each request of the car comes here through the session's actions (`browse`, `carPlay`),
-//! and the answer goes back through `Bridge` (`browseResult`, `carPlayResult`,
-//! `carLibraryChanged`). The tree is root → "Pins" tab → a pin → its tracks, preceded by a
-//! "Shuffle" entry when the pin is not empty. A pin's tracks are read by the same commands as
-//! its page, in the list's default order (playlist position, newest liked tracks first): the
-//! sort remembered on the phone needs the UI's collation.
-//!
-//! Media ids are built and parsed here only; they come back from outside, so a played id is
-//! only accepted for a pin of the settings and a track of its list. A short-lived cache of
-//! recently browsed pins avoids fetching the whole list again when the user taps a track. The
-//! tree logic is tested on the desktop.
+//! The tree Android Auto browses (#204), without Android: media ids, the items sent to the car,
+//! what a played id starts, the short-lived pin cache and the typed errors. Tested on the desktop;
+//! the glue that reads the pins and answers the car is in `android.rs`.
 
-use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -25,7 +13,7 @@ use crate::tidal::models::Track;
 
 /// Entries of a list sent to the car: Android Auto shows only a few hundred anyway, and the
 /// list crosses JNI as JSON. Playing an entry still plays the whole list.
-const MAX_ITEMS: usize = 500;
+pub(super) const MAX_ITEMS: usize = 500;
 
 /// How long a browsed pin's track ids are kept for an immediate tap in the car.
 const CACHE_TTL: Duration = Duration::from_secs(5 * 60);
@@ -36,7 +24,7 @@ const PINS: &str = "pins";
 
 /// A node of the tree, from a media id.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Node {
+pub(super) enum Node {
     Root,
     Pins,
     Pin(String),
@@ -44,7 +32,7 @@ enum Node {
 
 /// What a played media id asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Target {
+pub(super) enum Target {
     /// The whole pin, shuffled.
     Shuffle(String),
     /// The pin's list, from this track.
@@ -52,7 +40,7 @@ enum Target {
 }
 
 impl Node {
-    fn parse(id: &str) -> Option<Self> {
+    pub(super) fn parse(id: &str) -> Option<Self> {
         match id {
             ROOT => Some(Self::Root),
             PINS => Some(Self::Pins),
@@ -65,7 +53,7 @@ impl Node {
 }
 
 impl Target {
-    fn parse(id: &str) -> Option<Self> {
+    pub(super) fn parse(id: &str) -> Option<Self> {
         if let Some(key) = id.strip_prefix("shuffle/") {
             return valid_key(key).then(|| Self::Shuffle(key.to_owned()));
         }
@@ -74,7 +62,7 @@ impl Target {
         valid_key(key).then(|| Self::Track(key.to_owned(), track))
     }
 
-    fn key(&self) -> &str {
+    pub(super) fn key(&self) -> &str {
         match self {
             Self::Shuffle(key) | Self::Track(key, _) => key,
         }
@@ -89,7 +77,7 @@ fn valid_key(key: &str) -> bool {
 
 /// Error categories mapped to Media3 `SessionError` codes on the Kotlin side.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ErrorCode {
+pub(super) enum ErrorCode {
     Auth,
     Io,
     BadValue,
@@ -108,35 +96,34 @@ impl ErrorCode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct CarError {
-    code: ErrorCode,
-    message: String,
+pub(super) struct CarError {
+    pub(super) code: ErrorCode,
+    pub(super) message: String,
 }
 
 impl CarError {
-    fn auth(message: impl Into<String>) -> Self {
+    pub(super) fn auth(message: impl Into<String>) -> Self {
         Self {
             code: ErrorCode::Auth,
             message: message.into(),
         }
     }
 
-    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-    fn io(message: impl Into<String>) -> Self {
+    pub(super) fn io(message: impl Into<String>) -> Self {
         Self {
             code: ErrorCode::Io,
             message: message.into(),
         }
     }
 
-    fn bad_value(message: impl Into<String>) -> Self {
+    pub(super) fn bad_value(message: impl Into<String>) -> Self {
         Self {
             code: ErrorCode::BadValue,
             message: message.into(),
         }
     }
 
-    fn unknown(message: impl Into<String>) -> Self {
+    pub(super) fn unknown(message: impl Into<String>) -> Self {
         Self {
             code: ErrorCode::Unknown,
             message: message.into(),
@@ -148,7 +135,7 @@ impl CarError {
 /// and fallback vector icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-enum ItemKind {
+pub(super) enum ItemKind {
     Tab,
     Pin,
     Shuffle,
@@ -158,7 +145,7 @@ enum ItemKind {
 /// An entry of the car's list (`MediaItem` on the Kotlin side).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Item {
+pub(super) struct Item {
     id: String,
     kind: ItemKind,
     title: String,
@@ -173,7 +160,7 @@ struct Item {
 }
 
 /// Root's children: Android Auto shows them as tabs (4 at most).
-fn root_items() -> Vec<Item> {
+pub(super) fn root_items() -> Vec<Item> {
     vec![Item {
         id: PINS.into(),
         kind: ItemKind::Tab,
@@ -186,7 +173,7 @@ fn root_items() -> Vec<Item> {
     }]
 }
 
-fn pin_items(pins: &[Pin]) -> Vec<Item> {
+pub(super) fn pin_items(pins: &[Pin]) -> Vec<Item> {
     pins.iter()
         .take(MAX_ITEMS)
         .map(|pin| Item {
@@ -204,7 +191,7 @@ fn pin_items(pins: &[Pin]) -> Vec<Item> {
 
 /// A pin's list: "Shuffle" first, then its tracks. An empty pin stays empty instead of
 /// offering a broken "Shuffle" entry.
-fn track_items(key: &str, tracks: &[Track]) -> Vec<Item> {
+pub(super) fn track_items(key: &str, tracks: &[Track]) -> Vec<Item> {
     if tracks.is_empty() {
         return Vec::new();
     }
@@ -245,7 +232,7 @@ fn track_items(key: &str, tracks: &[Track]) -> Vec<Item> {
 }
 
 /// "Played from" of a pin, as `pinSource` in `src/lib/pins.ts`.
-fn source(pin: &Pin) -> PlaySource {
+pub(super) fn source(pin: &Pin) -> PlaySource {
     let label = || crate::commands::shortcuts::label(pin);
     match pin {
         Pin::Playlist { uuid, .. } => PlaySource::Playlist {
@@ -267,7 +254,7 @@ fn source(pin: &Pin) -> PlaySource {
 }
 
 /// Arguments of `Bridge.browseResult`: the items, or the typed error to show in the car.
-fn result_args(request: &str, result: Result<Vec<Item>, CarError>) -> serde_json::Value {
+pub(super) fn result_args(request: &str, result: Result<Vec<Item>, CarError>) -> serde_json::Value {
     match result {
         Ok(items) => serde_json::json!({ "request": request, "items": items }),
         Err(err) => serde_json::json!({
@@ -279,8 +266,7 @@ fn result_args(request: &str, result: Result<Vec<Item>, CarError>) -> serde_json
 }
 
 /// Arguments of `Bridge.carPlayResult`: confirmation or typed error.
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-fn play_result_args(request: &str, result: Result<(), CarError>) -> serde_json::Value {
+pub(super) fn play_result_args(request: &str, result: Result<(), CarError>) -> serde_json::Value {
     match result {
         Ok(()) => serde_json::json!({ "request": request, "ok": true }),
         Err(err) => serde_json::json!({
@@ -293,7 +279,10 @@ fn play_result_args(request: &str, result: Result<(), CarError>) -> serde_json::
 
 /// What `play_tracks` receives for a target: ids, start, shuffle. `None`: the track is no
 /// longer in the list.
-fn play_args_ids(target: &Target, ids: &[u64]) -> Option<(Vec<u64>, usize, Option<bool>)> {
+pub(super) fn play_args_ids(
+    target: &Target,
+    ids: &[u64],
+) -> Option<(Vec<u64>, usize, Option<bool>)> {
     match target {
         Target::Shuffle(_) => (!ids.is_empty()).then(|| (ids.to_vec(), 0, Some(true))),
         // Like a tap on a row: the shuffle mode stays as it is.
@@ -304,21 +293,22 @@ fn play_args_ids(target: &Target, ids: &[u64]) -> Option<(Vec<u64>, usize, Optio
     }
 }
 
-fn play_args(target: &Target, tracks: &[Track]) -> Option<(Vec<u64>, usize, Option<bool>)> {
+pub(super) fn play_args(
+    target: &Target,
+    tracks: &[Track],
+) -> Option<(Vec<u64>, usize, Option<bool>)> {
     let ids: Vec<u64> = tracks.iter().map(|t| t.id.0).collect();
     play_args_ids(target, &ids)
 }
 
 #[derive(Debug, Clone)]
-struct CachedPin {
+pub(super) struct CachedPin {
     key: String,
     ids: Vec<u64>,
     at: Instant,
 }
 
-static PIN_CACHE: Mutex<Vec<CachedPin>> = Mutex::new(Vec::new());
-
-fn cache_put(entries: &mut Vec<CachedPin>, key: String, ids: Vec<u64>, now: Instant) {
+pub(super) fn cache_put(entries: &mut Vec<CachedPin>, key: String, ids: Vec<u64>, now: Instant) {
     entries.retain(|e| e.key != key && now.saturating_duration_since(e.at) <= CACHE_TTL);
     entries.push(CachedPin { key, ids, at: now });
     if entries.len() > CACHE_MAX_PINS {
@@ -327,254 +317,9 @@ fn cache_put(entries: &mut Vec<CachedPin>, key: String, ids: Vec<u64>, now: Inst
     }
 }
 
-fn cache_get(entries: &mut Vec<CachedPin>, key: &str, now: Instant) -> Option<Vec<u64>> {
+pub(super) fn cache_get(entries: &mut Vec<CachedPin>, key: &str, now: Instant) -> Option<Vec<u64>> {
     entries.retain(|e| now.saturating_duration_since(e.at) <= CACHE_TTL);
     entries.iter().find(|e| e.key == key).map(|e| e.ids.clone())
-}
-
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-fn remember_pin(key: &str, tracks: &[Track]) {
-    let ids: Vec<u64> = tracks.iter().map(|t| t.id.0).collect();
-    if let Ok(mut entries) = PIN_CACHE.lock() {
-        cache_put(&mut entries, key.to_owned(), ids, Instant::now());
-    }
-}
-
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-fn cached_pin(key: &str) -> Option<Vec<u64>> {
-    PIN_CACHE
-        .lock()
-        .ok()
-        .and_then(|mut entries| cache_get(&mut entries, key, Instant::now()))
-}
-
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-fn clear_cache() {
-    if let Ok(mut entries) = PIN_CACHE.lock() {
-        entries.clear();
-    }
-}
-
-/// Ensures the backend state is ready and a TIDAL session is active (restoring the stored
-/// refresh token if the WebView has not checked auth yet).
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-async fn ensure_signed_in(app: &tauri::AppHandle) -> Result<(), CarError> {
-    use tauri::Manager;
-
-    let Some(state) = app.try_state::<crate::AppState>() else {
-        return Err(CarError::unknown(tr(
-            "Seaglass démarre…",
-            "Seaglass is starting…",
-        )));
-    };
-    match state.tidal.current_session().await {
-        Ok(Some(_)) => Ok(()),
-        Ok(None) => Err(CarError::auth(tr(
-            "Connectez-vous sur votre téléphone",
-            "Sign in on your phone",
-        ))),
-        Err(e) => Err(CarError {
-            code: if e.is_network() {
-                ErrorCode::Io
-            } else {
-                ErrorCode::Auth
-            },
-            message: crate::commands::err(e),
-        }),
-    }
-}
-
-/// The pin's tracks, read by the same commands as its page (content filter, snapshots).
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-async fn tracks_of(app: &tauri::AppHandle, pin: &Pin) -> Result<Vec<Track>, CarError> {
-    use crate::commands::{catalog, custom_smart_lists, later, smart_lists};
-    use crate::tidal::models::LaterItem;
-    use tauri::Manager;
-
-    let state = app
-        .try_state::<crate::AppState>()
-        .ok_or_else(|| CarError::unknown(tr("Seaglass démarre…", "Seaglass is starting…")))?;
-    let entries = |list: Vec<crate::tidal::models::TrackEntry>| -> Vec<Track> {
-        list.into_iter().map(|e| e.track).collect()
-    };
-    let tracks = match pin {
-        Pin::Playlist { uuid, .. } => catalog::playlist(state, uuid.clone(), None)
-            .await
-            .map_err(CarError::io)?
-            .map(|page| entries(page.tracks))
-            .unwrap_or_default(),
-        Pin::Mix { id, .. } => {
-            catalog::mix(state, id.clone())
-                .await
-                .map_err(CarError::io)?
-                .tracks
-        }
-        Pin::LikedTracks => entries(
-            catalog::library_tracks(app.clone(), state)
-                .await
-                .map_err(CarError::io)?
-                .items,
-        ),
-        Pin::Later => later::save_for_later(app.clone(), state)
-            .await
-            .map_err(CarError::io)?
-            .items
-            .into_iter()
-            .filter_map(|item| match item {
-                LaterItem::Track(entry) => Some(entry.track),
-                _ => None,
-            })
-            .collect(),
-        Pin::Smart { list } => smart_lists::smart_list(state, *list)
-            .await
-            .map_err(CarError::io)?,
-        Pin::CustomSmart { id, .. } => {
-            custom_smart_lists::custom_smart_list_tracks(state, id.clone())
-                .await
-                .map_err(CarError::io)?
-        }
-    };
-    Ok(tracks)
-}
-
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-fn pins(app: &tauri::AppHandle) -> Result<Vec<Pin>, CarError> {
-    use tauri::Manager;
-
-    let state = app
-        .try_state::<crate::AppState>()
-        .ok_or_else(|| CarError::unknown(tr("Seaglass démarre…", "Seaglass is starting…")))?;
-    Ok(crate::commands::settings::load(&state).pins)
-}
-
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-fn find(pins: Vec<Pin>, key: &str) -> Result<Pin, CarError> {
-    pins.into_iter()
-        .find(|pin| pin.key() == key)
-        .ok_or_else(|| CarError::bad_value(tr("Épingle introuvable", "Pin not found")))
-}
-
-/// Children of `parent`, sent back to the car.
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-async fn children(app: &tauri::AppHandle, parent: &str) -> Result<Vec<Item>, CarError> {
-    ensure_signed_in(app).await?;
-    match Node::parse(parent) {
-        Some(Node::Root) => Ok(root_items()),
-        Some(Node::Pins) => {
-            let list = pins(app)?;
-            if list.is_empty() {
-                return Err(CarError::unknown(tr(
-                    "Épinglez des playlists dans Seaglass",
-                    "Pin playlists in Seaglass",
-                )));
-            }
-            Ok(pin_items(&list))
-        }
-        Some(Node::Pin(key)) => {
-            let pin = find(pins(app)?, &key)?;
-            let tracks = tracks_of(app, &pin).await?;
-            remember_pin(&key, &tracks);
-            Ok(track_items(&key, &tracks))
-        }
-        None => Err(CarError::bad_value(tr(
-            "Élément introuvable",
-            "Item not found",
-        ))),
-    }
-}
-
-/// Plays a media id chosen in the car: the pin's whole list, like its page's Play button.
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-async fn play_id(app: &tauri::AppHandle, id: &str) -> Result<(), CarError> {
-    use tauri::Manager;
-
-    ensure_signed_in(app).await?;
-    let target = Target::parse(id)
-        .ok_or_else(|| CarError::bad_value(tr("Élément introuvable", "Item not found")))?;
-    let pin = find(pins(app)?, target.key())?;
-    let cached = cached_pin(target.key()).and_then(|ids| play_args_ids(&target, &ids));
-    let (ids, start, shuffle) = match cached {
-        Some(args) => args,
-        None => {
-            let tracks = tracks_of(app, &pin).await?;
-            remember_pin(target.key(), &tracks);
-            play_args(&target, &tracks)
-                .ok_or_else(|| CarError::bad_value(tr("Titre introuvable", "Track not found")))?
-        }
-    };
-    let state = app
-        .try_state::<crate::AppState>()
-        .ok_or_else(|| CarError::unknown(tr("Seaglass démarre…", "Seaglass is starting…")))?;
-    let remote = app
-        .try_state::<crate::handoff::remote::RemoteControlState>()
-        .ok_or_else(|| CarError::unknown(tr("Seaglass démarre…", "Seaglass is starting…")))?;
-    crate::commands::player::play_tracks(
-        app.clone(),
-        state,
-        remote,
-        ids,
-        start,
-        shuffle,
-        Some(source(&pin)),
-    )
-    .await
-    .map_err(CarError::unknown)
-}
-
-/// `browse` action of the session: answers through `Bridge.browseResult`.
-#[cfg(target_os = "android")]
-pub fn browse(app: &tauri::AppHandle, request: String, parent: String) {
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        let result = children(&app, &parent).await;
-        if let Err(e) = &result {
-            tracing::warn!("car library not listed: {}", e.message);
-        }
-        if let Err(e) = tauri_plugin_seaglass_mobile::direct::call::<serde::de::IgnoredAny>(
-            "browseResult",
-            result_args(&request, result),
-        )
-        .await
-        {
-            tracing::warn!("car library not sent: {e}");
-        }
-    });
-}
-
-/// `carPlay` action of the session: answers through `Bridge.carPlayResult`.
-#[cfg(target_os = "android")]
-pub fn play(app: &tauri::AppHandle, request: String, id: String) {
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        let result = play_id(&app, &id).await;
-        if let Err(e) = &result {
-            tracing::warn!("car selection not played: {}", e.message);
-        }
-        if let Err(e) = tauri_plugin_seaglass_mobile::direct::call::<serde::de::IgnoredAny>(
-            "carPlayResult",
-            play_result_args(&request, result),
-        )
-        .await
-        {
-            tracing::warn!("car play result not sent: {e}");
-        }
-    });
-}
-
-/// Clears the short-lived pin cache and tells Android Auto to reload `parent`.
-#[cfg(target_os = "android")]
-pub fn notify_changed(parent: &'static str) {
-    clear_cache();
-    tauri::async_runtime::spawn(async move {
-        if let Err(e) = tauri_plugin_seaglass_mobile::direct::call::<serde::de::IgnoredAny>(
-            "carLibraryChanged",
-            serde_json::json!({ "parent": parent }),
-        )
-        .await
-        {
-            tracing::warn!("car library refresh not sent: {e}");
-        }
-    });
 }
 
 #[cfg(test)]
@@ -628,6 +373,15 @@ mod tests {
         assert_eq!(
             Target::parse(&format!("track/{UUID}/97320484")),
             Some(Target::Track(UUID.into(), 97_320_484))
+        );
+        // The pin a target belongs to, checked against the settings before playing.
+        assert_eq!(
+            Target::parse("shuffle/later").map(|t| t.key().to_owned()),
+            Some("later".into())
+        );
+        assert_eq!(
+            Target::parse(&format!("track/{UUID}/1")).map(|t| t.key().to_owned()),
+            Some(UUID.into())
         );
         for bad in [
             "shuffle/",

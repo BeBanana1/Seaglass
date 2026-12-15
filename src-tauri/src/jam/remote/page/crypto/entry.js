@@ -12,7 +12,7 @@ import { pbkdf2Async } from "@noble/hashes/pbkdf2.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 
 const LABEL = "seaglass-lan-v1";
-/** PBKDF2 rounds: `LAN_ROUNDS` in `sealed.rs`. */
+/** PBKDF2 rounds: `LAN_ROUNDS_RELEASE` in `handoff/sealed.rs`. */
 export const ROUNDS = 100_000;
 const NONCE_LEN = 12;
 
