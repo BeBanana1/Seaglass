@@ -220,8 +220,8 @@ jobs:
   # by neither job above (#246): checked here for the phone's target, without linking.
   # `aws-lc-sys` compiles C for the target: the NDK's clang, from the runner image. Then the
   # plugin's Kotlin (#254), with the image's JDK and Android SDK. No rust-cache nor Gradle
-  # cache: the repository's caches are at GitHub's 10 GB limit, and a cold run stays shorter
-  # than the `windows` jobs it runs alongside.
+  # cache: the repository's caches are at GitHub's 10 GB limit. A cold run (~3–4 min) usually
+  # ends within the `windows` jobs it runs alongside, but can outlast a fast warm `windows` run.
   android:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
@@ -260,8 +260,11 @@ jobs:
       # The plugin's Kotlin (`plugins/seaglass-mobile/android`) and the `tauri-android` module it
       # builds on, from the cargo registry that clippy just filled. Gradle still configures `:app`,
       # hence the whole glue above. `gradlew` is not executable in the repository (Windows).
+      # JDK 17 pinned from the image rather than its default `JAVA_HOME`, which may move on.
       - name: Kotlin
         working-directory: src-tauri/gen/android
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME_17_X64 }}
         run: |
           test -f tauri.settings.gradle || { echo "::error::tauri.settings.gradle was not generated"; exit 1; }
           bash gradlew :tauri-plugin-seaglass-mobile:compileReleaseKotlin --no-daemon
