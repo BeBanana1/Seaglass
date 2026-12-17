@@ -53,7 +53,7 @@ Example with `jam.example.org`: replace it with your own domain name.
 
 Update: `git pull` then `RELAY_GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d --build`, and check `/version`.
 
-**Version**: `relay/Cargo.toml`'s version goes up with every change to `relay/` (or to the embedded page, `src-tauri/src/jam/page/`), so `/version` alone says whether a redeploy is due. `/healthz` stays `ok`: the app compares it to exactly that when a relay is chosen (gitea#452).
+**Version**: `relay/Cargo.toml`'s version goes up with every change to `relay/` (or to the embedded page, `src-tauri/src/jam/page/`), so `/version` alone says whether a redeploy is due. Every file counts except Markdown, the lockfile and comments included; bump the crate's own entry in `Cargo.lock` with it (`cargo check` in `relay/` does it). CI checks it on every PR (`scripts/check-relay-version.sh`, #264; [`docs/release.md`](../docs/release.md), "Relay version check"): runnable locally with `bash scripts/check-relay-version.sh origin/main`. `/healthz` stays `ok`: the app compares it to exactly that when a relay is chosen (gitea#452).
 
 ## Development
 
