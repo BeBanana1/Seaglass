@@ -361,11 +361,12 @@ mod tests {
         }
     }
 
-    /// A distinct test nonce per `n`, built from the index rather than written as a literal
-    /// array, so code scanning does not take these test values for a hard-coded nonce
-    /// (alerts #3 to #8, #14, #19 to #21). Production nonces are random ([`TunnelKey::seal_raw`]).
+    /// A distinct test nonce per `n` (byte `i` is `i + n`), built from the index rather than
+    /// written as a literal array, so code scanning does not take these test values for a
+    /// hard-coded nonce (code scanning alerts 3 to 8, 14 and 19 to 21). Production nonces are
+    /// random ([`TunnelKey::seal_raw`]).
     fn test_nonce(n: u8) -> NonceBytes {
-        std::array::from_fn(|i| i as u8 + n)
+        std::array::from_fn(|i| (i as u8).wrapping_add(n))
     }
 
     #[test]
@@ -474,7 +475,7 @@ mod tests {
             code: "AB23CDEF45GH".into(),
             body: "{}".into(),
         };
-        let nonce: NonceBytes = std::array::from_fn(|i| i as u8 + 1);
+        let nonce = test_nonce(1);
         let plain = serde_json::to_vec(&request).unwrap();
         let (packet, _) = key.key.seal_with(nonce, LAN_REQUEST_AAD, &plain);
         assert_eq!(hex(&packet), PAGE_REQUEST);
@@ -484,7 +485,7 @@ mod tests {
             body: "{\"ok\":true}".into(),
         };
         let plain = serde_json::to_vec(&response).unwrap();
-        let answer_nonce: NonceBytes = std::array::from_fn(|i| i as u8 + 13);
+        let answer_nonce = test_nonce(13);
         let (answer, _) = key
             .key
             .seal_with(answer_nonce, &lan_response_aad(&nonce), &plain);
