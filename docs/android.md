@@ -38,7 +38,7 @@ To pick it up again: first read the last "Progress update" comment of issue gite
   - **Filtering**: no controller is filtered for playback (gitea#145). The library and `COMMAND_SET_MEDIA_ITEM` are (#245, see Android Auto below).
   - **Verified on the S21** on 2026-11-10 (release APK 0.4.117): `dumpsys media_session` no longer announces `SET_PLAYBACK_SPEED` or the `PLAY_FROM_*` / `PREPARE_FROM_*`, and keeps `SET_REPEAT_MODE` and `SET_SHUFFLE_MODE`; the pause, play and next keys are unchanged. Not verified: a repeat or shuffle sent by a real external controller (`adb` can only send keys).
   - **Tests**: actions are tested through an `Action` enum, not as `Cmd`s. Dropping a `Cmd` in a test pulls in the notification area code, and the Windows test binary no longer starts (`STATUS_ENTRYPOINT_NOT_FOUND`, comctl32 v6).
-- **Android Auto** (0.5.204, #204, **not verified on the DHU or in a car yet**):
+- **Android Auto** (0.5.204, #204; verified on the DHU on 2026-12-17 with 0.5.208, see "Callers" below; **not in a car yet**):
   - **Service**: `PlaybackService` is a `MediaLibraryService` (`MediaLibrarySession`). The plugin's manifest declares:
     - the `androidx.media3.session.MediaLibraryService` and `android.media.browse.MediaBrowserService` actions (Android Auto still looks the service up through the legacy one);
     - the `com.google.android.gms.car.application` meta-data (`res/xml/automotive_app_desc.xml`, `<uses name="media"/>`). The car shows the app icon.
@@ -60,7 +60,14 @@ To pick it up again: first read the last "Progress update" comment of issue gite
     - `MediaSession.isAutoCompanionController` is not used: it only compares the package name.
     - Anyone else gets `DEFAULT_SESSION_COMMANDS` and the player commands without `COMMAND_SET_MEDIA_ITEM` (as before #204), and `ERROR_PERMISSION_DENIED` from the browse callbacks (`onSetMediaItems`, which has no `LibraryResult`, fails with a `SecurityException`). Nothing reaches Rust.
     - Each uid is logged once per process at info level under `SeaglassPlayback` (`car library open to <package> (uid n): <reason>` or `car library refused to …`), which shows who really connects.
-    - Not verified on the S21 yet: Android Auto through the DHU still lists and plays; the earbuds, lock screen, notification and widget are unchanged; a foreign browser is refused (e.g. Google's Media Controller Test app, `googlesamples/android-media-controller`).
+    - **Verified on the S21** on 2026-12-17 (release APK 0.5.208, Android 15, Android Auto 18.1, DHU 2.0):
+      - Android Auto connects as `com.google.android.projection.gearhead` and gets in as `trusted`. On the S21 it is a privileged system app, so `isTrusted()` lets it through before the signature check. That check stays for a phone where Android Auto is a plain app. The installed APK is signed with `1ca8dcc0…b65b5295`, the second of the two keys (`apksigner verify --print-certs` on the APK pulled with `adb`), so the check would let it through too.
+      - The Google app (`com.google.android.googlequicksearchbox`) connects too, also as `trusted`.
+      - Through the DHU, the Pins tab lists the pins, a pin opens, and a track from it plays.
+      - Media keys (the earbuds' path), the notification, the lock screen and the widget play and pause as before. None of them logs a `car library` line: Media3 handles the first three through its own notification controller (the app's uid, not logged), and the widget does not use the session.
+      - A foreign app is refused (a throwaway test app, built and removed for the check: `car library refused to …`):
+        - as a Media3 `MediaBrowser`, it keeps play/pause, but has neither the library commands nor `COMMAND_SET_MEDIA_ITEM`, and `getLibraryRoot` / `getChildren` answer `ERROR_PERMISSION_DENIED` (-4);
+        - as a legacy `android.media.browse.MediaBrowser`, its connection fails.
   - **Request / response**, over what already exists:
     - `CarLibrary.children` sends `{command: "browse", request, parent}` on the session's actions channel (`Playback.sendAction`).
     - Rust answers through `Bridge`'s `browseResult`: `{request, items}`, or a typed `{request, error, code}`.
@@ -82,6 +89,9 @@ To pick it up again: first read the last "Progress update" comment of issue gite
   - **Testing without a car**: the Desktop Head Unit (SDK Manager › SDK Tools › *Android Auto Desktop Head Unit Emulator*, in `%LOCALAPPDATA%\Android\Sdk\extras\google\auto`).
     - On the phone: Android Auto's developer settings › *Unknown sources*, then overflow menu › *Start head unit server*.
     - Then `adb forward tcp:5277 tcp:5277` and `desktop-head-unit.exe`.
+    - Keep its console open: it reads commands on its input and quits at the end of it. Launched by a tool with no input, it quit right after connecting. Android Auto then dropped the session (`PROJECTION_NOT_STARTED` in `logcat`) and refused new connections until the head unit server was stopped and started again. From Git Bash: `sleep 3600 | ./desktop-head-unit.exe`.
+    - The first connection of a new head unit only authorizes it (`AUTHORIZATION_COMPLETE`), then Android Auto closes it (`Failed to read from transport` on the DHU side). Start the DHU again: it projects.
+    - DHU 2.0.0, still the latest in the SDK Manager on 2026-12-17, works with Android Auto 18.1.
     - `adb shell dumpsys media_session` lists the session's commands.
   - **Left for later**: Mixes and Recent tabs, search and voice (`onSearch`), the queue on the car screen.
 - **HTTPS**: `reqwest` verifies certificates with Android's store through `rustls-platform-verifier`, which requires a JNI initialization before the first request (otherwise the panic "Expect rustls-platform-verifier to be initialized"): `android::init_tls()` at the start of `setup`, with the JVM and context set by tao (`ndk-context`). Its Kotlin component comes from rustls's Maven repository (`org.rustls:rustls-platform-verifier`, filtered group), at the version of the `rustls-platform-verifier-android` crate read from `Cargo.lock` (`gen/android/app/build.gradle.kts`); `-keep` rule in `proguard-rules.pro`.
