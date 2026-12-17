@@ -24,6 +24,7 @@ In scope, for example:
 - the local servers: the Jam (`jam/`), the remote control and the playback handoff (`jam/remote/`, `handoff/`), the manifest server for mpv (`mpv/serve.rs`);
 - the Jam relay (`relay/`) and the end-to-end encryption of the handoff tunnel (`handoff/sealed.rs`);
 - the update chain: signature checks of the desktop updater and of the Android APK (`updater.rs`, `apk_update.rs`);
+- on Android, what other apps can reach: the media library service (`PlaybackService`, browsed by Android Auto) and the activities that receive `seaglass://` links, shared text and `tidal.com` links;
 - anything that lets a web page, a Jam guest or another local process run commands in the app.
 
 Out of scope:
