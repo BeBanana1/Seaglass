@@ -134,7 +134,8 @@ class NowPlayingWidget : AppWidgetProvider() {
          */
         @OptIn(UnstableApi::class)
         private fun loadCover(context: Context, uri: Uri) {
-            val loader = PlaybackService.current?.bitmapLoader ?: DataSourceBitmapLoader(context)
+            val loader = PlaybackService.current?.bitmapLoader
+                ?: DataSourceBitmapLoader.Builder(context).build()
             val future = try {
                 loader.loadBitmap(uri)
             } catch (e: RuntimeException) {

@@ -188,7 +188,8 @@ class PlaybackService : MediaLibraryService() {
                 .removeAll(*RemotePlayer.BLOCKED)
                 .apply { if (!library) remove(Player.COMMAND_SET_MEDIA_ITEM) }
                 .build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            // Both sets are given in full: the builder starts empty (#259).
+            return MediaSession.ConnectionResult.AcceptedResultBuilder()
                 .setAvailableSessionCommands(commands)
                 .setAvailablePlayerCommands(player)
                 .build()
