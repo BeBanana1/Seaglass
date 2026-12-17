@@ -13,7 +13,7 @@ export type JamStatus = {
  */
 guests: Record<string, string>, 
 /**
- * The host's rules (#222, gitea#288), kept from one Jam to the next.
+ * The host's rules (gitea#222, gitea#288), kept from one Jam to the next.
  */
 rules: JamRules, 
 /**

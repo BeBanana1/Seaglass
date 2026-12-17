@@ -32,7 +32,7 @@ function key(target: LikeTarget): string {
   return target.kind === "playlist" ? `playlist:${target.uuid}` : `${target.kind}:${target.id}`;
 }
 
-/** Write in progress for this item (dimmed button, #227). */
+/** Write in progress for this item (dimmed button, gitea#227). */
 export function isLaterPending(target: LikeTarget): boolean {
   return later.pending.has(key(target));
 }

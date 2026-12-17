@@ -3,7 +3,7 @@ import { t } from "../i18n.svelte";
 import { ui } from "./ui.svelte";
 
 const LIFETIME_MS = 6000;
-/** Toast with an action (#192): time to read and click. */
+/** Toast with an action (gitea#192): time to read and click. */
 const ACTION_LIFETIME_MS = 15000;
 
 /** Undo (gitea#349): long enough to react, without getting in the way. */
@@ -64,7 +64,7 @@ export async function copyText(load: () => Promise<string | null>, done: string,
   }
 }
 
-/** At launch (#192): crash during the previous run, report copyable in one click. */
+/** At launch (gitea#192): crash during the previous run, report copyable in one click. */
 export async function noticeCrash() {
   if (!(await commands.takeCrashNotice().catch(() => false))) return;
   pushToast({

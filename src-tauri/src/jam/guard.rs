@@ -23,7 +23,7 @@ pub const FAILURE_WINDOW: Duration = Duration::from_secs(15 * 60);
 pub const ADDS_PER_MINUTE: usize = 10;
 /// Enough for search while typing (one request per typing pause).
 pub const SEARCHES_PER_MINUTE: usize = 60;
-/// Play / pause (#222): enough for normal use, not to turn it into a game.
+/// Play / pause (gitea#222): enough for normal use, not to turn it into a game.
 pub const CONTROLS_PER_MINUTE: usize = 6;
 /// Removals of one's own adds (gitea#223).
 pub const REMOVES_PER_MINUTE: usize = 30;

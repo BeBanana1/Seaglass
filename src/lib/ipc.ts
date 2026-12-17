@@ -304,11 +304,11 @@ export const commands = {
   search: (query: string) => invoke<SearchResults>("search", { query }),
   /** Latest searches kept, most recent first (gitea#211). */
   searchHistory: () => invoke<string[]>("search_history"),
-  /** Keeps a query in the history (#248: `search` no longer does it). */
+  /** Keeps a query in the history (gitea#248: `search` no longer does it). */
   noteSearchHistory: (query: string) => invoke<string[]>("note_search_history", { query }),
   removeSearchHistory: (query: string) => invoke<string[]>("remove_search_history", { query }),
   clearSearchHistory: () => invoke<string[]>("clear_search_history"),
-  /** Local listening history (#202): recent and most listened albums. */
+  /** Local listening history (gitea#202): recent and most listened albums. */
   playHistory: () => invoke<PlayHistory>("play_history"),
   clearPlayHistory: () => invoke<void>("clear_play_history"),
   playStats: (period: StatsPeriod) => invoke<PlayStats>("play_stats", { period }),
@@ -345,7 +345,7 @@ export const commands = {
   /** Online, the address comes afterwards through `jam-status`. */
   startJam: (mode: JamMode) => invoke<JamStatus>("start_jam", { mode }),
   stopJam: () => invoke<void>("stop_jam"),
-  /** Host rules, saved and applied (#222, gitea#288); `null` without a Jam. */
+  /** Host rules, saved and applied (gitea#222, gitea#288); `null` without a Jam. */
   setJamRules: (rules: JamRules) => invoke<JamStatus | null>("set_jam_rules", { rules }),
   /** Suspends (`false`) or reopens the guests' additions (gitea#288). */
   setJamAddsOpen: (open: boolean) => invoke<JamStatus | null>("set_jam_adds_open", { open }),
@@ -597,7 +597,7 @@ export const commands = {
   openProjectPage: (page: ProjectPage) => invoke<void>("open_project_page", { page }),
   /** TIDAL Rewind in the browser (#129): the address stays in the backend. */
   openRewind: () => invoke<void>("open_rewind"),
-  /** #192: true only once if the previous launch crashed. */
+  /** gitea#192: true only once if the previous launch crashed. */
   takeCrashNotice: () => invoke<boolean>("take_crash_notice"),
   /** Report of the last crash, to copy into an issue. */
   lastCrashReport: () => invoke<string | null>("last_crash_report"),

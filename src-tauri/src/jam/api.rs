@@ -86,7 +86,7 @@ pub trait Backend: Send + Sync + 'static {
     fn enqueue(&self, ids: Vec<TrackId>) -> impl Future<Output = Result<(), String>> + Send;
     /// Removes one entry per id from the manual queue (gitea#223).
     fn remove(&self, ids: Vec<TrackId>) -> impl Future<Output = Result<(), String>> + Send;
-    /// Play (`false`) or pause (`true`), asked by a guest (#222).
+    /// Play (`false`) or pause (`true`), asked by a guest (gitea#222).
     fn set_paused(&self, paused: bool) -> impl Future<Output = Result<(), String>> + Send;
     /// Volume asked by a guest (gitea#449), already brought down to the host's cap.
     fn set_volume(&self, level: u8) -> impl Future<Output = Result<(), String>> + Send;
@@ -119,7 +119,7 @@ struct Session {
 pub struct Core {
     session: Mutex<Session>,
     guests: Arc<Mutex<Guests>>,
-    /// The host's rules (#222, gitea#288), kept from one Jam to the next.
+    /// The host's rules (gitea#222, gitea#288), kept from one Jam to the next.
     rules: Mutex<JamRules>,
     /// The host can suspend additions for the rest of the Jam (gitea#288).
     adds_open: AtomicBool,

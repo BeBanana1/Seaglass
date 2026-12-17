@@ -115,7 +115,7 @@ if (-not $keytool) { Fail "keytool not found (JAVA_HOME or PATH)" }
 
 if (-not $PublishOnly) {
     # --- 2. Password, then build ------------------------------------------------------------
-    # As for the minisign key (#87): session variable, otherwise Credential Manager,
+    # As for the minisign key (gitea#87): session variable, otherwise Credential Manager,
     # otherwise typed. It only goes through the build's environment.
     Step "Android release key"
     . (Join-Path $PSScriptRoot 'credentials.ps1')

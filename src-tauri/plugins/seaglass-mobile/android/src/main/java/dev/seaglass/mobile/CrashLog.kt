@@ -12,7 +12,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Crashes on the Kotlin side (#192), in the logs folder chosen by Rust (`logs/`).
+ * Crashes on the Kotlin side (gitea#192), in the logs folder chosen by Rust (`logs/`).
  *
  * - Uncaught exception: its stack goes into `crash.txt`, which Rust attaches to the report
  *   at the next launch, then Android's handler takes over (the app closes).

@@ -1,4 +1,4 @@
-//! Size of mpv's cache (#16), chosen in the playback settings.
+//! Size of mpv's cache (gitea#16), chosen in the playback settings.
 //!
 //! The cache stays **in memory** (principle 1): `cache=yes` and `cache-on-disk=no` are set
 //! in `seaglass.conf` and nothing here changes them. Only the demuxer's byte limits change:

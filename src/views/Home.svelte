@@ -41,11 +41,11 @@
       ui.settings.home.featuredHidden,
   );
 
-  /** Most played albums in the app (#202), reread on every visit. */
+  /** Most played albums in the app (gitea#202), reread on every visit. */
   let topPlayed = $state<AlbumSummary[]>([]);
 
   /** Most played albums, then those of the sections shown, without duplicates, with the title
-   *  of their row (gitea#185, #202). */
+   *  of their row (gitea#185, gitea#202). */
   const candidates = $derived.by(() => {
     const seen = new Set<number>();
     const list: { album: AlbumSummary; context: string }[] = [];
@@ -95,7 +95,7 @@
   }
 
   /**
-   * Local listening history (#202), reread on every visit: TIDAL's home page stays kept
+   * Local listening history (gitea#202), reread on every visit: TIDAL's home page stays kept
    * in memory, but "Listened to in Seaglass" follows the plays made since. The section
    * only appears at the next full load if the history was empty.
    */

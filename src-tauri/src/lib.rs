@@ -80,7 +80,7 @@ pub fn run() {
             }
             #[cfg(target_os = "android")]
             android::install_keystore();
-            // Before the rest: a crash further on already has its log on disk (#192).
+            // Before the rest: a crash further on already has its log on disk (gitea#192).
             logs::setup(app);
             let tidal = Arc::new(TidalClient::new()?);
             let store = open_store(app);
@@ -459,7 +459,7 @@ fn platform_builder(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
             {
                 commands::mini_player::on_close_requested(window)
             }
-            // Click on the notification area icon: hide if in the foreground (#226).
+            // Click on the notification area icon: hide if in the foreground (gitea#226).
             WindowEvent::Focused(focused) if window.label() == "main" => tray::note_focus(*focused),
             // Fullscreen (gitea#131) changes the size: the UI follows the window's actual state.
             // Minimize and restore come as a resize: the page stops drawing while minimized (#121).

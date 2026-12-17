@@ -1,4 +1,4 @@
-//! Logs and crash reports (#192), kept local: nothing leaves on its own,
+//! Logs and crash reports (gitea#192), kept local: nothing leaves on its own,
 //! the user copies the report from Settings › Application.
 
 mod file;

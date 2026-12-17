@@ -35,7 +35,7 @@
   import { eggs, searched } from "../lib/eggs/eggs.svelte";
 
   const COLLAPSED_TRACKS = 8;
-  /** Typing pause before searching (#248), like the Jam page. */
+  /** Typing pause before searching (gitea#248), like the Jam page. */
   const TYPING_DELAY = 400;
 
   let searching = $state(false);
@@ -86,7 +86,7 @@
     await run(saved.query, true);
   }
 
-  /** Search while typing (#248), after a short pause. */
+  /** Search while typing (gitea#248), after a short pause. */
   function typed() {
     clearTimeout(typingTimer);
     const query = saved.query;
@@ -248,7 +248,7 @@
     </p>
   {/if}
 
-  <!-- A click in the results keeps the query (#248): it is the one that was looked for. -->
+  <!-- A click in the results keeps the query (gitea#248): it is the one that was looked for. -->
   <div
     class="results"
     class:stale={searching}

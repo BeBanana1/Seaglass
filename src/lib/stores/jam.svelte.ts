@@ -77,7 +77,7 @@ export async function startJam(mode: JamMode) {
   }
 }
 
-/** Host rules (#222, gitea#288): saved, then applied to the current Jam. */
+/** Host rules (gitea#222, gitea#288): saved, then applied to the current Jam. */
 export async function setJamRules(rules: JamRules) {
   jam.status = await commands.setJamRules(rules);
 }

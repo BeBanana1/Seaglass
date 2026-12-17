@@ -8,7 +8,7 @@
         <intent>
             <action android:name="com.google.android.gms.mlkit.ACTION_SCAN_BARCODE" />
         </intent>
-        <!-- Android Auto, whose signing key `CarCallers` checks (GitHub #245). A caller
+        <!-- Android Auto, whose signing key `CarCallers` checks (#245). A caller
              bound to `PlaybackService` is already visible; the check does not rely on it. -->
         <package android:name="com.google.android.projection.gearhead" />
     </queries>

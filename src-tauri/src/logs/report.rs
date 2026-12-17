@@ -1,4 +1,4 @@
-//! Crash reports (#192).
+//! Crash reports (gitea#192).
 //!
 //! At the time of the crash, `crash.txt` receives the cause: Rust panic (hook below) or
 //! uncaught Kotlin exception (`CrashLog.kt`). At the next launch, `collect` turns it into

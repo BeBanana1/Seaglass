@@ -127,7 +127,7 @@ async function removeAdded(button, target) {
   else toast(t.removed);
 }
 
-/** Play / pause (#222), if the host allows it. The real state comes back via the stream. */
+/** Play / pause (gitea#222), if the host allows it. The real state comes back via the stream. */
 function pauseButton(paused) {
   const button = el("button", "play-pause", paused ? "▶︎" : "❚❚");
   button.type = "button";

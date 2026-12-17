@@ -57,12 +57,12 @@ pub enum Theme {
     Solarpunk,
     /// Neon city and targeting interface: yellow, cyan, magenta, cut corners (gitea#66).
     Cyberpunk,
-    /// Soft tone-on-tone reliefs, light: raised controls, flat lists (#67).
+    /// Soft tone-on-tone reliefs, light: raised controls, flat lists (gitea#67).
     Neumorph,
-    /// Dark version of Neumorphism, graphite (#67).
+    /// Dark version of Neumorphism, graphite (gitea#67).
     #[serde(rename = "neumorph-dark")]
     NeumorphDark,
-    /// Monochrome CRT screen, all monospace; the accent is the phosphor color (#68).
+    /// Monochrome CRT screen, all monospace; the accent is the phosphor color (gitea#68).
     Terminal,
     /// Risograph-printed zine: paper, two inks, halftone, misregistration (gitea#69).
     Riso,

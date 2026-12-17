@@ -129,7 +129,7 @@ pub struct JamStatus {
     /// Name of the guest on each track the Jam added.
     #[cfg_attr(test, ts(type = "Record<string, string>"))]
     pub guests: HashMap<u64, String>,
-    /// The host's rules (#222, gitea#288), kept from one Jam to the next.
+    /// The host's rules (gitea#222, gitea#288), kept from one Jam to the next.
     pub rules: JamRules,
     /// Guests may add (suspension specific to the Jam, gitea#288).
     pub adds_open: bool,
@@ -197,7 +197,7 @@ impl JamState {
         status_of(&running.info, &running.core)
     }
 
-    /// The host's rules (#222, gitea#288), applied to the running Jam if there is one.
+    /// The host's rules (gitea#222, gitea#288), applied to the running Jam if there is one.
     pub fn set_rules(&self, rules: JamRules) -> Option<JamStatus> {
         let slot = self.0.lock().ok()?;
         let running = slot.as_ref()?;

@@ -227,7 +227,7 @@ impl ProcessGuard {
         let _ = pipe;
         if let Ok(mut slot) = self.child.lock() {
             // Former process from before a restart, normally already stopped: its exit code
-            // goes to the log (#192), where an mpv crash stands out from a stop on purpose.
+            // goes to the log (gitea#192), where an mpv crash stands out from a stop on purpose.
             if let Some(mut old) = slot.replace(next) {
                 match old.child.try_wait() {
                     Ok(Some(status)) => tracing::warn!("mpv had stopped ({status})"),

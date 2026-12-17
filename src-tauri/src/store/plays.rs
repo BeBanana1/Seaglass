@@ -1,4 +1,4 @@
-//! Local listening history (#202): nothing is sent to TIDAL or anywhere else (the optional
+//! Local listening history (gitea#202): nothing is sent to TIDAL or anywhere else (the optional
 //! sending to ListenBrainz has its own queue, `scrobbles.rs`, gitea#431).
 //!
 //! One row per counted play (rule of `player::listen`), only the `MAX_PLAYS` most recent.
@@ -22,7 +22,7 @@ pub const MAX_PLAYS: i64 = 50_000;
 /// Pruning in batches: orphaned metadata is only looked for once per batch.
 const PRUNE_BATCH: i64 = 1_000;
 
-/// Original shape (#202), completed by `migrate`. The `album` column (a JSON copy per
+/// Original shape (gitea#202), completed by `migrate`. The `album` column (a JSON copy per
 /// row) is no longer filled since 0.5.33.
 pub(super) const SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS plays (

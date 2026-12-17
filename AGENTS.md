@@ -73,7 +73,7 @@ seaglass/
       ├─ apk_update.rs       # Android app updates (`android.json` manifest, APK, GitHub releases #141)
       ├─ export.rs           # library export (JSON and CSV)
       ├─ jam/                # Jam (gitea#25): api.rs (shared rules), backend.rs (the app's side), server.rs (local network), relay.rs (online), page/, remote/ (remote control, gitea#336)
-      ├─ logs/               # on-disk log, crash reports (#192)
+      ├─ logs/               # on-disk log, crash reports (gitea#192)
       ├─ i18n.rs             # effective language, translated messages (`tr`, `trf!`), TIDAL locale
       ├─ commands/           # auth.rs, player.rs, catalog.rs, collection.rs, custom_smart_lists/, settings/ (playback.rs, system.rs…)…: validate input then delegate
       ├─ tidal/              # auth.rs, api.rs, session.rs (sign-in state, token refresh), request.rs (authenticated calls), catalog.rs, home.rs (paged home), playlist.rs (cached pages), mix.rs (mixes, radios), hires.rs + twin.rs (hi-res editions), credits.rs, raw.rs (raw JSON), paging.rs (paged lists), models/, cache.rs, manifest.rs (DRM), soundtracks.rs (curated soundtracks, gitea#399), folders.rs (playlist folders, gitea#331), playlog.rs (play log reported to TIDAL, #34), pushkin.rs + pushkin/lifecycle.rs (one stream per account, #35)

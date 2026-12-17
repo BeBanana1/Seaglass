@@ -64,7 +64,7 @@
     highlighted?: boolean;
     /** Manual queue during a Jam (gitea#25): guest who added the track. */
     addedBy?: string;
-    /** "Later" list (#249): filled bookmark next to the heart, to remove the track in one click. */
+    /** "Later" list (gitea#249): filled bookmark next to the heart, to remove the track in one click. */
     laterButton?: boolean;
     /** Short note under the artists (listen count from the statistics, gitea#326). */
     note?: string;

@@ -1,5 +1,5 @@
 //! Saving (at most every 2 s) and restoring of the queue, position and volume; listens of
-//! the local history (#202).
+//! the local history (gitea#202).
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

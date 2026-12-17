@@ -1,7 +1,7 @@
 <script lang="ts">
   // "Customize home" mode (gitea#21, gitea#22): one row per section, with Move up / Move down and
   // Hide / Show. Everything works with buttons, so from the keyboard; on desktop a row can
-  // also be dragged and dropped (#246, like the queue); on Android, with a long press then
+  // also be dragged and dropped (gitea#246, like the queue); on Android, with a long press then
   // a finger drag (gitea#290).
   // The component only reorders the shown list: saving, and the rule for missing or new
   // sections, live in the backend (`HomeLayout`).
@@ -419,7 +419,7 @@
     cursor: default;
   }
 
-  /* Phone (#135): thumbnails and the toggle label left no room for the title and pushed
+  /* Phone (gitea#135): thumbnails and the toggle label left no room for the title and pushed
      the buttons out of the frame. Icons only, finger-sized. */
   :global(:root[data-platform="android"]) .home-editor {
     margin: 0;

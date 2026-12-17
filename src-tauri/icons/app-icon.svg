@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Seaglass: a vinyl record whose label is a sun above the sea (#126).
+  <!-- Seaglass: a vinyl record whose label is a sun above the sea (gitea#126).
        Icon source: `pnpm tauri icon src-tauri/icons/icon.json`. -->
   <defs>
     <clipPath id="sky"><path d="M300 300 H724 V488 C 660 568 580 572 512 516 S 380 456 300 540 Z" /></clipPath>

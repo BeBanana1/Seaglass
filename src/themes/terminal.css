@@ -1,4 +1,4 @@
-/* Terminal theme (#68): monochrome CRT screen, all in mono.
+/* Terminal theme (gitea#68): monochrome CRT screen, all in mono.
    Tokens (a single color, the accent; sharp corners; mono font everywhere) are in app.css;
    here, the screen (scanlines, glow, vignette) and the command prompts.
    No flicker: eye strain.

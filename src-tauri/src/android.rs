@@ -126,7 +126,7 @@ pub fn install_keystore() {
     keyring::set_default_credential_builder(Box::new(KeystoreBuilder));
 }
 
-/// Crashes on the Kotlin side (#192, `CrashLog.kt`): installs the handler for uncaught
+/// Crashes on the Kotlin side (gitea#192, `CrashLog.kt`): installs the handler for uncaught
 /// exceptions, which writes `crash.txt` in `dir`, and returns the last abnormal exit
 /// reported by Android 11+ (native crash, ANR…) that has not been reported yet.
 pub fn crash_setup(dir: &std::path::Path) -> Option<String> {

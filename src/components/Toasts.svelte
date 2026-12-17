@@ -19,7 +19,7 @@
 </div>
 
 <style>
-  /* Centered just above the player bar (#150), above "Now playing"
+  /* Centered just above the player bar (gitea#150), above "Now playing"
      (z-index 50) and the update (55), below the context menu (100). */
   .stack {
     position: fixed;

@@ -1,4 +1,4 @@
-//! When a listen counts for the local history (#202): Last.fm's rule, the track actually
+//! When a listen counts for the local history (gitea#202): Last.fm's rule, the track actually
 //! played half its length or 4 minutes, and lasts more than 30 s. Time is accumulated from
 //! the positions received from the engine: a jump forward does not count, neither does a
 //! pause. Pure logic, no clock. Also says when to announce the start of a track to

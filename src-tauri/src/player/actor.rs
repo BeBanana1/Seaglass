@@ -124,7 +124,7 @@ pub(super) struct Player {
     /// Last write started: a save on close waits for it, so older data does not overwrite
     /// it (gitea#260).
     pub(super) last_write: Option<tokio::task::JoinHandle<()>>,
-    /// Time actually listened to the current track, for the local history (#202).
+    /// Time actually listened to the current track, for the local history (gitea#202).
     pub(super) listen: ListenTracker,
     /// Listen of the current stream for TIDAL's play log (#34).
     pub(super) playlog: PlayLogTracker,

@@ -151,7 +151,7 @@ impl From<&AlbumSummary> for GuestAlbum {
 pub struct GuestState {
     pub now: Option<GuestTrack>,
     pub paused: bool,
-    /// Guests can pause and resume (#222, the host's choice).
+    /// Guests can pause and resume (gitea#222, the host's choice).
     pub controls: bool,
     /// Guests can add (the host can suspend additions, gitea#288).
     pub adds: bool,

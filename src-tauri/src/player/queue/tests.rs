@@ -267,7 +267,7 @@ fn previous_into_replaced_context_keeps_cursor() {
     assert_eq!(q.advance(), Some(TrackId(11)));
 }
 
-/// #166: going back through the history of a replaced context put every track left behind
+/// gitea#166: going back through the history of a replaced context put every track left behind
 /// into the manual queue for good: they then came before any new list.
 #[test]
 fn titles_recalled_by_previous_return_with_next_then_drop_with_new_context() {

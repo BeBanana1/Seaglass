@@ -1,4 +1,4 @@
-"""Updater signing key (Tauri format): re-encryption and password check (#87).
+"""Updater signing key (Tauri format): re-encryption and password check (gitea#87).
 
 Re-encrypting keeps the same key (same identifier, same public key): installed versions
 keep accepting updates. Only the encryption of the file changes.

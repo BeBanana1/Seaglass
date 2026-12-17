@@ -32,7 +32,7 @@ pub async fn search(state: State<'_, AppState>, query: String) -> CmdResult<Sear
             "search limited to {MAX_QUERY_LEN} characters"
         ));
     }
-    // History is not kept here: the UI searches while typing (#248) and
+    // History is not kept here: the UI searches while typing (gitea#248) and
     // only records the query that is kept (`note_search_history`).
     state
         .tidal
@@ -223,7 +223,7 @@ pub async fn home_rest(state: State<'_, AppState>) -> CmdResult<Vec<HomeSection>
         .arrange(with_local_row(&state, rows).await))
 }
 
-/// "Listened in Seaglass" (#202) at the head of the feed: the saved layout then applies
+/// "Listened in Seaglass" (gitea#202) at the head of the feed: the saved layout then applies
 /// to it as to TIDAL's rows.
 /// The content filter (gitea#368) applies to both.
 async fn with_local_row(state: &AppState, mut rows: Vec<HomeRow>) -> Vec<HomeRow> {

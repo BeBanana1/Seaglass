@@ -48,7 +48,7 @@ impl TidalClient {
             .await?;
         let user = self.user_id().await.ok();
         let mut tracks = self.remember(raw::tracks(raw.tracks.items));
-        // Tracks with this name before those by artists with this name (#232).
+        // Tracks with this name before those by artists with this name (gitea#232).
         super::rank::titles_first(&mut tracks, query);
         Ok(SearchResults {
             tracks,

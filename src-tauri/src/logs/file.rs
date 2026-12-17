@@ -1,4 +1,4 @@
-//! Log on disk (#192): `seaglass.log` in the app's log folder, in addition to
+//! Log on disk (gitea#192): `seaglass.log` in the app's log folder, in addition to
 //! the standard output (lost on Android and in an installed build).
 //!
 //! The previous launch becomes `seaglass.old.log` at startup; beyond

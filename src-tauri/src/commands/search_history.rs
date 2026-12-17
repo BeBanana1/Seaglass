@@ -1,5 +1,5 @@
 //! Search history (gitea#211): latest queries, most recent first, in the `kv` table
-//! (`search.history`). The UI searches while typing (#248): it only records a query
+//! (`search.history`). The UI searches while typing (gitea#248): it only records a query
 //! (`note_search_history`) once it is retained (Enter, click in the results),
 //! otherwise every typed prefix would end up in the list.
 //! Cleared at sign-out (it belongs to the signed-in person).
