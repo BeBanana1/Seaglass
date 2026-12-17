@@ -5,11 +5,11 @@
 # usable locally: `bash scripts/check-relay-version.sh <base-commit> [<head>]`, for example
 # `bash scripts/check-relay-version.sh origin/main`.
 #
-# Fails if `git diff <base> <head>` touches `relay/` or the guest page the relay embeds
-# (`src-tauri/src/jam/page/`) while `relay/Cargo.toml`'s version at <head> is not greater
-# than at <base>. Every file counts except Markdown (`relay/README.md`): the lockfile
-# changes the binary, the Dockerfile and `docker-compose.yml` the deployment, and comments
-# in the page's scripts are served to guests as they are.
+# Fails if `git diff <base>...<head>` (from their merge base) touches `relay/` or the guest page
+# the relay embeds (`src-tauri/src/jam/page/`) while `relay/Cargo.toml`'s version at <head> is
+# not greater than at that merge base. Every file counts except Markdown (`relay/README.md`):
+# the lockfile changes the binary, the Dockerfile and `docker-compose.yml` the deployment, and
+# comments in the page's scripts are served to guests as they are.
 # Without a base (push to main, scheduled or manual run): nothing to compare. A base given but
 # not in the history fails, rather than passing without checking anything (shallow checkout).
 set -euo pipefail
@@ -28,6 +28,10 @@ for rev in "$base" "$head"; do
     exit 1
   fi
 done
+# From where <head> forked off <base>: a local branch behind `origin/main` must not count the
+# relay changes made on `main` since. In CI <head> is the PR's merge commit, whose parent is
+# <base>, so nothing changes there.
+base=$(git merge-base "$base" "$head" || echo "$base")
 
 changed=$(git diff --name-only "$base" "$head" -- relay/ src-tauri/src/jam/page/ \
   ':(exclude,glob)**/*.md')
