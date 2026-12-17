@@ -217,11 +217,11 @@ jobs:
           cargo test --all-targets
 
   # The `#[cfg(target_os = "android")]` code (JNI bridge, Android Auto, APK updates) is compiled
-  # by neither job above (#246): checked here for the phone's target, without linking, so
-  # no Gradle nor Android SDK. `aws-lc-sys` compiles C for the target: the NDK's clang, from the
-  # runner image. No rust-cache: the repository's caches are at GitHub's 10 GB limit, and a
-  # cold run stays shorter than the `windows` jobs it runs alongside. The plugin's Kotlin is
-  # still only compiled by `scripts/release-android.ps1`.
+  # by neither job above (#246): checked here for the phone's target, without linking.
+  # `aws-lc-sys` compiles C for the target: the NDK's clang, from the runner image. Then the
+  # plugin's Kotlin (#254), with the image's JDK and Android SDK. No rust-cache nor Gradle
+  # cache: the repository's caches are at GitHub's 10 GB limit, and a cold run stays shorter
+  # than the `windows` jobs it runs alongside.
   android:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
@@ -246,9 +246,25 @@ jobs:
           echo "CC_aarch64_linux_android=$bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
           echo "AR_aarch64_linux_android=$bin/llvm-ar" >> "$GITHUB_ENV"
 
+      # With `TAURI_ANDROID_PROJECT_PATH` set, the build scripts also write the Gradle glue that
+      # `tauri android build` would (#254): `tauri.settings.gradle` and `app/tauri.build.gradle.kts`
+      # (tauri-build, from the plugins' `DEP_*_ANDROID_LIBRARY_PATH`), and `app/proguard-tauri.pro`
+      # (tauri, which needs the package name for it). All three are gitignored.
       - name: Rust
         working-directory: src-tauri
+        env:
+          TAURI_ANDROID_PROJECT_PATH: ${{ github.workspace }}/src-tauri/gen/android
+          TAURI_ANDROID_PACKAGE_UNESCAPED: dev.seaglass.app
         run: cargo clippy --all-targets --target aarch64-linux-android -- -D warnings
+
+      # The plugin's Kotlin (`plugins/seaglass-mobile/android`) and the `tauri-android` module it
+      # builds on, from the cargo registry that clippy just filled. Gradle still configures `:app`,
+      # hence the whole glue above. `gradlew` is not executable in the repository (Windows).
+      - name: Kotlin
+        working-directory: src-tauri/gen/android
+        run: |
+          test -f tauri.settings.gradle || { echo "::error::tauri.settings.gradle was not generated"; exit 1; }
+          bash gradlew :tauri-plugin-seaglass-mobile:compileReleaseKotlin --no-daemon
 
   # End-to-end smoke tests (#111, docs/release.md), in parallel with `windows` (#146): the real
   # app built with the `e2e` feature (fake TIDAL server, fake engine, secrets in memory), started
