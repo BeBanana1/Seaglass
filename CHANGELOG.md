@@ -18,6 +18,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 ## 0.5.204
 
 - Android: Android Auto. Seaglass shows up as a car media app with its controls, and the pins can be browsed and played from the car screen while the app is running on the phone (#204).
+- chore: `vite` 8.3.7, for an advisory on its development server reachable from the network (build tool only, nothing changes in the app) (#257).
 
 ## 0.5.203
 
