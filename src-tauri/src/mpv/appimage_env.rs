@@ -1,10 +1,10 @@
-//! Environment of mpv started from the AppImage (#320).
+//! Environment of mpv started from the AppImage (gitea#320).
 //!
 //! The AppImage's `AppRun` sets variables that point into its mount point
 //! (`LD_LIBRARY_PATH`, `GST_PLUGIN_*`, `GTK_*`, `XDG_DATA_DIRS`, `PATH`…). mpv is the
 //! system's binary: with these variables, it loaded the AppImage's libraries (95 with
 //! `LD_LIBRARY_PATH` alone), built for another distribution. After a relaunch (update,
-//! #314), the environment also keeps the paths of the former mount point. These entries
+//! gitea#314), the environment also keeps the paths of the former mount point. These entries
 //! are removed for mpv only: the app itself needs them.
 
 use std::path::Path;

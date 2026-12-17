@@ -1,4 +1,4 @@
-//! "Save for later" on the real API (#196), ignored by default.
+//! "Save for later" on the real API (gitea#196), ignored by default.
 //!
 //! `cargo test live_later -- --ignored --nocapture`: **modifies the account**. A track and
 //! an album absent from the list are added to it, read again then removed; nothing that

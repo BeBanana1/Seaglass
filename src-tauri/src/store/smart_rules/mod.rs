@@ -291,7 +291,7 @@ pub fn validate_input(
     })
 }
 
-/// Rule templates matching the four built-in smart playlists (#383).
+/// Rule templates matching the four built-in smart playlists (gitea#383).
 pub fn presets() -> Vec<SmartPreset> {
     vec![
         SmartPreset {

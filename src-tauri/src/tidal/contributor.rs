@@ -1,4 +1,4 @@
-//! Page of a contributor (#429): tracks a person contributed to, with their roles.
+//! Page of a contributor (gitea#429): tracks a person contributed to, with their roles.
 //!
 //! Endpoints checked on 2026-11-18 (`cargo test live_contributor -- --ignored --nocapture`):
 //! - `pages/contributor?artistId=&deviceType=BROWSER&locale=` → `{ rows: [{ modules: [...] }] }`

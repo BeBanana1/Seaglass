@@ -1,4 +1,4 @@
-//! WinRT toast (#435). The AUMID is the app's identifier (`dev.seaglass.app`), set by Tauri's NSIS
+//! WinRT toast (gitea#435). The AUMID is the app's identifier (`dev.seaglass.app`), set by Tauri's NSIS
 //! installer on the Start menu shortcut: without that shortcut (app never installed), Windows
 //! refuses the toast without an error.
 //!
@@ -83,7 +83,7 @@ mod tests {
         let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
         let notice = Notice {
             title: "Nouvelle sortie".into(),
-            body: "Seaglass · toast test (#435)".into(),
+            body: "Seaglass · toast test (gitea#435)".into(),
             target: LinkTarget::Feed,
         };
         let xml = XmlDocument::new().unwrap();

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Drive mode (#193, Android): full screen, current track, big playback buttons and
+  // Drive mode (gitea#193, Android): full screen, current track, big playback buttons and
   // pin tiles (8 at most). Tapping a tile plays the whole source right away,
   // in the order of its page; the strip on the right (›) opens its page; long press: move forward,
   // move back, remove. The screen stays on while the view is open.
@@ -177,7 +177,7 @@
     >
       {#each tiles as pin, i (pinKey(pin))}
         {@const label = pinLabel(pin)}
-        <!-- Two zones (#193): the tile plays, the strip on the right (›) opens the page. -->
+        <!-- Two zones (gitea#193): the tile plays, the strip on the right (›) opens the page. -->
         <div
           class="drive-tile"
           class:current={isCurrent(pin, queue.view.source)}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Active guessing round of a blind test (#434): disc progress, typing or choices, Jam reveal.
+  // Active guessing round of a blind test (gitea#434): disc progress, typing or choices, Jam reveal.
   import { tick } from "svelte";
   import { commands, type BlindAnswer, type BlindTestView } from "../../lib/ipc";
   import { t } from "../../lib/i18n.svelte";
@@ -24,11 +24,11 @@
   /** Clip progress, from 0 to 1, interpolated between two `player-state`. */
   let clip = $state(0);
 
-  /** Clip not started by the engine yet (#445): the ring waits at the start. */
+  /** Clip not started by the engine yet (gitea#445): the ring waits at the start. */
   const clipLoading = $derived(player.state.loading || !view.clipPlaying);
   const clipOver = $derived(!clipLoading && clip >= 1 && player.state.paused);
   /** Clip playing: the `?` pulses. Not `player.advancing`, which flickers with buffering and
-   *  restarted the animation (#501). */
+   *  restarted the animation (gitea#501). */
   const clipRunning = $derived(!clipLoading && !clipOver && !player.state.paused);
   const multi = $derived(view.party.jam);
   const hostPlaying = $derived(view.party.hostPlays);
@@ -69,7 +69,7 @@
   });
 
   // Clip bar and ring: position interpolated like the progress bar. On Android, 30 updates per
-  // second rather than 4: a 15 s clip moves the ring ~35 px/s, which 4 Hz turns into steps (#501).
+  // second rather than 4: a 15 s clip moves the ring ~35 px/s, which 4 Hz turns into steps (gitea#501).
   $effect(() => {
     const { clipStart, clipLength } = view;
     if (clipLoading) {
@@ -310,7 +310,7 @@
   }
 
   /* Title on 2 lines at most: in a narrow column (Android), a single line cut long titles
-     until they were unreadable (#446). */
+     until they were unreadable (gitea#446). */
   .choice-title {
     display: -webkit-box;
     -webkit-box-orient: vertical;

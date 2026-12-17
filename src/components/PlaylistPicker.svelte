@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Add to a playlist" (#4): your playlists, filter, creation of a new one.
+  // "Add to a playlist" (gitea#4): your playlists, filter, creation of a new one.
   // Opened by `openPlaylistPicker` (lib/stores/playlistPicker.svelte.ts).
   import { commands, type PlaylistSummary } from "../lib/ipc";
   import { t } from "../lib/i18n.svelte";
@@ -58,7 +58,7 @@
     return q ? all.filter((p) => p.title.toLocaleLowerCase("fr").includes(q)) : all;
   });
 
-  // Folders (#331): without a filter, your playlists outside folders, then those of each folder
+  // Folders (gitea#331): without a filter, your playlists outside folders, then those of each folder
   // under its name. Without folders (or during a filter), a single list, without headers.
   const groups = $derived.by(
     (): { key: string; name: string | null; playlists: PlaylistSummary[] }[] => {

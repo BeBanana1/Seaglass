@@ -257,7 +257,7 @@ export type { CleanupProposal } from "./bindings/CleanupProposal";
 export type { JamInfo } from "./bindings/JamInfo";
 export type { RecapTopDay } from "./bindings/RecapTopDay";
 
-/** Service of an imported playlist (#328); Rust sends it as a plain string. */
+/** Service of an imported playlist (gitea#328); Rust sends it as a plain string. */
 export type ImportService = ImportPreview["service"];
 
 export const SMART_LISTS: SmartList[] = ["topMonth", "onRepeat", "forgotten", "neverPlayed"];
@@ -277,7 +277,7 @@ export interface UpdateInfo {
   notes: string | null;
   /** Android only: size of the APK in bytes, offered before it is downloaded. */
   size?: number;
-  /** Desktop: installer being downloaded, `update-ready` will follow (#187). */
+  /** Desktop: installer being downloaded, `update-ready` will follow (gitea#187). */
   downloading?: boolean;
 }
 
@@ -286,14 +286,14 @@ export interface UpdateInfo {
 export interface Toast {
   level: "error" | "info";
   message: string;
-  /** Player refusal (wink #399), which the UI can dress up according to the theme. */
+  /** Player refusal (wink gitea#399), which the UI can dress up according to the theme. */
   kind?: "unplayable" | "stopped";
 }
 
 export const commands = {
   authStatus: () => invoke<SessionInfo | null>("auth_status"),
   login: () => invoke<SessionInfo>("login"),
-  /** True if sign-in goes through the system browser (Linux, #17). */
+  /** True if sign-in goes through the system browser (Linux, gitea#17). */
   loginInBrowser: () => invoke<boolean>("login_in_browser"),
   /** Opens the sign-in page in the system browser and returns its address. */
   browserLoginStart: () => invoke<string>("browser_login_start"),
@@ -302,13 +302,13 @@ export const commands = {
     invoke<SessionInfo>("browser_login_finish", { redirect }),
   logout: () => invoke<void>("logout"),
   search: (query: string) => invoke<SearchResults>("search", { query }),
-  /** Latest searches kept, most recent first (#211). */
+  /** Latest searches kept, most recent first (gitea#211). */
   searchHistory: () => invoke<string[]>("search_history"),
-  /** Keeps a query in the history (#248: `search` no longer does it). */
+  /** Keeps a query in the history (gitea#248: `search` no longer does it). */
   noteSearchHistory: (query: string) => invoke<string[]>("note_search_history", { query }),
   removeSearchHistory: (query: string) => invoke<string[]>("remove_search_history", { query }),
   clearSearchHistory: () => invoke<string[]>("clear_search_history"),
-  /** Local listening history (#202): recent and most listened albums. */
+  /** Local listening history (gitea#202): recent and most listened albums. */
   playHistory: () => invoke<PlayHistory>("play_history"),
   clearPlayHistory: () => invoke<void>("clear_play_history"),
   playStats: (period: StatsPeriod) => invoke<PlayStats>("play_stats", { period }),
@@ -324,10 +324,10 @@ export const commands = {
   deleteCustomSmartList: (id: string) => invoke<void>("delete_custom_smart_list", { id }),
   customSmartListTracks: (id: string) => invoke<Track[]>("custom_smart_list_tracks", { id }),
   smartListPresets: () => invoke<SmartPreset[]>("smart_list_presets"),
-  /** Local Jam (#25), desktop only: `null` if no Jam is running. */
+  /** Local Jam (gitea#25), desktop only: `null` if no Jam is running. */
   jamStatus: () => invoke<JamStatus | null>("jam_status"),
   jamOnlineAvailable: () => invoke<boolean>("jam_online_available"),
-  /** Relay (#452): the chosen address is checked (`/healthz`) before being saved. */
+  /** Relay (gitea#452): the chosen address is checked (`/healthz`) before being saved. */
   listenbrainzStatus: () => invoke<ListenBrainzStatus>("listenbrainz_status"),
   listenbrainzConnect: (token: string) =>
     invoke<ListenBrainzStatus>("listenbrainz_connect", { token }),
@@ -340,27 +340,27 @@ export const commands = {
   lastfmDisconnect: () => invoke<LastFmStatus>("lastfm_disconnect"),
   relaySettings: () => invoke<RelayView>("relay_settings"),
   setRelaySettings: (change: RelayChange) => invoke<RelayView>("set_relay_settings", { change }),
-  /** Compiled updates folder (#452); `null`: no updates. */
+  /** Compiled updates folder (gitea#452); `null`: no updates. */
   updateServer: () => invoke<string | null>("update_server"),
   /** Online, the address comes afterwards through `jam-status`. */
   startJam: (mode: JamMode) => invoke<JamStatus>("start_jam", { mode }),
   stopJam: () => invoke<void>("stop_jam"),
-  /** Host rules, saved and applied (#222, #288); `null` without a Jam. */
+  /** Host rules, saved and applied (gitea#222, gitea#288); `null` without a Jam. */
   setJamRules: (rules: JamRules) => invoke<JamStatus | null>("set_jam_rules", { rules }),
-  /** Suspends (`false`) or reopens the guests' additions (#288). */
+  /** Suspends (`false`) or reopens the guests' additions (gitea#288). */
   setJamAddsOpen: (open: boolean) => invoke<JamStatus | null>("set_jam_adds_open", { open }),
-  /** Bans a guest (their pending tracks are removed) or readmits them (#288). */
+  /** Bans a guest (their pending tracks are removed) or readmits them (gitea#288). */
   setJamGuestBanned: (id: number, banned: boolean) =>
     invoke<JamStatus | null>("set_jam_guest_banned", { id, banned }),
-  /** Remote control (#336): `null` if it is off. */
+  /** Remote control (gitea#336): `null` if it is off. */
   remoteStatus: () => invoke<RemoteStatus | null>("remote_status"),
   /** Turns the remote control on (choice and code kept). */
   startRemote: () => invoke<RemoteStatus | null>("start_remote"),
   stopRemote: () => invoke<RemoteStatus | null>("stop_remote"),
-  /** #414: "Accept transfers"; `null` if the server stops. */
+  /** gitea#414: "Accept transfers"; `null` if the server stops. */
   setHandoffAccepted: (enabled: boolean) =>
     invoke<RemoteStatus | null>("set_handoff_accepted", { enabled }),
-  /** #414, phone: linked computer (never the code). */
+  /** gitea#414, phone: linked computer (never the code). */
   linkedComputer: () => invoke<LinkedComputer | null>("linked_computer"),
   /** #202, phone: last successfully linked computer address, to pre-fill the Address field. */
   lastComputerHost: () => invoke<string | null>("last_computer_host"),
@@ -383,7 +383,7 @@ export const commands = {
     invoke<RemoteControlSnapshot>("set_playback_target", { target }),
   setRemoteVisible: (visible: boolean) => invoke<void>("set_remote_visible", { visible }),
   remoteControlAction: (action: RemoteAction) => invoke<void>("remote_control_action", { action }),
-  /** #430: listening history exchanged with the linked computer; date of the last
+  /** gitea#430: listening history exchanged with the linked computer; date of the last
    *  successful sync, `null` without a linked computer. Without `force`, nothing if recent. */
   syncHistory: (force: boolean) => invoke<number | null>("sync_history", { force }),
   /** New code: paired phones are disconnected. */
@@ -392,16 +392,16 @@ export const commands = {
   openHandoffPairing: () => invoke<RemoteStatus | null>("open_handoff_pairing"),
   album: (id: number) => invoke<AlbumPage>("album", { id }),
   artist: (id: number) => invoke<ArtistPage>("artist", { id }),
-  /** Other versions and other albums by the artist (#350), displayed album excluded. */
+  /** Other versions and other albums by the artist (gitea#350), displayed album excluded. */
   albumRelated: (id: number) => invoke<AlbumRelated>("album_related", { id }),
-  /** Biography, similar artists, "Appears on" (#205): each part can be empty. */
+  /** Biography, similar artists, "Appears on" (gitea#205): each part can be empty. */
   artistExtra: (id: number) => invoke<ArtistExtra>("artist_extra", { id }),
-  /** `null` if the playlist has not changed since `revision` (#152). */
+  /** `null` if the playlist has not changed since `revision` (gitea#152). */
   playlist: (uuid: string, revision: string | null = null) =>
     invoke<PlaylistPage | null>("playlist", { uuid, revision }),
   /** Copy kept by the backend, without network: displayed while waiting for `playlist`. */
   cachedPlaylist: (uuid: string) => invoke<PlaylistPage | null>("cached_playlist", { uuid }),
-  /** Copy of the tab saved at the last launch (#181), without network; no mixes. */
+  /** Copy of the tab saved at the last launch (gitea#181), without network; no mixes. */
   cachedLibrary: (tab: "tracks" | "albums" | "artists" | "playlists") =>
     invoke<LibraryList<unknown> | null>("cached_library", { tab }),
   mix: (id: string) => invoke<MixPage>("mix", { id }),
@@ -414,7 +414,7 @@ export const commands = {
   home: () => invoke<HomeFeed>("home"),
   /** The whole home, following pages included: replaces the first page. */
   homeRest: () => invoke<HomeSection[]>("home_rest"),
-  /** Completed feed of releases by followed artists (#415); also emits `feed-unseen`. */
+  /** Completed feed of releases by followed artists (gitea#415); also emits `feed-unseen`. */
   feed: () => invoke<FeedItem[]>("feed"),
   /** Marks the whole last feed read as seen (page opening). */
   markFeedSeen: () => invoke<void>("mark_feed_seen"),
@@ -424,31 +424,31 @@ export const commands = {
   trackInfo: (trackId: TrackId) => invoke<TrackInfo>("track_info", { trackId }),
   /** TIDAL link contained in a pasted text, or `null` (a track resolves to its album). */
   openLink: (text: string) => invoke<LinkTarget | null>("open_link", { text }),
-  /** Reads a playlist from another service and looks for its tracks (#328); progress through
+  /** Reads a playlist from another service and looks for its tracks (gitea#328); progress through
    *  `onImportProgress`. Nothing is saved. */
   importPlaylist: (link: string) => invoke<ImportPreview>("import_playlist", { link }),
   /** Stops the import in progress (page left). */
   cancelImport: () => invoke<void>("cancel_import"),
   /** Credits of the whole album, on demand (one request per page of 100 tracks). */
   albumCredits: (albumId: number) => invoke<AlbumCreditGroup[]>("album_credits", { albumId }),
-  /** Batch of tracks of a contributor (#429): `offset` = previous `nextOffset`, 0 at the start. */
+  /** Batch of tracks of a contributor (gitea#429): `offset` = previous `nextOffset`, 0 at the start. */
   contributor: (artistId: number, offset: number) =>
     invoke<ContributorPage>("contributor", { artistId, offset }),
-  /** Hi-res album with the same title, for an album that is not (#59). */
+  /** Hi-res album with the same title, for an album that is not (gitea#59). */
   hiresTwinAlbum: (albumId: number) => invoke<AlbumSummary | null>("hires_twin_album", { albumId }),
   /** Identifiers of all favorites (updated afterwards by the `likes` event). */
   likes: () => invoke<LikedIds>("likes"),
   /** Adds to or removes from favorites; the `likes` event follows the confirmation. */
   setLiked: (target: LikeTarget, liked: boolean) => invoke<void>("set_liked", { target, liked }),
-  /** Several tracks added to or removed from favorites at once (selection, #332). */
+  /** Several tracks added to or removed from favorites at once (selection, gitea#332). */
   setTracksLiked: (trackIds: TrackId[], liked: boolean) =>
     invoke<void>("set_tracks_liked", { trackIds, liked }),
-  /** Blocked tracks and artists (#334), read from the service. */
+  /** Blocked tracks and artists (gitea#334), read from the service. */
   blocked: () => invoke<Blocked>("blocked"),
   /** Blocks or unblocks a track or an artist. */
   setBlocked: (target: BlockTarget, blocked: boolean) =>
     invoke<void>("set_blocked", { target, blocked }),
-  /** Identifiers of "Save for later" (#196), updated afterwards by the `later` event. */
+  /** Identifiers of "Save for later" (gitea#196), updated afterwards by the `later` event. */
   laterIds: () => invoke<LikedIds>("later_ids"),
   /** The whole "Save for later" list, from newest to oldest. */
   saveForLater: () => invoke<LibraryList<LaterItem>>("save_for_later"),
@@ -466,23 +466,23 @@ export const commands = {
   /** `index`: position in the playlist (0 = first); refused if another track is there. */
   removeFromPlaylist: (uuid: string, index: number, trackId: TrackId) =>
     invoke<void>("remove_from_playlist", { uuid, index, trackId }),
-  /** Removes several positions (#332); everything is refused if one has changed. */
+  /** Removes several positions (gitea#332); everything is refused if one has changed. */
   removeManyFromPlaylist: (uuid: string, items: PlaylistItem[]) =>
     invoke<void>("remove_many_from_playlist", { uuid, items }),
   /** Undoes a batch removal; returns the number of tracks put back. */
   restoreManyToPlaylist: (uuid: string, items: PlaylistItem[]) =>
     invoke<number>("restore_many_to_playlist", { uuid, items }),
-  /** Puts a removed track back at its position (undo, #349); `false` if nothing was added. */
+  /** Puts a removed track back at its position (undo, gitea#349); `false` if nothing was added. */
   restoreToPlaylist: (uuid: string, index: number, trackId: TrackId) =>
     invoke<boolean>("restore_to_playlist", { uuid, index, trackId }),
-  /** Moves the track from `from` to `to` (final position, 0 = first, #201). */
+  /** Moves the track from `from` to `to` (final position, 0 = first, gitea#201). */
   moveInPlaylist: (uuid: string, from: number, to: number, trackId: TrackId) =>
     invoke<void>("move_in_playlist", { uuid, from, to, trackId }),
-  /** Renames and changes the description (#201). */
+  /** Renames and changes the description (gitea#201). */
   editPlaylist: (uuid: string, title: string, description: string) =>
     invoke<void>("edit_playlist", { uuid, title, description }),
   deletePlaylist: (uuid: string) => invoke<void>("delete_playlist", { uuid }),
-  /** Playlist folders (#331), sorted by name; empty if the user has none. */
+  /** Playlist folders (gitea#331), sorted by name; empty if the user has none. */
   playlistFolders: () => invoke<PlaylistFolder[]>("playlist_folders"),
   /** Creates a folder at the root, with these playlists inside. */
   createFolder: (name: string, uuids: string[]) =>
@@ -493,7 +493,7 @@ export const commands = {
     invoke<void>("move_to_folder", { uuids, folderId }),
   /** Deletes a folder; its playlists are kept, at the root. */
   deleteFolder: (id: string) => invoke<void>("delete_folder", { id }),
-  /** Duplicates and unavailable tracks of one of your playlists (#382). */
+  /** Duplicates and unavailable tracks of one of your playlists (gitea#382). */
   playlistCleanup: (uuid: string) => invoke<CleanupReport>("playlist_cleanup", { uuid }),
   /** Applies the chosen changes (positions of the report, in any order). */
   cleanPlaylist: (uuid: string, ops: ListOp[]) =>
@@ -501,12 +501,12 @@ export const commands = {
   /** Undoes: `ops` = the `undo` of the cleanup. */
   undoPlaylistCleanup: (uuid: string, ops: ListOp[]) =>
     invoke<ListOpsResult>("undo_playlist_cleanup", { uuid, ops }),
-  /** Duplicates and unavailable tracks among the liked tracks (#382). */
+  /** Duplicates and unavailable tracks among the liked tracks (gitea#382). */
   likedCleanup: () => invoke<CleanupReport>("liked_cleanup"),
   /** Applies changes to the liked tracks, or undoes them; the `likes` event follows. */
   cleanLiked: (ops: ListOp[]) => invoke<ListOpsResult>("clean_liked", { ops }),
-  /** Blind test (#434): game of `rounds` rounds drawn from `trackIds`. */
-  /** With `jam`, the guests of the current Jam play too (#441). */
+  /** Blind test (gitea#434): game of `rounds` rounds drawn from `trackIds`. */
+  /** With `jam`, the guests of the current Jam play too (gitea#441). */
   blindTestStart: (
     trackIds: TrackId[],
     mode: BlindMode,
@@ -523,7 +523,7 @@ export const commands = {
   blindTestQuit: () => invoke<void>("blind_test_quit"),
   blindTestState: () => invoke<BlindTestView | null>("blind_test_state"),
   /** `shuffle`: `true` turns shuffle on and starts on a random track, `false` turns it off
-   *  ("Play" buttons, #526), `null` keeps the current mode (a track picked in a list). */
+   *  ("Play" buttons, gitea#526), `null` keeps the current mode (a track picked in a list). */
   playTracks: (
     trackIds: TrackId[],
     startIndex: number,
@@ -533,12 +533,12 @@ export const commands = {
     expectTrackChange();
     return invoke<void>("play_tracks", { trackIds, startIndex, shuffle, source });
   },
-  /** Android: true once after the `seaglass://drive` link or the app shortcut (#193). */
+  /** Android: true once after the `seaglass://drive` link or the app shortcut (gitea#193). */
   takeDriveRequest: () => invoke<boolean>("take_drive_request"),
   /** Android: pin requested by an icon shortcut or the `seaglass://pin/…` link
-   *  (#335), only once. */
+   *  (gitea#335), only once. */
   takePinRequest: () => invoke<Pin | null>("take_pin_request"),
-  /** Android: screen kept on (driving mode, #193); nothing on desktop. */
+  /** Android: screen kept on (driving mode, gitea#193); nothing on desktop. */
   keepScreenOn: (on: boolean) => invoke<void>("keep_screen_on", { on }),
   playNext: (trackId: TrackId) => invoke<void>("play_next", { trackId }),
   addToQueue: (trackId: TrackId) => invoke<void>("add_to_queue", { trackId }),
@@ -549,18 +549,18 @@ export const commands = {
   /** Moves the entry `from` of the manual queue so that it ends at index `to`. */
   moveInQueue: (from: number, to: number) => invoke<void>("move_in_queue", { from, to }),
   clearQueue: () => invoke<void>("clear_queue"),
-  /** Undoes the last clearing or removal of a track from the queue (#349); `false` if the
+  /** Undoes the last clearing or removal of a track from the queue (gitea#349); `false` if the
    *  queue has changed since. */
   restoreQueue: () => invoke<boolean>("restore_queue"),
-  /** Plays the track `index` of `QueueView.manual` or `.upcoming` (#167); no effect if it is no
+  /** Plays the track `index` of `QueueView.manual` or `.upcoming` (gitea#167); no effect if it is no
    *  longer `trackId` (queue changed since the display). */
   playFromQueue: (part: QueuePart, index: number, trackId: TrackId) => {
     expectTrackChange();
     return invoke<void>("play_from_queue", { part, index, trackId });
   },
-  /** Answer to the "Hi-res edition available" banner, valid for the whole album (#59). */
+  /** Answer to the "Hi-res edition available" banner, valid for the whole album (gitea#59). */
   answerHiresOffer: (accept: boolean) => invoke<void>("answer_hires_offer", { accept }),
-  /** Pause after a duration or at the end of the current track; `null` cancels (#85). */
+  /** Pause after a duration or at the end of the current track; `null` cancels (gitea#85). */
   setSleepTimer: (timer: SleepRequest | null) => invoke<void>("set_sleep_timer", { timer }),
   next: () => {
     expectTrackChange();
@@ -590,27 +590,27 @@ export const commands = {
   /** Sections displayed, in screen order; returns the saved layout. */
   setHomeLayout: (sections: { key: string; hidden: boolean }[]) =>
     invoke<HomeLayout>("set_home_layout", { sections }),
-  /** Shows or hides the "Featured" banner (#185); returns the saved layout. */
+  /** Shows or hides the "Featured" banner (gitea#185); returns the saved layout. */
   setHomeFeatured: (shown: boolean) => invoke<HomeLayout>("set_home_featured", { shown }),
   resetHomeLayout: () => invoke<HomeLayout>("reset_home_layout"),
-  /** Opens the website, the repository or a new issue in the browser (#188, #517); fixed URLs on the Rust side. */
+  /** Opens the website, the repository or a new issue in the browser (gitea#188, gitea#517); fixed URLs on the Rust side. */
   openProjectPage: (page: ProjectPage) => invoke<void>("open_project_page", { page }),
   /** TIDAL Rewind in the browser (#129): the address stays in the backend. */
   openRewind: () => invoke<void>("open_rewind"),
-  /** #192: true only once if the previous launch crashed. */
+  /** gitea#192: true only once if the previous launch crashed. */
   takeCrashNotice: () => invoke<boolean>("take_crash_notice"),
   /** Report of the last crash, to copy into an issue. */
   lastCrashReport: () => invoke<string | null>("last_crash_report"),
   /** End of the log of this launch. */
   currentLog: () => invoke<string | null>("current_log"),
-  /** #352: settings of this device as JSON, to paste elsewhere. */
+  /** gitea#352: settings of this device as JSON, to paste elsewhere. */
   exportSettings: () => invoke<string>("export_settings"),
   /** Restores a pasted backup; keys `ui.theme`, `playback.autoRadio`… */
   importSettings: (text: string) => invoke<ImportReport>("import_settings", { text }),
   changelog: () => invoke<Release[]>("changelog"),
   /** Desktop: log folder in the explorer. */
   openLogDir: () => invoke<void>("open_log_dir"),
-  /** Desktop (#330): exports the library as JSON and CSV in Documents\Seaglass. */
+  /** Desktop (gitea#330): exports the library as JSON and CSV in Documents\Seaglass. */
   exportLibrary: () => invoke<LibraryExportReport>("export_library"),
   cancelLibraryExport: () => invoke<void>("cancel_library_export"),
   /** Replaces the pins; returns the saved list (validated, without duplicates). */
@@ -622,9 +622,9 @@ export const commands = {
   /** Saves and applies live (without reloading the current track). */
   setPlaybackSettings: (settings: PlaybackSettings) =>
     invoke<void>("set_playback_settings", { settings }),
-  /** Android (#492): battery cap of the moment; `null` if the battery changes nothing. */
+  /** Android (gitea#492): battery cap of the moment; `null` if the battery changes nothing. */
   qualityCap: () => invoke<QualityCap | null>("quality_cap"),
-  /** #428: parses an AutoEQ "ParametricEQ.txt"; profile with identifier 0, no name. */
+  /** gitea#428: parses an AutoEQ "ParametricEQ.txt"; profile with identifier 0, no name. */
   parseAutoeq: (text: string) => invoke<EqProfile>("parse_autoeq", { text }),
   /** Output devices known to mpv; the rest arrives through `audio-devices`. */
   audioDevices: () => invoke<AudioDevices>("audio_devices"),
@@ -632,32 +632,32 @@ export const commands = {
   platform: () => invoke<Platform>("platform"),
   /** Actual launch-at-startup state, read from the system. */
   autostartEnabled: () => invoke<boolean>("autostart_enabled"),
-  /** True if Discord presence can be offered (desktop, Discord app compiled, #215). */
+  /** True if Discord presence can be offered (desktop, Discord app compiled, gitea#215). */
   discordAvailable: () => invoke<boolean>("discord_available"),
-  /** True if exclusive mode can be offered (Windows only, #245, #17). */
+  /** True if exclusive mode can be offered (Windows only, gitea#245, gitea#17). */
   exclusiveAvailable: () => invoke<boolean>("exclusive_available"),
   /** Returns the state read again after the change. */
   setAutostart: (enabled: boolean) => invoke<boolean>("set_autostart", { enabled }),
-  /** Desktop only: full screen of the main window (#131). */
-  /** Android: true once after a tap on the notification (#163). */
+  /** Desktop only: full screen of the main window (gitea#131). */
+  /** Android: true once after a tap on the notification (gitea#163). */
   takeNowPlayingRequest: () => invoke<boolean>("take_now_playing_request"),
-  /** Android: link received through the "Share" menu (#203), only once. */
+  /** Android: link received through the "Share" menu (gitea#203), only once. */
   takeSharedLink: () => invoke<LinkTarget | null>("take_shared_link"),
-  /** Android 12+: `https://tidal.com/…` links given to the app; `null` = nothing to set (#203). */
+  /** Android 12+: `https://tidal.com/…` links given to the app; `null` = nothing to set (gitea#203). */
   linkHandling: () => invoke<{ enabled: boolean } | null>("link_handling"),
   /** Android: opens the app's "Open by default" setting. */
   openLinkSettings: () => invoke<void>("open_link_settings"),
   fullscreen: () => invoke<boolean>("fullscreen"),
   /** Returns the state read again; the rest also arrives through `fullscreen`. */
   setFullscreen: (fullscreen: boolean) => invoke<boolean>("set_fullscreen", { fullscreen }),
-  /** Desktop mini player (#384): opening it hides the main window, closing it shows it again. */
+  /** Desktop mini player (gitea#384): opening it hides the main window, closing it shows it again. */
   openMiniPlayer: () => invoke<void>("open_mini_player"),
   closeMiniPlayer: () => invoke<void>("close_mini_player"),
   miniPlayerOnTop: () => invoke<boolean>("mini_player_on_top"),
   /** Returns the kept state. */
   setMiniPlayerOnTop: (onTop: boolean) => invoke<boolean>("set_mini_player_on_top", { onTop }),
   updateStatus: () => invoke<UpdateInfo | null>("update_status"),
-  /** False on Linux outside an AppImage: updates to do by hand (#314). */
+  /** False on Linux outside an AppImage: updates to do by hand (gitea#314). */
   updatesAvailable: () => invoke<boolean>("updates_available"),
   /** The installer closes the app then relaunches it (Linux: AppImage replaced, then relaunch). */
   installUpdate: () => invoke<void>("install_update"),
@@ -667,7 +667,7 @@ export const commands = {
 };
 
 export const events = {
-  /** #430: listens received from the other device (count): reload the displayed history. */
+  /** gitea#430: listens received from the other device (count): reload the displayed history. */
   onHistorySynced: (cb: (added: number) => void): Promise<UnlistenFn> =>
     listen<number>("history-synced", (e) => cb(e.payload)),
   /** #176: active playback target and mirrored PC state. */
@@ -676,10 +676,10 @@ export const events = {
   /** #192: PC volume stepped by Android hardware volume keys while controlling the computer. */
   onRemoteVolumeStep: (cb: (level: number) => void): Promise<UnlistenFn> =>
     listen<number>("remote-volume-step", (e) => cb(e.payload)),
-  /** Jam (#25): connection to the relay (connected, reconnection, new address). */
+  /** Jam (gitea#25): connection to the relay (connected, reconnection, new address). */
   onJamStatus: (cb: (status: JamStatus) => void): Promise<UnlistenFn> =>
     listen<JamStatus>("jam-status", (e) => cb(e.payload)),
-  /** Jam (#25): a guest added or removed tracks, or was banned (#288). */
+  /** Jam (gitea#25): a guest added or removed tracks, or was banned (gitea#288). */
   onJamGuests: (cb: (update: JamGuestsUpdate) => void): Promise<UnlistenFn> =>
     listen<JamGuestsUpdate>("jam-guests", (e) => cb(e.payload)),
   onPlayerState: (cb: (s: PlayerState) => void): Promise<UnlistenFn> =>
@@ -690,11 +690,11 @@ export const events = {
     listen<QueueView>("queue-state", (e) => cb(e.payload)),
   onUpdateReady: (cb: (u: UpdateInfo) => void): Promise<UnlistenFn> =>
     listen<UpdateInfo>("update-ready", (e) => cb(e.payload)),
-  /** Desktop: the installer download failed (error message, #187). */
+  /** Desktop: the installer download failed (error message, gitea#187). */
   onUpdateFailed: (cb: (message: string) => void): Promise<UnlistenFn> =>
     listen<string>("update-failed", (e) => cb(e.payload)),
-  /** #330: progress of the library export. */
-  /** Playlist import (#328): tracks searched on TIDAL. */
+  /** gitea#330: progress of the library export. */
+  /** Playlist import (gitea#328): tracks searched on TIDAL. */
   onImportProgress: (cb: (p: ImportProgress) => void): Promise<UnlistenFn> =>
     listen<ImportProgress>("import-progress", (e) => cb(e.payload)),
   onLibraryExport: (cb: (p: LibraryExportProgress) => void): Promise<UnlistenFn> =>
@@ -705,32 +705,32 @@ export const events = {
     listen<LikedIds>("later", (e) => cb(e.payload)),
   onAudioDevices: (cb: (d: AudioDevices) => void): Promise<UnlistenFn> =>
     listen<AudioDevices>("audio-devices", (e) => cb(e.payload)),
-  /** Playback settings changed by the backend (profile of an output device, #416):
+  /** Playback settings changed by the backend (profile of an output device, gitea#416):
    *  to read again. */
   onPlaybackSettings: (cb: () => void): Promise<UnlistenFn> =>
     listen<null>("playback-settings", () => cb()),
-  /** Android: tap on the notification (#163); the request is taken with `takeNowPlayingRequest`. */
+  /** Android: tap on the notification (gitea#163); the request is taken with `takeNowPlayingRequest`. */
   onOpenNowPlaying: (cb: () => void): Promise<UnlistenFn> =>
     listen<null>("open-now-playing", () => cb()),
-  /** Android: driving mode requested (#193); the request is taken with `takeDriveRequest`. */
+  /** Android: driving mode requested (gitea#193); the request is taken with `takeDriveRequest`. */
   onOpenDrive: (cb: () => void): Promise<UnlistenFn> => listen<null>("open-drive", () => cb()),
-  /** Android: pin to read (#335); it is taken with `takePinRequest`. */
+  /** Android: pin to read (gitea#335); it is taken with `takePinRequest`. */
   onOpenPin: (cb: () => void): Promise<UnlistenFn> => listen<null>("open-pin", () => cb()),
-  /** Shared link ready (Android, #203) or notification tapped (#435); it is taken with
+  /** Shared link ready (Android, gitea#203) or notification tapped (gitea#435); it is taken with
    * `takeSharedLink`. */
   onSharedLink: (cb: () => void): Promise<UnlistenFn> => listen<null>("open-link", () => cb()),
   /** #202, Android: `seaglass://link` received from the web remote; taken with
    * `takeComputerLinkPrefill`. */
   onOpenLinkComputer: (cb: () => void): Promise<UnlistenFn> =>
     listen<null>("open-link-computer", () => cb()),
-  /** Global shortcut run by the UI (#413): "Like" only. */
+  /** Global shortcut run by the UI (gitea#413): "Like" only. */
   onGlobalShortcut: (cb: (action: GlobalAction) => void): Promise<UnlistenFn> =>
     listen<GlobalAction>("global-shortcut", (e) => cb(e.payload)),
   onFullscreen: (cb: (fullscreen: boolean) => void): Promise<UnlistenFn> =>
     listen<boolean>("fullscreen", (e) => cb(e.payload)),
-  /** TIDAL refused the refresh midway: sign-in needed again (#259). */
+  /** TIDAL refused the refresh midway: sign-in needed again (gitea#259). */
   onSessionLost: (cb: () => void): Promise<UnlistenFn> => listen<null>("session-lost", () => cb()),
-  /** Number of unseen news from the feed (#415). */
+  /** Number of unseen news from the feed (gitea#415). */
   onFeedUnseen: (cb: (count: number) => void): Promise<UnlistenFn> =>
     listen<number>("feed-unseen", (e) => cb(e.payload)),
   onToast: (cb: (t: Toast) => void): Promise<UnlistenFn> =>

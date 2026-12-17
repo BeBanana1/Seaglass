@@ -1,4 +1,4 @@
-//! Multiplayer blind test (#441): reveal delay. The guests' answers arrive through
+//! Multiplayer blind test (gitea#441): reveal delay. The guests' answers arrive through
 //! `BlindCmd::GuestAnswer` (the Jam's API) and go through `Player::blind_answer`.
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};

@@ -1,4 +1,4 @@
-// "Track info" panel (#3), shown by components/TrackInfo.svelte.
+// "Track info" panel (gitea#3), shown by components/TrackInfo.svelte.
 
 import type { Track } from "../ipc";
 

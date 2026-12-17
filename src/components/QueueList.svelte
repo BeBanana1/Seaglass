@@ -25,7 +25,7 @@
   const upcomingTracks = $derived(isRemote ? remoteControl.upcomingTracks : queue.view.upcoming);
   const clearable = $derived(!isRemote && (manualTracks.length > 0 || upcomingTracks.length > 0));
 
-  /** The whole queue, not only the displayed tracks (#327). */
+  /** The whole queue, not only the displayed tracks (gitea#327). */
   async function saveAsPlaylist() {
     try {
       const trackIds = await commands.queueTrackIds();
@@ -39,7 +39,7 @@
     }
   }
 
-  /** Undoes the last clear or removal (#349), if the queue has not changed since. */
+  /** Undoes the last clear or removal (gitea#349), if the queue has not changed since. */
   async function undo() {
     try {
       if (!(await commands.restoreQueue()))
@@ -74,7 +74,7 @@
 
   const currentTrack = $derived(isRemote ? remoteControl.currentTrack : player.currentTrack);
 
-  /** Plays a track of the queue (#167): those before it are skipped. */
+  /** Plays a track of the queue (gitea#167): those before it are skipped. */
   async function play(part: QueuePart, index: number, track: Track) {
     if (isRemote) {
       await sendRemote({ kind: "jump", part, index, trackId: track.id });
@@ -87,8 +87,8 @@
     }
   }
 
-  // Reordering the manual queue (#80): drag and drop, Alt+↑ / Alt+↓, menu.
-  // Android (#450): HTML5 dragging does not work with a finger and a long press opens the menu
+  // Reordering the manual queue (gitea#80): drag and drop, Alt+↑ / Alt+↓, menu.
+  // Android (gitea#450): HTML5 dragging does not work with a finger and a long press opens the menu
   // of the track; a handle on the right of the row grabs it right away (`touchReorder`).
   // No optimistic display: the list changes on the backend's `queue-state`.
   let manualList = $state<HTMLElement>();
@@ -207,7 +207,7 @@
 
   {#if upcomingTracks.length > 0}
     {#if !isRemote && queue.view.radio}
-      <!-- The rest is a radio that extends the exhausted queue (#78). -->
+      <!-- The rest is a radio that extends the exhausted queue (gitea#78). -->
       <h3 class="queue-radio">
         <Icon name="radio" size={14} />
         <span>{t.player.radioFrom(fullTitle(queue.view.radio))}</span>
@@ -219,7 +219,7 @@
       {#each upcomingTracks as track, i (`${i}-${track.id}`)}
         <TrackRow {track} compact actions={false} onPlay={() => play("upcoming", i, track)} />
       {/each}
-      <!-- #399: on February 29th, a fake "hidden track" closes the queue, like on a disc.
+      <!-- gitea#399: on February 29th, a fake "hidden track" closes the queue, like on a disc.
            Neither clickable, nor read by screen readers. -->
       {#if !isRemote && eggs.date === "leapDay"}
         <div class="hidden-track" aria-hidden="true">
@@ -274,7 +274,7 @@
     opacity: 0.4;
   }
 
-  /* Android (#450): the row and its handle side by side. */
+  /* Android (gitea#450): the row and its handle side by side. */
   .queue-item.touch {
     display: flex;
     align-items: center;

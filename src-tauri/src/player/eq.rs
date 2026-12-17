@@ -1,6 +1,6 @@
-//! Parametric equalizer (#428): named profiles (preamp + peak or shelf filters), one active
+//! Parametric equalizer (gitea#428): named profiles (preamp + peak or shelf filters), one active
 //! profile, off by default. Pure, tested logic; the mpv engine translates the profile into
-//! `af` filters (`mpv::filters`), Media3 into biquads (`Equalizer.kt`, #467).
+//! `af` filters (`mpv::filters`), Media3 into biquads (`Equalizer.kt`, gitea#467).
 //!
 //! The bounds are checked on deserialization: a profile coming from the UI, from a backup or
 //! from the AutoEQ import (`player::autoeq`) is always valid.
@@ -248,7 +248,7 @@ impl EqSettings {
         self.profiles.iter().find(|p| p.id == id)
     }
 
-    /// Value kept per output device (#416): the applied profile, or none.
+    /// Value kept per output device (gitea#416): the applied profile, or none.
     pub fn device_choice(&self) -> Option<u32> {
         self.applied().map(|p| p.id)
     }

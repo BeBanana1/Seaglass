@@ -1,4 +1,4 @@
-<!-- Theme gallery (Appearance section of the settings, #390): compact thumbnails, one per
+<!-- Theme gallery (Appearance section of the settings, gitea#390): compact thumbnails, one per
      family (the light / dark variants are chosen in `CurrentTheme`), filters and
      favorites first. The description goes in a tooltip and in the current theme block. -->
 <script lang="ts">

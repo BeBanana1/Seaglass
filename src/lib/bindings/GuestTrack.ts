@@ -14,7 +14,7 @@ coverLarge?: string | null, duration: number,
  */
 by?: string | null, 
 /**
- * Jam batch that added it (#223): its author's page offers to remove it.
+ * Jam batch that added it (gitea#223): its author's page offers to remove it.
  */
 batch?: number | null, 
 /**

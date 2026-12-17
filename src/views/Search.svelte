@@ -35,12 +35,12 @@
   import { eggs, searched } from "../lib/eggs/eggs.svelte";
 
   const COLLAPSED_TRACKS = 8;
-  /** Typing pause before searching (#248), like the Jam page. */
+  /** Typing pause before searching (gitea#248), like the Jam page. */
   const TYPING_DELAY = 400;
 
   let searching = $state(false);
   let error = $state<string | null>(null);
-  /** Latest searches (#211), kept by the backend. */
+  /** Latest searches (gitea#211), kept by the backend. */
   let history = $state<string[]>([]);
   let input = $state<HTMLInputElement>();
   let typingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -76,7 +76,7 @@
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     clearTimeout(typingTimer);
-    // A TIDAL link opens its page instead of being searched (#203).
+    // A TIDAL link opens its page instead of being searched (gitea#203).
     if (await openTidalLink(saved.query)) return;
     // Results already there for this query: Enter only keeps it.
     if (saved.results && saved.searched === saved.query.trim() && !error) {
@@ -86,7 +86,7 @@
     await run(saved.query, true);
   }
 
-  /** Search while typing (#248), after a short pause. */
+  /** Search while typing (gitea#248), after a short pause. */
   function typed() {
     clearTimeout(typingTimer);
     const query = saved.query;
@@ -108,7 +108,7 @@
     saved.query = query;
     searching = true;
     error = null;
-    // #399: a specific word plays a brief easter egg, the search still goes ahead.
+    // gitea#399: a specific word plays a brief easter egg, the search still goes ahead.
     searched(query);
     try {
       const results = await commands.search(query);
@@ -176,7 +176,7 @@
       spellcheck="false"
       autofocus
     />
-    <!-- #399: brief effects for some searches, over and around the field. -->
+    <!-- gitea#399: brief effects for some searches, over and around the field. -->
     {#if eggs.search === "rosebud"}
       <span class="egg flakes" aria-hidden="true">
         {#each [8, 21, 34, 47, 60, 73, 86] as left, i (left)}
@@ -248,7 +248,7 @@
     </p>
   {/if}
 
-  <!-- A click in the results keeps the query (#248): it is the one that was looked for. -->
+  <!-- A click in the results keeps the query (gitea#248): it is the one that was looked for. -->
   <div
     class="results"
     class:stale={searching}
@@ -283,7 +283,7 @@
     margin: 0 10px 20px;
   }
 
-  /* Easter eggs (#399). None blocks the field or replays. */
+  /* Easter eggs (gitea#399). None blocks the field or replays. */
   .egg {
     position: absolute;
     pointer-events: none;

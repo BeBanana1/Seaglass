@@ -4,7 +4,7 @@
   import { t } from "../lib/i18n.svelte";
 
   // `restoreError`: the saved session could not be resumed (no network at startup, transient
-  // outage); it is not lost and the app retries on its own (#252).
+  // outage); it is not lost and the app retries on its own (gitea#252).
   let {
     onLogin,
     restoreError = null,
@@ -12,7 +12,7 @@
 
   let pending = $state(false);
   let error = $state<string | null>(null);
-  // Linux (#17): sign-in in the system browser, then the return address pasted here.
+  // Linux (gitea#17): sign-in in the system browser, then the return address pasted here.
   let inBrowser = $state(false);
   let loginUrl = $state<string | null>(null);
   let copied = $state(false);

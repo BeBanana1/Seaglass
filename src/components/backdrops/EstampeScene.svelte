@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Estampe backdrop (#338): Japanese woodblock print in flat color. Indigo gradient sky
+  // Estampe backdrop (gitea#338): Japanese woodblock print in flat color. Indigo gradient sky
   // (bokashi) at the top, vermilion sun and cloud bands on the right, concentric wave pattern
   // (seigaiha) in the bottom left corner, horizon and crested waves at the bottom right.
   // The center stays paper, for the content. Nothing is animated: a print does not move.

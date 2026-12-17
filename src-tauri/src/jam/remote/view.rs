@@ -1,4 +1,4 @@
-//! What the remote control page receives (#336): the player state, the queue, the search
+//! What the remote control page receives (gitea#336): the player state, the queue, the search
 //! results and the playlists, nothing else leaves the app.
 
 use serde::{Deserialize, Serialize};

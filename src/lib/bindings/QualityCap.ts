@@ -3,7 +3,7 @@ import type { CapReason } from "./CapReason";
 import type { MobileQuality } from "./MobileQuality";
 
 /**
- * Quality lowered by the battery (#492), sent to the UI.
+ * Quality lowered by the battery (gitea#492), sent to the UI.
  */
 export type QualityCap = { 
 /**

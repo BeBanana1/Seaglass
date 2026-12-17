@@ -79,7 +79,7 @@
   const shell = new Shell();
   let main = $state<HTMLElement>();
 
-  // Action registry (#412): what it cannot do without `App` (panels, session).
+  // Action registry (gitea#412): what it cannot do without `App` (panels, session).
   setActionContext({
     loggedIn: () => !!shell.session,
     openNowPlaying: () => (shell.nowPlayingOpen = true),
@@ -112,7 +112,7 @@
     await shell.restoreSession();
     shell.ready = true;
     void noticeCrash();
-    // Global "Like" shortcut (#413): run here, through the action registry.
+    // Global "Like" shortcut (gitea#413): run here, through the action registry.
     if (!platform.mobile) {
       void events.onGlobalShortcut((action) => {
         if (action === "like") runAction("play.like");
@@ -193,7 +193,7 @@
 
 <div class="shell" class:mobile={platform.mobile}>
   <header>
-    <!-- #399: searching "seaglass" sends a wave across the header once. -->
+    <!-- gitea#399: searching "seaglass" sends a wave across the header once. -->
     {#if eggs.search === "seaglass"}<span class="egg-wave" aria-hidden="true">
         <span></span>
       </span>{/if}
@@ -209,10 +209,10 @@
           <Icon name="back" size={16} />
         </button>
       {/if}
-      <!-- Name and version on the same baseline, centered together on the buttons (#183). -->
+      <!-- Name and version on the same baseline, centered together on the buttons (gitea#183). -->
       <span class="wordmark">
         <span class="brand display">Seaglass<EggMark /></span>
-        <!-- #399: on April 1st, the version is written in Roman numerals. -->
+        <!-- gitea#399: on April 1st, the version is written in Roman numerals. -->
         <span class="version mono">
           v{eggs.date === "aprilFools" ? romanVersion(__APP_VERSION__) : __APP_VERSION__}
         </span>
@@ -222,7 +222,7 @@
       </span>
     </div>
     {#if platform.mobile}
-      <!-- Android: navigation at the bottom, settings at the top right (#143), sign-out in Settings › Application. -->
+      <!-- Android: navigation at the bottom, settings at the top right (gitea#143), sign-out in Settings › Application. -->
       {#if route.name !== "settings"}
         <div class="actions">
           {#if shell.session}
@@ -269,7 +269,7 @@
     {#if shell.session && !platform.mobile}<div class="panel nav"><Sidebar /></div>{/if}
     <main class="panel" bind:this={main}>
       {#if !shell.ready}
-        <!-- `.boot`: startup screen, which some themes decorate (Ship Computer, #339). -->
+        <!-- `.boot`: startup screen, which some themes decorate (Ship Computer, gitea#339). -->
         <p class="muted boot">{t.common.loading}</p>
       {:else if route.name === "settings"}
         <Settings section={route.section} onLogout={shell.session ? shell.logout : undefined} />
@@ -405,7 +405,7 @@
     padding: 0 8px;
   }
 
-  /* Android (#183): name centered in the bar, version below it. Centered on the header and
+  /* Android (gitea#183): name centered in the bar, version below it. Centered on the header and
      not between its neighbors: Back and Settings are 36 px wide, and Settings is missing on
      its own page. */
   .shell.mobile .wordmark {
@@ -502,7 +502,7 @@
     color: var(--accent);
   }
 
-  /* Easter eggs (#399): color of the name on some days, stronger than the themes'. */
+  /* Easter eggs (gitea#399): color of the name on some days, stronger than the themes'. */
   :global(:root[data-date-egg="halloween"]) .brand {
     color: #ff7a1a;
     -webkit-text-fill-color: #ff7a1a;

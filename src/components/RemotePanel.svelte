@@ -1,4 +1,4 @@
-<!-- Remote (#336) and playback handoffs (#414), Settings › App, desktop only: two switches
+<!-- Remote (gitea#336) and playback handoffs (gitea#414), Settings › App, desktop only: two switches
      on the same server, then QR code, address, code and "New code" as soon as either is
      on, and "Link a phone" with handoffs (#62). Classes `.setting-row`, `.setting-switch`
      and `.update-check` taken from Settings: the themes already dress them; the QR code

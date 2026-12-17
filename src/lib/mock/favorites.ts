@@ -21,8 +21,8 @@ import type {
   LikeTarget,
 } from "../ipc";
 
-// Writes (#4, #81): the user's favorites, kept in memory.
-// `?truncated=1`: every category shows as cut at the cap (#91), with an announced total of
+// Writes (gitea#4, gitea#81): the user's favorites, kept in memory.
+// `?truncated=1`: every category shows as cut at the cap (gitea#91), with an announced total of
 // 12,345 (`?truncated=nototal`: unknown total).
 function libraryList<T>(items: T[]): LibraryList<T> {
   const mode = params.get("truncated");
@@ -86,7 +86,7 @@ function setLiked(target: LikeTarget, on: boolean) {
       );
       break;
     case "mix": {
-      // Added at the end of the list, like the service (#204).
+      // Added at the end of the list, like the service (gitea#204).
       const i = libraryMixes.findIndex((m) => m.id === target.id);
       if (i >= 0 && !on) libraryMixes.splice(i, 1);
       if (i < 0 && on)
@@ -98,7 +98,7 @@ function setLiked(target: LikeTarget, on: boolean) {
   }
   emit("likes", likedIds());
 }
-// "Save for later" (#196): two tracks and a demo album, newest first.
+// "Save for later" (gitea#196): two tracks and a demo album, newest first.
 const laterItems: LaterItem[] = [
   ...fx.library.tracks.slice(0, 2).map((t) => ({ kind: "track" as const, ...t })),
   { kind: "album" as const, ...fx.album.album },
@@ -138,7 +138,7 @@ function setSavedForLater(target: LikeTarget, on: boolean) {
   emit("later", laterIds());
 }
 
-// Blocks (#334): a demo track and artist, newest first.
+// Blocks (gitea#334): a demo track and artist, newest first.
 const blocked: Blocked = {
   tracks: fx.search.tracks.slice(-1).map((t) => ({ ...t })),
   artists: fx.search.artists.slice(-1).map((a) => ({ ...a })),
@@ -174,7 +174,7 @@ export const favoritesHandlers: Handlers = {
   library_albums: () => libraryList([...favAlbums]),
   library_artists: () => libraryList([...favArtists]),
   library_playlists: () => libraryList([...libPlaylists]),
-  // Copy "from the previous launch" (#181): the current list, as if nothing had changed.
+  // Copy "from the previous launch" (gitea#181): the current list, as if nothing had changed.
   cached_library: ({ tab }) =>
     (<Record<string, () => unknown>>{
       tracks: () => libraryList(longCount ? longTracks : fx.library.tracks),

@@ -1,5 +1,5 @@
-<!-- Jam host controls (#288), collapsed by default so as not to clutter a small
-     screen: play / pause and guest volume cap (#449), vote to skip (#433), suspended adds,
+<!-- Jam host controls (gitea#288), collapsed by default so as not to clutter a small
+     screen: play / pause and guest volume cap (gitea#449), vote to skip (gitea#433), suspended adds,
      albums, per-guest limit, guest list with kick. `.setting-row`, `.setting-switch`,
      `.cache-sizes` and `.update-check` classes reused from Settings: themes already style them. -->
 <script lang="ts">
@@ -12,9 +12,9 @@
 
   /** Suggested limits; `null` = no limit. */
   const LIMITS: (number | null)[] = [null, 1, 2, 3, 5, 10];
-  /** Suggested guest volume caps (#449), on the player's 0–100 scale. */
+  /** Suggested guest volume caps (gitea#449), on the player's 0–100 scale. */
   const VOLUME_CAPS = [50, 60, 70, 80, 90, 100];
-  /** Votes that skip a track (#433), between 2 and 10 on the Rust side. */
+  /** Votes that skip a track (gitea#433), between 2 and 10 on the Rust side. */
   const SKIP_THRESHOLDS = [2, 3, 4, 5, 7, 10];
 
   let open = $state(false);

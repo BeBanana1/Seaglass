@@ -26,7 +26,7 @@
   }: {
     /** Playback context: playing a track queues the whole list, in this order. */
     tracks: Track[];
-    /** Origin of the list, shown in "Played from" (#124). */
+    /** Origin of the list, shown in "Played from" (gitea#124). */
     source?: PlaySource;
     numbering?: "none" | "index";
     /** Numbers to display (original position of a sorted or filtered list), otherwise 1, 2, 3… */
@@ -35,26 +35,26 @@
     showCover?: boolean;
     /** List of one of your playlists: "Remove from this playlist" on every track. */
     onRemoveFromPlaylist?: (index: number) => void;
-    /** Track highlighted and brought into view (pasted link, #203). */
+    /** Track highlighted and brought into view (pasted link, gitea#203). */
     highlight?: number;
     /**
-     * Reorderable list (your playlist, neither sorted nor filtered, #201): drag and drop,
+     * Reorderable list (your playlist, neither sorted nor filtered, gitea#201): drag and drop,
      * Alt+↑ / Alt+↓, "Move up / Move down". `to` = final position; `true` if the
      * move took place.
      */
     onMove?: (from: number, to: number) => Promise<boolean>;
     /** Note specific to each row (`TrackRow` › `note`), in the order of `tracks`. */
     notes?: string[];
-    /** One of your playlists: "Remove from the playlist" on multiple selection (#332). */
+    /** One of your playlists: "Remove from the playlist" on multiple selection (gitea#332). */
     onRemoveSelected?: (ids: ReadonlySet<TrackId>) => Promise<void>;
     /**
      * Context of a click on track `index` when the displayed list is only a part
-     * (filter, #496); without it, the displayed list.
+     * (filter, gitea#496); without it, the displayed list.
      */
     context?: (index: number) => { ids: TrackId[]; start: number };
   } = $props();
 
-  // Multiple selection (#332): the list registers while it is mounted; leaving it
+  // Multiple selection (gitea#332): the list registers while it is mounted; leaving it
   // (page change) empties its selection.
   const handle: SelectionList = {
     tracks: () => tracks,
@@ -100,7 +100,7 @@
     move(i, to, Math.max(0, buttons.indexOf(document.activeElement as HTMLButtonElement)));
   }
 
-  // Chunked rendering (#181): a long list created all its rows in one block, and the
+  // Chunked rendering (gitea#181): a long list created all its rows in one block, and the
   // page stayed empty until then (nearly a second for 500 tracks on the phone). The
   // first rows go out right away, the rest follows task after task, which leaves the
   // browser paint between two chunks. Playback keeps the whole list as its context.
@@ -123,7 +123,7 @@
   async function play(index: number) {
     const { ids, start } = context?.(index) ?? { ids: tracks.map((t) => t.id), start: index };
     try {
-      // A track picked in a list keeps the current shuffle mode (#526).
+      // A track picked in a list keeps the current shuffle mode (gitea#526).
       await commands.playTracks(ids, start, null, source ?? null);
     } catch (e) {
       pushToast({ level: "error", message: String(e) });

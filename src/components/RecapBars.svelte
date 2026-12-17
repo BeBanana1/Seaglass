@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Histogram of the recap (#417): listens per day of the week or per hour.
+  // Histogram of the recap (gitea#417): listens per day of the week or per hour.
   let {
     values,
     labels,

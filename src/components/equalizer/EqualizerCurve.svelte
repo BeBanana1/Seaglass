@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Frequency response curve of an equalizer profile (#428).
+  // Frequency response curve of an equalizer profile (gitea#428).
   import type { EqProfile } from "../../lib/ipc";
   import { response } from "../../lib/eqCurve";
   import { t } from "../../lib/i18n.svelte";

@@ -2,7 +2,7 @@
 import type { AlbumContributor } from "./AlbumContributor";
 
 /**
- * Credits of a whole album (#206): a role and its contributors, with the tracks each one
+ * Credits of a whole album (gitea#206): a role and its contributors, with the tracks each one
  * appears on.
  */
 export type AlbumCreditGroup = { role: string, contributors: Array<AlbumContributor>, };

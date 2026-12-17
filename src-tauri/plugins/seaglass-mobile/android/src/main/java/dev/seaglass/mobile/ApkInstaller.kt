@@ -13,7 +13,7 @@ import android.widget.Toast
 import java.io.File
 
 /**
- * Installing an update (#24): the APK, already downloaded and verified by Rust (SHA-256
+ * Installing an update (gitea#24): the APK, already downloaded and verified by Rust (SHA-256
  * from the manifest), goes through a `PackageInstaller` session. Android shows its
  * confirmation dialog and rejects an APK signed with a different key than the installed app.
  */

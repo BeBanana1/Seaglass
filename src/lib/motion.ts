@@ -1,4 +1,4 @@
-// Interface animations (#351): pure logic, no DOM.
+// Interface animations (gitea#351): pure logic, no DOM.
 
 import type { Motion } from "./ipc";
 

@@ -252,7 +252,7 @@ async fn a_disconnected_host_can_resume_the_same_jam() {
     assert_eq!(http(addr, "POST", &path, CODE, "").await.0, 200);
 }
 
-/// Network change (#253): the host comes back while the relay still thinks the
+/// Network change (gitea#253): the host comes back while the relay still thinks the
 /// old connection is open. Same Jam, and guests reach the new connection.
 #[tokio::test]
 async fn a_host_resumes_while_its_old_connection_is_still_open() {

@@ -25,7 +25,7 @@
   let moreButton = $state<HTMLButtonElement | null>(null);
   let handoffButton = $state<HTMLButtonElement>();
 
-  // #414: handoff + remote control with the linked computer (Android).
+  // gitea#414: handoff + remote control with the linked computer (Android).
   $effect(() => {
     if (platform.mobile) untrack(loadLinkedComputer);
   });
@@ -35,7 +35,7 @@
     openDeviceMenu(handoffButton);
   }
 
-  /** "Now playing" card as a PNG in the clipboard (#518), with the format actually played. */
+  /** "Now playing" card as a PNG in the clipboard (gitea#518), with the format actually played. */
   async function shareImage(current: Track) {
     const s = player.state;
     const verdict = signalVerdict(
@@ -65,7 +65,7 @@
         (remoteControl.isComputer ? sendRemote({ kind: "next" }) : commands.next()).catch((e) =>
           pushToast({ level: "error", message: String(e) }),
         ),
-      // Desktop only for now: Android has no outgoing share sheet yet (#518).
+      // Desktop only for now: Android has no outgoing share sheet yet (gitea#518).
       onShareImage: platform.mobile ? undefined : () => shareImage(current),
     });
     openMenu({ x: rect.left, y: rect.bottom + 4, entries, from: moreButton });
@@ -98,7 +98,7 @@
   >
     <Icon name="info" size={20} />
   </button>
-  <!-- #334: menu of the current track (blocking included); blocking skips to the next. -->
+  <!-- gitea#334: menu of the current track (blocking included); blocking skips to the next. -->
   <button
     class="now-add"
     bind:this={moreButton}
@@ -109,7 +109,7 @@
   >
     <Icon name="more" size={20} />
   </button>
-  <!-- #25: quick access to the Jam, lit while it runs (phone playback only). -->
+  <!-- gitea#25: quick access to the Jam, lit while it runs (phone playback only). -->
   {#if !remoteControl.isComputer && jamAvailable(!platform.mobile)}
     <button
       class="now-add jam-open"

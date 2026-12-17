@@ -1,4 +1,4 @@
-//! The PC's tunnel on the relay (#430): the linked phone reaches it away from the local
+//! The PC's tunnel on the relay (gitea#430): the linked phone reaches it away from the local
 //! network for the playback handoff and the listening history.
 //!
 //! The PC connects outbound to `/device` with an id and a secret it generated (kept with

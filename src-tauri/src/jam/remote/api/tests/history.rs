@@ -1,4 +1,4 @@
-//! Listening history (#430) served for real: route, rights, and the phone's client.
+//! Listening history (gitea#430) served for real: route, rights, and the phone's client.
 
 use super::*;
 use crate::handoff::history::sync;

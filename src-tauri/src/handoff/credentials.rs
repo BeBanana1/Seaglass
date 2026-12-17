@@ -8,7 +8,7 @@ use crate::jam::remote::RelayRoute;
 
 const KEYRING_SERVICE: &str = "seaglass";
 const KEYRING_USER: &str = "handoff-link";
-/// Online address and tunnel key (#430), JSON of `RelayRoute`.
+/// Online address and tunnel key (gitea#430), JSON of `RelayRoute`.
 const KEYRING_RELAY: &str = "handoff-relay";
 /// Address of the PC that answered sealed calls (#226, `lan.rs`): plain HTTP is refused
 /// with it from then on. Its own entry rather than a suffix of the link's, which an older

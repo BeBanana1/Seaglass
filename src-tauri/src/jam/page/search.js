@@ -33,7 +33,7 @@ async function search(query) {
   }
   // A more recent search went out in the meantime.
   if (seq !== searchSeq) return;
-  // A host from before #223 only returns tracks.
+  // A host from before gitea#223 only returns tracks.
   lastHits = Array.isArray(hits) ? { tracks: hits, albums: [] } : hits;
   results.classList.remove("stale");
   showResults();
@@ -44,7 +44,7 @@ let tab = "tracks";
 
 function showResults() {
   const { tracks } = lastHits;
-  // The host can refuse whole albums (#288): the tab disappears.
+  // The host can refuse whole albums (gitea#288): the tab disappears.
   const albums = lastState?.albums === false ? [] : lastHits.albums;
   const status = $("search-status");
   const any = tracks.length + albums.length > 0;

@@ -1,4 +1,4 @@
-//! Global keyboard shortcuts (#413): combinations chosen by the user, active even
+//! Global keyboard shortcuts (gitea#413): combinations chosen by the user, active even
 //! when the window does not have focus. This module only keeps the setting and its reading
 //! (pure logic, tested); the registration with the system is in
 //! `integrations::hotkeys` (desktop).

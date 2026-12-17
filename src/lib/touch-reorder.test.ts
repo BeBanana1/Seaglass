@@ -291,7 +291,7 @@ describe("touchReorder", () => {
     nextFrame();
     expect(scroller.scrollTop).toBe(28);
 
-    // At the top edge: the top of the list is visible (172 px), nothing to scroll up (#302).
+    // At the top edge: the top of the list is visible (172 px), nothing to scroll up (gitea#302).
     row.dispatchEvent(pointer("pointermove", 32));
     nextFrame();
     expect(scroller.scrollTop).toBe(28);
@@ -313,7 +313,7 @@ describe("touchReorder", () => {
     expect(200 - scroller.scrollTop).toBe(64);
   });
 
-  it("stops at the end of the list instead of going down endlessly (#302)", () => {
+  it("stops at the end of the list instead of going down endlessly (gitea#302)", () => {
     hold();
     row.dispatchEvent(pointer("pointermove", 600));
     for (let i = 0; i < 100; i++) nextFrame();
@@ -326,7 +326,7 @@ describe("touchReorder", () => {
     expect(onMove).toHaveBeenCalledWith(1, COUNT - 1);
   });
 
-  describe("with a handle (#450)", () => {
+  describe("with a handle (gitea#450)", () => {
     /** Press whose target is (or is not) in the `.grip` handle. */
     function press(onHandle: boolean, y = 275) {
       const e = pointer("pointerdown", y);

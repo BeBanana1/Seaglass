@@ -1,4 +1,4 @@
-// Command palette (#412): filtering and ranking of the entries. Pure logic, tested
+// Command palette (gitea#412): filtering and ranking of the entries. Pure logic, tested
 // (`palette.test.ts`); the actions themselves are in `actions.ts`.
 
 export interface PaletteItem {

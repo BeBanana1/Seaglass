@@ -1,4 +1,4 @@
-//! Guest search (#25): TIDAL tracks and albums, or those of a pasted link (#229). What it
+//! Guest search (gitea#25): TIDAL tracks and albums, or those of a pasted link (gitea#229). What it
 //! returns is noted as offered, so that only these can be added afterwards.
 
 use std::net::IpAddr;
@@ -14,7 +14,7 @@ const MAX_RESULTS: usize = 30;
 const MAX_ALBUM_RESULTS: usize = 20;
 
 impl Core {
-    /// Tracks only (an array) for a page from before #223, tracks and albums otherwise.
+    /// Tracks only (an array) for a page from before gitea#223, tracks and albums otherwise.
     pub(super) async fn search<B: Backend>(
         &self,
         body: &[u8],
@@ -39,7 +39,7 @@ impl Core {
         if !self.allow(ip, key, Action::Search) {
             return Response::error(429, "slow");
         }
-        // A link from another service (#229): its tracks or its album, not a search.
+        // A link from another service (gitea#229): its tracks or its album, not a search.
         let link = crate::foreign::find(query).is_some();
         let hits = if link {
             backend.link(query.to_owned()).await
@@ -81,7 +81,7 @@ impl Core {
 #[derive(Deserialize)]
 struct SearchBody {
     query: String,
-    /// A page that can show albums (#223).
+    /// A page that can show albums (gitea#223).
     #[serde(default)]
     albums: bool,
 }

@@ -1,4 +1,4 @@
-//! Blocked tracks and artists (#334), stored at TIDAL: they apply on every
+//! Blocked tracks and artists (gitea#334), stored at TIDAL: they apply on every
 //! device, and the service's radios already take them into account.
 //!
 //! Endpoints checked on 2026-11-12 with the PKCE client: `users/{id}/blocks/tracks` and

@@ -1,4 +1,4 @@
-// Pins (#10): label and page of each, for the sidebar and the driving mode (#193).
+// Pins (gitea#10): label and page of each, for the sidebar and the driving mode (gitea#193).
 
 import { commands, type Pin, type PlaySource, type TrackEntry, type TrackId } from "./ipc";
 import type { LibraryTab, Route } from "./stores/nav.svelte";
@@ -47,7 +47,7 @@ export function pinLabel(pin: Pin): string {
   }
 }
 
-/** "Played from" (#124) of a pin. */
+/** "Played from" (gitea#124) of a pin. */
 export function pinSource(pin: Pin): PlaySource {
   switch (pin.kind) {
     case "playlist":
@@ -63,7 +63,7 @@ export function pinSource(pin: Pin): PlaySource {
   }
 }
 
-/** In the order shown by the page: remembered sort of the list (#93), otherwise its default. */
+/** In the order shown by the page: remembered sort of the list (gitea#93), otherwise its default. */
 const sorted = (tracks: TrackEntry[], list: string, fallback: TrackSort): TrackId[] =>
   sortTracks(listTracks(tracks), listSort(list, fallback)).map((l) => l.track.id);
 
@@ -89,7 +89,7 @@ async function pinTracks(pin: Pin): Promise<TrackId[]> {
   }
 }
 
-/** Driving mode (#193): plays the whole pinned source, like Play (or Shuffle) on its page. */
+/** Driving mode (gitea#193): plays the whole pinned source, like Play (or Shuffle) on its page. */
 export async function playPin(pin: Pin, shuffle: boolean): Promise<void> {
   const ids = await pinTracks(pin);
   if (ids.length === 0) throw new Error(t.views.mix.empty);

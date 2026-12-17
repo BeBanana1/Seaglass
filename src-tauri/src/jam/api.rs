@@ -1,7 +1,7 @@
-//! Core of the guest API (#25), shared by the local Jam (`server.rs`) and the relay
-//! (`relay.rs`): access code, limits per guest and per address (#256), offered tracks and
-//! albums, guest additions, the host's rules and bans (#288), the Jam's cap in the queue
-//! (#256), volume (#449), lyrics (#448), vote to skip (#433), state. Both transports only
+//! Core of the guest API (gitea#25), shared by the local Jam (`server.rs`) and the relay
+//! (`relay.rs`): access code, limits per guest and per address (gitea#256), offered tracks and
+//! albums, guest additions, the host's rules and bans (gitea#288), the Jam's cap in the queue
+//! (gitea#256), volume (gitea#449), lyrics (gitea#448), vote to skip (gitea#433), state. Both transports only
 //! deliver requests here and send back the responses.
 
 mod adds;
@@ -38,7 +38,7 @@ use crate::tidal::models::{AlbumSummary, Lyrics, Track, TrackId};
 pub const BACKEND_TIMEOUT: Duration = Duration::from_secs(15);
 /// A pasted link (Apple Music, Spotify with its parameters) is often over 100 characters.
 pub const MAX_QUERY_CHARS: usize = 300;
-/// Most tracks of an album added: a box set does not fill the queue (#223).
+/// Most tracks of an album added: a box set does not fill the queue (gitea#223).
 pub const MAX_ALBUM_TRACKS: usize = 30;
 /// Upcoming tracks shown to guests.
 pub const MAX_QUEUE: usize = 20;
@@ -48,20 +48,20 @@ pub const MAX_QUEUE: usize = 20;
 pub struct Snapshot {
     pub now: Option<Track>,
     pub paused: bool,
-    /// Position in the current track, in seconds (synced lyrics, #448).
+    /// Position in the current track, in seconds (synced lyrics, gitea#448).
     pub position: f64,
     /// Manual queue.
     pub manual: Vec<Track>,
     /// Rest of the context.
     pub upcoming: Vec<Track>,
-    /// Blind test in progress (#434), track hidden until the round is revealed.
+    /// Blind test in progress (gitea#434), track hidden until the round is revealed.
     pub blind: Option<BlindTestView>,
-    /// The host's volume, shown to guests only if they may set it (#449).
+    /// The host's volume, shown to guests only if they may set it (gitea#449).
     pub volume: Volume,
 }
 
 impl Snapshot {
-    /// Blind test open to the Jam's guests (#441); a solo game does not concern them.
+    /// Blind test open to the Jam's guests (gitea#441); a solo game does not concern them.
     pub fn jam_game(&self) -> Option<&BlindTestView> {
         self.blind.as_ref().filter(|b| b.party.jam)
     }
@@ -78,24 +78,24 @@ pub struct Hits {
 pub trait Backend: Send + Sync + 'static {
     fn search(&self, query: String) -> impl Future<Output = Result<Hits, String>> + Send;
     /// Tracks or albums of a pasted link (TIDAL, Deezer, Spotify, Apple Music, YouTube,
-    /// #229); called only if `crate::foreign::find` recognizes a link.
+    /// gitea#229); called only if `crate::foreign::find` recognizes a link.
     fn link(&self, text: String) -> impl Future<Output = Result<Hits, String>> + Send;
-    /// Playable tracks of an album, in order (#223).
+    /// Playable tracks of an album, in order (gitea#223).
     fn album_tracks(&self, id: u64) -> impl Future<Output = Result<Vec<Track>, String>> + Send;
     /// Appends to the manual queue, in the given order.
     fn enqueue(&self, ids: Vec<TrackId>) -> impl Future<Output = Result<(), String>> + Send;
-    /// Removes one entry per id from the manual queue (#223).
+    /// Removes one entry per id from the manual queue (gitea#223).
     fn remove(&self, ids: Vec<TrackId>) -> impl Future<Output = Result<(), String>> + Send;
-    /// Play (`false`) or pause (`true`), asked by a guest (#222).
+    /// Play (`false`) or pause (`true`), asked by a guest (gitea#222).
     fn set_paused(&self, paused: bool) -> impl Future<Output = Result<(), String>> + Send;
-    /// Volume asked by a guest (#449), already brought down to the host's cap.
+    /// Volume asked by a guest (gitea#449), already brought down to the host's cap.
     fn set_volume(&self, level: u8) -> impl Future<Output = Result<(), String>> + Send;
-    /// Skips the current track: the guests voted for it (#433). The host is told.
+    /// Skips the current track: the guests voted for it (gitea#433). The host is told.
     fn skip_by_vote(&self) -> impl Future<Output = Result<(), String>> + Send;
     fn state(&self) -> impl Future<Output = Result<Snapshot, String>> + Send;
-    /// Lyrics of a track (#448), `None` if it has none.
+    /// Lyrics of a track (gitea#448), `None` if it has none.
     fn lyrics(&self, id: TrackId) -> impl Future<Output = Result<Option<Lyrics>, String>> + Send;
-    /// A guest's answer to the blind test (#441): their player id, or the game's
+    /// A guest's answer to the blind test (gitea#441): their player id, or the game's
     /// refusal.
     fn blind_answer(
         &self,
@@ -119,20 +119,20 @@ struct Session {
 pub struct Core {
     session: Mutex<Session>,
     guests: Arc<Mutex<Guests>>,
-    /// The host's rules (#222, #288), kept from one Jam to the next.
+    /// The host's rules (gitea#222, gitea#288), kept from one Jam to the next.
     rules: Mutex<JamRules>,
-    /// The host can suspend additions for the rest of the Jam (#288).
+    /// The host can suspend additions for the rest of the Jam (gitea#288).
     adds_open: AtomicBool,
-    /// Banning a guest also blocks their address (local network only, #288).
+    /// Banning a guest also blocks their address (local network only, gitea#288).
     ban_ips: bool,
     /// One addition at a time: the per-guest limit and duplicates are checked against the
     /// queue that follows the previous addition.
     add_turn: tokio::sync::Mutex<()>,
-    /// Lyrics of the last track a guest asked for (#448).
+    /// Lyrics of the last track a guest asked for (gitea#448).
     lyrics: tokio::sync::Mutex<Option<lyrics::CachedLyrics>>,
-    /// Start point of the current track sent to guests (#448, `clock.rs`).
+    /// Start point of the current track sent to guests (gitea#448, `clock.rs`).
     clock: Mutex<Option<Anchor>>,
-    /// Votes to skip the current track (#433).
+    /// Votes to skip the current track (gitea#433).
     skip_votes: Mutex<skip::SkipVotes>,
     /// Read the state again without waiting (a guest's addition, a new page, a pause).
     pub refresh: Notify,
@@ -265,7 +265,7 @@ impl Core {
         Ok(())
     }
 
-    /// Action counted for the guest (`key`, `owner_key`) and for their address (#256).
+    /// Action counted for the guest (`key`, `owner_key`) and for their address (gitea#256).
     fn allow(&self, ip: IpAddr, key: &str, action: Action) -> bool {
         self.session
             .lock()
@@ -291,7 +291,7 @@ impl Core {
         Some(serde_json::json!(state).to_string())
     }
 
-    /// Position and known lyrics of the current track (#448), except during a blind test.
+    /// Position and known lyrics of the current track (gitea#448), except during a blind test.
     fn add_clock(&self, state: &mut GuestState, snapshot: &Snapshot) {
         let Some(track) = snapshot.now.as_ref().map(|t| t.id.0) else {
             return;
@@ -323,7 +323,7 @@ impl Core {
         if let Err(response) = self.check_code(ip, code.unwrap_or("")) {
             return response;
         }
-        // Browser token, sent with every request since #288: a banned guest is refused
+        // Browser token, sent with every request since gitea#288: a banned guest is refused
         // everywhere, and the page tells them.
         let token = serde_json::from_slice::<GuestOnly>(body)
             .ok()
@@ -387,7 +387,7 @@ struct PauseBody {
     paused: bool,
 }
 
-/// Browser token, read in every request (#288).
+/// Browser token, read in every request (gitea#288).
 #[derive(Deserialize)]
 struct GuestOnly {
     #[serde(default)]

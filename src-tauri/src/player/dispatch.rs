@@ -145,7 +145,7 @@ impl Player {
                 self.radio.enabled = settings.auto_radio;
                 self.pause_on_unplug = settings.pause_on_unplug;
                 self.apply_cache_size(settings.cache_size).await;
-                // Per-device profiles (#416): normalization and exclusive mode are noted
+                // Per-device profiles (gitea#416): normalization and exclusive mode are noted
                 // for the current output before a change of output applies the next
                 // one's profile.
                 self.set_device_profiles(settings.device_profiles);
@@ -256,7 +256,7 @@ impl Player {
         }
     }
 
-    /// Puts back the queue kept before a clear or a removal (#349), if the current track is
+    /// Puts back the queue kept before a clear or a removal (gitea#349), if the current track is
     /// still the same. Any other change to the queue has already dropped it.
     pub(super) async fn restore_queue(&mut self) -> bool {
         match self.undo_queue.take() {

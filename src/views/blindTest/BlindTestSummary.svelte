@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Final summary and track breakdown of a blind test (#434).
+  // Final summary and track breakdown of a blind test (gitea#434).
   import type { BlindTestView } from "../../lib/ipc";
   import { artistNames, coverSmall, fullTitle } from "../../lib/format";
   import { t } from "../../lib/i18n.svelte";

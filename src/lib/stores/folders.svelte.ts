@@ -1,4 +1,4 @@
-// Playlist folders (#331): read with the Playlists tab, kept up to date after each write
+// Playlist folders (gitea#331): read with the Playlists tab, kept up to date after each write
 // the backend confirms. With no folder, `items` is empty and nothing is shown.
 
 import { commands, type PlaylistFolder, type PlaylistSummary } from "../ipc";

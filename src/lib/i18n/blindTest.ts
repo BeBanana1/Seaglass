@@ -1,4 +1,4 @@
-// Blind test (#434): the game page, the page headers' button, the player bar.
+// Blind test (gitea#434): the game page, the page headers' button, the player bar.
 
 const points = (n: number) => (n === 0 ? "0 point" : `+${n} point${n > 1 ? "s" : ""}`);
 
@@ -45,7 +45,7 @@ export const fr = {
   quit: "Quitter la partie",
   /** Player bar and palette during a game. */
   inProgress: "Blind test en cours",
-  // Several players, through the Jam (#441).
+  // Several players, through the Jam (gitea#441).
   withJam: "Avec les invités de la Jam",
   withJamHint:
     "Ils répondent depuis la page de la Jam sur leur téléphone. Le plus rapide à trouver le titre gagne 1 point de plus ; la manche est révélée quand tout le monde a répondu, ou 20 s après la fin de l'extrait.",

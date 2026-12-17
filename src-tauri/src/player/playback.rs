@@ -61,7 +61,7 @@ impl Player {
 
     /// Preloads the next track under 30 s from the end (except repeat One: `loop-file`, and
     /// the "End of track" sleep timer: nothing must follow gaplessly; blind test: each round
-    /// is loaded alone, #434). A failed preload waits a few seconds before the next try.
+    /// is loaded alone, gitea#434). A failed preload waits a few seconds before the next try.
     pub(super) fn maybe_preload(&mut self) {
         let remaining = self.state.duration - self.state.time_pos;
         if self.next_loaded.is_some()
@@ -120,10 +120,10 @@ impl Player {
         let current = matches!(slot, Slot::Current { .. });
         tauri::async_runtime::spawn(async move {
             let result = async {
-                // On Android, reads the current network and battery (#365).
+                // On Android, reads the current network and battery (gitea#365).
                 let quality = policy.current().await;
                 // Without a possible hi-res edition (Android, "No" setting), the stream does
-                // not depend on the metadata: both requests go out together (#148).
+                // not depend on the metadata: both requests go out together (gitea#148).
                 if quality != AudioQuality::HiResLossless || mode == HiresUpgrade::Off {
                     let use_ = if current {
                         StreamUse::Play
@@ -181,7 +181,7 @@ impl Player {
                     return;
                 };
                 log_stream("playing", &track, &stream);
-                // Normalization gain as a file option (#82): it does not touch the track
+                // Normalization gain as a file option (gitea#82): it does not touch the track
                 // preloaded afterwards.
                 let gain = self.normalizer.loaded(stream.gain);
                 self.state.normalization = gain;
@@ -368,7 +368,7 @@ impl Player {
         self.failures += 1;
         self.loaded = false;
         if self.failures >= MAX_FAILURES {
-            // Blind test (#434): the game stops too, the earlier queue comes back.
+            // Blind test (gitea#434): the game stops too, the earlier queue comes back.
             self.end_blind_test().await;
             self.failures = 0;
             self.toast_kind(

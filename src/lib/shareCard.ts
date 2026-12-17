@@ -1,4 +1,4 @@
-// "Now playing" card as a shareable image (#518): a square PNG drawn on a canvas, in the active
+// "Now playing" card as a shareable image (gitea#518): a square PNG drawn on a canvas, in the active
 // theme's colors, copied to the clipboard. The layout helpers are pure (tested); the drawing
 // part only runs in the WebView. The Recap summary card (`recapCard.ts`, #16) reuses the
 // exported helpers: palette, images, text fitting, background and PNG export.

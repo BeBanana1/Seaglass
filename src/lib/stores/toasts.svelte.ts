@@ -3,10 +3,10 @@ import { t } from "../i18n.svelte";
 import { ui } from "./ui.svelte";
 
 const LIFETIME_MS = 6000;
-/** Toast with an action (#192): time to read and click. */
+/** Toast with an action (gitea#192): time to read and click. */
 const ACTION_LIFETIME_MS = 15000;
 
-/** Undo (#349): long enough to react, without getting in the way. */
+/** Undo (gitea#349): long enough to react, without getting in the way. */
 const UNDO_LIFETIME_MS = 7000;
 
 /** UI toast: a click runs `action` if there is one, then closes it. `actionLabel` announces
@@ -27,7 +27,7 @@ export function dismissToast(id: number) {
   toasts.items = toasts.items.filter((t) => t.id !== id);
 }
 
-/** "… · Undo" toast (#349): a click runs `undo`. */
+/** "… · Undo" toast (gitea#349): a click runs `undo`. */
 export function pushUndoToast(message: string, undo: () => void) {
   pushToast({
     level: "info",
@@ -38,7 +38,7 @@ export function pushUndoToast(message: string, undo: () => void) {
   });
 }
 
-/** Easter egg (#399), Ship Computer theme: a refusal from the player apologizes with an
+/** Easter egg (gitea#399), Ship Computer theme: a refusal from the player apologizes with an
  *  unsettling politeness. The original message follows as is, so the error stays clear. */
 function dressed(toast: Toast): Toast {
   if (!toast.kind || !ui.settings.easterEggs || ui.settings.theme !== "onboard") return toast;
@@ -64,7 +64,7 @@ export async function copyText(load: () => Promise<string | null>, done: string,
   }
 }
 
-/** At launch (#192): crash during the previous run, report copyable in one click. */
+/** At launch (gitea#192): crash during the previous run, report copyable in one click. */
 export async function noticeCrash() {
   if (!(await commands.takeCrashNotice().catch(() => false))) return;
   pushToast({

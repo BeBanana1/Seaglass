@@ -1,4 +1,4 @@
-//! Playlist folders (#331), checked on 2026-11-12 (`cargo test live_folders -- --ignored
+//! Playlist folders (gitea#331), checked on 2026-11-12 (`cargo test live_folders -- --ignored
 //! --nocapture`, throwaway folders and playlists).
 //!
 //! - List: GET v2 `my-collection/playlists/folders?folderId=root|<id>` (`includeOnly=FOLDER`

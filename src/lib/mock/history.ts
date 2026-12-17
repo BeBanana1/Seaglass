@@ -59,10 +59,10 @@ function cloneInput(raw: unknown): CustomSmartListInput {
   return JSON.parse(JSON.stringify(raw)) as CustomSmartListInput;
 }
 
-/** Mock listening history (#202): a few albums from the fixtures. */
+/** Mock listening history (gitea#202): a few albums from the fixtures. */
 export let playedAlbums: AlbumSummary[] = fx.search.albums.slice(0, 5);
 
-// `?listenbrainz=1`: account connected; `=refused`: token refused since (#431).
+// `?listenbrainz=1`: account connected; `=refused`: token refused since (gitea#431).
 const lbParam = params.get("listenbrainz");
 let listenbrainz: ListenBrainzStatus = {
   user: lbParam ? "seaglass-fan" : null,
@@ -104,7 +104,7 @@ export const historyHandlers: Handlers = {
       artists,
     };
   },
-  // Recap (#417): the last two months and their year, with figures from the fixtures.
+  // Recap (gitea#417): the last two months and their year, with figures from the fixtures.
   recap_periods: () => {
     if (playedAlbums.length === 0) return [];
     const now = new Date();
@@ -173,7 +173,7 @@ export const historyHandlers: Handlers = {
       },
     };
   },
-  // Smart lists (#383): empty while the history is, like the real backend.
+  // Smart lists (gitea#383): empty while the history is, like the real backend.
   smart_list: ({ list }) => {
     if (playedAlbums.length === 0) return [];
     const offset =

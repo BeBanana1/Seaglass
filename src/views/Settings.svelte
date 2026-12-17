@@ -15,8 +15,8 @@
 
   let { section, onLogout }: { section: SettingsSection; onLogout?: () => void } = $props();
 
-  // Android (#24): no audio output or cache (mpv settings), quality chosen among TIDAL's
-  // tiers (#366), no window, launch at startup or updates (desktop settings).
+  // Android (gitea#24): no audio output or cache (mpv settings), quality chosen among TIDAL's
+  // tiers (gitea#366), no window, launch at startup or updates (desktop settings).
   const desktop = $derived(!platform.mobile);
 
   const sections: SettingsSection[] = ["appearance", "playback", "app"];
@@ -24,13 +24,13 @@
   // Shared by the tabs, for as long as this page is mounted.
   const s = new SettingsState();
 
-  // Exclusive mode changed from the palette (#412): reread, otherwise the next setting
+  // Exclusive mode changed from the palette (gitea#412): reread, otherwise the next setting
   // saved here would put the old value back.
   $effect(() => {
     if (playbackSettingsChanged.count > 0) void s.loadPlayback();
   });
 
-  // Output device profile applied by the backend (#416): normalization and exclusive mode
+  // Output device profile applied by the backend (gitea#416): normalization and exclusive mode
   // may have changed.
   $effect(() => {
     let unlisten: (() => void) | undefined;
@@ -85,7 +85,7 @@
     return () => document.removeEventListener("visibilitychange", onVisible);
   });
 
-  // Android (#492): quality lowered by the battery right now. Reread when the settings
+  // Android (gitea#492): quality lowered by the battery right now. Reread when the settings
   // change (`playback` replaced) and on return to the foreground (battery, power saver).
   $effect(() => {
     if (section !== "playback" || desktop || s.playback === null) return;
@@ -96,7 +96,7 @@
     return () => document.removeEventListener("visibilitychange", onVisible);
   });
 
-  // Desktop (#187): the check answers before the installer has finished downloading.
+  // Desktop (gitea#187): the check answers before the installer has finished downloading.
   $effect(() => {
     const ready = events.onUpdateReady(() => {
       if (s.updateCheck === "downloading") s.updateCheck = "ready";

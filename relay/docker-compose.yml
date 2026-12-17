@@ -1,4 +1,4 @@
-# Jam relay (#25), on the server, behind the existing Caddy (see README.md).
+# Jam relay (gitea#25), on the server, behind the existing Caddy (see README.md).
 # Caddy runs in `network_mode: host`: it reaches the relay through 127.0.0.1. The port is
 # only published on the loopback, so nobody bypasses Caddy (the relay trusts
 # `X-Forwarded-For`).

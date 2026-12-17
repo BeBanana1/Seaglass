@@ -1,5 +1,5 @@
 # Desktop updater manifest (release/latest.json), written by release.ps1 and
-# release-linux.ps1 (#314): a single function, so that one does not erase the other.
+# release-linux.ps1 (gitea#314): a single function, so that one does not erase the other.
 # Load after build-stamp.ps1; uses the script's $root and Fail.
 #
 # The manifest only describes the given version, with one entry per platform whose build is

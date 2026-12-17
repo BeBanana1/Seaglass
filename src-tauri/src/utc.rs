@@ -1,5 +1,5 @@
-//! UTC dates without a date crate (H. Hinnant's algorithm): crash reports (#192)
-//! and library export (#330).
+//! UTC dates without a date crate (H. Hinnant's algorithm): crash reports (gitea#192)
+//! and library export (gitea#330).
 
 /// UTC date and time for a number of seconds since the Unix epoch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

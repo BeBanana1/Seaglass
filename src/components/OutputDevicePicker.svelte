@@ -1,4 +1,4 @@
-<!-- Settings › Playback › Audio output (#79): the system default device or a
+<!-- Settings › Playback › Audio output (gitea#79): the system default device or a
      WASAPI device. The list comes from mpv and follows plugging and unplugging. -->
 <script lang="ts">
   import { commands, events, type AudioDevice, type AudioDevices } from "../lib/ipc";

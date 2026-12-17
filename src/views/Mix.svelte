@@ -101,7 +101,7 @@
     {#if view.tracks.length === 0}
       <p class="muted">{t.views.mix.empty}</p>
     {:else}
-      <!-- Android: no numbers, they clutter more than they help (#162). -->
+      <!-- Android: no numbers, they clutter more than they help (gitea#162). -->
       <TrackList
         tracks={view.tracks}
         source={playSource}

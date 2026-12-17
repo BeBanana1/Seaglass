@@ -1,4 +1,4 @@
-/* Cyberpunk theme (#66): neon city, targeting interface (HUD), cut corners.
+/* Cyberpunk theme (gitea#66): neon city, targeting interface (HUD), cut corners.
    Tokens (colors, sharp corners, button cut-out, dialogs) are in app.css; here, the decoration.
    Unlike Acidwave: signal yellow + cyan + magenta, notches, data rather than chrome.
    Per-component-class overrides (higher specificity than Svelte's scoped styles). */

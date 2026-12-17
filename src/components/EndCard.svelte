@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Easter egg (#399), Séance theme: when the queue stops by itself, an "End" card
+  // Easter egg (gitea#399), Séance theme: when the queue stops by itself, an "End" card
   // appears for a few seconds, like the last frame of a film. It blocks nothing
   // (no click captured); reduced motion: it appears and disappears without a fade.
   import { player } from "../lib/stores/player.svelte";

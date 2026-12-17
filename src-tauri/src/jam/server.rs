@@ -1,4 +1,4 @@
-//! Jam on the local network (#25): guest page and API, served over HTTP by the app.
+//! Jam on the local network (gitea#25): guest page and API, served over HTTP by the app.
 //!
 //! Guests only have three actions: search for a track (host's account), add it at the end
 //! of the manual queue, see the current track and what follows (`api.rs`). Every API call
@@ -40,7 +40,7 @@ const PAGE: &str = include_str!("page/index.html");
 const SCRIPT: &str = include!("page/script.rs");
 pub(super) const STYLE: &str = include_str!("page/jam.css");
 
-/// What a local server serves: the Jam guest page, or the remote control one (#336). The
+/// What a local server serves: the Jam guest page, or the remote control one (gitea#336). The
 /// server only knows this trait: each page's rights stay in its API, and neither can call
 /// the other's commands.
 pub trait Site: Send + Sync + 'static {

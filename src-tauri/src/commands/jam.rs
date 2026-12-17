@@ -1,5 +1,5 @@
-//! Jam (#25): start (online, or on the local network from the desktop), stop, state,
-//! host controls (#288).
+//! Jam (gitea#25): start (online, or on the local network from the desktop), stop, state,
+//! host controls (gitea#288).
 
 use tauri::{AppHandle, State};
 
@@ -8,7 +8,7 @@ use crate::jam::relay_settings::{self, RelayChange, RelayView};
 use crate::jam::{JamMode, JamRules, JamState, JamStatus};
 use crate::store::Store;
 
-/// Host rules, kept from one Jam to the next (#288).
+/// Host rules, kept from one Jam to the next (gitea#288).
 const KEY_RULES: &str = "jam.rules";
 
 fn load_rules(store: Option<&Store>) -> JamRules {
@@ -30,13 +30,13 @@ pub async fn jam_status(jam: State<'_, JamState>) -> CmdResult<Option<JamStatus>
     Ok(jam.status())
 }
 
-/// True if the app can open an online Jam (usable relay, #452).
+/// True if the app can open an online Jam (usable relay, gitea#452).
 #[tauri::command]
 pub async fn jam_online_available() -> CmdResult<bool> {
     Ok(crate::jam::online_available())
 }
 
-/// Relay of the online Jam and of the handoffs (#452): chosen, compiled in, usable.
+/// Relay of the online Jam and of the handoffs (gitea#452): chosen, compiled in, usable.
 #[tauri::command]
 pub async fn relay_settings() -> CmdResult<RelayView> {
     Ok(relay_settings::view())
@@ -94,7 +94,7 @@ pub async fn set_jam_rules(
     Ok(jam.set_rules(rules))
 }
 
-/// Suspends (`false`) or reopens guest additions, for the duration of the Jam (#288).
+/// Suspends (`false`) or reopens guest additions, for the duration of the Jam (gitea#288).
 #[tauri::command]
 pub async fn set_jam_adds_open(
     jam: State<'_, JamState>,
@@ -103,7 +103,7 @@ pub async fn set_jam_adds_open(
     Ok(jam.set_adds_open(open))
 }
 
-/// Kicks a guest (their pending tracks are removed) or readmits them (#288).
+/// Kicks a guest (their pending tracks are removed) or readmits them (gitea#288).
 #[tauri::command]
 pub async fn set_jam_guest_banned(
     jam: State<'_, JamState>,

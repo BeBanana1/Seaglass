@@ -199,7 +199,7 @@ async fn token_request(http: &reqwest::Client, form: &[(&str, &str)]) -> Result<
 
 /// Only an explicit refusal (400 `invalid_grant`, 401, 403) invalidates the session. A server
 /// outage or a rate limit (5xx, 429) is temporary: treated as a refusal, it used to
-/// erase the refresh token and force a new sign-in (#252).
+/// erase the refresh token and force a new sign-in (gitea#252).
 fn token_error(status: StatusCode, message: String) -> TidalError {
     match status.as_u16() {
         400 | 401 | 403 => TidalError::Auth(format!("{status} {message}")),

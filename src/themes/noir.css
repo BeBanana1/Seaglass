@@ -1,7 +1,7 @@
-/* Film noir theme (#339): strict black and white, silver-gelatin grays, a single accent.
+/* Film noir theme (gitea#339): strict black and white, silver-gelatin grays, a single accent.
    Tokens are in app.css; here, what tokens cannot express: 1940s poster titles,
    typewriter-style information, telegram toasts, covers as photo prints.
-   Covers and photos stay in color (no imposed tint, as in #110).
+   Covers and photos stay in color (no imposed tint, as in gitea#110).
    Per-component-class overrides (higher specificity than Svelte's scoped styles). */
 
 /* Poster titles: condensed serif, capitals. */

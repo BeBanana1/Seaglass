@@ -1,4 +1,4 @@
-<!-- Thumbnail of a theme (#390), drawn in CSS with the theme's original colors, whatever
+<!-- Thumbnail of a theme (gitea#390), drawn in CSS with the theme's original colors, whatever
      the current theme. `large` in the current theme block, `small` in the gallery. -->
 <script lang="ts">
   import type { Theme } from "../lib/ipc";

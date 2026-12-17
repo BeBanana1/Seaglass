@@ -1,15 +1,15 @@
 # Password of the updater signing key, shared by release.ps1 (Windows installer) and
-# release-linux.ps1 (AppImage, #314): both are signed with the same key.
+# release-linux.ps1 (AppImage, gitea#314): both are signed with the same key.
 # Load with ". (Join-Path $PSScriptRoot 'signing-key.ps1')"; uses the script's Fail.
 
-# Password of the key (#87): TAURI_SIGNING_PRIVATE_KEY_PASSWORD (session), otherwise the
+# Password of the key (gitea#87): TAURI_SIGNING_PRIVATE_KEY_PASSWORD (session), otherwise the
 # generic entry "seaglass-signing-key" of the Credential Manager, otherwise typed at the
 # keyboard. It only goes through the build environment, never through a file, and it is
 # checked before the build (scripts/protect-signing-key.py --check, password on standard
 # input). Returns '' for a key without a password (with a reminder).
 function Get-SigningKeyPassword([string]$keyPath) {
     $credentialTarget = 'seaglass-signing-key'
-    $keyHelp = "procedure: issue #87 / docs/release.md, `"Signing`""
+    $keyHelp = "procedure: issue gitea#87 / docs/release.md, `"Signing`""
 
     . (Join-Path $PSScriptRoot 'credentials.ps1')
 

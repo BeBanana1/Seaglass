@@ -1,8 +1,8 @@
-//! Android media session (#24): notification, lock screen and headphone buttons.
+//! Android media session (gitea#24): notification, lock screen and headphone buttons.
 //!
 //! The Kotlin service (`PlaybackService.kt`) publishes the session; its buttons come back here as
 //! `Cmd`s, like the SMTC media keys on the desktop. The actor sends it the current track, only when
-//! it changes, and the shuffle and repeat state for the notification's buttons (#163). The
+//! it changes, and the shuffle and repeat state for the notification's buttons (gitea#163). The
 //! translation of the actions is tested on the desktop.
 
 use serde::Deserialize;
@@ -17,11 +17,11 @@ struct Raw {
     command: String,
     /// Seconds, for `seek`.
     position: Option<f64>,
-    /// Shared text, for `openLink` (#203).
+    /// Shared text, for `openLink` (gitea#203).
     text: Option<String>,
-    /// Pin key, for `openPin` (#335).
+    /// Pin key, for `openPin` (gitea#335).
     pin: Option<String>,
-    /// State requested by a controller, for `setRepeat` and `setShuffle` (#254).
+    /// State requested by a controller, for `setRepeat` and `setShuffle` (gitea#254).
     repeat: Option<Repeat>,
     shuffle: Option<bool>,
     /// Hardware volume key step in percentage points, for `remoteVolumeStep` (#192).
@@ -45,20 +45,20 @@ enum Action {
     Next,
     Previous,
     Seek(f64),
-    /// Notification buttons (#163): the next state is decided here, from the last state sent to the
+    /// Notification buttons (gitea#163): the next state is decided here, from the last state sent to the
     /// session.
     ToggleShuffle,
     CycleRepeat,
-    /// Standard commands of a controller (car radio, watch…): the requested state (#254).
+    /// Standard commands of a controller (car radio, watch…): the requested state (gitea#254).
     SetShuffle(bool),
     SetRepeat(Repeat),
-    /// Tap on the notification: the app opens on "Now playing" (#163).
+    /// Tap on the notification: the app opens on "Now playing" (gitea#163).
     OpenNowPlaying,
-    /// `seaglass://drive` link or app shortcut: driving mode (#193).
+    /// `seaglass://drive` link or app shortcut: driving mode (gitea#193).
     OpenDrive,
-    /// Text received through Android's "Share" menu (#203).
+    /// Text received through Android's "Share" menu (gitea#203).
     OpenLink(String),
-    /// Shortcut of a pin or `seaglass://pin/<key>` link (#335).
+    /// Shortcut of a pin or `seaglass://pin/<key>` link (gitea#335).
     OpenPin(String),
     /// Hardware volume step forwarded to the linked PC (#192).
     RemoteVolumeStep(i8),

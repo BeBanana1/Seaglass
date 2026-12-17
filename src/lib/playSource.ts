@@ -1,4 +1,4 @@
-// "Played from" (#124): label and page of a playback source returned by the backend.
+// "Played from" (gitea#124): label and page of a playback source returned by the backend.
 
 import type { PlaySource } from "./ipc";
 import type { Route } from "./stores/nav.svelte";
@@ -41,7 +41,7 @@ function fromSource(s: PlaySource): PlayedFrom {
   }
 }
 
-/** Label and page of the source of the current track (automatic radio included, #78). */
+/** Label and page of the source of the current track (automatic radio included, gitea#78). */
 export function playedFrom(source: PlaySource | null): PlayedFrom | null {
   return source ? fromSource(source) : null;
 }

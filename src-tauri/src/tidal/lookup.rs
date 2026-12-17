@@ -1,5 +1,5 @@
 //! Tracks by ISRC and albums by barcode (UPC), for links from other services pasted into
-//! the Jam (#229). Verified on 2026-11-06: `tracks?isrc=USQX91300108` returns *Get Lucky*
+//! the Jam (gitea#229). Verified on 2026-11-06: `tracks?isrc=USQX91300108` returns *Get Lucky*
 //! (compilation first: the caller must redo the order), `albums?upc=886443927087` returns
 //! *Random Access Memories* (20115556).
 

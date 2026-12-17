@@ -1,4 +1,4 @@
-//! Cleanup rules (#382), without network: duplicates, choice of a replacement.
+//! Cleanup rules (gitea#382), without network: duplicates, choice of a replacement.
 //!
 //! Two tracks are the **same song** if they have the same id, or a close duration (±2 s) and
 //! either the same ISRC (same recording), or the same main artist, the same title and

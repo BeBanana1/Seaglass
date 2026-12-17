@@ -1,4 +1,4 @@
-//! Notifications of new releases from followed artists (#435), disabled by default.
+//! Notifications of new releases from followed artists (gitea#435), disabled by default.
 //!
 //! After each background read of the feed (`feed::spawn_watch`: at launch then every
 //! 6 h), the albums not seen, released less than `RECENT_DAYS` days ago and not yet

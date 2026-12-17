@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Single context menu (#52), opened by `openMenu` (lib/stores/menu.svelte.ts).
+  // Single context menu (gitea#52), opened by `openMenu` (lib/stores/menu.svelte.ts).
   // Closes on a click elsewhere, Escape, Tab, the wheel, a resize or a page change.
   import { untrack } from "svelte";
   import { closeMenu, menu, type MenuItem } from "../lib/stores/menu.svelte";

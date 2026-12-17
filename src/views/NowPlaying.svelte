@@ -1,6 +1,6 @@
 <script lang="ts">
   // Immersive "Now playing" view: large cover, signal path, up next,
-  // and a collapsible side panel: queue (#20) or lyrics (#5).
+  // and a collapsible side panel: queue (gitea#20) or lyrics (gitea#5).
   import { untrack } from "svelte";
   import { player } from "../lib/stores/player.svelte";
   import { queue } from "../lib/stores/queue.svelte";
@@ -33,7 +33,7 @@
   const upcomingList = $derived(isRemote ? remoteControl.upcomingTracks : queue.view.upcoming);
   const upNext = $derived([...manualList, ...upcomingList].slice(0, 5));
 
-  /** Plays track `i` of `upNext` (#167): manual queue first, then the rest of the context. */
+  /** Plays track `i` of `upNext` (gitea#167): manual queue first, then the rest of the context. */
   async function playUpNext(i: number, track: Track) {
     const manual = manualList.length;
     if (isRemote) {
@@ -52,7 +52,7 @@
   }
   const panel = $derived(ui.nowPlayingPanel);
 
-  // Wide window (#119): lyrics and queue side by side, independent buttons. Elsewhere, one
+  // Wide window (gitea#119): lyrics and queue side by side, independent buttons. Elsewhere, one
   // panel at a time; "both" (window made narrower) keeps the lyrics, with the "Up next" strip.
   const WIDE = "(min-width: 1400px)";
   let wide = $state(!platform.mobile && matchMedia(WIDE).matches);
@@ -68,9 +68,9 @@
   const queueOpen = $derived(panel === "queue" || (panel === "both" && wide));
   const bothOpen = $derived(lyricsOpen && queueOpen);
   const anyOpen = $derived(lyricsOpen || queueOpen);
-  /** Android (#173): an open panel replaces the whole view instead of being added below. */
+  /** Android (gitea#173): an open panel replaces the whole view instead of being added below. */
   const sheet = $derived(platform.mobile && anyOpen);
-  /** #399, #11: widescreen bars for a hand-picked soundtrack. */
+  /** gitea#399, #11: widescreen bars for a hand-picked soundtrack. */
   const scope = $derived(!isRemote && player.soundtrack && ui.settings.easterEggs);
 
   function toggle(p: "queue" | "lyrics") {
@@ -91,7 +91,7 @@
   // otherwise the opened page would stay hidden behind it.
   const stackAtOpen = untrack(() => nav.stack);
 
-  // Android (#173): reopening "Now playing" (mini player, notification) shows the cover and
+  // Android (gitea#173): reopening "Now playing" (mini player, notification) shows the cover and
   // the controls, not the last fullscreen panel.
   $effect(() => () => {
     if (platform.mobile) ui.nowPlayingPanel = null;
@@ -131,7 +131,7 @@
   use:modal
 >
   <Backdrop context="nowplaying" />
-  <!-- #399, #11: hand-picked soundtrack (backend list), the view goes widescreen. The bars stay
+  <!-- gitea#399, #11: hand-picked soundtrack (backend list), the view goes widescreen. The bars stay
        mounted so they can slide out as well as in. -->
   {#if ui.settings.easterEggs}<div class="egg-scope" aria-hidden="true"></div>{/if}
   <div class="top-actions" class:with-panel={anyOpen}>
@@ -278,7 +278,7 @@
     transition: none;
   }
 
-  /* Widescreen (#399): two black bars slide in at the top and bottom, and out when the next
+  /* Widescreen (gitea#399): two black bars slide in at the top and bottom, and out when the next
      track is not a soundtrack. The content is inset by as much (`.scroller`, #11). */
   .egg-scope::before,
   .egg-scope::after {
@@ -316,7 +316,7 @@
     --np-panel-width: 460px;
   }
 
-  /* Lyrics + queue (#119): both columns and the gap between them. */
+  /* Lyrics + queue (gitea#119): both columns and the gap between them. */
   .now-playing.both-open {
     --np-panel-width: calc(460px + 16px + 380px);
   }
@@ -457,7 +457,7 @@
     background: var(--accent);
   }
 
-  /* Easter egg (#399), Cyberpunk theme: nothing playing, the screen shows fixed TV snow
+  /* Easter egg (gitea#399), Cyberpunk theme: nothing playing, the screen shows fixed TV snow
      (SVG noise, no animation). */
   :global(:root[data-eggs][data-theme="cyberpunk"]) .empty {
     display: grid;
@@ -508,7 +508,7 @@
     border-radius: 0;
   }
 
-  /* Android (#24): fullscreen under the system bars; the volume goes through the phone's
+  /* Android (gitea#24): fullscreen under the system bars; the volume goes through the phone's
      keys. */
   :global(:root[data-platform="android"]) .top-actions {
     top: calc(var(--safe-top) + 8px);

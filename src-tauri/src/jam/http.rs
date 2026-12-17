@@ -10,7 +10,7 @@ use tokio::time::{Instant, timeout_at};
 
 const MAX_HEAD: usize = 8 * 1024;
 const MAX_BODY: usize = 2 * 1024;
-/// Body of a route that accepts it (`Site::large_body`): playback handoff (#414).
+/// Body of a route that accepts it (`Site::large_body`): playback handoff (gitea#414).
 pub const MAX_LARGE_BODY: usize = 4 * 1024 * 1024;
 /// A large body gets `base / 5` more per slice of this size (#60).
 const LARGE_SLICE: usize = 256 * 1024;

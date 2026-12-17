@@ -1,7 +1,7 @@
-//! Queue of plays to send to scrobbling services (ListenBrainz #431, Last.fm #154): each
+//! Queue of plays to send to scrobbling services (ListenBrainz gitea#431, Last.fm #154): each
 //! play counted here, ready to go (the service's JSON payload, timestamp included), waiting
 //! for the network or for the service to be available. Only plays made on this device go in:
-//! those received from another device (#430) go through `plays` without ever being queued.
+//! those received from another device (gitea#430) go through `plays` without ever being queued.
 
 use rusqlite::{Connection, params};
 

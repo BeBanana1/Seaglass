@@ -1,4 +1,4 @@
-//! Audio output device (#79): saved choice, mpv's list, and fallback to the system
+//! Audio output device (gitea#79): saved choice, mpv's list, and fallback to the system
 //! default device when the choice is unplugged, without losing that choice.
 
 use serde::Serialize;
@@ -104,7 +104,7 @@ impl Output {
     }
 
     /// New list from mpv. Returns the name of the device used until now (the choice, or the
-    /// system's in `auto`) if it just disappeared from it: unplugged (#348).
+    /// system's in `auto`) if it just disappeared from it: unplugged (gitea#348).
     /// A change of the default device whose old one stays listed does not count.
     fn set_list(
         &mut self,
@@ -184,7 +184,7 @@ impl Player {
         if let Err(e) = self.app.emit("audio-devices", &devices) {
             tracing::warn!("cannot emit audio-devices: {e}");
         }
-        // Unplugged during playback (#348): pause before switching the output, so that
+        // Unplugged during playback (gitea#348): pause before switching the output, so that
         // nothing comes out of the speakers; this toast replaces the fallback one.
         let playing = self.loaded && !self.state.paused;
         match lost {

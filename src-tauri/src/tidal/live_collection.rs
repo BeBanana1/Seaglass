@@ -1,4 +1,4 @@
-//! Library writes on the real API (#4, #81, #201, #204), ignored by default.
+//! Library writes on the real API (gitea#4, gitea#81, gitea#201, gitea#204), ignored by default.
 //!
 //! `cargo test live_collection -- --ignored --nocapture`: **modifies the account**. Only
 //! items absent from the favorites are added then removed: no existing favorite is
@@ -113,7 +113,7 @@ async fn fresh_targets(client: &TidalClient, liked: &LikedIds) -> Vec<LikeTarget
         "targets: album {} \"{}\", artist {} \"{}\", playlist {} \"{}\"",
         album.id, album.title, artist.id, artist.name, playlist.uuid, playlist.title
     );
-    // A home mix absent from the favorites (#204).
+    // A home mix absent from the favorites (gitea#204).
     let home = client.home().await.unwrap();
     let mix = home
         .iter()
@@ -283,7 +283,7 @@ async fn check_playlist(client: &TidalClient, uuid: &str, ids: &[TrackId]) -> Ch
         return Err(format!("removal: {after:?}"));
     }
 
-    // Move (#201): the first track ends up last; the expected track is verified.
+    // Move (gitea#201): the first track ends up last; the expected track is verified.
     client.add_to_playlist(uuid, &ids[..1]).await.map_err(err)?;
     let before = tracks(uuid).await?;
     let wrong = client.move_in_playlist(uuid, 0, 2, before[1]).await;
@@ -313,7 +313,7 @@ async fn check_playlist(client: &TidalClient, uuid: &str, ids: &[TrackId]) -> Ch
         .await
         .map_err(err)?;
 
-    // Title and description (#201).
+    // Title and description (gitea#201).
     client
         .edit_playlist(uuid, "Seaglass test renommée", "Nouvelle description")
         .await
@@ -331,7 +331,7 @@ async fn check_playlist(client: &TidalClient, uuid: &str, ids: &[TrackId]) -> Ch
     Ok(())
 }
 
-/// Undoing a removal (#349): `toIndex` on add puts the track back in place, duplicates
+/// Undoing a removal (gitea#349): `toIndex` on add puts the track back in place, duplicates
 /// included (`onDupes=ADD`). Throwaway playlist, no favorite touched.
 /// `cargo test live_playlist_insert -- --ignored --nocapture`
 #[tokio::test]
@@ -351,7 +351,7 @@ async fn live_playlist_insert() {
     deleted.unwrap();
 }
 
-/// Multiple selection (#332): removal of several positions in one request, undo, then
+/// Multiple selection (gitea#332): removal of several positions in one request, undo, then
 /// like and removal of several tracks absent from the favorites.
 /// `cargo test live_batch -- --ignored --nocapture`
 #[tokio::test]

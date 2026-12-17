@@ -6,7 +6,7 @@ export const queue = $state<{ view: QueueView }>({
   view: { manual: [], upcoming: [], radio: null, source: null },
 });
 
-/** What the "end of queue" sleep timer (#436) targets, from the current track's source. */
+/** What the "end of queue" sleep timer (gitea#436) targets, from the current track's source. */
 export type SleepScope = "album" | "playlist" | "queue";
 
 export function sleepScope(): SleepScope {

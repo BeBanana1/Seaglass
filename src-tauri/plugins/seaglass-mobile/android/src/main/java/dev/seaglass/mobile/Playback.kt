@@ -34,7 +34,7 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * Android playback engine (#24): the app's ExoPlayer and its window of at most 2 entries
+ * Android playback engine (gitea#24): the app's ExoPlayer and its window of at most 2 entries
  * (current track + preloaded next one), like mpv on the desktop. Rust decides everything
  * (`engine::Op`); what happens here goes back up as events through `events`.
  *
@@ -45,18 +45,18 @@ import kotlin.math.pow
 internal object Playback {
     private const val TAG = "SeaglassPlayback"
     /**
-     * Position sent during playback (#147): the UI interpolates between two sends and Rust
+     * Position sent during playback (gitea#147): the UI interpolates between two sends and Rust
      * only needs it for preloading (30 s before the end) and for saving. Spaced further apart
      * when no activity is visible (screen off, another app in the foreground). A seek, a
      * pause or a track change always sends it right away. In the foreground, every 2 s since
-     * #473 (1 s before): every send wakes up everything in the UI that reads the player
+     * gitea#473 (1 s before): every send wakes up everything in the UI that reads the player
      * state, which interpolates anyway.
      */
     private const val FOREGROUND_POSITION_MS = 2_000L
     private const val BACKGROUND_POSITION_MS = 5_000L
 
     /**
-     * Burst buffering (#323). By default Media3 keeps 50 s ahead (minimum = maximum) and so
+     * Burst buffering (gitea#323). By default Media3 keeps 50 s ahead (minimum = maximum) and so
      * downloads again drip by drip throughout playback: the modem never sleeps. Here the
      * player loads up to 5 minutes ahead in one go, then asks for nothing more until it has
      * dropped back to 1 minute. A current track fits in one burst.
@@ -82,9 +82,9 @@ internal object Playback {
     private var muted = false
     private var currentGain: Double? = null
     private var nextGain: Double? = null
-    /** Equalizer (#467), in front of the audio sink; the profile applies to the whole playback. */
+    /** Equalizer (gitea#467), in front of the audio sink; the profile applies to the whole playback. */
     private val equalizer = Equalizer()
-    /** Audio offload (#474): what the chip decodes, and whether it is allowed now. */
+    /** Audio offload (gitea#474): what the chip decodes, and whether it is allowed now. */
     private val offload = AudioOffload()
     private var metadata: MediaMetadata = MediaMetadata.EMPTY
     private var idle: Boolean? = null
@@ -113,7 +113,7 @@ internal object Playback {
         refreshWidget()
     }
 
-    /** What the home screen widget shows (#329), on the main thread. */
+    /** What the home screen widget shows (gitea#329), on the main thread. */
     fun widgetState(): WidgetState {
         val live = commands != null
         val p = exo
@@ -155,7 +155,7 @@ internal object Playback {
         return true
     }
 
-    /** Repeat requested by a controller (#254): `off`, `all` or `one`. */
+    /** Repeat requested by a controller (gitea#254): `off`, `all` or `one`. */
     fun setRepeat(mode: String) {
         val o = JSObject()
         o.put("command", "setRepeat")
@@ -163,7 +163,7 @@ internal object Playback {
         commands?.send(o) ?: Log.w(TAG, "command \"setRepeat\" without a plugged-in session")
     }
 
-    /** Shuffle requested by a controller (#254). */
+    /** Shuffle requested by a controller (gitea#254). */
     fun setShuffle(on: Boolean) {
         val o = JSObject()
         o.put("command", "setShuffle")
@@ -244,7 +244,7 @@ internal object Playback {
         }
     }
 
-    /** State of the notification's shuffle and repeat buttons (#163), held by Rust. */
+    /** State of the notification's shuffle and repeat buttons (gitea#163), held by Rust. */
     var modes = SessionModes()
         private set
 
@@ -333,7 +333,7 @@ internal object Playback {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             // Dynamic scheduling, Media3's default since 1.11 (#138): the playback thread
             // sleeps while the AudioTrack buffer is full instead of waking every 10 ms
-            // (#474). Turned off in 1.5.1 for dropouts on Bluetooth headphones (#491); 1.11
+            // (gitea#474). Turned off in 1.5.1 for dropouts on Bluetooth headphones (gitea#491); 1.11
             // fixed its wake-up time and uses a fixed 500 ms PCM buffer. Only settable when
             // the player is created: `experimentalSetDynamicSchedulingEnabled(false)` here
             // turns it off again.
@@ -380,7 +380,7 @@ internal object Playback {
     private fun sendPosition() {
         val p = exo ?: return
         send("position") { if (p.mediaItemCount > 0) put("value", p.currentPosition / 1000.0) }
-        // What Media3 already has in memory for the current track (#453), at the same rate.
+        // What Media3 already has in memory for the current track (gitea#453), at the same rate.
         send("cached") { if (p.mediaItemCount > 0) put("value", p.bufferedPosition / 1000.0) }
     }
 
@@ -494,7 +494,7 @@ internal object Playback {
                 "AudioTrack: offload ${if (audioTrackConfig.offload) "active" else "inactive"}, " +
                     "buffer ${audioTrackConfig.bufferSize} bytes",
             )
-            // In offload (#474), the AudioTrack receives the compressed stream, decoded by the
+            // In offload (gitea#474), the AudioTrack receives the compressed stream, decoded by the
             // audio chip.
             val format = if (audioTrackConfig.offload) "offload" else when (audioTrackConfig.encoding) {
                 C.ENCODING_PCM_16BIT -> "s16"

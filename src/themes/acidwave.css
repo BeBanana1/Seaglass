@@ -133,7 +133,7 @@
   animation: acid-pulse 1.6s steps(16) infinite;
 }
 
-/* Android (#158): no pulsing, no looping animated decoration. */
+/* Android (gitea#158): no pulsing, no looping animated decoration. */
 :root[data-platform="android"][data-theme="acidwave"][data-playing="true"] .transport .play {
   animation: none;
 }
@@ -390,7 +390,7 @@
   opacity: 0.5;
 }
 
-/* Hearts and "Add to a playlist" (#4). */
+/* Hearts and "Add to a playlist" (gitea#4). */
 :root[data-theme="acidwave"] .like-button.liked {
   color: var(--acid-magenta);
   filter: drop-shadow(0 0 6px var(--acid-magenta));
@@ -420,7 +420,7 @@
   clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
 }
 
-/* Track info (#3): neon section headings. */
+/* Track info (gitea#3): neon section headings. */
 :root[data-theme="acidwave"] .info-section h4 {
   text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
 }

@@ -19,6 +19,6 @@ answer: string | null,
  */
 chosen: number | null, correct: number | null, 
 /**
- * All players, from most points to fewest (#441).
+ * All players, from most points to fewest (gitea#441).
  */
 players: Array<BlindPlayerResult>, };

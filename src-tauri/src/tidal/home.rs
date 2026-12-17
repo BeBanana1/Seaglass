@@ -1,7 +1,7 @@
 //! Personalized home: v2 `home/feed/static?deviceType=BROWSER&platform=WEB&locale=…`,
 //! rows `{moduleId, title, items: [{type, data}]}`.
 //!
-//! The feed is paged (#207, verified on 2026-11-05): the response's `page.cursor`, passed
+//! The feed is paged (gitea#207, verified on 2026-11-05): the response's `page.cursor`, passed
 //! back as `cursor=` with the same parameters, gives the next page; `null` on the last one.
 //! Two pages seen (11 then 7 rows), all `moduleId`s different, ~0.5 s each. The first page
 //! is rendered alone (`home_start`), then the rest is read separately (`home_rest`), which

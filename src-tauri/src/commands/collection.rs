@@ -1,4 +1,4 @@
-//! Library write commands: favorites (#4, #81) and the user's playlists.
+//! Library write commands: favorites (gitea#4, gitea#81) and the user's playlists.
 
 use tauri::{AppHandle, Emitter, State};
 
@@ -35,7 +35,7 @@ pub async fn set_liked(
     Ok(())
 }
 
-/// Adds or removes several tracks from the favorites (multiple selection, #332).
+/// Adds or removes several tracks from the favorites (multiple selection, gitea#332).
 #[tauri::command]
 pub async fn set_tracks_liked(
     app: AppHandle,
@@ -78,7 +78,7 @@ fn playlist_items(uuid: &str, items: &[PlaylistItem]) -> Result<Vec<(usize, Trac
     Ok(items.iter().map(|i| (i.index, i.track_id)).collect())
 }
 
-/// Removes several tracks from a playlist (#332); everything is refused if one of them is no longer
+/// Removes several tracks from a playlist (gitea#332); everything is refused if one of them is no longer
 /// at its position.
 #[tauri::command]
 pub async fn remove_many_from_playlist(
@@ -182,7 +182,7 @@ pub async fn remove_from_playlist(
 }
 
 /// Puts the track `track_id` back at position `index` (0 = first): undo of a removal
-/// (#349). `false` if TIDAL added nothing.
+/// (gitea#349). `false` if TIDAL added nothing.
 #[tauri::command]
 pub async fn restore_to_playlist(
     state: State<'_, AppState>,
@@ -201,7 +201,7 @@ pub async fn restore_to_playlist(
         .map_err(err)
 }
 
-/// Moves the track `track_id` from position `from` to position `to` (0 = first, #201);
+/// Moves the track `track_id` from position `from` to position `to` (0 = first, gitea#201);
 /// refused if the playlist changed since it was displayed.
 #[tauri::command]
 pub async fn move_in_playlist(
@@ -225,7 +225,7 @@ pub async fn move_in_playlist(
         .map_err(err)
 }
 
-/// Renames a playlist and changes its description (#201).
+/// Renames a playlist and changes its description (gitea#201).
 #[tauri::command]
 pub async fn edit_playlist(
     state: State<'_, AppState>,
@@ -252,7 +252,7 @@ pub async fn edit_playlist(
         .map_err(err)
 }
 
-/// Deletes one of the user's playlists (#201).
+/// Deletes one of the user's playlists (gitea#201).
 #[tauri::command]
 pub async fn delete_playlist(state: State<'_, AppState>, uuid: String) -> CmdResult<()> {
     if !is_uuid(&uuid) {

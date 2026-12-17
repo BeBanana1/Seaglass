@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Revealed round of a blind test (#434): cover, verdict, track metadata, and Jam scoreboard.
+  // Revealed round of a blind test (gitea#434): cover, verdict, track metadata, and Jam scoreboard.
   import { commands, type BlindRoundResult, type BlindTestView } from "../../lib/ipc";
   import { artistNames, coverLarge, fullTitle } from "../../lib/format";
   import { t } from "../../lib/i18n.svelte";

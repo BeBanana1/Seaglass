@@ -1,5 +1,5 @@
-//! Quality requested from TIDAL. Desktop: always Hi-Res Lossless. Android (#325, #365,
-//! #366): the setting for the current network (metered or not), capped when the battery is
+//! Quality requested from TIDAL. Desktop: always Hi-Res Lossless. Android (gitea#325, gitea#365,
+//! gitea#366): the setting for the current network (metered or not), capped when the battery is
 //! low. Network and battery are reread each time a track is resolved: a change counts from
 //! the next track, the current track is never reloaded.
 
@@ -39,7 +39,7 @@ pub(super) struct Conditions {
     pub power_save: bool,
 }
 
-/// Quality lowered by the battery (#492), sent to the UI.
+/// Quality lowered by the battery (gitea#492), sent to the UI.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -111,7 +111,7 @@ impl QualityPolicy {
         if c.metered { self.cellular } else { self.wifi }
     }
 
-    /// Battery cap that lowers the current network's quality (#492), to show it in the
+    /// Battery cap that lowers the current network's quality (gitea#492), to show it in the
     /// settings. `None` if the battery changes nothing: setting off, charging, battery high
     /// enough, or chosen quality already under the cap.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
@@ -154,7 +154,7 @@ impl QualityPolicy {
     }
 }
 
-/// Battery cap of the moment for these settings (#492); `None` if the device state is
+/// Battery cap of the moment for these settings (gitea#492); `None` if the device state is
 /// unreadable.
 #[cfg(target_os = "android")]
 pub async fn current_cap(settings: &PlaybackSettings) -> Option<QualityCap> {

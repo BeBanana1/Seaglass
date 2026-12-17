@@ -1,4 +1,4 @@
-//! Seaglass native Android bridge (#24). The Kotlin code lives in `android/`; the app
+//! Seaglass native Android bridge (gitea#24). The Kotlin code lives in `android/`; the app
 //! calls it from Rust, never from the UI (no command or permission exposed).
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -32,7 +32,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
 static ACTIVITY: AtomicBool = AtomicBool::new(true);
 
 /// Does the activity exist? The plugin's commands run in its `PluginManager`; without it,
-/// wry panics (#169).
+/// wry panics (gitea#169).
 pub fn set_activity(present: bool) {
     ACTIVITY.store(present, Ordering::Release);
 }

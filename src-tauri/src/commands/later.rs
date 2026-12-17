@@ -1,4 +1,4 @@
-//! "Later" (Save for later, #196): TIDAL's list where tracks,
+//! "Later" (Save for later, gitea#196): TIDAL's list where tracks,
 //! albums, artists and playlists are set aside.
 
 use tauri::{AppHandle, Emitter, State};

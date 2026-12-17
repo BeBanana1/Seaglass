@@ -1,8 +1,8 @@
 <script lang="ts">
-  // "Customize home" mode (#21, #22): one row per section, with Move up / Move down and
+  // "Customize home" mode (gitea#21, gitea#22): one row per section, with Move up / Move down and
   // Hide / Show. Everything works with buttons, so from the keyboard; on desktop a row can
-  // also be dragged and dropped (#246, like the queue); on Android, with a long press then
-  // a finger drag (#290).
+  // also be dragged and dropped (gitea#246, like the queue); on Android, with a long press then
+  // a finger drag (gitea#290).
   // The component only reorders the shown list: saving, and the rule for missing or new
   // sections, live in the backend (`HomeLayout`).
   import { tick } from "svelte";
@@ -25,7 +25,7 @@
     sections: HomeSection[];
     /** False when the layout is already the default one. */
     canReset: boolean;
-    /** "Featured" banner hidden (#185): always first, it cannot be moved. */
+    /** "Featured" banner hidden (gitea#185): always first, it cannot be moved. */
     featuredHidden: boolean;
     onchange: (next: HomeSection[]) => void;
     onfeatured: (shown: boolean) => void;
@@ -33,7 +33,7 @@
   } = $props();
 
   /** First three distinct images: the thumbnails are keyed by URL, and the same album often
-   *  shows up in several sections, so a duplicate would break the whole editor (#514). */
+   *  shows up in several sections, so a duplicate would break the whole editor (gitea#514). */
   function thumbs(items: MediaItem[]): string[] {
     const urls = items.map(mediaImage).filter((i): i is string => !!i);
     return [...new Set(urls)].slice(0, 3);
@@ -266,7 +266,7 @@
     opacity: 0.4;
   }
 
-  /* Row grabbed with a finger (#290): it follows the finger, above the others. */
+  /* Row grabbed with a finger (gitea#290): it follows the finger, above the others. */
   .home-editor-item:global(.touch-dragging) {
     z-index: 1;
     transform: translateY(var(--drag-y, 0px)) scale(1.02);
@@ -419,7 +419,7 @@
     cursor: default;
   }
 
-  /* Phone (#135): thumbnails and the toggle label left no room for the title and pushed
+  /* Phone (gitea#135): thumbnails and the toggle label left no room for the title and pushed
      the buttons out of the frame. Icons only, finger-sized. */
   :global(:root[data-platform="android"]) .home-editor {
     margin: 0;

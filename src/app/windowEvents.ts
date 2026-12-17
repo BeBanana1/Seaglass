@@ -14,7 +14,7 @@ import { openTidalLink } from "../lib/links";
 import { selection } from "../lib/stores/selection.svelte";
 
 // Android: mini player and navigation hidden while typing, as in native apps; otherwise
-// they would take the place of the results above the keyboard (#151).
+// they would take the place of the results above the keyboard (gitea#151).
 const NOT_TEXT = new Set([
   "button",
   "checkbox",
@@ -39,7 +39,7 @@ export function onFocusChange(shell: Shell, e: FocusEvent) {
 export function onKeydown(shell: Shell, e: KeyboardEvent) {
   const target = e.target instanceof Element ? e.target : null;
   const typing = target?.closest("input, textarea, [contenteditable]") != null;
-  // Window full screen (#131), separate from "Now playing"; Esc leaves it first, like a
+  // Window full screen (gitea#131), separate from "Now playing"; Esc leaves it first, like a
   // video, then closes the view on the second press.
   if (e.key === "F11" && !platform.mobile) {
     e.preventDefault();
@@ -53,7 +53,7 @@ export function onKeydown(shell: Shell, e: KeyboardEvent) {
     else if (!menu.open && !picker.request && !trackInfo.track) selection.clear();
     return;
   }
-  // Interface size (#337), as in a browser; Android has its own setting.
+  // Interface size (gitea#337), as in a browser; Android has its own setting.
   if (e.ctrlKey && !platform.mobile && ["+", "=", "-", "0"].includes(e.key)) {
     e.preventDefault();
     runAction(
@@ -68,13 +68,13 @@ export function onKeydown(shell: Shell, e: KeyboardEvent) {
     return;
   }
   if (!shell.session) return;
-  // Desktop mini player (#384).
+  // Desktop mini player (gitea#384).
   if (e.ctrlKey && e.key.toLowerCase() === "m" && !platform.mobile) {
     e.preventDefault();
     runAction("window.mini");
     return;
   }
-  // Command palette (#412) on desktop; Android keeps the Search page.
+  // Command palette (gitea#412) on desktop; Android keeps the Search page.
   if (e.ctrlKey && e.key.toLowerCase() === "k") {
     e.preventDefault();
     if (platform.mobile) runAction("go.search");
@@ -89,7 +89,7 @@ export function onKeydown(shell: Shell, e: KeyboardEvent) {
     !shell.nowPlayingOpen &&
     !menu.open
   ) {
-    // Multiple selection (#332): the whole shown (filtered) list; without a track list on
+    // Multiple selection (gitea#332): the whole shown (filtered) list; without a track list on
     // the page, Ctrl+A keeps its usual meaning.
     if (selection.selectAll()) e.preventDefault();
   } else if (e.key === " " && !typing && !target?.closest("button")) {
@@ -129,7 +129,7 @@ export function onContextmenu(e: MouseEvent) {
   if (!editable && !selected) e.preventDefault();
 }
 
-// TIDAL link pasted outside a text field (#203): opens its page.
+// TIDAL link pasted outside a text field (gitea#203): opens its page.
 export function onPaste(shell: Shell, e: ClipboardEvent) {
   if (!shell.session) return;
   const target = e.target as HTMLElement | null;

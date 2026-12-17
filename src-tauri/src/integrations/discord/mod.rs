@@ -1,4 +1,4 @@
-//! Discord presence (#215, desktop only): "Listening to Seaglass" with the current track.
+//! Discord presence (gitea#215, desktop only): "Listening to Seaglass" with the current track.
 //!
 //! Off by default (`UiSettings::discord` setting). A task connects to the Discord app on the
 //! computer when the setting is on, retries every 15 s if Discord is closed, and only sends the

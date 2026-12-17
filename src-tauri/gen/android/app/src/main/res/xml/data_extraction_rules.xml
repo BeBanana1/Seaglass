@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Backup and device transfer since Android 12 (#145): everything except the encrypted
+<!-- Backup and device transfer since Android 12 (gitea#145): everything except the encrypted
      secrets, unreadable elsewhere (the Keystore key never leaves the device). -->
 <data-extraction-rules>
     <cloud-backup>

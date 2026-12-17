@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Recap highlights (#521): longest streak, most replayed track in a day, first track of
+  // Recap highlights (gitea#521): longest streak, most replayed track in a day, first track of
   // the period. Everything comes ready-made from the backend (`recap`).
   import type { Recap, Track } from "../lib/ipc";
   import { go } from "../lib/stores/nav.svelte";

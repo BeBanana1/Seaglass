@@ -35,7 +35,7 @@
     if (pendingTimer) clearTimeout(pendingTimer);
   });
 
-  // Timer only during playback (#88): once per second on Android (#473), 4 Hz on desktop (#120).
+  // Timer only during playback (gitea#88): once per second on Android (gitea#473), 4 Hz on desktop (#120).
   // The displayed time only changes every second, and the bar advances by a few pixels per
   // second. The themes style `.fill` by its width (gradients, Cassette reels): no compositor
   // animation here, unlike the Android mini player.
@@ -55,7 +55,7 @@
   const hasTrack = $derived(isRemote ? !!rv?.now : !!s.track);
   const duration = $derived(isRemote ? (rv?.duration ?? 0) : s.duration);
   const shown = $derived(dragging ?? pending ?? position);
-  /** August 1st (#399): the bar follows the second hand of a station clock, stop included.
+  /** August 1st (gitea#399): the bar follows the second hand of a station clock, stop included.
    *  Not while dragging, nor in the time displayed as digits. */
   const bar = $derived(
     dragging === null && pending === null && eggs.date === "swissDay"
@@ -63,14 +63,14 @@
       : shown,
   );
   const ratio = $derived(duration ? Math.min(bar / duration, 1) : 0);
-  /** Part already in memory (#453), as a lighter band under the progress. */
+  /** Part already in memory (gitea#453), as a lighter band under the progress. */
   const cachedRatio = $derived(
     !isRemote && s.track && duration ? Math.min(s.cached / duration, 1) : 0,
   );
   /** The time text only changes every second: no recomputation on every frame. */
   const shownText = $derived(formatTime(Math.floor(shown)));
   /** Last seconds of the track, when the next one is preloaded (same 30 s threshold as
-   *  the actor): a simple marker the themes can show (Session, #339). */
+   *  the actor): a simple marker the themes can show (Session, gitea#339). */
   const ending = $derived(duration > ENDING_SECONDS && duration - shown <= ENDING_SECONDS);
 
   async function seekTo(value: number) {
@@ -138,7 +138,7 @@
     border-radius: 3px;
   }
 
-  /* In-memory cache (#453): discreet, the progress goes over it. */
+  /* In-memory cache (gitea#453): discreet, the progress goes over it. */
   .cached {
     position: absolute;
     inset: 0 auto 0 0;

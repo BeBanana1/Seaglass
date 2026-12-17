@@ -1,4 +1,4 @@
-# Settings of the release scripts (#489), with no default value specific to the author.
+# Settings of the release scripts (gitea#489), with no default value specific to the author.
 # Load with ". (Join-Path $PSScriptRoot 'release-env.ps1')"; assumes `Fail` is defined.
 
 # Value of a setting: environment variable, otherwise `NAME=value` line of the root `.env`,
@@ -83,7 +83,7 @@ function Get-ServerBaseUrl([string]$updateBase) {
     return $url
 }
 
-# GitHub release of a version just published (#108), from release.ps1, release-android.ps1 and
+# GitHub release of a version just published (gitea#108), from release.ps1, release-android.ps1 and
 # release-linux.ps1. With a server copy ($dest) it is a complement: a failure only warns, the
 # server already serves the update. Without one (#232) it is the publication itself: a
 # failure stops the script. $what names what was published ("the installer"...).

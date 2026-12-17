@@ -23,7 +23,7 @@
 
   let { s }: { s: SettingsState } = $props();
 
-  // Android (#24): no window, launch at startup or global shortcuts (desktop settings).
+  // Android (gitea#24): no window, launch at startup or global shortcuts (desktop settings).
   const desktop = $derived(!platform.mobile);
 
   const CLOSE_ACTIONS: CloseAction[] = ["quit", "tray"];
@@ -107,7 +107,7 @@
   </div>
 {/if}
 
-<!-- #435: notification of new releases from followed artists, off by default. -->
+<!-- gitea#435: notification of new releases from followed artists, off by default. -->
 <div class="group">
   <h2>{t.settings.notifications}</h2>
   <label class="setting-row">
@@ -131,7 +131,7 @@
   </label>
 </div>
 
-<!-- #215: Discord presence, offered only if a Discord application is built in. -->
+<!-- gitea#215: Discord presence, offered only if a Discord application is built in. -->
 {#if desktop && discordAvailable}
   <div class="group">
     <h2>{t.settings.discord}</h2>
@@ -154,7 +154,7 @@
   </div>
 {/if}
 
-<!-- #431: listens sent to ListenBrainz, desktop and phone. -->
+<!-- gitea#431: listens sent to ListenBrainz, desktop and phone. -->
 <div class="group">
   <h2>{t.settings.listenbrainz.title}</h2>
   <p class="hint">{t.settings.listenbrainz.hint}</p>
@@ -170,7 +170,7 @@
   </div>
 {/if}
 
-<!-- #413: global shortcuts, active outside the window (desktop only). -->
+<!-- gitea#413: global shortcuts, active outside the window (desktop only). -->
 {#if desktop && globalShortcutsAvailable}
   <div class="group global-shortcuts-group">
     <h2>{t.settings.globalShortcuts}</h2>
@@ -196,8 +196,8 @@
   </div>
 {/if}
 
-<!-- #25: Jam, online through the relay or on the local network (desktop only).
-     #452: a switch removes it from the whole app. -->
+<!-- gitea#25: Jam, online through the relay or on the local network (desktop only).
+     gitea#452: a switch removes it from the whole app. -->
 <div class="group jam">
   <h2>{t.jam.title}</h2>
   <p class="hint">{t.jam.hint}</p>
@@ -226,7 +226,7 @@
   {/if}
 </div>
 
-<!-- #336: remote control from a phone, local network, desktop only. -->
+<!-- gitea#336: remote control from a phone, local network, desktop only. -->
 {#if desktop}
   <div class="group remote">
     <h2>{t.remote.title}</h2>
@@ -234,7 +234,7 @@
     <RemotePanel />
   </div>
 {:else}
-  <!-- #414: linked computer, to take over or hand back playback (Android). -->
+  <!-- gitea#414: linked computer, to take over or hand back playback (Android). -->
   <div class="group handoff">
     <h2>{t.handoff.title}</h2>
     <p class="hint">{t.handoff.hint}</p>
@@ -250,14 +250,14 @@
   </div>
 {/if}
 
-<!-- #452: relay of the online Jam and of handoffs, built in or chosen. -->
+<!-- gitea#452: relay of the online Jam and of handoffs, built in or chosen. -->
 <div class="group relay">
   <h2>{t.jam.relay.title}</h2>
   <p class="hint">{t.jam.relay.hint}</p>
   <RelaySettings />
 </div>
 
-<!-- #203: tapped https://tidal.com/… links, to give to the app on Android 12+. -->
+<!-- gitea#203: tapped https://tidal.com/… links, to give to the app on Android 12+. -->
 {#if links}
   <div class="group">
     <h2>{t.settings.tidalLinks}</h2>

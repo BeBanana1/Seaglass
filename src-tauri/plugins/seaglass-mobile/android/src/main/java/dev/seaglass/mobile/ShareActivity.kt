@@ -5,7 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 
 /**
- * Target of the system "Share" menu (#203): a TIDAL link shared from the TIDAL app or a
+ * Target of the system "Share" menu (gitea#203): a TIDAL link shared from the TIDAL app or a
  * browser; also a tapped `https://tidal.com/…` link, if the user gave these links to the
  * app (`LinkHandling`). No UI, like `NowPlayingActivity`: the text goes to Rust (which
  * only keeps the type and the validated identifier), the app comes back to the

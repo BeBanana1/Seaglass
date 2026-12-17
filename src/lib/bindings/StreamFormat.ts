@@ -7,11 +7,11 @@ import type { EditionAlbum } from "./EditionAlbum";
  */
 export type StreamFormat = { quality: AudioQuality, codec: string, bitDepth: number | null, sampleRate: number | null, 
 /**
- * Average bitrate declared by the manifest, in kbps (#3).
+ * Average bitrate declared by the manifest, in kbps (gitea#3).
  */
 bitrate: number | null, 
 /**
  * Album of the edition actually played when the stream comes from another hi-res edition
- * of the same recording (#18); `None` for the track shown.
+ * of the same recording (gitea#18); `None` for the track shown.
  */
 hiresEdition: EditionAlbum | null, };

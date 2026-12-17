@@ -2,26 +2,26 @@
 //!
 //! - `cargo test live_catalog -- --ignored --nocapture`: calls each endpoint.
 //! - `cargo test live_lyrics -- --ignored --nocapture`: synced and missing lyrics.
-//! - `cargo test live_track_info -- --ignored --nocapture`: detailed track info (#3).
-//! - `cargo test live_track_credits -- --ignored --nocapture`: credits of a track (#84).
-//! - `cargo test live_album_credits -- --ignored --nocapture`: credits of an album (#206).
-//! - `cargo test live_contributor -- --ignored --nocapture`: a contributor's page (#429).
+//! - `cargo test live_track_info -- --ignored --nocapture`: detailed track info (gitea#3).
+//! - `cargo test live_track_credits -- --ignored --nocapture`: credits of a track (gitea#84).
+//! - `cargo test live_album_credits -- --ignored --nocapture`: credits of an album (gitea#206).
+//! - `cargo test live_contributor -- --ignored --nocapture`: a contributor's page (gitea#429).
 //! - `cargo test live_album_related -- --ignored --nocapture`: other versions of an album
-//!   (#350).
-//! - `cargo test live_hires_twin_album -- --ignored --nocapture`: hi-res twin album (#59).
-//! - `cargo test live_locale -- --ignored --nocapture`: home titles in English (#7).
-//! - `cargo test live_home_pages -- --ignored --nocapture`: all the home pages (#207).
+//!   (gitea#350).
+//! - `cargo test live_hires_twin_album -- --ignored --nocapture`: hi-res twin album (gitea#59).
+//! - `cargo test live_locale -- --ignored --nocapture`: home titles in English (gitea#7).
+//! - `cargo test live_home_pages -- --ignored --nocapture`: all the home pages (gitea#207).
 //! - `cargo test live_rewind -- --ignored --nocapture`: TIDAL Rewind on home (#129), only
 //!   while TIDAL runs it (December).
 //! - `cargo test live_blocks -- --ignored --nocapture`: blocks, in `live_blocks.rs`
 //!   (**modifies the account**, then restores it).
-//! - `cargo test live_cleanup -- --ignored --nocapture`: list cleanup (#382), in
+//! - `cargo test live_cleanup -- --ignored --nocapture`: list cleanup (gitea#382), in
 //!   `live_cleanup.rs` (`live_cleanup_apply` **creates then deletes a playlist**).
 //! - `cargo test live_collection -- --ignored --nocapture`: library writes, in
 //!   `live_collection.rs` (**modifies the account**).
 //! - `cargo test live_feed_coverage -- --ignored --nocapture`: coverage of the activity
-//!   feed and added releases (#415), in `live_feed.rs`.
-//! - `cargo test live_folders -- --ignored --nocapture`: playlist folders (#331), in
+//!   feed and added releases (gitea#415), in `live_feed.rs`.
+//! - `cargo test live_folders -- --ignored --nocapture`: playlist folders (gitea#331), in
 //!   `live_folders.rs` (**creates then deletes a folder and two playlists**).
 //! - `cargo test dump_ui_fixtures -- --ignored`: writes `src/lib/mock/fixtures.json`
 //!   (gitignored, contains the account's library) to preview the UI outside Tauri.
@@ -163,7 +163,7 @@ async fn live_catalog() {
     );
     // `dateAdded` is provided for each playlist track (verified on 2026-10-30).
     assert!(playlist.tracks.iter().all(|t| t.added_at.is_some()));
-    // Paging (#90): loading time of a big playlist and of the favorites.
+    // Paging (gitea#90): loading time of a big playlist and of the favorites.
     let mut found = client.library_playlists().await.unwrap().items;
     for query in [
         "1000 songs",
@@ -337,7 +337,7 @@ async fn live_hires() {
 
 /// `cargo test live_hires_twin -- --ignored --nocapture`: *Hotel California (2013
 /// Remaster)* (`20767339`, 16/44.1) has a hi-res twin album (`68709104`, 24/192) under
-/// other ISRCs (#55). The other tracks of the album come from the cache.
+/// other ISRCs (gitea#55). The other tracks of the album come from the cache.
 #[tokio::test]
 #[ignore = "network and TIDAL session required"]
 async fn live_hires_twin() {
@@ -373,7 +373,7 @@ async fn live_hires_twin() {
 }
 
 /// `cargo test live_hires_twin_album -- --ignored --nocapture`: the page of "Hotel
-/// California (2013 Remaster)" in 16/44.1 offers its hi-res twin (#59), not the reverse.
+/// California (2013 Remaster)" in 16/44.1 offers its hi-res twin (gitea#59), not the reverse.
 #[tokio::test]
 #[ignore = "network and TIDAL session required"]
 async fn live_hires_twin_album() {
@@ -410,7 +410,7 @@ async fn live_lyrics() {
     assert!(client.lyrics(NO_LYRICS_TRACK).await.unwrap().is_none());
 }
 
-/// Track info (#3): *Hotel California* hi-res (24/192, ~5,071 kbps) and *Billie Jean*
+/// Track info (gitea#3): *Hotel California* hi-res (24/192, ~5,071 kbps) and *Billie Jean*
 /// from "Thriller 25" (16/44.1, hi-res edition found by ISRC).
 #[tokio::test]
 #[ignore = "network and TIDAL session required"]
@@ -448,7 +448,7 @@ async fn live_track_info() {
     }
 }
 
-/// Credits (#84): rock (many roles, engineers without an artist), classical (conductor,
+/// Credits (gitea#84): rock (many roles, engineers without an artist), classical (conductor,
 /// orchestra), instrumental (composer alone), track without credits. A contributor with an
 /// `artistId` must open an artist page.
 #[tokio::test]
@@ -523,7 +523,7 @@ async fn live_album_credits() {
     assert_eq!(zimmer.artist_id, Some(ARTIST_ID));
 }
 
-/// A contributor's page (#429): Hans Zimmer (composer, 7,605 tracks on 2026-11-18), next
+/// A contributor's page (gitea#429): Hans Zimmer (composer, 7,605 tracks on 2026-11-18), next
 /// batch, end of the catalog; Mike Stone (engineer of *Bohemian Rhapsody*).
 #[tokio::test]
 #[ignore = "network and TIDAL session required"]
@@ -582,7 +582,7 @@ async fn live_contributor() {
     assert!(client.contributor(1, 0).await.is_err());
 }
 
-/// Extras of the artist page (#205): bio with links, similar artists, "Appears on".
+/// Extras of the artist page (gitea#205): bio with links, similar artists, "Appears on".
 #[tokio::test]
 #[ignore = "network and TIDAL session required"]
 async fn live_artist_extra() {
@@ -610,7 +610,7 @@ async fn live_artist_extra() {
     assert!(!extra.appears_on.is_empty());
 }
 
-/// Bottom of the album page (#350): *Nevermind* (77610756) has 5 other editions
+/// Bottom of the album page (gitea#350): *Nevermind* (77610756) has 5 other editions
 /// (2026-11-12), *Thriller 25* (1632061) answers 404 (absent from the country) and gives
 /// nothing.
 #[tokio::test]
@@ -633,7 +633,7 @@ async fn live_album_related() {
     assert!(!nevermind.by_artist.is_empty());
 }
 
-/// Links from other services pasted into the Jam (#229): contacts Deezer, Spotify, Apple
+/// Links from other services pasted into the Jam (gitea#229): contacts Deezer, Spotify, Apple
 /// and YouTube in addition to TIDAL.
 #[tokio::test]
 #[ignore]
@@ -672,7 +672,7 @@ async fn live_foreign_links() {
 }
 
 /// `cargo test live_import_playlists -- --ignored --nocapture`: import of a Deezer, Spotify
-/// and Apple Music playlist (#328), read only: name, tracks read, sure, doubtful, not
+/// and Apple Music playlist (gitea#328), read only: name, tracks read, sure, doubtful, not
 /// found, duration.
 #[tokio::test]
 #[ignore = "network and TIDAL session required"]
@@ -718,7 +718,7 @@ async fn live_import_playlists() {
 }
 
 /// `cargo test live_mobile_qualities -- --ignored --nocapture`: the four tiers of the PKCE
-/// client (#325, #366): manifest type, codec, format, no DRM, normalization gain. 97320484
+/// client (gitea#325, gitea#366): manifest type, codec, format, no DRM, normalization gain. 97320484
 /// is a hi-res track (24/96).
 #[tokio::test]
 #[ignore = "network and TIDAL session required"]

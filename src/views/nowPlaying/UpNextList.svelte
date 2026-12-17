@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Compact "Up next" list shown under the controls when no side panel is open (#167).
+  // Compact "Up next" list shown under the controls when no side panel is open (gitea#167).
   import type { Track } from "../../lib/ipc";
   import { coverSmall, fullTitle } from "../../lib/format";
   import { t } from "../../lib/i18n.svelte";
@@ -43,7 +43,7 @@
     list-style: none;
   }
 
-  /* An "Up next" track plays in one click (#167). */
+  /* An "Up next" track plays in one click (gitea#167). */
   .next-item {
     display: grid;
     grid-template-columns: 32px minmax(0, 1fr) minmax(0, 0.8fr);

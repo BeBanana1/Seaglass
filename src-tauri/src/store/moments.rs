@@ -1,4 +1,4 @@
-//! Recap timeline and highlights (#521): plays per month or per day, longest streak of
+//! Recap timeline and highlights (gitea#521): plays per month or per day, longest streak of
 //! listening days, most replayed track in a single day, first track of the period. Local
 //! time, like the rest of the recap (`recap.rs`).
 

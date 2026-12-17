@@ -1,4 +1,4 @@
-//! Logs and crash reports (#192): read by the UI to be copied, never sent.
+//! Logs and crash reports (gitea#192): read by the UI to be copied, never sent.
 
 use crate::logs;
 

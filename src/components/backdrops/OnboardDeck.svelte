@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Onboard computer backdrop (#339): spaceship console drawn before CGI.
+  // Onboard computer backdrop (gitea#339): spaceship console drawn before CGI.
   // Fine grid, corner marks, round dials on the right, numbered color blocks and
   // numeric readouts at the bottom left, warning band. Nothing is animated.
   let { intense = false }: { intense?: boolean } = $props();

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Film noir backdrop (#339): window light passes through a Venetian blind and
+  // Film noir backdrop (gitea#339): window light passes through a Venetian blind and
   // falls at an angle on the wall (light slats in a softened parallelogram). Film grain,
   // fixed. In "Now playing", still smoke rises from the bottom as a watermark. Nothing moves.
   let { intense = false }: { intense?: boolean } = $props();

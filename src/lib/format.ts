@@ -22,8 +22,8 @@ export function formatTime(seconds: number): string {
   return h > 0 ? `${h}:${String(m % 60).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
-/** In-memory cache (#453): "track in memory", otherwise the position reached, "up to 2:40",
- *  which only goes up while filling. Not the lead over playback (#498): the cache
+/** In-memory cache (gitea#453): "track in memory", otherwise the position reached, "up to 2:40",
+ *  which only goes up while filling. Not the lead over playback (gitea#498): the cache
  *  advances by segment and the position continuously, the gap would be sawtooth-shaped. */
 export function cacheLabel(cached: number, duration: number): string {
   if (!duration || cached <= 0) return "";
@@ -87,7 +87,7 @@ export function mediaSubtitle(item: MediaItem): string {
   }
 }
 
-/** Cover of the thumbnails (160), falling back to the 320 (fixtures generated before #89). */
+/** Cover of the thumbnails (160), falling back to the 320 (fixtures generated before gitea#89). */
 export function coverSmall(album: AlbumRef): string | null {
   return album.coverSmallUrl ?? album.coverUrl;
 }
@@ -144,7 +144,7 @@ export function volumeLabel(volume: Volume): string {
 
 /**
  * What the stream becomes up to the output: rate and depth kept or not.
- * `output` is the format actually written to the output (`deviceFormat`, #245), otherwise that
+ * `output` is the format actually written to the output (`deviceFormat`, gitea#245), otherwise that
  * of the decoding. "Bit-perfect" is only announced in exclusive mode; in shared mode, Windows
  * still mixes. A volume other than 100% only invalidates that verdict: the other conversions
  * are more important to flag, the volume is then in the detail.
@@ -159,7 +159,7 @@ export function signalVerdict(
   decoded: AudioParams | null = null,
 ): SignalVerdict {
   const verdict = gainVerdict(stream, output, volume, normalization, exclusive, decoded);
-  // Equalizer (#428): it modifies the signal like normalization; muting keeps priority.
+  // Equalizer (gitea#428): it modifies the signal like normalization; muting keeps priority.
   if (equalizer === null || volume.muted || (verdict.tone !== "ok" && verdict.tone !== "warn"))
     return verdict;
   const v = t.format.verdict;
@@ -190,7 +190,7 @@ function gainVerdict(
 ): SignalVerdict {
   const verdict = streamVerdict(stream, output, exclusive, decoded);
   const v = t.format.verdict;
-  // Normalization (#82): gain applied by mpv, like the volume; muting keeps priority.
+  // Normalization (gitea#82): gain applied by mpv, like the volume; muting keeps priority.
   if (normalization !== null && !volume.muted && verdict.tone === "ok") {
     const detail = v.normalizedDetail(gainLabel(normalization), engineName());
     return {
@@ -325,7 +325,7 @@ export function kbps(rate: number): string {
   return `${num(rate)} kbps`;
 }
 
-/** Role of a credit (#84) in the current language; an unknown role stays as is. */
+/** Role of a credit (gitea#84) in the current language; an unknown role stays as is. */
 export function creditRole(role: string): string {
   return t.info.roles[role.toLowerCase().replace(/[^a-z0-9]/g, "")] ?? role;
 }

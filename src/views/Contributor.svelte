@@ -7,7 +7,7 @@
   import PageHeader from "../components/PageHeader.svelte";
   import TrackList from "../components/TrackList.svelte";
 
-  // Tracks where a person is credited (#429), in batches of 200: the service counts
+  // Tracks where a person is credited (gitea#429), in batches of 200: the service counts
   // thousands for a prolific composer. Playing a track sets the loaded tracks as the context.
   let { id }: { id: number } = $props();
 

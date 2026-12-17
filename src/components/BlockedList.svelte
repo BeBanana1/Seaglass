@@ -1,4 +1,4 @@
-<!-- Blocked tracks and artists (#334), in Settings › Playback: read from the service on
+<!-- Blocked tracks and artists (gitea#334), in Settings › Playback: read from the service on
      demand (not each time the settings open), with "Unblock". `.setting-row` and
      `.update-check` classes reused from Settings: the themes already style them. -->
 <script lang="ts">

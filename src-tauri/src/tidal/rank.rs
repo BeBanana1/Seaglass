@@ -1,4 +1,4 @@
-//! Ranking of the tracks of a search (#232). Pure logic, tested.
+//! Ranking of the tracks of a search (gitea#232). Pure logic, tested.
 //!
 //! For a common word ("yellow", "stay", "creep"), TIDAL interleaves, between the tracks
 //! that bear this name, those by artists whose name contains it (Yellow Claw, Yellow Days,

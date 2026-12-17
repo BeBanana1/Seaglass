@@ -1,7 +1,7 @@
 //! The PC's address on the local network, given to phones (local Jam, remote control).
 //!
 //! The default route is not enough: with a VPN, it goes through the tunnel and would give
-//! the VPN's address (#425). On Windows, we thus list the network adapters and keep a
+//! the VPN's address (gitea#425). On Windows, we thus list the network adapters and keep a
 //! private IPv4 address of an active adapter with a gateway, excluding tunnels.
 
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};

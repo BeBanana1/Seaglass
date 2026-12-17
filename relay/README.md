@@ -1,10 +1,10 @@
 # Jam relay
 
-Makes a Seaglass Jam reachable from the Internet (#25, step 3a): guests do not need to be on the same Wi-Fi as the host, everyone stays on their mobile data.
+Makes a Seaglass Jam reachable from the Internet (gitea#25, step 3a): guests do not need to be on the same Wi-Fi as the host, everyone stays on their mobile data.
 
 - The host's app connects over WebSocket to `/host` (outgoing connection: no port to open on the host's side, works behind a mobile network).
 - Guests open `https://<relay>/j/<id>/#<code>` (QR code). The page is the local Jam's (`src-tauri/src/jam/page/`, embedded at build time).
-- Device tunnels (#430): a PC connects to `/device` (same key) and its linked phone calls it through `POST /d/<id>`, for playback handoff and listening history. Bodies are end-to-end encrypted by both devices: the relay cannot read them. Details in `docs/jam.md`.
+- Device tunnels (gitea#430): a PC connects to `/device` (same key) and its linked phone calls it through `POST /d/<id>`, for playback handoff and listening history. Bodies are end-to-end encrypted by both devices: the relay cannot read them. Details in `docs/jam.md`.
 - Their calls (`join`, `search`, `add`, `add-album`, `remove`, `pause`, `blind-answer`, `volume`, `skip`, `lyrics`, `state`) are forwarded to the host, which alone talks to TIDAL and to the player. The relay serves the state stream (`api/events`) itself, from the last state pushed by the host.
 - The relay only sees Jam metadata (track/album titles, guest first names, lyrics, blind test choices/answers, volume/skip actions, and the Jam code): never a TIDAL token, stream URL or audio.
 
@@ -53,7 +53,7 @@ Example with `jam.example.org`: replace it with your own domain name.
 
 Update: `git pull` then `RELAY_GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d --build`, and check `/version`.
 
-**Version**: `relay/Cargo.toml`'s version goes up with every change to `relay/` (or to the embedded page, `src-tauri/src/jam/page/`), so `/version` alone says whether a redeploy is due. `/healthz` stays `ok`: the app compares it to exactly that when a relay is chosen (#452).
+**Version**: `relay/Cargo.toml`'s version goes up with every change to `relay/` (or to the embedded page, `src-tauri/src/jam/page/`), so `/version` alone says whether a redeploy is due. `/healthz` stays `ok`: the app compares it to exactly that when a relay is chosen (gitea#452).
 
 ## Development
 

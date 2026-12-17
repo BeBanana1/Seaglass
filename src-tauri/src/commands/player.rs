@@ -13,12 +13,12 @@ use crate::player::{Cmd, PlaySource, PlayerState, QueuePart, QueueView, Repeat};
 use crate::tidal::models::TrackId;
 
 const MAX_CONTEXT_LEN: usize = 10_000;
-// Playing or shuffling a whole library category must stay accepted (#91).
+// Playing or shuffling a whole library category must stay accepted (gitea#91).
 const _: () = assert!(crate::tidal::LIBRARY_MAX <= MAX_CONTEXT_LEN);
 
 /// Plays `track_ids` as the context (album, playlist, search results) from `start_index`.
 /// `shuffle`: `true` turns shuffle on and starts on a random track, `false` turns it off
-/// ("Play" buttons, #526), absent keeps the current mode. `source` (#124) is only displayed:
+/// ("Play" buttons, gitea#526), absent keeps the current mode. `source` (gitea#124) is only displayed:
 /// an invalid one is dropped without refusing playback.
 #[tauri::command]
 pub async fn play_tracks(
@@ -60,7 +60,7 @@ pub async fn play_tracks(
 }
 
 /// True if a tap on the Android notification asked for "Now playing" since the last
-/// call (#163); always false on desktop. Read at UI startup and on the
+/// call (gitea#163); always false on desktop. Read at UI startup and on the
 /// `open-now-playing` event.
 #[tauri::command]
 pub async fn take_now_playing_request() -> CmdResult<bool> {
@@ -130,7 +130,7 @@ pub async fn move_in_queue(state: State<'_, AppState>, from: usize, to: usize) -
 }
 
 /// Plays track `index` of the manual queue or of the rest of the context, as
-/// `queue-state` describes them (#167). `track_id` is the displayed track: if the queue has
+/// `queue-state` describes them (gitea#167). `track_id` is the displayed track: if the queue has
 /// changed since, nothing happens.
 #[tauri::command]
 pub async fn play_from_queue(
@@ -154,7 +154,7 @@ pub async fn clear_queue(state: State<'_, AppState>) -> CmdResult<()> {
     send_cmd(&state, Cmd::ClearQueue).await
 }
 
-/// Undoes the last "Clear queue" or removal of a track from the queue (#349). `false`:
+/// Undoes the last "Clear queue" or removal of a track from the queue (gitea#349). `false`:
 /// the queue has changed since, there is nothing left to undo.
 #[tauri::command]
 pub async fn restore_queue(state: State<'_, AppState>) -> CmdResult<bool> {
@@ -164,13 +164,13 @@ pub async fn restore_queue(state: State<'_, AppState>) -> CmdResult<bool> {
         .map_err(|_| crate::i18n::tr("lecteur arrêté", "player stopped").to_owned())
 }
 
-/// Answer to the "Hi-res edition available" banner (#59), valid for the whole album.
+/// Answer to the "Hi-res edition available" banner (gitea#59), valid for the whole album.
 #[tauri::command]
 pub async fn answer_hires_offer(state: State<'_, AppState>, accept: bool) -> CmdResult<()> {
     send_cmd(&state, Cmd::AnswerHiresOffer(accept)).await
 }
 
-/// Sleep timer (#85): pause after `minutes` or at the end of the current track;
+/// Sleep timer (gitea#85): pause after `minutes` or at the end of the current track;
 /// `null` cancels it.
 #[tauri::command]
 pub async fn set_sleep_timer(
@@ -242,7 +242,7 @@ pub async fn queue_state(state: State<'_, AppState>) -> CmdResult<QueueView> {
         .map_err(|_| crate::i18n::tr("lecteur arrêté", "player stopped").to_owned())
 }
 
-/// Tracks of the queue in play order (#327), to save it as a playlist:
+/// Tracks of the queue in play order (gitea#327), to save it as a playlist:
 /// the UI only receives the start of the rest. Capped like an addition to a playlist.
 #[tauri::command]
 pub async fn queue_track_ids(state: State<'_, AppState>) -> CmdResult<Vec<TrackId>> {

@@ -1,4 +1,4 @@
-//! Relay tunnel (#430) end to end: the PC (fake player, real in-memory history) plugged
+//! Relay tunnel (gitea#430) end to end: the PC (fake player, real in-memory history) plugged
 //! into a fake relay, and the phone's client that cannot reach the local network and goes
 //! through the relay, encrypted.
 

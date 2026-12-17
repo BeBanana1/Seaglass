@@ -1,4 +1,4 @@
-//! Playback handoff between two devices (#414): the queue, the position and the
+//! Playback handoff between two devices (gitea#414): the queue, the position and the
 //! metadata of what is shown. Never a stream URL (signed, they expire): the
 //! device that takes over requests its own.
 

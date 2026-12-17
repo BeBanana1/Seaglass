@@ -1,8 +1,8 @@
-//! When a listen counts for the local history (#202): Last.fm's rule, the track actually
+//! When a listen counts for the local history (gitea#202): Last.fm's rule, the track actually
 //! played half its length or 4 minutes, and lasts more than 30 s. Time is accumulated from
 //! the positions received from the engine: a jump forward does not count, neither does a
 //! pause. Pure logic, no clock. Also says when to announce the start of a track to
-//! ListenBrainz (#431): once per listen, as soon as it plays.
+//! ListenBrainz (gitea#431): once per listen, as soon as it plays.
 
 use crate::tidal::models::TrackId;
 
@@ -11,7 +11,7 @@ const MIN_DURATION: f64 = 30.0;
 /// Absolute threshold, for long tracks.
 const MAX_THRESHOLD: f64 = 240.0;
 /// Maximum gap between two positions for continuous playback: beyond it, it is a jump.
-/// Android only sends the position every 5 s with no visible activity (#147).
+/// Android only sends the position every 5 s with no visible activity (gitea#147).
 const MAX_STEP: f64 = 6.0;
 /// Back to the start (repeat One, "Previous" after 3 s): new listen.
 const RESTART_BELOW: f64 = 5.0;

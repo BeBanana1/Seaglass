@@ -1,4 +1,4 @@
-//! Pins as shortcuts on the Android app icon (#335, long press on the icon).
+//! Pins as shortcuts on the Android app icon (gitea#335, long press on the icon).
 //!
 //! Rust sends the list of pins to the Kotlin plugin (`PinShortcuts`) at startup and at
 //! each change; the first ones become dynamic shortcuts. A tap (or the

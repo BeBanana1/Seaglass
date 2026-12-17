@@ -33,9 +33,9 @@
   let { tab }: { tab: LibraryTab } = $props();
 
   let query = $state("");
-  // "Clean up" the liked tracks (#382).
+  // "Clean up" the liked tracks (gitea#382).
   let cleaning = $state(false);
-  // Remembered sort (#93), read when the library opens.
+  // Remembered sort (gitea#93), read when the library opens.
   let sort = $state<TrackSort>(listSort("likedTracks", TRACK_DEFAULT_SORT));
 
   function setSort(next: TrackSort) {
@@ -50,7 +50,7 @@
   const sortedTracks = $derived(sortTracks(listTracks(allTracks), sort));
   const shownTracks = $derived(filterTracks(sortedTracks, query));
 
-  // "Later" (#196): the tracks first (readable list), then the cards.
+  // "Later" (gitea#196): the tracks first (readable list), then the cards.
   const laterTracks = $derived<Track[]>(
     (library.later.items ?? []).flatMap((item) => (item.kind === "track" ? [item] : [])),
   );
@@ -58,7 +58,7 @@
     (library.later.items ?? []).flatMap((item) => (item.kind === "track" ? [] : [item])),
   );
 
-  // Play / Shuffle (#161): like a playlist's header, they follow the sort but
+  // Play / Shuffle (gitea#161): like a playlist's header, they follow the sort but
   // not the filter.
   async function playAll(shuffle: boolean) {
     const later = tab === "later";
@@ -71,7 +71,7 @@
     }
   }
 
-  // On Android, the liked tracks have their own tab in the bottom navigation (#143): a page of
+  // On Android, the liked tracks have their own tab in the bottom navigation (gitea#143): a page of
   // their own, without the library tabs, and without a duplicate "Tracks" tab.
   const likesPage = $derived(platform.mobile && tab === "tracks");
   const tabs = $derived<LibraryTab[]>(
@@ -81,7 +81,7 @@
   );
 
   // "Loading…" only if the tab is slow: the copy from the previous launch arrives
-  // within a few milliseconds and must not be preceded by a flicker (#181).
+  // within a few milliseconds and must not be preceded by a flicker (gitea#181).
   const LOADING_DELAY_MS = 300;
   let slow = $state(false);
 
@@ -90,7 +90,7 @@
     slow = false;
     const timer = setTimeout(() => (slow = true), LOADING_DELAY_MS);
     loadLibrary(tab);
-    // Playlist folders (#331): one small request, nothing shown if there are none.
+    // Playlist folders (gitea#331): one small request, nothing shown if there are none.
     if (tab === "playlists") loadFolders();
     return () => clearTimeout(timer);
   });
@@ -100,7 +100,7 @@
   const cards = $derived.by((): MediaItem[] => {
     switch (tab) {
       case "playlists":
-        // Playlists filed in a folder only appear in their folder (#331).
+        // Playlists filed in a folder only appear in their folder (gitea#331).
         return rootPlaylists(library.playlists.items ?? []).map((p) => ({
           kind: "playlist",
           ...p,
@@ -118,7 +118,7 @@
 </script>
 
 <section>
-  <!-- Android: title and tabs hidden during a search in the liked tracks (#151). -->
+  <!-- Android: title and tabs hidden during a search in the liked tracks (gitea#151). -->
   {#if !listSearch.active}
     <div class="top">
       <h1>{likesPage ? t.library.likedTracks : t.library.title}</h1>
@@ -130,7 +130,7 @@
           </button>
         {/if}
         {#if tab === "later"}<PinButton pin={{ kind: "later" }} />{/if}
-        <!-- Local listening statistics (#326). -->
+        <!-- Local listening statistics (gitea#326). -->
         {#if !likesPage}<button class="refresh" onclick={() => go({ name: "stats" })}>
             {t.library.stats.open}
           </button>{/if}
@@ -177,7 +177,7 @@
     {#if slot.truncated && tab === "later"}
       <p class="library-truncated" role="status">{t.library.later.truncated(slot.items.length)}</p>
     {:else if slot.truncated && tab !== "mixes" && tab !== "later"}
-      <!-- Loading cap reached (#91): we say so rather than truncating silently. -->
+      <!-- Loading cap reached (gitea#91): we say so rather than truncating silently. -->
       <p class="library-truncated" role="status">
         {t.library.truncated(tab, slot.items.length, slot.total)}
       </p>
@@ -383,7 +383,7 @@
     background: color-mix(in srgb, var(--accent) 10%, transparent);
   }
 
-  /* Android (#24): tabs on one row, which scrolls with the finger. */
+  /* Android (gitea#24): tabs on one row, which scrolls with the finger. */
   :global(:root[data-platform="android"]) .tabs {
     overflow-x: auto;
     scrollbar-width: none;

@@ -1,4 +1,4 @@
-//! Batch writes for the multiple selection (#332), checked by
+//! Batch writes for the multiple selection (gitea#332), checked by
 //! `cargo test live_batch -- --ignored --nocapture`.
 //!
 //! - Favorites: POST v1 `users/{id}/favorites/tracks` accepts several comma-separated

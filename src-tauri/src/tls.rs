@@ -1,5 +1,5 @@
-//! TLS client configuration for the WebSockets opened by the app (Jam relay, #25; device
-//! tunnel, #430; TIDAL's Pushkin service, #35). Certificates are checked by the system's
+//! TLS client configuration for the WebSockets opened by the app (Jam relay, gitea#25; device
+//! tunnel, gitea#430; TIDAL's Pushkin service, #35). Certificates are checked by the system's
 //! verifier, as `reqwest` does.
 
 use std::sync::Arc;

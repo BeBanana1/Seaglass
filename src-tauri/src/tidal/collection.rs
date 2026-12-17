@@ -1,17 +1,17 @@
-//! Writes to the user's library: playlists here, favorites (#4, #81) in `favorites.rs`.
+//! Writes to the user's library: playlists here, favorites (gitea#4, gitea#81) in `favorites.rs`.
 //! Checked on a real account by `cargo test live_collection -- --ignored --nocapture`.
 //!
-//! - Favorites (#4, #81): GET v1 `users/{id}/favorites/ids` (every id, as strings), POST
+//! - Favorites (gitea#4, gitea#81): GET v1 `users/{id}/favorites/ids` (every id, as strings), POST
 //!   `users/{id}/favorites/{tracks,albums,artists,playlists}` (`trackIds`, `albumIds`,
-//!   `artistIds`, `uuids`), DELETE `…/<type>/{id}`. Mixes (#204): GET v2
+//!   `artistIds`, `uuids`), DELETE `…/<type>/{id}`. Mixes (gitea#204): GET v2
 //!   `favorites/mixes/ids`, PUT v2 `favorites/mixes/add` / `remove` (`mixIds` in the query).
 //! - Playlist: created with PUT v2 `my-collection/playlists/folders/create-playlist`,
 //!   deleted with PUT v2 `my-collection/playlists/folders/remove` (`trns=trn:playlist:<uuid>`).
 //! - A playlist's tracks: POST v1 `playlists/{uuid}/items` (answer `addedItemIds`), DELETE
-//!   `…/items/{index}`, POST `…/items/{index}` (`toIndex`, move, #201), with the ETag of
+//!   `…/items/{index}`, POST `…/items/{index}` (`toIndex`, move, gitea#201), with the ETag of
 //!   `playlists/{uuid}` as `If-None-Match`. Title and description: POST v1
-//!   `playlists/{uuid}` (#201).
-//! - Batch writes of the multiple selection (#332): `batch.rs`.
+//!   `playlists/{uuid}` (gitea#201).
+//! - Batch writes of the multiple selection (gitea#332): `batch.rs`.
 
 use reqwest::Method;
 use serde::Deserialize;
@@ -27,7 +27,7 @@ const STALE_ATTEMPTS: usize = 3;
 const STALE_DELAY: std::time::Duration = std::time::Duration::from_millis(400);
 
 /// Retries a change (ETag read included) refused with a 412. Right after a write,
-/// `playlists/{uuid}` sometimes still returns the old ETag (seen on 2026-11-05, #201: two
+/// `playlists/{uuid}` sometimes still returns the old ETag (seen on 2026-11-05, gitea#201: two
 /// writes in a row failed); a few hundred ms are enough. A macro rather than a function
 /// taking an async closure: that one broke the `Send` inference of the Tauri commands.
 macro_rules! retry_stale {
@@ -82,7 +82,7 @@ impl TidalClient {
         Ok(created.data.uuid)
     }
 
-    /// Deletes a playlist of the user (#201).
+    /// Deletes a playlist of the user (gitea#201).
     pub async fn delete_playlist(&self, uuid: &str) -> Result<()> {
         self.playlists.remove(uuid);
         let query = [("trns", format!("trn:playlist:{uuid}"))];
@@ -126,7 +126,7 @@ impl TidalClient {
         Ok(added)
     }
 
-    /// Puts a track back at position `index` (0 = first): undoing a removal (#349).
+    /// Puts a track back at position `index` (0 = first): undoing a removal (gitea#349).
     /// `onDupes=ADD`: the track comes back even if it is elsewhere in the playlist.
     /// Returns `false` if nothing was added.
     pub async fn insert_in_playlist(&self, uuid: &str, index: usize, id: TrackId) -> Result<bool> {
@@ -177,7 +177,7 @@ impl TidalClient {
         Ok(())
     }
 
-    /// Moves track `from` so that it ends up at position `to` (#201): POST v1
+    /// Moves track `from` so that it ends up at position `to` (gitea#201): POST v1
     /// `playlists/{uuid}/items/{from}` with `toIndex` **in the form** (in the query, it is
     /// ignored without an error). Past the end, the track goes to the end.
     pub async fn move_in_playlist(
@@ -202,7 +202,7 @@ impl TidalClient {
         Ok(())
     }
 
-    /// Renames and changes the description (#201): POST v1 `playlists/{uuid}` (form `title`,
+    /// Renames and changes the description (gitea#201): POST v1 `playlists/{uuid}` (form `title`,
     /// `description`), visible at once.
     pub async fn edit_playlist(&self, uuid: &str, title: &str, description: &str) -> Result<()> {
         self.playlists.remove(uuid);

@@ -10,6 +10,6 @@ export type LikedIds = { tracks: Array<TrackId>, albums: Array<number>, artists:
  */
 playlists: Array<string>, 
 /**
- * Saved mixes (#204), read separately: `favorites/ids` does not hold them.
+ * Saved mixes (gitea#204), read separately: `favorites/ids` does not hold them.
  */
 mixes: Array<string>, };

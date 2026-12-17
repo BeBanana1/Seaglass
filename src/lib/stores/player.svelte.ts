@@ -41,11 +41,11 @@ const initial: PlayerState = {
  *  deep proxy. Every reader of `state` wakes up on each position received: what only changes
  *  with the track or the playback state lives in separate fields, written only by `apply`,
  *  which notify their readers only when their value changes. A 10,000-track list reads
- *  `currentTrackId` (#88). A `$derived` would not do: Svelte still checks each of its readers
+ *  `currentTrackId` (gitea#88). A `$derived` would not do: Svelte still checks each of its readers
  *  whenever its source changes. */
 class PlayerStore {
   state = $state.raw<PlayerState>(initial);
-  /** Interpolated position between two states, without roll-backs (#501). */
+  /** Interpolated position between two states, without roll-backs (gitea#501). */
   clock: PositionClock | null = null;
   /** Current track, same reference as long as it does not change. */
   currentTrack = $state.raw<Track | null>(null);
@@ -54,7 +54,7 @@ class PlayerStore {
   playing = $state(false);
   /** The position advances: not paused, loading, waiting for the cache or stopped. */
   advancing = $state(false);
-  /** Easter eggs (#399): soundtrack playing, queue ended. */
+  /** Easter eggs (gitea#399): soundtrack playing, queue ended. */
   soundtrack = $state(false);
   ended = $state(false);
 }
@@ -136,7 +136,7 @@ export function estimatedPosition(now: number): number {
 }
 
 /** Page shown. When hidden (screen off, another app in front, window minimized), nobody looks
- *  at the position: `followPosition` then keeps no timer (#324). */
+ *  at the position: `followPosition` then keeps no timer (gitea#324). */
 const page = $state({ visible: typeof document === "undefined" || !document.hidden });
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => (page.visible = !document.hidden));
@@ -156,7 +156,7 @@ export function followRate(hz: number, mobile: boolean): number {
  *  timer). To be called in an `$effect`, which restarts it on every state and when the page
  *  comes back; returns the timer's cleanup.
  *  No frame loop, on any platform: a bar moving a few pixels per second does not need one update
- *  per frame (#146 on Android). On desktop it cost 57 to 75 % of a core and most of the GPU
+ *  per frame (gitea#146 on Android). On desktop it cost 57 to 75 % of a core and most of the GPU
  *  during playback, each repaint of the bar making the panel's `backdrop-filter` blur again
  *  (#120); at least `DESKTOP_MIN_HZ` there. */
 export function followPosition(cb: (position: number) => void, hz = 4): (() => void) | undefined {

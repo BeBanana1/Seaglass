@@ -1,4 +1,4 @@
-//! Other hi-res edition of the same recording (#18).
+//! Other hi-res edition of the same recording (gitea#18).
 //!
 //! A track without the `HIRES_LOSSLESS` tag often exists in 24 bits on another edition
 //! (original album, compilation, reissue): same ISRC, other id. `tracks?isrc=` returns
@@ -78,7 +78,7 @@ impl TidalClient {
                 }
             }
         };
-        // The fallback's discography (#55) loads at the same time: a track with no
+        // The fallback's discography (gitea#55) loads at the same time: a track with no
         // hi-res edition at all does not wait for the two requests one after the other.
         let params = [("isrc", isrc.clone()), ("limit", "50".into())];
         let lookup = self.get::<RawPage<RawTrack>>("tracks", &params);
@@ -91,7 +91,7 @@ impl TidalClient {
             .filter_map(RawTrack::into_track);
         let edition = match pick_edition(track, &isrc, candidates) {
             Some(found) => Some(found),
-            // Hi-res master published separately, under other ISRCs (#55).
+            // Hi-res master published separately, under other ISRCs (gitea#55).
             None => self.twin_edition(track).await?,
         };
         self.hires.insert(track.id, edition.clone());

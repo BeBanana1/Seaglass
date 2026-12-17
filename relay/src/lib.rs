@@ -1,4 +1,4 @@
-//! Seaglass Jam relay (#25, step 3a): makes a Jam reachable from the Internet, with no
+//! Seaglass Jam relay (gitea#25, step 3a): makes a Jam reachable from the Internet, with no
 //! shared Wi-Fi and no open port at the host's.
 //!
 //! The host's app connects over WebSocket (`/host`); guests open `/j/<id>/` (page served
@@ -6,7 +6,7 @@
 //! one talking to TIDAL and the player. The relay only sees titles, first names and the
 //! Jam code; never a TIDAL token nor an audio stream.
 //!
-//! It also links a PC to its paired phone (#430, `/device` and `/d/<id>`): playback handoff
+//! It also links a PC to its paired phone (gitea#430, `/device` and `/d/<id>`): playback handoff
 //! and listening history, end-to-end encrypted, unreadable here.
 //!
 //! **Request bodies** are read by the handlers themselves (`read_body`), only once the
@@ -40,7 +40,7 @@ use limits::Rate;
 /// What `GET /version` answers (#217): the crate version, then the commit the image was built
 /// from (`RELAY_GIT_SHA` build argument, `unknown` outside the Dockerfile), so whether a
 /// deploy carries a fix can be checked from outside. `/healthz` stays `ok`: the app compares
-/// it to exactly that when a relay is chosen (#452).
+/// it to exactly that when a relay is chosen (gitea#452).
 pub fn version() -> String {
     format!(
         "seaglass-relay {} {}",
@@ -92,7 +92,7 @@ pub struct Config {
     /// Build key of the app (`SEAGLASS_RELAY_KEY`): keeps robots out, not a secret.
     pub host_key: String,
     pub max_jams: usize,
-    /// Jams open at the same time for one host address (#257): the build key can be read
+    /// Jams open at the same time for one host address (gitea#257): the build key can be read
     /// in the app, a single address must not be able to fill the relay.
     pub max_jams_per_address: usize,
     /// Lifetime of a Jam, resumes included.
@@ -104,12 +104,12 @@ pub struct Config {
     /// Jams created per address and per hour.
     pub creations_per_hour: usize,
     /// API calls per address and per minute (all Jams together). Generous: on mobile data,
-    /// several guests go out through the same address and search while typing (#256); the
+    /// several guests go out through the same address and search while typing (gitea#256); the
     /// host then counts per guest.
     pub requests_per_minute: usize,
     /// Pages open per Jam.
     pub max_streams: usize,
-    /// PCs connected at the same time (#430).
+    /// PCs connected at the same time (gitea#430).
     pub max_devices: usize,
     /// Of which from the same address.
     pub max_devices_per_address: usize,

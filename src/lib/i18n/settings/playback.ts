@@ -84,7 +84,7 @@ export const fr = {
   lowBatteryQualityHint:
     "Sous 50 % : Haute au plus. Sous 20 % ou avec l'économiseur de batterie : Basse. " +
     "Rien ne change pendant la charge.",
-  /** #492: current battery cap; `quality` and `chosen` already translated. */
+  /** gitea#492: current battery cap; `quality` and `chosen` already translated. */
   qualityCap: (quality: string, chosen: string, powerSave: boolean, battery: number | null) =>
     `Pour l'instant : ${quality} au lieu de ${chosen}, ` +
     (powerSave
@@ -122,7 +122,7 @@ export const fr = {
   hideAiHint:
     "Titres et albums que le service marque comme générés par IA (badge « IA »). Même portée : " +
     "vos favoris et vos playlists restent complets. Le marquage vient du service et peut en manquer.",
-  // #334: blocks saved at the service.
+  // gitea#334: blocks saved at the service.
   blocked: "Titres et artistes bloqués",
   blockedHint:
     "Ils ne sont plus proposés par les mixes ni par les radios, sur tous vos appareils. Ils restent " +

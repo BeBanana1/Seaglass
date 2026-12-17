@@ -70,7 +70,7 @@
     {/each}
   </div>
 </div>
-<!-- #399: easter eggs (dates, searches), on by default. -->
+<!-- gitea#399: easter eggs (dates, searches), on by default. -->
 <div class="group">
   <label class="setting-row">
     <span class="text">
@@ -108,7 +108,7 @@
     </div>
   </div>
 {/if}
-<!-- Gallery last (#390): no setting hidden below it anymore. -->
+<!-- Gallery last (gitea#390): no setting hidden below it anymore. -->
 <div class="group">
   <h2>{t.settings.themeGallery}</h2>
   <ThemePicker />

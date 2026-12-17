@@ -1,4 +1,4 @@
-//! Free-text answer of a blind test (#434) compared with the title and the artists. Pure
+//! Free-text answer of a blind test (gitea#434) compared with the title and the artists. Pure
 //! logic.
 //!
 //! Both sides are reduced to lowercase words without accents or punctuation; the title loses

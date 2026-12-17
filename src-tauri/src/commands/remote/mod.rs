@@ -1,4 +1,4 @@
-//! Remote (#336) and playback handoff (#414): turn on, turn off, change the code, link a
+//! Remote (gitea#336) and playback handoff (gitea#414): turn on, turn off, change the code, link a
 //! phone (#62). The choices and the code are kept (`stored`, credential store since #61):
 //! the server starts again at the next launch with the same code (the QR code is only
 //! scanned once, the phone stays linked).
@@ -35,7 +35,7 @@ pub async fn remote_status(remote: State<'_, RemoteState>) -> CmdResult<Option<R
     Ok(remote.status())
 }
 
-/// Listening history served to the linked phone (#430): the UI reloads the home page and
+/// Listening history served to the linked phone (gitea#430): the UI reloads the home page and
 /// the stats when plays arrive.
 fn history(app: &AppHandle, state: &AppState) -> Option<remote::History> {
     let app = app.clone();
@@ -103,7 +103,7 @@ pub async fn stop_remote(
     apply(&app, &state, &remote, settings).await
 }
 
-/// "Accept transfers" (#414): the linked phone can take the PC's playback or hand it
+/// "Accept transfers" (gitea#414): the linked phone can take the PC's playback or hand it
 /// back, without the remote being on.
 #[tauri::command]
 pub async fn set_handoff_accepted(
@@ -136,7 +136,7 @@ pub async fn renew_remote_code(
 ) -> CmdResult<Option<RemoteStatus>> {
     let code = remote::new_code();
     let previous = load(&state).await?;
-    // New tunnel key too (#430): an unlinked phone no longer gets through the relay.
+    // New tunnel key too (gitea#430): an unlinked phone no longer gets through the relay.
     let tunnel = with_new_key(previous.tunnel.clone());
     let settings = RemoteSettings {
         code: Some(code.clone()),
@@ -190,7 +190,7 @@ pub fn restore(app: &AppHandle) {
         let (true, Some(code)) = (features.any(), settings.code.clone()) else {
             return;
         };
-        // Settings from before #430: identity on the relay drawn now.
+        // Settings from before gitea#430: identity on the relay drawn now.
         if settings.tunnel.is_none() {
             settings.tunnel = Some(TunnelSettings::new());
             if let Err(e) = save(&state, settings.clone()).await {

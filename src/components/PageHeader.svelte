@@ -34,21 +34,21 @@
     round?: boolean;
     /** Context started by the Play / Shuffle buttons. */
     trackIds?: TrackId[];
-    /** Origin of this context, shown in "Played from" (#124). */
+    /** Origin of this context, shown in "Played from" (gitea#124). */
     source?: PlaySource;
     /** Shows "Play next" / "Add to queue" for all the tracks (album, playlist). */
     queueable?: boolean;
     /** Pin button in the sidebar (playlist). */
     pin?: Pin;
-    /** Add to favorites (album, someone else's playlist) or "Follow" (artist), #81. */
+    /** Add to favorites (album, someone else's playlist) or "Follow" (artist), gitea#81. */
     favorite?: LikeTarget;
-    /** "Later" (album #227, playlist and artist #212). */
+    /** "Later" (album gitea#227, playlist and artist #212). */
     later?: LikeTarget;
     meta?: Snippet;
     description?: string | null;
     /** "Radio" button (artist page). */
     onRadio?: () => void;
-    /** "Edit" button (your own playlist, #201). */
+    /** "Edit" button (your own playlist, gitea#201). */
     onEdit?: () => void;
     /** Button opening a page in the browser (TIDAL Rewind on the yearly mix, #129). */
     external?: { label: string; onclick: () => void };
@@ -286,7 +286,7 @@
     font-size: 40px;
   }
 
-  /* Android (#24, #182): centered header, image above the title. Buttons on two lines:
+  /* Android (gitea#24, gitea#182): centered header, image above the title. Buttons on two lines:
      Play and Shuffle at full width, the others below, centered, as 44 px targets. */
   :global(:root[data-platform="android"]) header {
     flex-direction: column;

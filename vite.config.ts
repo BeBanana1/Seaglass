@@ -44,7 +44,7 @@ export default defineConfig(({ mode }) => {
       target: "es2022",
       // The demo is served under `img-src 'self'`: the covers stay files, never `data:`.
       ...(demo ? { assetsInlineLimit: 0 } : {}),
-      // Svelte runtime and Tauri API in their own file (#443): the app alone went past Vite's
+      // Svelte runtime and Tauri API in their own file (gitea#443): the app alone went past Vite's
       // 500 kB warning. No lazy loading of the views: their CSS would come after
       // `themes/*.css` and break the theme cascade (docs/themes.md).
       rolldownOptions: {
@@ -53,7 +53,7 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    // Frontend tests (#264): pure logic only, without a simulated DOM (`pnpm test`).
+    // Frontend tests (gitea#264): pure logic only, without a simulated DOM (`pnpm test`).
     test: { include: ["src/**/*.test.ts"], environment: "node" },
   };
 });

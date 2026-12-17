@@ -6,7 +6,7 @@ plugins {
     id("rust")
 }
 
-// APK version (#157): read from `VERSION` at the repository root, the source of truth.
+// APK version (gitea#157): read from `VERSION` at the repository root, the source of truth.
 // The Tauri CLI only writes `tauri.properties` if `tauri.conf.json` has a `version` field,
 // which is not the case (the version comes from Cargo.toml): the APK stayed at 1.0 / 1.
 // versionCode = major * 1 000 000 + minor * 1 000 + patch, the Tauri CLI's formula.
@@ -22,7 +22,7 @@ val appVersionCode: Int = run {
     major * 1_000_000 + minor * 1_000 + patch
 }
 
-// Release key (#24): PKCS12 keystore outside the repository, path and password passed
+// Release key (gitea#24): PKCS12 keystore outside the repository, path and password passed
 // through the environment (scripts/release-android.ps1). Without them, the release is unsigned.
 val releaseKeystore: String? = System.getenv("SEAGLASS_ANDROID_KEYSTORE")
 
@@ -93,7 +93,7 @@ rust {
     rootDirRel = "../../../"
 }
 
-// Kotlin component of rustls-platform-verifier (#24): `reqwest` checks HTTPS certificates
+// Kotlin component of rustls-platform-verifier (gitea#24): `reqwest` checks HTTPS certificates
 // against Android's store through it. Its version must be exactly that of the
 // `rustls-platform-verifier-android` crate in Cargo.lock, hence the lookup below.
 repositories {

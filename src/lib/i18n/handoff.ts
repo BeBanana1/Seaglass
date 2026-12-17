@@ -1,4 +1,4 @@
-// Playback handoff with the computer (#414), phone side: Settings › App and "Now playing".
+// Playback handoff with the computer (gitea#414), phone side: Settings › App and "Now playing".
 
 export const fr = {
   title: "Ordinateur lié",

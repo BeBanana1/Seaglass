@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Edit one of your playlists (#201): title, description, or deletion after
+  // Edit one of your playlists (gitea#201): title, description, or deletion after
   // confirmation. The parent applies the result (`onSaved`, `onDeleted`).
   import { commands, type PlaylistSummary } from "../lib/ipc";
   import { t } from "../lib/i18n.svelte";
@@ -18,7 +18,7 @@
     onClose: () => void;
     onSaved: (title: string, description: string) => void;
     onDeleted: () => void;
-    /** Opens "Clean up" (#382) in place of this dialog. */
+    /** Opens "Clean up" (gitea#382) in place of this dialog. */
     onCleanup: () => void;
   } = $props();
 

@@ -1,5 +1,5 @@
-//! Sleep timer (#85): pause after a duration, at the end of the current track or at the
-//! end of the queue (album, playlist… and manual queue, without looping or radio, #436).
+//! Sleep timer (gitea#85): pause after a duration, at the end of the current track or at the
+//! end of the queue (album, playlist… and manual queue, without looping or radio, gitea#436).
 //! Not persisted: a restart cancels it.
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -56,7 +56,7 @@ pub enum SleepState {
         ends_at: u64,
     },
     EndOfTrack,
-    /// Pause after the last track of the queue (#436): becomes `EndOfTrack` once the queue
+    /// Pause after the last track of the queue (gitea#436): becomes `EndOfTrack` once the queue
     /// reaches its end (`Queue::at_end`), or at once in repeat One (the track loops).
     EndOfContext,
 }

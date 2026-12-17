@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Settings › Playback › Equalizer (#428): switch, chosen profile, AutoEQ import,
+  // Settings › Playback › Equalizer (gitea#428): switch, chosen profile, AutoEQ import,
   // filter editing and response curve. The rules (bounds, parsing of the AutoEQ
   // file) are on the Rust side (`player::eq`, `player::autoeq`); here, display and input.
   import type { EqProfile, EqSettings } from "../lib/ipc";

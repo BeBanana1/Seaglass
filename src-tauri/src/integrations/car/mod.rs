@@ -17,7 +17,7 @@
 //! - `android.rs`: the glue (reading the pins and their tracks, playing, answering the car),
 //!   compiled on Android only. The module itself is compiled on Android and in tests only.
 //!
-//! Who may use the library at all is decided on the Kotlin side (`CarCallers.kt`, GitHub #245).
+//! Who may use the library at all is decided on the Kotlin side (`CarCallers.kt`, #245).
 
 mod tree;
 

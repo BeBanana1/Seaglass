@@ -1,6 +1,6 @@
-<!-- Jam content (#25): start, connection state, QR code, address, code, stop.
+<!-- Jam content (gitea#25): start, connection state, QR code, address, code, stop.
      Shared by Settings › Application and the dialog opened from "Now playing"
-     (JamDialog), with the host controls (JamHostControls, #288). Classes `.setting-row` and
+     (JamDialog), with the host controls (JamHostControls, gitea#288). Classes `.setting-row` and
      `.update-check` come from Settings: the themes already dress them. -->
 <script lang="ts">
   import type { JamMode } from "../lib/ipc";

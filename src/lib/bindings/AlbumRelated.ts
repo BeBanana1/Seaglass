@@ -2,7 +2,7 @@
 import type { AlbumSummary } from "./AlbumSummary";
 
 /**
- * Bottom of the album page (#350), loaded after it: other editions of the same album
+ * Bottom of the album page (gitea#350), loaded after it: other editions of the same album
  * (deluxe, remaster…) and other albums of the artist, the album shown excluded.
  */
 export type AlbumRelated = { versions: Array<AlbumSummary>, byArtist: Array<AlbumSummary>, };

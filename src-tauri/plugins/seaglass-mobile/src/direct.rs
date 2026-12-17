@@ -1,4 +1,4 @@
-//! Kotlin commands called directly over JNI (`Bridge.kt`, #169), without the activity.
+//! Kotlin commands called directly over JNI (`Bridge.kt`, gitea#169), without the activity.
 //!
 //! `PluginHandle::run_mobile_plugin` runs the command through the activity's `PluginManager`
 //! (`wry::android::dispatch`), which panics ("no available activity") when the app has been

@@ -1,4 +1,4 @@
-// Displayed playback position between two `player-state` events (~4 Hz, #501).
+// Displayed playback position between two `player-state` events (~4 Hz, gitea#501).
 //
 // mpv's `time_pos` has a few tens of ms of jitter (IPC, audio output buffering), so snapping
 // the display to every sample makes a fast-moving bar step back four times a second. During

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Creates (or completes) the GitHub release of a version already published (#108).
+  Creates (or completes) the GitHub release of a version already published (gitea#108).
 
 .DESCRIPTION
   Called by `release.ps1`, `release-android.ps1` or `release-linux.ps1` with -Publish, or by
@@ -62,7 +62,7 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Fail "GitHub CLI (gh)
 if (-not $Version) { $Version = (Get-Content (Join-Path $root 'VERSION') -Raw).Trim() }
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { Fail "invalid version: '$Version'" }
 $tag = "v$Version"
-# No default value (#489).
+# No default value (gitea#489).
 . (Join-Path $PSScriptRoot 'release-env.ps1')
 $repo = Get-ReleaseSetting 'SEAGLASS_GITHUB_REPO'
 if (-not $repo) { Fail "SEAGLASS_GITHUB_REPO is required (environment or .env)" }
@@ -90,7 +90,7 @@ $notes = $null
 $setup = Join-Path $root "release\$Version\Seaglass_${Version}_x64-setup.exe"
 if (Test-Path $setup) {
     $packages += $setup
-    # Versions before #108 did not keep the signature in release/.
+    # Versions before gitea#108 did not keep the signature in release/.
     if (Test-Path "$setup.sig") { $packages += "$setup.sig" }
     $desktop = Read-Manifest 'latest.json'
     if ($desktop) { $manifests += $desktop; $notes = $desktop.notes }
@@ -110,7 +110,7 @@ if (Test-Path $apk) {
 $appImage = Join-Path $root "release\$Version\Seaglass_${Version}_amd64.AppImage"
 if (Test-Path $appImage) {
     $packages += $appImage
-    # Updater signature, since #314.
+    # Updater signature, since gitea#314.
     if (Test-Path "$appImage.sig") { $packages += "$appImage.sig" }
     $linux = Read-Manifest 'linux.json'
     if ($linux) {

@@ -10,7 +10,7 @@ import androidx.core.graphics.drawable.IconCompat
 import org.json.JSONObject
 
 /**
- * Pins as app icon shortcuts (#335, long press on the icon): the first pins become
+ * Pins as app icon shortcuts (gitea#335, long press on the icon): the first pins become
  * dynamic shortcuts, which can also be placed on the home screen. A tap opens
  * `PinActivity` with the `seaglass://pin/<key>` link.
  *

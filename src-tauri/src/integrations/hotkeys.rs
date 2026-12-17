@@ -1,4 +1,4 @@
-//! Global keyboard shortcuts (#413, desktop): registered with the system by
+//! Global keyboard shortcuts (gitea#413, desktop): registered with the system by
 //! `tauri-plugin-global-shortcut`, driven from here only (no permission on the UI side).
 //!
 //! The plugin is added during `setup` by `init`, not in the app builder: on Linux without an X

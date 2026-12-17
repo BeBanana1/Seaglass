@@ -1,4 +1,4 @@
-//! Logs and crash reports (#192), kept local: nothing leaves on its own,
+//! Logs and crash reports (gitea#192), kept local: nothing leaves on its own,
 //! the user copies the report from Settings › Application.
 
 mod file;
@@ -86,7 +86,7 @@ pub fn log_dir() -> Option<&'static Path> {
     dir()
 }
 
-/// True if the previous launch crashed: playback does not resume on its own (#353).
+/// True if the previous launch crashed: playback does not resume on its own (gitea#353).
 #[cfg_attr(mobile, allow(dead_code))]
 pub fn previous_launch_crashed() -> bool {
     CRASHED.load(Ordering::SeqCst)

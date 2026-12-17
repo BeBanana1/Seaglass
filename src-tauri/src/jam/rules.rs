@@ -1,4 +1,4 @@
-//! The host's rules for the Jam (#288): pure logic, tested without a player or network.
+//! The host's rules for the Jam (gitea#288): pure logic, tested without a player or network.
 //!
 //! The rules are kept from one Jam to the next (`jam.rules` setting); the suspension of
 //! additions and the bans stay specific to each Jam (`Core`).
@@ -11,12 +11,12 @@ use crate::player::volume::MAX_LEVEL;
 
 /// Largest accepted limit of pending tracks per guest.
 pub const MAX_PENDING_LIMIT: u32 = 50;
-/// Tracks from the Jam waiting in the manual queue, all guests together (#256): an address
+/// Tracks from the Jam waiting in the manual queue, all guests together (gitea#256): an address
 /// that draws tokens on the fly does not fill the host's queue.
 pub const MAX_JAM_PENDING: usize = 100;
-/// Default cap on the volume set by guests (#449).
+/// Default cap on the volume set by guests (gitea#449).
 pub const DEFAULT_GUEST_VOLUME_MAX: u8 = 80;
-/// Votes needed to skip a track (#433): default, bounds.
+/// Votes needed to skip a track (gitea#433): default, bounds.
 pub const DEFAULT_SKIP_VOTES: u8 = 3;
 pub const MIN_SKIP_VOTES: u8 = 2;
 pub const MAX_SKIP_VOTES: u8 = 10;
@@ -29,17 +29,17 @@ pub const MAX_SKIP_VOTES: u8 = 10;
     ts(export, export_to = "../../src/lib/bindings/")
 )]
 pub struct JamRules {
-    /// Guests can pause and resume (#222).
+    /// Guests can pause and resume (gitea#222).
     pub guest_controls: bool,
     /// Pending tracks at most per guest; `None` = no limit.
     pub max_pending: Option<u32>,
-    /// Guests can add a whole album (#223).
+    /// Guests can add a whole album (gitea#223).
     pub albums: bool,
-    /// Guests can set the volume (#449), off by default.
+    /// Guests can set the volume (gitea#449), off by default.
     pub guest_volume: bool,
     /// Highest volume a guest can ask for (1 to 100).
     pub guest_volume_max: u8,
-    /// Guests can vote to skip the current track (#433), off by default.
+    /// Guests can vote to skip the current track (gitea#433), off by default.
     pub skip_vote: bool,
     /// Votes that skip the track (2 to 10): a fixed threshold, the host does not know how
     /// many guests are looking at the page.
@@ -94,7 +94,7 @@ pub enum Refusal {
     Duplicate,
     /// The guest has reached their limit of pending tracks.
     Full,
-    /// The Jam has reached its share of the manual queue (`MAX_JAM_PENDING`, #256).
+    /// The Jam has reached its share of the manual queue (`MAX_JAM_PENDING`, gitea#256).
     QueueFull,
 }
 
@@ -152,14 +152,14 @@ mod tests {
         let rules = JamRules::default();
         assert!(rules.guest_controls && rules.albums);
         assert_eq!(rules.room(100), None);
-        // Setting from before #288 or incomplete: default values.
+        // Setting from before gitea#288 or incomplete: default values.
         let saved: JamRules = serde_json::from_str(r#"{"albums":false}"#).unwrap();
         assert!(saved.guest_controls);
         assert!(!saved.albums);
-        // Setting from before #449: volume closed to guests, default cap.
+        // Setting from before gitea#449: volume closed to guests, default cap.
         assert!(!saved.guest_volume);
         assert_eq!(saved.guest_volume_max, DEFAULT_GUEST_VOLUME_MAX);
-        // Setting from before #433: vote closed, default threshold.
+        // Setting from before gitea#433: vote closed, default threshold.
         assert!(!saved.skip_vote);
         assert_eq!(saved.skip_votes, DEFAULT_SKIP_VOTES);
     }

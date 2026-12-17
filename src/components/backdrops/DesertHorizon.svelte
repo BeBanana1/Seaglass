@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Desert backdrop (#339): pale sky, veiled sun, low horizon, three planes of dunes, sand
+  // Desert backdrop (gitea#339): pale sky, veiled sun, low horizon, three planes of dunes, sand
   // ripples in the foreground. Nothing is animated, except one thing: at the end of an album,
   // a tiny worm crosses the horizon once (desktop only, never in a loop).
   import { player } from "../../lib/stores/player.svelte";

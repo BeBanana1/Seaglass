@@ -27,7 +27,7 @@ internal data class WidgetState(
 )
 
 /**
- * Home screen widget (#329): artwork, title, artist, Previous / Play-pause / Next. The
+ * Home screen widget (gitea#329): artwork, title, artist, Previous / Play-pause / Next. The
  * buttons send the same commands as the notification (`Playback.command`, so Rust
  * decides); the artwork and the text open "Now playing".
  *
@@ -169,7 +169,7 @@ class NowPlayingWidget : AppWidgetProvider() {
 }
 
 /**
- * Widget buttons (#329). Not exported: only the app's broadcasts reach it. Process
+ * Widget buttons (gitea#329). Not exported: only the app's broadcasts reach it. Process
  * restarted by the tap (session not plugged in): nothing to command, the widget goes back
  * to "tap to open".
  */

@@ -19,7 +19,7 @@ addedAt: number | null, id: TrackId, title: string, version: string | null,
  */
 duration: number, artists: Array<ArtistRef>, album: AlbumRef, explicit: boolean, 
 /**
- * AI-generated according to the service (`ai` field, #369). Missing from tracks saved
+ * AI-generated according to the service (`ai` field, gitea#369). Missing from tracks saved
  * before 0.5.29.
  */
 ai: boolean, 
@@ -28,7 +28,7 @@ ai: boolean,
  */
 hires: boolean, 
 /**
- * Identifier of the recording, shared by all its editions (#18). Missing from tracks
+ * Identifier of the recording, shared by all its editions (gitea#18). Missing from tracks
  * saved before 0.4.8.
  */
 isrc: string | null, };

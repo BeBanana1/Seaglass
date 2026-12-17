@@ -1,4 +1,4 @@
-//! Host rules and exclusions (#288), called directly on `Core` with the fake
+//! Host rules and exclusions (gitea#288), called directly on `Core` with the fake
 //! player (the transport is tested in `server.rs` and `relay.rs`).
 
 use std::net::{IpAddr, Ipv4Addr};
@@ -111,7 +111,7 @@ async fn the_jam_share_of_the_queue_is_capped() {
     fake.added.lock().unwrap().extend(1000..1099);
     search(&core, &fake).await;
 
-    // The album is cut to the last slot, then the Jam queue is full (#256).
+    // The album is cut to the last slot, then the Jam queue is full (gitea#256).
     let body = json!({ "albumId": 40, "guest": LEA });
     let (status, body) = call(&core, &fake, "/api/add-album", body, IP).await;
     assert_eq!((status, body["count"].as_u64()), (200, Some(1)));
@@ -133,7 +133,7 @@ async fn adds_are_counted_per_guest_behind_a_shared_address() {
     }
     let (status, body) = add(&core, &fake, 2, LEA, IP).await;
     assert_eq!((status, body["error"].as_str()), (429, Some("slow")));
-    // Max, behind the same address (mobile data), is not slowed down by it (#256).
+    // Max, behind the same address (mobile data), is not slowed down by it (gitea#256).
     assert_eq!(add(&core, &fake, 2, MAX, IP).await.0, 200);
 }
 
@@ -213,7 +213,7 @@ async fn on_the_local_network_a_ban_blocks_the_device() {
     );
 }
 
-/// Guest volume (#449): closed by default, capped, refused when the host has muted.
+/// Guest volume (gitea#449): closed by default, capped, refused when the host has muted.
 #[tokio::test]
 async fn guests_set_the_volume_under_the_host_cap() {
     let (core, fake) = (core(JamRules::default(), false), Fake::default());
@@ -276,7 +276,7 @@ async fn guests_set_the_volume_under_the_host_cap() {
     assert_eq!(call(&core, &fake, "/api/pause", pause, IP).await.0, 200);
 }
 
-/// Skip vote (#433): closed by default, one vote per guest, host threshold, track
+/// Skip vote (gitea#433): closed by default, one vote per guest, host threshold, track
 /// changed in the meantime, blind test.
 #[tokio::test]
 async fn guests_vote_to_skip_the_current_track() {
@@ -354,7 +354,7 @@ async fn on_the_local_network_a_device_votes_once() {
     assert_eq!(*fake.skips.lock().unwrap(), 1);
 }
 
-/// Lyrics of the current track (#448): one request to TIDAL for several guests, nothing
+/// Lyrics of the current track (gitea#448): one request to TIDAL for several guests, nothing
 /// without a track, refused during a blind test, position in the state.
 #[tokio::test]
 async fn guests_read_the_lyrics_of_the_current_track() {
@@ -411,7 +411,7 @@ async fn guests_read_the_lyrics_of_the_current_track() {
     assert!(during.get("lyrics").is_none() && during.get("position").is_none());
 }
 
-/// Multi-player blind test (#441): answers, refusals, game in the state, suspended adds.
+/// Multi-player blind test (gitea#441): answers, refusals, game in the state, suspended adds.
 #[tokio::test]
 async fn guests_answer_the_blind_test() {
     let core = core(JamRules::default(), false);

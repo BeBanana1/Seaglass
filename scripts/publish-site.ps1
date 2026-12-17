@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds and publishes the project website (site/, #517, Astro + Starlight since #18).
+  Builds and publishes the project website (site/, gitea#517, Astro + Starlight since #18).
 .DESCRIPTION
   Builds the site (`pnpm build` in site/: copies the README screenshots and the icon, runs
   Astro, then moves the inline code out of the pages for the server's CSP), then copies

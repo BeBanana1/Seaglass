@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Active equalizer profile editor (#428): curve, name, preamp and filter table.
+  // Active equalizer profile editor (gitea#428): curve, name, preamp and filter table.
   import type { EqFilter, EqFilterKind, EqProfile } from "../../lib/ipc";
   import { effectivePreamp } from "../../lib/eqCurve";
   import { gainLabel } from "../../lib/format";
@@ -215,7 +215,7 @@
     align-items: stretch;
   }
 
-  /* Phone (#467): the table scrolls on its own rather than widening the page. Without
+  /* Phone (gitea#467): the table scrolls on its own rather than widening the page. Without
      `min-width: 0`, a flex child takes the width of its content and everything overflows. */
   .eq-profile > * {
     min-width: 0;

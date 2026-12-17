@@ -48,7 +48,7 @@ describe("openTidalLink", () => {
         { kind: "mix", id: "m-1" },
         { name: "mix", id: "m-1" },
       ],
-      // #328: playlist from another service → import page.
+      // gitea#328: playlist from another service → import page.
       [
         { kind: "import", link: "https://www.deezer.com/playlist/42" },
         { name: "import", link: "https://www.deezer.com/playlist/42" },
@@ -82,7 +82,7 @@ describe("openSharedLink", () => {
     expect(mocks.go).toHaveBeenCalledWith({ name: "artist", id: 9 });
   });
 
-  it("opens the feed of a grouped new-releases notification (#435)", async () => {
+  it("opens the feed of a grouped new-releases notification (gitea#435)", async () => {
     mocks.takeSharedLink.mockResolvedValue({ kind: "feed" });
     await openSharedLink();
     expect(mocks.go).toHaveBeenCalledWith({ name: "feed" });

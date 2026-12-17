@@ -1,4 +1,4 @@
-//! Version log in the app (#340): `CHANGELOG.md` embedded at build time, split into
+//! Version log in the app (gitea#340): `CHANGELOG.md` embedded at build time, split into
 //! versions and filtered for the current platform. Log convention: an entry starting with
 //! `Android:`, `Windows:`, `Linux:` or `Desktop:` only concerns that platform; `chore:`
 //! entries are not shown.
@@ -113,7 +113,7 @@ mod tests {
     #[test]
     fn real_changelog_starts_with_current_version() {
         // First title of the log, unfiltered: a version that only touches one platform
-        // does not appear in the other platforms' log (#342).
+        // does not appear in the other platforms' log (gitea#342).
         let first = CHANGELOG
             .lines()
             .find_map(|line| line.strip_prefix("## "))

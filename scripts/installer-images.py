@@ -1,4 +1,4 @@
-"""NSIS installer images (#194), derived from the logo.
+"""NSIS installer images (gitea#194), derived from the logo.
 
     python -I scripts/installer-images.py
 

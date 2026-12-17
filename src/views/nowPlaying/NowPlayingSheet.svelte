@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Android (#173): lyrics or queue fullscreen sheet in "Now playing", with playback controls.
+  // Android (gitea#173): lyrics or queue fullscreen sheet in "Now playing", with playback controls.
   import type { Track } from "../../lib/ipc";
   import { coverSmall, fullTitle } from "../../lib/format";
   import { t } from "../../lib/i18n.svelte";
@@ -37,7 +37,7 @@
 </div>
 
 <style>
-  /* Android (#173): lyrics or queue fullscreen. Small header next to the top buttons, panel
+  /* Android (gitea#173): lyrics or queue fullscreen. Small header next to the top buttons, panel
      over the whole remaining height, progress and controls at the bottom. */
   .np-sheet {
     position: relative;
@@ -95,7 +95,7 @@
   }
 
   /* Android prefix: without it, Android's `.np-panel` rule (more specific) wins on the width
-     and the bottom margin, and the tile is shifted to the left (#242). */
+     and the bottom margin, and the tile is shifted to the left (gitea#242). */
   :global(:root[data-platform="android"]) .np-sheet .np-sheet-body {
     display: flex;
     flex: 1;
@@ -109,7 +109,7 @@
   }
 
   /* Same prefix as the rule above, otherwise its `overflow: hidden` wins and the queue no
-     longer scrolls (#342). */
+     longer scrolls (gitea#342). */
   :global(:root[data-platform="android"]) .np-sheet .np-queue {
     overflow: auto;
   }

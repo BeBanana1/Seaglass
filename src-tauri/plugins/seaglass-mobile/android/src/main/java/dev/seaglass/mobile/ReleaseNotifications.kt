@@ -14,7 +14,7 @@ import androidx.core.app.NotificationManagerCompat
 import org.json.JSONObject
 
 /**
- * New releases from followed artists (#435), on a separate channel the user can turn off
+ * New releases from followed artists (gitea#435), on a separate channel the user can turn off
  * in the system settings. Rust chooses what to notify and sends the text and the link
  * (`https://tidal.com/album/<id>`, or `seaglass://feed` for several releases): a tap opens
  * it through `ShareActivity`, like a shared link. One notification at a time: the next

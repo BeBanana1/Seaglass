@@ -1,4 +1,4 @@
-# Android spike (#24)
+# Android spike (gitea#24)
 
 Throwaway single-screen app: check that **Media3 (ExoPlayer)** plays TIDAL's MPDs (FLAC in fMP4, `SegmentTemplate` + `SegmentTimeline`, signed segments) and record the format actually decoded. It does not talk to TIDAL: the PC serves it the MPD, as it did for mpv in the phase 0 spike.
 

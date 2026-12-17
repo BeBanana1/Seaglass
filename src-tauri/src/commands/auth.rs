@@ -41,14 +41,14 @@ async fn finish_login(
         .complete_login(challenge, code)
         .await
         .map_err(err)?;
-    // Copies of a previous account's lists (#181): never shown to this one.
+    // Copies of a previous account's lists (gitea#181): never shown to this one.
     super::snapshots::clear(state).await;
     crate::integrations::notify_car_library_changed("root");
     Ok(session)
 }
 
 /// True if sign-in goes through the system browser rather than through a window of the
-/// app. Linux (#17): TIDAL serves an anti-bot check to WebKitGTK and ends up blocking
+/// app. Linux (gitea#17): TIDAL serves an anti-bot check to WebKitGTK and ends up blocking
 /// it; a mainstream browser (Firefox, Chrome…) gets through without difficulty.
 #[tauri::command]
 pub async fn login_in_browser() -> CmdResult<bool> {
@@ -126,7 +126,7 @@ fn browser_redirect_code(redirect: &str) -> Option<String> {
 }
 
 /// Desktop: dedicated window, without any Tauri capability. `None` if it is closed.
-/// Private browsing (#258): TIDAL's cookies do not outlive the window, so that a new
+/// Private browsing (gitea#258): TIDAL's cookies do not outlive the window, so that a new
 /// sign-in can pick another account and the web session does not stay
 /// in the app's WebView2 profile.
 #[cfg(desktop)]
@@ -194,7 +194,7 @@ pub async fn logout(app: AppHandle, state: State<'_, AppState>) -> CmdResult<()>
     Ok(())
 }
 
-/// Desktop: browsing data of the app's WebView2 profile (#258), where TIDAL's cookies from
+/// Desktop: browsing data of the app's WebView2 profile (gitea#258), where TIDAL's cookies from
 /// sign-ins made before private browsing remain. The interface keeps nothing there
 /// (no cookies or web storage). Failure is only logged: the sign-out is done.
 #[cfg(desktop)]

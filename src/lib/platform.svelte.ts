@@ -55,7 +55,7 @@ export async function initPlatform() {
   document.documentElement.dataset.platform = platform.name;
 }
 
-/** Desktop mini-player (#384): the `mini` window loads the same page. The label is
+/** Desktop mini-player (gitea#384): the `mini` window loads the same page. The label is
  *  read from the WebView's metadata, without a round trip. Outside Tauri: `?mini`. */
 export function isMiniWindow(): boolean {
   if ("__TAURI_INTERNALS__" in window) return getCurrentWebviewWindow().label === "mini";

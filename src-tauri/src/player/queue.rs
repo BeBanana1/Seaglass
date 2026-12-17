@@ -18,7 +18,7 @@ use crate::tidal::models::TrackId;
 use entry::{Entry, Origin};
 
 const HISTORY_MAX: usize = 500;
-/// Recent history tracks kept out of an automatic radio (#78).
+/// Recent history tracks kept out of an automatic radio (gitea#78).
 const RADIO_RECENT: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -35,7 +35,7 @@ pub enum Repeat {
     One,
 }
 
-/// Part of the queue shown by the UI (`QueueView`), for "Play from the queue" (#167).
+/// Part of the queue shown by the UI (`QueueView`), for "Play from the queue" (gitea#167).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(
@@ -60,10 +60,10 @@ pub struct Queue {
     current: Option<Entry>,
     repeat: Repeat,
     shuffle: bool,
-    /// Track whose radio extends the exhausted queue (#78); cleared by a new context.
+    /// Track whose radio extends the exhausted queue (gitea#78); cleared by a new context.
     #[serde(default)]
     radio: Option<TrackId>,
-    /// Where the context comes from (#124); cleared with it.
+    /// Where the context comes from (gitea#124); cleared with it.
     #[serde(default)]
     source: Option<PlaySource>,
 }
@@ -162,7 +162,7 @@ impl Queue {
     }
 
     /// Removes from the manual queue one entry per given identifier, the first one found
-    /// (Jam guests removing their additions, #223). Returns the number removed.
+    /// (Jam guests removing their additions, gitea#223). Returns the number removed.
     pub fn remove_manual_ids(&mut self, ids: &[TrackId]) -> usize {
         let mut removed = 0;
         for id in ids {
@@ -219,7 +219,7 @@ impl Queue {
             .and(self.source.as_ref())
     }
 
-    /// Starting track of the automatic radio when the current track comes from it (#78, #124).
+    /// Starting track of the automatic radio when the current track comes from it (gitea#78, gitea#124).
     pub fn radio_playing(&self) -> Option<TrackId> {
         let cur = self.current.filter(|c| c.in_context())?;
         self.radio.filter(|&seed| seed != cur.id)
@@ -231,7 +231,7 @@ impl Queue {
         self.repeat == Repeat::Off && self.current.is_some() && self.peek_next().is_none()
     }
 
-    /// Extends an exhausted queue with the radio of `seed`, the current track (#78).
+    /// Extends an exhausted queue with the radio of `seed`, the current track (gitea#78).
     ///
     /// Refused if the current track changed or a next one already exists (queue changed
     /// during the request). The current track, recent history tracks and duplicates are
@@ -277,7 +277,7 @@ impl Queue {
     }
 
     /// Nothing left to play after the current track without looping (repeat All) or radio:
-    /// empty manual queue and cursor on the last track of the play order (sleep timer, #436).
+    /// empty manual queue and cursor on the last track of the play order (sleep timer, gitea#436).
     pub fn at_end(&self) -> bool {
         self.manual.is_empty() && self.pos + 1 >= self.order.len()
     }
@@ -302,7 +302,7 @@ impl Queue {
         Some(id)
     }
 
-    /// Plays the track `index` of the part `part` as the UI shows it (#167), if it is still
+    /// Plays the track `index` of the part `part` as the UI shows it (gitea#167), if it is still
     /// `id` (otherwise the queue changed since it was shown: `None`, nothing moves).
     ///
     /// - Manual queue: the tracks before it are removed, those after it stay.
@@ -349,7 +349,7 @@ impl Queue {
     ///
     /// A context track moves the cursor back, so that Next returns to the track left.
     /// Otherwise, the track left is put back at the head of the manual queue: in its place if
-    /// it came from the queue, recalled (discarded by a new context) if from elsewhere (#166).
+    /// it came from the queue, recalled (discarded by a new context) if from elsewhere (gitea#166).
     pub fn previous(&mut self) -> Option<TrackId> {
         let mut entry = self.history.pop()?;
         if entry.in_context() {
@@ -388,7 +388,7 @@ impl Queue {
         }
     }
 
-    /// Full play order (#327): current track, manual queue, then the rest of the context,
+    /// Full play order (gitea#327): current track, manual queue, then the rest of the context,
     /// at most `limit` tracks.
     pub fn play_order(&self, limit: usize) -> Vec<TrackId> {
         let mut ids: Vec<TrackId> = self.current().into_iter().chain(self.manual()).collect();

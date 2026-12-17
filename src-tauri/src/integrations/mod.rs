@@ -33,7 +33,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::player::{PlayerState, Repeat};
 
-/// A tap on the Android notification asks for "Now playing" (#163). Kept until the UI takes it:
+/// A tap on the Android notification asks for "Now playing" (gitea#163). Kept until the UI takes it:
 /// reopened after a swipe from the recents, the WebView does not exist yet when the request
 /// arrives.
 static NOW_PLAYING_REQUEST: AtomicBool = AtomicBool::new(false);
@@ -48,7 +48,7 @@ pub fn take_now_playing_request() -> bool {
     NOW_PLAYING_REQUEST.swap(false, Ordering::Relaxed)
 }
 
-/// Driving mode requested by the `seaglass://drive` link or the app shortcut (#193), kept like "Now
+/// Driving mode requested by the `seaglass://drive` link or the app shortcut (gitea#193), kept like "Now
 /// playing" until the UI takes it.
 static DRIVE_REQUEST: AtomicBool = AtomicBool::new(false);
 

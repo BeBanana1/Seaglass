@@ -62,7 +62,7 @@ mod versions;
 
 pub use api::TidalClient;
 pub use catalog::LIBRARY_MAX;
-/// Generic helper (no TIDAL format): reused by the playlist import (#328).
+/// Generic helper (no TIDAL format): reused by the playlist import (gitea#328).
 pub(crate) use paging::try_join_bounded;
 
 /// Upgrades a 160×160 TIDAL cover URL (from an older remote-control server) to 640×640.
@@ -147,7 +147,7 @@ pub(super) fn json_error(path: &str, e: reqwest::Error) -> TidalError {
 }
 
 /// The URL is stripped from the error: segment URLs are signed (`?token=…`) and the message
-/// ends up in the logs and in toasts (#144).
+/// ends up in the logs and in toasts (gitea#144).
 impl From<reqwest::Error> for TidalError {
     fn from(e: reqwest::Error) -> Self {
         Self::Http(e.without_url())
@@ -160,7 +160,7 @@ mod tests {
 
     use super::TidalError;
 
-    /// A network error on a signed URL keeps neither the URL nor its signature (#144).
+    /// A network error on a signed URL keeps neither the URL nor its signature (gitea#144).
     #[tokio::test]
     async fn network_errors_drop_the_signed_url() {
         let raw = reqwest::Client::new()

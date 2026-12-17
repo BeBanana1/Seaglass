@@ -1,4 +1,4 @@
-//! System notifications (#435): new releases from followed artists.
+//! System notifications (gitea#435): new releases from followed artists.
 //!
 //! Native code on each platform, no plugin: `tauri-plugin-notification` does not report the click
 //! on the desktop, and the notification must open the album or the feed.

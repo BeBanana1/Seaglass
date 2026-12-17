@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Track info" (#3): actual format served by TIDAL (depth, frequency, bitrate),
+  // "Track info" (gitea#3): actual format served by TIDAL (depth, frequency, bitrate),
   // possible hi-res edition, ReplayGain and metadata. Requested from the backend on
   // opening (a read request), never for a whole list.
   // Ouvert par `openTrackInfo` (lib/stores/trackInfo.svelte.ts).
@@ -75,7 +75,7 @@
     go({ name: "album", id });
   }
 
-  /** Tracks where the person is credited (#429); their artist page is linked from there. */
+  /** Tracks where the person is credited (gitea#429); their artist page is linked from there. */
   function openContributor(id: number) {
     closeTrackInfo();
     go({ name: "contributor", id });

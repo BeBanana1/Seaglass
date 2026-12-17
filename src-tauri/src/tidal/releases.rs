@@ -1,4 +1,4 @@
-//! Recent releases of followed artists (#415), added to the news feed.
+//! Recent releases of followed artists (gitea#415), added to the news feed.
 //!
 //! TIDAL's feed (`feed.rs`) misses some: compared on 2026-11-13 with the albums of the 35
 //! followed artists of the test account (`cargo test live_feed_coverage -- --ignored

@@ -8,20 +8,20 @@
         <intent>
             <action android:name="com.google.android.gms.mlkit.ACTION_SCAN_BARCODE" />
         </intent>
-        <!-- Android Auto, whose signing key `CarCallers` checks (GitHub #245). A caller
+        <!-- Android Auto, whose signing key `CarCallers` checks (#245). A caller
              bound to `PlaybackService` is already visible; the check does not rely on it. -->
         <package android:name="com.google.android.projection.gearhead" />
     </queries>
 
-    <!-- Playback with the screen off (#24): foreground service and ExoPlayer's network lock. -->
+    <!-- Playback with the screen off (gitea#24): foreground service and ExoPlayer's network lock. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Metered network or not, for quality (#365): granted without a prompt. -->
+    <!-- Metered network or not, for quality (gitea#365): granted without a prompt. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Updates (#24): APK installed through PackageInstaller, with confirmation. -->
+    <!-- Updates (gitea#24): APK installed through PackageInstaller, with confirmation. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- New releases from followed artists (#435): requested when the setting is turned on
+    <!-- New releases from followed artists (gitea#435): requested when the setting is turned on
          (Android 13+). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -48,7 +48,7 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
-        <!-- Home screen widget (#329). Exported: the launcher and the system ask it to
+        <!-- Home screen widget (gitea#329). Exported: the launcher and the system ask it to
              render. Its buttons go through a separate, non-exported receiver. -->
         <receiver
             android:name="dev.seaglass.mobile.NowPlayingWidget"
@@ -67,7 +67,7 @@
         <receiver
             android:name="dev.seaglass.mobile.InstallStatusReceiver"
             android:exported="false" />
-        <!-- Tap on the notification (#163): UI-less relay to "Now playing". Separate task
+        <!-- Tap on the notification (gitea#163): UI-less relay to "Now playing". Separate task
              (empty affinity): it does not stack on the app, which it brings to the
              foreground before closing. -->
         <activity
@@ -77,7 +77,7 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <!-- Drive mode (#193): `seaglass://drive` link (Modes and routines, other
+        <!-- Drive mode (gitea#193): `seaglass://drive` link (Modes and routines, other
              automations) and app shortcut (the app's `res/xml/shortcuts.xml`). Same
              UI-less relay; exported to receive the link. -->
         <activity
@@ -94,7 +94,7 @@
                 <data android:scheme="seaglass" android:host="drive" />
             </intent-filter>
         </activity>
-        <!-- Pin to play (#335): icon shortcuts (`PinShortcuts`) and `seaglass://pin/<key>`
+        <!-- Pin to play (gitea#335): icon shortcuts (`PinShortcuts`) and `seaglass://pin/<key>`
              link (Modes and routines). Same UI-less relay. -->
         <activity
             android:name="dev.seaglass.mobile.PinActivity"
@@ -126,7 +126,7 @@
                 <data android:scheme="seaglass" android:host="link" />
             </intent-filter>
         </activity>
-        <!-- System "Share" menu and tapped TIDAL links (#203): the linked page opens in
+        <!-- System "Share" menu and tapped TIDAL links (gitea#203): the linked page opens in
              the app. Same UI-less relay as above; exported to receive the intent. -->
         <activity
             android:name="dev.seaglass.mobile.ShareActivity"

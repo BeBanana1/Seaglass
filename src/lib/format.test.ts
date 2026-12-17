@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 describe("cacheLabel", () => {
-  it("gives the position reached, not the lead over playback (#498)", () => {
+  it("gives the position reached, not the lead over playback (gitea#498)", () => {
     expect(cacheLabel(160.7, 300)).toBe("en mémoire jusqu'à 2:40");
     i18n.lang = "en";
     expect(cacheLabel(160.7, 300)).toBe("in memory up to 2:40");
@@ -276,7 +276,7 @@ describe("signalVerdict", () => {
     });
   });
 
-  it("announces bit-perfect only in exclusive mode (#245)", () => {
+  it("announces bit-perfect only in exclusive mode (gitea#245)", () => {
     const full = { level: 100, muted: false };
     expect(signalVerdict(hires, out(96000), full, null, true)).toMatchObject({
       tone: "ok",
@@ -307,7 +307,7 @@ describe("signalVerdict", () => {
     );
   });
 
-  it("flags the equalizer, in exclusive mode too, except when muted (#428)", () => {
+  it("flags the equalizer, in exclusive mode too, except when muted (gitea#428)", () => {
     const full = { level: 100, muted: false };
     const v = signalVerdict(hires, out(96000), full, null, true, "HD 600");
     expect(v).toMatchObject({

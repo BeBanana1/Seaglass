@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Grand hotel backdrop (#339): pink striped wallpaper, burgundy wainscoting at the bottom,
+  // Grand hotel backdrop (gitea#339): pink striped wallpaper, burgundy wainscoting at the bottom,
   // mustard frieze, pale blue medallion top center, all symmetrical. Nothing is animated.
   let { intense = false }: { intense?: boolean } = $props();
 </script>

@@ -12,9 +12,9 @@ import type {
   Track,
 } from "../ipc";
 
-// Jam (#25): `?jam=1` shows it started online, `?jam=local` on the local network,
+// Jam (gitea#25): `?jam=1` shows it started online, `?jam=local` on the local network,
 // `?jam=reconnecting` reconnecting; with `manual=1`, the first track of the manual queue is
-// marked as added by a guest. Two guests (one of them banned) in the host's controls (#288).
+// marked as added by a guest. Two guests (one of them banned) in the host's controls (gitea#288).
 const fakeQr = (() => {
   let cells = "";
   for (let y = 0; y < 21; y++)
@@ -52,7 +52,7 @@ function mockJam(mode: "online" | "local", reconnecting = false) {
     ],
   };
 }
-// `?relay=off`: relay turned off; `?relay=none`: app built without a relay (#452).
+// `?relay=off`: relay turned off; `?relay=none`: app built without a relay (gitea#452).
 const relayParam = params.get("relay");
 let relay: RelayView = {
   enabled: relayParam !== "off",
@@ -68,7 +68,7 @@ let jam: ReturnType<typeof mockJam> | null =
     : jamParam === "local"
       ? mockJam("local")
       : null;
-/** Remote control (#336): `?remote=1` shows it on; `?handoff=1` accepts handoffs (#414).
+/** Remote control (gitea#336): `?remote=1` shows it on; `?handoff=1` accepts handoffs (gitea#414).
  *  Phone: `?platform=android&linked=1` has a linked computer. */
 let remoteCode = "H4KX9QMT2WZP";
 let remoteOn = params.get("remote") === "1";

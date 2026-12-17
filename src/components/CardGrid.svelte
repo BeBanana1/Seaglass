@@ -15,9 +15,9 @@
     title?: string;
     /** A single scrolling row (home, search) rather than a grid. */
     row?: boolean;
-    /** Note under each card (play count of the statistics, #326), in the order of `items`. */
+    /** Note under each card (play count of the statistics, gitea#326), in the order of `items`. */
     notes?: string[];
-    /** Link on the right of the title ("View artist", #350). */
+    /** Link on the right of the title ("View artist", gitea#350). */
     more?: { label: string; onclick: () => void };
     /** Extra card placed before `items[at]` (TIDAL Rewind card, #129). */
     insert?: { at: number; card: Snippet };
@@ -108,7 +108,7 @@
     scrollbar-width: thin;
   }
 
-  /* Android (#24): two cards per row on a phone (170 px left room for only one). */
+  /* Android (gitea#24): two cards per row on a phone (170 px left room for only one). */
   :global(:root[data-platform="android"]) .items {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   }

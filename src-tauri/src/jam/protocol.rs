@@ -1,4 +1,4 @@
-//! Messages exchanged with the relay (#25), copy of `relay/src/protocol.rs`: the two
+//! Messages exchanged with the relay (gitea#25), copy of `relay/src/protocol.rs`: the two
 //! must stay identical (same JSON). The host connects by WebSocket to `/host`
 //! (`Authorization: Bearer <build key>`), says `hello`, receives `ready`, then answers the
 //! guests' `request`s and pushes `state` when the state changes.
@@ -54,7 +54,7 @@ pub enum ToHost {
     },
 }
 
-/// Device tunnel (#430, `GET /device`): the PC reachable by its linked phone outside the
+/// Device tunnel (gitea#430, `GET /device`): the PC reachable by its linked phone outside the
 /// local network. The bodies are end-to-end encrypted packets (`handoff::sealed`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]

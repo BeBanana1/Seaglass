@@ -1,5 +1,5 @@
-//! A file's `af` chain: normalization gain (#82) and equalizer preamp in a single `volume`
-//! filter, then the equalizer's filters (#428). Pure tested logic.
+//! A file's `af` chain: normalization gain (gitea#82) and equalizer preamp in a single `volume`
+//! filter, then the equalizer's filters (gitea#428). Pure tested logic.
 //!
 //! The chain is always set **per file** (`af` option of `loadfile`, then
 //! `file-local-options/af`): a file-local value replaces the whole `af` list, so a global

@@ -10,7 +10,7 @@
 
   let page = $state<ArtistPage | null>(null);
   let error = $state<string | null>(null);
-  // Extras (#205): requested together, shown as they arrive, with no visible error
+  // Extras (gitea#205): requested together, shown as they arrive, with no visible error
   // (each part is simply absent).
   let extra = $state<ArtistExtra | null>(null);
   let bioOpen = $state(false);
@@ -65,7 +65,7 @@
       onRadio={() => go({ name: "radio", seed: "artist", id })}
     >
       {#snippet meta()}
-        <!-- Tracks where the artist is credited (#429), producer or composer included. -->
+        <!-- Tracks where the artist is credited (gitea#429), producer or composer included. -->
         <button class="artist-credits" onclick={() => go({ name: "contributor", id })}>
           {t.views.artist.credits}
         </button>

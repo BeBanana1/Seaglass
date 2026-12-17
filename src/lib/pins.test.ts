@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrackSort } from "./ipc";
 import { entry } from "./testing/tracks";
 
-// Driving mode (#193): a tile reads its source in its page's order, remembered sort included.
+// Driving mode (gitea#193): a tile reads its source in its page's order, remembered sort included.
 const mocks = vi.hoisted(() => ({
   playlist: vi.fn(),
   libraryTracks: vi.fn(),
@@ -77,7 +77,7 @@ describe("playPin", () => {
     expect(mocks.playTracks).toHaveBeenCalledWith([old.id], 0, false, { kind: "later" });
   });
 
-  it("plays a smart playlist in the backend's order (#383)", async () => {
+  it("plays a smart playlist in the backend's order (gitea#383)", async () => {
     mocks.smartList.mockResolvedValue([recent, old]);
     await playPin({ kind: "smart", list: "onRepeat" }, false);
     expect(mocks.smartList).toHaveBeenCalledWith("onRepeat");

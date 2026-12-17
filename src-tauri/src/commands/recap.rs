@@ -1,8 +1,8 @@
-//! Monthly and yearly recap (#417): rankings, listening time, discoveries and
+//! Monthly and yearly recap (gitea#417): rankings, listening time, discoveries and
 //! habits of a calendar month or year, in local time. Everything comes from the history
 //! of this device (`store::recap`, `store::stats`); only the tracks of old plays
 //! and the artists' pictures are requested from TIDAL, as for the statistics.
-//! Timeline, heatmap and highlights since #521 (`store::moments`).
+//! Timeline, heatmap and highlights since gitea#521 (`store::moments`).
 
 use std::sync::Arc;
 
@@ -78,7 +78,7 @@ pub struct Recap {
     /// Track played the most times in a single day (at least twice).
     pub top_day: Option<TopDay>,
     pub first_track: Option<Track>,
-    /// Audio side (#524), over the listens recorded with their format; absent when none of
+    /// Audio side (gitea#524), over the listens recorded with their format; absent when none of
     /// the period has one.
     pub audio: Option<AudioRecap>,
 }

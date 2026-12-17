@@ -1,6 +1,6 @@
-//! Notification area icon (#83): left click = show the window, or hide it if it is already in the
-//! foreground (#226); a menu with the current track, Play/Pause, Next, Previous, Show, Mini player
-//! (#384), Quit. The commands go through `Cmd`, like SMTC; the menu is kept up to date as an
+//! Notification area icon (gitea#83): left click = show the window, or hide it if it is already in the
+//! foreground (gitea#226); a menu with the current track, Play/Pause, Next, Previous, Show, Mini player
+//! (gitea#384), Quit. The commands go through `Cmd`, like SMTC; the menu is kept up to date as an
 //! observer of the actor.
 //!
 //! "Close the window" setting: with `tray`, closing the main window hides it instead of quitting,
@@ -25,13 +25,13 @@ pub const MINIMIZED_ARG: &str = "--minimized";
 
 static CLOSE_TO_TRAY: AtomicBool = AtomicBool::new(false);
 static TRAY_READY: AtomicBool = AtomicBool::new(false);
-/// Last time the main window lost focus (#226).
+/// Last time the main window lost focus (gitea#226).
 static FOCUS_LOST: Mutex<Option<Instant>> = Mutex::new(None);
 /// Clicking the icon takes the focus from the window just before the click: a window that lost it
 /// less than this ago was still in the foreground.
 const FOCUS_GRACE: Duration = Duration::from_millis(500);
 
-/// Focus of the main window, tracked for the click on the icon (#226).
+/// Focus of the main window, tracked for the click on the icon (gitea#226).
 pub fn note_focus(focused: bool) {
     if let Ok(mut lost) = FOCUS_LOST.lock() {
         *lost = (!focused).then(Instant::now);
@@ -44,7 +44,7 @@ fn click_hides(visible: bool, minimized: bool, focused: bool, lost_ago: Option<D
     visible && !minimized && (focused || lost_ago.is_some_and(|d| d <= FOCUS_GRACE))
 }
 
-/// Left click on the icon: show or hide the main window (#226).
+/// Left click on the icon: show or hide the main window (gitea#226).
 fn toggle_main(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;
@@ -88,7 +88,7 @@ pub fn show_on_second_launch(args: impl IntoIterator<Item = String>) -> bool {
     !args.into_iter().any(|a| a == MINIMIZED_ARG)
 }
 
-/// Shows the main window. The mini player (#384) replaces it: it closes, and closing it shows the
+/// Shows the main window. The mini player (gitea#384) replaces it: it closes, and closing it shows the
 /// main window again too.
 pub fn show_main(app: &AppHandle) {
     if let Some(mini) = app.get_webview_window(mini_player::LABEL) {

@@ -1,5 +1,5 @@
 //! Where the remote's settings live (#61): the switches in SQLite, the owner code and the
-//! tunnel identity (relay identifier, secret, end-to-end key, #430) in the system's
+//! tunnel identity (relay identifier, secret, end-to-end key, gitea#430) in the system's
 //! credential store, like the TIDAL token. Together they reach the PC's handoff and history
 //! routes from anywhere through the relay.
 //!
@@ -24,12 +24,12 @@ const VAULT_USER: &str = "remote-link";
 pub struct RemoteSettings {
     /// Remote turned on.
     pub enabled: bool,
-    /// Playback handoffs accepted from the Android app (#414).
+    /// Playback handoffs accepted from the Android app (gitea#414).
     #[serde(default)]
     pub handoff: bool,
     /// Owner code; drawn the first time it is turned on, kept afterwards.
     pub code: Option<String>,
-    /// Identity on the relay and key shared with the phone (#430); drawn the first time
+    /// Identity on the relay and key shared with the phone (gitea#430); drawn the first time
     /// it is turned on, the key changed with the code and at each "Link a phone" (#62).
     #[serde(default)]
     pub tunnel: Option<TunnelSettings>,

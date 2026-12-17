@@ -22,7 +22,7 @@ struct FakeRemote {
     commands: Mutex<Vec<Command>>,
     /// Handoffs received (`give`).
     given: Mutex<Vec<Handoff>>,
-    /// The PC's listening history (#430), in memory.
+    /// The PC's listening history (gitea#430), in memory.
     history: std::sync::OnceLock<Arc<crate::store::Store>>,
 }
 

@@ -1,4 +1,4 @@
-//! Library export (#330), desktop only: reads the lists, writes the files
+//! Library export (gitea#330), desktop only: reads the lists, writes the files
 //! in `Documents/Seaglass/export-<UTC date>/` and opens that folder. No "Save as"
 //! dialog: it would need `tauri-plugin-dialog` (see `docs/interface.md`).
 //!

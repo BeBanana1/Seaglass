@@ -1,4 +1,4 @@
-/* Light and dark Neumorphism themes (#67): tone-on-tone reliefs.
+/* Light and dark Neumorphism themes (gitea#67): tone-on-tone reliefs.
    The relief applies to large surfaces and controls; lists stay flat,
    hover and selection go through the accent, never through the shadow alone (legibility).
    Tokens (shadows --nm-light / --nm-dark, panels, dialogs) are in app.css; here, the controls.

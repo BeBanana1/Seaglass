@@ -1,4 +1,4 @@
-// Favorites (#4, #81, #204), mirror of the sets held by the backend: hearts of tracks,
+// Favorites (gitea#4, gitea#81, gitea#204), mirror of the sets held by the backend: hearts of tracks,
 // albums, playlists and mixes, "Follow" button of artists.
 
 import { commands, events, type LikedIds, type LikeTarget, type Track, type TrackId } from "../ipc";
@@ -89,7 +89,7 @@ export async function toggleFavorite(target: LikeTarget) {
   likes.pending = new Set(likes.pending).add(key);
   try {
     await commands.setLiked(target, liked);
-    // Removal (#349): undoable in one click; the restored favorite gets a new date.
+    // Removal (gitea#349): undoable in one click; the restored favorite gets a new date.
     if (!liked) pushUndoToast(t.common.unliked, () => void toggleFavorite(target));
     if (target.kind !== "track") {
       const tab = TABS[target.kind];

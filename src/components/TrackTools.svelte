@@ -27,7 +27,7 @@
   let root = $state<HTMLElement>();
   let input = $state<HTMLInputElement>();
 
-  // Android (#151): search mode as soon as the field is focused (the keyboard is about to open),
+  // Android (gitea#151): search mode as soon as the field is focused (the keyboard is about to open),
   // left only by Cancel or Back. Leaving it on focus loss would move the page under the finger
   // between the tap and the click: the click would land on the header that came back.
   let searching = $state(false);
@@ -54,7 +54,7 @@
     sort = { ...sort, key: (e.currentTarget as HTMLSelectElement).value as SortKey };
   }
 
-  // Android (#182): a single sort button, which opens the app's menu (criteria, then direction).
+  // Android (gitea#182): a single sort button, which opens the app's menu (criteria, then direction).
   function openSortMenu(e: MouseEvent) {
     const button = e.currentTarget as HTMLElement;
     const rect = button.getBoundingClientRect();
@@ -199,7 +199,7 @@
     background: var(--bg-hover);
   }
 
-  /* Android (#151): field and Cancel on the first row, counter below. */
+  /* Android (gitea#151): field and Cancel on the first row, counter below. */
   .searching .filter {
     flex: 1 1 0;
     min-width: 0;
@@ -220,7 +220,7 @@
     font-weight: 600;
   }
 
-  /* Android (#182): filter at full width with a magnifier, sort as a single button. */
+  /* Android (gitea#182): filter at full width with a magnifier, sort as a single button. */
   :global(:root[data-platform="android"]) .track-tools {
     position: relative;
     flex-wrap: nowrap;

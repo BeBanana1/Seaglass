@@ -18,7 +18,7 @@ pub(super) enum Origin {
 
 /// In the manual queue, an origin other than `Manual` marks a track left through
 /// "Previous", put back at the front so that "Next" returns to it: a new context discards it
-/// (#166: these tracks piled up and came before any new list).
+/// (gitea#166: these tracks piled up and came before any new list).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "StoredEntry")]
 pub(super) struct Entry {

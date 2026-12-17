@@ -1,7 +1,7 @@
 //! mpv control: dedicated process, JSON IPC over a named pipe, typed events, and a small
 //! local HTTP server that serves the DASH manifests from memory.
 
-// On Android (#24), only the manifest server and the settings types are used: mpv is
+// On Android (gitea#24), only the manifest server and the settings types are used: mpv is
 // never launched there.
 #![cfg_attr(mobile, allow(dead_code))]
 
@@ -28,7 +28,7 @@ pub use device::AudioDevice;
 
 pub use ipc::MpvHandle;
 
-/// Why mpv is not running: shown as a banner by the UI while the app runs (#92).
+/// Why mpv is not running: shown as a banner by the UI while the app runs (gitea#92).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
@@ -42,7 +42,7 @@ pub enum MpvIssue {
     /// The installer's mpv (x86-64-v3) on a processor without AVX2: it cannot run.
     CpuUnsupported,
     /// Installed build without its `mpv.exe` (damaged install, antivirus): no fallback to the
-    /// `PATH` outside debug (#261).
+    /// `PATH` outside debug (gitea#261).
     Missing,
 }
 
@@ -90,7 +90,7 @@ pub enum MpvError {
         .0
     ))]
     Spawn(std::io::Error),
-    /// Installed build without the installer's `mpv.exe` nor `SEAGLASS_MPV_PATH` (#261).
+    /// Installed build without the installer's `mpv.exe` nor `SEAGLASS_MPV_PATH` (gitea#261).
     #[error(
         "{}",
         tr(

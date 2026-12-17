@@ -52,9 +52,9 @@ pub fn new_pipe_name() -> String {
 }
 
 /// `SEAGLASS_MPV_PATH`, otherwise the mpv installed with the app. On Windows, the fallback
-/// to the `mpv` in `PATH` only exists in debug (#261): in an installed build, Windows would
+/// to the `mpv` in `PATH` only exists in debug (gitea#261): in an installed build, Windows would
 /// also search the current folder, and an `mpv.exe` placed there would start instead of
-/// the installer's. On Linux (#17), mpv comes from the system and `execvp` only searches
+/// the installer's. On Linux (gitea#17), mpv comes from the system and `execvp` only searches
 /// `PATH`: the fallback also applies in release.
 fn executable() -> Result<PathBuf> {
     if let Some(path) = std::env::var_os("SEAGLASS_MPV_PATH") {
@@ -81,13 +81,13 @@ pub fn is_bundled() -> bool {
 }
 
 /// True if `spawn` fails for lack of mpv: a release build with no bundled mpv nor
-/// `SEAGLASS_MPV_PATH` (#261).
+/// `SEAGLASS_MPV_PATH` (gitea#261).
 pub fn is_missing() -> bool {
     matches!(executable(), Err(MpvError::Missing))
 }
 
 /// Starts mpv in idle mode, with the cache size, the output device (`None` = the system's
-/// default device) and the exclusive mode (#245) chosen in the settings. The player fixes a
+/// default device) and the exclusive mode (gitea#245) chosen in the settings. The player fixes a
 /// missing device as soon as the first list arrives, before any playback.
 pub fn spawn(
     conf: &Path,
@@ -133,7 +133,7 @@ pub fn spawn(
 }
 
 /// Started from the AppImage (`APPDIR` set), the app would pass the AppImage's library
-/// and plugin paths on to mpv, a system binary (#320).
+/// and plugin paths on to mpv, a system binary (gitea#320).
 #[cfg(target_os = "linux")]
 fn clean_appimage_env(cmd: &mut Command) {
     let Some(appdir) = std::env::var_os("APPDIR") else {
@@ -158,7 +158,7 @@ fn clean_appimage_env(cmd: &mut Command) {
     }
 }
 
-/// Linux equivalent of the Job Object (#17): the kernel sends `SIGKILL` to mpv when the
+/// Linux equivalent of the Job Object (gitea#17): the kernel sends `SIGKILL` to mpv when the
 /// app dies, crashes included. The signal follows the death of the *thread* that started
 /// mpv: `spawn` is called from an async task, so a tokio worker thread that lives as long as
 /// the app (never from `spawn_blocking`, whose threads stop after 10 s of inactivity).
@@ -212,7 +212,7 @@ struct ActiveProcess {
 #[derive(Default)]
 pub struct ProcessGuard {
     child: Mutex<Option<ActiveProcess>>,
-    /// Stop on purpose (app closing, update): mpv must not be restarted (#255).
+    /// Stop on purpose (app closing, update): mpv must not be restarted (gitea#255).
     closing: AtomicBool,
 }
 
@@ -227,7 +227,7 @@ impl ProcessGuard {
         let _ = pipe;
         if let Ok(mut slot) = self.child.lock() {
             // Former process from before a restart, normally already stopped: its exit code
-            // goes to the log (#192), where an mpv crash stands out from a stop on purpose.
+            // goes to the log (gitea#192), where an mpv crash stands out from a stop on purpose.
             if let Some(mut old) = slot.replace(next) {
                 match old.child.try_wait() {
                     Ok(Some(status)) => tracing::warn!("mpv had stopped ({status})"),
@@ -249,7 +249,7 @@ impl ProcessGuard {
         self.terminate();
     }
 
-    /// Stops mpv without closing the app: it no longer answers, the actor will restart it (#255).
+    /// Stops mpv without closing the app: it no longer answers, the actor will restart it (gitea#255).
     pub fn terminate(&self) {
         let Ok(mut slot) = self.child.lock() else {
             return;

@@ -1,4 +1,4 @@
-//! Online Jam (#25, step 3b): the app connects to the relay (`relay/`) over an outgoing
+//! Online Jam (gitea#25, step 3b): the app connects to the relay (`relay/`) over an outgoing
 //! WebSocket, with no port open on the host's side. The guests' calls arrive as `request`,
 //! go through the same core as the local Jam (`api.rs`) and leave as `response`; the state
 //! is pushed to the relay when it changes.
@@ -42,13 +42,13 @@ pub struct RelayConfig {
 }
 
 impl RelayConfig {
-    /// The Settings relay, otherwise the built-in one (#452, see `relay_settings`). `None`
+    /// The Settings relay, otherwise the built-in one (gitea#452, see `relay_settings`). `None`
     /// without a relay: only the local Jam is offered.
     pub fn current() -> Option<Self> {
         super::relay_settings::config()
     }
 
-    /// Device tunnel (#430): same relay, `/device` instead of `/host`.
+    /// Device tunnel (gitea#430): same relay, `/device` instead of `/host`.
     pub fn device_url(&self) -> String {
         match self.url.strip_suffix("/host") {
             Some(base) => format!("{base}/device"),

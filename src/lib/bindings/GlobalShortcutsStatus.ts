@@ -2,7 +2,7 @@
 import type { GlobalAction } from "./GlobalAction";
 
 /**
- * Global shortcuts (#413): whether they are possible here, and the actions whose
+ * Global shortcuts (gitea#413): whether they are possible here, and the actions whose
  * combination could not be registered (taken by another app).
  */
 export type GlobalShortcutsStatus = { available: boolean, failed: Array<GlobalAction>, };

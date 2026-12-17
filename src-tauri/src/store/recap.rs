@@ -1,4 +1,4 @@
-//! Recap of the month and the year (#417): calendar periods in local time and listening
+//! Recap of the month and the year (gitea#417): calendar periods in local time and listening
 //! habits, computed in SQL over the history (`plays.rs`). The rankings come from
 //! `stats.rs`, over the period's interval.
 //!
@@ -26,7 +26,7 @@ pub struct Habits {
     pub weekdays: [i64; 7],
     /// Per local hour, from 0 to 23.
     pub hours: [i64; 24],
-    /// By weekday (Sunday first) then local hour: the heatmap (#521).
+    /// By weekday (Sunday first) then local hour: the heatmap (gitea#521).
     pub grid: [[i64; 24]; 7],
 }
 

@@ -15,7 +15,7 @@ import { pushToast } from "./toasts.svelte";
 
 interface Slot<T> {
   items: T[] | null;
-  /** List cut at the loading cap (#91): only the most recent items are there. */
+  /** List cut at the loading cap (gitea#91): only the most recent items are there. */
   truncated: boolean;
   /** Count announced by TIDAL, if known. */
   total: number | null;
@@ -62,7 +62,7 @@ const loaders: Record<LibraryTab, () => Promise<unknown[] | LibraryList<unknown>
 
 /** Loads the tab if it is not loaded yet (`force` to refresh).
  *
- * First load after launch (#181): the copy saved during the previous run shows at once,
+ * First load after launch (gitea#181): the copy saved during the previous run shows at once,
  * then the whole list is read again and replaces it (the API does not say whether it
  * changed). An error on that read leaves the copy shown, with a toast. */
 export async function loadLibrary(tab: LibraryTab, force = false) {

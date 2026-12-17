@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Equalizer bars of the current track (#241), mounted only on the active row.
+  // Equalizer bars of the current track (gitea#241), mounted only on the active row.
   import { player } from "../lib/stores/player.svelte";
 </script>
 
@@ -48,7 +48,7 @@
     }
   }
 
-  /* Desert theme (#399): at the start of an album, the bars beat without a regular rhythm. */
+  /* Desert theme (gitea#399): at the start of an album, the bars beat without a regular rhythm. */
   :global(:root[data-egg-walk]) .now-bars i {
     animation-timing-function: steps(3, jump-none);
     animation-duration: 0.53s;
@@ -62,7 +62,7 @@
     animation-duration: 0.81s;
   }
 
-  /* Search "silence" (#399): the bars freeze for a moment. */
+  /* Search "silence" (gitea#399): the bars freeze for a moment. */
   :global(:root[data-egg="silence"]) .now-bars i {
     animation-play-state: paused;
   }

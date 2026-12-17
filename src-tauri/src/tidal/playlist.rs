@@ -1,4 +1,4 @@
-//! Playlist pages, kept in memory with their ETag (#152).
+//! Playlist pages, kept in memory with their ETag (gitea#152).
 //!
 //! Reading a playlist means its header (`playlists/{uuid}`) plus all the pages of
 //! `playlists/{uuid}/tracks`: 0.6-0.85 s for 484 tracks. The header's ETag changes on
@@ -6,7 +6,7 @@
 //! already read is revalidated by the header alone, and its tracks are only read again if
 //! the ETag changed. The UI first shows the kept copy (`cached_playlist`), then asks
 //! whether the playlist changed since (`playlist_since`). Pages also survive a restart,
-//! in the database (`commands::snapshots`, #181), and come back here through
+//! in the database (`commands::snapshots`, gitea#181), and come back here through
 //! `restore_playlist`.
 
 use std::sync::Mutex;
@@ -26,7 +26,7 @@ const MAX_CACHED_TRACKS: usize = 20_000;
 
 impl TidalClient {
     /// Full page of the playlist, revalidated by its ETag if it is already kept.
-    /// The UI goes through `playlist_since`; used by the remote control (#336) and the
+    /// The UI goes through `playlist_since`; used by the remote control (gitea#336) and the
     /// live tests.
     pub async fn playlist(&self, uuid: &str) -> Result<PlaylistPage> {
         self.playlist_since(uuid, None).await?.ok_or_else(|| {
@@ -43,7 +43,7 @@ impl TidalClient {
         Some(page)
     }
 
-    /// Copy read back from disk at the next launch (#181): kept as a page that was read,
+    /// Copy read back from disk at the next launch (gitea#181): kept as a page that was read,
     /// so that ETag revalidation reuses its tracks if they did not change.
     pub fn restore_playlist(&self, uuid: &str, page: PlaylistPage) {
         if page.revision.is_none() {
@@ -89,7 +89,7 @@ impl TidalClient {
         Ok(Some(self.keep(uuid, head, etag, tracks).await))
     }
 
-    /// Tracks of a playlist in order, for the library export (#330): the kept copy if it is
+    /// Tracks of a playlist in order, for the library export (gitea#330): the kept copy if it is
     /// up to date, otherwise a read that does not replace the kept pages (an export of 200
     /// playlists would flush the cache of the 20 last opened).
     #[cfg(desktop)]

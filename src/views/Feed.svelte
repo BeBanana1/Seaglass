@@ -17,7 +17,7 @@
   import { feed } from "../lib/stores/feed.svelte";
 
   // Kept between two visits, like the home page: the feed only changes once a day.
-  // Reloaded if the language changes (mix subtitles) or if there is something new (#415).
+  // Reloaded if the language changes (mix subtitles) or if there is something new (gitea#415).
   if (cachedLang !== i18n.lang || feed.unseen > 0) cached = null;
   let items = $state<FeedItem[] | null>(cached);
   let error = $state<string | null>(null);
@@ -67,7 +67,7 @@
       const loaded = await commands.feed();
       items = loaded;
       cachedLang = i18n.lang;
-      // Opening the page counts as reading (#415): the "New" badges stay shown
+      // Opening the page counts as reading (gitea#415): the "New" badges stay shown
       // during this visit, not the next one.
       cached = loaded.map((entry) => ({ ...entry, seen: true }));
       if (loaded.some((entry) => !entry.seen)) {
@@ -191,7 +191,7 @@
     color: var(--danger);
   }
 
-  /* Android (#24): two cards per row, like `CardGrid`. */
+  /* Android (gitea#24): two cards per row, like `CardGrid`. */
   :global(:root[data-platform="android"]) .items {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   }

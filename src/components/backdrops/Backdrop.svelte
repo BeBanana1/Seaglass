@@ -72,7 +72,7 @@
     display: contents;
   }
 
-  /* Android (#158): frozen backdrops. Their animations (blurred washes, grids, rain...)
+  /* Android (gitea#158): frozen backdrops. Their animations (blurred washes, grids, rain...)
      made the screen recompose on every frame during playback (140% CPU on the
      S21 in Acidwave); only the progress bar moves. Also applies to future backdrops. */
   :global(:root[data-platform="android"]) .backdrop :global(*),

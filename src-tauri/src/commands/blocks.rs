@@ -1,4 +1,4 @@
-//! Blocked tracks and artists (#334): suggested neither by mixes nor by radios.
+//! Blocked tracks and artists (gitea#334): suggested neither by mixes nor by radios.
 
 use tauri::State;
 

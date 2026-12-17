@@ -1,4 +1,4 @@
-/* Risograph theme (#69): fanzine printed in two inks.
+/* Risograph theme (gitea#69): fanzine printed in two inks.
    Tokens (paper, inks, offset fills, thick frames) are in app.css; here, the printing:
    misregistration of titles, highlighter, crooked cards.
    Per-component-class overrides (higher specificity than Svelte's scoped styles). */
@@ -31,7 +31,7 @@
   background: var(--riso-blue);
 }
 
-/* Covers and photos always in color (#110): the theme tints none of them. */
+/* Covers and photos always in color (gitea#110): the theme tints none of them. */
 
 /* Cards set slightly crooked, straightened on hover. */
 :root[data-theme="riso"] .card .image {

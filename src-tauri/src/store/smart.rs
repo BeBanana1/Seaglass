@@ -1,4 +1,4 @@
-//! Local smart playlists (#383): lists computed in SQL over this device's listening
+//! Local smart playlists (gitea#383): lists computed in SQL over this device's listening
 //! history (`plays.rs`), without writing anything to TIDAL. The rules (periods,
 //! thresholds) live in `commands::smart_lists`; this module only runs the queries.
 
@@ -11,8 +11,8 @@ use super::stats::CountedTrack;
 use super::{Result, Store, StoreError};
 use crate::tidal::models::TrackId;
 
-/// Local smart playlist (#383), computed by the backend from this device's history (and the
-/// liked tracks for `neverPlayed`). The lists offered: fixed rules, no editor (decided in #383).
+/// Local smart playlist (gitea#383), computed by the backend from this device's history (and the
+/// liked tracks for `neverPlayed`). The lists offered: fixed rules, no editor (decided in gitea#383).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(

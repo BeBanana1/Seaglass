@@ -28,7 +28,7 @@ use super::{Result, TidalError};
 pub(super) const API_V1: &str = "https://api.tidal.com/v1/";
 pub(super) const API_V2: &str = "https://api.tidal.com/v2/";
 /// Official API (JSON:API), accepted with the PKCE client's token (checked on 2026-11-05,
-/// #196).
+/// gitea#196).
 pub(super) const OPEN_API: &str = "https://openapi.tidal.com/v2/";
 const USER_AGENT: &str = "Mozilla/5.0 (Linux; Android 12; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/91.0.4472.114 Safari/537.36";
 /// Maximum size read from an init segment to look for DRM in it.
@@ -39,26 +39,26 @@ pub struct TidalClient {
     pub(super) creds: ClientCredentials,
     pub(super) auth: RwLock<Option<AuthState>>,
     pub(super) restored: OnceCell<()>,
-    /// Signaled when TIDAL refuses the refresh along the way (#259).
+    /// Signaled when TIDAL refuses the refresh along the way (gitea#259).
     pub(super) session_lost: Notify,
     pub cache: TrackCache,
     pub(super) hires: HiresCache,
     pub(super) likes: Likes,
     pub(super) likes_lock: tokio::sync::Mutex<()>,
-    /// Ids of "Save for later" (#196), same sets as the favorites.
+    /// Ids of "Save for later" (gitea#196), same sets as the favorites.
     pub(super) later: Likes,
     pub(super) later_lock: tokio::sync::Mutex<()>,
-    /// Blocked tracks and artists (#334), to filter mixes and radios.
+    /// Blocked tracks and artists (gitea#334), to filter mixes and radios.
     pub(super) blocks: super::blocks::Blocks,
     pub(super) blocks_lock: tokio::sync::Mutex<()>,
-    /// Tracks known to be playable or not, kept for the session (#383).
+    /// Tracks known to be playable or not, kept for the session (gitea#383).
     pub(super) availability: super::availability::Availability,
     pub(super) playlists: PlaylistCache,
     pub(super) versions: super::versions::PlaylistVersions,
     pub(super) home: super::home::HomeCache,
     /// Personal TIDAL Rewind link seen in the home feed (#129).
     pub(super) rewind: super::rewind::RewindState,
-    /// Recent releases of the followed artists (#415).
+    /// Recent releases of the followed artists (gitea#415).
     pub(super) releases: super::releases::ReleasesCache,
     /// Pause shared by all requests after a 429 (#37).
     pub(super) backoff: Backoff,
@@ -148,7 +148,7 @@ impl TidalClient {
     }
 
     /// Format served for `id`, without reading the stream: used to offer a hi-res edition
-    /// (#59).
+    /// (gitea#59).
     pub async fn playback_format(
         &self,
         id: TrackId,
@@ -220,7 +220,7 @@ pub(super) struct Fetch<'a> {
 // --- Raw JSON formats -----------------------------------------------------------------
 
 /// Answer of `playbackinfopostpaywall` (checked on 2026-10-30): the ReplayGain gains and
-/// peaks are there too, read by the track info (#3).
+/// peaks are there too, read by the track info (gitea#3).
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct RawPlayback {

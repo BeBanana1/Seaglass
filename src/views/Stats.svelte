@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Local listening statistics (#326): everything is computed by the backend (`play_stats`),
+  // Local listening statistics (gitea#326): everything is computed by the backend (`play_stats`),
   // the page only shows the result for the chosen period.
   import {
     commands,
@@ -26,7 +26,7 @@
   let customLists = $state<CustomSmartList[]>([]);
   let creating = $state(false);
   let error = $state<string | null>(null);
-  /** Reread when plays arrive from the linked device (#430). */
+  /** Reread when plays arrive from the linked device (gitea#430). */
   let version = $state(0);
 
   $effect(() => watchHistory(() => version++));
@@ -91,12 +91,12 @@
 <section class="stats">
   <div class="stats-head">
     <h1>{t.library.stats.title}</h1>
-    <!-- Month and year recap (#417). -->
+    <!-- Month and year recap (gitea#417). -->
     <button class="secondary stats-recap" onclick={() => go({ name: "recap" })}>
       {t.library.recap.open}
     </button>
   </div>
-  <!-- Local smart playlists (#383, #153), computed on the same history. -->
+  <!-- Local smart playlists (gitea#383, #153), computed on the same history. -->
   <div class="smart-head">
     <h2>{t.views.smart.title}</h2>
     <button class="secondary smart-new" onclick={() => (creating = true)}>

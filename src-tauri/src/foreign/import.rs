@@ -1,4 +1,4 @@
-//! TIDAL matches for the tracks of an imported playlist (#328). Measured on 2026-11-12:
+//! TIDAL matches for the tracks of an imported playlist (gitea#328). Measured on 2026-11-12:
 //! `tracks?isrc=` ~0.09 s per track with 4 in flight, `search` ~0.75 s in series, no 429 over ~670
 //! requests in 5 min. A 429 still gives a pause and a new attempt.
 

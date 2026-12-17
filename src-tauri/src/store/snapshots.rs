@@ -1,4 +1,4 @@
-//! Last copies of the lists shown (#181): playlist pages and library tabs, kept from one
+//! Last copies of the lists shown (gitea#181): playlist pages and library tabs, kept from one
 //! launch to the next to be shown at once, then revalidated or read again by the caller.
 //!
 //! One row per key (`playlist:<uuid>`, `library:<tab>`), as JSON. `used_at` is a logical

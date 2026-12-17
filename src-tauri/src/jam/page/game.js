@@ -1,4 +1,4 @@
-// --- Multiplayer blind test (#441) ------------------------------------------------
+// --- Multiplayer blind test (gitea#441) ------------------------------------------------
 // The game is run by the host: the page shows the round, sends an answer, then the result
 // and the ranking. The track only arrives at the reveal.
 

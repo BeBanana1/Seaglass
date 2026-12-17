@@ -1,4 +1,4 @@
-//! Accent colors chosen (#23), one per theme (#250). Pure logic.
+//! Accent colors chosen (gitea#23), one per theme (gitea#250). Pure logic.
 //!
 //! `UiSettings::accents` maps a theme to its `#rrggbb` color; a theme not listed keeps
 //! the accent of its CSS. The old single `accent` field (before 0.4.104) is only read,

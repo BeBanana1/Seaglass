@@ -1,4 +1,4 @@
-//! Listening statistics (#326), computed in SQL over the local history (`plays.rs`). The
+//! Listening statistics (gitea#326), computed in SQL over the local history (`plays.rs`). The
 //! queries cover a `Span` interval (ms since the epoch).
 
 use rusqlite::params;
@@ -106,7 +106,7 @@ impl Store {
     }
 
     /// Ranking of the artists of `span`; `only_new`: only those with no play before the
-    /// period (the recap's discoveries, #417).
+    /// period (the recap's discoveries, gitea#417).
     pub(super) fn ranked_artists(
         &self,
         span: Span,
@@ -115,7 +115,7 @@ impl Store {
     ) -> Result<Vec<TopArtist>> {
         let db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
         // `p.artist`: a "bare" column in SQLite, the one from the row of `MAX(p.played_at)`
-        // (the date, not the id: a play received from another device, #430, has a recent id).
+        // (the date, not the id: a play received from another device, gitea#430, has a recent id).
         let mut stmt = db.conn.prepare(
             "SELECT p.artist_id, p.artist, MAX(p.played_at) AS last, COUNT(*) AS n,
                     a.id IS NOT NULL, a.picture

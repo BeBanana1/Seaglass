@@ -1,4 +1,4 @@
-//! Icons of the thumbnail buttons, drawn in code (#333): no `.ico` file, size from the
+//! Icons of the thumbnail buttons, drawn in code (gitea#333): no `.ico` file, size from the
 //! system DPI and color from the taskbar theme. Pure logic, tested.
 
 /// The four symbols of the thumbnail toolbar.

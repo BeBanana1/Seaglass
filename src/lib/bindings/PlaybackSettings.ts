@@ -8,62 +8,62 @@ import type { Normalization } from "./Normalization";
 
 export type PlaybackSettings = { 
 /**
- * Size of mpv's cache, in MiB (#16).
+ * Size of mpv's cache, in MiB (gitea#16).
  */
 cacheSize: CacheSize, 
 /**
  * Track without a hi-res version: play the hi-res edition of the same recording if it
- * exists (#18), or offer it (#59).
+ * exists (gitea#18), or offer it (gitea#59).
  */
 hiresUpgrade: HiresUpgrade, 
 /**
- * Volume normalization through ReplayGain (#82), off by default.
+ * Volume normalization through ReplayGain (gitea#82), off by default.
  */
 normalization: Normalization, 
 /**
- * Parametric equalizer (#428, Android #467), off by default.
+ * Parametric equalizer (gitea#428, Android gitea#467), off by default.
  */
 equalizer: EqSettings, 
 /**
- * Chosen output device (#79); `None` = the system's default device. Kept even when
+ * Chosen output device (gitea#79); `None` = the system's default device. Kept even when
  * unplugged: the player falls back to the default and returns to it when it is plugged
  * back in.
  */
 audioDevice: AudioDevice | null, 
 /**
- * WASAPI exclusive mode (#245), off by default: other apps get no sound during
+ * WASAPI exclusive mode (gitea#245), off by default: other apps get no sound during
  * playback, and normalization is suspended. No effect on Android.
  */
 exclusive: boolean, 
 /**
- * End of queue: carry on with the last track's radio (#78). Off by default.
+ * End of queue: carry on with the last track's radio (gitea#78). Off by default.
  */
 autoRadio: boolean, 
 /**
- * Desktop: pause when the output device in use disappears (headset unplugged, #348). On
+ * Desktop: pause when the output device in use disappears (headset unplugged, gitea#348). On
  * by default.
  */
 pauseOnUnplug: boolean, 
 /**
- * Desktop: resume playback when the app launches (#353). Off by default.
+ * Desktop: resume playback when the app launches (gitea#353). Off by default.
  */
 resumeOnLaunch: boolean, 
 /**
  * Desktop: volume, normalization, exclusive mode and equalizer profile kept per output
- * device (#416, `player::profiles`). Off by default: global settings.
+ * device (gitea#416, `player::profiles`). Off by default: global settings.
  */
 deviceProfiles: boolean, 
 /**
- * Android: quality requested from TIDAL on an unmetered network (Wi-Fi, #365, #366),
+ * Android: quality requested from TIDAL on an unmetered network (Wi-Fi, gitea#365, gitea#366),
  * Lossless by default. No effect on desktop, which is always Hi-Res Lossless.
  */
 wifiQuality: MobileQuality, 
 /**
- * Android: quality on a metered network (mobile data, tethering, #365).
+ * Android: quality on a metered network (mobile data, tethering, gitea#365).
  */
 cellularQuality: MobileQuality, 
 /**
- * Android: cap the quality when the battery is low (#365, `player::quality`). Off by
+ * Android: cap the quality when the battery is low (gitea#365, `player::quality`). Off by
  * default.
  */
 lowBatteryQuality: boolean, };

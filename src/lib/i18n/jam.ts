@@ -1,4 +1,4 @@
-// Jam (#25): host controls in Settings › Application.
+// Jam (gitea#25): host controls in Settings › Application.
 
 export const fr = {
   title: "Jam",

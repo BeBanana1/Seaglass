@@ -19,25 +19,25 @@ export class SettingsState {
   autostartBusy = $state(false);
   discordAvailable = $state(false);
   lastfmAvailable = $state(false);
-  // Global shortcuts (#413): offered by the system (not on Linux without an X server).
+  // Global shortcuts (gitea#413): offered by the system (not on Linux without an X server).
   globalShortcutsAvailable = $state(false);
   changelogOpen = $state(false);
-  /** Easter egg (#399): 7 clicks in a row on the version start the end credits. */
+  /** Easter egg (gitea#399): 7 clicks in a row on the version start the end credits. */
   creditsOpen = $state(false);
   #versionClicks = 0;
   #versionTimer: ReturnType<typeof setTimeout> | undefined;
-  // False on Linux outside an AppImage (#314): no "Check" button.
+  // False on Linux outside an AppImage (gitea#314): no "Check" button.
   updatesAvailable = $state(true);
-  // Built-in update folder (#452); `null`: no updates, nothing to offer.
+  // Built-in update folder (gitea#452); `null`: no updates, nothing to offer.
   updateServer = $state<string | null>(null);
   exclusiveAvailable = $state(false);
-  // Android 12+ (#203): TIDAL links given to the app; `null` = nothing to set or not read yet.
+  // Android 12+ (gitea#203): TIDAL links given to the app; `null` = nothing to set or not read yet.
   links = $state<{ enabled: boolean } | null>(null);
-  // Android (#492): quality lowered by the battery right now.
+  // Android (gitea#492): quality lowered by the battery right now.
   qualityCap = $state<QualityCap | null>(null);
   updateCheck = $state<UpdateCheck>("idle");
   downloadingVersion = $state("");
-  // #352: settings backup through the clipboard; `null` = import field closed.
+  // gitea#352: settings backup through the clipboard; `null` = import field closed.
   importText = $state<string | null>(null);
   importing = $state(false);
 

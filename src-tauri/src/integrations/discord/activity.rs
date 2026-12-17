@@ -1,4 +1,4 @@
-//! Activity shown by Discord (#215): pure logic, no connection.
+//! Activity shown by Discord (gitea#215): pure logic, no connection.
 //!
 //! "Listening" (type 2): title in `details`, artists in `state` (repeated in the member list,
 //! `status_display_type` = 1), cover and album, progress bar through the start and end timestamps.

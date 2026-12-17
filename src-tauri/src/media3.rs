@@ -1,4 +1,4 @@
-//! Media3 engine (Android, #24): translates `engine::Op` into commands of the Kotlin plugin
+//! Media3 engine (Android, gitea#24): translates `engine::Op` into commands of the Kotlin plugin
 //! (`Playback.kt`) and its JSON events into `engine::Event`. Pure logic tested (also
 //! on the desktop); only `Media3Engine` exists on Android alone.
 //!
@@ -26,7 +26,7 @@ pub fn data_url(mpd: &str) -> String {
 /// Android (mpv's cache, output device).
 pub fn op_args(op: &Op) -> Option<Value> {
     Some(match op {
-        // The equalizer (#467) applies to the whole playback: it goes out with `play` and
+        // The equalizer (gitea#467) applies to the whole playback: it goes out with `play` and
         // `currentGain`, the preloaded one does not carry it.
         Op::Play {
             url,
@@ -68,7 +68,7 @@ enum Native {
     Position {
         value: Option<f64>,
     },
-    /// Media3's `bufferedPosition`, sent with the position (#453).
+    /// Media3's `bufferedPosition`, sent with the position (gitea#453).
     Cached {
         value: Option<f64>,
     },
@@ -218,7 +218,7 @@ mod android {
                 return Ok(());
             };
             // Through direct JNI: playback goes on when the app is swiped away from the recents,
-            // with no activity for the plugin commands (#169).
+            // with no activity for the plugin commands (gitea#169).
             tauri_plugin_seaglass_mobile::direct::call::<serde::de::IgnoredAny>("engine", args)
                 .await
                 .map(drop)
@@ -251,7 +251,7 @@ mod tests {
             }),
             Some(json!({"op": "preload", "url": "u", "gain": null}))
         );
-        // Equalizer (#467): effective preamp and filters, with the current track.
+        // Equalizer (gitea#467): effective preamp and filters, with the current track.
         let eq = crate::engine::Filters {
             gain: None,
             eq: Some(std::sync::Arc::new(crate::player::eq::EqProfile {

@@ -1,6 +1,6 @@
-//! Pinned shortcuts (#10): playlists, mixes, liked tracks, "Later" and smart
-//! playlists (#383). Sidebar
-//! on desktop, driving mode tiles on Android (#193). Pure logic: the list is
+//! Pinned shortcuts (gitea#10): playlists, mixes, liked tracks, "Later" and smart
+//! playlists (gitea#383). Sidebar
+//! on desktop, driving mode tiles on Android (gitea#193). Pure logic: the list is
 //! stored in `UiSettings::pins`, in display order.
 //!
 //! The title of a playlist or mix is kept with the pin to display it without a
@@ -29,16 +29,16 @@ pub enum Pin {
         uuid: String,
         title: String,
     },
-    /// TIDAL mix or radio (#193).
+    /// TIDAL mix or radio (gitea#193).
     Mix {
         id: String,
         title: String,
     },
     /// Library › Tracks.
     LikedTracks,
-    /// Library › Later (#244).
+    /// Library › Later (gitea#244).
     Later,
-    /// Local smart playlist (#383).
+    /// Local smart playlist (gitea#383).
     Smart {
         list: SmartList,
     },

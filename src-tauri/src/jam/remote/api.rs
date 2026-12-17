@@ -1,4 +1,4 @@
-//! Owner API (remote control, #336): every player command, behind an owner code distinct
+//! Owner API (remote control, gitea#336): every player command, behind an owner code distinct
 //! from the Jam guests' one. The commands are read from the request in `api/command.rs`.
 //!
 //! Separate from the guest API (`jam/api.rs`) and served on another port: a Jam page cannot
@@ -87,11 +87,11 @@ pub trait Remote: Send + Sync + 'static {
     ) -> impl Future<Output = Result<(String, Vec<Track>), String>> + Send;
     /// The account's playlists (read only).
     fn playlists(&self) -> impl Future<Output = Result<Vec<PlaylistSummary>, String>> + Send;
-    /// Snapshot of the playback then pause (#414); `None` if nothing is playing.
+    /// Snapshot of the playback then pause (gitea#414); `None` if nothing is playing.
     fn take_handoff(&self) -> impl Future<Output = Result<Option<Handoff>, String>> + Send;
     /// Resumes a handed-off playback, already checked.
     fn give_handoff(&self, handoff: Handoff) -> impl Future<Output = Result<bool, String>> + Send;
-    /// Exchange of the listening history with the phone (#430), request already checked.
+    /// Exchange of the listening history with the phone (gitea#430), request already checked.
     fn sync_plays(
         &self,
         request: SyncRequest,
@@ -104,13 +104,13 @@ pub struct Owner {
     limits: Mutex<Limits>,
     /// Remote control page and commands served.
     remote: AtomicBool,
-    /// Playback handoffs accepted (#414).
+    /// Playback handoffs accepted (gitea#414).
     handoff: AtomicBool,
     /// Skip immediate `refresh` after a command when `push_loop` wakes on player `watch` (#189).
     notify_on_command: AtomicBool,
     /// Read the state again without waiting (after a command, a new page).
     pub refresh: Notify,
-    /// Online address and key of the relay tunnel (#430), given to the linked phone on the
+    /// Online address and key of the relay tunnel (gitea#430), given to the linked phone on the
     /// local network; `None` until the tunnel is open.
     relay: Mutex<Option<super::tunnel::RelayRoute>>,
     /// End of the pairing window (#62): `api/relay` only answers before it.
@@ -176,7 +176,7 @@ impl Owner {
         }
     }
 
-    /// `POST api/relay` (#430): what the phone needs to reach this PC through the relay,
+    /// `POST api/relay` (gitea#430): what the phone needs to reach this PC through the relay,
     /// encrypted. Never served through the tunnel itself. Only during the pairing window
     /// (#62), otherwise 403 `pairing`: the owner code travels in clear on the local
     /// network, the tunnel key must not be one request away from whoever read it. 404

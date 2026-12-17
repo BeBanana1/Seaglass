@@ -1,4 +1,4 @@
-// "Save for later" (#196), mirror of the ids held by the backend: used by the menus'
+// "Save for later" (gitea#196), mirror of the ids held by the backend: used by the menus'
 // "Save for later" / "Remove from Save for later" entries.
 
 import { commands, events, type LikedIds, type LikeTarget } from "../ipc";
@@ -32,7 +32,7 @@ function key(target: LikeTarget): string {
   return target.kind === "playlist" ? `playlist:${target.uuid}` : `${target.kind}:${target.id}`;
 }
 
-/** Write in progress for this item (dimmed button, #227). */
+/** Write in progress for this item (dimmed button, gitea#227). */
 export function isLaterPending(target: LikeTarget): boolean {
   return later.pending.has(key(target));
 }

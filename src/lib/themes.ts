@@ -1,4 +1,4 @@
-// Theme catalog for the Appearance page (#390): light / dark mode, families (light and dark
+// Theme catalog for the Appearance page (gitea#390): light / dark mode, families (light and dark
 // variants of the same theme), icon family (#181), gallery order and filters. Pure logic,
 // without state: the presentation stays in the UI, the backend only knows the identifiers.
 

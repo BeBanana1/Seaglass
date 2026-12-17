@@ -47,7 +47,7 @@
     number?: number;
     /** Cover at the start of the row (useless on an album page). */
     showCover?: boolean;
-    /** Current track (#241): tinted background, accent bar, equalizer replacing cover / number. */
+    /** Current track (gitea#241): tinted background, accent bar, equalizer replacing cover / number. */
     active?: boolean;
     /** Narrow variant (queue panel): without the album column. */
     compact?: boolean;
@@ -55,20 +55,20 @@
     actions?: boolean;
     onPlay?: () => void;
     onRemove?: () => void;
-    /** Manual queue row: "Move up" / "Move down" in the menu (#80). */
+    /** Manual queue row: "Move up" / "Move down" in the menu (gitea#80). */
     onMoveUp?: () => void;
     onMoveDown?: () => void;
     /** Row of one of your playlists: "Remove from this playlist" in the menu. */
     onRemoveFromPlaylist?: () => void;
-    /** Track designated by a pasted link (#203): marked and brought to the center of the screen. */
+    /** Track designated by a pasted link (gitea#203): marked and brought to the center of the screen. */
     highlighted?: boolean;
-    /** Manual queue during a Jam (#25): guest who added the track. */
+    /** Manual queue during a Jam (gitea#25): guest who added the track. */
     addedBy?: string;
-    /** "Later" list (#249): filled bookmark next to the heart, to remove the track in one click. */
+    /** "Later" list (gitea#249): filled bookmark next to the heart, to remove the track in one click. */
     laterButton?: boolean;
-    /** Short note under the artists (listen count from the statistics, #326). */
+    /** Short note under the artists (listen count from the statistics, gitea#326). */
     note?: string;
-    /** Track checked in the multiple selection (#332). */
+    /** Track checked in the multiple selection (gitea#332). */
     selected?: boolean;
     /** Selection in progress in the list: on Android, a tap checks instead of playing. */
     selecting?: boolean;
@@ -86,7 +86,7 @@
   let moreButton = $state<HTMLButtonElement>();
   const menuOpen = $derived(!!rowEl && menu.open?.owner === rowEl);
 
-  // The same entries on right click and on the "…" button (#52).
+  // The same entries on right click and on the "…" button (gitea#52).
   function entries() {
     if (selected && selectionMenu) return selectionMenu();
     return trackMenu(track, {
@@ -109,9 +109,9 @@
     openMenu({ ...menuPosition(e, focused ?? row), entries: entries(), from: focused, owner: row });
   }
 
-  // Android (#24): a tap on the row starts the track (double click on desktop), outside
+  // Android (gitea#24): a tap on the row starts the track (double click on desktop), outside
   // buttons and links. A long press emits `contextmenu` and opens the menu.
-  // Multiple selection (#332): Ctrl+click and Shift+click on desktop; on Android, during
+  // Multiple selection (gitea#332): Ctrl+click and Shift+click on desktop; on Android, during
   // a selection, a tap checks or unchecks instead of playing.
   function onTap(e: MouseEvent) {
     if ((e.target as HTMLElement).closest("button, a, input")) return;
@@ -129,7 +129,7 @@
     if (onSelect && e.shiftKey && !platform.mobile) e.preventDefault();
   }
 
-  // Android (#174): swiping right adds the track to the queue. Not on the rows of the
+  // Android (gitea#174): swiping right adds the track to the queue. Not on the rows of the
   // queue itself nor of "Up next" (without queue actions), nor during a selection.
   const swipeable = $derived(platform.mobile && actions && !onRemove && !selecting);
 
@@ -198,7 +198,7 @@
       {#if track.ai}<span class="badge muted">{t.common.ai}</span>{/if}
       {#if track.hires}<span class="badge">HI-RES</span>{/if}
     </span>
-    <!-- Android (#180): artists are not links, the tap falls on the row and starts
+    <!-- Android (gitea#180): artists are not links, the tap falls on the row and starts
          the track; they stay in the menu (long press or "…") and in "Now playing". -->
     <span class="sub">
       {#if platform.mobile}{track.artists
@@ -272,7 +272,7 @@
     {/if}
     <LikeButton {track} />
   </div>
-  <!-- #399: search "kessel", the durations briefly turn into parsecs. -->
+  <!-- gitea#399: search "kessel", the durations briefly turn into parsecs. -->
   <span class="duration">
     {eggs.search === "kessel"
       ? t.eggs.parsecs(parsecs(track.duration))
@@ -288,7 +288,7 @@
     gap: 12px;
     padding: 6px 10px;
     border-radius: var(--radius);
-    /* Off-screen rows neither laid out nor painted (lists of thousands of tracks, #88). The
+    /* Off-screen rows neither laid out nor painted (lists of thousands of tracks, gitea#88). The
        reserved height is that of one row (40 px cover + margins), `auto` then keeps the
        measured height. Contains the paint: nothing in a row must overflow its frame. */
     content-visibility: auto;
@@ -323,7 +323,7 @@
     color: var(--text-muted);
   }
 
-  /* Friday the 13th (#399): track 13 becomes "12 bis", like hotel floors. */
+  /* Friday the 13th (gitea#399): track 13 becomes "12 bis", like hotel floors. */
   .bis {
     font-size: 0.65em;
     white-space: nowrap;
@@ -348,7 +348,7 @@
     box-shadow: inset 3px 0 0 var(--accent);
   }
 
-  /* Current track (#241): the title's only color got lost in some themes. */
+  /* Current track (gitea#241): the title's only color got lost in some themes. */
   .row.active {
     background: color-mix(in srgb, var(--accent) 12%, transparent);
     box-shadow: inset 3px 0 0 var(--accent);
@@ -363,7 +363,7 @@
     color: var(--accent);
   }
 
-  /* Multiple selection (#332): stronger background than the current row, full edge and
+  /* Multiple selection (gitea#332): stronger background than the current row, full edge and
      check mark on the cover. */
   .row.selected,
   .row.selected:hover {
@@ -508,7 +508,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Android (#24): no hover. "…" and the heart stay shown; the queue buttons
+  /* Android (gitea#24): no hover. "…" and the heart stay shown; the queue buttons
      (also in the menu), the album and the duration make room for the title. */
   :global(:root[data-platform="android"]) .row,
   :global(:root[data-platform="android"]) .row.compact {
@@ -536,7 +536,7 @@
   }
 
   /* With a finger, the touched row keeps `:hover` until the next tap elsewhere: no
-     hover background. The current row keeps its own (#291: starting a track erased its background
+     hover background. The current row keeps its own (gitea#291: starting a track erased its background
      until the next tap, on Pause for example). */
   :global(:root[data-platform="android"]) .row:hover:not(.menu-open, .active, .selected) {
     background: none;
@@ -561,7 +561,7 @@
     padding: 8px;
   }
 
-  /* Swipe right = add to the queue (#174). Vertical scrolling stays with the
+  /* Swipe right = add to the queue (gitea#174). Vertical scrolling stays with the
      browser; the row content follows the finger (`--swipe-x`, set by `swipeRight`) and
      reveals a "+", in the accent color once the threshold is crossed. Nothing is
      transformed outside the gesture: no stacking context added to rows at rest. */

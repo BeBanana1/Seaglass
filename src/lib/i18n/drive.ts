@@ -1,4 +1,4 @@
-// Drive mode (#193, Android): screen, tiles, pin button.
+// Drive mode (gitea#193, Android): screen, tiles, pin button.
 
 export const fr = {
   open: "Mode conduite",

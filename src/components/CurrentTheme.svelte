@@ -1,4 +1,4 @@
-<!-- Current theme (Appearance section of the settings, #390): large thumbnail, description,
+<!-- Current theme (Appearance section of the settings, gitea#390): large thumbnail, description,
      favorite, and the theme's own settings: light / dark variant and accent color. -->
 <script lang="ts">
   import { setTheme, toggleFavoriteTheme, ui } from "../lib/stores/ui.svelte";

@@ -1,4 +1,4 @@
-//! Track availability (#383): a track removed from the catalog (or no longer playable in the
+//! Track availability (gitea#383): a track removed from the catalog (or no longer playable in the
 //! account's country) has `streamReady` or `allowStreaming` at `false`, or `tracks/{id}` answers
 //! 404. `Track` does not keep this information: it is remembered here for the session,
 //! filled in along the way by liked tracks (`favorite_tracks`) and, on demand, by

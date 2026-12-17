@@ -7,7 +7,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 /**
- * Keyboard height for the UI (#251). The app is edge to edge (`enableEdgeToEdge`, enforced
+ * Keyboard height for the UI (gitea#251). The app is edge to edge (`enableEdgeToEdge`, enforced
  * since Android 15): the keyboard covers the WebView without resizing it, and the page
  * does not see it (`visualViewport` unchanged). So we set the keyboard height, in CSS
  * pixels, in the `--keyboard-inset` variable of `<html>` (0 when it is closed).

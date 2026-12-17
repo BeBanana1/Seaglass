@@ -1,15 +1,15 @@
-// Finger drag to reorder a list (Android, #290): HTML5 drag does not work
+// Finger drag to reorder a list (Android, gitea#290): HTML5 drag does not work
 // with touch in the WebView. A long press (HOLD ms without moving) grabs the row, which
 // then follows the finger; the insertion indicator and the final move go through the same
 // `Reorder` as the mouse drag.
 // - Before the grab, a move of more than SLOP px hands control back to scrolling.
 // - After the grab, `touchmove` is cancelled (non-passive listener): the page no longer scrolls
 //   under the finger; it scrolls by itself when the finger nears an edge of the container, but
-//   only while there is list left to show on that side (#302).
+//   only while there is list left to show on that side (gitea#302).
 // - The grabbed row stays in the list: otherwise its `transform` enlarged the scrollable
-//   area and the automatic scrolling went down endlessly below the list (#302).
+//   area and the automatic scrolling went down endlessly below the list (gitea#302).
 // - A press that starts on a button is not a grab (Move up / Move down, Hide).
-// - With a handle (`handle`, queue #450), only a press on it grabs the row,
+// - With a handle (`handle`, queue gitea#450), only a press on it grabs the row,
 //   and immediately: the long press on the rest of the row keeps its menu. The handle carries
 //   `touch-action: none`, so the page does not scroll under it.
 // The row follows the finger through a CSS variable and classes set here, without Svelte state.

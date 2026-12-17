@@ -9,7 +9,7 @@ Usage:
     python spike/play.py search "<query>"
     python spike/play.py probe <track id or URL>
     python spike/play.py play <track id or URL> [--quality ...] [--exclusive]
-    python spike/play.py serve <track id or URL> [--quality ...] [--port 8765]   (Android spike, #24)
+    python spike/play.py serve <track id or URL> [--quality ...] [--port 8765]   (Android spike, gitea#24)
 
 The refresh token is stored in the Windows Credential Manager (keyring), never
 printed or written to disk. No audio stream is written to disk: the DASH manifest is
@@ -58,7 +58,7 @@ DRM_MARKERS = (
 # MP4 boxes revealing encrypted content in the initialization segment.
 ENCRYPTED_BOXES = (b"pssh", b"tenc", b"sinf", b"enca")
 
-# Activity of the `spike/android/` test app (#24).
+# Activity of the `spike/android/` test app (gitea#24).
 ANDROID_SPIKE_ACTIVITY = "ch.bebanana.seaglass.spike/.MainActivity"
 
 
@@ -332,7 +332,7 @@ def cmd_play(args: argparse.Namespace) -> None:
 
 
 def cmd_serve(args: argparse.Namespace) -> None:
-    """Serve a track's MPD for the Android spike (#24).
+    """Serve a track's MPD for the Android spike (gitea#24).
 
     The server stays on the PC's 127.0.0.1; `adb reverse` makes it reachable at the same
     `127.0.0.1:<port>` on the phone, without opening anything on the local network.

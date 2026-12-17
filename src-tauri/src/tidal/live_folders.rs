@@ -1,4 +1,4 @@
-//! Playlist folders (#331), on the real API, ignored by default.
+//! Playlist folders (gitea#331), on the real API, ignored by default.
 //!
 //! `cargo test live_folders -- --ignored --nocapture`: **creates two throwaway playlists
 //! and a folder**, files them, renames, deletes the folder (the playlists must go back to

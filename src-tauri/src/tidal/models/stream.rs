@@ -42,14 +42,14 @@ pub struct StreamFormat {
     pub codec: String,
     pub bit_depth: Option<u8>,
     pub sample_rate: Option<u32>,
-    /// Average bitrate declared by the manifest, in kbps (#3).
+    /// Average bitrate declared by the manifest, in kbps (gitea#3).
     pub bitrate: Option<u32>,
     /// Album of the edition actually played when the stream comes from another hi-res edition
-    /// of the same recording (#18); `None` for the track shown.
+    /// of the same recording (gitea#18); `None` for the track shown.
     pub hires_edition: Option<EditionAlbum>,
 }
 
-/// Album of another hi-res edition: shown and openable from "Now playing" (#111), without
+/// Album of another hi-res edition: shown and openable from "Now playing" (gitea#111), without
 /// changing the current track (like, playlists and queue keep its id).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -86,7 +86,7 @@ pub struct Stream {
     pub format: StreamFormat,
     pub source: StreamSource,
     /// ReplayGain of the stream actually played (hi-res edition included), for volume
-    /// normalization (#82).
+    /// normalization (gitea#82).
     pub gain: ReplayGain,
     /// Streaming session the play log reports this stream under (#34).
     pub session: PlaybackSession,

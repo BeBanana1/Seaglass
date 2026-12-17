@@ -5,6 +5,6 @@ import type { PlaylistSummary } from "./PlaylistSummary";
 import type { TrackEntry } from "./TrackEntry";
 
 /**
- * "Save for later" item (#196): a track (with the date it was added) or a card.
+ * "Save for later" item (gitea#196): a track (with the date it was added) or a card.
  */
 export type LaterItem = { "kind": "track" } & TrackEntry | { "kind": "album" } & AlbumSummary | { "kind": "artist" } & ArtistSummary | { "kind": "playlist" } & PlaylistSummary;

@@ -113,7 +113,7 @@ jobs:
           # Keep the cache even when clippy or a test fails: the next run stays fast.
           cache-on-failure: true
 
-      # Known vulnerabilities in the dependencies (#263). Fails on a vulnerability; a crate
+      # Known vulnerabilities in the dependencies (gitea#263). Fails on a vulnerability; a crate
       # only flagged unmaintained or yanked stays a warning. An outage of the npm registry
       # stays a warning. To ignore an advisory: `--ignore RUSTSEC-…` below, with its reason.
       # Before the wait below: it needs no system library.
@@ -217,7 +217,7 @@ jobs:
           cargo test --all-targets
 
   # The `#[cfg(target_os = "android")]` code (JNI bridge, Android Auto, APK updates) is compiled
-  # by neither job above (GitHub #246): checked here for the phone's target, without linking, so
+  # by neither job above (#246): checked here for the phone's target, without linking, so
   # no Gradle nor Android SDK. `aws-lc-sys` compiles C for the target: the NDK's clang, from the
   # runner image. No rust-cache: the repository's caches are at GitHub's 10 GB limit, and a
   # cold run stays shorter than the `windows` jobs it runs alongside. The plugin's Kotlin is
@@ -344,7 +344,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm build
 
-  # Jam relay (#25): separate crate, deployed on the server (relay/README.md).
+  # Jam relay (gitea#25): separate crate, deployed on the server (relay/README.md).
   relay:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.relay == 'true') }}

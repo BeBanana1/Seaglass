@@ -1,4 +1,4 @@
-// #330: library export (desktop). The backend reads the lists and writes the files; here,
+// gitea#330: library export (desktop). The backend reads the lists and writes the files; here,
 // only the button's state, the progress and the messages.
 import { commands, events } from "../ipc";
 import { t } from "../i18n.svelte";

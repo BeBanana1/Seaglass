@@ -19,7 +19,7 @@
 </div>
 
 <style>
-  /* Centered just above the player bar (#150), above "Now playing"
+  /* Centered just above the player bar (gitea#150), above "Now playing"
      (z-index 50) and the update (55), below the context menu (100). */
   .stack {
     position: fixed;
@@ -36,7 +36,7 @@
   }
 
   /* Above the mini-player and the bottom navigation (like the update), and the
-     keyboard when it is open: `--keyboard-inset` comes from the Android plugin (#251). */
+     keyboard when it is open: `--keyboard-inset` comes from the Android plugin (gitea#251). */
   :global(:root[data-platform="android"]) .stack {
     bottom: max(calc(var(--safe-bottom) + 140px), calc(var(--keyboard-inset, 0px) + 12px));
     width: calc(100vw - 24px);
@@ -68,7 +68,7 @@
     border: 1px solid var(--danger);
   }
 
-  /* Toast action ("Undo", #349): the whole toast is clickable, the label says so. */
+  /* Toast action ("Undo", gitea#349): the whole toast is clickable, the label says so. */
   .toast-action {
     margin-left: 10px;
     color: var(--accent);

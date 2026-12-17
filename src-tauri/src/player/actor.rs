@@ -46,7 +46,7 @@ pub use super::command::{Cmd, Slot};
 struct Toast {
     level: &'static str,
     message: String,
-    /// Refusal by the player (easter egg #399): the UI may dress it up per theme, the
+    /// Refusal by the player (easter egg gitea#399): the UI may dress it up per theme, the
     /// message stays this one.
     #[serde(skip_serializing_if = "Option::is_none")]
     kind: Option<&'static str>,
@@ -58,7 +58,7 @@ pub(super) struct Player {
     pub(super) store: Option<Arc<Store>>,
     pub(super) tx: mpsc::Sender<Cmd>,
     pub(super) engine: Result<ActiveEngine, String>,
-    /// What it takes to restart the engine after an unexpected stop (#255, `recover.rs`).
+    /// What it takes to restart the engine after an unexpected stop (gitea#255, `recover.rs`).
     pub(super) launch: Launch,
     pub(super) events_tx: mpsc::Sender<Event>,
     pub(super) last_restart: Option<Instant>,
@@ -66,7 +66,7 @@ pub(super) struct Player {
     pub(super) rng: StdRng,
     pub(super) queue: Queue,
     /// Queue from before the last clear or removal, as long as nothing else changed it
-    /// (#349).
+    /// (gitea#349).
     pub(super) undo_queue: Option<Queue>,
     pub(super) state: PlayerState,
     emitted: PlayerState,
@@ -92,28 +92,28 @@ pub(super) struct Player {
     pub(super) failures: u32,
     /// Lost connection: tries again at the same position (#238).
     pub(super) network: NetworkRetry,
-    /// Rules for the quality requested from TIDAL (Android settings, #325, #365, #366).
+    /// Rules for the quality requested from TIDAL (Android settings, gitea#325, gitea#365, gitea#366).
     pub(super) quality: QualityPolicy,
-    /// Play another hi-res edition of a track that is not hi-res (#18), or offer it (#59).
+    /// Play another hi-res edition of a track that is not hi-res (gitea#18), or offer it (gitea#59).
     pub(super) hires_upgrade: HiresUpgrade,
     /// Answers to the "Ask" banner per album, for the session: yes = the album's tracks move
     /// to the hi-res edition without asking again, no = nothing more is offered.
     pub(super) hires_answers: HashMap<u64, bool>,
     /// Invalidates offer lookups started for a track that is no longer the current one.
     pub(super) offer_req: u64,
-    /// Volume normalization (#82): setting and ReplayGain of the loaded tracks.
+    /// Volume normalization (gitea#82): setting and ReplayGain of the loaded tracks.
     pub(super) normalizer: Normalizer,
-    /// Equalizer (#428): setting and applied profile.
+    /// Equalizer (gitea#428): setting and applied profile.
     pub(super) equalizer: Equalizer,
-    /// Chosen output device, mpv's list and fallback (#79).
+    /// Chosen output device, mpv's list and fallback (gitea#79).
     pub(super) output: Output,
-    /// Pause when the device in use goes away (#348).
+    /// Pause when the device in use goes away (gitea#348).
     pub(super) pause_on_unplug: bool,
-    /// Audio settings kept per output device (#416).
+    /// Audio settings kept per output device (gitea#416).
     pub(super) profiles: Profiles,
-    /// Deadline of a duration sleep timer (#85, state in `state.sleep`).
+    /// Deadline of a duration sleep timer (gitea#85, state in `state.sleep`).
     pub(super) sleep_deadline: Option<Instant>,
-    /// Automatic radio at the end of the queue (#78).
+    /// Automatic radio at the end of the queue (gitea#78).
     pub(super) radio: AutoRadio,
     pub(super) queue_dirty: bool,
     pub(super) persist_queue: bool,
@@ -122,13 +122,13 @@ pub(super) struct Player {
     pub(super) persist_profiles: bool,
     pub(super) last_persist: Instant,
     /// Last write started: a save on close waits for it, so older data does not overwrite
-    /// it (#260).
+    /// it (gitea#260).
     pub(super) last_write: Option<tokio::task::JoinHandle<()>>,
-    /// Time actually listened to the current track, for the local history (#202).
+    /// Time actually listened to the current track, for the local history (gitea#202).
     pub(super) listen: ListenTracker,
     /// Listen of the current stream for TIDAL's play log (#34).
     pub(super) playlog: PlayLogTracker,
-    /// Blind test game in progress (#434), with the queue set aside.
+    /// Blind test game in progress (gitea#434), with the queue set aside.
     pub(super) blind: Option<BlindTest>,
     /// The game changed: `blind-test` goes out with the next emit.
     pub(super) blind_dirty: bool,
@@ -142,7 +142,7 @@ pub fn spawn(
     tidal: Arc<TidalClient>,
     store: Option<Arc<Store>>,
     launch: Launch,
-    // Launched by the user, with no crash just before: resuming is allowed (#353).
+    // Launched by the user, with no crash just before: resuming is allowed (gitea#353).
     may_resume: bool,
 ) -> (mpsc::Sender<Cmd>, tokio::sync::watch::Receiver<u64>) {
     let (tx, rx) = mpsc::channel(64);
@@ -302,7 +302,7 @@ impl Player {
         self.radio.asked = None;
     }
 
-    /// Shields the queue's tracks from eviction from the bounded cache (#90): `queue_view`
+    /// Shields the queue's tracks from eviction from the bounded cache (gitea#90): `queue_view`
     /// and the save read them back from it.
     pub(super) fn pin_queue_tracks(&self) {
         let mut ids = self.queue.referenced_ids();
@@ -312,7 +312,7 @@ impl Player {
         self.tidal.cache.set_pinned(ids);
     }
 
-    /// The user's queue, the one set aside during a blind test (#434).
+    /// The user's queue, the one set aside during a blind test (gitea#434).
     pub(super) fn queue_view(&self) -> QueueView {
         let queue = self.main_queue();
         QueueView {
@@ -326,7 +326,7 @@ impl Player {
         }
     }
 
-    /// "Playing from" (#124): the automatic radio if the current track comes from it, else
+    /// "Playing from" (gitea#124): the automatic radio if the current track comes from it, else
     /// the source given with the context.
     fn play_source(&self) -> Option<PlaySource> {
         let queue = self.main_queue();
@@ -369,7 +369,7 @@ impl Player {
             }
         }
         let force = std::mem::take(&mut self.state_changed);
-        // Without the track while a blind test round is not revealed (#434).
+        // Without the track while a blind test round is not revealed (gitea#434).
         let state = blind::public_state(&self.state, self.masks_track());
         let time_only = self.emitted.differs_only_by_time(&state);
         let state_differs = *state != self.emitted;

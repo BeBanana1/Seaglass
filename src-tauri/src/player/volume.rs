@@ -59,7 +59,7 @@ impl Volume {
         }
     }
 
-    /// One step up or down (global shortcuts, #413), from the level heard: 0 when
+    /// One step up or down (global shortcuts, gitea#413), from the level heard: 0 when
     /// muted. Lowering a muted sound changes nothing.
     #[cfg(any(desktop, test))]
     pub fn step(&mut self, delta: i8) {

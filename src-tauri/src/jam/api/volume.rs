@@ -1,5 +1,5 @@
-//! Volume set by guests (#449), if the host allows it, never above the cap
-//! the host chose. Same path as the remote control (#336): `Cmd::SetVolume`.
+//! Volume set by guests (gitea#449), if the host allows it, never above the cap
+//! the host chose. Same path as the remote control (gitea#336): `Cmd::SetVolume`.
 
 use std::net::IpAddr;
 

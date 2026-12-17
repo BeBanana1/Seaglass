@@ -1,4 +1,4 @@
-//! The app's language (#7): French or English. The effective language is decided here
+//! The app's language (gitea#7): French or English. The effective language is decided here
 //! (the setting, otherwise the system's display language); the UI receives it and only shows it.
 //!
 //! On the Rust side, it is used for the messages shown to the user (command errors, toasts)
@@ -98,7 +98,7 @@ fn system() -> Lang {
     }
 }
 
-/// Android (#186): no `LANG` variable is set for an app, the language comes from
+/// Android (gitea#186): no `LANG` variable is set for an app, the language comes from
 /// `java.util.Locale` (which also follows the language chosen for the app on Android 13+).
 #[cfg(target_os = "android")]
 fn system() -> Lang {

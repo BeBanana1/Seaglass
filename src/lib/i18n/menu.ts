@@ -14,28 +14,28 @@ export const fr = {
   like: "Ajouter aux titres likés",
   addToPlaylist: "Ajouter à une playlist…",
   removeFromPlaylist: "Retirer de cette playlist",
-  // "Save for later" (#196), tracks and cards.
+  // "Save for later" (gitea#196), tracks and cards.
   saveForLater: "Enregistrer pour plus tard",
   removeFromLater: "Retirer de « Plus tard »",
   trackRadio: "Radio du titre",
   goToAlbum: "Aller à l'album",
   goToArtist: "Aller à l'artiste",
   goTo: (name: string) => `Aller à ${name}`,
-  // Blocks (#334): offered by neither mixes nor radios, on every device.
+  // Blocks (gitea#334): offered by neither mixes nor radios, on every device.
   blockTrack: "Bloquer ce titre",
   blockArtist: (name: string) => `Bloquer ${name}`,
   trackBlocked: (title: string) => `« ${title} » ne sera plus proposé`,
   artistBlocked: (name: string) => `${name} ne sera plus proposé`,
   trackInfo: "Infos du titre",
   copyLink: "Copier le lien",
-  // "Now playing" card as an image (#518).
+  // "Now playing" card as an image (gitea#518).
   shareImage: "Copier en image",
   imageCopied: "Image copiée",
-  // Playlist folders (#331).
+  // Playlist folders (gitea#331).
   moveToFolder: "Déplacer vers un dossier…",
   pin: "Épingler dans la barre latérale",
   unpin: "Désépingler de la barre latérale",
-  // Favorite albums, artists and playlists (#81), headers and the cards' menu.
+  // Favorite albums, artists and playlists (gitea#81), headers and the cards' menu.
   open: "Ouvrir",
   addToLibrary: "Ajouter à la bibliothèque",
   removeFromLibrary: "Retirer de la bibliothèque",
@@ -43,7 +43,7 @@ export const fr = {
   following: "Suivi",
   unfollow: "Ne plus suivre",
   artistRadio: "Radio de l'artiste",
-  // Multiple selection (#332): menu of a selected track and action bar.
+  // Multiple selection (gitea#332): menu of a selected track and action bar.
   select: "Sélectionner",
   selection: {
     count: (n: number) => (n > 1 ? `${n} titres sélectionnés` : "1 titre sélectionné"),

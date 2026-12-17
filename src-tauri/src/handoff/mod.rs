@@ -1,4 +1,4 @@
-//! Playback handoff with a linked computer (#414), phone side.
+//! Playback handoff with a linked computer (gitea#414), phone side.
 //!
 //! The PC serves handoffs on its remote control server (`jam/remote`, local network,
 //! "Accept handoffs"); the phone always acts: "Resume here" (`pull`: the PC gives its
@@ -9,7 +9,7 @@
 //! and kept in the credential store (`credentials.rs`, Keystore on Android): the code gives
 //! control of the PC's playback.
 //!
-//! The same link syncs the listening history (`history`, #430). Off the local network, both
+//! The same link syncs the listening history (`history`, gitea#430). Off the local network, both
 //! go through the relay, end-to-end encrypted (`sealed`, `transport.rs`): the online address
 //! and the key are learned from the PC on the local network and kept with the link.
 //!
@@ -43,7 +43,7 @@ pub struct Link {
     /// `http://host:port/`.
     base: String,
     code: String,
-    /// Route through the relay (#430), learned on the local network.
+    /// Route through the relay (gitea#430), learned on the local network.
     relay: Option<RelayRoute>,
     /// Where the link comes from and what the phone knows of the PC's sealed calls (#226).
     lan: LanPin,
@@ -73,10 +73,10 @@ struct LanPin {
 pub struct LinkInfo {
     /// `192.168.1.105:47801`.
     pub host: String,
-    /// Last successful history sync (ms, #430).
+    /// Last successful history sync (ms, gitea#430).
     #[cfg_attr(test, ts(type = "number | null"))]
     pub synced_at: Option<i64>,
-    /// Also reachable through the relay, off the local network (#430).
+    /// Also reachable through the relay, off the local network (gitea#430).
     pub online: bool,
 }
 
@@ -194,7 +194,7 @@ impl Link {
             .map(|(_, via_lan)| via_lan)
     }
 
-    /// One exchange of the listening history (#430).
+    /// One exchange of the listening history (gitea#430).
     pub async fn sync_plays(
         &self,
         request: &history::SyncRequest,
@@ -221,7 +221,7 @@ impl Link {
     }
 
     /// Asks the PC, **on the local network only**, how to reach it through the relay
-    /// (#430). `None` if it has no open tunnel (no relay key, relay not up to date) or if it
+    /// (gitea#430). `None` if it has no open tunnel (no relay key, relay not up to date) or if it
     /// is too old.
     pub async fn fetch_relay(&self) -> Result<Option<RelayRoute>, String> {
         let (status, body) = self

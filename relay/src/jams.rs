@@ -12,7 +12,7 @@ use crate::limits::{code_matches, random_token, same};
 use crate::protocol::ToHost;
 
 /// Failed code attempts per address over `FAILURE_WINDOW` before it is blocked for
-/// this Jam; the block lifts once the oldest ones leave the window (#256: on mobile
+/// this Jam; the block lifts once the oldest ones leave the window (gitea#256: on mobile
 /// data, several guests share an address).
 pub const MAX_FAILURES: usize = 10;
 pub const FAILURE_WINDOW: Duration = Duration::from_secs(15 * 60);
@@ -44,7 +44,7 @@ pub enum ForwardError {
 pub enum CreateError {
     /// The relay already has all its Jams open.
     Full,
-    /// This address already has all of its own (#257).
+    /// This address already has all of its own (gitea#257).
     TooManyForAddress,
 }
 
@@ -57,7 +57,7 @@ pub enum CodeError {
 struct Inner {
     code: String,
     /// Host address, updated on each resume (Wi-Fi then mobile network): counts towards
-    /// the per-address Jam cap (#257).
+    /// the per-address Jam cap (gitea#257).
     host_ip: IpAddr,
     host: Option<mpsc::Sender<ToHost>>,
     /// Number of the attached host connection: an old connection closing after the
@@ -139,7 +139,7 @@ impl Jam {
     }
 
     /// Attaches a host connection (new or resumed): returns the queue of its messages
-    /// and its number. A connection still attached is replaced (#253): its sender
+    /// and its number. A connection still attached is replaced (gitea#253): its sender
     /// goes away, which ends it, and its pending requests fail right away
     /// (the guest page retries) instead of waiting for an answer that will not come.
     pub fn attach(&self, code: String, host_ip: IpAddr) -> (mpsc::Receiver<ToHost>, u64) {
@@ -304,7 +304,7 @@ impl Registry {
     }
 
     /// Jam to resume: with the right secret only. A host connection still attached
-    /// does not prevent the resume (#253): when the phone changes network, it comes
+    /// does not prevent the resume (gitea#253): when the phone changes network, it comes
     /// back well before the relay has seen the old connection die (up to 80 s), and the
     /// secret proves it is the same host.
     pub fn resume(&self, id: &str, secret: &str) -> Option<Arc<Jam>> {
@@ -313,7 +313,7 @@ impl Registry {
     }
 
     /// New Jam, unless `max` are already open on the relay or `max_per_address`
-    /// for address `host_ip` (#257: a single address does not fill the relay).
+    /// for address `host_ip` (gitea#257: a single address does not fill the relay).
     pub fn create(
         &self,
         code: String,
@@ -376,7 +376,7 @@ mod tests {
             registry.create("X".into(), IP, 1, 3).err(),
             Some(CreateError::Full)
         );
-        // Resume with the right secret only, whether or not a host is attached (#253).
+        // Resume with the right secret only, whether or not a host is attached (gitea#253).
         assert!(registry.resume(&jam.id, "faux").is_none());
         assert!(registry.resume(&jam.id, jam.secret()).is_some());
         let (_rx, generation) = jam.attach("AB23CD".into(), IP);
@@ -471,7 +471,7 @@ mod tests {
             assert_eq!(jam.check_code_at(IP, "nope", t0), Err(CodeError::Wrong));
         }
         assert_eq!(jam.check_code_at(IP, "AB23CD", t0), Err(CodeError::Blocked));
-        // The block lifts at the end of the window (#256).
+        // The block lifts at the end of the window (gitea#256).
         assert_eq!(jam.check_code_at(IP, "AB23CD", t0 + FAILURE_WINDOW), Ok(()));
     }
 

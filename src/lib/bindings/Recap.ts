@@ -48,7 +48,7 @@ streak: number,
  */
 topDay: RecapTopDay | null, firstTrack: Track | null, 
 /**
- * Audio side (#524), over the listens recorded with their format; absent when none of
+ * Audio side (gitea#524), over the listens recorded with their format; absent when none of
  * the period has one.
  */
 audio: AudioRecap | null, };

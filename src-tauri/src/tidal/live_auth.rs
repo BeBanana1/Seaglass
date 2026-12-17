@@ -1,4 +1,4 @@
-//! Real token refresh (#252), ignored by default.
+//! Real token refresh (gitea#252), ignored by default.
 //!
 //! `cargo test live_refresh_rotation -- --ignored --nocapture`: says whether the response
 //! contains a new refresh token, without ever printing it. If it is different, it replaces

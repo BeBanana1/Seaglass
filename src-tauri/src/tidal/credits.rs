@@ -1,4 +1,4 @@
-//! Credits of a track (#84): GET v1 `tracks/{id}/credits?includeContributors=true`.
+//! Credits of a track (gitea#84): GET v1 `tracks/{id}/credits?includeContributors=true`.
 //! Checked on 2026-10-31 (`cargo test live_track_credits -- --ignored --nocapture`).
 //!
 //! Response: `[{type, contributors: [{name, id?}]}]`, `type` in free English text
@@ -6,7 +6,7 @@
 //! an artist id; `includeContributors=true` fills in more of them (engineers,
 //! producers). A track without credits, or a nonexistent one, returns `[]` (no 404).
 //!
-//! Whole album (#206): GET v1 `albums/{id}/items/credits?includeContributors=true`,
+//! Whole album (gitea#206): GET v1 `albums/{id}/items/credits?includeContributors=true`,
 //! paged (`totalNumberOfItems`, `limit` respected), items `{credits, item, type}` where
 //! `credits` has the shape above and `item` is the full track (checked on 2026-11-05,
 //! `cargo test live_album_credits -- --ignored --nocapture`).

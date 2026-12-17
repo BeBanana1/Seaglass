@@ -1,4 +1,4 @@
-//! Favorites (#4, #81) and saved mixes (#204): reading every id, adding and removing.
+//! Favorites (gitea#4, gitea#81) and saved mixes (gitea#204): reading every id, adding and removing.
 
 use reqwest::Method;
 use serde::Deserialize;
@@ -54,7 +54,7 @@ impl TidalClient {
         Ok(())
     }
 
-    /// Mixes (#204): PUT v2 `favorites/mixes/add?mixIds=…` or `…/remove?mixIds=…`, parameters
+    /// Mixes (gitea#204): PUT v2 `favorites/mixes/add?mixIds=…` or `…/remove?mixIds=…`, parameters
     /// in the query, with no body. Removing a mix that is not there also answers 200.
     async fn set_mix_liked(&self, id: &str, liked: bool) -> Result<()> {
         let (path, query) = if liked {

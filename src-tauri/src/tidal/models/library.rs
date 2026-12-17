@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{ArtistSummary, Track, TrackId};
 
-/// Change proposed by "Clean up" (#382). `index` = position in the list read
+/// Change proposed by "Clean up" (gitea#382). `index` = position in the list read
 /// (0 = first track).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -110,7 +110,7 @@ pub struct CleanupReport {
     pub scanned: usize,
 }
 
-/// Change to a list (#382). For a playlist, `index` = position when the operation
+/// Change to a list (gitea#382). For a playlist, `index` = position when the operation
 /// applies; favorites ignore it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
@@ -150,7 +150,7 @@ pub struct ListOpsResult {
     pub error: Option<String>,
 }
 
-/// What can be added to favorites (#4, #81), mixes included (#204).
+/// What can be added to favorites (gitea#4, gitea#81), mixes included (gitea#204).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[cfg_attr(
@@ -178,7 +178,7 @@ pub enum LikeTarget {
     },
 }
 
-/// What can be blocked (#334): offered neither by mixes nor by radios.
+/// What can be blocked (gitea#334): offered neither by mixes nor by radios.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[cfg_attr(
@@ -225,6 +225,6 @@ pub struct LikedIds {
     pub artists: Vec<u64>,
     /// Followed playlists (and sometimes yours: `favorites/ids` mixes them).
     pub playlists: Vec<String>,
-    /// Saved mixes (#204), read separately: `favorites/ids` does not hold them.
+    /// Saved mixes (gitea#204), read separately: `favorites/ids` does not hold them.
     pub mixes: Vec<String>,
 }

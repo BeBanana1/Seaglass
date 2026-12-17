@@ -1,6 +1,6 @@
-//! Volume normalization (#82): ReplayGain gain from the API (not the FLAC tags), limited by
+//! Volume normalization (gitea#82): ReplayGain gain from the API (not the FLAC tags), limited by
 //! the peak so it never clips, applied by the engine **to each file** separately
-//! (`Op::Play`, `Op::Preload`, `Op::CurrentFilters`), before the equalizer (#428,
+//! (`Op::Play`, `Op::Preload`, `Op::CurrentFilters`), before the equalizer (gitea#428,
 //! `player::eq`).
 //!
 //! With mpv (`mpv::engine`), verified with mpv 0.41 and 0.37 (`live_per_file_af`):
@@ -63,7 +63,7 @@ pub fn gain_db(mode: Normalization, rg: &ReplayGain) -> Option<f64> {
 pub(super) struct Normalizer {
     /// Chosen setting, kept as is during exclusive mode.
     pub(super) mode: Normalization,
-    /// Exclusive mode (#245): no filter set, whatever the setting.
+    /// Exclusive mode (gitea#245): no filter set, whatever the setting.
     pub(super) bypass: bool,
     current: ReplayGain,
     next: ReplayGain,
@@ -196,7 +196,7 @@ pub(crate) mod tests {
         assert_eq!(n.loaded(rg((-5.0, 0.5), None)), None);
     }
 
-    /// Exclusive mode (#245): no gain, the setting is kept for the return to shared mode.
+    /// Exclusive mode (gitea#245): no gain, the setting is kept for the return to shared mode.
     #[test]
     fn exclusive_bypasses_normalization() {
         let mut n = Normalizer::new(Normalization::Album, true);
@@ -257,7 +257,7 @@ pub(crate) mod tests {
     /// applies to the preloaded file, the current track keeps its own until the gapless
     /// switch; `file-local-options/af` changes the current track's filter without spilling
     /// over to the next ones (the preloaded one keeps its own, a file loaded afterwards
-    /// without an option goes back to `af=[]`). With the equalizer (#428): the multi-filter
+    /// without an option goes back to `af=[]`). With the equalizer (gitea#428): the multi-filter
     /// chain goes through `options` as `%length%value`.
     /// `cargo test live_per_file_af -- --ignored --nocapture`
     #[tokio::test]

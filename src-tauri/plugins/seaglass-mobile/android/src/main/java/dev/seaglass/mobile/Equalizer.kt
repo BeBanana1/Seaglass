@@ -12,14 +12,14 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Filter of an equalizer profile (#467), as Rust sends it (`player::eq::Filter`). */
+/** Filter of an equalizer profile (gitea#467), as Rust sends it (`player::eq::Filter`). */
 internal data class EqFilterSpec(val kind: String, val freq: Double, val gain: Double, val q: Double)
 
 /** Applied profile: effective preamp (dB) then filters. */
 internal data class EqSpec(val preamp: Double, val filters: List<EqFilterSpec>)
 
 /**
- * Android's parametric equalizer (#467): preamp then biquads from R. Bristow-Johnson's
+ * Android's parametric equalizer (gitea#467): preamp then biquads from R. Bristow-Johnson's
  * "Audio EQ Cookbook", the same as `libavfilter` on the desktop (`equalizer`, `bass`,
  * `treble` with `t=q`) and as AutoEQ.
  *

@@ -16,7 +16,7 @@ use crate::engine::{End, Engine, Event, Op};
 use crate::i18n::tr;
 
 /// Time mpv has to answer a command. Even `set_property audio-device`, which reopens the
-/// device, answers well before; past it, mpv is considered frozen (#255).
+/// device, answers well before; past it, mpv is considered frozen (gitea#255).
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub struct MpvEngine {
@@ -53,7 +53,7 @@ impl Launch {
 }
 
 /// Output asked for at launch: device (`None` = system default) and
-/// exclusive mode (#245).
+/// exclusive mode (gitea#245).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Output<'a> {
     pub device: Option<&'a str>,
@@ -99,7 +99,7 @@ impl MpvEngine {
 
     /// Sends the operation's commands in order, up to the first refused one. With no reply
     /// within `limit`, mpv is frozen: it is stopped, and the pipe closing gives
-    /// `Event::Stopped`, so the actor restarts it (#255). Without this timeout, the actor
+    /// `Event::Stopped`, so the actor restarts it (gitea#255). Without this timeout, the actor
     /// would stay stuck on the command and nothing would answer anymore.
     async fn apply_within(&self, op: Op, limit: Duration) -> Result<(), String> {
         for command in commands(&op) {
@@ -126,7 +126,7 @@ impl Engine for MpvEngine {
 pub fn commands(op: &Op) -> Vec<Value> {
     let set = |name: &str, value: Value| json!(["set_property", name, value]);
     // Named arguments: positionally, mpv 0.38 inserted `index` before `options`, and
-    // Ubuntu 24.04's mpv 0.37 refuses `… replace -1 start=…` (#316). Both understand them.
+    // Ubuntu 24.04's mpv 0.37 refuses `… replace -1 start=…` (gitea#316). Both understand them.
     let load = |url: &str, mode: &str, options: Option<String>| {
         let mut cmd = json!({ "name": "loadfile", "url": url, "flags": mode });
         if let Some(options) = options {
@@ -340,7 +340,7 @@ mod tests {
         assert_eq!(end(EndReason::Redirect, None), None);
     }
 
-    /// Frozen mpv: the operation fails after the timeout instead of blocking the actor (#255).
+    /// Frozen mpv: the operation fails after the timeout instead of blocking the actor (gitea#255).
     #[tokio::test]
     async fn unresponsive_mpv_times_out() {
         let engine = MpvEngine {
@@ -356,7 +356,7 @@ mod tests {
     }
 
     /// Real mpv stopped by `terminate` (timed out): the actor receives `Event::Stopped`,
-    /// which triggers the restart, and the guard does not think the app is closing (#255).
+    /// which triggers the restart, and the guard does not think the app is closing (gitea#255).
     /// `cargo test live_engine_terminate -- --ignored --nocapture`
     #[tokio::test]
     #[ignore = "starts a real mpv"]

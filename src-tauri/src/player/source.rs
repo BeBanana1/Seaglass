@@ -1,4 +1,4 @@
-//! Source of the playback context (#124): where the context's tracks come from, for the
+//! Source of the playback context (gitea#124): where the context's tracks come from, for the
 //! UI's "Playing from" link. Kept with the queue, with no effect on playback.
 
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ use crate::tidal::models::RadioSeed;
 /// Maximum length of a kept title or query (they come from the UI).
 pub const MAX_LABEL_CHARS: usize = 200;
 
-/// Origin of a playback context (#124), passed to `playTracks`.
+/// Origin of a playback context (gitea#124), passed to `playTracks`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -47,19 +47,19 @@ pub enum PlaySource {
         id: u64,
         name: String,
     },
-    /// Tracks where a person is credited (#429).
+    /// Tracks where a person is credited (gitea#429).
     Contributor {
         #[cfg_attr(test, ts(type = "number"))]
         id: u64,
         name: String,
     },
     LikedTracks,
-    /// The "Save for later" list (#196).
+    /// The "Save for later" list (gitea#196).
     Later,
     Search {
         query: String,
     },
-    /// Local smart playlist (#383).
+    /// Local smart playlist (gitea#383).
     Smart {
         list: SmartList,
     },
@@ -68,7 +68,7 @@ pub enum PlaySource {
         id: String,
         title: String,
     },
-    /// Playlist from another service, played without being saved (#328): `link` = the
+    /// Playlist from another service, played without being saved (gitea#328): `link` = the
     /// playlist's clean address, to reopen the import.
     Import {
         link: String,
@@ -209,7 +209,7 @@ mod tests {
         );
     }
 
-    /// #328: only a recognized playlist address gets through, cleaned.
+    /// gitea#328: only a recognized playlist address gets through, cleaned.
     #[test]
     fn sanitize_import_links() {
         let import = |link: &str| PlaySource::Import {

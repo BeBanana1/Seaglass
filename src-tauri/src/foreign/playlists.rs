@@ -1,4 +1,4 @@
-//! Tracks of another service's playlist, to import it (#328). Checked on 2026-11-12:
+//! Tracks of another service's playlist, to import it (gitea#328). Checked on 2026-11-12:
 //!
 //! - **Deezer**: public API `api.deezer.com/playlist/<id>` (name, `nb_tracks`) then
 //!   `…/tracks?limit=` (1000 per page at most), with each track's ISRC.

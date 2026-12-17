@@ -1,4 +1,4 @@
-// Script of the download page (site/src/components/DownloadCards.astro, #517), served from
+// Script of the download page (site/src/components/DownloadCards.astro, gitea#517), served from
 // public/: the server's CSP forbids inline scripts. /downloads.json is written when the site is
 // built (scripts/publish-site.ps1, #232) from the manifests of the latest release, so visitors
 // make no request to GitHub: { windows, android, linux }, each the platform's manifest

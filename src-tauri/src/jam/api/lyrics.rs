@@ -1,4 +1,4 @@
-//! Lyrics of the current track for guests (#448). Never an id as a parameter:
+//! Lyrics of the current track for guests (gitea#448). Never an id as a parameter:
 //! the Jam does not become a relay to TIDAL for any track. One request to
 //! TIDAL per track, however many guests open the lyrics.
 

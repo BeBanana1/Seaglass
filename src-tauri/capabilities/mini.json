@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "mini",
-  "description": "Desktop mini-player (#384): like the main window, plus moving the borderless window by dragging it.",
+  "description": "Desktop mini-player (gitea#384): like the main window, plus moving the borderless window by dragging it.",
   "windows": ["mini"],
   "platforms": ["windows", "linux", "macOS"],
   "permissions": ["core:default", "core:window:allow-start-dragging"]

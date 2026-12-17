@@ -1,6 +1,6 @@
-//! Format actually played with each listen (#524): quality served by TIDAL, codec, bit depth,
+//! Format actually played with each listen (gitea#524): quality served by TIDAL, codec, bit depth,
 //! sample rate and whether the signal reached the device bit-perfect. Recorded from 0.5.103
-//! on (older listens have `NULL`), carried by the history sync (#430), summed up for the
+//! on (older listens have `NULL`), carried by the history sync (gitea#430), summed up for the
 //! recap's audio panel.
 
 use rusqlite::{Connection, params};
@@ -67,7 +67,7 @@ pub struct AudioTotals {
     pub formats: Vec<CountedFormat>,
 }
 
-/// Adds the format columns (#524), all nullable.
+/// Adds the format columns (gitea#524), all nullable.
 pub(super) fn migrate(conn: &Connection) -> Result<()> {
     let migrated: bool = conn.query_row(
         "SELECT COUNT(*) > 0 FROM pragma_table_info('plays') WHERE name = 'quality'",

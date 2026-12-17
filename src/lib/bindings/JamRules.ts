@@ -2,7 +2,7 @@
 
 export type JamRules = { 
 /**
- * Guests can pause and resume (#222).
+ * Guests can pause and resume (gitea#222).
  */
 guestControls: boolean, 
 /**
@@ -10,11 +10,11 @@ guestControls: boolean,
  */
 maxPending: number | null, 
 /**
- * Guests can add a whole album (#223).
+ * Guests can add a whole album (gitea#223).
  */
 albums: boolean, 
 /**
- * Guests can set the volume (#449), off by default.
+ * Guests can set the volume (gitea#449), off by default.
  */
 guestVolume: boolean, 
 /**
@@ -22,7 +22,7 @@ guestVolume: boolean,
  */
 guestVolumeMax: number, 
 /**
- * Guests can vote to skip the current track (#433), off by default.
+ * Guests can vote to skip the current track (gitea#433), off by default.
  */
 skipVote: boolean, 
 /**

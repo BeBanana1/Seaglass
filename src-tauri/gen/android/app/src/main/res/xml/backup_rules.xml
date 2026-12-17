@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Backup up to Android 11 (#145): everything except the encrypted secrets, unreadable on
+<!-- Backup up to Android 11 (gitea#145): everything except the encrypted secrets, unreadable on
      another device (the Keystore key never leaves it). -->
 <full-backup-content>
     <exclude domain="sharedpref" path="seaglass-secrets.xml" />

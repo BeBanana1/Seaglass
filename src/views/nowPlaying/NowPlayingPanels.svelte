@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Collapsible lyrics and queue side panels of "Now playing" (#20, #5, #119).
+  // Collapsible lyrics and queue side panels of "Now playing" (gitea#20, gitea#5, gitea#119).
   // Wrapperless: both `<aside>`s remain direct grid children of `.scroller`.
   import type { Track } from "../../lib/ipc";
   import { t } from "../../lib/i18n.svelte";
@@ -28,7 +28,7 @@
     <h2>{t.views.nowPlaying.lyrics}</h2>
     <Lyrics />
     {#if !queueOpen && upNext.length > 0}
-      <!-- Without the queue beside them, the next tracks stay visible under the lyrics (#119). -->
+      <!-- Without the queue beside them, the next tracks stay visible under the lyrics (gitea#119). -->
       <section class="np-next" aria-label={t.views.nowPlaying.upNext}>
         <div class="np-next-head">
           <h3>{t.views.nowPlaying.upNext}</h3>
@@ -74,7 +74,7 @@
     font-weight: 600;
   }
 
-  /* "Up next" strip under the lyrics (#119). */
+  /* "Up next" strip under the lyrics (gitea#119). */
   .np-next {
     flex: none;
     margin-top: 8px;

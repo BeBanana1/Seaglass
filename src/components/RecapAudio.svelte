@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Audio side of the recap (#524): qualities, bit-perfect share and formats played most,
+  // Audio side of the recap (gitea#524): qualities, bit-perfect share and formats played most,
   // over the listens recorded with their format. Counts come from the backend (`recap`), the
   // page only shows them as percentages.
   import type { AudioRecap } from "../lib/ipc";

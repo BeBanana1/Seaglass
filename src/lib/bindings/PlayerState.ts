@@ -18,16 +18,16 @@ stream: StreamFormat | null,
  */
 output: AudioParams | null, 
 /**
- * Format actually written to the output (#245): Windows mix in shared mode, format
+ * Format actually written to the output (gitea#245): Windows mix in shared mode, format
  * opened on the device in exclusive mode. `None` on Android.
  */
 deviceFormat: AudioParams | null, outputDriver: string | null, 
 /**
- * WASAPI exclusive mode active (#245).
+ * WASAPI exclusive mode active (gitea#245).
  */
 exclusive: boolean, 
 /**
- * Output device actually in use (#79).
+ * Output device actually in use (gitea#79).
  */
 outputDevice: OutputDevice | null, 
 /**
@@ -39,7 +39,7 @@ loading: boolean, paused: boolean, buffering: boolean, idle: boolean,
  */
 timePos: number, duration: number, 
 /**
- * Position up to which the current track is already in memory, in seconds (#453); 0 if
+ * Position up to which the current track is already in memory, in seconds (gitea#453); 0 if
  * unknown. Rounded to the second by `set_cached`.
  */
 cached: number, 
@@ -52,40 +52,40 @@ nextReady: boolean, shuffle: boolean, repeat: Repeat, hasPrevious: boolean, hasN
  */
 volume: Volume, 
 /**
- * Hi-res edition offered for the current track ("Ask" setting, #59): its format, the
+ * Hi-res edition offered for the current track ("Ask" setting, gitea#59): its format, the
  * album in `hires_edition`.
  */
 hiresOffer: StreamFormat | null, 
 /**
- * Normalization gain applied to the current track, in dB (#82); `None` if the signal
+ * Normalization gain applied to the current track, in dB (gitea#82); `None` if the signal
  * is not modified (setting off, gain unknown or zero).
  */
 normalization: number | null, 
 /**
- * Equalizer profile applied (#428); `None` if the equalizer is off.
+ * Equalizer profile applied (gitea#428); `None` if the equalizer is off.
  */
 equalizer: string | null, 
 /**
- * Active sleep timer (#85).
+ * Active sleep timer (gitea#85).
  */
 sleep: SleepState | null, 
 /**
- * mpv is not running (failed launch or stop), with its probable cause (#92). In the
+ * mpv is not running (failed launch or stop), with its probable cause (gitea#92). In the
  * state rather than a toast: the launch failure comes before the webview listens.
  */
 mpvIssue: MpvIssue | null, 
 /**
- * The current track comes from a chosen soundtrack (easter egg #399), recomputed on
+ * The current track comes from a chosen soundtrack (easter egg gitea#399), recomputed on
  * each emission.
  */
 soundtrack: boolean, 
 /**
- * The queue stopped by itself, nothing follows (easter egg #399); reset to false at
+ * The queue stopped by itself, nothing follows (easter egg gitea#399); reset to false at
  * the next load. `idle` is not enough: it is also true at startup.
  */
 ended: boolean, 
 /**
- * Blind test game in progress (#434): no `track` until the round is
+ * Blind test game in progress (gitea#434): no `track` until the round is
  * revealed.
  */
 blindTest: boolean, };

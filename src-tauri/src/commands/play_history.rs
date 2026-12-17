@@ -1,4 +1,4 @@
-//! Local listening history (#202): the "Played in Seaglass" section of the home page, most
+//! Local listening history (gitea#202): the "Played in Seaglass" section of the home page, most
 //! played albums for "Featured", clearing. Plays are recorded by the actor
 //! (`player/listen.rs`); nothing is sent to TIDAL.
 

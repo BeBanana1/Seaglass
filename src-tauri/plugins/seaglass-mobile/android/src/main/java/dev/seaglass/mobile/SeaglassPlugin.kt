@@ -41,7 +41,7 @@ class EngineArgs {
     var on: Boolean? = null
     var level: Int? = null
     var muted: Boolean? = null
-    /** Equalizer (#467) with `play` and `currentGain`; `null` = disabled. */
+    /** Equalizer (gitea#467) with `play` and `currentGain`; `null` = disabled. */
     internal var eq: EqSpec? = null
 }
 
@@ -58,11 +58,11 @@ class InstallArgs {
 /**
  * Commands that need the activity, or that only run at launch (event channels). The ones
  * that the player, the media session and the secrets send along the way go through
- * `Bridge` (#169): the app may then have been swiped away from recents.
+ * `Bridge` (gitea#169): the app may then have been swiped away from recents.
  */
 @TauriPlugin
 class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
-    /** The app's WebView: the keyboard height is passed to it (#251). */
+    /** The app's WebView: the keyboard height is passed to it (gitea#251). */
     override fun load(webView: WebView) {
         KeyboardInset.watch(webView)
     }
@@ -112,7 +112,7 @@ class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve()
     }
 
-    /** Drive mode (#193): the screen stays on while it is open. */
+    /** Drive mode (gitea#193): the screen stays on while it is open. */
     @Command
     fun keepScreenOn(invoke: Invoke) {
         val args = invoke.parseArgs(ScreenArgs::class.java)
@@ -123,7 +123,7 @@ class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    /** Notifications for new releases turned on (#435): Android 13+ permission. */
+    /** Notifications for new releases turned on (gitea#435): Android 13+ permission. */
     @Command
     fun requestNotifications(invoke: Invoke) {
         activity.runOnUiThread {
@@ -156,7 +156,7 @@ class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
     private var loginInProgress = false
 
     /**
-     * TIDAL sign-in (#24): Android has only one WebView for the app, so the sign-in page
+     * TIDAL sign-in (gitea#24): Android has only one WebView for the app, so the sign-in page
      * opens in a separate WebView, without Tauri IPC. The first navigation to the redirect
      * is blocked and its URL handed back to Rust, which extracts the PKCE code from it.
      */
@@ -191,7 +191,7 @@ class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
 
             webView.settings.javaScriptEnabled = true
             webView.settings.domStorageEnabled = true
-            // Web pages only (#145): no device files (true by default before Android 11)
+            // Web pages only (gitea#145): no device files (true by default before Android 11)
             // and no content providers.
             webView.settings.allowFileAccess = false
             webView.settings.allowContentAccess = false
@@ -237,7 +237,7 @@ class SeaglassPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     /**
-     * Sign-in page data (#258), before and after use: TIDAL's web session must not survive,
+     * Sign-in page data (gitea#258), before and after use: TIDAL's web session must not survive,
      * and a new sign-in may pick another account. `CookieManager` is shared by the whole
      * process, but the app's interface has no cookies.
      */

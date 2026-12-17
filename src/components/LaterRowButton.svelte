@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Bookmark button on "Save for later" track rows (#249), mounted only when `laterButton` is set.
+  // Bookmark button on "Save for later" track rows (gitea#249), mounted only when `laterButton` is set.
   import type { TrackId } from "../lib/ipc";
   import { isLaterPending, isSavedForLater, toggleLater } from "../lib/stores/later.svelte";
   import { t } from "../lib/i18n.svelte";

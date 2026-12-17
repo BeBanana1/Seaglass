@@ -1,12 +1,12 @@
 //! Choice of a track's stream: its own, or that of another hi-res edition of the same
-//! recording (#18). Runs outside the actor, in the network resolution.
+//! recording (gitea#18). Runs outside the actor, in the network resolution.
 //!
 //! - Next track (preload 30 s before the end): lookup then stream, one after the other; the
 //!   time spent is invisible.
 //! - Current track: the lookup runs in parallel with the original stream and cannot delay
 //!   the start by more than `CURRENT_LOOKUP_LIMIT`. An answer already in the cache avoids
 //!   requesting the original stream.
-//! - "Ask" mode (#59): the original track starts without waiting, `find_offer` then looks
+//! - "Ask" mode (gitea#59): the original track starts without waiting, `find_offer` then looks
 //!   for the edition to offer.
 
 use std::time::Duration;
@@ -107,7 +107,7 @@ pub(super) async fn find_offer(
 }
 
 impl Player {
-    /// "Ask" mode (#59): looks up in the background the hi-res edition to offer for the
+    /// "Ask" mode (gitea#59): looks up in the background the hi-res edition to offer for the
     /// current track, unless its album already got an answer. Removes any previous offer
     /// (other track, other setting).
     pub(super) fn maybe_offer_hires(&mut self) {
@@ -116,7 +116,7 @@ impl Player {
             h.abort();
         }
         self.state.hires_offer = None;
-        // Not during a blind test (#434): the banner would name the album.
+        // Not during a blind test (gitea#434): the banner would name the album.
         if self.hires_upgrade != HiresUpgrade::Ask || !self.loaded || self.blind.is_some() {
             return;
         }
@@ -168,7 +168,7 @@ fn lookup_result(track: &Track, result: crate::tidal::Result<Option<Track>>) -> 
 
 /// The other edition's stream is only kept if it is really hi-res and, if the original
 /// stream is known, better on one axis without being worse on the other.
-/// Also used by the track info (#3) to say whether the edition would be played.
+/// Also used by the track info (gitea#3) to say whether the edition would be played.
 pub fn is_better(candidate: &StreamFormat, original: Option<&StreamFormat>) -> bool {
     if candidate.quality != AudioQuality::HiResLossless {
         return false;

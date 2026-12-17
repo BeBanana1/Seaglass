@@ -1,4 +1,4 @@
-// Global shortcuts (#413): capturing a key combination from the keyboard and displaying it.
+// Global shortcuts (gitea#413): capturing a key combination from the keyboard and displaying it.
 // Pure logic, tested (`hotkeys.test.ts`). The format (`Ctrl+Alt+KeyL`) is the one read by
 // `global-hotkey` on the Rust side; the key is `KeyboardEvent.code`, independent of the layout.
 

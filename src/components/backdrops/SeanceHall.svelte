@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Seance backdrop (#339): the dark theater. Red velvet curtains on the edges (folds as
+  // Seance backdrop (gitea#339): the dark theater. Red velvet curtains on the edges (folds as
   // gradients), projector beam coming down from the top, rows of seats in silhouette
   // at the bottom, fixed film grain (`feTurbulence`). Nothing is animated.
   let { intense = false }: { intense?: boolean } = $props();

@@ -1,6 +1,6 @@
-// Blind test (#434) in the mock backend: enough to go through the game's screens.
+// Blind test (gitea#434) in the mock backend: enough to go through the game's screens.
 // The real logic (draw, answer matching) is in Rust; a rough comparison is enough here.
-// With the Jam (#441, `?jam=1`), two mock guests play: Léa answers as soon as the round
+// With the Jam (gitea#441, `?jam=1`), two mock guests play: Léa answers as soon as the round
 // starts and finds the artist, Max never answers.
 
 import type {
@@ -63,7 +63,7 @@ export function blindTestMock({ state, track, emit }: Deps) {
     view.revealAt = view.party.jam ? Date.now() + 35_000 : null;
     hostPending = null;
     for (const p of view.players) p.answered = p.name === "Léa";
-    // Simulated loading (#445): the clip only starts after a while.
+    // Simulated loading (gitea#445): the clip only starts after a while.
     view.clipPlaying = false;
     Object.assign(state, {
       track: null,

@@ -1,6 +1,6 @@
-//! Detailed track info (#3), on demand: metadata from `tracks/{id}` (BPM, key, copyright,
+//! Detailed track info (gitea#3), on demand: metadata from `tracks/{id}` (BPM, key, copyright,
 //! position) and the real format from `playbackinfopostpaywall` (depth, frequency, MPD
-//! bitrate, ReplayGain). Verified on 2026-10-30. Credits: `credits.rs` (#84).
+//! bitrate, ReplayGain). Verified on 2026-10-30. Credits: `credits.rs` (gitea#84).
 //!
 //! The format needs one playback request per track: it is only requested when the panel
 //! opens, never for a list. The initialization segment is not downloaded.

@@ -4,7 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 
 /**
- * Pin to play (#335): target of the icon shortcuts (`PinShortcuts`) and of the
+ * Pin to play (gitea#335): target of the icon shortcuts (`PinShortcuts`) and of the
  * `seaglass://pin/<key>` link, which Samsung's Modes and Routines can open. No UI, like
  * `DriveActivity`: the key goes to Rust (held by `Playback` if the app was not running),
  * which validates it; the app comes back to the foreground, then the activity closes.

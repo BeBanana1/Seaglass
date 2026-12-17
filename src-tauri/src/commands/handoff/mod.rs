@@ -1,5 +1,5 @@
-//! Linked computer and playback handoff (#414), phone side: "Resume here", "Continue on
-//! the PC", remote control of the PC (#176) and history sync (#430). Linking it is in
+//! Linked computer and playback handoff (gitea#414), phone side: "Resume here", "Continue on
+//! the PC", remote control of the PC (#176) and history sync (gitea#430). Linking it is in
 //! `link.rs`.
 
 pub mod link;
@@ -121,7 +121,7 @@ pub async fn remote_control_action(
     remote.send_action(&app, action).await
 }
 
-/// Syncs the listening history with the linked computer (#430): `force` for the
+/// Syncs the listening history with the linked computer (gitea#430): `force` for the
 /// Settings button, otherwise nothing if the last sync is very recent (opening the
 /// statistics). Date of the last successful sync, `null` without a linked computer.
 #[tauri::command]

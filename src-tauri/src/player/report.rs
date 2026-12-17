@@ -169,7 +169,7 @@ async fn run(tidal: Arc<TidalClient>, store: Arc<Store>) {
 }
 
 /// Hooks of the player: each one feeds `PlayLogTracker` and queues what it ends. Nothing
-/// during a blind test (#434): its clips are not listens.
+/// during a blind test (gitea#434): its clips are not listens.
 impl Player {
     /// Stream started at entry 0 from `start` s; `album`: the served track's album.
     pub(super) fn log_loaded(&mut self, session: PlaybackSession, album: u64, start: f64) {
@@ -230,7 +230,7 @@ impl Player {
         self.send_logs(ended);
     }
 
-    /// Ends the current listen for the closing save (#260), to be awaited with it.
+    /// Ends the current listen for the closing save (gitea#260), to be awaited with it.
     pub(super) fn log_close_for_exit(&mut self) -> Option<impl Future<Output = ()> + use<>> {
         let ended = self.playlog.close(now_ms())?;
         let (tidal, store) = (Arc::clone(&self.tidal), self.store.clone()?);

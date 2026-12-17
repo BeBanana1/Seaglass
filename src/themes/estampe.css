@@ -1,4 +1,4 @@
-/* Estampe theme (#338): Japanese woodblock print.
+/* Estampe theme (gitea#338): Japanese woodblock print.
    Tokens (paper, inks, double frames) are in app.css; here, what tokens cannot express:
    vermilion seal, titles, home banner as a framed print.
    Per-component-class overrides (higher specificity than Svelte's scoped styles). */

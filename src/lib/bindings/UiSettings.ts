@@ -14,69 +14,69 @@ import type { Zoom } from "./Zoom";
 
 export type UiSettings = { theme: Theme, 
 /**
- * Order and hidden sections of the home page (#21, #22).
+ * Order and hidden sections of the home page (gitea#21, gitea#22).
  */
 home: HomeLayout, 
 /**
- * Sidebar shortcuts, in display order (#10).
+ * Sidebar shortcuts, in display order (gitea#10).
  */
 pins: Array<Pin>, 
 /**
- * Accent color chosen for each theme (`#rrggbb`, #23, #250); a theme not there: the accent
+ * Accent color chosen for each theme (`#rrggbb`, gitea#23, gitea#250); a theme not there: the accent
  * of its CSS.
  */
 accents: { [key in Theme]?: string }, 
 /**
- * Favorite themes (#390), family ids, at the top of the settings gallery.
+ * Favorite themes (gitea#390), family ids, at the top of the settings gallery.
  */
 favoriteThemes: Array<Theme>, 
 /**
- * App language (#7); `system` follows Windows' display language.
+ * App language (gitea#7); `system` follows Windows' display language.
  */
 language: LanguagePref, 
 /**
- * Sort remembered per playlist and for the liked tracks, newest first (#93).
+ * Sort remembered per playlist and for the liked tracks, newest first (gitea#93).
  */
 sorts: Array<ListSort>, 
 /**
- * Closing the main window: quit, or minimize to the notification area (#83).
+ * Closing the main window: quit, or minimize to the notification area (gitea#83).
  */
 closeAction: CloseAction, 
 /**
- * Discord presence (#215): show the current track to one's contacts. Off by default.
+ * Discord presence (gitea#215): show the current track to one's contacts. Off by default.
  */
 discord: boolean, 
 /**
- * Interface size in percent (#337), specific to each device; one value of `zoom::LEVELS`.
+ * Interface size in percent (gitea#337), specific to each device; one value of `zoom::LEVELS`.
  */
 zoom: Zoom, 
 /**
- * Interface animations (#351): follow the system, reduce them or keep them.
+ * Interface animations (gitea#351): follow the system, reduce them or keep them.
  */
 motion: Motion, 
 /**
- * Interface easter eggs (#399), on by default.
+ * Interface easter eggs (gitea#399), on by default.
  */
 easterEggs: EasterEggs, 
 /**
- * Content hidden from what the service offers (#368).
+ * Content hidden from what the service offers (gitea#368).
  */
 content: ContentFilter, 
 /**
- * Global keyboard shortcuts (#413, desktop), off by default.
+ * Global keyboard shortcuts (gitea#413, desktop), off by default.
  */
 globalShortcuts: GlobalShortcuts, 
 /**
- * Periodic update check (#452), on by default. Without a built-in update address, the
+ * Periodic update check (gitea#452), on by default. Without a built-in update address, the
  * switch is not offered.
  */
 autoUpdates: DefaultOn, 
 /**
- * Jam (#452): off, it disappears from the UI (Settings, "Now playing").
+ * Jam (gitea#452): off, it disappears from the UI (Settings, "Now playing").
  */
 jam: DefaultOn, 
 /**
- * Notification of the followed artists' new releases (#435). Off by default.
+ * Notification of the followed artists' new releases (gitea#435). Off by default.
  */
 releaseNotifications: boolean, 
 /**

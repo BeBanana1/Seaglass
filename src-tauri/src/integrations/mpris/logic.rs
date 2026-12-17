@@ -1,4 +1,4 @@
-//! Pure MPRIS logic (#312): what the D-Bus server exposes and what it must signal, computed from
+//! Pure MPRIS logic (gitea#312): what the D-Bus server exposes and what it must signal, computed from
 //! `NowPlaying`. Compiled everywhere for the tests, used on Linux.
 
 #![cfg_attr(not(target_os = "linux"), allow(dead_code))]

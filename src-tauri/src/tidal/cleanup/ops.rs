@@ -1,4 +1,4 @@
-//! Order and inverse of a playlist's changes (#382), without network.
+//! Order and inverse of a playlist's changes (gitea#382), without network.
 //!
 //! The changes chosen in « Clean up » refer to the positions of the list read. They are
 //! applied from the last position to the first: removing a track only shifts those that

@@ -16,7 +16,7 @@ export type BlindTestView = { title: string, mode: BlindMode, phase: BlindPhase,
  */
 results: Array<BlindRoundResult>, party: BlindParty, 
 /**
- * Ranking (#441); only the host in a solo game.
+ * Ranking (gitea#441); only the host in a solo game.
  */
 players: Array<BlindPlayer>, 
 /**
@@ -24,6 +24,6 @@ players: Array<BlindPlayer>,
  */
 revealAt: number | null, 
 /**
- * The clip really plays (#445): the ring only starts then.
+ * The clip really plays (gitea#445): the ring only starts then.
  */
 clipPlaying: boolean, };

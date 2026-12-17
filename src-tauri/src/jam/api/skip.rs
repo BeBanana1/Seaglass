@@ -1,4 +1,4 @@
-//! Guest vote to skip the current track (#433), if the host allows it.
+//! Guest vote to skip the current track (gitea#433), if the host allows it.
 //!
 //! Fixed threshold chosen by the host (`JamRules::skip_votes`): the host does not know
 //! how many guests are looking at the page, so a threshold relative to "present" guests

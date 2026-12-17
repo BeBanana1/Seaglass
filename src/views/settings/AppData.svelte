@@ -40,7 +40,7 @@
   }
 </script>
 
-<!-- #202: listens kept locally (home, "Featured"). -->
+<!-- gitea#202: listens kept locally (home, "Featured"). -->
 <div class="group">
   <h2>{t.settings.playHistory}</h2>
   <div class="setting-row">
@@ -53,7 +53,7 @@
   </div>
 </div>
 
-<!-- #192: log and crash report kept locally, copied for an issue. -->
+<!-- gitea#192: log and crash report kept locally, copied for an issue. -->
 <div class="group">
   <h2>{t.settings.logs}</h2>
   <p class="hint">{t.settings.logsHint}</p>
@@ -68,7 +68,7 @@
   </div>
 </div>
 
-<!-- #330: library exported as JSON and CSV (desktop: Documents folder). -->
+<!-- gitea#330: library exported as JSON and CSV (desktop: Documents folder). -->
 {#if desktop}
   <div class="group">
     <h2>{t.settings.libraryExport}</h2>
@@ -88,7 +88,7 @@
   </div>
 {/if}
 
-<!-- #352: settings copied as JSON, pasted on another device. -->
+<!-- gitea#352: settings copied as JSON, pasted on another device. -->
 <div class="group">
   <h2>{t.settings.backup}</h2>
   <p class="hint">{t.settings.backupHint}</p>

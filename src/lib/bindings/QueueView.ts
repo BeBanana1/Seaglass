@@ -12,10 +12,10 @@ manual: Array<Track>,
  */
 upcoming: Array<Track>, 
 /**
- * Starting track when the context is a radio that extends the queue (#78).
+ * Starting track when the context is a radio that extends the queue (gitea#78).
  */
 radio: Track | null, 
 /**
- * Where the current track comes from ("Playing from", #124), if it comes from the context.
+ * Where the current track comes from ("Playing from", gitea#124), if it comes from the context.
  */
 source: PlaySource | null, };
