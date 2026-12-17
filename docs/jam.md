@@ -8,7 +8,7 @@ The relay (`relay/`) is deployed apart from the app, on the maintainer's server 
 
 - **2026-11-05**: crate 0.1.0, which could not report its version yet.
 - **0.2.0** (2026-12-08, #217): `/version`. It also carries everything marked as relay changes below since then, among them the device tunnels (gitea#430) and the 2026-11-25 / 2026-12-05 audit fixes (#164). **Deployed**: `/version` answered `seaglass-relay 0.2.0 0653aec3` on 2026-12-17 (the merge of #231, 2026-12-09; the deploy date itself was not recorded).
-- **Since that deploy**, without a version bump: serde 1.0.230 in place of the yanked 1.0.229 in `relay/Cargo.lock` (#248), and comment-only changes (`#n` → `gitea#n`, #247) in the relay and the page. Not deployed.
+- **0.2.1** (2026-12-17, #263): the bump the changes since 0.2.0 went without, so that `/version` tells whether they are out. serde 1.0.230 in place of the yanked 1.0.229 in `relay/Cargo.lock` (#248), and comment-only changes (`#n` → `gitea#n`, #247) in the relay and the page. **Not deployed yet.**
 
 Record each deploy here (date, version, commit) after checking `/version` from outside.
 
