@@ -10,18 +10,24 @@
 # than at <base>. Every file counts except Markdown (`relay/README.md`): the lockfile
 # changes the binary, the Dockerfile and `docker-compose.yml` the deployment, and comments
 # in the page's scripts are served to guests as they are.
-# Without a base, or with one not in the history (push to main, scheduled or manual run):
-# nothing to compare.
+# Without a base (push to main, scheduled or manual run): nothing to compare. A base given but
+# not in the history fails, rather than passing without checking anything (shallow checkout).
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
 base=${1:-}
 head=${2:-HEAD}
-if [[ -z "$base" ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+if [[ -z "$base" ]]; then
   echo "No base commit: nothing to compare."
   exit 0
 fi
+for rev in "$base" "$head"; do
+  if ! git cat-file -e "$rev^{commit}" 2>/dev/null; then
+    echo "::error::$rev is not in the history: fetch it (full history in CI: fetch-depth: 0)."
+    exit 1
+  fi
+done
 
 changed=$(git diff --name-only "$base" "$head" -- relay/ src-tauri/src/jam/page/ \
   ':(exclude,glob)**/*.md')
@@ -30,9 +36,9 @@ if [[ -z "$changed" ]]; then
   exit 0
 fi
 
-# The `version` key of the `[package]` table, not a dependency's.
+# The `version` key of the `[package]` table, not a dependency's. Empty if the file is missing.
 version_at() {
-  git show "$1:relay/Cargo.toml" 2>/dev/null | awk '
+  { git show "$1:relay/Cargo.toml" 2>/dev/null || true; } | awk '
     /^[[:space:]]*\[/ { in_package = ($0 ~ /^[[:space:]]*\[package\][[:space:]]*$/); next }
     in_package && /^[[:space:]]*version[[:space:]]*=/ {
       sub(/^[^"]*"/, ""); sub(/".*$/, ""); print; exit

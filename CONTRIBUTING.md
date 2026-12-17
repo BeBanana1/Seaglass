@@ -51,6 +51,7 @@ Tests marked `#[ignore]` (`cargo test live_… -- --ignored`) call the real TIDA
 - One branch per issue, named `issue-<n>-<topic>`, and a pull request to `main` with `Closes #<n>` (from a fork if you are not a collaborator). CI (GitHub Actions) must pass.
 - The project's former Gitea repository is now a private archive. In code and docs its issues and PRs are written `gitea#n`; a bare `#n` is a GitHub issue or PR. Commit messages older than 2026-11-22 and `CHANGELOG.md` entries up to 0.5.106 still write Gitea numbers (up to 528) as `#n`.
 - **Version**: any change to the shipped app (code, config, dependencies) bumps the patch number in `VERSION` **and** in `src-tauri/Cargo.toml`, and adds a one-line entry at the top of [`CHANGELOG.md`](CHANGELOG.md) (prefix `Android:`, `Windows:`, `Linux:` or `Desktop:` when it concerns one platform only; the app shows this log to users). Documentation alone (`*.md`) does not change the version. CI checks this (`scripts/check-version.sh`).
+- **Jam relay version**: any change to `relay/` or to the guest page it embeds (`src-tauri/src/jam/page/`), Markdown aside, bumps the version in `relay/Cargo.toml` and the crate's own entry in `relay/Cargo.lock` (`cargo check` in `relay/`), so that the relay's `/version` says a redeploy is due. CI checks this (`scripts/check-relay-version.sh`).
 - What you learn while working (verified endpoint, measurement, pitfall, decision and its reason) goes into the area's file in `docs/`, in the same pull request.
 
 ## AI assistants
