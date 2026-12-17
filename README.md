@@ -29,6 +29,7 @@ Current version: see [`VERSION`](VERSION); what's new in [`CHANGELOG.md`](CHANGE
 
 - FLAC playback up to 24-bit / 192 kHz, with an album's hi-res edition when there is one. On Android, one quality for Wi-Fi and another for mobile data (Low, High in AAC, Lossless, Max), optionally lowered when the battery is low.
 - Gapless playback: the next track is preloaded 30 s before the end.
+- A lost connection reloads the track where it stopped (retried for about 30 s, then paused) instead of moving on with the rest missing.
 - **WASAPI exclusive mode** on Windows: the audio output is reserved for Seaglass, with no mixing or resampling.
 - **Parametric equalizer** (peaks, shelves, preamp), named profiles, AutoEQ profile import, response curve; on desktop, remembered for each audio output.
 - Live signal path: format received, decoding, format sent to the output, how much of the track is already in memory.
@@ -37,7 +38,7 @@ Current version: see [`VERSION`](VERSION); what's new in [`CHANGELOG.md`](CHANGE
 - Queue: original context, "Play next", "Add to queue", shuffle, repeat (all / one track), previous, save the queue as a playlist, "Undo" button after a removal.
 - Queue, position and volume restored at startup, optional resume of playback on launch.
 - Track radio, mixes, automatic radio at the end of the queue.
-- **Playback handoff and remote control** between the computer and the Android app ("Resume here", "Continue on the computer", plus controlling the linked computer's playback, queue and volume — including hardware volume keys — directly from the Android app through a unified device picker), over the local network or through the relay, end-to-end encrypted.
+- **Playback handoff and remote control** between the computer and the Android app ("Resume here", "Continue on the computer", plus controlling the linked computer's playback, queue and volume — including hardware volume keys — directly from the Android app through a unified device picker), end-to-end encrypted. Remote control works on the local network; handoff and the shared history also go through the relay.
 - Android, screen off: the audio chip decodes AAC when it can (offload), and the player puts little load on the CPU (measurements in "Compared with the official app").
 
 ### Catalog and library
@@ -71,7 +72,8 @@ Guests add tracks to the queue from their phone, with no app or account: they sc
 - 23 themes (25 variants with light and dark modes), each with its own look: **Seaglass** (frosted glass over the cover art, colors matched to the album), **Studio**, **Atelier**, **Midnight** (pure black, for OLED screens), **Acidwave**, **Surrealism**, **Solarpunk**, **Cyberpunk**, **Neumorphism**, **Terminal**, **Risograph**, **Bauhaus**, **Aero**, **Alloy**, **Estampe**, **Art Deco**, **Cassette**, **Showing**, **Ship Computer**, **Film Noir**, **Grand Hotel**, **Desert** and **Title Sequence**.
 - Per-theme accent color, interface size (80 to 150 %, desktop), reduced or full animations.
 - French and English, following the system language or chosen.
-- Desktop: command palette (Ctrl+K) to go to a page, run an action or search, and shortcuts Space, `/`, Ctrl+M (mini player), Ctrl+A, Ctrl+↑ / Ctrl+↓ (volume), Ctrl+,, Esc, Alt+←, F11, Ctrl+"+" / "-" / 0.
+- Keyboard and screen reader support (focus kept in dialogs, track changes announced), and WCAG AA text contrast in every theme.
+- Desktop: command palette (Ctrl+K) to go to a page, run an action or search, and shortcuts Space, `/`, Ctrl+M (mini player), Ctrl+A, Ctrl+↑ / Ctrl+↓ (volume), Ctrl+,, Esc, Alt+← / Alt+→ (also the mouse side buttons), F11, Ctrl+"+" / "-" / 0.
 - Settings backup as text, to paste into Seaglass on another device.
 - A few easter eggs on certain days, which can be turned off.
 
@@ -80,7 +82,7 @@ Guests add tracks to the queue from their phone, with no app or account: they sc
 - **Windows**: media keys and media flyout (SMTC), taskbar thumbnail playback buttons, notification area icon, launch at sign-in, Discord presence.
 - **Linux**: media controls through MPRIS (media keys, desktop applet, `playerctl`, KDE Connect), desktop notifications, Discord presence.
 - **Desktop**: optional global keyboard shortcuts, always-on-top mini player, **remote control** from a phone's browser on the same Wi-Fi.
-- **Android**: media notification and session (headphones, car stereo, watch), remote control of the linked computer from the app, home screen widget, pins as app icon shortcuts, full-screen driving mode with large tiles.
+- **Android**: media notification and session (headphones, car stereo, watch), Android Auto (controls, pins browsable from the car screen), remote control of the linked computer from the app, home screen widget, pins as app icon shortcuts, full-screen driving mode with large tiles.
 - Signed automatic updates on all three platforms.
 - Logs and crash reports kept locally, copyable from Settings › Application.
 
@@ -136,7 +138,7 @@ Same playlist, in FLAC 16-bit / 44.1 kHz in both apps: Seaglass streamed it, the
 
 - **Better**: less battery, screen off as well as on. A different quality on Wi-Fi and mobile data, optionally lowered when the battery is low. On mobile data, the audio chip decodes AAC (offload), if Dolby Atmos is turned off in the phone's settings.
 - **Also in Seaglass**, with no verified comparison: driving mode with large tiles, the widget and pins as app icon shortcuts.
-- **Worse**: Android Auto only lists the pins, and only once Seaglass has been opened on the phone since it started. Being installed outside the Play Store, it only appears in the car after turning on *Unknown sources* once in Android Auto's developer settings (Android Auto settings, tap *Version* 10 times). In Max quality, 24-bit is reduced to 16-bit, and there is no bit-perfect output to a USB DAC. Scrolling is a little less smooth. The APK installs outside the Play Store.
+- **Worse**: Android Auto only lists the pins, and only once Seaglass has been opened on the phone since it started. Being installed outside the Play Store, it only appears in the car after turning on *Unknown sources* once in Android Auto's developer settings (Android Auto settings, tap *Version* 10 times). No bit-perfect output: Android's mixer still mixes and resamples (Max quality's 24 bits only reach a USB DAC), and Bluetooth re-encodes. Scrolling is a little less smooth.
 
 ## Installation
 
@@ -209,7 +211,7 @@ To provide yourself:
 |---|---|---|
 | `TIDAL_CLIENT_ID` / `TIDAL_CLIENT_SECRET` | signing in | `.env` (see [`docs/tidal.md`](docs/tidal.md)) |
 | Updater key (`tauri signer generate -w ~/.tauri/seaglass.key`) | publishing desktop updates | outside the repository; the public key is built in from the `.pub` |
-| `SEAGLASS_UPDATE_BASE_URL` + a public HTTPS folder | publishing versions | `.env`; `SEAGLASS_RELEASE_DEST` (and `SEAGLASS_RELEASE_DEST_URL` when using GitHub releases) for uploading |
+| `SEAGLASS_UPDATE_BASE_URL`: your GitHub releases or a public HTTPS folder | publishing versions | `.env`; `SEAGLASS_GITHUB_REPO` and a token for the GitHub release, `SEAGLASS_RELEASE_DEST` for uploading to a folder |
 | Android keystore | publishing the APK | see [`docs/android.md`](docs/android.md) |
 | `SEAGLASS_RELAY_BASE_URL` / `SEAGLASS_RELAY_KEY` + a relay | online Jam, playback handoff | `.env`, and [`relay/`](relay/README.md) |
 | `DISCORD_CLIENT_ID` | Discord presence | `.env` |
@@ -219,12 +221,13 @@ To provide yourself:
 # Relay for the online Jam and playback handoff (optional)
 SEAGLASS_RELAY_BASE_URL=https://jam.example.org
 SEAGLASS_RELAY_KEY=...
-# Updates folder (optional; set by the release scripts)
+# Updates (optional; required by the release scripts): your GitHub releases
+# (https://github.com/<owner>/<repo>/releases/latest/download) or a public folder
 SEAGLASS_UPDATE_BASE_URL=https://updates.example.org/seaglass
 ```
 
 - **Relay**: anyone can host their own (folder [`relay/`](relay/README.md), same `SEAGLASS_RELAY_KEY` as the app). In the app, Settings › Application › Relay also lets you pick another one, with its key, or turn it off. Without a relay, the Jam still works on the local network (computer), and the "Jam" switch removes it from the app.
-- **Updates**: the app only installs versions signed by the key whose public part is built in (`SEAGLASS_UPDATER_PUBKEY`, which the release scripts read from `<private key>.pub`; APK certificate on Android). To publish your own versions, you therefore need your own key, your own folder, and to build them into your build. Without an address or a key, the app offers no updates; with them, automatic checking can be turned off in Settings › Application.
+- **Updates**: the app only installs versions signed by the key whose public part is built in (`SEAGLASS_UPDATER_PUBKEY`, which the release scripts read from `<private key>.pub`; APK certificate on Android). To publish your own versions, you therefore need your own key, your own GitHub releases or folder, and to build them into your build. Without an address or a key, the app offers no updates; with them, automatic checking can be turned off in Settings › Application.
 
 ## Publishing a version
 

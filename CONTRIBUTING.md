@@ -32,6 +32,8 @@ pnpm test
 
 On Windows, the end-to-end smoke tests (`e2e/`, the real app against a fake TIDAL server, no account needed) also run in CI: `pnpm --dir e2e install`, `pnpm --dir e2e build` and `pnpm --dir e2e test`. They also run next to an installed Seaglass, which they never touch ([`docs/release.md`](docs/release.md), "End-to-end tests").
 
+CI also compiles the Android-only code (`android` job: clippy for `aarch64-linux-android`, then the plugin's Kotlin). Before a pull request that touches `#[cfg(target_os = "android")]` code or `src-tauri/plugins/seaglass-mobile/`, the same check runs locally without building an APK: [`docs/android.md`](docs/android.md), "Checking the Android code without a release".
+
 Tests marked `#[ignore]` (`cargo test live_… -- --ignored`) call the real TIDAL API or a real mpv, and some **modify the account**: read the test before running it.
 
 ## Conventions
