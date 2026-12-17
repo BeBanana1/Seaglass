@@ -11,6 +11,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.206
+
+- Android: the car library (pins and their tracks) only answers Android Auto and the system, no longer any app installed on the phone (#245).
+
 ## 0.5.205
 
 - chore: `serde` 1.0.230, the yanked 1.0.229 replaced (#248).
