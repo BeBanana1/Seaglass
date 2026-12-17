@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -23,10 +24,11 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
+import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Android Auto's library (#204), as Rust serves it (`integrations/car.rs`). Kotlin only
+ * Android Auto's library (#204), as Rust serves it (`integrations/car/`). Kotlin only
  * translates: a request goes to Rust through the session's actions (`browse`, `carPlay`)
  * and the answer comes back through `Bridge` (`browseResult`, `carPlayResult`), which
  * completes the future kept here.
@@ -38,6 +40,8 @@ import org.json.JSONObject
 internal object CarLibrary {
     const val ROOT = "root"
     const val PINS = "pins"
+
+    private const val TAG = "SeaglassPlayback"
 
     /** A pin's list is read from TIDAL: a slow network must not leave the car waiting. */
     private const val TIMEOUT_MS = 20_000L
@@ -132,20 +136,30 @@ internal object CarLibrary {
         return future
     }
 
-    /** Answer of Rust (`browseResult`), on the calling thread. */
+    /**
+     * Answer of Rust (`browseResult`), on the calling thread. The request is already taken off
+     * the pending ones and its timeout cancelled: a malformed answer must still complete the
+     * car's future, with an error, or the car would wait for good (GitHub #249).
+     */
     fun complete(appContext: Context, args: JSONObject) {
-        val request = args.getString("request")
+        val request = args.optString("request")
         val entry = synchronized(this) { pendingBrowse.remove(request) } ?: return
         main.removeCallbacks(entry.timeout)
-        if (!args.isNull("error")) {
-            val code = errorCode(args.optString("code", ""))
-            entry.future.set(LibraryResult.ofError(SessionError(code, args.getString("error"))))
-            return
+        val result = try {
+            if (!args.isNull("error")) {
+                val code = errorCode(args.optString("code", ""))
+                LibraryResult.ofError(SessionError(code, args.getString("error")))
+            } else {
+                val list = args.getJSONArray("items")
+                val items = (0 until list.length()).map { item(appContext, list.getJSONObject(it)) }
+                synchronized(this) { items.forEach { known[it.mediaId] = it } }
+                LibraryResult.ofItemList(slice(items, entry.page, entry.pageSize), null)
+            }
+        } catch (e: JSONException) {
+            Log.w(TAG, "malformed car library answer", e)
+            LibraryResult.ofError<ImmutableList<MediaItem>>(SessionError.ERROR_UNKNOWN)
         }
-        val list = args.getJSONArray("items")
-        val items = (0 until list.length()).map { item(appContext, list.getJSONObject(it)) }
-        synchronized(this) { items.forEach { known[it.mediaId] = it } }
-        entry.future.set(LibraryResult.ofItemList(slice(items, entry.page, entry.pageSize), null))
+        entry.future.set(result)
     }
 
     /** An item the car already received (`onGetItem`). */
@@ -189,12 +203,22 @@ internal object CarLibrary {
         return future
     }
 
-    /** Answer of Rust (`carPlayResult`), hopping to the main thread before completing Media3. */
+    /**
+     * Answer of Rust (`carPlayResult`), hopping to the main thread before completing Media3.
+     * Only `"ok": true` is a success: an answer with neither field is an error too.
+     */
     fun completePlay(args: JSONObject) {
-        val request = args.getString("request")
+        val request = args.optString("request")
         val entry = synchronized(this) { pendingPlay.remove(request) } ?: return
         main.removeCallbacks(entry.timeout)
-        val error = if (args.isNull("error")) null else args.getString("error")
+        val error = when {
+            !args.isNull("error") -> args.optString("error", "unknown error")
+            args.optBoolean("ok", false) -> null
+            else -> {
+                Log.w(TAG, "malformed car play answer")
+                "malformed answer"
+            }
+        }
         Playback.onMain {
             if (error != null) {
                 entry.future.setException(IllegalStateException(error))

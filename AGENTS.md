@@ -82,9 +82,9 @@ seaglass/
       ├─ store/              # SQLite (including snapshots.rs, smart_rules/, scrobbles.rs…)
       ├─ e2e/                # `e2e` feature only (#111): in-memory keyring, fake engine; tidal/e2e.rs routes TIDAL to the fake server
       ├─ tls.rs              # TLS config of the app's WebSockets (Jam relay, tunnel, Pushkin)
-      ├─ handoff/            # playback handoff and in-app remote control with the linked computer (#414, #176, #192): transport.rs, credentials.rs, sealed.rs, history.rs, remote/
+      ├─ handoff/            # playback handoff and in-app remote control with the linked computer (#414, #176, #192): transport.rs, credentials.rs, sealed.rs, lan.rs (sealed calls on the local network), history.rs, remote/
       ├─ foreign/            # links from other services: Jam (#229, links.rs, meta.rs, matching.rs), playlist import (#328, playlists.rs, import.rs)
-      └─ integrations/       # mod.rs (NowPlaying, Observers), smtc.rs, mpris/ (Linux), tray.rs, thumbbar/, notify/, hotkeys.rs, media_session.rs, page_visibility.rs, discord/ (Discord presence), scrobble/ (ListenBrainz #431, Last.fm #154)
+      └─ integrations/       # mod.rs (NowPlaying, Observers), smtc.rs, mpris/ (Linux), tray.rs, thumbbar/, notify/, hotkeys.rs, media_session.rs, car/ (Android Auto, GitHub #204), page_visibility.rs, discord/ (Discord presence), scrobble/ (ListenBrainz #431, Last.fm #154)
 ```
 
 ## Player architecture
