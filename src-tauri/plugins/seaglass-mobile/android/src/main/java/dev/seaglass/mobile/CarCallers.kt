@@ -82,9 +82,13 @@ internal object CarCallers {
         } else {
             @Suppress("DEPRECATION")
             val signatures = pm.getPackageInfo(ANDROID_AUTO, PackageManager.GET_SIGNATURES).signatures
-            val digest = MessageDigest.getInstance("SHA-256")
-            signatures.orEmpty().any { signature ->
-                val hash = digest.digest(signature.toByteArray())
+            // A single signer, as UAMP's `PackageValidator` requires: Android Auto has one, and
+            // a package signed by several is not taken for it on one match.
+            val only = signatures?.singleOrNull()
+            if (only == null) {
+                false
+            } else {
+                val hash = MessageDigest.getInstance("SHA-256").digest(only.toByteArray())
                 ANDROID_AUTO_KEYS.any { it.contentEquals(hash) }
             }
         }

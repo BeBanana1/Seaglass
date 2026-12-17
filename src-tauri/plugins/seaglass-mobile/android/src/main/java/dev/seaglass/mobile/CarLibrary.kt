@@ -203,12 +203,22 @@ internal object CarLibrary {
         return future
     }
 
-    /** Answer of Rust (`carPlayResult`), hopping to the main thread before completing Media3. */
+    /**
+     * Answer of Rust (`carPlayResult`), hopping to the main thread before completing Media3.
+     * Only `"ok": true` is a success: an answer with neither field is an error too.
+     */
     fun completePlay(args: JSONObject) {
         val request = args.optString("request")
         val entry = synchronized(this) { pendingPlay.remove(request) } ?: return
         main.removeCallbacks(entry.timeout)
-        val error = if (args.isNull("error")) null else args.optString("error", "unknown error")
+        val error = when {
+            !args.isNull("error") -> args.optString("error", "unknown error")
+            args.optBoolean("ok", false) -> null
+            else -> {
+                Log.w(TAG, "malformed car play answer")
+                "malformed answer"
+            }
+        }
         Playback.onMain {
             if (error != null) {
                 entry.future.setException(IllegalStateException(error))
