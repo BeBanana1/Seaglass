@@ -23,6 +23,9 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_17
+        // A Kotlin warning fails the build (#259), so CI's `android` job catches a new one (a
+        // Media3 deprecation, say). This module only: `tauri-android`'s warnings are not ours.
+        allWarningsAsErrors = true
     }
 }
 

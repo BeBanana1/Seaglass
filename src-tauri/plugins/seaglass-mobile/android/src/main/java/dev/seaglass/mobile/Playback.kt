@@ -26,6 +26,7 @@ import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import app.tauri.plugin.Channel
@@ -288,17 +289,22 @@ internal object Playback {
         // it rather than in it; and Media3 would ask every decoder for float, which Samsung's
         // FLAC decoder gets wrong, hence `SeaglassAudioRenderer` (Google's FLAC decoder first,
         // 16-bit default for the other formats). Offload is decided before any decoder and
-        // does not change.
+        // does not change. The output provider is the one the sink would build itself, with our
+        // offload support (`AudioOffload.support`, #259): since Media3 1.11 it carries it.
         val renderers = object : DefaultRenderersFactory(appContext) {
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
-                enableAudioTrackPlaybackParams: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
             ): AudioSink = EqAudioSink(
                 DefaultAudioSink.Builder(context)
                     .setEnableFloatOutput(enableFloatOutput)
-                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .setAudioOffloadSupportProvider(offload.support(context))
+                    .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                    .setAudioOutputProvider(
+                        AudioTrackAudioOutputProvider.Builder(context)
+                            .setAudioOffloadSupportProvider(offload.support(context))
+                            .build(),
+                    )
                     .build(),
                 equalizer,
             )

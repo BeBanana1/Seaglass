@@ -13,6 +13,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.209
+
+- chore: the Android plugin's four deprecated Media3 1.11 calls replaced by their successors, with no change in playback, and a Kotlin warning in the plugin now fails the build (#259).
+
 ## 0.5.208
 
 - chore: Gitea issue numbers in the code and docs written `gitea#n`, so that a bare `#n` is always a GitHub one (#247).
