@@ -237,22 +237,35 @@ impl Player {
             return;
         };
         let app = self.app.clone();
-        tokio::task::spawn_blocking(move || {
-            let mut settings = PlaybackSettings::load(Some(&store));
-            settings.normalization = profile.normalization;
-            settings.exclusive = profile.exclusive;
-            // Only the switch and the chosen profile come from the device: the saved profiles
-            // stay those of the settings.
-            settings.equalizer.enabled = equalizer.enabled;
-            settings.equalizer.active = equalizer.active;
-            if let Err(e) = settings.save(&store) {
-                tracing::warn!("playback settings not saved: {e}");
-                return;
+        // Chained in FIFO order and under the lock, off the actor: back-to-back device switches
+        // persist in order, and a save from Settings › Playback in between is not overwritten (#269).
+        let previous = self.last_profile_save.take();
+        self.last_profile_save = Some(tokio::spawn(async move {
+            if let Some(previous) = previous {
+                let _ = previous.await;
             }
-            if let Err(e) = app.emit("playback-settings", ()) {
-                tracing::warn!("emitting playback-settings: {e}");
+            let _guard = super::settings::PLAYBACK_SETTINGS_LOCK.lock().await;
+            let saved = tokio::task::spawn_blocking(move || {
+                let mut settings = PlaybackSettings::load(Some(&store));
+                settings.normalization = profile.normalization;
+                settings.exclusive = profile.exclusive;
+                // Only the switch and the chosen profile come from the device: the saved
+                // profiles stay those of the settings.
+                settings.equalizer.enabled = equalizer.enabled;
+                settings.equalizer.active = equalizer.active;
+                settings.save(&store)
+            })
+            .await;
+            match saved {
+                Ok(Ok(())) => {
+                    if let Err(e) = app.emit("playback-settings", ()) {
+                        tracing::warn!("emitting playback-settings: {e}");
+                    }
+                }
+                Ok(Err(e)) => tracing::warn!("playback settings not saved: {e}"),
+                Err(e) => tracing::warn!("playback settings not saved: {e}"),
             }
-        });
+        }));
     }
 }
 

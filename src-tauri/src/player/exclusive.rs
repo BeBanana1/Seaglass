@@ -38,6 +38,7 @@ impl Player {
         self.engine_op(Op::Stop).await;
         self.log_close();
         self.loaded = false;
+        self.opening = super::actor::Opening::Idle;
         self.next_loaded = None;
         self.preloading = false;
         self.state.loading = false;

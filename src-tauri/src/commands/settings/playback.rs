@@ -5,10 +5,8 @@ use tauri::State;
 use super::super::{AppState, CmdResult, err};
 use crate::i18n::tr;
 use crate::player::output::AudioDevices;
+use crate::player::settings::PLAYBACK_SETTINGS_LOCK;
 use crate::player::{Cmd, PlaybackSettings};
-
-pub(super) static PLAYBACK_SETTINGS_LOCK: tokio::sync::Mutex<()> =
-    tokio::sync::Mutex::const_new(());
 
 #[tauri::command]
 pub async fn playback_settings(state: State<'_, AppState>) -> CmdResult<PlaybackSettings> {

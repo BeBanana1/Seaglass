@@ -387,6 +387,7 @@ impl Player {
         self.preloading = false;
         self.next_loaded = None;
         self.loaded = false;
+        self.opening = crate::player::actor::Opening::Idle;
         self.queue = blind.saved;
         let track = self.queue.current().and_then(|id| self.tidal.cache.get(id));
         let s = &mut self.state;

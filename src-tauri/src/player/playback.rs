@@ -2,7 +2,7 @@
 //!
 //! Stream URLs are signed and expire: nothing further is ever loaded.
 
-use super::actor::{Cmd, Player, Slot};
+use super::actor::{Cmd, Opening, Player, Slot};
 use super::command::Unresolved;
 use super::network::EndKind;
 use super::queue::Repeat;
@@ -43,6 +43,7 @@ impl Player {
         self.preloading = false;
         self.next_loaded = None;
         self.loaded = false;
+        self.opening = Opening::Idle;
         self.network.on_load();
         self.pending_start = Some(start);
         self.state.loading = true;
@@ -186,19 +187,21 @@ impl Player {
                 let gain = self.normalizer.loaded(stream.gain);
                 self.state.normalization = gain;
                 let filters = self.filters(gain);
-                if !self
-                    .engine_op(Op::Play {
+                let Some(entry_id) = self
+                    .engine_op_reply(Op::Play {
                         url,
                         start,
                         filters,
                     })
                     .await
-                {
+                else {
                     self.loaded = false;
+                    self.opening = Opening::Idle;
                     self.state.paused = true;
                     return;
-                }
+                };
                 self.loaded = true;
+                self.opening = Opening::Waiting(entry_id);
                 self.log_loaded(stream.session, track.album.id, start);
                 // The engine emits nothing if it was not paused: the state is set here.
                 self.state.paused = false;
@@ -269,6 +272,8 @@ impl Player {
 
     pub(super) async fn on_end_file(&mut self, end: End) {
         match end {
+            // Still the replaced file's end (#269): the new one has not started yet.
+            End::Eof if self.is_opening() => {}
             // Stream cut by the network (#238): the engine played what it had. It comes before
             // the move to a preloaded track, while position and duration still hold.
             End::Eof if self.loaded && self.end_kind() == EndKind::Cut => {
@@ -286,6 +291,7 @@ impl Player {
             End::Eof if self.loaded && self.next_loaded.is_none() => {
                 self.log_ended();
                 self.loaded = false;
+                self.opening = Opening::Idle;
                 if self.sleeps_at_end_of_track() {
                     self.sleep_after_track().await;
                 } else if let Some(id) = self.queue.advance() {
@@ -345,6 +351,7 @@ impl Player {
         if self.state.paused {
             tracing::warn!("playback error on {id} while paused ({detail})");
             self.loaded = false;
+            self.opening = Opening::Idle;
             self.log_close();
             return;
         }
@@ -367,6 +374,7 @@ impl Player {
         self.toast_kind("error", Some("unplayable"), message);
         self.failures += 1;
         self.loaded = false;
+        self.opening = Opening::Idle;
         if self.failures >= MAX_FAILURES {
             // Blind test (gitea#434): the game stops too, the earlier queue comes back.
             self.end_blind_test().await;
@@ -417,18 +425,25 @@ impl Player {
         }
     }
 
-    /// Sends an operation to the engine; an error (missing engine included) becomes a toast.
-    pub(super) async fn engine_op(&mut self, op: Op) -> bool {
+    /// Sends an operation to the engine, returning its optional entry/play id on success; an
+    /// error (missing engine included) becomes a toast.
+    pub(super) async fn engine_op_reply(&mut self, op: Op) -> Option<Option<i64>> {
         let result = match &self.engine {
             Ok(engine) => engine.apply(op).await,
             Err(e) => Err(e.clone()),
         };
-        if let Err(e) = result {
-            self.toast("error", e);
-            false
-        } else {
-            true
+        match result {
+            Ok(id) => Some(id),
+            Err(e) => {
+                self.toast("error", e);
+                None
+            }
         }
+    }
+
+    /// Sends an operation to the engine; an error (missing engine included) becomes a toast.
+    pub(super) async fn engine_op(&mut self, op: Op) -> bool {
+        self.engine_op_reply(op).await.is_some()
     }
 }
 

@@ -108,6 +108,7 @@ impl Player {
             return false;
         };
         self.loaded = false;
+        self.opening = crate::player::actor::Opening::Idle;
         if blind.game.replace_track(&mut self.rng) {
             self.play_round();
         } else {

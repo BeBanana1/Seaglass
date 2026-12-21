@@ -10,7 +10,7 @@ use std::sync::{
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use super::super::{AppState, CmdResult};
+use super::super::{AppState, CmdResult, err};
 use crate::handoff::{self, Link, LinkInfo};
 use crate::i18n::{self, Lang, tr};
 
@@ -204,10 +204,13 @@ pub async fn take_computer_link_prefill() -> CmdResult<Option<LinkPrefill>> {
 /// Last computer address linked on this phone (#202), used to pre-fill the Address field.
 #[tauri::command]
 pub async fn last_computer_host(state: State<'_, AppState>) -> CmdResult<Option<String>> {
-    let Some(store) = state.store.as_ref() else {
+    let Some(store) = state.store.clone() else {
         return Ok(None);
     };
-    Ok(store.get_setting::<String>(KEY_LAST_HOST).ok().flatten())
+    // Off the async workers: SQLite may wait on its lock (#269).
+    tokio::task::spawn_blocking(move || store.get_setting::<String>(KEY_LAST_HOST).ok().flatten())
+        .await
+        .map_err(err)
 }
 
 /// Links the computer whose remote control address is `link` (with its code after
@@ -370,10 +373,15 @@ async fn link_with(app: &AppHandle, link: Link) -> CmdResult<LinkInfo> {
     });
     handoff::save_relay(route.clone()).await?;
     let info = link.with_relay(route).info();
-    if let Some(store) = app.state::<AppState>().store.as_ref()
-        && let Err(e) = store.set_setting(KEY_LAST_HOST, &info.host)
-    {
-        tracing::warn!("could not save last linked computer host: {e}");
+    if let Some(store) = app.state::<AppState>().store.clone() {
+        let host = info.host.clone();
+        let saved =
+            tokio::task::spawn_blocking(move || store.set_setting(KEY_LAST_HOST, &host)).await;
+        match saved {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => tracing::warn!("could not save last linked computer host: {e}"),
+            Err(e) => tracing::warn!("could not save last linked computer host: {e}"),
+        }
     }
     handoff::history::spawn(app, None);
     Ok(info)

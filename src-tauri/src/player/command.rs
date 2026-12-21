@@ -94,6 +94,8 @@ pub enum Cmd {
     /// Attaches the system integrations (SMTC…), created after the actor.
     /// Boxed: the integration handles would make every command heavier.
     AttachObservers(Box<Observers>),
+    /// The backend's language changed: the observers redraw their labels (#269).
+    Relabel,
     /// Blind test (gitea#434).
     BlindTest(BlindCmd),
     /// Result of a network resolution (metadata + stream) started by the actor.

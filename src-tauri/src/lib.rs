@@ -6,6 +6,7 @@
 mod android;
 #[cfg(any(target_os = "android", test))]
 mod apk_update;
+mod batch;
 mod commands;
 mod content;
 // End-to-end test build (#111): desktop only, never shipped. Compiled in tests for its own.

@@ -12,6 +12,11 @@ use crate::tidal::models::AudioQuality;
 
 const KEY: &str = "playback.settings";
 
+/// Serializes the read-modify-save of the playback settings: the Settings page, the import and
+/// the device profiles each write the whole record (#167, #269).
+pub(crate) static PLAYBACK_SETTINGS_LOCK: tokio::sync::Mutex<()> =
+    tokio::sync::Mutex::const_new(());
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 #[cfg_attr(

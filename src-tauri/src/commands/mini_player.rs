@@ -2,11 +2,13 @@
 //! that replaces the main window while it is open. It loads the same UI, which recognizes
 //! itself by its window label and only displays `player-state` and sends the player
 //! commands. The position and "always on top" are kept in the SQLite
-//! settings.
+//! settings, read and written off the async workers and the main thread (#269).
 //!
 //! Closing the mini player (its button, Alt+F4) shows the main window again; showing the
 //! main window again (notification area, relaunching the app) closes the mini player
 //! (`tray::show_main`). The two are never visible together.
+
+use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
@@ -26,6 +28,10 @@ const MARGIN_X: f64 = 24.0;
 const MARGIN_Y: f64 = 72.0;
 /// Top strip of the window that must stay on a screen so that it can be grabbed.
 const GRIP: i32 = 40;
+
+/// Serializes the read-modify-save of the prefs: the position and "always on top" are saved
+/// from different threads (#269).
+static PREFS: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -92,6 +98,25 @@ fn load(app: &AppHandle) -> MiniPrefs {
         .unwrap_or_default()
 }
 
+/// `load` in a blocking task.
+async fn read(app: &AppHandle) -> MiniPrefs {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || load(&app))
+        .await
+        .unwrap_or_default()
+}
+
+/// Changes the saved prefs; blocking (SQLite).
+fn update(app: &AppHandle, change: impl FnOnce(&mut MiniPrefs)) {
+    let _guard = PREFS.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut prefs = load(app);
+    let before = prefs;
+    change(&mut prefs);
+    if prefs != before {
+        save(app, &prefs);
+    }
+}
+
 fn save(app: &AppHandle, prefs: &MiniPrefs) {
     let Some(store) = app
         .try_state::<AppState>()
@@ -122,13 +147,13 @@ fn place(app: &AppHandle, saved: Option<(i32, i32)>) -> Option<(i32, i32)> {
 /// Opens the mini player (or brings it to the front) and hides the main window. Call it
 /// off the main thread (`async` command, task): creating a WebView from an event
 /// handler blocks on Windows.
-fn open(app: &AppHandle) -> tauri::Result<()> {
+async fn open(app: &AppHandle) -> tauri::Result<()> {
     if let Some(mini) = app.get_webview_window(LABEL) {
         mini.unminimize()?;
         mini.show()?;
         mini.set_focus()?;
     } else {
-        let prefs = load(app);
+        let prefs = read(app).await;
         let mini = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::default())
             .title("Seaglass")
             .inner_size(WIDTH, HEIGHT)
@@ -155,22 +180,24 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
 pub fn open_in_background(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        if let Err(e) = open(&app) {
+        if let Err(e) = open(&app).await {
             tracing::warn!("mini player not opened: {e}");
         }
     });
 }
 
 /// The mini player closes (its button, Alt+F4, main window shown again): its
-/// position is kept and the main window comes back.
+/// position is kept, off the main thread, and the main window comes back.
 pub(crate) fn on_close_requested(window: &tauri::Window) {
     let app = window.app_handle();
-    remember_position(app, window.outer_position());
+    let (position, kept) = (window.outer_position(), app.clone());
+    tauri::async_runtime::spawn_blocking(move || remember_position(&kept, position));
     tray::reveal_main(app);
 }
 
 /// The app quits (notification area menu) with the mini player open: its
-/// position is kept, since its closing does not go through `CloseRequested`.
+/// position is kept, since its closing does not go through `CloseRequested`. Right away: the
+/// process ends after this.
 pub(crate) fn on_exit(app: &AppHandle) {
     if let Some(mini) = app.get_webview_window(LABEL) {
         remember_position(app, mini.outer_position());
@@ -181,16 +208,12 @@ fn remember_position(app: &AppHandle, position: tauri::Result<PhysicalPosition<i
     let Ok(p) = position else {
         return;
     };
-    let mut prefs = load(app);
-    if prefs.position != Some((p.x, p.y)) {
-        prefs.position = Some((p.x, p.y));
-        save(app, &prefs);
-    }
+    update(app, |prefs| prefs.position = Some((p.x, p.y)));
 }
 
 #[tauri::command]
 pub async fn open_mini_player(app: AppHandle) -> CmdResult<()> {
-    open(&app).map_err(err)
+    open(&app).await.map_err(err)
 }
 
 /// Back to the main window; closing the mini player shows it again.
@@ -202,7 +225,7 @@ pub async fn close_mini_player(app: AppHandle) -> CmdResult<()> {
 
 #[tauri::command]
 pub async fn mini_player_on_top(app: AppHandle) -> CmdResult<bool> {
-    Ok(load(&app).on_top)
+    Ok(read(&app).await.on_top)
 }
 
 /// Sets "Always on top" and returns the state kept.
@@ -211,9 +234,9 @@ pub async fn set_mini_player_on_top(app: AppHandle, on_top: bool) -> CmdResult<b
     if let Some(mini) = app.get_webview_window(LABEL) {
         mini.set_always_on_top(on_top).map_err(err)?;
     }
-    let mut prefs = load(&app);
-    prefs.on_top = on_top;
-    save(&app, &prefs);
+    tauri::async_runtime::spawn_blocking(move || update(&app, |prefs| prefs.on_top = on_top))
+        .await
+        .map_err(err)?;
     Ok(on_top)
 }
 

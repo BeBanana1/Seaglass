@@ -50,6 +50,7 @@ struct State {
     next: bool,
     looping: bool,
     position: f64,
+    play_id: i64,
 }
 
 #[derive(Clone)]
@@ -85,10 +86,10 @@ impl FakeEngine {
 }
 
 impl Engine for FakeEngine {
-    async fn apply(&self, op: Op) -> Result<(), String> {
-        let events = self.with(|s| apply(s, op));
+    async fn apply(&self, op: Op) -> Result<Option<i64>, String> {
+        let (play_id, events) = self.with(|s| apply(s, op));
         self.emit(events).await;
-        Ok(())
+        Ok(play_id)
     }
 }
 
@@ -100,9 +101,12 @@ fn format() -> AudioParams {
     }
 }
 
-fn opened(position: f64) -> Vec<Event> {
-    vec![
-        Event::Idle(false),
+fn opened(position: f64, play_id: Option<i64>) -> Vec<Event> {
+    let mut events = vec![Event::Idle(false)];
+    if let Some(id) = play_id {
+        events.push(Event::Started(Some(id)));
+    }
+    events.extend([
         Event::Loaded,
         Event::Duration(Some(LENGTH)),
         Event::Format(Some(format())),
@@ -111,50 +115,60 @@ fn opened(position: f64) -> Vec<Event> {
         Event::Buffering(false),
         Event::Paused(false),
         Event::Position(Some(position)),
-    ]
+    ]);
+    events
 }
 
-fn apply(s: &mut State, op: Op) -> Vec<Event> {
+fn apply(s: &mut State, op: Op) -> (Option<i64>, Vec<Event>) {
     match op {
         Op::Play { start, .. } => {
+            let play_id = s.play_id + 1;
             *s = State {
                 loaded: true,
                 position: start.clamp(0.0, LENGTH),
+                play_id,
                 ..State::default()
             };
-            opened(s.position)
+            (Some(play_id), opened(s.position, Some(play_id)))
         }
         Op::Preload { .. } => {
             s.next = s.loaded;
-            vec![]
+            (None, vec![])
         }
         Op::RemoveNext => {
             s.next = false;
-            vec![]
+            (None, vec![])
         }
         Op::Stop => {
-            *s = State::default();
-            vec![
-                Event::Position(None),
-                Event::Duration(None),
-                Event::Idle(true),
-            ]
+            let play_id = s.play_id;
+            *s = State {
+                play_id,
+                ..State::default()
+            };
+            (
+                None,
+                vec![
+                    Event::Position(None),
+                    Event::Duration(None),
+                    Event::Idle(true),
+                ],
+            )
         }
         Op::TogglePause => {
             s.paused = !s.paused;
-            vec![Event::Paused(s.paused)]
+            (None, vec![Event::Paused(s.paused)])
         }
         Op::SetPaused(paused) => {
             s.paused = paused;
-            vec![Event::Paused(paused)]
+            (None, vec![Event::Paused(paused)])
         }
         Op::Seek(to) if s.loaded => {
             s.position = to.clamp(0.0, LENGTH);
-            vec![Event::Position(Some(s.position))]
+            (None, vec![Event::Position(Some(s.position))])
         }
         Op::LoopCurrent(on) => {
             s.looping = on;
-            vec![]
+            (None, vec![])
         }
         Op::Seek(_)
         | Op::DropPrevious
@@ -162,7 +176,7 @@ fn apply(s: &mut State, op: Op) -> Vec<Event> {
         | Op::CacheSize(_)
         | Op::CurrentFilters(_)
         | Op::OutputDevice(_)
-        | Op::Exclusive(_) => vec![],
+        | Op::Exclusive(_) => (None, vec![]),
     }
 }
 
@@ -180,7 +194,7 @@ fn step(s: &mut State, elapsed: f64) -> Vec<Event> {
     } else if s.next {
         s.next = false;
         let mut events = vec![Event::Advanced];
-        events.extend(opened(0.0));
+        events.extend(opened(0.0, None));
         events
     } else {
         s.loaded = false;
@@ -204,7 +218,10 @@ mod tests {
     #[test]
     fn a_track_advances_to_the_preloaded_one_then_ends() {
         let mut s = State::default();
-        assert!(apply(&mut s, play()).contains(&Event::Loaded));
+        let (play_id, events) = apply(&mut s, play());
+        assert_eq!(play_id, Some(1));
+        assert!(events.contains(&Event::Started(Some(1))));
+        assert!(events.contains(&Event::Loaded));
         apply(
             &mut s,
             Op::Preload {
@@ -229,7 +246,7 @@ mod tests {
         assert!(step(&mut s, 1.0).is_empty());
         assert_eq!(
             apply(&mut s, Op::Seek(30.0)),
-            vec![Event::Position(Some(30.0))]
+            (None, vec![Event::Position(Some(30.0))])
         );
         apply(&mut s, Op::SetPaused(false));
         assert_eq!(step(&mut s, 0.5), vec![Event::Position(Some(30.5))]);

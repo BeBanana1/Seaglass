@@ -24,6 +24,14 @@ fn load_rules(store: Option<&Store>) -> JamRules {
         .sanitized()
 }
 
+/// `load_rules` off the async workers: SQLite may wait on its lock (#269).
+async fn read_rules(state: &AppState) -> JamRules {
+    let store = state.store.clone();
+    tokio::task::spawn_blocking(move || load_rules(store.as_deref()))
+        .await
+        .unwrap_or_default()
+}
+
 /// Current Jam (address, code, QR code, connection, guests, rules), or `null`.
 #[tauri::command]
 pub async fn jam_status(jam: State<'_, JamState>) -> CmdResult<Option<JamStatus>> {
@@ -61,7 +69,7 @@ pub async fn start_jam(
     jam: State<'_, JamState>,
     mode: JamMode,
 ) -> CmdResult<JamStatus> {
-    let rules = load_rules(state.store.as_deref());
+    let rules = read_rules(&state).await;
     jam.start(
         mode,
         rules,
@@ -88,8 +96,11 @@ pub async fn set_jam_rules(
     rules: JamRules,
 ) -> CmdResult<Option<JamStatus>> {
     let rules = rules.sanitized();
-    if let Some(store) = &state.store {
-        store.set_setting(KEY_RULES, &rules).map_err(err)?;
+    if let Some(store) = state.store.clone() {
+        tokio::task::spawn_blocking(move || store.set_setting(KEY_RULES, &rules))
+            .await
+            .map_err(err)?
+            .map_err(err)?;
     }
     Ok(jam.set_rules(rules))
 }

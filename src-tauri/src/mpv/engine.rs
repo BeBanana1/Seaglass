@@ -11,13 +11,9 @@ use super::device::INIT_FAILED;
 use super::events::{EndReason, MpvEvent, Property};
 use super::filters::{af_value, file_options};
 use super::process::ProcessGuard;
-use super::{CacheSize, MpvHandle};
+use super::{COMMAND_TIMEOUT, CacheSize, MpvHandle};
 use crate::engine::{End, Engine, Event, Op};
 use crate::i18n::tr;
-
-/// Time mpv has to answer a command. Even `set_property audio-device`, which reopens the
-/// device, answers well before; past it, mpv is considered frozen (gitea#255).
-const COMMAND_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub struct MpvEngine {
     handle: MpvHandle,
@@ -73,7 +69,9 @@ impl MpvEngine {
         let pipe = super::process::new_pipe_name();
         let child = super::process::spawn(conf, cache, output.device, output.exclusive, &pipe)
             .map_err(|e| e.to_string())?;
-        process.set(child, pipe.clone());
+        if !process.set(child, pipe.clone()) {
+            return Err("mpv stopped: app closing".into());
+        }
         let (raw_tx, mut raw_rx) = mpsc::channel(256);
         let handle = match super::ipc::connect(raw_tx, &pipe).await {
             Ok(handle) => handle,
@@ -101,10 +99,17 @@ impl MpvEngine {
     /// within `limit`, mpv is frozen: it is stopped, and the pipe closing gives
     /// `Event::Stopped`, so the actor restarts it (gitea#255). Without this timeout, the actor
     /// would stay stuck on the command and nothing would answer anymore.
-    async fn apply_within(&self, op: Op, limit: Duration) -> Result<(), String> {
-        for command in commands(&op) {
+    async fn apply_within(&self, op: Op, limit: Duration) -> Result<Option<i64>, String> {
+        let is_play = matches!(op, Op::Play { .. });
+        let mut entry_id = None;
+        for (i, command) in commands(&op).into_iter().enumerate() {
             match tokio::time::timeout(limit, self.handle.command(command)).await {
-                Ok(reply) => reply.map_err(|e| e.to_string())?,
+                Ok(reply) => {
+                    let value = reply.map_err(|e| e.to_string())?;
+                    if is_play && i == 0 {
+                        entry_id = value.get("playlist_entry_id").and_then(Value::as_i64);
+                    }
+                }
                 Err(_) => {
                     tracing::error!("mpv has not answered for {limit:?}, stopping the process");
                     self.process.terminate();
@@ -112,12 +117,12 @@ impl MpvEngine {
                 }
             };
         }
-        Ok(())
+        Ok(entry_id)
     }
 }
 
 impl Engine for MpvEngine {
-    async fn apply(&self, op: Op) -> Result<(), String> {
+    async fn apply(&self, op: Op) -> Result<Option<i64>, String> {
         self.apply_within(op, COMMAND_TIMEOUT).await
     }
 }
@@ -196,7 +201,7 @@ pub fn translate(ev: MpvEvent) -> Option<Event> {
             }
         }),
         MpvEvent::Disconnected => Event::Stopped,
-        MpvEvent::StartFile => return None,
+        MpvEvent::StartFile(id) => Event::Started(id),
     })
 }
 
@@ -314,7 +319,14 @@ mod tests {
             prop(Property::TimePos(Some(3.0))),
             Some(Event::Position(Some(3.0)))
         );
-        assert_eq!(translate(MpvEvent::StartFile), None);
+        assert_eq!(
+            translate(MpvEvent::StartFile(Some(7))),
+            Some(Event::Started(Some(7)))
+        );
+        assert_eq!(
+            translate(MpvEvent::StartFile(None)),
+            Some(Event::Started(None))
+        );
         assert_eq!(translate(MpvEvent::FileLoaded), Some(Event::Loaded));
         assert_eq!(translate(MpvEvent::Disconnected), Some(Event::Stopped));
     }

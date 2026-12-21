@@ -219,20 +219,33 @@ pub(crate) fn load_from(store: Option<&Store>) -> UiSettings {
     settings
 }
 
-fn save(state: &AppState, settings: &UiSettings) -> CmdResult<()> {
-    match &state.store {
-        Some(store) => store.set_setting(KEY_UI, settings).map_err(err),
-        None => Err(tr(
+/// `load`, off the async workers: a read may wait on SQLite's lock (#269).
+pub(super) async fn read(state: &AppState) -> UiSettings {
+    let store = state.store.clone();
+    tokio::task::spawn_blocking(move || load_from(store.as_deref()))
+        .await
+        .unwrap_or_default()
+}
+
+/// Saves off the async workers, like `read` (#269).
+async fn save(state: &AppState, settings: &UiSettings) -> CmdResult<()> {
+    let Some(store) = state.store.clone() else {
+        return Err(tr(
             "base SQLite indisponible, réglage non enregistré",
             "SQLite database unavailable, setting not saved",
         )
-        .into()),
-    }
+        .into());
+    };
+    let settings = settings.clone();
+    tokio::task::spawn_blocking(move || store.set_setting(KEY_UI, &settings))
+        .await
+        .map_err(err)?
+        .map_err(err)
 }
 
 #[tauri::command]
 pub async fn ui_settings(state: State<'_, AppState>) -> CmdResult<UiSettings> {
-    Ok(load(&state))
+    Ok(read(&state).await)
 }
 
 /// Deserializing `settings` validates the theme: an unknown value is refused.
@@ -251,7 +264,7 @@ pub async fn set_ui_settings(
     if !backup::home_valid(&settings.home) {
         return Err(tr("mise en page d'accueil invalide", "invalid home layout").into());
     }
-    store_and_apply(&app, &state, &settings)?;
+    store_and_apply(&app, &state, &settings).await?;
     super::shortcuts::sync(&settings.pins);
     crate::integrations::notify_car_library_changed("root");
     Ok(())
@@ -259,9 +272,13 @@ pub async fn set_ui_settings(
 
 /// Saves the interface settings and passes on those that act outside the UI (language of
 /// the messages, closing the window, Discord, zoom). Also used by the import (gitea#352).
-fn store_and_apply(app: &AppHandle, state: &AppState, settings: &UiSettings) -> CmdResult<()> {
-    save(state, settings)?;
-    i18n::set(settings.language.resolve());
+async fn store_and_apply(
+    app: &AppHandle,
+    state: &AppState,
+    settings: &UiSettings,
+) -> CmdResult<()> {
+    save(state, settings).await?;
+    set_language_now(state, settings.language.resolve()).await;
     // New release notifications turned on: Android 13+ asks for the permission.
     if settings.release_notifications && !crate::commands::feed_alerts::enabled() {
         crate::integrations::notify::request_permission(app);
@@ -322,15 +339,25 @@ pub async fn language() -> CmdResult<Lang> {
 #[tauri::command]
 pub async fn set_language(state: State<'_, AppState>, language: LanguagePref) -> CmdResult<Lang> {
     let _guard = UI_SETTINGS_LOCK.lock().await;
-    let mut settings = load(&state);
+    let mut settings = read(&state).await;
     settings.language = language;
-    save(&state, &settings)?;
+    save(&state, &settings).await?;
     let lang = language.resolve();
-    i18n::set(lang);
+    set_language_now(&state, lang).await;
     // Translated labels of the icon's shortcuts (gitea#335).
     super::shortcuts::sync(&settings.pins);
     crate::integrations::notify_car_library_changed("root");
     Ok(lang)
+}
+
+/// Language of the backend's messages; when it changes, the player's observers redraw their
+/// labels at once (tray menu, thumbnail toolbar), not at the next change of the player (#269).
+async fn set_language_now(state: &AppState, lang: Lang) {
+    if i18n::current() == lang {
+        return;
+    }
+    i18n::set(lang);
+    let _ = state.player.send(crate::player::Cmd::Relabel).await;
 }
 
 /// Saves the order and hiding of the sections shown on the home page (in screen order);
@@ -342,9 +369,9 @@ pub async fn set_home_layout(
     sections: Vec<SectionPref>,
 ) -> CmdResult<HomeLayout> {
     let _guard = UI_SETTINGS_LOCK.lock().await;
-    let mut settings = load(&state);
+    let mut settings = read(&state).await;
     settings.home.update(&sections).map_err(err)?;
-    save(&state, &settings)?;
+    save(&state, &settings).await?;
     Ok(settings.home)
 }
 
@@ -352,9 +379,9 @@ pub async fn set_home_layout(
 #[tauri::command]
 pub async fn set_home_featured(state: State<'_, AppState>, shown: bool) -> CmdResult<HomeLayout> {
     let _guard = UI_SETTINGS_LOCK.lock().await;
-    let mut settings = load(&state);
+    let mut settings = read(&state).await;
     settings.home.featured_hidden = !shown;
-    save(&state, &settings)?;
+    save(&state, &settings).await?;
     Ok(settings.home)
 }
 
@@ -362,9 +389,9 @@ pub async fn set_home_featured(state: State<'_, AppState>, shown: bool) -> CmdRe
 #[tauri::command]
 pub async fn reset_home_layout(state: State<'_, AppState>) -> CmdResult<HomeLayout> {
     let _guard = UI_SETTINGS_LOCK.lock().await;
-    let mut settings = load(&state);
+    let mut settings = read(&state).await;
     settings.home = HomeLayout::default();
-    save(&state, &settings)?;
+    save(&state, &settings).await?;
     Ok(settings.home)
 }
 
@@ -373,9 +400,9 @@ pub async fn reset_home_layout(state: State<'_, AppState>) -> CmdResult<HomeLayo
 #[tauri::command]
 pub async fn set_pins(state: State<'_, AppState>, pins: Vec<Pin>) -> CmdResult<Vec<Pin>> {
     let _guard = UI_SETTINGS_LOCK.lock().await;
-    let mut settings = load(&state);
+    let mut settings = read(&state).await;
     settings.pins = pins::normalize(pins).map_err(err)?;
-    save(&state, &settings)?;
+    save(&state, &settings).await?;
     super::shortcuts::sync(&settings.pins);
     crate::integrations::notify_car_library_changed("pins");
     Ok(settings.pins)
@@ -390,9 +417,9 @@ pub async fn set_list_sort(
     sort: Option<TrackSort>,
 ) -> CmdResult<Vec<ListSort>> {
     let _guard = UI_SETTINGS_LOCK.lock().await;
-    let mut settings = load(&state);
+    let mut settings = read(&state).await;
     sorts::update(&mut settings.sorts, &list, sort).map_err(err)?;
-    save(&state, &settings)?;
+    save(&state, &settings).await?;
     Ok(settings.sorts)
 }
 

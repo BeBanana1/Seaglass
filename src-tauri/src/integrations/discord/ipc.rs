@@ -57,12 +57,17 @@ pub type Pipe = tokio::net::windows::named_pipe::NamedPipeClient;
 #[cfg(unix)]
 pub type Pipe = tokio::net::UnixStream;
 
-/// First Discord pipe that answers (0 to 9: several clients may be running).
+/// First Discord pipe that answers (0 to 9: several clients may be running). A pipe that
+/// opens but fails the handshake (a stale socket, a client still starting) does not end the
+/// scan (#269).
 pub async fn open(client_id: &str) -> Result<Connection<Pipe>, IpcError> {
     let mut last = IpcError::Closed;
     for i in 0..10 {
         match open_pipe(i).await {
-            Ok(pipe) => return Connection::handshake(pipe, client_id).await,
+            Ok(pipe) => match Connection::handshake(pipe, client_id).await {
+                Ok(conn) => return Ok(conn),
+                Err(e) => last = e,
+            },
             Err(e) => last = IpcError::Io(e),
         }
     }
