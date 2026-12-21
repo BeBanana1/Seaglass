@@ -39,7 +39,7 @@ class KeyError_(Exception):
 
 
 def pick_params(opslimit: int, memlimit: int) -> tuple[int, int, int]:
-    """`pickparams` de libsodium (crypto_pwhash_scryptsalsa208sha256) : (N, r, p)."""
+    """libsodium's `pickparams` (crypto_pwhash_scryptsalsa208sha256): (N, r, p)."""
     opslimit = max(opslimit, 32768)
     r = 8
     if opslimit < memlimit // 32:

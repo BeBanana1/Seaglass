@@ -2,7 +2,7 @@
 
 use tauri::State;
 
-use super::catalog::is_uuid;
+use super::catalog::{bad_playlist_id, is_uuid};
 use super::{AppState, CmdResult, err};
 use crate::i18n::{tr, trf};
 use crate::tidal::models::PlaylistFolder;
@@ -83,18 +83,21 @@ fn validate_id(id: &str) -> Result<(), String> {
     if is_uuid(id) {
         Ok(())
     } else {
-        Err("invalid folder ID".into())
+        Err(tr("identifiant de dossier invalide", "invalid folder ID").into())
     }
 }
 
 fn validate_uuids(uuids: &[String]) -> Result<(), String> {
     if uuids.len() > MAX_MOVE {
-        return Err(format!("at most {MAX_MOVE} playlists"));
+        return Err(trf!(
+            "{MAX_MOVE} playlists au plus",
+            "at most {MAX_MOVE} playlists"
+        ));
     }
     if uuids.iter().all(|u| is_uuid(u)) {
         Ok(())
     } else {
-        Err("invalid playlist ID".into())
+        Err(bad_playlist_id())
     }
 }
 

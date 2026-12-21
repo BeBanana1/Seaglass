@@ -87,8 +87,13 @@ pub(super) fn check_playlist_uuid(uuid: &str) -> CmdResult<()> {
     if is_uuid(uuid) {
         Ok(())
     } else {
-        Err(tr("identifiant de playlist invalide", "invalid playlist ID").into())
+        Err(bad_playlist_id())
     }
+}
+
+/// Error of a malformed playlist uuid, shared by the commands that check one.
+pub(super) fn bad_playlist_id() -> String {
+    tr("identifiant de playlist invalide", "invalid playlist ID").into()
 }
 
 /// Biography, similar artists and "Appears on" (gitea#205), after the page itself.

@@ -35,7 +35,7 @@ struct Entries {
 
 #[derive(Clone)]
 pub struct ManifestServer {
-    /// `http://127.0.0.1:<port>/<jeton>`.
+    /// `http://127.0.0.1:<port>/<token>`.
     base: String,
     entries: Arc<RwLock<Entries>>,
 }
@@ -199,7 +199,7 @@ mod tests {
         let origin = url.strip_suffix(path).unwrap();
         // Without a token: the former path format.
         assert_eq!(status(&format!("{origin}/{file}")).await, Some(404));
-        // Mauvais jeton.
+        // Wrong token.
         let zeros = "0".repeat(32);
         assert_eq!(status(&format!("{origin}/{zeros}/{file}")).await, Some(404));
         // Token of another server (another launch).

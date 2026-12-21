@@ -394,8 +394,8 @@ impl<R: Remote> Site for RemoteSite<R> {
         self.owner.record_failure(ip);
     }
 
-    /// The linked phone opens it with a single-use token (#220), the browser page with the
-    /// code (#62).
+    /// The linked phone (#220) and the browser page (#227) open it with a single-use token;
+    /// the code is still accepted for the app's versions from before #220.
     fn check_stream(&self, ip: IpAddr, query: &str) -> Result<(), Response> {
         match super::http::query_param(query, "token") {
             Some(token) => self.owner.take_stream_token(ip, token),

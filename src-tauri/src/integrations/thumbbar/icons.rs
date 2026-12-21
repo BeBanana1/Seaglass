@@ -113,6 +113,11 @@ fn create_icon(glyph: Glyph, size: i32, rgb: [u8; 3]) -> windows::core::Result<H
     let mask_bits = vec![0u8; (size as usize).div_ceil(16) * 2 * size as usize];
     // SAFETY: `mask_bits` holds `size` rows of `ceil(size / 16) * 2` bytes as required.
     let mask = unsafe { CreateBitmap(size, size, 1, 1, Some(mask_bits.as_ptr().cast())) };
+    if mask.is_invalid() {
+        // SAFETY: `color` is an owned GDI bitmap handle returned by `CreateDIBSection`.
+        let _ = unsafe { DeleteObject(color.into()) };
+        return Err(windows::core::Error::from_thread());
+    }
     // SAFETY: `mask` and `color` are valid GDI bitmaps matching `size`.
     let icon = unsafe {
         CreateIconIndirect(&ICONINFO {

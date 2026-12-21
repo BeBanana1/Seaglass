@@ -115,6 +115,12 @@ Findings, followed up in `#245` to `#249`:
 - **Module size.**
   - `integrations/car.rs` has 485 lines of code. Its seam is the pure tree (ids, items, cache, tested on the desktop) versus the Android glue (`ensure_signed_in`, `tracks_of`, `play_id`, `browse`, `play`). Splitting there would also drop its nine `cfg_attr(…, allow(dead_code))`.
   - `lib.rs` (510) and `scrobble/runner.rs` (424) are above the threshold too. This audit did not look for their seams.
+  - **Settled in #272** (after the 2026-12-21 audit), file by file:
+    - `store/sync.rs` was split: checking a batch from another device (`PlayBatch::received`, the `sanitize_*` helpers and their limits) moved to `store/sync/received.rs`. That part cleans untrusted input; the rest of the file stores and reads.
+    - `scrobble/runner.rs` was split: the keyring entry (`load`, `save`, `forget`) moved to `runner/credentials.rs`. The file is still at 413 lines; what is left is the send loop (`run`) and the account state it reads, with no further seam.
+    - `PlaybackService.kt` was split: `RemotePlayer`, a class of its own (the player the session sees), moved to `RemotePlayer.kt`.
+    - `lib.rs` was not split. Most of it is one `run()` that builds the app in order. Splitting it into steps would touch the startup order of three platforms, including Android's IPC readiness and `keep_alive`, for no change in behavior. Revisit with an S21 at hand.
+    - `player/blind/game.rs` (417) was not split. It has one responsibility, the round state machine, and its types are that machine's vocabulary.
 - **Docs drift.**
   - The layout in `AGENTS.md` lists neither `integrations/car.rs` nor `handoff/lan.rs`.
   - `docs/android.md` still opens its media session bullet with `MediaSessionService`.

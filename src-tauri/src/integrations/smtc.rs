@@ -131,6 +131,9 @@ impl Session {
     fn new(hwnd: isize, player: mpsc::Sender<Cmd>) -> windows::core::Result<Self> {
         let interop =
             factory::<SystemMediaTransportControls, ISystemMediaTransportControlsInterop>()?;
+        // SAFETY: the worker thread has initialized WinRT (`RoInitialize`), and `smtc::start`
+        // blocks on `ready_rx.recv()` during `setup`, so the main window's `hwnd` (read from
+        // Tauri at startup) is guaranteed alive; a stale handle only returns an error.
         let smtc: SystemMediaTransportControls =
             unsafe { interop.GetForWindow(HWND(hwnd as *mut _)) }?;
         smtc.SetIsEnabled(true)?;

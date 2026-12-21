@@ -6,7 +6,7 @@ use std::marker::PhantomData;
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 use tokio::sync::{Notify, watch};
 
@@ -15,7 +15,7 @@ use crate::batch::BatchSizing;
 use crate::store::Store;
 use crate::tidal::models::Track;
 
-const KEYRING_SERVICE: &str = "seaglass";
+mod credentials;
 const MIN_BACKOFF: Duration = Duration::from_secs(30);
 const MAX_BACKOFF: Duration = Duration::from_secs(30 * 60);
 
@@ -67,13 +67,6 @@ pub(crate) struct AccountState {
     pub pending: u32,
 }
 
-/// Form kept in the keyring.
-#[derive(Serialize, Deserialize)]
-struct Saved {
-    token: String,
-    user: String,
-}
-
 pub(crate) struct Channel<B: Backend> {
     account: watch::Sender<Option<Account<B::Secret>>>,
     wake: Notify,
@@ -100,9 +93,15 @@ impl<B: Backend> Channel<B> {
         let Some(store) = store else { return };
         let _ = self.store.set(Arc::clone(&store));
         tauri::async_runtime::spawn(async move {
-            match blocking(load::<B>).await {
-                Ok(account) => {
-                    self.account.send_replace(account);
+            match blocking(credentials::load::<B>).await {
+                Ok(saved) => {
+                    self.account
+                        .send_replace(saved.map(|(secret, user)| Account {
+                            secret,
+                            user,
+                            refused: false,
+                            stopped: false,
+                        }));
                 }
                 Err(e) => {
                     tracing::warn!("{}: unreadable account in the keyring: {e}", B::NAME);
@@ -178,15 +177,9 @@ impl<B: Backend> Channel<B> {
         {
             blocking(move || store.clear_scrobbles(B::SERVICE).map_err(err)).await?;
         }
-        let saved = Saved {
-            token: B::secret_str(&secret).to_owned(),
-            user: user.clone(),
-        };
-        blocking(move || {
-            let json = serde_json::to_string(&saved).map_err(err)?;
-            entry::<B>()?.set_password(&json).map_err(err)
-        })
-        .await?;
+        let token = B::secret_str(&secret).to_owned();
+        let saved_user = user.clone();
+        blocking(move || credentials::save::<B>(token, saved_user)).await?;
         tracing::info!("{} connected", B::NAME);
         self.account.send_replace(Some(Account {
             secret,
@@ -201,11 +194,7 @@ impl<B: Backend> Channel<B> {
     /// Forgets the credentials and empties this service's queue so pending listens will not go
     /// to another account connected afterwards.
     pub async fn disconnect(&self) -> Result<(), String> {
-        blocking(|| match entry::<B>()?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(err(e)),
-        })
-        .await?;
+        blocking(credentials::forget::<B>).await?;
         self.account.send_replace(None);
         if let Some(store) = self.store.get().cloned() {
             blocking(move || store.clear_scrobbles(B::SERVICE).map_err(err)).await?;
@@ -404,27 +393,6 @@ async fn drop_sent(store: &Arc<Store>, name: &'static str, ids: Vec<i64>) -> boo
             false
         }
     }
-}
-
-fn load<B: Backend>() -> Result<Option<Account<B::Secret>>, String> {
-    let json = match entry::<B>()?.get_password() {
-        Ok(json) => json,
-        Err(keyring::Error::NoEntry) => return Ok(None),
-        Err(e) => return Err(err(e)),
-    };
-    let Ok(saved) = serde_json::from_str::<Saved>(&json) else {
-        return Ok(None);
-    };
-    Ok(B::parse_secret(&saved.token).map(|secret| Account {
-        secret,
-        user: saved.user,
-        refused: false,
-        stopped: false,
-    }))
-}
-
-fn entry<B: Backend>() -> Result<keyring::Entry, String> {
-    keyring::Entry::new(KEYRING_SERVICE, B::KEYRING_USER).map_err(err)
 }
 
 fn now_secs() -> i64 {
