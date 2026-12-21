@@ -326,7 +326,10 @@ class RemotePlayer(player: ExoPlayer) : ForwardingPlayer(player) {
          * volume belong to the engine, driven by Rust. Also removed from the commands
          * granted to controllers in `onConnect`. `COMMAND_SET_MEDIA_ITEM` is granted since
          * #204 (Android Auto plays through it), to the callers `CarCallers` allows only
-         * (#245), and the items never reach ExoPlayer.
+         * (#245), and the items never reach ExoPlayer. Nor do the track selection (it could
+         * turn the audio off or route around the equalizer), the audio attributes, the
+         * playlist metadata and the video surface (#268). The device volume stays: any app
+         * can change the music stream through `AudioManager` without a permission.
          */
         val BLOCKED = intArrayOf(
             Player.COMMAND_CHANGE_MEDIA_ITEMS,
@@ -334,6 +337,10 @@ class RemotePlayer(player: ExoPlayer) : ForwardingPlayer(player) {
             Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
             Player.COMMAND_SET_SPEED_AND_PITCH,
             Player.COMMAND_SET_VOLUME,
+            Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS,
+            Player.COMMAND_SET_AUDIO_ATTRIBUTES,
+            Player.COMMAND_SET_PLAYLIST_METADATA,
+            Player.COMMAND_SET_VIDEO_SURFACE,
         )
 
         /** The session's `play` after a choice in the car comes within this window. */

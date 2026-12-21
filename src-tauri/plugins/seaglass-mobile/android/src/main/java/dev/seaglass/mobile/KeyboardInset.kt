@@ -14,28 +14,46 @@ import androidx.core.view.WindowInsetsCompat
  *
  * Purely additive listening: `OnGlobalLayoutListener` rereads the window insets on every
  * layout pass (opening the keyboard triggers one) without replacing the insets listener
- * of the WebView or of its parent.
+ * of the WebView or of its parent. A pass can land on a value of the keyboard's animation,
+ * so each change is read again once the animation is over (#275).
+ *
+ * Called by `MainActivity.onWebViewCreate` for every WebView: the one rebuilt after a swipe
+ * from recents included (#268, #275).
  */
 object KeyboardInset {
+    /** Longer than the keyboard's show / hide animation (~250 ms on the S21). */
+    private const val SETTLE_MS = 400L
+
     fun watch(webView: WebView) {
         var last = -1
-        val listener = ViewTreeObserver.OnGlobalLayoutListener {
-            val insets = ViewCompat.getRootWindowInsets(webView) ?: return@OnGlobalLayoutListener
+        lateinit var settle: Runnable
+
+        fun read(again: Boolean) {
+            val insets = ViewCompat.getRootWindowInsets(webView) ?: return
             val px = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             val css = Math.round(px / webView.resources.displayMetrics.density)
-            if (css == last) return@OnGlobalLayoutListener
+            // Schedule the settle pass even when the first layout read matches `last`: on
+            // Android 11+, focus can trigger a layout pass before `ime().bottom` moves (#275).
+            if (again) {
+                webView.removeCallbacks(settle)
+                webView.postDelayed(settle, SETTLE_MS)
+            }
+            if (css == last) return
             last = css
             webView.evaluateJavascript(
                 "document.documentElement.style.setProperty('--keyboard-inset','${css}px')",
                 null,
             )
         }
+        settle = Runnable { read(again = false) }
+        val listener = ViewTreeObserver.OnGlobalLayoutListener { read(again = true) }
         webView.viewTreeObserver.addOnGlobalLayoutListener(listener)
         webView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {}
 
             override fun onViewDetachedFromWindow(v: View) {
                 v.viewTreeObserver.removeOnGlobalLayoutListener(listener)
+                v.removeCallbacks(settle)
                 v.removeOnAttachStateChangeListener(this)
             }
         })

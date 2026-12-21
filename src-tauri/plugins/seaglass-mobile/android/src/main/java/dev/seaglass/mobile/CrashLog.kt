@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
+import androidx.annotation.RequiresApi
 import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
@@ -90,6 +91,7 @@ object CrashLog {
         else -> null
     }
 
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun describe(exit: ApplicationExitInfo): String {
         val text = StringBuilder()
         text.append("${kind(exit.reason)} on ${utc(exit.timestamp)}")
@@ -115,9 +117,10 @@ object CrashLog {
         return redact(text.toString())
     }
 
+    /** Same rules as `logs/file.rs`: `seaglass://link?host=…&code=…` carries the PC's owner code (#278). */
     private fun redact(text: String): String = text
         .replace(Regex("""(?i)\b(https?|wss?)://[^\s"'<>/@]+@"""), "$1://…@")
-        .replace(Regex("""(?i)\b((?:https?|wss?)://[^\s"'<>?#]+[?#])[^\s"'<>)]*"""), "$1…")
+        .replace(Regex("""(?i)\b((?:https?|wss?|seaglass)://[^\s"'<>?#\]]+[?#])[^\s"'<>)\]]*"""), "$1…")
 
     private fun header(): String =
         "Seaglass (Android ${Build.VERSION.RELEASE}, ${Build.MODEL}), ${utc(System.currentTimeMillis())}"

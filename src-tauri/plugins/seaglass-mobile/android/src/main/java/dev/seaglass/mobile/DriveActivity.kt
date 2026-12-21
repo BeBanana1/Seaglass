@@ -1,6 +1,7 @@
 package dev.seaglass.mobile
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 
 /**
@@ -13,8 +14,12 @@ import android.os.Bundle
 class DriveActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Playback.onMain { LaunchRequests.openDrive() }
-        packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
+        // Only the link and the shortcut it is the target of (#278).
+        val data = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data
+        if (data?.scheme == "seaglass" && data.host == "drive") {
+            Playback.onMain { LaunchRequests.openDrive() }
+            packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
+        }
         finish()
     }
 }

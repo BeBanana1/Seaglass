@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Backup up to Android 11 (gitea#145): everything except the encrypted secrets, unreadable on
-     another device (the Keystore key never leaves it). -->
+<!-- Backup up to Android 11 (gitea#145): the settings and library state of `seaglass.db`, for a
+     new phone. Not the encrypted secrets, unreadable on another device (the Keystore key never
+     leaves it). Not the logs and crash reports, the WebView's data or the database's journal
+     files (#278): a `-wal` copied apart from its database could corrupt the restore. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="seaglass-secrets.xml" />
+    <exclude domain="root" path="logs/" />
+    <exclude domain="root" path="app_webview/" />
+    <exclude domain="root" path="seaglass.db-wal" />
+    <exclude domain="root" path="seaglass.db-shm" />
 </full-backup-content>

@@ -22,10 +22,11 @@ class ShareActivity : Activity() {
         }
             // Rust also rejects anything beyond 2,000 characters: no need to pass more.
             ?.take(4000)
+        // Nothing to open: the app is not brought forward (#278).
         if (!text.isNullOrBlank()) {
             Playback.onMain { LaunchRequests.share(text) }
+            packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
         }
-        packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
         finish()
     }
 }

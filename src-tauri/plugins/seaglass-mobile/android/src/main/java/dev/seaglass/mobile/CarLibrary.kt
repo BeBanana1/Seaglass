@@ -24,7 +24,6 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
-import org.json.JSONException
 import org.json.JSONObject
 
 /**
@@ -155,7 +154,8 @@ internal object CarLibrary {
                 synchronized(this) { items.forEach { known[it.mediaId] = it } }
                 LibraryResult.ofItemList(slice(items, entry.page, entry.pageSize), null)
             }
-        } catch (e: JSONException) {
+        } catch (e: Exception) {
+            // Any failure answers the car (#268): its timeout was cancelled above.
             Log.w(TAG, "malformed car library answer", e)
             LibraryResult.ofError<ImmutableList<MediaItem>>(SessionError.ERROR_UNKNOWN)
         }

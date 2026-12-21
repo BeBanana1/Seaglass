@@ -1,5 +1,6 @@
 package dev.seaglass.mobile
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.verify.domain.DomainVerificationManager
@@ -37,11 +38,20 @@ object LinkHandling {
     /** Opens the app's "Open by default" page (Android 12+), otherwise its info page. */
     fun openSettings(context: Context) {
         val uri = Uri.parse("package:${context.packageName}")
-        val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS
-        } else {
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                context.startActivity(
+                    Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, uri)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+                return
+            } catch (_: ActivityNotFoundException) {
+                // Some builds have no such page (#268): the app's info page has the setting.
+            }
         }
-        context.startActivity(Intent(action, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
     }
 }
