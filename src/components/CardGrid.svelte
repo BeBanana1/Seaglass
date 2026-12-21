@@ -32,7 +32,7 @@
         <button class="card-grid-more" onclick={more.onclick}>{more.label}</button>
       </div>
     {:else if title}<h2>{title}</h2>{/if}
-    <div class="items" class:row>
+    <div class="items" class:shelf={row}>
       {#each items as item, i (`${item.kind}-${i}`)}
         {#if insert && insert.at === i}{@render insert.card()}{/if}
         {#if notes}
@@ -100,7 +100,7 @@
     color: var(--text-muted);
   }
 
-  .items.row {
+  .items.shelf {
     grid-auto-flow: column;
     grid-auto-columns: 170px;
     grid-template-columns: none;
@@ -113,7 +113,7 @@
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   }
 
-  :global(:root[data-platform="android"]) .items.row {
+  :global(:root[data-platform="android"]) .items.shelf {
     grid-auto-columns: 148px;
     grid-template-columns: none;
   }

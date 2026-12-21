@@ -50,7 +50,7 @@
     <p class="desc">{t.settings.themes[current].description}</p>
 
     {#if familyVariants.length > 1}
-      <div class="row">
+      <div class="option-row">
         <span class="label">{t.settings.themeVariant}</span>
         <div class="cache-sizes" role="radiogroup" aria-label={t.settings.themeVariant}>
           {#each familyVariants as variant (variant.id)}
@@ -68,7 +68,7 @@
       </div>
     {/if}
 
-    <div class="row accent">
+    <div class="option-row accent">
       <span class="label">{t.settings.accent}</span>
       <AccentPicker />
     </div>
@@ -129,7 +129,7 @@
     color: var(--text-muted);
   }
 
-  .row {
+  .option-row {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
