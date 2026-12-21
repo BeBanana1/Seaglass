@@ -49,6 +49,8 @@ pub async fn connect(
     };
     upgrade
         .max_message_size(MAX_DEVICE_MESSAGE)
+        // A frame is never larger than a message (default 16 MiB, #270).
+        .max_frame_size(MAX_DEVICE_MESSAGE)
         .on_upgrade(move |socket| session(socket, relay, ip, pre_hello))
 }
 

@@ -27,6 +27,9 @@ const MAX_CONNECTIONS: usize = 32;
 pub(super) const SEALED_PATH: &str = "/api/sealed";
 /// Open pages following the state, on top of ordinary requests.
 const MAX_STREAMS: usize = 64;
+/// Large bodies (`http::MAX_LARGE_BODY` each) read at the same time (#270): a handoff is one
+/// at a time, and 32 connections could otherwise hold 128 MiB.
+const MAX_LARGE_BODIES: usize = 2;
 /// Time to receive a request (more for a large body, `http::read_time`), then to send
 /// the answer.
 const IO_TIMEOUT: Duration = Duration::from_secs(5);
@@ -89,9 +92,15 @@ pub trait Site: Send + Sync + 'static {
     fn large_sealed(&self, _ip: IpAddr, _key_id: Option<&str>) -> bool {
         false
     }
+    /// A large-body request timed out or was aborted before reaching the handler (#270).
+    fn large_aborted(&self, _ip: IpAddr) {}
     /// May `GET /api/events?<query>` follow the state? By default, its `code`.
     fn check_stream(&self, ip: IpAddr, query: &str) -> Result<(), Response> {
         self.check_code(ip, query_param(query, "code").unwrap_or(""))
+    }
+    /// Bumped when the access is revoked ("New code"): the open streams close (#270).
+    fn revocations(&self) -> Option<watch::Receiver<u64>> {
+        None
     }
 }
 
@@ -171,6 +180,7 @@ pub async fn serve_site<S: Site>(listener: TcpListener, site: Arc<S>) {
 async fn accept_loop<S: Site>(listener: TcpListener, shared: Arc<Shared<S>>) {
     let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
     let streams = Arc::new(Semaphore::new(MAX_STREAMS));
+    let large = Arc::new(Semaphore::new(MAX_LARGE_BODIES));
     loop {
         let (mut stream, addr) = match listener.accept().await {
             Ok(c) => c,
@@ -186,30 +196,42 @@ async fn accept_loop<S: Site>(listener: TcpListener, shared: Arc<Shared<S>>) {
         };
         let shared = Arc::clone(&shared);
         let streams = Arc::clone(&streams);
+        let large = Arc::clone(&large);
         tokio::spawn(async move {
             let ip = client_ip(addr);
-            // Large body (playback handoff): only where the site accepts it, and with the
-            // right code, checked before reading.
+            // Large body (playback handoff): only where the site accepts it, with the right
+            // code, checked before reading, and a free large slot (#270), held to the answer.
+            let mut large_permit = None;
             let allow_large = |head: &Head| {
                 if head.method != Method::Post {
                     return false;
                 }
-                if head.path == SEALED_PATH {
-                    return shared.site.large_sealed(ip, head.lan.as_deref());
+                let allowed = if head.path == SEALED_PATH {
+                    shared.site.large_sealed(ip, head.lan.as_deref())
+                } else {
+                    shared.site.large_body(&head.path)
+                        && shared
+                            .site
+                            .check_code(ip, head.code.as_deref().unwrap_or(""))
+                            .is_ok()
+                };
+                if allowed {
+                    large_permit = large.try_acquire_owned().ok();
                 }
-                shared.site.large_body(&head.path)
-                    && shared
-                        .site
-                        .check_code(ip, head.code.as_deref().unwrap_or(""))
-                        .is_ok()
+                large_permit.is_some()
             };
             // The head within `IO_TIMEOUT`, a large body with more time (#60).
             let Some(req) = read_request(&mut stream, allow_large, IO_TIMEOUT).await else {
+                // Penalize stalled/aborted large uploads so an observer of the cleartext key id
+                // cannot pin both large-body slots indefinitely without being blocked (#270).
+                if large_permit.is_some() {
+                    shared.site.large_aborted(ip);
+                }
                 return;
             };
             if req.head.method == Method::Get && req.head.path == "/api/events" {
-                // A stream lasts: it frees the slot of ordinary requests.
-                drop(permit);
+                // Before the check: a revocation in between still closes the stream.
+                let revoked = shared.site.revocations();
                 if let Err(response) = shared.site.check_stream(ip, &req.head.query) {
                     let _ =
                         tokio::time::timeout(IO_TIMEOUT, write_response(&mut stream, &response))
@@ -223,14 +245,18 @@ async fn accept_loop<S: Site>(listener: TcpListener, shared: Arc<Shared<S>>) {
                             .await;
                     return;
                 };
+                // A stream lasts: once admitted, it frees the slot of ordinary requests. Not
+                // before (#270): streams waiting for admission count among the connections.
+                drop(permit);
                 shared.site.refresh().notify_one();
-                stream_events(stream, shared.updates.clone()).await;
+                stream_events(stream, shared.updates.clone(), revoked).await;
                 return;
             }
             let response = tokio::time::timeout(BACKEND_TIMEOUT, route(req, ip, &shared))
                 .await
                 .unwrap_or_else(|_| Response::error(502, "backend"));
             let _ = tokio::time::timeout(IO_TIMEOUT, write_response(&mut stream, &response)).await;
+            drop(large_permit);
             drop(permit);
         });
     }
@@ -281,7 +307,17 @@ async fn push_loop<S: Site>(tx: watch::Sender<Arc<str>>, shared: &Shared<S>) {
 }
 
 /// `text/event-stream` stream: the current state, then each change.
-async fn stream_events(mut stream: TcpStream, mut updates: watch::Receiver<Arc<str>>) {
+async fn stream_events(
+    mut stream: TcpStream,
+    mut updates: watch::Receiver<Arc<str>>,
+    mut revoked: Option<watch::Receiver<u64>>,
+) {
+    if revoked
+        .as_ref()
+        .is_some_and(|r| r.has_changed().unwrap_or(true))
+    {
+        return;
+    }
     let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\
                 Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\
                 Connection: keep-alive\r\n\r\nretry: 3000\n\n";
@@ -291,6 +327,9 @@ async fn stream_events(mut stream: TcpStream, mut updates: watch::Receiver<Arc<s
     updates.mark_changed();
     loop {
         let message = tokio::select! {
+            biased;
+            // Access revoked ("New code"): the page reconnects and is refused (#270).
+            () = wait_change(&mut revoked) => break,
             changed = updates.changed() => {
                 if changed.is_err() {
                     break;

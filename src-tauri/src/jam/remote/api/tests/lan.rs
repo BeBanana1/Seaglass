@@ -77,10 +77,13 @@ async fn a_request_out_of_time_gets_the_pc_clock() {
     let (addr, _site) = start_with(true, true).await;
     let key = LanKey::derive(CODE).unwrap();
     let now = crate::jam::clock::now_ms();
-    let (packet, _) = sealed::seal_lan_request(&key, &request("/api/join", now - 3_600_000));
+    let (packet, nonce) = sealed::seal_lan_request(&key, &request("/api/join", now - 3_600_000));
     let (status, body) = post_sealed(addr, key.id(), &packet).await;
-    assert_eq!(status, 409);
-    let refusal: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    // Sealed for this request (#270): nobody else can send the phone a clock.
+    assert_eq!(status, 200);
+    let answer = sealed::open_lan_response(&key, &nonce, &body).unwrap();
+    assert_eq!(answer.status, 409);
+    let refusal: serde_json::Value = serde_json::from_str(&answer.body).unwrap();
     assert_eq!(refusal["error"], "clock");
     assert!(refusal["now"].as_i64().unwrap() >= now);
 }
@@ -93,9 +96,10 @@ async fn a_wrong_key_counts_as_a_wrong_code() {
     let now = crate::jam::clock::now_ms();
     let (packet, _) = sealed::seal_lan_request(&other, &request("/api/join", now));
     assert_eq!(post_sealed(addr, "", &packet).await.0, 401);
-    // The right id with a packet sealed under another key: damaged, not a guess.
+    // The right id with a packet sealed under another key: damaged or forged, and counted
+    // as a failure too (#270).
     assert_eq!(post_sealed(addr, key.id(), &packet).await.0, 400);
-    for _ in 1..MAX_FAILURES {
+    for _ in 2..MAX_FAILURES {
         assert_eq!(post_sealed(addr, other.id(), &packet).await.0, 401);
     }
     assert_eq!(post_sealed(addr, other.id(), &packet).await.0, 429);
@@ -131,6 +135,63 @@ async fn a_large_sealed_body_is_only_read_for_the_right_key() {
     let mut out = Vec::new();
     let _ = s.read_to_end(&mut out).await;
     assert!(out.is_empty());
+}
+
+/// At most 2 large bodies are read at a time (#270): a third is closed before its body is
+/// read, and a freed slot is taken again.
+#[tokio::test]
+async fn only_two_large_bodies_are_read_at_a_time() {
+    let (addr, site) = start_with(false, true).await;
+    let key = LanKey::derive(CODE).unwrap();
+    let head = format!(
+        "POST /api/sealed HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Jam-Lan: {}\r\nContent-Length: 100000\r\n\r\n",
+        key.id()
+    );
+    // Two heads whose bodies never come: they hold both slots.
+    let mut held = Vec::new();
+    for _ in 0..2 {
+        let mut s = TcpStream::connect(addr).await.unwrap();
+        s.write_all(head.as_bytes()).await.unwrap();
+        held.push(s);
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    s.write_all(head.as_bytes()).await.unwrap();
+    let mut out = Vec::new();
+    tokio::time::timeout(std::time::Duration::from_secs(3), s.read_to_end(&mut out))
+        .await
+        .expect("a third large body was waited for")
+        .unwrap();
+    assert!(out.is_empty());
+    // The held connections end: their slots are free again.
+    drop(held);
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let mut give = request("/api/handoff/give", crate::jam::clock::now_ms());
+    give.body = serde_json::to_string(&sample(3_000)).unwrap();
+    let (packet, _) = sealed::seal_lan_request(&key, &give);
+    assert_eq!(post_sealed(addr, key.id(), &packet).await.0, 200);
+    assert_eq!(site.remote.given.lock().unwrap().len(), 1);
+}
+
+/// Repeatedly stalling/aborting large bodies with a valid cleartext key id counts as failed
+/// attempts and blocks the sender (#270).
+#[tokio::test]
+async fn aborted_large_bodies_count_as_failures() {
+    let (addr, _) = start_with(false, true).await;
+    let key = LanKey::derive(CODE).unwrap();
+    let head = format!(
+        "POST /api/sealed HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Jam-Lan: {}\r\nContent-Length: 100000\r\n\r\n",
+        key.id()
+    );
+    for _ in 0..crate::jam::guard::MAX_FAILURES {
+        let mut s = TcpStream::connect(addr).await.unwrap();
+        s.write_all(head.as_bytes()).await.unwrap();
+        drop(s);
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let (status, _) = post_sealed(addr, key.id(), b"bad").await;
+    assert_eq!(status, 429);
 }
 
 /// The phone's client: sealed calls, clock offset, state stream token.

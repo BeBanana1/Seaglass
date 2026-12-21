@@ -390,6 +390,10 @@ impl<R: Remote> Site for RemoteSite<R> {
         self.owner.large_sealed(ip, key_id)
     }
 
+    fn large_aborted(&self, ip: IpAddr) {
+        self.owner.record_failure(ip);
+    }
+
     /// The linked phone opens it with a single-use token (#220), the browser page with the
     /// code (#62).
     fn check_stream(&self, ip: IpAddr, query: &str) -> Result<(), Response> {
@@ -397,6 +401,10 @@ impl<R: Remote> Site for RemoteSite<R> {
             Some(token) => self.owner.take_stream_token(ip, token),
             None => self.check_code(ip, super::http::query_param(query, "code").unwrap_or("")),
         }
+    }
+
+    fn revocations(&self) -> Option<watch::Receiver<u64>> {
+        Some(self.owner.revocations())
     }
 }
 

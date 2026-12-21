@@ -78,7 +78,7 @@ impl TidalClient {
             .await?
             .json()
             .await
-            .map_err(|e| TidalError::Decode(format!("{path} : {e}")))?;
+            .map_err(|e| super::json_error(path, e))?;
         Ok(created.data.uuid)
     }
 
@@ -117,10 +117,7 @@ impl TidalClient {
                 .await
             )?;
             self.settle(uuid, &etag).await;
-            let resp: RawAdded = resp
-                .json()
-                .await
-                .map_err(|e| TidalError::Decode(format!("{path} : {e}")))?;
+            let resp: RawAdded = resp.json().await.map_err(|e| super::json_error(&path, e))?;
             added += resp.added_item_ids.len();
         }
         Ok(added)
@@ -148,10 +145,7 @@ impl TidalClient {
             .await
         )?;
         self.settle(uuid, &etag).await;
-        let resp: RawAdded = resp
-            .json()
-            .await
-            .map_err(|e| TidalError::Decode(format!("{path} : {e}")))?;
+        let resp: RawAdded = resp.json().await.map_err(|e| super::json_error(&path, e))?;
         Ok(!resp.added_item_ids.is_empty())
     }
 

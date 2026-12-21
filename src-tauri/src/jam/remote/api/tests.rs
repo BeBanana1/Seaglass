@@ -388,6 +388,33 @@ async fn events_push_the_player_state() {
     assert_eq!(next_data().await["paused"], true);
 }
 
+/// "New code" closes the open state streams (#270): an unlinked phone stops receiving the
+/// PC's state.
+#[tokio::test]
+async fn a_new_code_closes_the_state_streams() {
+    let (addr, site) = start().await;
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    let req = format!("GET /api/events?code={CODE} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+    s.write_all(req.as_bytes()).await.unwrap();
+    let mut lines = BufReader::new(s).lines();
+    loop {
+        let line = tokio::time::timeout(Duration::from_secs(5), lines.next_line())
+            .await
+            .expect("no event")
+            .unwrap()
+            .unwrap();
+        if line.starts_with("data: ") {
+            break;
+        }
+    }
+    site.owner.set_code("ZZ23CDEF45GH".into());
+    let ended = tokio::time::timeout(Duration::from_secs(5), async {
+        while let Ok(Some(_)) = lines.next_line().await {}
+    })
+    .await;
+    assert!(ended.is_ok(), "the stream stayed open");
+}
+
 #[tokio::test]
 async fn watch_active_skips_premature_refresh_after_command() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

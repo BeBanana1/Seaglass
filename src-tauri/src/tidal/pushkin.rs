@@ -23,6 +23,7 @@ use tokio::sync::mpsc;
 use tokio::time::Instant;
 use tokio_tungstenite::Connector;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 
 use super::api::API_V1;
@@ -36,6 +37,9 @@ const PING_INTERVAL: Duration = Duration::from_secs(2);
 const SILENCE_TIMEOUT: Duration = Duration::from_secs(8);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const SEND_TIMEOUT: Duration = Duration::from_secs(5);
+/// Largest message or frame taken from Pushkin (#270): its notifications are a few hundred
+/// bytes.
+const MAX_MESSAGE: usize = 64 * 1024;
 const MIN_BACKOFF: Duration = Duration::from_secs(1);
 const MAX_BACKOFF: Duration = Duration::from_secs(60);
 /// Longest device name kept (it ends up in a toast).
@@ -191,9 +195,14 @@ async fn connect(tidal: &TidalClient) -> std::result::Result<Socket, Failure> {
         .into_client_request()
         .map_err(|_| Failure::Retry("invalid URL".to_owned()))?;
     let tls = crate::tls::client().map_err(Failure::Retry)?;
+    // Pushkin only sends small JSON notifications: tungstenite's default (64 MiB a message)
+    // would let a broken or hostile peer fill memory (#270).
+    let config = WebSocketConfig::default()
+        .max_message_size(Some(MAX_MESSAGE))
+        .max_frame_size(Some(MAX_MESSAGE));
     let connecting = tokio_tungstenite::connect_async_tls_with_config(
         request,
-        None,
+        Some(config),
         false,
         Some(Connector::Rustls(tls)),
     );

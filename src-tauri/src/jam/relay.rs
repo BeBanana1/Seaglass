@@ -205,7 +205,7 @@ async fn session<B: Backend>(
             return Err(Failure::Retry(Some(trf!(
                 "refusé par le relais : {}",
                 "refused by the relay: {}",
-                message
+                refusal(&message)
             ))));
         }
         ToHost::Request { .. } => return Err(unreachable_relay()),
@@ -301,6 +301,28 @@ type Sink = futures_util::stream::SplitSink<
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>,
     Message,
 >;
+
+/// A refusal of the relay in the app's language: the relay sends it in English since 0.2.2
+/// (#270), in French before. Any other text is shown as is.
+fn refusal(message: &str) -> String {
+    match message {
+        "relay full" | "relais complet" => tr("relais complet", "relay full"),
+        "too many Jams open from this address" | "trop de Jams ouvertes depuis cette adresse" => {
+            tr(
+                "trop de Jams ouvertes depuis cette adresse",
+                "too many Jams open from this address",
+            )
+        }
+        "too many Jams created from this address" | "trop de Jams créées depuis cette adresse" => {
+            tr(
+                "trop de Jams créées depuis cette adresse",
+                "too many Jams created from this address",
+            )
+        }
+        other => other,
+    }
+    .to_owned()
+}
 
 async fn send(sink: &mut Sink, message: &FromHost) -> Result<(), Failure> {
     let text = serde_json::to_string(message).map_err(|e| Failure::Fatal(e.to_string()))?;
@@ -551,6 +573,26 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(request, ToHost::Request { rid: 1, .. }));
+    }
+
+    #[test]
+    fn relay_refusals_are_translated() {
+        // The relay's English (relay/src/host.rs) and an older relay's French: the same.
+        for (en, fr) in [
+            ("relay full", "relais complet"),
+            (
+                "too many Jams open from this address",
+                "trop de Jams ouvertes depuis cette adresse",
+            ),
+            (
+                "too many Jams created from this address",
+                "trop de Jams créées depuis cette adresse",
+            ),
+        ] {
+            assert_eq!(refusal(en), refusal(fr));
+            assert!([en, fr].contains(&refusal(en).as_str()));
+        }
+        assert_eq!(refusal("something new"), "something new");
     }
 
     /// Jam opened on the real relay (key from `.env`), then called like a guest over

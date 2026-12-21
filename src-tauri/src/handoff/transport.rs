@@ -27,6 +27,29 @@ pub(super) static PREFER_RELAY: AtomicBool = AtomicBool::new(false);
 /// calls before (#226, `lan.rs`). Never sent by a PC; a refusal, so no relay either.
 pub(super) const NOT_SEALED: u16 = 426;
 
+/// Most bytes read from an answer of the PC or the relay (#270): the largest handoff measured is
+/// about 2.8 MiB sealed (3.8 MiB in base64 through the relay). Past it, the answer is dropped
+/// rather than buffered whole.
+pub(super) const MAX_ANSWER: usize = 8 * 1024 * 1024;
+
+/// Reads `response` up to `max` bytes; `None` past it or on a read error.
+pub(super) async fn read_capped(mut response: reqwest::Response, max: usize) -> Option<Vec<u8>> {
+    if response
+        .content_length()
+        .is_some_and(|n| n > u64::try_from(max).unwrap_or(u64::MAX))
+    {
+        return None;
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if chunk.len() > max - body.len() {
+            return None;
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Some(body)
+}
+
 impl Link {
     /// Local network, then the relay if it is known (or the other way round if the last
     /// call only went through the relay).
@@ -139,8 +162,8 @@ impl Link {
             Unreachable
         })?;
         let status = response.status().as_u16();
-        let body = response.bytes().await.map_err(|_| Unreachable)?;
-        Ok((status, body.to_vec()))
+        let body = read_capped(response, MAX_ANSWER).await.ok_or(Unreachable)?;
+        Ok((status, body))
     }
 
     /// Same call, encrypted, through the PC's tunnel on the relay.
@@ -178,7 +201,10 @@ impl Link {
                 Unreachable
             })?;
         let status = response.status().as_u16();
-        let text = response.text().await.map_err(|_| Unreachable)?;
+        let text = read_capped(response, MAX_ANSWER)
+            .await
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .ok_or(Unreachable)?;
         match status {
             200 => {
                 let answer =
@@ -304,7 +330,42 @@ fn refusal(status: u16, kind: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::refusal;
+    use super::{read_capped, refusal};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    async fn serve_once(raw: &'static str) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            if let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = [0u8; 512];
+                let _ = s.read(&mut buf).await;
+                let _ = s.write_all(raw.as_bytes()).await;
+            }
+        });
+        format!("http://{addr}/")
+    }
+
+    #[tokio::test]
+    async fn read_capped_enforces_content_length_and_chunked_limits() {
+        let ok_url = serve_once("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello").await;
+        let resp = reqwest::get(&ok_url).await.unwrap();
+        assert_eq!(
+            read_capped(resp, 5).await.as_deref(),
+            Some(b"hello".as_slice())
+        );
+
+        let big_url = serve_once("HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nhelloo").await;
+        let resp = reqwest::get(&big_url).await.unwrap();
+        assert_eq!(read_capped(resp, 5).await, None);
+
+        let chunked_url =
+            serve_once("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n3\r\ndef\r\n0\r\n\r\n")
+                .await;
+        let resp = reqwest::get(&chunked_url).await.unwrap();
+        assert_eq!(read_capped(resp, 5).await, None);
+    }
 
     #[test]
     fn refusals_are_explained() {

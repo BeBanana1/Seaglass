@@ -292,7 +292,7 @@ async fn one_address_cannot_fill_the_relay() {
     assert_eq!(
         receive(&mut third).await,
         ToHost::Error {
-            message: "trop de Jams ouvertes depuis cette adresse".into()
+            message: "too many Jams open from this address".into()
         }
     );
 }
@@ -317,7 +317,7 @@ async fn the_relay_refuses_jams_beyond_its_limits() {
     assert_eq!(
         receive(&mut second).await,
         ToHost::Error {
-            message: "relais complet".into()
+            message: "relay full".into()
         }
     );
 }

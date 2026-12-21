@@ -129,7 +129,7 @@ impl TidalClient {
             .await?
             .json()
             .await
-            .map_err(|e| TidalError::Decode(format!("sessions: {e}")))?;
+            .map_err(|e| super::json_error("sessions", e))?;
         let session = SessionInfo {
             user_id: raw.user_id,
             country_code: raw.country_code,

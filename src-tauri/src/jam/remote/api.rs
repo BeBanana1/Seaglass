@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use tokio::sync::Notify;
+use tokio::sync::{Notify, watch};
 
 use super::view::{RemotePlaylist, RemoteView};
 use crate::handoff::history::{SyncRequest, SyncResponse};
@@ -117,6 +117,8 @@ pub struct Owner {
     pairing_until: Mutex<Option<Instant>>,
     /// Sealed calls from the linked phone on the local network (#220).
     lan: lan::Lan,
+    /// Bumped by a new code: the open state streams close (#270).
+    revoked: watch::Sender<u64>,
 }
 
 impl Owner {
@@ -131,7 +133,13 @@ impl Owner {
             relay: Mutex::new(None),
             pairing_until: Mutex::new(None),
             lan: lan::Lan::default(),
+            revoked: watch::Sender::new(0),
         }
+    }
+
+    /// Signal of [`Self::set_code`], for the open state streams.
+    pub fn revocations(&self) -> watch::Receiver<u64> {
+        self.revoked.subscribe()
     }
 
     /// Opens the pairing window for `length` from now (#62); a new opening replaces it.
@@ -197,11 +205,16 @@ impl Owner {
         }
     }
 
-    /// New code: pages opened with the old one are refused from their next call.
+    /// New code: pages opened with the old one are refused from their next call, and the
+    /// state streams they opened close (#270): the old code's key, its replay memory and its
+    /// stream tokens are forgotten.
     pub fn set_code(&self, code: String) {
         if let Ok(mut current) = self.code.lock() {
             *current = code;
         }
+        self.lan.forget();
+        self.revoked
+            .send_modify(|generation| *generation = generation.wrapping_add(1));
     }
 
     /// Blocked address or wrong code (counted as a failed attempt): the error answer.

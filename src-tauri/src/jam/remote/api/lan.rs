@@ -90,6 +90,19 @@ impl Lan {
             *cached = Some((code, key.clone()));
         }
     }
+
+    /// A new code (#270): nothing of the old one's is kept.
+    pub(super) fn forget(&self) {
+        if let Ok(mut cached) = self.key.lock() {
+            *cached = None;
+        }
+        if let Ok(mut replay) = self.replay.lock() {
+            *replay = Replay::default();
+        }
+        if let Ok(mut tokens) = self.tokens.lock() {
+            tokens.0.clear();
+        }
+    }
 }
 
 impl Owner {
@@ -143,6 +156,13 @@ impl Owner {
         Ok(key)
     }
 
+    /// Records a failed attempt for `ip` (e.g. an aborted large-body upload, #270).
+    pub fn record_failure(&self, ip: IpAddr) {
+        if let Ok(mut limits) = self.limits.lock() {
+            limits.fail(ip, Instant::now());
+        }
+    }
+
     /// A large sealed body is only read for the right key, and only with handoffs on (the
     /// remote control's calls are small).
     pub fn large_sealed(&self, ip: IpAddr, key_id: Option<&str>) -> bool {
@@ -162,8 +182,11 @@ impl Owner {
             Ok(key) => key,
             Err(response) => return response,
         };
-        // Right key, unreadable packet: damaged or modified on the way.
+        // Right key id, unreadable packet: damaged, modified on the way, or forged by someone
+        // who read the id (in clear) off the network. Counted as a failed attempt (#270), or
+        // anyone could make the PC read and try to open bodies without limit.
         let Some((request, nonce)) = sealed::open_lan_request(&key, packet) else {
+            self.record_failure(ip);
             return Response::error(400, "packet");
         };
         let now = now_ms();
@@ -175,8 +198,19 @@ impl Owner {
             .and_then(|mut r| r.check(nonce, request.at, now));
         match verdict {
             Ok(()) => {}
+            // Sealed for this request (#270): in clear, anyone on the network could make the
+            // phone follow a forged clock, date its next request ahead, keep it and replay it
+            // to the PC once that time comes.
             Err(Refused::Stale) => {
-                return Response::json(409, &serde_json::json!({ "error": "clock", "now": now }));
+                let answer = sealed::Response {
+                    status: 409,
+                    body: serde_json::json!({ "error": "clock", "now": now }).to_string(),
+                };
+                return Response::new(
+                    200,
+                    "application/octet-stream",
+                    sealed::seal_lan_response(&key, &nonce, &answer),
+                );
             }
             Err(Refused::Seen) => return Response::error(409, "replay"),
         }

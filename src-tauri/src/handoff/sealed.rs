@@ -251,14 +251,10 @@ impl LanKey {
     }
 }
 
-/// Exact comparison of two secrets, in a time that does not depend on where they differ.
+/// Exact comparison of two secrets, in a time that does not depend on where they differ
+/// (aws-lc's `CRYPTO_memcmp`, which the optimizer cannot turn into an early exit, #270).
 pub fn same_secret(expected: &str, given: &str) -> bool {
-    expected.len() == given.len()
-        && expected
-            .bytes()
-            .zip(given.bytes())
-            .fold(0u8, |acc, (a, b)| acc | (a ^ b))
-            == 0
+    aws_lc_rs::constant_time::verify_slices_are_equal(expected.as_bytes(), given.as_bytes()).is_ok()
 }
 
 /// What `GET /api/sealed` answers on a PC that takes sealed calls on the local network.

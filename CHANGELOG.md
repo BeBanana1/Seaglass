@@ -13,6 +13,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.212
+
+- Hardened the local network remote and the linked phone: a clock correction is only taken from the computer's sealed answer, forged packets count as failed attempts, answers read by the phone are capped, a new remote code also closes the open state streams, link pre-fills only accept IP addresses, and stream URLs must be HTTPS (#270).
+- Links opened with `seaglass://` no longer leave their code in the log, and the online Jam relay's refusals are shown in the app's language (#270).
+
 ## 0.5.211
 
 - Fixed a track sometimes skipped, or started at the wrong position, right after choosing it, Pause while a track loads now cancels the load instead of restarting it, a lost connection after a seek or a Repeat One loop is no longer taken for the end of the stream, and the play log and scrobblers back off properly when their queue cannot be sent or cleared (#269).

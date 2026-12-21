@@ -75,15 +75,7 @@ pub fn code_matches(expected: &str, given: &str) -> bool {
         .filter(|b| !b.is_ascii_whitespace() && *b != b'-')
         .map(|b| b.to_ascii_uppercase())
         .collect();
-    let expected = expected.as_bytes();
-    if given.len() != expected.len() {
-        return false;
-    }
-    expected
-        .iter()
-        .zip(&given)
-        .fold(0u8, |acc, (a, b)| acc | (a ^ b))
-        == 0
+    aws_lc_rs::constant_time::verify_slices_are_equal(expected.as_bytes(), &given).is_ok()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
