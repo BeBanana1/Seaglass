@@ -2,6 +2,59 @@
 
 Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.md)).
 
+## Audit of 2026-12-21 (0.5.209)
+
+Audit of the whole repository at `df6b275`. It covers what changed since the 2026-12-14 audit (`#245` to `#266`: Android Auto caller allowlist, Android CI Rust clippy and plugin Kotlin compile, `car/` split, Media3 1.11 deprecation replacements, relay 0.2.1 and CI version check, docs refresh) and the areas earlier audits left out, notably all 28 Kotlin files of the Android plugin, the player/mpv state machine, desktop integrations, release scripts and CI. With `cargo fmt -- --check`, `cargo clippy --all-targets -- -D warnings` (app, `--features e2e`, and relay), `cargo test` (919 app tests, 44 ignored; 37 relay tests), `pnpm format:check`, `pnpm check`, `pnpm test` (221 tests), `cargo audit` (no vulnerability; the same 9 known warnings on the app, none on the relay) and `pnpm audit` (root, `site/`, `e2e/`: none).
+
+The findings of 2026-12-14 (`#245` to `#249`) are all fixed, with `#246` covering Android Rust clippy and `:tauri-plugin-seaglass-mobile:compileReleaseKotlin` (`:app` stays for follow-up below).
+
+Checked and sound:
+
+- **Android Auto and Media3.**
+  - `CarCallers.kt` (`#245`) validates `ControllerInfo.uid` against Android Auto's two production SHA-256 certificates (`hasSigningCertificate` on API 28+, single-signer `GET_SIGNATURES` below), declares `<queries>`, and re-checks on every library callback.
+  - `CarLibrary.kt` and `integrations/car/{tree,android}.rs` (`#249`) enforce 20 s timeouts, bounded IDs (<= 64 chars), `MAX_ITEMS = 500`, LRU 1,000, and pin cache bounds (8 pins, 5 min TTL).
+  - Media3 1.11.1 replacements (`#259`) compile with `allWarningsAsErrors = true`.
+  - JNI 0.22 usage (`direct.rs`, `android.rs`) has no local-ref leaks and does not free `ndk-context`'s global `Context` ref.
+  - `Equalizer.kt` / `EqAudioSink.kt` RBJ biquad coefficients, 24-bit sign extension, and volatile profile swaps are sound.
+- **Rust, `unsafe` and storage.**
+  - All `unsafe` blocks across 13 Rust files (none in `relay/src/`) were checked; no exploitable UB was found.
+  - Only one `expect()` remains outside tests (`lib.rs:387`, startup).
+  - SQLite uses WAL, `busy_timeout = 5000`, consistent lock ordering, transactional migrations, and bounded tables (`plays` 50k, `scrobbles` and `play_logs` 10k).
+  - mpv uses per-launch 128-bit pipe/socket names, Job Object / `PR_SET_PDEATHSIG`, `cache-on-disk=no`, `ytdl=no`, `load-scripts=no`, and loopback-only `serve.rs` with a 128-bit path token.
+- **Frontend, web pages, `site/` and CI.**
+  - Strict CSPs everywhere (app, Jam/remote pages, `site/` with `no-inline.mjs`), no `innerHTML`, only the two Rust-generated QR `{@html}` SVGs, and no frontend `fetch` to TIDAL.
+  - `sealed.js` matches Rust test vectors and CI checks reproducibility.
+  - Every GitHub Action is SHA-pinned with `contents: read`, and `e2e/driver.mjs` checks Authenticode before running `msedgedriver.exe`.
+  - FR/EN parity is compile-time checked (`svelte-check` and `trf!`), and no secret or key is tracked in Git.
+
+Findings, followed up in `#268` to `#272`:
+
+- **Android plugin (`#268`).**
+  - High: `SeaglassPlugin` retains a stale destroyed `Activity` after swipe-from-recents + reopen (`android::keep_alive`), breaking `login`, `scanQr`, `keepScreenOn`, `requestNotifications`, and `installApk` until force-stop; `PluginManager.onWebViewCreated` also skips `plugin.load(newWebView)` so `KeyboardInset.watch` stops updating.
+  - High: `SeaglassAudioRenderer.getMediaFormat` calls `MediaFormat.removeKey()` (API 29+) on `minSdk = 24`, crashing with `NoSuchMethodError` on Android 7–9 for non-FLAC software decoding.
+  - Medium: untrusted `MediaController` apps receive `DEFAULT_PLAYER_COMMANDS` minus only 5 commands (switch to an allowlist); `QrScanner.active` lockup and `SeaglassPlugin.login` `Dialog`/`Invoke` leak when `MainActivity` is destroyed; `SecretStore.get()` deletes secrets on any `GeneralSecurityException` including transient `KeyStoreException`.
+  - Low: `ApkInstaller` `canonicalFile` exception handling and prior-session abandon, `Equalizer` `NaN`/`Infinity` guard, `SeaglassPlugin` case-sensitive `"https"` and process-wide `WebStorage.deleteAllData()`, `LinkHandling` fallback intent, `NowPlayingActivity` `LaunchRequests` consistency, `MainActivity` async back guard, and `CarLibrary.complete` catch-all.
+- **Player, mpv, scrobbler, play-log worker, SQLite and desktop integrations (`#269`).**
+  - High: stale engine events after `Op::Play` (`loadfile replace`) can skip the new track or corrupt its position; `mpv::ipc::connect` issues 11 `observe_property` commands with no timeout; `scrobble/runner.rs` spins at 100% CPU without backoff if `drop_sent` fails for expired scrobbles.
+  - Medium: `player/network.rs` `Episode` misclassifies backward seeks and Repeat One wraps as `EndKind::Short`; `player/report.rs` bypasses backoff on `WAKE`, oscillates batch size on 4xx, and drops HTTP 408; `player/profiles.rs` updates `PlaybackSettings` without `PLAYBACK_SETTINGS_LOCK`; several async commands run synchronous SQLite `set_setting` on Tokio workers; `TogglePause`/`SetPaused(true)` edge case while resolving.
+  - Low: `ProcessGuard::set()` close race, unchained `player/persist.rs` writes, `discord/ipc.rs` pipe scanning on handshake failure, redundant `plays_track` index, `import_settings` car notify and `set_language` Tray/ThumbBar refresh, sync log reads in `commands/logs.rs`.
+- **Sealed LAN, handoff clients and Jam relay (`#270`).**
+  - Medium: unauthenticated `409 clock` response enables LAN MitM future-dated sealed command harvesting; unpenalized `open_lan_request` failures plus cleartext `X-Jam-Lan` allow LAN slot/memory DoS; four unbounded HTTP response reads in `handoff/{lan,transport}.rs`; relay `Rate` `VecDeque` memory amplification inside the 128 MiB container and missing `Ping` timeout in `relay/src/host.rs`.
+  - Low: `Owner::set_code` stream-token/SSE revocation, relay `SIGTERM`/`init: true` and Docker limits + `.max_frame_size` + English error strings, `bts.urls[0]` `https://` check, Pushkin `WebSocketConfig` cap, `seaglass://` redaction in `logs/file.rs` and `.without_url()`, local HTTP permit/host/409 polish, `aws_lc_rs::constant_time`.
+- **Frontend, remote web page, CI and release scripts (`#271`).**
+  - Medium: `NowPlaying` overlay not gated/closed on `session-lost` or `logout`; remote page sliders lack `pointercancel`/`blur` and `#play` jumps progress backward; `pnpm audit --prod` skips shipped `@noble/*` and `svelte` plus `site/` and `e2e/`; Android CI does not compile `:app` Kotlin or merge manifests/resources; `release-linux.ps1` copies `.env` into WSL without deleting it in `linux-build.sh`'s `EXIT` trap.
+  - Low: concurrent `setUiSettings` rollback and top-level `matchMedia`, async/timer/double-click polish (`RelaySettings`, `RemotePanel`, `eggs`, `UpdatePrompt`), `ci-changes.sh` shared `site/` assets, `release*.ps1` / `publish-site.ps1` / `protect-signing-key.py` / `e2e/driver.mjs` hardening.
+- **Follow-ups, manifests, docs drift and module seams (`#272`).**
+  - `serde = "1.0.229"` (yanked) still listed in the three `Cargo.toml` manifests (lockfiles already resolve `1.0.230`); minor `unsafe` polish (`jam/lan.rs`, `thumbbar/icons.rs`, `smtc.rs`); remaining French text (`src-tauri/Cargo.toml` description, `protect-signing-key.py` docstring, stray comments) and 17 bare English command errors; docs drift (`AGENTS.md`, `docs/android.md`, `jam/remote/mod.rs`); modules over 400 non-test lines (`lib.rs`, `scrobble/runner.rs`, `blind/game.rs`, `store/sync.rs`, `PlaybackService.kt`).
+- **Local housekeeping.** Two detached worktrees remain under `.claude/worktrees/`, and the 7 local branches are all merged.
+
+Not covered:
+
+- on-device testing: the S21, Android Auto on the DHU or in a car, and Android API 24–28 devices;
+- the end-to-end suite and the 44 ignored live tests;
+- the deployed relay;
+- new performance measurements.
+
 ## Audit of 2026-12-14 (0.5.204)
 
 Audit of the whole repository at `f6334e7`. It reads closely what changed since the 2026-12-08 audit (Android Auto `#204`, lost connection retry `#238`, sealed local network calls `#220`, `#226` and `#227`, releases on GitHub only `#232`, queue toast `#239`), and the areas earlier audits left out (themes, `site/`, CI and release scripts). With `cargo fmt`, `cargo clippy --all-targets -- -D warnings` (app, `--features e2e`, and relay), `cargo test` (919 app tests, 44 ignored; 37 relay tests), `pnpm check`, `pnpm test` (221 tests), `pnpm format:check`, the version check, `cargo audit` (no vulnerability; warnings below) and `pnpm audit` (root, `site/`, `e2e/`: none).
