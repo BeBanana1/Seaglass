@@ -11,6 +11,7 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::{Notify, watch};
 
 use super::SendError;
+use crate::batch::BatchSizing;
 use crate::store::Store;
 use crate::tidal::models::Track;
 
@@ -330,7 +331,12 @@ impl<B: Backend> Channel<B> {
                     B::NAME,
                     expired_ids.len()
                 );
-                let _ = drop_sent(&store, B::NAME, expired_ids).await;
+                // Left in the queue, they would be read again at once: the loop would spin
+                // as long as SQLite refuses the removal (#269).
+                if !drop_sent(&store, B::NAME, expired_ids).await {
+                    backoff = wait_backoff(&mut account, None, backoff).await;
+                    continue;
+                }
             }
             if payloads.is_empty() {
                 continue;
@@ -366,50 +372,6 @@ impl<B: Backend> Channel<B> {
                 }
                 Err(SendError::Stopped) => self.stop(&secret),
             }
-        }
-    }
-}
-
-/// Keeps batch size at `1` while isolating a faulty entry from a rejected batch instead of
-/// bouncing back to `max` on the very first valid entry.
-struct BatchSizing {
-    max: usize,
-    size: usize,
-    isolating: usize,
-}
-
-impl BatchSizing {
-    fn new(max: usize) -> Self {
-        Self {
-            max,
-            size: max,
-            isolating: 0,
-        }
-    }
-
-    fn size(&self) -> usize {
-        self.size
-    }
-
-    fn on_ok(&mut self, sent_len: usize) {
-        if self.isolating > 0 {
-            self.isolating = self.isolating.saturating_sub(sent_len);
-            if self.isolating == 0 {
-                self.size = self.max;
-            }
-        }
-    }
-
-    /// Returns `true` when the rejected payload was already a single entry and should be dropped.
-    fn on_rejected(&mut self, sent_len: usize) -> bool {
-        if sent_len > 1 {
-            self.size = 1;
-            self.isolating = sent_len;
-            false
-        } else {
-            self.isolating = 0;
-            self.size = self.max;
-            true
         }
     }
 }
@@ -484,38 +446,6 @@ async fn blocking<T: Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn batch_sizing_stays_at_one_until_faulty_entry_is_dropped() {
-        let mut sizing = BatchSizing::new(50);
-        assert_eq!(sizing.size(), 50);
-
-        // Batch of 50 rejected: drops to 1 for up to 50 entries.
-        assert!(!sizing.on_rejected(50));
-        assert_eq!(sizing.size(), 1);
-
-        // Preceding valid entries do not restore batch size early.
-        for _ in 0..39 {
-            sizing.on_ok(1);
-            assert_eq!(sizing.size(), 1);
-        }
-
-        // Faulty entry at index 39 is rejected and dropped, restoring full batch size.
-        assert!(sizing.on_rejected(1));
-        assert_eq!(sizing.size(), 50);
-    }
-
-    #[test]
-    fn batch_sizing_restores_after_isolated_window_if_all_succeed() {
-        let mut sizing = BatchSizing::new(50);
-        assert!(!sizing.on_rejected(3));
-        assert_eq!(sizing.size(), 1);
-        sizing.on_ok(1);
-        sizing.on_ok(1);
-        assert_eq!(sizing.size(), 1);
-        sizing.on_ok(1);
-        assert_eq!(sizing.size(), 50);
-    }
 
     #[test]
     fn retry_delay_clamps_between_one_second_and_max_backoff() {

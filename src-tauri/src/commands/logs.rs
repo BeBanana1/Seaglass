@@ -1,23 +1,30 @@
 //! Logs and crash reports (gitea#192): read by the UI to be copied, never sent.
 
+use super::{CmdResult, err};
 use crate::logs;
+
+/// Reads off the async workers: a synchronous command would run on the main thread, and
+/// these read files (#269).
+async fn blocking<T: Send + 'static>(read: fn() -> T) -> CmdResult<T> {
+    tokio::task::spawn_blocking(read).await.map_err(err)
+}
 
 /// True only once if the previous launch crashed: the UI then offers the report.
 #[tauri::command]
-pub fn take_crash_notice() -> bool {
-    logs::take_crash_notice()
+pub async fn take_crash_notice() -> CmdResult<bool> {
+    blocking(logs::take_crash_notice).await
 }
 
 /// Report of the last crash (`null` if there is none).
 #[tauri::command]
-pub fn last_crash_report() -> Option<String> {
-    logs::last_crash()
+pub async fn last_crash_report() -> CmdResult<Option<String>> {
+    blocking(logs::last_crash).await
 }
 
 /// End of this launch's log (`null` if the on-disk log is unavailable).
 #[tauri::command]
-pub fn current_log() -> Option<String> {
-    logs::current_log()
+pub async fn current_log() -> CmdResult<Option<String>> {
+    blocking(logs::current_log).await
 }
 
 /// Opens the logs folder in the file explorer.

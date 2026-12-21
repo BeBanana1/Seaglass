@@ -13,6 +13,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.211
+
+- Fixed a track sometimes skipped, or started at the wrong position, right after choosing it, Pause while a track loads now cancels the load instead of restarting it, a lost connection after a seek or a Repeat One loop is no longer taken for the end of the stream, and the play log and scrobblers back off properly when their queue cannot be sent or cleared (#269).
+- Desktop: mpv that never answers at launch no longer freezes the player, the tray menu follows a language change at once, and Discord presence finds a running Discord past a stale pipe (#269).
+
 ## 0.5.210
 
 - Fixed horizontal card shelves and Appearance rows picking up track-row hover styles in several themes, and Acidwave now highlights only the hovered card's title (#267).

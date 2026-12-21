@@ -218,7 +218,7 @@ pub struct ProcessGuard {
 
 impl ProcessGuard {
     pub fn set(&self, child: Child, pipe: String) {
-        let next = ActiveProcess {
+        let mut next = ActiveProcess {
             child,
             #[cfg(not(windows))]
             socket: Some(pipe),
@@ -226,6 +226,17 @@ impl ProcessGuard {
         #[cfg(windows)]
         let _ = pipe;
         if let Ok(mut slot) = self.child.lock() {
+            // `kill` ran while this mpv was starting (the app closes): it stops at once
+            // instead of outliving the app. Checked under the lock `terminate` takes (#269).
+            if self.closing() {
+                tracing::info!("mpv started while the app closes, stopped");
+                let _ = next.child.start_kill();
+                #[cfg(not(windows))]
+                if let Some(sock) = next.socket {
+                    let _ = std::fs::remove_file(sock);
+                }
+                return;
+            }
             // Former process from before a restart, normally already stopped: its exit code
             // goes to the log (gitea#192), where an mpv crash stands out from a stop on purpose.
             if let Some(mut old) = slot.replace(next) {
@@ -273,6 +284,28 @@ impl ProcessGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A process handed over after `kill` is stopped, not kept (#269).
+    #[tokio::test]
+    async fn a_launch_finishing_after_kill_is_stopped() {
+        let guard = ProcessGuard::default();
+        guard.kill();
+        #[cfg(windows)]
+        let mut cmd = Command::new("ping");
+        #[cfg(windows)]
+        cmd.args(["-n", "30", "127.0.0.1"]);
+        #[cfg(not(windows))]
+        let mut cmd = Command::new("sleep");
+        #[cfg(not(windows))]
+        cmd.arg("30");
+        let child = cmd
+            .stdout(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        guard.set(child, new_pipe_name());
+        assert!(guard.child.lock().unwrap().is_none());
+    }
 
     #[test]
     fn pipe_name_is_unique_and_unguessable() {

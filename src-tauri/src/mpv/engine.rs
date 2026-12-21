@@ -11,13 +11,9 @@ use super::device::INIT_FAILED;
 use super::events::{EndReason, MpvEvent, Property};
 use super::filters::{af_value, file_options};
 use super::process::ProcessGuard;
-use super::{CacheSize, MpvHandle};
+use super::{COMMAND_TIMEOUT, CacheSize, MpvHandle};
 use crate::engine::{End, Engine, Event, Op};
 use crate::i18n::tr;
-
-/// Time mpv has to answer a command. Even `set_property audio-device`, which reopens the
-/// device, answers well before; past it, mpv is considered frozen (gitea#255).
-const COMMAND_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub struct MpvEngine {
     handle: MpvHandle,
@@ -196,7 +192,7 @@ pub fn translate(ev: MpvEvent) -> Option<Event> {
             }
         }),
         MpvEvent::Disconnected => Event::Stopped,
-        MpvEvent::StartFile => return None,
+        MpvEvent::StartFile => Event::Started,
     })
 }
 
@@ -314,7 +310,7 @@ mod tests {
             prop(Property::TimePos(Some(3.0))),
             Some(Event::Position(Some(3.0)))
         );
-        assert_eq!(translate(MpvEvent::StartFile), None);
+        assert_eq!(translate(MpvEvent::StartFile), Some(Event::Started));
         assert_eq!(translate(MpvEvent::FileLoaded), Some(Event::Loaded));
         assert_eq!(translate(MpvEvent::Disconnected), Some(Event::Stopped));
     }

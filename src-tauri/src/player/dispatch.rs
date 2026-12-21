@@ -6,6 +6,7 @@ use rand::Rng;
 use super::actor::{Cmd, Player};
 use super::blind;
 use super::quality::QualityPolicy;
+use super::queue::Repeat;
 use crate::engine::Event;
 
 impl Player {
@@ -100,6 +101,10 @@ impl Player {
             Cmd::AttachObservers(observers) => {
                 observers.notify(&blind::public_state(&self.state, self.masks_track()));
                 self.observers = *observers;
+            }
+            Cmd::Relabel => {
+                let state = blind::public_state(&self.state, self.masks_track());
+                self.observers.notify(&state);
             }
             Cmd::Seek(secs) => self.seek(secs).await,
             Cmd::SetShuffle(on) => {
@@ -200,11 +205,13 @@ impl Player {
     }
 
     pub(super) async fn handle_event(&mut self, ev: Event) {
+        let current = self.loaded && !self.opening;
         let s = &mut self.state;
         match ev {
             // Position and duration only hold for a loaded track: before that, they would
-            // overwrite the restored position or that of the track being resolved.
-            Event::Position(t) if self.loaded => {
+            // overwrite the restored position or that of the track being resolved. Right after
+            // `Op::Play`, those still in the channel are the replaced file's (#269).
+            Event::Position(t) if current => {
                 let prev = s.time_pos;
                 let next = t.unwrap_or(0.0);
                 s.time_pos = next;
@@ -212,6 +219,10 @@ impl Player {
                 // wake remote clients immediately instead of waiting for the periodic resync (#189).
                 if next + 1.0 < prev {
                     self.state_changed = true;
+                    // A loop is not the lost connection's place anymore (#269).
+                    if self.queue.repeat() == Repeat::One {
+                        self.network.forget_episode();
+                    }
                 }
                 self.persist_position = true;
                 self.note_listen();
@@ -219,7 +230,7 @@ impl Player {
                 self.maybe_preload();
                 self.blind_on_position().await;
             }
-            Event::Duration(d) if self.loaded => {
+            Event::Duration(d) if current => {
                 s.duration = d.unwrap_or(0.0);
                 // Unavailable between two files (after the `eof`): the last value holds.
                 if let Some(d) = d {
@@ -228,7 +239,7 @@ impl Player {
             }
             // After a gapless transition, the engine sends the new track's value: a drop is
             // always applied (`set_cached`).
-            Event::Cached(t) if self.loaded => s.set_cached(t),
+            Event::Cached(t) if current => s.set_cached(t),
             Event::Position(_) | Event::Duration(_) | Event::Cached(_) => {}
             // With no track loaded, the pause stays that of the restored state.
             Event::Paused(p) if self.loaded => {
@@ -247,7 +258,9 @@ impl Player {
             Event::Idle(i) => s.set_idle(i),
             Event::Advanced => self.on_advanced().await,
             Event::Devices(list) => self.on_device_list(list).await,
+            Event::Started => self.opening = false,
             Event::Loaded => {
+                self.opening = false;
                 self.failures = 0;
                 self.blind_on_loaded();
             }

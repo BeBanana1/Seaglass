@@ -15,7 +15,7 @@ use tauri::{AppHandle, State};
 
 use super::super::{AppState, CmdResult, err};
 use super::home_layout::{HomeLayout, MAX_KEY_LEN, MAX_SECTIONS};
-use super::{UiSettings, load, pins, sorts};
+use super::{UiSettings, pins, sorts};
 use crate::i18n::tr;
 use crate::player::{Cmd, PlaybackSettings};
 
@@ -200,7 +200,7 @@ pub async fn export_settings(state: State<'_, AppState>) -> CmdResult<String> {
             .map_err(err)?,
         None => PlaybackSettings::default(),
     };
-    export(&load(&state), &playback).map_err(err)
+    export(&super::read(&state).await, &playback).map_err(err)
 }
 
 /// Imports a pasted backup, saves it and applies it; the UI then reloads.
@@ -218,15 +218,18 @@ pub async fn import_settings(
         .into());
     };
     let _ui_guard = super::UI_SETTINGS_LOCK.lock().await;
-    let _pb_guard = super::playback::PLAYBACK_SETTINGS_LOCK.lock().await;
+    let _pb_guard = crate::player::settings::PLAYBACK_SETTINGS_LOCK.lock().await;
     let store_for_load = store.clone();
     let current =
         tokio::task::spawn_blocking(move || PlaybackSettings::load(Some(&store_for_load)))
             .await
             .map_err(err)?;
-    let (ui, playback, report) = import(&text, &load(&state), &current, cfg!(desktop))?;
-    super::store_and_apply(&app, &state, &ui)?;
+    let before = super::read(&state).await;
+    let (ui, playback, report) = import(&text, &before, &current, cfg!(desktop))?;
+    super::store_and_apply(&app, &state, &ui).await?;
     super::super::shortcuts::sync(&ui.pins);
+    // Pins and language may have changed, as with `set_ui_settings` (#269).
+    crate::integrations::notify_car_library_changed("root");
     if playback != current {
         let to_save = playback.clone();
         tokio::task::spawn_blocking(move || to_save.save(&store))

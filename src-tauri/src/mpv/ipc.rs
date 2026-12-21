@@ -64,12 +64,27 @@ pub async fn connect(events_tx: mpsc::Sender<MpvEvent>, pipe_name: &str) -> Resu
     let (tx, rx) = mpsc::channel(32);
     tokio::spawn(io_task(pipe, rx, events_tx));
     let handle = MpvHandle { tx };
-    for (id, name) in (1u64..).zip(OBSERVED) {
-        handle
-            .command(vec![json!("observe_property"), json!(id), json!(name)])
-            .await?;
-    }
+    observe(&handle, super::COMMAND_TIMEOUT).await?;
     Ok(handle)
+}
+
+/// Observes the properties, within `limit` in all: an mpv that opened its pipe but never
+/// answers would otherwise hold the player actor forever, at launch or on a restart (#269).
+async fn observe(handle: &MpvHandle, limit: Duration) -> Result<()> {
+    let all = async {
+        for (id, name) in (1u64..).zip(OBSERVED) {
+            handle
+                .command(vec![json!("observe_property"), json!(id), json!(name)])
+                .await?;
+        }
+        Ok(())
+    };
+    tokio::time::timeout(limit, all).await.map_err(|_| {
+        MpvError::Connect(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            "no answer to observe_property",
+        ))
+    })?
 }
 
 /// Named pipe on Windows; Unix socket elsewhere (Linux CI).
@@ -206,6 +221,16 @@ fn reply_result(mut msg: Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An mpv that never answers the observation fails the connection instead of holding the
+    /// actor (#269).
+    #[tokio::test]
+    async fn silent_mpv_fails_the_observation() {
+        let start = std::time::Instant::now();
+        let result = observe(&MpvHandle::unresponsive(), Duration::from_millis(50)).await;
+        assert!(matches!(result, Err(MpvError::Connect(_))));
+        assert!(start.elapsed() < Duration::from_secs(2));
+    }
 
     #[tokio::test]
     async fn command_completes_when_events_channel_is_full() {

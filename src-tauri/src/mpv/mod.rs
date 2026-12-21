@@ -28,6 +28,11 @@ pub use device::AudioDevice;
 
 pub use ipc::MpvHandle;
 
+/// Time mpv has to answer a command. Even `set_property audio-device`, which reopens the
+/// device, answers well before; past it, mpv is considered frozen (gitea#255). The property
+/// observation at connection gets the same, as a whole (#269).
+pub(crate) const COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// Why mpv is not running: shown as a banner by the UI while the app runs (gitea#92).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

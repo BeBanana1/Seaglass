@@ -97,6 +97,12 @@ impl NetworkRetry {
     pub(super) fn pending(&self) -> bool {
         self.timer.is_some()
     }
+
+    /// The user moved in the track, or Repeat One started it over: a later loss is not the
+    /// same one, and an end before the last try's position is not "stuck" there (#269).
+    pub(super) fn forget_episode(&mut self) {
+        self.episode = None;
+    }
 }
 
 /// What an end of file is.
@@ -113,7 +119,10 @@ pub(super) enum EndKind {
 
 fn end_kind(position: f64, duration: f64, episode: Option<&Episode>, track: TrackId) -> EndKind {
     let early = duration > 0.0 && position + CUT_MARGIN < duration;
-    let stuck = episode.is_some_and(|e| e.track == track && position < e.position + MIN_PROGRESS);
+    // Around the place the last try started from, on either side: further back, playback
+    // went back there (a seek, a loop), it is a new cut (#269).
+    let stuck =
+        episode.is_some_and(|e| e.track == track && (position - e.position).abs() < MIN_PROGRESS);
     match (early, stuck) {
         (false, _) => EndKind::Natural,
         (true, false) => EndKind::Cut,
@@ -324,6 +333,11 @@ mod tests {
             end_kind(7.5, 20.0, Some(&e), B),
             EndKind::Cut,
             "another track"
+        );
+        assert_eq!(
+            end_kind(3.0, 20.0, Some(&e), A),
+            EndKind::Cut,
+            "before the try's position: playback went back there"
         );
     }
 

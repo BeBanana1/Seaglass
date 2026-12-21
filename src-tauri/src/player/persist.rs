@@ -145,7 +145,18 @@ impl Player {
         {
             return;
         }
-        self.last_write = self.write().map(tokio::task::spawn_blocking);
+        let Some(write) = self.write() else {
+            return;
+        };
+        // After the previous write: two writes running together could land out of order, the
+        // older state last (#269).
+        let previous = self.last_write.take();
+        self.last_write = Some(tokio::spawn(async move {
+            if let Some(previous) = previous {
+                let _ = previous.await;
+            }
+            let _ = tokio::task::spawn_blocking(write).await;
+        }));
     }
 
     /// Shutdown save (gitea#260): everything pending, and the position even if unchanged. Waits

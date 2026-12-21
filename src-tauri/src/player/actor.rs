@@ -84,6 +84,9 @@ pub(super) struct Player {
     pub(super) radio_task: Option<tauri::async_runtime::JoinHandle<()>>,
     /// The engine has the current track as entry 0 (false after a restore, before playing).
     pub(super) loaded: bool,
+    /// An `Op::Play` was sent and the engine has not yet reported the new file (`Started` or
+    /// `Loaded`): position and end events still in the channel are the previous file's (#269).
+    pub(super) opening: bool,
     pub(super) preloading: bool,
     /// Track preloaded as entry 1 of the engine.
     pub(super) next_loaded: Option<(Track, StreamFormat, PlaybackSession)>,
@@ -121,8 +124,8 @@ pub(super) struct Player {
     pub(super) persist_volume: bool,
     pub(super) persist_profiles: bool,
     pub(super) last_persist: Instant,
-    /// Last write started: a save on close waits for it, so older data does not overwrite
-    /// it (gitea#260).
+    /// Last write started: the next one and a save on close wait for it, so older data does
+    /// not overwrite it (gitea#260, #269).
     pub(super) last_write: Option<tokio::task::JoinHandle<()>>,
     /// Time actually listened to the current track, for the local history (gitea#202).
     pub(super) listen: ListenTracker,
@@ -223,6 +226,7 @@ pub fn spawn(
             offer_task: None,
             radio_task: None,
             loaded: false,
+            opening: false,
             preloading: false,
             next_loaded: None,
             retried: None,

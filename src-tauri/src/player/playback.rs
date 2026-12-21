@@ -199,6 +199,7 @@ impl Player {
                     return;
                 }
                 self.loaded = true;
+                self.opening = true;
                 self.log_loaded(stream.session, track.album.id, start);
                 // The engine emits nothing if it was not paused: the state is set here.
                 self.state.paused = false;
@@ -269,6 +270,8 @@ impl Player {
 
     pub(super) async fn on_end_file(&mut self, end: End) {
         match end {
+            // Still the replaced file's end (#269): the new one has not started yet.
+            End::Eof if self.opening => {}
             // Stream cut by the network (#238): the engine played what it had. It comes before
             // the move to a preloaded track, while position and duration still hold.
             End::Eof if self.loaded && self.end_kind() == EndKind::Cut => {

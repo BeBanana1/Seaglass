@@ -1,9 +1,10 @@
 //! Sends TIDAL's play log (#34): each listen ended by `playlog.rs` is queued in SQLite
 //! (`store::playlogs`) with the TIDAL user it was heard under, then a task posts the queue
 //! in batches (`tidal::playlog`). Without network or session, it waits and retries with a
-//! growing delay; a batch refused as a whole is retried one listen at a time, then the
-//! culprit is dropped. Only counts and statuses are logged, never the form (it holds the
-//! token); the event body, which holds none, at debug level.
+//! growing delay, which a new listen does not cut short; a batch refused as a whole is retried
+//! one listen at a time until the culprit is dropped (`batch::BatchSizing`, #269). Only counts
+//! and statuses are logged, never the form (it holds the token); the event body, which holds
+//! none, at debug level.
 
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
@@ -12,6 +13,7 @@ use tokio::sync::Notify;
 
 use super::actor::Player;
 use super::source::PlaySource;
+use crate::batch::BatchSizing;
 use crate::store::Store;
 use crate::tidal::models::{LogSource, PlayLog, PlaybackSession};
 use crate::tidal::playlog::{self, MAX_BATCH, Outgoing};
@@ -75,7 +77,7 @@ pub(super) async fn queue(tidal: &TidalClient, store: &Arc<Store>, logs: Vec<Pla
 }
 
 async fn run(tidal: Arc<TidalClient>, store: Arc<Store>) {
-    let mut batch = MAX_BATCH;
+    let mut batch = BatchSizing::new(MAX_BATCH);
     let mut backoff = MIN_BACKOFF;
     loop {
         let Some(user) = tidal.session().await.map(|s| s.user_id) else {
@@ -83,7 +85,8 @@ async fn run(tidal: Arc<TidalClient>, store: Arc<Store>) {
             continue;
         };
         let read = Arc::clone(&store);
-        let pending = match tokio::task::spawn_blocking(move || read.pending_play_logs(batch)).await
+        let limit = batch.size();
+        let pending = match tokio::task::spawn_blocking(move || read.pending_play_logs(limit)).await
         {
             Ok(Ok(p)) => p,
             Ok(Err(e)) => {
@@ -140,28 +143,26 @@ async fn run(tidal: Arc<TidalClient>, store: Arc<Store>) {
                 let complete = done.len() == pending.len();
                 drop_logs(&store, done).await;
                 if complete {
-                    batch = MAX_BATCH;
+                    batch.on_ok(pending.len());
                     backoff = MIN_BACKOFF;
                 } else {
                     tracing::warn!("play log: some listens not taken, retry in {backoff:?}");
-                    wait(backoff).await;
+                    tokio::time::sleep(backoff).await;
                     backoff = (backoff * 2).min(MAX_BACKOFF);
                 }
             }
             Err(TidalError::NotLoggedIn) => wait(SESSION_POLL).await,
-            Err(TidalError::Api { status, .. })
-                if (400..500).contains(&status) && status != 401 && status != 429 =>
-            {
-                if pending.len() > 1 {
-                    batch = 1;
-                } else {
+            Err(TidalError::Api { status, .. }) if refused(status) => {
+                if batch.on_rejected(pending.len()) {
                     tracing::warn!("play log: listen refused ({status}), dropped");
                     drop_logs(&store, pending.iter().map(|l| l.id).collect()).await;
                 }
             }
+            // Not cut short by a new listen: during an outage, each track ending would
+            // otherwise try again at once (#269).
             Err(e) => {
                 tracing::warn!("play log: not sent ({e}), retry in {backoff:?}");
-                wait(backoff).await;
+                tokio::time::sleep(backoff).await;
                 backoff = (backoff * 2).min(MAX_BACKOFF);
             }
         }
@@ -261,6 +262,12 @@ impl Player {
     }
 }
 
+/// A status refusing the listens themselves: they are isolated then dropped. Not the session's
+/// (401), the rate limit's (429) nor a timeout (408): those are tried again later.
+fn refused(status: u16) -> bool {
+    (400..500).contains(&status) && !matches!(status, 401 | 408 | 429)
+}
+
 /// Waits `delay`, or less if a listen is queued meanwhile.
 async fn wait(delay: Duration) {
     tokio::select! {
@@ -275,5 +282,19 @@ async fn drop_logs(store: &Arc<Store>, ids: Vec<i64>) {
         Ok(Ok(())) => {}
         Ok(Err(e)) => tracing::warn!("play log: sent listens not removed: {e}"),
         Err(e) => tracing::warn!("play log: sent listens not removed: {e}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_refusals_of_the_listens_drop_them() {
+        assert!(refused(400));
+        assert!(refused(422));
+        for retried in [401, 408, 429, 500, 503] {
+            assert!(!refused(retried), "{retried}");
+        }
     }
 }

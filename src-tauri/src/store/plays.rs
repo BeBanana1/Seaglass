@@ -47,9 +47,10 @@ pub(super) const SCHEMA: &str = "
     );
 ";
 
+// `plays_track` (on `track_id` alone) is a prefix of `plays_track_at`: dropped (#269).
 const INDEXES: &str = "
     CREATE INDEX IF NOT EXISTS plays_album ON plays (album_id, id);
-    CREATE INDEX IF NOT EXISTS plays_track ON plays (track_id);
+    DROP INDEX IF EXISTS plays_track;
     CREATE INDEX IF NOT EXISTS plays_track_at ON plays (track_id, played_at);
     CREATE INDEX IF NOT EXISTS plays_artist ON plays (artist_id);
     CREATE INDEX IF NOT EXISTS plays_at ON plays (played_at);

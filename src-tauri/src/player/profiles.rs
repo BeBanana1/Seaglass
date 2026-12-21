@@ -237,20 +237,29 @@ impl Player {
             return;
         };
         let app = self.app.clone();
-        tokio::task::spawn_blocking(move || {
-            let mut settings = PlaybackSettings::load(Some(&store));
-            settings.normalization = profile.normalization;
-            settings.exclusive = profile.exclusive;
-            // Only the switch and the chosen profile come from the device: the saved profiles
-            // stay those of the settings.
-            settings.equalizer.enabled = equalizer.enabled;
-            settings.equalizer.active = equalizer.active;
-            if let Err(e) = settings.save(&store) {
-                tracing::warn!("playback settings not saved: {e}");
-                return;
-            }
-            if let Err(e) = app.emit("playback-settings", ()) {
-                tracing::warn!("emitting playback-settings: {e}");
+        // Under the lock, off the actor: a save from Settings › Playback in between would
+        // otherwise be overwritten with the record read before it (#269).
+        tokio::spawn(async move {
+            let _guard = super::settings::PLAYBACK_SETTINGS_LOCK.lock().await;
+            let saved = tokio::task::spawn_blocking(move || {
+                let mut settings = PlaybackSettings::load(Some(&store));
+                settings.normalization = profile.normalization;
+                settings.exclusive = profile.exclusive;
+                // Only the switch and the chosen profile come from the device: the saved
+                // profiles stay those of the settings.
+                settings.equalizer.enabled = equalizer.enabled;
+                settings.equalizer.active = equalizer.active;
+                settings.save(&store)
+            })
+            .await;
+            match saved {
+                Ok(Ok(())) => {
+                    if let Err(e) = app.emit("playback-settings", ()) {
+                        tracing::warn!("emitting playback-settings: {e}");
+                    }
+                }
+                Ok(Err(e)) => tracing::warn!("playback settings not saved: {e}"),
+                Err(e) => tracing::warn!("playback settings not saved: {e}"),
             }
         });
     }

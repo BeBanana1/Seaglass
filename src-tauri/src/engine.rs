@@ -124,6 +124,9 @@ pub enum Event {
     Idle(bool),
     /// The engine moved to the preloaded entry, gaplessly.
     Advanced,
+    /// The engine started opening a new file (mpv's `start-file`, after the replaced file's
+    /// `end-file`): what follows belongs to it (#269). Media3 sends none, `Loaded` stands in.
+    Started,
     /// File opened and decodable.
     Loaded,
     Ended(End),

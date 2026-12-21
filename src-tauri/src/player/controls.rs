@@ -37,26 +37,54 @@ impl Player {
 
     /// After a restore, the track is not in the engine yet: it is loaded at the saved
     /// position. While a try after a lost connection is pending, the button shows Pause:
-    /// it cancels the try (#238).
+    /// it cancels the try (#238). While the track is being resolved, it shows Pause too: it
+    /// cancels the load (#269).
     pub(super) async fn toggle_pause(&mut self) {
         if self.network.pending() {
             self.cancel_connection_retry();
         } else if self.loaded {
             self.engine_op(Op::TogglePause).await;
+        } else if self.state.loading {
+            self.cancel_load().await;
         } else if let Some(id) = self.queue.current() {
             self.load_current(id, self.state.time_pos);
         }
     }
 
     /// Media keys: Play starts a restored track (or tries a lost connection again at once),
-    /// Pause does nothing when nothing is loaded, except cancel a pending try.
+    /// Pause does nothing when nothing is loaded, except cancel a pending try or load. Play
+    /// while the track is being resolved leaves the resolution going (#269).
     pub(super) async fn set_paused(&mut self, paused: bool) {
         if paused && self.network.pending() {
             self.cancel_connection_retry();
         } else if self.loaded {
             self.engine_op(Op::SetPaused(paused)).await;
+        } else if self.state.loading {
+            if paused {
+                self.cancel_load().await;
+            }
         } else if !paused && let Some(id) = self.queue.current() {
             self.load_current(id, self.state.time_pos);
+        }
+    }
+
+    /// Pause while the current track is still being resolved (#269): the resolution stops
+    /// rather than starting over, the previous track, still playing in the engine until then,
+    /// stops too, and the track stays current at its start, paused: Play loads it.
+    async fn cancel_load(&mut self) {
+        self.load_req += 1;
+        if let Some(h) = self.resolve_task.take() {
+            h.abort();
+        }
+        if let Some(start) = self.pending_start.take() {
+            self.state.time_pos = start;
+        }
+        self.state.loading = false;
+        self.state.paused = true;
+        self.persist_position = true;
+        self.state_changed = true;
+        if self.engine.is_ok() {
+            self.engine_op(Op::Stop).await;
         }
     }
 
@@ -68,6 +96,7 @@ impl Player {
         if self.state.duration > 0.0 {
             secs = secs.min(self.state.duration);
         }
+        self.network.forget_episode();
         if self.loaded {
             self.log_seek(secs);
             if self.engine_op(Op::Seek(secs)).await {
