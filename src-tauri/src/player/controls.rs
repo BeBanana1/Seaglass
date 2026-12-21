@@ -73,6 +73,7 @@ impl Player {
     /// stops too, and the track stays current at its start, paused: Play loads it.
     async fn cancel_load(&mut self) {
         self.load_req += 1;
+        self.network.forget_episode();
         if let Some(h) = self.resolve_task.take() {
             h.abort();
         }

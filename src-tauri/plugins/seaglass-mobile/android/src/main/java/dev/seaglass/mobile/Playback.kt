@@ -192,6 +192,9 @@ internal object Playback {
                 equalizer.profile = args.eq
                 offload.update(p, args.eq)
                 applyVolume()
+                // Sent before `prepare()` so the load barrier lifts even if ExoPlayer jumps
+                // straight to `STATE_ENDED` without `STATE_READY` (#269).
+                send("started") { args.playId?.let { put("id", it) } }
                 p.prepare()
                 p.playWhenReady = true
                 startService()

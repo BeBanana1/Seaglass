@@ -52,6 +52,15 @@ struct Toast {
     kind: Option<&'static str>,
 }
 
+/// Load barrier after `Op::Play` (#269): ignores events from the replaced file until the
+/// engine reports the new file (`Started` with a matching id, or `Loaded` when no id exists).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Opening {
+    #[default]
+    Idle,
+    Waiting(Option<i64>),
+}
+
 pub(super) struct Player {
     pub(super) app: AppHandle,
     pub(super) tidal: Arc<TidalClient>,
@@ -86,7 +95,7 @@ pub(super) struct Player {
     pub(super) loaded: bool,
     /// An `Op::Play` was sent and the engine has not yet reported the new file (`Started` or
     /// `Loaded`): position and end events still in the channel are the previous file's (#269).
-    pub(super) opening: bool,
+    pub(super) opening: Opening,
     pub(super) preloading: bool,
     /// Track preloaded as entry 1 of the engine.
     pub(super) next_loaded: Option<(Track, StreamFormat, PlaybackSession)>,
@@ -127,6 +136,8 @@ pub(super) struct Player {
     /// Last write started: the next one and a save on close wait for it, so older data does
     /// not overwrite it (gitea#260, #269).
     pub(super) last_write: Option<tokio::task::JoinHandle<()>>,
+    /// Last device-profile settings save started: chained for FIFO persistence (#269).
+    pub(super) last_profile_save: Option<tokio::task::JoinHandle<()>>,
     /// Time actually listened to the current track, for the local history (gitea#202).
     pub(super) listen: ListenTracker,
     /// Listen of the current stream for TIDAL's play log (#34).
@@ -226,7 +237,7 @@ pub fn spawn(
             offer_task: None,
             radio_task: None,
             loaded: false,
-            opening: false,
+            opening: Opening::Idle,
             preloading: false,
             next_loaded: None,
             retried: None,
@@ -250,6 +261,7 @@ pub fn spawn(
             persist_profiles: false,
             last_persist: Instant::now(),
             last_write: None,
+            last_profile_save: None,
             listen: ListenTracker::default(),
             playlog: PlayLogTracker::default(),
             blind: None,
@@ -289,6 +301,10 @@ impl Player {
             self.emit();
             self.sync_takeover();
         }
+    }
+
+    pub(super) fn is_opening(&self) -> bool {
+        !matches!(self.opening, Opening::Idle)
     }
 
     /// Any change to the queue invalidates the preloaded track (window of 2 entries).

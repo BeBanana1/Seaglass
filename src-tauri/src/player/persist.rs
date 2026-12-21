@@ -145,16 +145,15 @@ impl Player {
         {
             return;
         }
+        // Coalesce while a write is still running: keeps at most one in-flight snapshot instead
+        // of queuing unbounded `Queue` clones when SQLite is slow (#269).
+        if self.last_write.as_ref().is_some_and(|h| !h.is_finished()) {
+            return;
+        }
         let Some(write) = self.write() else {
             return;
         };
-        // After the previous write: two writes running together could land out of order, the
-        // older state last (#269).
-        let previous = self.last_write.take();
         self.last_write = Some(tokio::spawn(async move {
-            if let Some(previous) = previous {
-                let _ = previous.await;
-            }
             let _ = tokio::task::spawn_blocking(write).await;
         }));
     }

@@ -3,7 +3,7 @@
 
 use rand::Rng;
 
-use super::actor::{Cmd, Player};
+use super::actor::{Cmd, Opening, Player};
 use super::blind;
 use super::quality::QualityPolicy;
 use super::queue::Repeat;
@@ -205,7 +205,7 @@ impl Player {
     }
 
     pub(super) async fn handle_event(&mut self, ev: Event) {
-        let current = self.loaded && !self.opening;
+        let current = self.loaded && !self.is_opening();
         let s = &mut self.state;
         match ev {
             // Position and duration only hold for a loaded track: before that, they would
@@ -241,8 +241,8 @@ impl Player {
             // always applied (`set_cached`).
             Event::Cached(t) if current => s.set_cached(t),
             Event::Position(_) | Event::Duration(_) | Event::Cached(_) => {}
-            // With no track loaded, the pause stays that of the restored state.
-            Event::Paused(p) if self.loaded => {
+            // With no track loaded or while opening a new file, ignore stale pause events (#269).
+            Event::Paused(p) if current => {
                 s.paused = p;
                 self.persist_position = true;
                 self.log_paused(p);
@@ -258,11 +258,25 @@ impl Player {
             Event::Idle(i) => s.set_idle(i),
             Event::Advanced => self.on_advanced().await,
             Event::Devices(list) => self.on_device_list(list).await,
-            Event::Started => self.opening = false,
+            Event::Started(got) => {
+                if let Opening::Waiting(expected) = self.opening
+                    && (expected.is_none() || got == expected)
+                {
+                    self.opening = Opening::Idle;
+                }
+            }
             Event::Loaded => {
-                self.opening = false;
-                self.failures = 0;
-                self.blind_on_loaded();
+                match self.opening {
+                    // Stale `file-loaded` from the replaced file while waiting for a specific id.
+                    Opening::Waiting(Some(_)) => return,
+                    // Engine without play/entry id (mpv 0.37): `Loaded` lifts the barrier.
+                    Opening::Waiting(None) => self.opening = Opening::Idle,
+                    Opening::Idle => {}
+                }
+                if self.loaded {
+                    self.failures = 0;
+                    self.blind_on_loaded();
+                }
             }
             Event::Ended(end) => self.on_end_file(end).await,
             Event::Stopped => self.on_engine_stopped().await,

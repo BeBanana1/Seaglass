@@ -377,8 +377,10 @@ async fn link_with(app: &AppHandle, link: Link) -> CmdResult<LinkInfo> {
         let host = info.host.clone();
         let saved =
             tokio::task::spawn_blocking(move || store.set_setting(KEY_LAST_HOST, &host)).await;
-        if let Ok(Err(e)) = saved {
-            tracing::warn!("could not save last linked computer host: {e}");
+        match saved {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => tracing::warn!("could not save last linked computer host: {e}"),
+            Err(e) => tracing::warn!("could not save last linked computer host: {e}"),
         }
     }
     handoff::history::spawn(app, None);

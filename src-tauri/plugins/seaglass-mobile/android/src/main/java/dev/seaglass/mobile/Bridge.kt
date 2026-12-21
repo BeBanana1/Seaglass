@@ -146,6 +146,7 @@ object Bridge {
         level = if (args.isNull("level")) null else args.getInt("level")
         muted = args.bool("muted")
         eq = if (args.isNull("eq")) null else eqSpec(args.getJSONObject("eq"))
+        playId = if (args.isNull("playId")) null else args.getLong("playId")
     }
 
     /** Equalizer profile (gitea#467): `{preamp, filters: [{kind, freq, gain, q}]}`. */

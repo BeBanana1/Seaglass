@@ -237,9 +237,13 @@ impl Player {
             return;
         };
         let app = self.app.clone();
-        // Under the lock, off the actor: a save from Settings › Playback in between would
-        // otherwise be overwritten with the record read before it (#269).
-        tokio::spawn(async move {
+        // Chained in FIFO order and under the lock, off the actor: back-to-back device switches
+        // persist in order, and a save from Settings › Playback in between is not overwritten (#269).
+        let previous = self.last_profile_save.take();
+        self.last_profile_save = Some(tokio::spawn(async move {
+            if let Some(previous) = previous {
+                let _ = previous.await;
+            }
             let _guard = super::settings::PLAYBACK_SETTINGS_LOCK.lock().await;
             let saved = tokio::task::spawn_blocking(move || {
                 let mut settings = PlaybackSettings::load(Some(&store));
@@ -261,7 +265,7 @@ impl Player {
                 Ok(Err(e)) => tracing::warn!("playback settings not saved: {e}"),
                 Err(e) => tracing::warn!("playback settings not saved: {e}"),
             }
-        });
+        }));
     }
 }
 

@@ -125,8 +125,9 @@ pub enum Event {
     /// The engine moved to the preloaded entry, gaplessly.
     Advanced,
     /// The engine started opening a new file (mpv's `start-file`, after the replaced file's
-    /// `end-file`): what follows belongs to it (#269). Media3 sends none, `Loaded` stands in.
-    Started,
+    /// `end-file`), with its entry/play id when the engine assigns one: what follows belongs
+    /// to it (#269).
+    Started(Option<i64>),
     /// File opened and decodable.
     Loaded,
     Ended(End),
@@ -136,10 +137,10 @@ pub enum Event {
     Stopped,
 }
 
-/// What an engine must be able to do. An error is an already translated message, shown
-/// as a toast by the actor.
+/// What an engine must be able to do. Returns an optional entry/play id for `Op::Play`.
+/// An error is an already translated message, shown as a toast by the actor.
 pub(crate) trait Engine {
-    async fn apply(&self, op: Op) -> Result<(), String>;
+    async fn apply(&self, op: Op) -> Result<Option<i64>, String>;
 }
 
 /// End-to-end tests (#111): a fake engine, no mpv.

@@ -114,7 +114,11 @@ async fn run(tidal: Arc<TidalClient>, store: Arc<Store>) {
                 "play log: {} listen(s) of another account dropped",
                 others.len()
             );
-            drop_logs(&store, others).await;
+            if !drop_logs(&store, others).await {
+                tracing::warn!("play log: other-account listens not dropped, retry in {backoff:?}");
+                tokio::time::sleep(backoff).await;
+                backoff = (backoff * 2).min(MAX_BACKOFF);
+            }
             continue;
         }
         let events: Vec<Outgoing<'_>> = pending
@@ -141,12 +145,16 @@ async fn run(tidal: Arc<TidalClient>, store: Arc<Store>) {
                 }
                 tracing::debug!("play log: {} listen(s) accepted", outcome.accepted.len());
                 let complete = done.len() == pending.len();
-                drop_logs(&store, done).await;
-                if complete {
+                let dropped = drop_logs(&store, done).await;
+                if complete && dropped {
                     batch.on_ok(pending.len());
                     backoff = MIN_BACKOFF;
                 } else {
-                    tracing::warn!("play log: some listens not taken, retry in {backoff:?}");
+                    if !complete {
+                        tracing::warn!("play log: some listens not taken, retry in {backoff:?}");
+                    } else {
+                        tracing::warn!("play log: sent listens not dropped, retry in {backoff:?}");
+                    }
                     tokio::time::sleep(backoff).await;
                     backoff = (backoff * 2).min(MAX_BACKOFF);
                 }
@@ -155,7 +163,13 @@ async fn run(tidal: Arc<TidalClient>, store: Arc<Store>) {
             Err(TidalError::Api { status, .. }) if refused(status) => {
                 if batch.on_rejected(pending.len()) {
                     tracing::warn!("play log: listen refused ({status}), dropped");
-                    drop_logs(&store, pending.iter().map(|l| l.id).collect()).await;
+                    if !drop_logs(&store, pending.iter().map(|l| l.id).collect()).await {
+                        tracing::warn!(
+                            "play log: refused listens not dropped, retry in {backoff:?}"
+                        );
+                        tokio::time::sleep(backoff).await;
+                        backoff = (backoff * 2).min(MAX_BACKOFF);
+                    }
                 }
             }
             // Not cut short by a new listen: during an outage, each track ending would
@@ -276,12 +290,21 @@ async fn wait(delay: Duration) {
     }
 }
 
-async fn drop_logs(store: &Arc<Store>, ids: Vec<i64>) {
+async fn drop_logs(store: &Arc<Store>, ids: Vec<i64>) -> bool {
+    if ids.is_empty() {
+        return true;
+    }
     let store = Arc::clone(store);
     match tokio::task::spawn_blocking(move || store.drop_play_logs(&ids)).await {
-        Ok(Ok(())) => {}
-        Ok(Err(e)) => tracing::warn!("play log: sent listens not removed: {e}"),
-        Err(e) => tracing::warn!("play log: sent listens not removed: {e}"),
+        Ok(Ok(())) => true,
+        Ok(Err(e)) => {
+            tracing::warn!("play log: sent listens not removed: {e}");
+            false
+        }
+        Err(e) => {
+            tracing::warn!("play log: sent listens not removed: {e}");
+            false
+        }
     }
 }
 

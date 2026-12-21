@@ -24,6 +24,7 @@ impl Player {
         self.log_close();
         self.engine = Err(issue.message().into());
         self.loaded = false;
+        self.opening = super::actor::Opening::Idle;
         self.next_loaded = None;
         self.preloading = false;
         self.state.loading = false;

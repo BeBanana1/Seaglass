@@ -211,6 +211,7 @@ impl Player {
         self.preloading = false;
         self.next_loaded = None;
         self.loaded = false;
+        self.opening = super::actor::Opening::Idle;
         self.pending_start = None;
         self.network.on_load();
         // The preloaded track must not play in its place, a stalled connection is dropped.

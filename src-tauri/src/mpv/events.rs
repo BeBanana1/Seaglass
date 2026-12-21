@@ -53,7 +53,7 @@ pub enum EndReason {
 #[derive(Debug, Clone, PartialEq)]
 pub enum MpvEvent {
     Property(Property),
-    StartFile,
+    StartFile(Option<i64>),
     FileLoaded,
     EndFile {
         reason: EndReason,
@@ -66,7 +66,9 @@ pub enum MpvEvent {
 pub fn parse(msg: &Value) -> Option<MpvEvent> {
     match msg.get("event")?.as_str()? {
         "property-change" => parse_property(msg).map(MpvEvent::Property),
-        "start-file" => Some(MpvEvent::StartFile),
+        "start-file" => Some(MpvEvent::StartFile(
+            msg.get("playlist_entry_id").and_then(Value::as_i64),
+        )),
         "file-loaded" => Some(MpvEvent::FileLoaded),
         "end-file" => Some(MpvEvent::EndFile {
             reason: match msg.get("reason").and_then(Value::as_str) {
@@ -163,6 +165,18 @@ mod tests {
                 reason: EndReason::Error,
                 error: Some("loading failed".into())
             })
+        );
+    }
+
+    #[test]
+    fn start_file_carries_entry_id() {
+        assert_eq!(
+            parse(&json!({"event":"start-file","playlist_entry_id":7})),
+            Some(MpvEvent::StartFile(Some(7)))
+        );
+        assert_eq!(
+            parse(&json!({"event":"start-file"})),
+            Some(MpvEvent::StartFile(None))
         );
     }
 

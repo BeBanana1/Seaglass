@@ -93,6 +93,9 @@ enum Native {
         samplerate: u32,
         channel_count: u32,
     },
+    Started {
+        id: Option<i64>,
+    },
     Loaded,
     Advanced,
     Ended {
@@ -134,6 +137,7 @@ pub fn translate(json: &str) -> Option<Event> {
             samplerate,
             channel_count,
         })),
+        Native::Started { id } => Event::Started(id),
         Native::Loaded => Event::Loaded,
         Native::Advanced => Event::Advanced,
         Native::Ended { reason, error } => Event::Ended(match reason.as_str() {
@@ -149,6 +153,8 @@ pub use android::{Launch, Media3Engine};
 
 #[cfg(target_os = "android")]
 mod android {
+    use std::sync::atomic::{AtomicI64, Ordering};
+
     use serde::Serialize;
     use tauri::AppHandle;
     use tauri::ipc::{Channel, InvokeResponseBody};
@@ -160,6 +166,7 @@ mod android {
     pub struct Media3Engine {
         /// Kept for the life of the engine: the Kotlin events arrive there.
         _events: Channel,
+        next_play_id: AtomicI64,
     }
 
     #[derive(Serialize)]
@@ -208,20 +215,32 @@ mod android {
             tauri_plugin_seaglass_mobile::native(&self.app)
                 .call("engineStart", ChannelArgs { channel: &channel })
                 .await?;
-            Ok(Media3Engine { _events: channel })
+            Ok(Media3Engine {
+                _events: channel,
+                next_play_id: AtomicI64::new(1),
+            })
         }
     }
 
     impl Engine for Media3Engine {
-        async fn apply(&self, op: Op) -> Result<(), String> {
-            let Some(args) = super::op_args(&op) else {
-                return Ok(());
+        async fn apply(&self, op: Op) -> Result<Option<i64>, String> {
+            let Some(mut args) = super::op_args(&op) else {
+                return Ok(None);
+            };
+            let play_id = if matches!(op, Op::Play { .. }) {
+                let id = self.next_play_id.fetch_add(1, Ordering::Relaxed);
+                if let Some(obj) = args.as_object_mut() {
+                    obj.insert("playId".into(), serde_json::Value::from(id));
+                }
+                Some(id)
+            } else {
+                None
             };
             // Through direct JNI: playback goes on when the app is swiped away from the recents,
             // with no activity for the plugin commands (gitea#169).
             tauri_plugin_seaglass_mobile::direct::call::<serde::de::IgnoredAny>("engine", args)
                 .await
-                .map(drop)
+                .map(|_| play_id)
         }
     }
 }
@@ -308,6 +327,14 @@ mod tests {
         assert_eq!(
             translate(r#"{"type":"paused","value":true}"#),
             Some(Event::Paused(true))
+        );
+        assert_eq!(
+            translate(r#"{"type":"started","id":42}"#),
+            Some(Event::Started(Some(42)))
+        );
+        assert_eq!(
+            translate(r#"{"type":"started"}"#),
+            Some(Event::Started(None))
         );
         assert_eq!(translate(r#"{"type":"advanced"}"#), Some(Event::Advanced));
         assert_eq!(
