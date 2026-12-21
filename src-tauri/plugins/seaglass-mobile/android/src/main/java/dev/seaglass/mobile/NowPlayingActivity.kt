@@ -12,7 +12,9 @@ import android.os.Bundle
 class NowPlayingActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Playback.onMain { Playback.command("openNowPlaying") }
+        // Through `LaunchRequests` like the other entry points (#268): on a cold start, the
+        // request waits for Rust instead of being dropped.
+        Playback.onMain { LaunchRequests.openNowPlaying() }
         packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
         finish()
     }

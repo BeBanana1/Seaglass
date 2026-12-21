@@ -3,6 +3,7 @@ package dev.seaglass.mobile
 import android.content.Context
 import android.media.AudioFormat
 import android.media.MediaFormat
+import android.os.Build
 import android.os.Handler
 import android.util.Log
 import androidx.annotation.OptIn
@@ -62,7 +63,12 @@ internal class SeaglassAudioRenderer(
             mediaFormat.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
             mediaFormat.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
         ) {
-            mediaFormat.removeKey(MediaFormat.KEY_PCM_ENCODING)
+            // `removeKey` only exists from Android 10 (#268); 16-bit is the decoders' default.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                mediaFormat.removeKey(MediaFormat.KEY_PCM_ENCODING)
+            } else {
+                mediaFormat.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+            }
         }
         return mediaFormat
     }

@@ -126,6 +126,9 @@ internal class Equalizer {
     }
 
     private fun process(channel: Int, sample: Double): Double {
+        // A non-finite sample would stay in the filters' memory and silence the rest of the
+        // track (#268): it plays as silence, alone.
+        if (!sample.isFinite()) return 0.0
         var s = sample * preampLinear
         for (stage in stages) s = stage.process(channel, s)
         return s

@@ -1,11 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Backup and device transfer since Android 12 (gitea#145): everything except the encrypted
-     secrets, unreadable elsewhere (the Keystore key never leaves the device). -->
+<!-- Backup and device transfer since Android 12 (gitea#145): same rules as `backup_rules.xml`
+     (#278). Cloud backup only when it is end-to-end encrypted with the screen lock. -->
 <data-extraction-rules>
-    <cloud-backup>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
         <exclude domain="sharedpref" path="seaglass-secrets.xml" />
+        <exclude domain="root" path="logs/" />
+        <exclude domain="root" path="app_webview/" />
+        <exclude domain="root" path="seaglass.db-wal" />
+        <exclude domain="root" path="seaglass.db-shm" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="seaglass-secrets.xml" />
+        <exclude domain="root" path="logs/" />
+        <exclude domain="root" path="app_webview/" />
+        <exclude domain="root" path="seaglass.db-wal" />
+        <exclude domain="root" path="seaglass.db-shm" />
     </device-transfer>
 </data-extraction-rules>

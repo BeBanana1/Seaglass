@@ -15,10 +15,11 @@ class LinkActivity : Activity() {
         val uri = intent?.data?.takeIf { it.scheme == "seaglass" && it.host == "link" }
         val host = uri?.getQueryParameter("host")?.take(256)
         val code = uri?.getQueryParameter("code")?.take(64)
+        // Nothing to link: the app is not brought forward (#278).
         if (!host.isNullOrBlank() && !code.isNullOrBlank()) {
             Playback.onMain { LaunchRequests.linkComputer(host, code) }
+            packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
         }
-        packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
         finish()
     }
 }

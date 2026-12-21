@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import java.io.File
+import java.io.IOException
 
 /**
  * Installing an update (gitea#24): the APK, already downloaded and verified by Rust (SHA-256
@@ -35,6 +36,11 @@ object ApkInstaller {
      * Called on the main thread.
      */
     fun install(activity: Activity, path: String, done: (String?) -> Unit) {
+        // One install at a time (#268): a second answer would replace the first one's.
+        if (pending != null) {
+            done("install in progress")
+            return
+        }
         val context = activity.applicationContext
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
@@ -51,8 +57,12 @@ object ApkInstaller {
             }
             return
         }
-        val cacheRoot = context.cacheDir.canonicalFile
-        val file = File(path).canonicalFile
+        val (cacheRoot, file) = try {
+            context.cacheDir.canonicalFile to File(path).canonicalFile
+        } catch (e: IOException) {
+            done("invalid update path")
+            return
+        }
         if (!file.path.startsWith(cacheRoot.path + File.separator)) {
             done("invalid update path")
             return
@@ -61,6 +71,12 @@ object ApkInstaller {
         // Copying a few tens of MB: off the main thread.
         Thread {
             val installer = context.packageManager.packageInstaller
+            // An earlier install the user never confirmed: its session is dropped (#268).
+            val previous = activeSessionId
+            if (previous != PackageInstaller.SessionInfo.INVALID_ID) {
+                activeSessionId = PackageInstaller.SessionInfo.INVALID_ID
+                runCatching { installer.abandonSession(previous) }
+            }
             var sessionId = PackageInstaller.SessionInfo.INVALID_ID
             try {
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)

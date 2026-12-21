@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
@@ -38,7 +39,14 @@ internal data class WidgetState(
  */
 class NowPlayingWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        Playback.onMain { refresh(context.applicationContext, force = true) }
+        Playback.onMain {
+            // Any app can send `APPWIDGET_UPDATE` (#278): a flood redraws at most once a second.
+            // A new widget is drawn anyway (`refresh` compares the ids).
+            val now = SystemClock.elapsedRealtime()
+            val force = now - lastForced >= FORCE_PAUSE_MS
+            if (force) lastForced = now
+            refresh(context.applicationContext, force)
+        }
     }
 
     companion object {
@@ -50,7 +58,12 @@ class NowPlayingWidget : AppWidgetProvider() {
         /** Side of the artwork sent to the launcher, in pixels: enough for 72 dp. */
         private const val COVER_PX = 288
 
+        /** Shortest pause between two redraws forced by `onUpdate`. */
+        private const val FORCE_PAUSE_MS = 1_000L
+
         private var shown: WidgetState? = null
+        private var shownIds = IntArray(0)
+        private var lastForced = Long.MIN_VALUE / 2
         private var cover: Bitmap? = null
         private var coverUri: Uri? = null
 
@@ -60,13 +73,15 @@ class NowPlayingWidget : AppWidgetProvider() {
             val ids = manager.getAppWidgetIds(ComponentName(context, NowPlayingWidget::class.java))
             if (ids.isEmpty()) {
                 shown = null
+                shownIds = ids
                 cover = null
                 coverUri = null
                 return
             }
             val state = Playback.widgetState()
-            if (!force && state == shown) return
+            if (!force && state == shown && ids.contentEquals(shownIds)) return
             shown = state
+            shownIds = ids
             if (state.artwork != coverUri) {
                 cover = null
                 coverUri = state.artwork

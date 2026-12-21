@@ -1,6 +1,7 @@
 package dev.seaglass.mobile
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 
 /**
@@ -12,11 +13,20 @@ import android.os.Bundle
 class PinActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val key = intent?.data
+        // Pin keys are uuids, mix ids and a few names (`liked-tracks`, `later`): anything else
+        // is not one, and does not bring the app forward either (#278).
+        val key = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data
             ?.takeIf { it.scheme == "seaglass" && it.host == "pin" }
             ?.lastPathSegment
-        if (key != null) Playback.onMain { LaunchRequests.openPin(key) }
-        packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
+            ?.takeIf { KEY.matches(it) }
+        if (key != null) {
+            Playback.onMain { LaunchRequests.openPin(key) }
+            packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
+        }
         finish()
+    }
+
+    private companion object {
+        val KEY = Regex("[A-Za-z0-9_.:-]{1,128}")
     }
 }

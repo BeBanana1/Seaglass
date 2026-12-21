@@ -13,6 +13,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.214
+
+- Android: after swiping the app away and reopening it, signing in, scanning a QR code, drive mode and the keyboard height work again; non-FLAC playback no longer crashes on Android 7 to 9, and a Keystore hiccup no longer erases the sign-in (#268, #275).
+- Android: the sign-in page cannot be captured and leaves nothing behind, backups skip logs and web data, crash reports hide linked-computer links, and other apps get fewer player controls (#268, #278).
+
 ## 0.5.213
 
 - "Now playing" no longer stays open after signing out or losing the session, and two quick changes to the appearance or app settings are saved in order (#271).
