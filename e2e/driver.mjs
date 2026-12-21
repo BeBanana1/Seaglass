@@ -16,7 +16,8 @@ function verifyDriverSignature(exe) {
   if (process.platform !== "win32") return;
   const script =
     "$sig = Get-AuthenticodeSignature -LiteralPath $env:DRIVER_EXE; " +
-    "if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft') { " +
+    // The organization itself (#271), not any subject that contains "Microsoft".
+    "if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') { " +
     'throw "Invalid Authenticode signature on $env:DRIVER_EXE ($($sig.Status))" }';
   execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
     env: { ...process.env, DRIVER_EXE: exe },

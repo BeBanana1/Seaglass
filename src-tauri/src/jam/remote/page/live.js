@@ -14,6 +14,8 @@ function updateAppLink() {
 
 function showJoin(error) {
   closeEvents();
+  dragging.position = false;
+  dragging.volume = false;
   $("remote").hidden = true;
   $("join").hidden = false;
   updateAppLink();
@@ -191,6 +193,8 @@ function renderQueue(next) {
 function setupPlayer() {
   $("play").addEventListener("click", () => {
     if (!state) return;
+    // `render` dates the position from now: keep where the bar is, not the last push (#271).
+    state.position = position();
     // Explicit, not a toggle: a double tap does not trigger the pause again.
     state.paused = !state.paused;
     send("pause", { paused: state.paused });
@@ -239,6 +243,41 @@ function setupPlayer() {
   volume.addEventListener("change", async () => {
     dragging.volume = false;
     await send("volume", { level: Number(volume.value) });
+  });
+  // Gesture cancelled (the browser takes the finger back to scroll): no `change`, yet the
+  // sliders must follow the pushed state again (#271, like the Jam page).
+  for (const event of ["pointercancel", "blur"]) {
+    seek.addEventListener(event, () => {
+      if (!dragging.position) return;
+      dragging.position = false;
+      tick();
+    });
+    volume.addEventListener(event, () => {
+      if (!dragging.volume) return;
+      dragging.volume = false;
+      if (state) {
+        volume.value = String(state.volume);
+        $("volume-value").textContent = String(state.volume);
+      }
+    });
+  }
+  // Releasing back on the starting value emits no `change`: clear dragging after `change` runs.
+  seek.addEventListener("pointerup", () => {
+    setTimeout(() => {
+      if (!dragging.position) return;
+      dragging.position = false;
+      tick();
+    }, 0);
+  });
+  volume.addEventListener("pointerup", () => {
+    setTimeout(() => {
+      if (!dragging.volume) return;
+      dragging.volume = false;
+      if (state) {
+        volume.value = String(state.volume);
+        $("volume-value").textContent = String(state.volume);
+      }
+    }, 0);
   });
   setInterval(tick, 250);
 }

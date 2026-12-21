@@ -28,6 +28,9 @@ if [[ ! "$glibc_max" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
     exit 1
 fi
 work="$HOME/seaglass-release"
+# The build only needs `.env` while it runs (#271): armed before `rsync` so an aborted copy
+# never leaves `.env` in the WSL home directory.
+trap 'rm -f "$work/.env"' EXIT
 
 # shellcheck disable=SC1091
 source "$HOME/.cargo/env"
@@ -59,7 +62,7 @@ if [[ ! "$SEAGLASS_UPDATER_PUBKEY" =~ ^[A-Za-z0-9+/=_-]+$ ]]; then
     exit 1
 fi
 config=$(mktemp)
-trap 'rm -f "$config"' EXIT
+trap 'rm -f "$config" "$work/.env"' EXIT
 # Public key (gitea#489): the CLI checks the signature with `plugins.updater.pubkey`, which is
 # empty in `tauri.conf.json`. Base64, with no character to escape in JSON.
 printf '{"build":{"beforeBuildCommand":""},"plugins":{"updater":{"pubkey":"%s"}}}\n' \

@@ -229,6 +229,7 @@ if ($tagExists) {
 } else {
     Step "tag $tag"
     git tag -a $tag -m "Seaglass $version"
+    if ($LASTEXITCODE -ne 0) { Fail "could not create the tag $tag" }
     git push origin $tag
     if ($LASTEXITCODE -ne 0) { Fail "tag push failed" }
 }

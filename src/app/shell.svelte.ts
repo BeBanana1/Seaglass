@@ -7,8 +7,14 @@ import { playedFrom } from "../lib/playSource";
 import { clearLikes } from "../lib/stores/likes.svelte";
 import { clearLater } from "../lib/stores/later.svelte";
 import { clearFeed } from "../lib/stores/feed.svelte";
-import { clearFolders } from "../lib/stores/folders.svelte";
+import { clearFolders, closeFolderPicker } from "../lib/stores/folders.svelte";
 import { clearLibrary } from "../lib/stores/library.svelte";
+import { closeJamDialog } from "../lib/stores/jam.svelte";
+import { closeMenu } from "../lib/stores/menu.svelte";
+import { closePalette } from "../lib/stores/palette.svelte";
+import { closePlaylistPicker } from "../lib/stores/playlistPicker.svelte";
+import { selection } from "../lib/stores/selection.svelte";
+import { closeTrackInfo } from "../lib/stores/trackInfo.svelte";
 import { clearHomeCache } from "../views/Home.svelte";
 import { clearFeedCache } from "../views/Feed.svelte";
 import { clearSearchCache } from "../views/Search.svelte";
@@ -69,7 +75,23 @@ export class Shell {
 
   logout = async () => {
     await commands.logout();
+    this.endSession();
+  };
+
+  /** Signed out or session lost: no panel of the account stays above the sign-in (#271). */
+  endSession = () => {
     this.session = null;
+    this.nowPlayingOpen = false;
+    this.nowPlayingFromOutside = false;
+    this.queueOpen = false;
+    this.driveOpen = false;
+    closeMenu();
+    closePlaylistPicker();
+    closeFolderPicker();
+    closeTrackInfo();
+    closeJamDialog();
+    closePalette();
+    selection.clear();
     clearSessionStores();
   };
 
