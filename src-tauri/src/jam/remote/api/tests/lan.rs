@@ -173,6 +173,27 @@ async fn only_two_large_bodies_are_read_at_a_time() {
     assert_eq!(site.remote.given.lock().unwrap().len(), 1);
 }
 
+/// Repeatedly stalling/aborting large bodies with a valid cleartext key id counts as failed
+/// attempts and blocks the sender (#270).
+#[tokio::test]
+async fn aborted_large_bodies_count_as_failures() {
+    let (addr, _) = start_with(false, true).await;
+    let key = LanKey::derive(CODE).unwrap();
+    let head = format!(
+        "POST /api/sealed HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Jam-Lan: {}\r\nContent-Length: 100000\r\n\r\n",
+        key.id()
+    );
+    for _ in 0..crate::jam::guard::MAX_FAILURES {
+        let mut s = TcpStream::connect(addr).await.unwrap();
+        s.write_all(head.as_bytes()).await.unwrap();
+        drop(s);
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let (status, _) = post_sealed(addr, key.id(), b"bad").await;
+    assert_eq!(status, 429);
+}
+
 /// The phone's client: sealed calls, clock offset, state stream token.
 #[tokio::test]
 async fn the_phone_seals_its_calls_and_follows_the_pc_clock() {

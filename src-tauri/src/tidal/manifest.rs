@@ -54,6 +54,12 @@ pub fn decode(mime: &str, manifest_b64: &str) -> Result<Decoded> {
         }
         let codec = xml_attr(&text, "codecs").unwrap_or_else(|| "?".to_owned());
         let init_url = xml_attr(&text, "initialization");
+        let media_url = xml_attr(&text, "media");
+        for url in init_url.iter().chain(media_url.iter()) {
+            if !is_https_url(url) {
+                return Err(TidalError::Decode("MPD manifest URL is not https".into()));
+            }
+        }
         let bitrate = xml_attr(&text, "bandwidth")
             .and_then(|b| b.parse::<u64>().ok())
             .and_then(|bps| u32::try_from((bps + 500) / 1000).ok());
@@ -77,7 +83,7 @@ pub fn decode(mime: &str, manifest_b64: &str) -> Result<Decoded> {
             .ok_or_else(|| TidalError::Decode("BTS manifest without a URL".into()))?;
         // Handed to mpv / Media3 as is: only an encrypted stream, never `file://`, a local
         // path or plain HTTP (#270). The e2e fixtures use `https://` too.
-        if !url.starts_with("https://") {
+        if !is_https_url(&url) {
             return Err(TidalError::Decode("BTS manifest URL is not https".into()));
         }
         Ok(Decoded {
@@ -89,6 +95,10 @@ pub fn decode(mime: &str, manifest_b64: &str) -> Result<Decoded> {
     } else {
         Err(TidalError::UnsupportedStream(mime.to_owned()))
     }
+}
+
+fn is_https_url(url: &str) -> bool {
+    reqwest::Url::parse(url).is_ok_and(|u| u.scheme() == "https" && u.host().is_some())
 }
 
 /// Returns the encryption box found in an initialization segment, if any.
@@ -123,6 +133,22 @@ mod tests {
         assert_eq!(d.init_url.as_deref(), Some("https://x/0.mp4?a=1&b=2"));
         assert_eq!(d.bitrate, Some(893), "bandwidth en bit/s, arrondi en kbps");
         assert!(matches!(d.source, StreamSource::Dash(_)));
+    }
+
+    #[test]
+    fn mpd_non_https_urls_are_rejected() {
+        for bad in ["http://x/0.mp4", "file:///C:/0.mp4", "//x/0.mp4"] {
+            let mpd = CLEAR_MPD.replace("https://x/0.mp4", bad);
+            assert!(
+                matches!(decode(MPD_MIME, &b64(&mpd)), Err(TidalError::Decode(_))),
+                "init {bad}"
+            );
+            let mpd = CLEAR_MPD.replace("https://x/$Number$.mp4", bad);
+            assert!(
+                matches!(decode(MPD_MIME, &b64(&mpd)), Err(TidalError::Decode(_))),
+                "media {bad}"
+            );
+        }
     }
 
     #[test]

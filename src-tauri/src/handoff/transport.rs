@@ -42,7 +42,7 @@ pub(super) async fn read_capped(mut response: reqwest::Response, max: usize) -> 
     }
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.ok()? {
-        if body.len() + chunk.len() > max {
+        if chunk.len() > max - body.len() {
             return None;
         }
         body.extend_from_slice(&chunk);
@@ -330,7 +330,42 @@ fn refusal(status: u16, kind: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::refusal;
+    use super::{read_capped, refusal};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    async fn serve_once(raw: &'static str) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            if let Ok((mut s, _)) = listener.accept().await {
+                let mut buf = [0u8; 512];
+                let _ = s.read(&mut buf).await;
+                let _ = s.write_all(raw.as_bytes()).await;
+            }
+        });
+        format!("http://{addr}/")
+    }
+
+    #[tokio::test]
+    async fn read_capped_enforces_content_length_and_chunked_limits() {
+        let ok_url = serve_once("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello").await;
+        let resp = reqwest::get(&ok_url).await.unwrap();
+        assert_eq!(
+            read_capped(resp, 5).await.as_deref(),
+            Some(b"hello".as_slice())
+        );
+
+        let big_url = serve_once("HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nhelloo").await;
+        let resp = reqwest::get(&big_url).await.unwrap();
+        assert_eq!(read_capped(resp, 5).await, None);
+
+        let chunked_url =
+            serve_once("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n3\r\ndef\r\n0\r\n\r\n")
+                .await;
+        let resp = reqwest::get(&chunked_url).await.unwrap();
+        assert_eq!(read_capped(resp, 5).await, None);
+    }
 
     #[test]
     fn refusals_are_explained() {

@@ -32,7 +32,8 @@ const PRUNE_PAUSE: Duration = Duration::from_secs(1);
 
 impl Rate {
     pub fn new(max: usize, window: Duration) -> Self {
-        let interval = window / u32::try_from(max.max(1)).unwrap_or(u32::MAX);
+        let interval =
+            (window / u32::try_from(max.max(1)).unwrap_or(u32::MAX)).max(Duration::from_nanos(1));
         Self {
             closed: max == 0,
             interval,

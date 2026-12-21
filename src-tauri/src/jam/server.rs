@@ -92,6 +92,8 @@ pub trait Site: Send + Sync + 'static {
     fn large_sealed(&self, _ip: IpAddr, _key_id: Option<&str>) -> bool {
         false
     }
+    /// A large-body request timed out or was aborted before reaching the handler (#270).
+    fn large_aborted(&self, _ip: IpAddr) {}
     /// May `GET /api/events?<query>` follow the state? By default, its `code`.
     fn check_stream(&self, ip: IpAddr, query: &str) -> Result<(), Response> {
         self.check_code(ip, query_param(query, "code").unwrap_or(""))
@@ -220,6 +222,11 @@ async fn accept_loop<S: Site>(listener: TcpListener, shared: Arc<Shared<S>>) {
             };
             // The head within `IO_TIMEOUT`, a large body with more time (#60).
             let Some(req) = read_request(&mut stream, allow_large, IO_TIMEOUT).await else {
+                // Penalize stalled/aborted large uploads so an observer of the cleartext key id
+                // cannot pin both large-body slots indefinitely without being blocked (#270).
+                if large_permit.is_some() {
+                    shared.site.large_aborted(ip);
+                }
                 return;
             };
             if req.head.method == Method::Get && req.head.path == "/api/events" {
@@ -305,6 +312,12 @@ async fn stream_events(
     mut updates: watch::Receiver<Arc<str>>,
     mut revoked: Option<watch::Receiver<u64>>,
 ) {
+    if revoked
+        .as_ref()
+        .is_some_and(|r| r.has_changed().unwrap_or(true))
+    {
+        return;
+    }
     let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\
                 Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\
                 Connection: keep-alive\r\n\r\nretry: 3000\n\n";
@@ -314,6 +327,9 @@ async fn stream_events(
     updates.mark_changed();
     loop {
         let message = tokio::select! {
+            biased;
+            // Access revoked ("New code"): the page reconnects and is refused (#270).
+            () = wait_change(&mut revoked) => break,
             changed = updates.changed() => {
                 if changed.is_err() {
                     break;
@@ -325,8 +341,6 @@ async fn stream_events(
                 format!("data: {data}\n\n")
             }
             () = tokio::time::sleep(KEEPALIVE) => ": ping\n\n".to_owned(),
-            // Access revoked ("New code"): the page reconnects and is refused (#270).
-            () = wait_change(&mut revoked) => break,
         };
         if !send(&mut stream, &message).await {
             break;

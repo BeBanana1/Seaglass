@@ -156,6 +156,13 @@ impl Owner {
         Ok(key)
     }
 
+    /// Records a failed attempt for `ip` (e.g. an aborted large-body upload, #270).
+    pub fn record_failure(&self, ip: IpAddr) {
+        if let Ok(mut limits) = self.limits.lock() {
+            limits.fail(ip, Instant::now());
+        }
+    }
+
     /// A large sealed body is only read for the right key, and only with handoffs on (the
     /// remote control's calls are small).
     pub fn large_sealed(&self, ip: IpAddr, key_id: Option<&str>) -> bool {
@@ -179,9 +186,7 @@ impl Owner {
         // who read the id (in clear) off the network. Counted as a failed attempt (#270), or
         // anyone could make the PC read and try to open bodies without limit.
         let Some((request, nonce)) = sealed::open_lan_request(&key, packet) else {
-            if let Ok(mut limits) = self.limits.lock() {
-                limits.fail(ip, Instant::now());
-            }
+            self.record_failure(ip);
             return Response::error(400, "packet");
         };
         let now = now_ms();
