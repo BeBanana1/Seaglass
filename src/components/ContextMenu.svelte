@@ -16,9 +16,15 @@
     const open = menu.open;
     if (!open || !el) return;
     const { width, height } = el.getBoundingClientRect();
+    // Room kept at the top and bottom: the margin, plus on Android the status and navigation
+    // bars and the keyboard (#277). The style resolves them into its scroll margins.
+    const style = getComputedStyle(el);
+    const top = parseFloat(style.scrollMarginTop) || MARGIN;
+    const bottom = parseFloat(style.scrollMarginBottom) || MARGIN;
     const x = Math.max(MARGIN, Math.min(open.x, innerWidth - width - MARGIN));
-    const below = open.y + height <= innerHeight - MARGIN;
-    const y = Math.max(MARGIN, below ? open.y : (open.aboveY ?? open.y) - height);
+    const below = open.y + height <= innerHeight - bottom;
+    const wanted = below ? open.y : (open.aboveY ?? open.y) - height;
+    const y = Math.max(top, Math.min(wanted, innerHeight - bottom - height));
     pos = { x, y };
     el.querySelector<HTMLElement>("[role^=menuitem]")?.focus({ preventScroll: true });
   });
@@ -140,6 +146,15 @@
     backdrop-filter: var(--dialog-blur);
     box-shadow: var(--popover-shadow);
     font-size: 13px;
+    /* Not for scrolling: the script reads them as the room to keep around the menu (#277). */
+    scroll-margin-top: calc(var(--safe-top, 0px) + 8px);
+    scroll-margin-bottom: calc(max(var(--safe-bottom, 0px), var(--keyboard-inset, 0px)) + 8px);
+    /* A long menu scrolls instead of leaving the screen. */
+    max-height: calc(
+      100dvh - var(--safe-top, 0px) - max(var(--safe-bottom, 0px), var(--keyboard-inset, 0px)) -
+        16px
+    );
+    overflow-y: auto;
   }
 
   .context-menu:focus {
@@ -186,5 +201,10 @@
     height: 1px;
     margin: 4px 6px;
     background: var(--border);
+  }
+
+  /* Android (#277): items a finger can hit, 44 px high. */
+  :global(:root[data-platform="android"]) .context-menu-item {
+    min-height: 44px;
   }
 </style>

@@ -104,6 +104,8 @@
       aria-valuetext={t.player.positionOf(shownText, formatTime(duration))}
       oninput={(e) => (dragging = e.currentTarget.valueAsNumber)}
       onchange={(e) => seekTo(e.currentTarget.valueAsNumber)}
+      onpointercancel={() => (dragging = null)}
+      onblur={() => (dragging = null)}
     />
   </div>
   <span class="time mono">{formatTime(duration)}</span>
@@ -165,6 +167,13 @@
     appearance: none;
     background: transparent;
     cursor: pointer;
+  }
+
+  /* Android (#277): a hit area a finger can find, and a drag the page does not take over
+     (that ended the gesture without a seek, and the bar stayed where the finger left it). */
+  :global(:root[data-platform="android"]) input {
+    inset: -16px 0;
+    touch-action: none;
   }
 
   input::-webkit-slider-thumb {

@@ -437,6 +437,12 @@
     padding: 16px 12px;
   }
 
+  /* The keyboard covers the page without resizing it (edge to edge, gitea#251): the end of a
+     list can still be scrolled above it (#277). */
+  .shell.mobile main {
+    padding-bottom: var(--keyboard-inset, 0px);
+  }
+
   .shell.mobile .bottom {
     margin: 0 calc(-1 * var(--mobile-gap));
     border-right: none;

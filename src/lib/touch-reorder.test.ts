@@ -349,8 +349,10 @@ describe("touchReorder", () => {
       press(true);
       expect(reorder.from).toBe(1);
       expect(vibrate).toHaveBeenCalledOnce();
-      // The page does not scroll, and the long press triggers neither menu nor selection.
-      expect(dispatch("touchmove")).toBe(true);
+      // The long press triggers neither menu nor selection. No `touchmove` listener: the
+      // handle's `touch-action: none` keeps the page still, and scrolls that start on the rest
+      // of the row do not wait for the page's script (#277).
+      expect(dispatch("touchmove")).toBe(false);
       expect(dispatch("contextmenu")).toBe(true);
       row.dispatchEvent(pointer("pointermove", 330));
       row.dispatchEvent(pointer("pointerup", 330));
@@ -370,6 +372,49 @@ describe("touchReorder", () => {
       expect(onMove).not.toHaveBeenCalled();
       expect([reorder.from, reorder.slot]).toEqual([null, null]);
     });
+  });
+
+  it("listens to nothing while the list is disabled (#277)", () => {
+    const removed = vi.spyOn(row, "removeEventListener");
+    action.update({
+      enabled: false,
+      index: 1,
+      reorder,
+      items: () => rows as unknown as HTMLElement[],
+    });
+    expect(removed.mock.calls.map(([type]) => type)).toEqual(
+      expect.arrayContaining(["pointerdown", "pointermove", "touchmove", "contextmenu"]),
+    );
+    row.dispatchEvent(pointer("pointerdown", 275));
+    vi.advanceTimersByTime(1000);
+    expect(reorder.from).toBeNull();
+  });
+
+  it("stops the frame loop when the scroller hits its limit (#277)", () => {
+    let top = 0;
+    Object.defineProperty(scroller, "scrollTop", {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => {
+        top = Math.min(10, Math.max(0, value));
+      },
+    });
+    hold();
+    row.dispatchEvent(pointer("pointermove", 600));
+    nextFrame();
+    expect(top).toBe(10);
+    expect(frames).toHaveLength(1);
+    nextFrame();
+    expect(top).toBe(10);
+    expect(frames).toHaveLength(0);
+  });
+
+  it("runs no frame loop away from the edges (#277)", () => {
+    hold();
+    nextFrame();
+    expect(frames).toHaveLength(0);
+    row.dispatchEvent(pointer("pointermove", 600));
+    expect(frames).toHaveLength(1);
   });
 
   it("keeps the row in a short list, without scrolling the page", () => {

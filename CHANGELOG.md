@@ -13,6 +13,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.216
+
+- Android: lighter track lists and smoother scrolling: rows only build what the phone shows, list images decode in the background, and the reorder gesture no longer holds up scrolling in the queue (#277).
+- Android: the context menu stays clear of the system bars and the keyboard and has larger items; the progress bar is easier to grab, and the end of a list can be scrolled above the keyboard (#277).
+
 ## 0.5.215
 
 - Android: less battery while paused or stopped: the player no longer wakes every second when idle, TIDAL's "playing elsewhere" connection closes 15 s after playback stops, and a flat equalizer profile keeps hardware decoding (#276).

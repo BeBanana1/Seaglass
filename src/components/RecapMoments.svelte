@@ -21,7 +21,12 @@
 
 {#snippet row(track: Track, kicker: string, sub: string)}
   <button class="recap-moment" onclick={() => open(track)}>
-    {#if coverSmall(track.album)}<img src={coverSmall(track.album)} alt="" loading="lazy" />{/if}
+    {#if coverSmall(track.album)}<img
+        decoding="async"
+        src={coverSmall(track.album)}
+        alt=""
+        loading="lazy"
+      />{/if}
     <span class="recap-moment-text">
       <span class="recap-moment-kicker">{kicker}</span>
       <span class="recap-moment-title">{track.title}</span>

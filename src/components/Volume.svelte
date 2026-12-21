@@ -106,6 +106,8 @@
       aria-valuetext={t.format.percent(shown)}
       oninput={(e) => onInput(e.currentTarget.valueAsNumber)}
       onchange={(e) => onChange(e.currentTarget.valueAsNumber)}
+      onpointercancel={() => (dragging = null)}
+      onblur={() => (dragging = null)}
     />
   </div>
 </div>
@@ -161,6 +163,12 @@
     appearance: none;
     background: transparent;
     cursor: pointer;
+  }
+
+  /* Android (#277): same hit area and touch handling as the progress bar. */
+  :global(:root[data-platform="android"]) input {
+    inset: -16px 0;
+    touch-action: none;
   }
 
   input::-webkit-slider-thumb {

@@ -70,4 +70,19 @@
   :global(:root[data-motion="reduced"]) .now-bars i {
     transform: scaleY(0.7);
   }
+
+  /* Android (#277): no looping decoration outside the background (`docs/android.md`). The bars
+     stay, still, at three heights; this row is also mounted under "Now playing". */
+  :global(:root[data-platform="android"]) .now-bars i {
+    animation: none;
+    transform: scaleY(0.55);
+  }
+
+  :global(:root[data-platform="android"]) .now-bars i:nth-child(2) {
+    transform: scaleY(1);
+  }
+
+  :global(:root[data-platform="android"]) .now-bars i:nth-child(3) {
+    transform: scaleY(0.75);
+  }
 </style>

@@ -23,7 +23,12 @@
           onclick={() => onPlay(i, next)}
           title={t.views.row.play(fullTitle(next))}
         >
-          {#if next.album.coverUrl}<img src={coverSmall(next.album)} alt="" />{/if}
+          {#if next.album.coverUrl}<img
+              decoding="async"
+              loading="lazy"
+              src={coverSmall(next.album)}
+              alt=""
+            />{/if}
           <span class="t">{fullTitle(next)}</span>
           <span class="a">{next.artists.map((a) => a.name).join(", ")}</span>
         </button>

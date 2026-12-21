@@ -234,6 +234,7 @@
             {#if row.image !== undefined}
               {#if row.image}
                 <img
+                  decoding="async"
                   class="palette-thumb"
                   class:round={row.round}
                   src={row.image}

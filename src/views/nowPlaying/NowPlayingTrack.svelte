@@ -7,6 +7,7 @@
   import { go } from "../../lib/stores/nav.svelte";
   import { openDeviceMenu } from "../../lib/stores/handoff.svelte";
   import { player } from "../../lib/stores/player.svelte";
+  import { platform } from "../../lib/platform.svelte";
   import { queue } from "../../lib/stores/queue.svelte";
   import { remoteControl } from "../../lib/stores/remoteControl.svelte";
   import Icon from "../../components/Icon.svelte";
@@ -104,7 +105,8 @@
     <div class="controls" class:remote-controls={isRemote}>
       <Progress large />
       <Transport large />
-      <Volume />
+      <!-- The phone's own volume is its buttons': mounted only to drive a computer (#277). -->
+      {#if !platform.mobile || isRemote}<Volume />{/if}
     </div>
 
     {#if !isRemote}
@@ -346,10 +348,6 @@
   :global(:root[data-platform="android"]) .controls {
     gap: 12px;
     margin: 12px 0 8px;
-  }
-
-  :global(:root[data-platform="android"]) .controls:not(.remote-controls) :global(.volume) {
-    display: none;
   }
 
   :global(:root[data-platform="android"]) .controls.remote-controls :global(.volume) {

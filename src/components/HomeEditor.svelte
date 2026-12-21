@@ -123,7 +123,12 @@
   >
     <li class="home-editor-item" class:off={featuredHidden} data-key="featured">
       <span class="home-editor-thumbs" aria-hidden="true">
-        {#each featuredImages as src (src)}<img {src} alt="" loading="lazy" />{/each}
+        {#each featuredImages as src (src)}<img
+            decoding="async"
+            {src}
+            alt=""
+            loading="lazy"
+          />{/each}
       </span>
       <span class="home-editor-name">
         <span class="home-editor-title">{t.views.homeEditor.featured}</span>
@@ -168,7 +173,7 @@
         use:touchReorder={{ enabled: platform.mobile, index: i, reorder, items }}
       >
         <span class="home-editor-thumbs" aria-hidden="true">
-          {#each g.images as src (src)}<img {src} alt="" loading="lazy" />{/each}
+          {#each g.images as src (src)}<img decoding="async" {src} alt="" loading="lazy" />{/each}
         </span>
         <span class="home-editor-name">
           <span class="home-editor-title">{g.title}</span>
