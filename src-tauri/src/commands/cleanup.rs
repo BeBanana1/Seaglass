@@ -3,24 +3,20 @@
 
 use tauri::{AppHandle, State};
 
-use super::catalog::is_uuid;
+use super::catalog::check_playlist_uuid;
 use super::collection::{MAX_ADD, emit_likes};
 use super::{AppState, CmdResult, err};
+use crate::i18n::trf;
 use crate::tidal::models::{CleanupReport, ListOp, ListOpsResult};
-
-fn check_uuid(uuid: &str) -> CmdResult<()> {
-    if is_uuid(uuid) {
-        Ok(())
-    } else {
-        Err("invalid playlist ID".into())
-    }
-}
 
 const MAX_OP_INDEX: usize = 100_000;
 
 fn check_ops(ops: &[ListOp]) -> CmdResult<()> {
     if ops.len() > MAX_ADD {
-        return Err(format!("at most {MAX_ADD} changes"));
+        return Err(trf!(
+            "{MAX_ADD} modifications au plus",
+            "at most {MAX_ADD} changes"
+        ));
     }
     let bad_index = ops.iter().any(|op| match *op {
         ListOp::Remove { index, .. }
@@ -28,7 +24,10 @@ fn check_ops(ops: &[ListOp]) -> CmdResult<()> {
         | ListOp::Replace { index, .. } => index >= MAX_OP_INDEX,
     });
     if bad_index {
-        return Err(format!("position exceeds {MAX_OP_INDEX}"));
+        return Err(trf!(
+            "position au-delà de {MAX_OP_INDEX}",
+            "position exceeds {MAX_OP_INDEX}"
+        ));
     }
     Ok(())
 }
@@ -39,7 +38,7 @@ pub async fn playlist_cleanup(
     state: State<'_, AppState>,
     uuid: String,
 ) -> CmdResult<CleanupReport> {
-    check_uuid(&uuid)?;
+    check_playlist_uuid(&uuid)?;
     state.tidal.playlist_cleanup(&uuid).await.map_err(err)
 }
 
@@ -50,7 +49,7 @@ pub async fn clean_playlist(
     uuid: String,
     ops: Vec<ListOp>,
 ) -> CmdResult<ListOpsResult> {
-    check_uuid(&uuid)?;
+    check_playlist_uuid(&uuid)?;
     check_ops(&ops)?;
     super::snapshots::forget_playlist(&state, &uuid);
     state.tidal.clean_playlist(&uuid, ops).await.map_err(err)
@@ -63,7 +62,7 @@ pub async fn undo_playlist_cleanup(
     uuid: String,
     ops: Vec<ListOp>,
 ) -> CmdResult<ListOpsResult> {
-    check_uuid(&uuid)?;
+    check_playlist_uuid(&uuid)?;
     check_ops(&ops)?;
     super::snapshots::forget_playlist(&state, &uuid);
     Ok(state.tidal.apply_playlist_ops(&uuid, &ops).await)

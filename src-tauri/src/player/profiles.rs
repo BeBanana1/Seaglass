@@ -299,7 +299,7 @@ mod tests {
         // The headset too, then something else is set on it.
         assert_eq!(p.switch(Some(HEADSET), dac), (None, true));
         assert!(p.record(headset));
-        assert!(!p.record(headset), "rien de neuf");
+        assert!(!p.record(headset), "nothing new");
 
         // Back to the DAC: its settings return.
         assert_eq!(p.switch(Some(DAC), headset).0, Some(dac));

@@ -9,7 +9,7 @@
 //! which therefore stays local). The phone always holds them ([`SyncState`]); the PC
 //! answers without keeping anything, which allows several phones.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -18,17 +18,12 @@ use super::formats::{self, PlayFormat};
 use super::plays::prune;
 use super::{Result, Store, StoreError};
 use crate::player::source::PlaySource;
-use crate::tidal::models::{AlbumRef, AlbumSummary, ArtistRef, Track};
+use crate::tidal::models::{AlbumSummary, Track};
+
+mod received;
 
 /// Plays per batch (one HTTP call): about 1 MB with the track and album records.
 pub const BATCH: usize = 1_000;
-/// A received artist name is cut beyond this.
-const MAX_ARTIST_CHARS: usize = 300;
-const MAX_TITLE_CHARS: usize = 500;
-const MAX_ARTISTS: usize = 50;
-const MAX_URL_CHARS: usize = 500;
-/// A play dated more than a day in the future is refused (a broken clock).
-const FUTURE_MS: i64 = 24 * 3600 * 1000;
 const KEY_DEVICE: &str = "device.id";
 const KEY_STATE: &str = "history.sync";
 
@@ -49,7 +44,7 @@ pub struct SyncPlay {
     pub artist_id: Option<u64>,
     #[serde(default)]
     pub artist: Option<String>,
-    /// Secondes.
+    /// Seconds.
     #[serde(default)]
     pub duration: Option<i64>,
     /// Format played (gitea#524); absent from older versions, which ignore it.
@@ -66,131 +61,6 @@ pub struct PlayBatch {
     pub tracks: Vec<Track>,
     #[serde(default)]
     pub albums: Vec<AlbumSummary>,
-}
-
-impl PlayBatch {
-    /// A batch received from another device, checked: `None` if it is too large; invalid
-    /// plays (device, date, duration) are dropped, names cut, the source cleaned.
-    pub fn received(self, now_ms: i64, is_uuid: impl Fn(&str) -> bool) -> Option<Self> {
-        let max = self.plays.len();
-        if max > BATCH || self.tracks.len() > max || self.albums.len() > max {
-            return None;
-        }
-        let plays: Vec<SyncPlay> = self
-            .plays
-            .into_iter()
-            .filter(|p| {
-                is_uuid(&p.device)
-                    && (0..=now_ms + FUTURE_MS).contains(&p.played_at)
-                    && p.duration.is_none_or(|d| (0..=7 * 24 * 3600).contains(&d))
-                    && p.track_id <= i64::MAX as u64
-                    && p.album_id.is_none_or(|id| id <= i64::MAX as u64)
-                    && p.artist_id.is_none_or(|id| id <= i64::MAX as u64)
-            })
-            .map(|p| SyncPlay {
-                artist: p.artist.map(|a| cut(a, MAX_ARTIST_CHARS)),
-                source: p.source.and_then(|s| s.sanitize(&is_uuid)),
-                format: p.format.and_then(PlayFormat::sanitize),
-                ..p
-            })
-            .collect();
-        let wanted_tracks: HashSet<u64> = plays.iter().map(|p| p.track_id).collect();
-        let wanted_albums: HashSet<u64> = plays.iter().filter_map(|p| p.album_id).collect();
-        let tracks = self
-            .tracks
-            .into_iter()
-            .filter(|t| {
-                wanted_tracks.contains(&t.id.0)
-                    && t.id.0 <= i64::MAX as u64
-                    && t.album.id <= i64::MAX as u64
-            })
-            .map(sanitize_track)
-            .collect();
-        let albums = self
-            .albums
-            .into_iter()
-            .filter(|a| wanted_albums.contains(&a.id) && a.id <= i64::MAX as u64)
-            .map(sanitize_album)
-            .collect();
-        Some(Self {
-            plays,
-            tracks,
-            albums,
-        })
-    }
-}
-
-fn cut(s: String, max: usize) -> String {
-    if s.chars().count() <= max {
-        s
-    } else {
-        s.chars().take(max).collect()
-    }
-}
-
-fn sanitize_cover(url: Option<String>) -> Option<String> {
-    let url = url?;
-    let allowed = url.starts_with("https://resources.tidal.com/")
-        || url.starts_with("https://images.tidal.com/");
-    (allowed && url.len() <= MAX_URL_CHARS && !url.chars().any(char::is_control)).then_some(url)
-}
-
-fn sanitize_color(color: Option<String>) -> Option<String> {
-    let color = color?;
-    let hex = color.strip_prefix('#')?;
-    (hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
-        .then(|| color.to_ascii_lowercase())
-}
-
-fn sanitize_artists(artists: Vec<ArtistRef>) -> Vec<ArtistRef> {
-    artists
-        .into_iter()
-        .filter(|a| a.id <= i64::MAX as u64)
-        .take(MAX_ARTISTS)
-        .map(|a| ArtistRef {
-            id: a.id,
-            name: cut(a.name, MAX_ARTIST_CHARS),
-        })
-        .collect()
-}
-
-fn sanitize_track(t: Track) -> Track {
-    Track {
-        id: t.id,
-        title: cut(t.title, MAX_TITLE_CHARS),
-        version: t.version.map(|v| cut(v, MAX_TITLE_CHARS)),
-        duration: t.duration,
-        artists: sanitize_artists(t.artists),
-        album: AlbumRef {
-            id: t.album.id,
-            title: cut(t.album.title, MAX_TITLE_CHARS),
-            cover_url: sanitize_cover(t.album.cover_url),
-            cover_small_url: sanitize_cover(t.album.cover_small_url),
-            cover_large_url: sanitize_cover(t.album.cover_large_url),
-            color: sanitize_color(t.album.color),
-        },
-        explicit: t.explicit,
-        ai: t.ai,
-        hires: t.hires,
-        isrc: t.isrc.map(|i| cut(i, 32)),
-    }
-}
-
-fn sanitize_album(a: AlbumSummary) -> AlbumSummary {
-    AlbumSummary {
-        id: a.id,
-        title: cut(a.title, MAX_TITLE_CHARS),
-        artists: sanitize_artists(a.artists),
-        cover_url: sanitize_cover(a.cover_url),
-        cover_large_url: sanitize_cover(a.cover_large_url),
-        color: sanitize_color(a.color),
-        release_date: a.release_date.map(|d| cut(d, 32)),
-        number_of_tracks: a.number_of_tracks,
-        album_type: a.album_type.map(|t| cut(t, 32)),
-        explicit: a.explicit,
-        ai: a.ai,
-        hires: a.hires,
-    }
 }
 
 /// Plays to send.

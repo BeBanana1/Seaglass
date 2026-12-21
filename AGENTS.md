@@ -106,7 +106,7 @@ seaglass/
 - **Repeat One** = `loop-file=inf` on the mpv side, no reload.
 - **Previous**: if `time_pos > 3 s`, seek to 0, otherwise the last track of `history` with `loadfile … replace`.
 - **Playback error** (`end-file` reason `error`): request a URL again once, then skip to the next track and emit a `toast` event.
-- **To the UI**: `player-state` event emitted only when the state changed, with `time_pos` limited to about 4 Hz. The UI interpolates the progress bar with `requestAnimationFrame`. The queue list goes out in a separate `queue-state` event, emitted only when the queue changes (otherwise it would be resent 4 times per second).
+- **To the UI**: `player-state` event emitted only when the state changed, with `time_pos` limited to about 4 Hz. The UI estimates the position between events and follows it with a timer (`followPosition`: a few updates per second, no frame loop, stopped while the page is hidden). The queue list goes out in a separate `queue-state` event, emitted only when the queue changes (otherwise it would be resent 4 times per second).
 - **Persistence**: queue and position saved in SQLite (2 s debounce), restored paused at startup.
 
 ## Roadmap

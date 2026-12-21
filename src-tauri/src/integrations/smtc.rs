@@ -131,6 +131,9 @@ impl Session {
     fn new(hwnd: isize, player: mpsc::Sender<Cmd>) -> windows::core::Result<Self> {
         let interop =
             factory::<SystemMediaTransportControls, ISystemMediaTransportControlsInterop>()?;
+        // SAFETY: `hwnd` is the main window's handle, read from Tauri at startup; the window
+        // outlives the session (both end with the app), and a stale handle only makes the
+        // call fail with an error.
         let smtc: SystemMediaTransportControls =
             unsafe { interop.GetForWindow(HWND(hwnd as *mut _)) }?;
         smtc.SetIsEnabled(true)?;

@@ -2,7 +2,7 @@
 
 use tauri::{AppHandle, Emitter, State};
 
-use super::catalog::{is_mix_id, is_uuid};
+use super::catalog::{bad_playlist_id, is_mix_id, is_uuid};
 use super::{AppState, CmdResult, err};
 use crate::i18n::{tr, trf};
 use crate::tidal::models::{LikeTarget, LikedIds, PlaylistSummary, TrackId};
@@ -44,7 +44,7 @@ pub async fn set_tracks_liked(
     liked: bool,
 ) -> CmdResult<()> {
     if track_ids.is_empty() || track_ids.len() > MAX_ADD {
-        return Err(format!("1 to {MAX_ADD} tracks"));
+        return Err(trf!("entre 1 et {MAX_ADD} titres", "1 to {MAX_ADD} tracks"));
     }
     state
         .tidal
@@ -70,10 +70,10 @@ pub struct PlaylistItem {
 
 fn playlist_items(uuid: &str, items: &[PlaylistItem]) -> Result<Vec<(usize, TrackId)>, String> {
     if !is_uuid(uuid) {
-        return Err("invalid playlist ID".into());
+        return Err(bad_playlist_id());
     }
     if items.is_empty() || items.len() > MAX_ADD {
-        return Err(format!("1 to {MAX_ADD} tracks"));
+        return Err(trf!("entre 1 et {MAX_ADD} titres", "1 to {MAX_ADD} tracks"));
     }
     Ok(items.iter().map(|i| (i.index, i.track_id)).collect())
 }
@@ -143,7 +143,7 @@ pub async fn create_playlist(
 ) -> CmdResult<String> {
     let title = clean_title(&title)?;
     if track_ids.len() > MAX_ADD {
-        return Err(format!("at most {MAX_ADD} tracks"));
+        return Err(trf!("{MAX_ADD} titres au plus", "at most {MAX_ADD} tracks"));
     }
     let uuid = state.tidal.create_playlist(title, "").await.map_err(err)?;
     if !track_ids.is_empty() {
@@ -171,7 +171,7 @@ pub async fn remove_from_playlist(
     track_id: TrackId,
 ) -> CmdResult<()> {
     if !is_uuid(&uuid) {
-        return Err("invalid playlist ID".into());
+        return Err(bad_playlist_id());
     }
     super::snapshots::forget_playlist(&state, &uuid);
     state
@@ -191,7 +191,7 @@ pub async fn restore_to_playlist(
     track_id: TrackId,
 ) -> CmdResult<bool> {
     if !is_uuid(&uuid) {
-        return Err("invalid playlist ID".into());
+        return Err(bad_playlist_id());
     }
     super::snapshots::forget_playlist(&state, &uuid);
     state
@@ -212,7 +212,7 @@ pub async fn move_in_playlist(
     track_id: TrackId,
 ) -> CmdResult<()> {
     if !is_uuid(&uuid) {
-        return Err("invalid playlist ID".into());
+        return Err(bad_playlist_id());
     }
     if from == to {
         return Ok(());
@@ -234,7 +234,7 @@ pub async fn edit_playlist(
     description: String,
 ) -> CmdResult<()> {
     if !is_uuid(&uuid) {
-        return Err("invalid playlist ID".into());
+        return Err(bad_playlist_id());
     }
     let title = clean_title(&title)?;
     let description = description.trim();
@@ -256,7 +256,7 @@ pub async fn edit_playlist(
 #[tauri::command]
 pub async fn delete_playlist(state: State<'_, AppState>, uuid: String) -> CmdResult<()> {
     if !is_uuid(&uuid) {
-        return Err("invalid playlist ID".into());
+        return Err(bad_playlist_id());
     }
     super::snapshots::forget_playlist(&state, &uuid);
     state.tidal.delete_playlist(&uuid).await.map_err(err)
@@ -292,21 +292,23 @@ pub(super) async fn emit_likes(app: &AppHandle, state: &AppState) {
 /// The uuid ends up in the request path: it is checked.
 fn validate_target(target: &LikeTarget) -> Result<(), String> {
     match target {
-        LikeTarget::Playlist { uuid } if !is_uuid(uuid) => Err("invalid playlist ID".into()),
-        LikeTarget::Mix { id } if !is_mix_id(id) => Err("invalid mix ID".into()),
+        LikeTarget::Playlist { uuid } if !is_uuid(uuid) => Err(bad_playlist_id()),
+        LikeTarget::Mix { id } if !is_mix_id(id) => {
+            Err(tr("identifiant de mix invalide", "invalid mix ID").into())
+        }
         _ => Ok(()),
     }
 }
 
 fn validate_tracks(uuid: &str, track_ids: &[TrackId]) -> Result<(), String> {
     if !is_uuid(uuid) {
-        return Err("invalid playlist ID".into());
+        return Err(bad_playlist_id());
     }
     if track_ids.is_empty() {
         return Err(tr("aucun titre à ajouter", "no tracks to add").into());
     }
     if track_ids.len() > MAX_ADD {
-        return Err(format!("at most {MAX_ADD} tracks"));
+        return Err(trf!("{MAX_ADD} titres au plus", "at most {MAX_ADD} tracks"));
     }
     Ok(())
 }

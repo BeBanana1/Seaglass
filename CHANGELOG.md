@@ -13,6 +13,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.217
+
+- Validation errors from the app's commands now follow the app's language (#272).
+- chore: serde 1.0.230 in the manifests, `unsafe` hardening in the network address and taskbar icon code, French left in comments translated, three modules split along their seams (#272).
+
 ## 0.5.216
 
 - Android: lighter track lists and smoother scrolling: rows only build what the phone shows, list images decode in the background, and the reorder gesture no longer holds up scrolling in the queue (#277).

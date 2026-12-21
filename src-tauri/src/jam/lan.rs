@@ -128,10 +128,17 @@ mod adapters {
             while let Some(u) = unsafe { unicast.as_ref() } {
                 unicast = u.Next;
                 let sockaddr = u.Address.lpSockaddr;
-                if sockaddr.is_null() || unsafe { (*sockaddr).sa_family } != AF_INET {
+                // An IPv4 address only, and as long as the structure read below.
+                let long_enough = usize::try_from(u.Address.iSockaddrLength)
+                    .is_ok_and(|len| len >= std::mem::size_of::<SOCKADDR_IN>());
+                if sockaddr.is_null() || !long_enough || unsafe { (*sockaddr).sa_family } != AF_INET
+                {
                     continue;
                 }
-                let sin = unsafe { &*sockaddr.cast::<SOCKADDR_IN>() };
+                // SAFETY: `sockaddr` is non-null and points to at least `SOCKADDR_IN` bytes
+                // (checked above); unaligned read, the buffer gives no alignment guarantee.
+                let sin = unsafe { sockaddr.cast::<SOCKADDR_IN>().read_unaligned() };
+                // SAFETY: every bit pattern of the address union is a valid `S_un_b`.
                 let b = unsafe { sin.sin_addr.S_un.S_un_b };
                 let ip = Ipv4Addr::new(b.s_b1, b.s_b2, b.s_b3, b.s_b4);
                 if is_lan(ip) {

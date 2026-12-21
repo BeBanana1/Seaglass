@@ -11,6 +11,7 @@ use tauri::State;
 
 use super::play_stats::{Counted, blocking, complete, pictured, start_backfill};
 use super::{AppState, CmdResult};
+use crate::i18n::tr;
 use crate::store::{AudioTotals, CivilPeriod, Habits, Moments, Store};
 use crate::tidal::TidalClient;
 use crate::tidal::models::{AlbumSummary, ArtistSummary, Track, TrackId};
@@ -174,7 +175,7 @@ pub async fn recap_periods(state: State<'_, AppState>) -> CmdResult<Vec<RecapPer
 #[tauri::command]
 pub async fn recap(state: State<'_, AppState>, year: i32, month: Option<u32>) -> CmdResult<Recap> {
     if !(1970..=9999).contains(&year) || month.is_some_and(|m| !(1..=12).contains(&m)) {
-        return Err("invalid period".into());
+        return Err(tr("période invalide", "invalid period").into());
     }
     let Some(store) = state.store.clone() else {
         return Ok(Recap::default());

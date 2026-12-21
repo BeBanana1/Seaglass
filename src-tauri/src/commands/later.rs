@@ -3,7 +3,7 @@
 
 use tauri::{AppHandle, Emitter, State};
 
-use super::catalog::is_uuid;
+use super::catalog::{bad_playlist_id, is_uuid};
 use super::{AppState, CmdResult, err};
 use crate::i18n::tr;
 use crate::tidal::models::{LaterItem, LibraryList, LikeTarget, LikedIds};
@@ -61,7 +61,7 @@ async fn emit_later(app: &AppHandle, state: &AppState) {
 /// The identifier ends up in the request body; a mix has no place there.
 fn validate(target: &LikeTarget) -> Result<(), String> {
     match target {
-        LikeTarget::Playlist { uuid } if !is_uuid(uuid) => Err("invalid playlist ID".into()),
+        LikeTarget::Playlist { uuid } if !is_uuid(uuid) => Err(bad_playlist_id()),
         LikeTarget::Mix { .. } => Err(tr(
             "un mix ne peut pas être enregistré pour plus tard",
             "a mix cannot be saved for later",

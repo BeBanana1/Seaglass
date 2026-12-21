@@ -8,7 +8,7 @@ publish = false
 links = "tauri-plugin-seaglass-mobile"
 
 [dependencies]
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 tauri = "2"
 
 # Direct JNI calls (`src/direct.rs`, gitea#169), same versions as the app.
