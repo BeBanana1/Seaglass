@@ -355,7 +355,7 @@ impl Registry {
         };
         for jam in expired {
             tracing::info!("Jam closed ({} still open)", self.len());
-            jam.close("Jam expirée");
+            jam.close("Jam expired");
         }
     }
 }

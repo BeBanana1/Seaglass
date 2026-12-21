@@ -398,6 +398,10 @@ impl<R: Remote> Site for RemoteSite<R> {
             None => self.check_code(ip, super::http::query_param(query, "code").unwrap_or("")),
         }
     }
+
+    fn revocations(&self) -> Option<watch::Receiver<u64>> {
+        Some(self.owner.revocations())
+    }
 }
 
 #[cfg(test)]

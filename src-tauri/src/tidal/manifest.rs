@@ -75,6 +75,11 @@ pub fn decode(mime: &str, manifest_b64: &str) -> Result<Decoded> {
             .into_iter()
             .next()
             .ok_or_else(|| TidalError::Decode("BTS manifest without a URL".into()))?;
+        // Handed to mpv / Media3 as is: only an encrypted stream, never `file://`, a local
+        // path or plain HTTP (#270). The e2e fixtures use `https://` too.
+        if !url.starts_with("https://") {
+            return Err(TidalError::Decode("BTS manifest URL is not https".into()));
+        }
         Ok(Decoded {
             source: StreamSource::Direct(url),
             codec: bts.codecs.or(bts.mime_type).unwrap_or_else(|| "?".into()),
@@ -138,6 +143,19 @@ mod tests {
         let d = decode(BTS_MIME, &b64(clear)).unwrap();
         assert!(matches!(d.source, StreamSource::Direct(u) if u == "https://x/a.m4a"));
         assert_eq!(d.bitrate, None);
+
+        for url in [
+            "http://x/a.m4a",
+            "file:///C:/a.m4a",
+            "C:/a.m4a",
+            "//x/a.m4a",
+        ] {
+            let other = clear.replace("https://x/a.m4a", url);
+            assert!(
+                matches!(decode(BTS_MIME, &b64(&other)), Err(TidalError::Decode(_))),
+                "{url}"
+            );
+        }
 
         let enc = clear.replace("\"NONE\"", "\"OLD_AES\"");
         assert!(matches!(

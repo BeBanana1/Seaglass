@@ -98,15 +98,16 @@ async function api(path, body) {
       } catch {
         // Empty or not JSON: nothing to read.
       }
+      // Clocks out of step: once more with the PC's time. Only from a sealed answer (#270):
+      // anyone on the network could send a plain one.
+      if (answer.status === 409 && data.error === "clock" && !retry && Number.isFinite(data.now)) {
+        clockOffset = data.now - Date.now();
+        continue;
+      }
       if (answer.status < 200 || answer.status > 299) throw new ApiError(data.error || "backend");
       return data;
     }
     const data = await res.json().catch(() => ({}));
-    // Clocks out of step: once more with the PC's time.
-    if (res.status === 409 && data.error === "clock" && !retry && Number.isFinite(data.now)) {
-      clockOffset = data.now - Date.now();
-      continue;
-    }
     throw new ApiError(data.error || "backend");
   }
   throw new ApiError("backend");

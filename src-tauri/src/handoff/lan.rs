@@ -20,7 +20,7 @@ use std::sync::{LazyLock, Mutex};
 use serde::Deserialize;
 
 use super::sealed::{self, LanKey};
-use super::transport::{NOT_SEALED, RemoteError, Unreachable, refused};
+use super::transport::{MAX_ANSWER, NOT_SEALED, RemoteError, Unreachable, read_capped, refused};
 use super::{LanPin, Link, credentials, history};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,6 +34,8 @@ enum Mode {
 
 /// What a refused call answers in place of the PC (`transport::refusal` explains it).
 const NOT_SEALED_BODY: &[u8] = br#"{"error":"sealed"}"#;
+/// Most bytes read from the `GET api/sealed` probe (#270): its answer is the protocol name.
+const MAX_PROBE: usize = 1024;
 
 /// What the phone learned of a PC (by address) since launch.
 #[derive(Debug, Default)]
@@ -166,7 +168,8 @@ impl Link {
                 Unreachable
             })?;
         let status = response.status().as_u16();
-        let text = response.text().await.map_err(|_| Unreachable)?;
+        let text = read_capped(response, MAX_PROBE).await.ok_or(Unreachable)?;
+        let text = String::from_utf8_lossy(&text);
         let mode = match status {
             200 if text.trim() == sealed::LAN_PROTOCOL => Mode::Sealed,
             404 if self.lan.sealed => return Ok(self.refuse_plain()),
@@ -229,20 +232,17 @@ impl Link {
                     Unreachable
                 })?;
             let status = response.status().as_u16();
-            let bytes = response.bytes().await.map_err(|_| Unreachable)?;
-            match status {
-                200 => {
-                    let answer =
-                        sealed::open_lan_response(&key, &nonce, &bytes).ok_or_else(|| {
-                            tracing::warn!("Handoff: unreadable sealed answer from the computer");
-                            Unreachable
-                        })?;
-                    return Ok((answer.status, answer.body.into_bytes()));
-                }
-                409 if !retry
-                    && let Ok(refusal) = serde_json::from_slice::<ClockRefusal>(&bytes)
-                    && refusal.error == "clock" =>
-                {
+            let bytes = read_capped(response, MAX_ANSWER).await.ok_or(Unreachable)?;
+            if status != 200 {
+                // A plain `409 clock` is not followed (#270): only the PC can seal one.
+                return Ok((status, bytes));
+            }
+            let answer = sealed::open_lan_response(&key, &nonce, &bytes).ok_or_else(|| {
+                tracing::warn!("Handoff: unreadable sealed answer from the computer");
+                Unreachable
+            })?;
+            match serde_json::from_str::<ClockRefusal>(&answer.body) {
+                Ok(refusal) if answer.status == 409 && refusal.error == "clock" && !retry => {
                     let offset = refusal.now.saturating_sub(history::now_ms());
                     tracing::info!(
                         "Handoff: the computer's clock is {} s away, following it",
@@ -250,7 +250,7 @@ impl Link {
                     );
                     self.peer(|p| p.offset_ms = offset);
                 }
-                _ => return Ok((status, bytes.to_vec())),
+                _ => return Ok((answer.status, answer.body.into_bytes())),
             }
         }
         Err(Unreachable)

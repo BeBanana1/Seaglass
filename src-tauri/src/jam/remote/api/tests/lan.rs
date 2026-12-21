@@ -77,10 +77,13 @@ async fn a_request_out_of_time_gets_the_pc_clock() {
     let (addr, _site) = start_with(true, true).await;
     let key = LanKey::derive(CODE).unwrap();
     let now = crate::jam::clock::now_ms();
-    let (packet, _) = sealed::seal_lan_request(&key, &request("/api/join", now - 3_600_000));
+    let (packet, nonce) = sealed::seal_lan_request(&key, &request("/api/join", now - 3_600_000));
     let (status, body) = post_sealed(addr, key.id(), &packet).await;
-    assert_eq!(status, 409);
-    let refusal: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    // Sealed for this request (#270): nobody else can send the phone a clock.
+    assert_eq!(status, 200);
+    let answer = sealed::open_lan_response(&key, &nonce, &body).unwrap();
+    assert_eq!(answer.status, 409);
+    let refusal: serde_json::Value = serde_json::from_str(&answer.body).unwrap();
     assert_eq!(refusal["error"], "clock");
     assert!(refusal["now"].as_i64().unwrap() >= now);
 }
@@ -93,9 +96,10 @@ async fn a_wrong_key_counts_as_a_wrong_code() {
     let now = crate::jam::clock::now_ms();
     let (packet, _) = sealed::seal_lan_request(&other, &request("/api/join", now));
     assert_eq!(post_sealed(addr, "", &packet).await.0, 401);
-    // The right id with a packet sealed under another key: damaged, not a guess.
+    // The right id with a packet sealed under another key: damaged or forged, and counted
+    // as a failure too (#270).
     assert_eq!(post_sealed(addr, key.id(), &packet).await.0, 400);
-    for _ in 1..MAX_FAILURES {
+    for _ in 2..MAX_FAILURES {
         assert_eq!(post_sealed(addr, other.id(), &packet).await.0, 401);
     }
     assert_eq!(post_sealed(addr, other.id(), &packet).await.0, 429);

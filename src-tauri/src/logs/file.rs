@@ -125,8 +125,13 @@ impl<'a> MakeWriter<'a> for FileWriter {
 }
 
 /// Masks URL credentials, query parameters, and fragments (`https://h/p?token=…` →
-/// `https://h/p?…`): stream URLs are signed, API/WebSocket URLs carry tokens or codes.
+/// `https://h/p?…`): stream URLs are signed, API/WebSocket URLs carry tokens or codes, and
+/// a `seaglass://link?host=…&code=…` link carries the PC's owner code (#270).
 pub fn redact(text: &str) -> String {
+    // Most lines hold no URL: skip the lowercase copies below.
+    if !text.contains("://") {
+        return text.to_owned();
+    }
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some((start, scheme_len)) = find_url(rest) {
@@ -162,7 +167,7 @@ pub fn redact(text: &str) -> String {
 
 fn find_url(text: &str) -> Option<(usize, usize)> {
     let lower = text.to_ascii_lowercase();
-    ["https://", "http://", "wss://", "ws://"]
+    ["https://", "http://", "wss://", "ws://", "seaglass://"]
         .into_iter()
         .filter_map(|scheme| lower.find(scheme).map(|pos| (pos, scheme.len())))
         .min_by_key(|(pos, _)| *pos)
@@ -198,6 +203,10 @@ mod tests {
         assert_eq!(
             redact("HTTPS://user:pass@host.example/path?a=1#frag"),
             "HTTPS://…@host.example/path?…"
+        );
+        assert_eq!(
+            redact("link seaglass://link?host=192.168.1.20:47801&code=H4KX9QMT2WZP refused"),
+            "link seaglass://link?… refused"
         );
         assert_eq!(redact("rien à masquer"), "rien à masquer");
     }

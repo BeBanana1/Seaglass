@@ -129,7 +129,8 @@ pub fn parse_head(raw: &[u8]) -> Option<Head> {
         _ => Method::Other,
     };
     let target = first.next()?;
-    if !target.starts_with('/') || !first.next()?.starts_with("HTTP/1.") {
+    let version = first.next()?;
+    if !target.starts_with('/') || !version.starts_with("HTTP/1.") {
         return None;
     }
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
@@ -161,6 +162,11 @@ pub fn parse_head(raw: &[u8]) -> Option<Head> {
             // Chunked body: never sent by `fetch` for a body of this size.
             return None;
         }
+    }
+    // HTTP/1.1 requires `Host` (RFC 9112): without it, the DNS rebinding check above would
+    // be skipped (#270). Only HTTP/1.0 may leave it out.
+    if !has_host && version != "HTTP/1.0" {
+        return None;
     }
     Some(Head {
         method,
@@ -273,6 +279,7 @@ fn reason(status: u16) -> &'static str {
         403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        409 => "Conflict",
         429 => "Too Many Requests",
         502 => "Bad Gateway",
         _ => "Error",
@@ -309,12 +316,18 @@ mod tests {
         assert!(parse_head(b"GET\r\n\r\n").is_none());
         assert!(parse_head(b"GET relative HTTP/1.1\r\n\r\n").is_none());
         assert!(parse_head(b"GET / SPDY\r\n\r\n").is_none());
-        assert!(parse_head(b"POST / HTTP/1.1\r\nContent-Length: x\r\n\r\n").is_none());
         assert!(
-            parse_head(b"POST / HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n")
+            parse_head(b"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: x\r\n\r\n")
                 .is_none()
         );
-        assert!(parse_head(b"POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n").is_none());
+        assert!(parse_head(
+            b"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n"
+        )
+        .is_none());
+        assert!(
+            parse_head(b"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\n\r\n")
+                .is_none()
+        );
         assert!(parse_head(b"GET / HTTP/1.1\r\nHost: evil.example:47801\r\n\r\n").is_none());
         assert!(
             parse_head(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nHost: 127.0.0.1\r\n\r\n").is_none()
@@ -322,9 +335,19 @@ mod tests {
         assert!(parse_head(b"GET / HTTP/1.1\r\nHost: localhost:47801\r\n\r\n").is_some());
         assert!(parse_head(b"GET / HTTP/1.1\r\nHost: [::1]:47801\r\n\r\n").is_some());
         assert_eq!(
-            parse_head(b"DELETE / HTTP/1.1\r\n\r\n").unwrap().method,
+            parse_head(b"DELETE / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+                .unwrap()
+                .method,
             Method::Other
         );
+    }
+
+    /// HTTP/1.1 without `Host` would skip the rebinding check (#270); HTTP/1.0 may omit it.
+    #[test]
+    fn http_1_1_requires_a_host() {
+        assert!(parse_head(b"GET / HTTP/1.1\r\n\r\n").is_none());
+        assert!(parse_head(b"GET / HTTP/1.0\r\n\r\n").is_some());
+        assert!(parse_head(b"GET / HTTP/1.0\r\nHost: evil.example\r\n\r\n").is_none());
     }
 
     #[test]
@@ -352,7 +375,7 @@ mod tests {
         let (mut client, mut server) = tokio::io::duplex(64);
         tokio::spawn(async move {
             client
-                .write_all(b"POST /api/add HTTP/1.1\r\nContent-Length: 14\r\n\r\n{\"trackId\"")
+                .write_all(b"POST /api/add HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 14\r\n\r\n{\"trackId\"")
                 .await
                 .unwrap();
             client.write_all(b":42}").await.unwrap();
@@ -366,7 +389,7 @@ mod tests {
         let (mut client, mut server) = tokio::io::duplex(64);
         tokio::spawn(async move {
             let _ = client
-                .write_all(b"POST / HTTP/1.1\r\nContent-Length: 999999\r\n\r\n")
+                .write_all(b"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 999999\r\n\r\n")
                 .await;
         });
         assert!(read_request(&mut server, |_| false, BASE).await.is_none());
@@ -380,7 +403,7 @@ mod tests {
             let (mut client, server) = tokio::io::duplex(64 * 1024);
             tokio::spawn(async move {
                 let head = format!(
-                    "POST {path} HTTP/1.1\r\nContent-Length: {}\r\n\r\n",
+                    "POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {}\r\n\r\n",
                     body.len()
                 );
                 let _ = client.write_all(head.as_bytes()).await;
@@ -401,7 +424,7 @@ mod tests {
         let (mut client, mut server) = tokio::io::duplex(64);
         tokio::spawn(async move {
             let head = format!(
-                "POST / HTTP/1.1\r\nContent-Length: {}\r\n\r\n",
+                "POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {}\r\n\r\n",
                 MAX_LARGE_BODY + 1
             );
             let _ = client.write_all(head.as_bytes()).await;
@@ -413,7 +436,9 @@ mod tests {
     fn slow(length: usize, pause: Duration) -> tokio::io::DuplexStream {
         let (mut client, server) = tokio::io::duplex(256 * 1024);
         tokio::spawn(async move {
-            let head = format!("POST /api/big HTTP/1.1\r\nContent-Length: {length}\r\n\r\n");
+            let head = format!(
+                "POST /api/big HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {length}\r\n\r\n"
+            );
             let _ = client.write_all(head.as_bytes()).await;
             let part = vec![b'x'; length / 4];
             for _ in 0..4 {
@@ -446,7 +471,9 @@ mod tests {
         let (mut client, mut server) = tokio::io::duplex(1024);
         tokio::spawn(async move {
             let _ = client
-                .write_all(b"POST /api/add HTTP/1.1\r\nContent-Length: 2\r\n\r\n{")
+                .write_all(
+                    b"POST /api/add HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 2\r\n\r\n{",
+                )
                 .await;
             tokio::time::sleep(Duration::from_millis(600)).await;
             let _ = client.write_all(b"}").await;

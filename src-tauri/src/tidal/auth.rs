@@ -189,7 +189,7 @@ async fn token_request(http: &reqwest::Client, form: &[(&str, &str)]) -> Result<
     let token: TokenResponse = resp
         .json()
         .await
-        .map_err(|e| TidalError::Decode(format!("token response: {e}")))?;
+        .map_err(|e| super::json_error("token response", e))?;
     Ok(Tokens {
         access: token.access_token,
         expires_at: Instant::now() + Duration::from_secs(token.expires_in),

@@ -1,55 +1,75 @@
-//! Per-address limits (sliding window) and comparison helpers.
+//! Per-address limits (GCRA) and comparison helpers.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::net::{IpAddr, Ipv6Addr};
 use std::time::{Duration, Instant};
 
 use rand::RngCore;
 
-/// At most `max` events per address over `window`.
+/// `max` events per address over `window`, as a GCRA (#270): up to `max` at once, then one
+/// every `window / max`. One `Instant` per address whatever `max` is: the sliding window
+/// before it kept every event, up to 240 MiB for 50 000 addresses at 300 a minute in a
+/// container of 128 MiB.
 pub struct Rate {
-    max: usize,
-    window: Duration,
-    hits: HashMap<IpAddr, VecDeque<Instant>>,
+    /// No event at all (`max` of 0).
+    closed: bool,
+    /// Time one event takes back from the burst.
+    interval: Duration,
+    /// How far ahead of now an address's next theoretical event may be: the burst.
+    tolerance: Duration,
+    /// Theoretical time of each address's next event. Past it, the address has its whole
+    /// burst back and its entry is the same as none: `prune` drops it.
+    next: HashMap<IpAddr, Instant>,
+    /// Last prune made by `allow` on a full table.
+    pruned: Option<Instant>,
 }
 
-/// Most addresses tracked: beyond that, a new address is refused until the next sweep.
+/// Most addresses tracked: beyond that, a new address is refused, unless a prune (at most
+/// once per `PRUNE_PAUSE`, or the sweep) frees room.
 const MAX_ADDRESSES: usize = 50_000;
+const PRUNE_PAUSE: Duration = Duration::from_secs(1);
 
 impl Rate {
     pub fn new(max: usize, window: Duration) -> Self {
+        let interval = window / u32::try_from(max.max(1)).unwrap_or(u32::MAX);
         Self {
-            max,
-            window,
-            hits: HashMap::new(),
+            closed: max == 0,
+            interval,
+            tolerance: window.saturating_sub(interval),
+            next: HashMap::new(),
+            pruned: None,
         }
     }
 
     /// True if the event is allowed; it is then counted.
     pub fn allow(&mut self, ip: IpAddr, now: Instant) -> bool {
-        if !self.hits.contains_key(&ip) && self.hits.len() >= MAX_ADDRESSES {
+        if self.closed {
             return false;
         }
-        let hits = self.hits.entry(ip).or_default();
-        while hits
-            .front()
-            .is_some_and(|t| now.duration_since(*t) >= self.window)
-        {
-            hits.pop_front();
+        if !self.next.contains_key(&ip) && self.next.len() >= MAX_ADDRESSES {
+            if self
+                .pruned
+                .is_none_or(|at| now.duration_since(at) >= PRUNE_PAUSE)
+            {
+                self.pruned = Some(now);
+                self.prune(now);
+            }
+            if self.next.len() >= MAX_ADDRESSES {
+                return false;
+            }
         }
-        if hits.len() >= self.max {
+        let next = self.next.get(&ip).map_or(now, |at| (*at).max(now));
+        if next.duration_since(now) > self.tolerance {
             return false;
         }
-        hits.push_back(now);
+        self.next.insert(ip, next + self.interval);
         true
     }
 
-    /// Forgets the addresses without a recent event.
+    /// Forgets the addresses that have their whole burst back.
     pub fn prune(&mut self, now: Instant) {
-        let window = self.window;
-        self.hits
-            .retain(|_, hits| hits.back().is_some_and(|t| now.duration_since(*t) < window));
+        self.next.retain(|_, at| *at > now);
     }
 }
 
@@ -104,15 +124,39 @@ mod tests {
     const IP: IpAddr = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1));
 
     #[test]
-    fn rate_is_a_sliding_window() {
-        let mut rate = Rate::new(2, Duration::from_secs(60));
+    fn rate_allows_a_burst_then_a_steady_pace() {
+        let s = Duration::from_secs;
+        let mut rate = Rate::new(2, s(60));
         let t0 = Instant::now();
         assert!(rate.allow(IP, t0));
         assert!(rate.allow(IP, t0));
-        assert!(!rate.allow(IP, t0 + Duration::from_secs(59)));
-        assert!(rate.allow(IP, t0 + Duration::from_secs(60)));
-        rate.prune(t0 + Duration::from_secs(200));
-        assert!(rate.hits.is_empty());
+        // One event back every 30 s.
+        assert!(!rate.allow(IP, t0 + s(29)));
+        assert!(rate.allow(IP, t0 + s(30)));
+        assert!(!rate.allow(IP, t0 + s(31)));
+        // Whole burst back at t0 + 90 s: only then is the entry dropped.
+        rate.prune(t0 + s(89));
+        assert_eq!(rate.next.len(), 1);
+        rate.prune(t0 + s(90));
+        assert!(rate.next.is_empty());
+        assert!(!Rate::new(0, s(60)).allow(IP, t0));
+    }
+
+    #[test]
+    fn a_full_table_is_pruned_at_most_once_a_second() {
+        let s = Duration::from_secs;
+        let mut rate = Rate::new(1, s(60));
+        let t0 = Instant::now();
+        for i in 0..MAX_ADDRESSES {
+            let ip = IpAddr::V4(Ipv4Addr::from(0x0b00_0000 + u32::try_from(i).unwrap()));
+            assert!(rate.allow(ip, t0));
+        }
+        assert!(!rate.allow(IP, t0));
+        // The entries are free at t0 + 60 s, but the last prune was less than 1 s ago.
+        rate.pruned = Some(t0 + s(60) - Duration::from_millis(500));
+        assert!(!rate.allow(IP, t0 + s(60)));
+        assert!(rate.allow(IP, t0 + s(61)));
+        assert_eq!(rate.next.len(), 1);
     }
 
     #[test]

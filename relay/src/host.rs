@@ -45,6 +45,8 @@ pub async fn connect(
     };
     upgrade
         .max_message_size(MAX_HOST_MESSAGE)
+        // A frame is never larger than a message (default 16 MiB, #270).
+        .max_frame_size(MAX_HOST_MESSAGE)
         .on_upgrade(move |socket| session(socket, relay, ip, pre_hello))
 }
 
@@ -80,13 +82,11 @@ async fn session(
                         relay.config.max_jams_per_address,
                     )
                     .map_err(|e| match e {
-                        CreateError::Full => "relais complet",
-                        CreateError::TooManyForAddress => {
-                            "trop de Jams ouvertes depuis cette adresse"
-                        }
+                        CreateError::Full => "relay full",
+                        CreateError::TooManyForAddress => "too many Jams open from this address",
                     })
             } else {
-                Err("trop de Jams créées depuis cette adresse")
+                Err("too many Jams created from this address")
             };
             match created {
                 Ok(jam) => jam,
@@ -146,9 +146,13 @@ async fn run(
                 }
             }
             _ = ping.tick() => {
-                if last_seen.elapsed() >= IDLE_TIMEOUT
-                    || sink.send(Message::Ping(Default::default())).await.is_err()
-                {
+                if last_seen.elapsed() >= IDLE_TIMEOUT {
+                    return;
+                }
+                // Bounded like the device's (#270): a host that stops reading would hold the
+                // session, its Jam and its slot until TCP gives up.
+                let ping = sink.send(Message::Ping(Default::default()));
+                if !matches!(tokio::time::timeout(PING_INTERVAL, ping).await, Ok(Ok(()))) {
                     return;
                 }
             }

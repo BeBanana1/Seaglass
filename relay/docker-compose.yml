@@ -24,4 +24,12 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    # A minimal init as PID 1 (#270): the relay no longer runs as PID 1, which ignores
+    # `SIGTERM` without a handler, so `docker stop` ends it at once instead of killing it
+    # after 10 s. No draining shutdown: a guest's event stream never ends by itself, and
+    # no Jam survives a restart anyway.
+    init: true
+    pids_limit: 64
     mem_limit: 128m
+    # No swap on top of the 128 MiB.
+    memswap_limit: 128m

@@ -149,8 +149,10 @@ fn parse_link_prefill(host: &str, code: &str) -> Option<LinkPrefill> {
 
 /// The web remote is only served on the local network, so a pre-fill (which any web page
 /// can trigger) only accepts a local address: private, CGNAT (Tailscale), link-local or
-/// loopback IPs, `.local` names and single-label names. A public host would receive the
-/// handoffs and the listening history after a single tap on "Link".
+/// loopback IPs. A public host would receive the handoffs and the listening history after a
+/// single tap on "Link". Names are refused (#270): the PC's server only answers a literal
+/// IP in `Host` (DNS rebinding guard), so a `.local` or single-label link could never work,
+/// and a name can resolve anywhere.
 fn is_local_address(host_port: &str) -> bool {
     use std::net::IpAddr;
     let Ok(url) = reqwest::Url::parse(&format!("http://{host_port}/")) else {
@@ -175,7 +177,7 @@ fn is_local_address(host_port: &str) -> bool {
             let first = ip.segments()[0];
             ip.is_loopback() || (first & 0xfe00) == 0xfc00 || (first & 0xffc0) == 0xfe80
         }
-        Err(_) => host.ends_with(".local") || !host.contains('.'),
+        Err(_) => false,
     }
 }
 
@@ -459,9 +461,9 @@ mod tests {
             })
         );
         assert_eq!(
-            parse_link_prefill("http://pc.local:47801/", "H4KX9QMT2WZP"),
+            parse_link_prefill("http://192.168.1.20:47801/", "H4KX9QMT2WZP"),
             Some(LinkPrefill {
-                host: "pc.local:47801".into(),
+                host: "192.168.1.20:47801".into(),
                 code: "H4KX9QMT2WZP".into(),
             })
         );
@@ -478,6 +480,9 @@ mod tests {
             ("example.com:47801", "H4KX9QMT2WZP"),
             ("evil.local.example.com", "H4KX9QMT2WZP"),
             ("[2001:db8::1]:47801", "H4KX9QMT2WZP"),
+            // Names: the PC's server only answers literal IPs (#270).
+            ("pc.local:47801", "H4KX9QMT2WZP"),
+            ("desktop-pc:47801", "H4KX9QMT2WZP"),
         ] {
             assert_eq!(parse_link_prefill(host, code), None, "{host}");
         }
@@ -488,7 +493,6 @@ mod tests {
             "169.254.1.1:47801",
             "[fd12::1]:47801",
             "[fe80::1]:47801",
-            "desktop-pc:47801",
         ] {
             assert!(parse_link_prefill(host, "H4KX9QMT2WZP").is_some(), "{host}");
         }

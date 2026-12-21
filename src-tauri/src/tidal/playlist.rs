@@ -113,10 +113,7 @@ impl TidalClient {
             .get(reqwest::header::ETAG)
             .and_then(|v| v.to_str().ok())
             .map(str::to_owned);
-        let head = resp
-            .json()
-            .await
-            .map_err(|e| TidalError::Decode(format!("{path} : {e}")))?;
+        let head = resp.json().await.map_err(|e| super::json_error(&path, e))?;
         Ok((head, etag))
     }
 
