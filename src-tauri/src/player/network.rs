@@ -275,6 +275,11 @@ impl Player {
         self.state.paused = true;
     }
 
+    /// `check_stall` has something to watch: the engine buffers (desktop only, see below).
+    pub(super) fn stall_watched(&self) -> bool {
+        !cfg!(mobile) && self.network.buffering_since.is_some()
+    }
+
     /// Loaded, playing and buffering for too long: the connection no longer answers (checked
     /// every second). Desktop only: mpv's curl stream has no read timeout, while Media3 times
     /// out, retries and reports `End::Network` itself, and a rebuffer on weak mobile data

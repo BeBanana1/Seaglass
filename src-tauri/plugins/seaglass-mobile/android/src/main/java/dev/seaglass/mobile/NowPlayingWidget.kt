@@ -156,17 +156,21 @@ class NowPlayingWidget : AppWidgetProvider() {
             } catch (e: RuntimeException) {
                 return
             }
-            val onMain = Executor { Playback.onMain(it::run) }
             future.addListener({
-                if (uri != coverUri) return@addListener
                 val bitmap = try {
                     future.get()
                 } catch (e: Exception) {
                     return@addListener
                 }
-                cover = scaled(bitmap)
-                refresh(context, force = true)
-            }, onMain)
+                // Scaled on the loader's thread, not the main one (#276): the artwork is the
+                // 640 px cover of the notification.
+                val small = scaled(bitmap)
+                Playback.onMain {
+                    if (uri != coverUri) return@onMain
+                    cover = small
+                    refresh(context, force = true)
+                }
+            }, Executor(Runnable::run))
         }
 
         /** An image that is too heavy would make the launcher refuse the update. */

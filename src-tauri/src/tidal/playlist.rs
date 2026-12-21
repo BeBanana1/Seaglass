@@ -21,8 +21,12 @@ use super::{Result, TidalError};
 
 /// Most playlists kept.
 const MAX_PLAYLISTS: usize = 20;
-/// Most tracks kept, all playlists together (the most recent one is always kept).
+/// Most tracks kept, all playlists together (the most recent one is always kept). Lower on a
+/// phone, like the track cache (#276).
+#[cfg(not(mobile))]
 const MAX_CACHED_TRACKS: usize = 20_000;
+#[cfg(mobile)]
+const MAX_CACHED_TRACKS: usize = 8_000;
 
 impl TidalClient {
     /// Full page of the playlist, revalidated by its ETag if it is already kept.

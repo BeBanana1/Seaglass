@@ -53,7 +53,7 @@ impl TidalClient {
     }
 
     async fn restore(&self) -> Result<()> {
-        let Some(refresh) = auth::load_refresh_token()? else {
+        let Some(refresh) = auth::blocking(auth::load_refresh_token).await? else {
             return Ok(());
         };
         match auth::refresh(&self.http, &self.creds, &refresh).await {
@@ -65,7 +65,7 @@ impl TidalClient {
             // Refresh token revoked or expired: it is forgotten, the UI will offer to sign in.
             Err(TidalError::Auth(reason)) => {
                 tracing::warn!("refresh token refused ({reason}), sign-in needed");
-                auth::clear_refresh_token()
+                auth::blocking(auth::clear_refresh_token).await
             }
             Err(e) => Err(e),
         }
@@ -87,14 +87,15 @@ impl TidalClient {
             .refresh
             .take()
             .ok_or_else(|| TidalError::Auth("no refresh token in the answer".into()))?;
-        auth::store_refresh_token(&refresh)?;
+        let stored = refresh.clone();
+        auth::blocking(move || auth::store_refresh_token(&stored)).await?;
         self.install(tokens, refresh).await
     }
 
     pub async fn logout(&self) -> Result<()> {
         *self.auth.write().await = None;
         self.forget_account();
-        auth::clear_refresh_token()
+        auth::blocking(auth::clear_refresh_token).await
     }
 
     /// Caches tied to the account, cleared on sign-out and when the session is lost.
@@ -168,7 +169,7 @@ impl TidalClient {
                 tracing::warn!("refresh refused ({reason}), sign-in needed");
                 *guard = None;
                 self.forget_account();
-                if let Err(e) = auth::clear_refresh_token() {
+                if let Err(e) = auth::blocking(auth::clear_refresh_token).await {
                     tracing::warn!("refresh token not cleared: {e}");
                 }
                 self.session_lost.notify_one();

@@ -26,6 +26,11 @@ impl Player {
         self.blind_dirty = true;
     }
 
+    /// A round waits for its reveal: the actor's tick has to run (#276).
+    pub(in crate::player) fn blind_reveal_pending(&self) -> bool {
+        self.blind.as_ref().is_some_and(|b| b.reveal_at.is_some())
+    }
+
     /// The actor's one-second tick: reveals the round whose delay has elapsed.
     pub(in crate::player) async fn check_blind_deadline(&mut self) {
         let due = self

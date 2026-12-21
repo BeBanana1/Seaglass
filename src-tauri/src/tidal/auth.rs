@@ -214,6 +214,18 @@ fn keyring_entry() -> Result<keyring::Entry> {
     Ok(keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER)?)
 }
 
+/// Runs a keyring call on a blocking thread (#276): on Android each one goes over JNI to the
+/// Keystore, a Binder call, which must not hold an async worker.
+pub(super) async fn blocking<T, F>(call: F) -> Result<T>
+where
+    F: FnOnce() -> Result<T> + Send + 'static,
+    T: Send + 'static,
+{
+    tokio::task::spawn_blocking(call)
+        .await
+        .map_err(|e| TidalError::Keyring(keyring::Error::PlatformFailure(Box::new(e))))?
+}
+
 pub fn store_refresh_token(token: &str) -> Result<()> {
     Ok(keyring_entry()?.set_password(token)?)
 }
