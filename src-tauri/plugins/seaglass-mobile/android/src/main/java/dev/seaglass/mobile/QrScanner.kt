@@ -1,6 +1,7 @@
 package dev.seaglass.mobile
 
 import android.app.Activity
+import android.app.Dialog
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -53,6 +54,7 @@ object QrScanner {
 
     /** The scan's activity and how to end it: that activity may be destroyed mid-scan (#268). */
     private var session: Pair<Activity, () -> Unit>? = null
+    private var errorDialog: Dialog? = null
 
     /** `activity` is being destroyed: a scan bound to it answers "backed out" and frees `active`. */
     fun abandon(activity: Activity) {
@@ -103,6 +105,10 @@ object QrScanner {
             session = null
             cancelPending = null
             clearInstallWatch()
+            errorDialog?.let { dialog ->
+                errorDialog = null
+                if (dialog.isShowing) runCatching { dialog.dismiss() }
+            }
             done(text, error)
         }
         session = activity to { finish(null, null) }
@@ -320,6 +326,7 @@ object QrScanner {
             .onFailure { Log.w(TAG, "Could not show Play services resolution dialog", it) }
             .isSuccess
         if (shown) {
+            errorDialog = dialog
             val apkVersion = runCatching { availability.getApkVersion(activity) }.getOrDefault(-1)
             Log.i(TAG, "Showing Play services resolution dialog: code=$gmsCode apkVersion=$apkVersion")
         }

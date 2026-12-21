@@ -32,16 +32,18 @@ object KeyboardInset {
             val insets = ViewCompat.getRootWindowInsets(webView) ?: return
             val px = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             val css = Math.round(px / webView.resources.displayMetrics.density)
+            // Schedule the settle pass even when the first layout read matches `last`: on
+            // Android 11+, focus can trigger a layout pass before `ime().bottom` moves (#275).
+            if (again) {
+                webView.removeCallbacks(settle)
+                webView.postDelayed(settle, SETTLE_MS)
+            }
             if (css == last) return
             last = css
             webView.evaluateJavascript(
                 "document.documentElement.style.setProperty('--keyboard-inset','${css}px')",
                 null,
             )
-            if (again) {
-                webView.removeCallbacks(settle)
-                webView.postDelayed(settle, SETTLE_MS)
-            }
         }
         settle = Runnable { read(again = false) }
         val listener = ViewTreeObserver.OnGlobalLayoutListener { read(again = true) }

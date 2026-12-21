@@ -119,7 +119,7 @@ object ApkInstaller {
             PackageInstaller.SessionInfo.INVALID_ID,
         )
         val expected = activeSessionId
-        if (expected != PackageInstaller.SessionInfo.INVALID_ID && sessionId != expected) {
+        if (expected == PackageInstaller.SessionInfo.INVALID_ID || sessionId != expected) {
             return
         }
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)

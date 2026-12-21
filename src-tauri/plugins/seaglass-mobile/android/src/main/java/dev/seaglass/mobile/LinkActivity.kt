@@ -1,6 +1,7 @@
 package dev.seaglass.mobile
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 
 /**
@@ -12,7 +13,10 @@ import android.os.Bundle
 class LinkActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val uri = intent?.data?.takeIf { it.scheme == "seaglass" && it.host == "link" }
+        val uri = intent
+            ?.takeIf { it.action == Intent.ACTION_VIEW }
+            ?.data
+            ?.takeIf { it.scheme == "seaglass" && it.host == "link" }
         val host = uri?.getQueryParameter("host")?.take(256)
         val code = uri?.getQueryParameter("code")?.take(64)
         // Nothing to link: the app is not brought forward (#278).

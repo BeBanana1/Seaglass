@@ -90,6 +90,10 @@ class SeaglassPlugin(private val first: Activity) : Plugin(first) {
         val args = invoke.parseArgs(InstallArgs::class.java)
         val activity = live() ?: return invoke.reject(NO_ACTIVITY)
         Playback.onMain {
+            if (activity.isFinishing || activity.isDestroyed) {
+                invoke.reject(NO_ACTIVITY)
+                return@onMain
+            }
             ApkInstaller.install(activity, args.path) { error ->
                 if (error == null) invoke.resolve() else invoke.reject(error)
             }
@@ -246,7 +250,12 @@ class SeaglassPlugin(private val first: Activity) : Plugin(first) {
                 finish(null)
                 return@runOnUiThread
             }
-            dialog.show()
+            try {
+                dialog.show()
+            } catch (_: RuntimeException) {
+                finish(null)
+                return@runOnUiThread
+            }
             clearPage(webView)
             clearLoginData {
                 if (!done) webView.loadUrl(args.url)

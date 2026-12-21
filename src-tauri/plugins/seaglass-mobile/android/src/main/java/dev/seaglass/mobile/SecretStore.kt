@@ -50,7 +50,7 @@ internal class SecretStore(context: Context) {
             // another device...). Unreadable forever: forgotten, the user signs in again.
             forget(name, e)
         } catch (e: KeyPermanentlyInvalidatedException) {
-            cached = null
+            dropKey()
             forget(name, e)
         } catch (e: InvalidAlgorithmParameterException) {
             forget(name, e)
@@ -61,7 +61,13 @@ internal class SecretStore(context: Context) {
 
     fun set(name: String, value: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key())
+        try {
+            cipher.init(Cipher.ENCRYPT_MODE, key())
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            // The invalidated key is gone from the store; generate a fresh one and retry once.
+            dropKey()
+            cipher.init(Cipher.ENCRYPT_MODE, key())
+        }
         val data = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         val stored = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
             Base64.encodeToString(data, Base64.NO_WRAP)
@@ -81,6 +87,13 @@ internal class SecretStore(context: Context) {
         Log.w(TAG, "secret \"$name\" unreadable, erased (${e.javaClass.simpleName})")
         delete(name)
         return null
+    }
+
+    private fun dropKey() {
+        cached = null
+        runCatching {
+            KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(KEY_ALIAS)
+        }
     }
 
     private fun key(): SecretKey {
