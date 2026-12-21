@@ -28,6 +28,9 @@ if [[ ! "$glibc_max" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
     exit 1
 fi
 work="$HOME/seaglass-release"
+# The build only needs `.env` while it runs (#271): armed before `rsync` so an aborted copy
+# never leaves `.env` in the WSL home directory.
+trap 'rm -f "$work/.env"' EXIT
 
 # shellcheck disable=SC1091
 source "$HOME/.cargo/env"
@@ -41,8 +44,6 @@ find "$work" -mindepth 1 -maxdepth 1 ! -name src-tauri -exec rm -rf -- {} +
 find "$work/src-tauri" -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf -- {} +
 rsync -a --files-from="$files" "$src/" "$work/"
 echo "    $(wc -l < "$files") files"
-# The build only needs `.env` while it runs (#271): not left in the WSL home afterwards.
-trap 'rm -f "$work/.env"' EXIT
 
 echo "==> building the AppImage"
 # Frontend already built. The AppImage is signed for the updater (gitea#314): the key and its

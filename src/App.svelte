@@ -186,7 +186,7 @@
   onfocusout={(e) => onFocusChange(shell, e)}
 />
 
-{#if !shell.nowPlayingOpen}<div class="backdrop-layer"><Backdrop /></div>{/if}
+{#if !(shell.nowPlayingOpen && shell.session)}<div class="backdrop-layer"><Backdrop /></div>{/if}
 <EggLayer />
 <EndCard />
 
@@ -334,8 +334,12 @@
     <div class="player">
       <PlayerBar
         queueOpen={shell.queueOpen}
-        onToggleQueue={() => (shell.queueOpen = !shell.queueOpen)}
-        onOpenNowPlaying={() => (shell.nowPlayingOpen = true)}
+        onToggleQueue={() => {
+          if (shell.session) shell.queueOpen = !shell.queueOpen;
+        }}
+        onOpenNowPlaying={() => {
+          if (shell.session) shell.nowPlayingOpen = true;
+        }}
       />
     </div>
   {/if}

@@ -14,6 +14,8 @@ function updateAppLink() {
 
 function showJoin(error) {
   closeEvents();
+  dragging.position = false;
+  dragging.volume = false;
   $("remote").hidden = true;
   $("join").hidden = false;
   updateAppLink();
@@ -259,5 +261,23 @@ function setupPlayer() {
       }
     });
   }
+  // Releasing back on the starting value emits no `change`: clear dragging after `change` runs.
+  seek.addEventListener("pointerup", () => {
+    setTimeout(() => {
+      if (!dragging.position) return;
+      dragging.position = false;
+      tick();
+    }, 0);
+  });
+  volume.addEventListener("pointerup", () => {
+    setTimeout(() => {
+      if (!dragging.volume) return;
+      dragging.volume = false;
+      if (state) {
+        volume.value = String(state.volume);
+        $("volume-value").textContent = String(state.volume);
+      }
+    }, 0);
+  });
   setInterval(tick, 250);
 }

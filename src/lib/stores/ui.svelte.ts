@@ -115,34 +115,65 @@ export async function initUi() {
 /** The saves, one at a time and in order (#271): each sends the whole settings, so two quick
  *  changes could otherwise reach the backend out of order, the older one written last. */
 let saving: Promise<void> = Promise.resolve();
+let nextGen = 0;
+const latestGen: Partial<Record<keyof UiSettings, number>> = {};
+const pendingBase: Partial<UiSettings> = {};
+
+/** Runs UI settings saves one at a time, in order (#271), without poisoning the chain on error. */
+export function serializeUiSave<T>(fn: () => Promise<T>): Promise<T> {
+  const next = saving.then(fn);
+  saving = next.then(
+    () => {},
+    () => {},
+  );
+  return next;
+}
 
 /**
  * Applies `change` at once (`reapply` redraws what it affects), then saves the settings. A
- * refused save undoes its own fields only, those no later change replaced (a whole earlier
- * copy would also undo them), before the next save goes out.
+ * refused save undoes its own fields only, back to the last persisted baseline when no newer
+ * change replaced them (handling consecutive failures and ABA toggles without `JSON.stringify`).
  */
 export function updateUiSettings(change: Partial<UiSettings>, reapply?: () => void): Promise<void> {
   const before = ui.settings;
+  const gen = ++nextGen;
+  const keys = Object.keys(change) as (keyof UiSettings)[];
+  for (const key of keys) {
+    if (!(key in pendingBase)) {
+      Object.assign(pendingBase, { [key]: before[key] });
+    }
+    latestGen[key] = gen;
+  }
   ui.settings = { ...before, ...change };
   reapply?.();
-  const save = saving.then(async () => {
+  return serializeUiSave(async () => {
+    const sent = { ...ui.settings };
     try {
-      await commands.setUiSettings(ui.settings);
-    } catch (e) {
-      const undone = { ...ui.settings };
-      for (const key of Object.keys(change) as (keyof UiSettings)[]) {
-        // By value: the store hands back its own proxies, never the objects it was given.
-        if (JSON.stringify(undone[key]) === JSON.stringify(change[key])) {
-          Object.assign(undone, { [key]: before[key] });
+      await commands.setUiSettings(sent);
+      for (const key of Object.keys(pendingBase) as (keyof UiSettings)[]) {
+        if (latestGen[key] === gen) {
+          delete pendingBase[key];
+        } else {
+          Object.assign(pendingBase, { [key]: sent[key] });
         }
       }
-      ui.settings = undone;
-      reapply?.();
+    } catch (e) {
+      const undone = { ...ui.settings };
+      let changed = false;
+      for (const key of keys) {
+        if (latestGen[key] === gen) {
+          Object.assign(undone, { [key]: pendingBase[key] });
+          delete pendingBase[key];
+          changed = true;
+        }
+      }
+      if (changed) {
+        ui.settings = undone;
+        reapply?.();
+      }
       throw e;
     }
   });
-  saving = save.catch(() => {});
-  return save;
 }
 
 /** Interface animations (gitea#351), applied right away. */
@@ -228,19 +259,25 @@ export function stepZoom(step: -1 | 0 | 1): Promise<void> {
 }
 
 /** Saves the order and hiding of the home sections, as shown. */
-export async function saveHomeLayout(sections: Pick<HomeSection, "key" | "hidden">[]) {
+export function saveHomeLayout(sections: Pick<HomeSection, "key" | "hidden">[]): Promise<void> {
   // Keeps the local copy of the layout current: `setUiSettings` sends the whole object.
-  ui.settings.home = await commands.setHomeLayout(
-    sections.map(({ key, hidden }) => ({ key, hidden })),
-  );
+  return serializeUiSave(async () => {
+    ui.settings.home = await commands.setHomeLayout(
+      sections.map(({ key, hidden }) => ({ key, hidden })),
+    );
+  });
 }
 
-export async function setHomeFeatured(shown: boolean) {
-  ui.settings.home = await commands.setHomeFeatured(shown);
+export function setHomeFeatured(shown: boolean): Promise<void> {
+  return serializeUiSave(async () => {
+    ui.settings.home = await commands.setHomeFeatured(shown);
+  });
 }
 
-export async function resetHomeLayout() {
-  ui.settings.home = await commands.resetHomeLayout();
+export function resetHomeLayout(): Promise<void> {
+  return serializeUiSave(async () => {
+    ui.settings.home = await commands.resetHomeLayout();
+  });
 }
 
 /** Identity of a pin (list key): two pins with the same key are the same pin. */
@@ -261,8 +298,10 @@ export function isPinned(pin: Pin): boolean {
   return ui.settings.pins.some((p) => samePin(p, pin));
 }
 
-async function savePins(pins: Pin[]) {
-  ui.settings.pins = await commands.setPins(pins);
+function savePins(pins: Pin[]): Promise<void> {
+  return serializeUiSave(async () => {
+    ui.settings.pins = await commands.setPins(pins);
+  });
 }
 
 /** Pins at the end of the sidebar (or of the driving mode tiles), or unpins.
@@ -311,6 +350,8 @@ export function listSort(list: string, fallback: TrackSort): TrackSort {
 }
 
 /** Remembers the chosen sort; the backend forgets the default sort. */
-export async function saveListSort(list: string, sort: TrackSort) {
-  ui.settings.sorts = await commands.setListSort(list, sort);
+export function saveListSort(list: string, sort: TrackSort): Promise<void> {
+  return serializeUiSave(async () => {
+    ui.settings.sorts = await commands.setListSort(list, sort);
+  });
 }

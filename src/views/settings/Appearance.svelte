@@ -3,6 +3,7 @@
   import type { LanguagePref } from "../../lib/ipc";
   import {
     MOTIONS,
+    serializeUiSave,
     setEasterEggs,
     setMotion,
     setZoom,
@@ -22,8 +23,10 @@
   async function chooseLanguage(pref: LanguagePref) {
     if (pref === ui.settings.language) return;
     try {
-      await setLanguage(pref);
-      ui.settings = { ...ui.settings, language: pref };
+      await serializeUiSave(async () => {
+        await setLanguage(pref);
+        ui.settings = { ...ui.settings, language: pref };
+      });
     } catch (e) {
       fail(e);
     }

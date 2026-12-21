@@ -5,7 +5,8 @@
 #
 # - app: anything that the `linux` / `windows` jobs check (Rust, frontend, its tests and mock
 #   backend, dependencies). Conservative: a file is "app" unless it is in the list below.
-# - site: `site/`. relay: `relay/`, and the Jam guest page it embeds (`src-tauri/src/jam/page/`).
+# - site: `site/`, `docs/images/*.webp`, and the shared icons copied by `site/scripts/assets.mjs`.
+#   relay: `relay/`, and the Jam guest page it embeds (`src-tauri/src/jam/page/`).
 # - The CI itself (this script, the workflow, the version checks, the accessibility audit) runs
 #   everything.
 set -euo pipefail
