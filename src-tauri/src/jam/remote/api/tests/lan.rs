@@ -137,6 +137,42 @@ async fn a_large_sealed_body_is_only_read_for_the_right_key() {
     assert!(out.is_empty());
 }
 
+/// At most 2 large bodies are read at a time (#270): a third is closed before its body is
+/// read, and a freed slot is taken again.
+#[tokio::test]
+async fn only_two_large_bodies_are_read_at_a_time() {
+    let (addr, site) = start_with(false, true).await;
+    let key = LanKey::derive(CODE).unwrap();
+    let head = format!(
+        "POST /api/sealed HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Jam-Lan: {}\r\nContent-Length: 100000\r\n\r\n",
+        key.id()
+    );
+    // Two heads whose bodies never come: they hold both slots.
+    let mut held = Vec::new();
+    for _ in 0..2 {
+        let mut s = TcpStream::connect(addr).await.unwrap();
+        s.write_all(head.as_bytes()).await.unwrap();
+        held.push(s);
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    s.write_all(head.as_bytes()).await.unwrap();
+    let mut out = Vec::new();
+    tokio::time::timeout(std::time::Duration::from_secs(3), s.read_to_end(&mut out))
+        .await
+        .expect("a third large body was waited for")
+        .unwrap();
+    assert!(out.is_empty());
+    // The held connections end: their slots are free again.
+    drop(held);
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let mut give = request("/api/handoff/give", crate::jam::clock::now_ms());
+    give.body = serde_json::to_string(&sample(3_000)).unwrap();
+    let (packet, _) = sealed::seal_lan_request(&key, &give);
+    assert_eq!(post_sealed(addr, key.id(), &packet).await.0, 200);
+    assert_eq!(site.remote.given.lock().unwrap().len(), 1);
+}
+
 /// The phone's client: sealed calls, clock offset, state stream token.
 #[tokio::test]
 async fn the_phone_seals_its_calls_and_follows_the_pc_clock() {

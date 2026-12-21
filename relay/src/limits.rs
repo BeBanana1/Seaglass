@@ -7,10 +7,10 @@ use std::time::{Duration, Instant};
 
 use rand::RngCore;
 
-/// `max` events per address over `window`, as a GCRA (#270): up to `max` at once, then one
-/// every `window / max`. One `Instant` per address whatever `max` is: the sliding window
-/// before it kept every event, up to 240 MiB for 50 000 addresses at 300 a minute in a
-/// container of 128 MiB.
+/// `max` events per address over `window` in the long run, as a GCRA (#270): up to `max` at
+/// once, then one every `window / max`, so a single window can see up to `2 * max - 1`. One
+/// `Instant` per address whatever `max` is: the sliding window before it kept every event,
+/// up to 240 MiB for 50 000 addresses at 300 a minute in a container of 128 MiB.
 pub struct Rate {
     /// No event at all (`max` of 0).
     closed: bool,
