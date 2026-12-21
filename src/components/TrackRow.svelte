@@ -177,20 +177,23 @@
         </sup>{:else}{number}{/if}
     </span>
   {/if}
-  <div class="cover" class:hidden={!showCover}>
-    {#if track.album.coverUrl}
-      <img src={coverSmall(track.album)} alt="" loading="lazy" />
-    {/if}
-    {#if active && number === undefined}<NowBars />{/if}
-    {#if selected}<span class="selected-mark" aria-hidden="true">
-        <Icon name="check" size={18} />
-      </span>{/if}
-    {#if onPlay}
-      <button class="cover-play" onclick={onPlay} aria-label={t.views.row.play(track.title)}>
-        <Icon name="play" size={16} />
-      </button>
-    {/if}
-  </div>
+  <!-- Android (#277): what the phone never shows is not mounted at all (cover column of a
+       list without covers, play button, album, queue buttons, duration): about half of a
+       row's nodes, in lists of hundreds of rows. -->
+  {#if showCover || !platform.mobile}<div class="cover" class:hidden={!showCover}>
+      {#if track.album.coverUrl}
+        <img decoding="async" src={coverSmall(track.album)} alt="" loading="lazy" />
+      {/if}
+      {#if active && number === undefined}<NowBars />{/if}
+      {#if selected}<span class="selected-mark" aria-hidden="true">
+          <Icon name="check" size={18} />
+        </span>{/if}
+      {#if onPlay && !platform.mobile}
+        <button class="cover-play" onclick={onPlay} aria-label={t.views.row.play(track.title)}>
+          <Icon name="play" size={16} />
+        </button>
+      {/if}
+    </div>{/if}
   <div class="main">
     <span class="title">
       {fullTitle(track)}
@@ -215,7 +218,7 @@
     {#if addedBy}<span class="added-by">{t.jam.addedBy(addedBy)}</span>{/if}
     {#if note}<span class="note">{note}</span>{/if}
   </div>
-  {#if !compact}
+  {#if !compact && !platform.mobile}
     <span class="album">
       {#if track.album.id > 0}
         <button class="link" onclick={() => go({ name: "album", id: track.album.id })}>
@@ -233,7 +236,7 @@
       <button onclick={onRemove} title={t.menu.removeFromQueue}>
         <Icon name="close" size={16} />
       </button>
-    {:else}
+    {:else if !platform.mobile}
       <button
         class="queue-action"
         onclick={() => enqueueTrack(track, true)}
@@ -273,11 +276,13 @@
     <LikeButton {track} />
   </div>
   <!-- gitea#399: search "kessel", the durations briefly turn into parsecs. -->
-  <span class="duration">
-    {eggs.search === "kessel"
-      ? t.eggs.parsecs(parsecs(track.duration))
-      : formatTime(track.duration)}
-  </span>
+  {#if !platform.mobile}
+    <span class="duration">
+      {eggs.search === "kessel"
+        ? t.eggs.parsecs(parsecs(track.duration))
+        : formatTime(track.duration)}
+    </span>
+  {/if}
 </div>
 
 <style>
@@ -531,10 +536,6 @@
     grid-template-columns: 22px minmax(0, 1fr) auto;
   }
 
-  :global(:root[data-platform="android"]) .row.no-cover .cover {
-    display: none;
-  }
-
   /* With a finger, the touched row keeps `:hover` until the next tap elsewhere: no
      hover background. The current row keeps its own (gitea#291: starting a track erased its background
      until the next tap, on Pause for example). */
@@ -544,13 +545,6 @@
 
   :global(:root[data-platform="android"]) .row.active:hover:not(.menu-open, .selected) {
     background: color-mix(in srgb, var(--accent) 12%, transparent);
-  }
-
-  :global(:root[data-platform="android"]) .album,
-  :global(:root[data-platform="android"]) .duration,
-  :global(:root[data-platform="android"]) .queue-action,
-  :global(:root[data-platform="android"]) .cover-play {
-    display: none;
   }
 
   :global(:root[data-platform="android"]) .actions > :global(*) {

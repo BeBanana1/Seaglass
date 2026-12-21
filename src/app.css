@@ -1327,6 +1327,12 @@ input {
   box-shadow: var(--panel-shadow);
 }
 
+/* Android (#277): no blur under dialogs and menus either. The page under a dialog is still
+   live (lists, the progress bar), and each change recomputes the blur. */
+:root[data-platform="android"][data-theme] {
+  --dialog-blur: none;
+}
+
 /* Android (gitea#146): no backdrop blur under the panels. The animated background made it
    recompute on every frame (120 Hz on the S21). In Seaglass, the background is already blurred
    at 90 px: nothing changes to the eye. In the other themes with blurred panels, a bit of `--bg`

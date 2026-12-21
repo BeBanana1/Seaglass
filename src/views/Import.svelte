@@ -160,7 +160,12 @@
             <label class="import-check-row" class:kept={kept.has(index)}>
               <input type="checkbox" checked={kept.has(index)} onchange={() => toggle(index)} />
               {#if track.album.coverSmallUrl ?? track.album.coverUrl}
-                <img src={track.album.coverSmallUrl ?? track.album.coverUrl} alt="" />
+                <img
+                  decoding="async"
+                  loading="lazy"
+                  src={track.album.coverSmallUrl ?? track.album.coverUrl}
+                  alt=""
+                />
               {/if}
               <span class="import-candidate">
                 <span class="title">{track.title}{track.version ? ` (${track.version})` : ""}</span>

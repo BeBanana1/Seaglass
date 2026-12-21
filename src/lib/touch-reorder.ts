@@ -5,7 +5,11 @@
 // - Before the grab, a move of more than SLOP px hands control back to scrolling.
 // - After the grab, `touchmove` is cancelled (non-passive listener): the page no longer scrolls
 //   under the finger; it scrolls by itself when the finger nears an edge of the container, but
-//   only while there is list left to show on that side (gitea#302).
+//   only while there is list left to show on that side (gitea#302), and only then does it run
+//   a frame loop (#277).
+// - Listeners only while the list is enabled (#277). A non-passive `touchmove` makes every
+//   scroll that starts on the row wait for the page's script: none with a handle, whose
+//   `touch-action: none` already keeps the page still under it.
 // - The grabbed row stays in the list: otherwise its `transform` enlarged the scrollable
 //   area and the automatic scrolling went down endlessly below the list (gitea#302).
 // - A press that starts on a button is not a grab (Move up / Move down, Hide).
@@ -100,6 +104,7 @@ export function touchReorder(node: HTMLElement, options: TouchReorderOptions) {
     return new DOMRect(r.x, r.y - shift, r.width, r.height);
   }
 
+  /** Runs the edge scrolling while the finger is near an edge (and only then, #277). */
   function autoScroll() {
     frame = 0;
     if (phase !== "dragging" || !scroller) return;
@@ -114,11 +119,10 @@ export function touchReorder(node: HTMLElement, options: TouchReorderOptions) {
     const list = bounds(opts.items());
     if (list && step > 0) step = Math.min(step, Math.max(0, list.bottom - (box.bottom - EDGE)));
     if (list && step < 0) step = Math.max(step, Math.min(0, list.top - (box.top + EDGE)));
-    if (step !== 0) {
-      const before = scroller.scrollTop;
-      scroller.scrollTop += step;
-      if (scroller.scrollTop !== before) place();
-    }
+    if (step === 0) return;
+    const before = scroller.scrollTop;
+    scroller.scrollTop += step;
+    if (scroller.scrollTop !== before) place();
     frame = requestAnimationFrame(autoScroll);
   }
 
@@ -173,6 +177,7 @@ export function touchReorder(node: HTMLElement, options: TouchReorderOptions) {
     }
     y = e.clientY;
     place();
+    if (frame === 0) frame = requestAnimationFrame(autoScroll);
   }
 
   function onUp(e: PointerEvent) {
@@ -199,28 +204,42 @@ export function touchReorder(node: HTMLElement, options: TouchReorderOptions) {
     e.stopPropagation();
   }
 
-  node.addEventListener("pointerdown", onDown);
-  node.addEventListener("pointermove", onMove);
-  node.addEventListener("pointerup", onUp);
-  node.addEventListener("pointercancel", onCancel);
-  node.addEventListener("touchmove", onTouchMove, { passive: false });
-  node.addEventListener("contextmenu", onContextMenu);
-  node.addEventListener("click", onClick, true);
+  let listening = false;
+  let blocking = false;
+
+  /** Listeners as the options want them: none on a disabled list, no `touchmove` with a handle. */
+  function sync() {
+    const listen = opts.enabled;
+    if (listen !== listening) {
+      listening = listen;
+      const method = listen ? "addEventListener" : "removeEventListener";
+      node[method]("pointerdown", onDown as EventListener);
+      node[method]("pointermove", onMove as EventListener);
+      node[method]("pointerup", onUp as EventListener);
+      node[method]("pointercancel", onCancel as EventListener);
+      node[method]("contextmenu", onContextMenu);
+      node[method]("click", onClick as EventListener, true);
+    }
+    const block = listen && !opts.handle;
+    if (block !== blocking) {
+      blocking = block;
+      if (block) node.addEventListener("touchmove", onTouchMove, { passive: false });
+      else node.removeEventListener("touchmove", onTouchMove);
+    }
+  }
+
+  sync();
 
   return {
     update(next: TouchReorderOptions) {
       opts = next;
       if (!opts.enabled && phase !== "idle") finish(false);
+      sync();
     },
     destroy() {
       finish(false);
-      node.removeEventListener("pointerdown", onDown);
-      node.removeEventListener("pointermove", onMove);
-      node.removeEventListener("pointerup", onUp);
-      node.removeEventListener("pointercancel", onCancel);
-      node.removeEventListener("touchmove", onTouchMove);
-      node.removeEventListener("contextmenu", onContextMenu);
-      node.removeEventListener("click", onClick, true);
+      opts = { ...opts, enabled: false };
+      sync();
     },
   };
 }

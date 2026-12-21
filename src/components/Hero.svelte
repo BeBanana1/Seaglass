@@ -2,6 +2,7 @@
   // "Featured" banner of the home page: a highlighted album, tinted with its own color.
   import type { AlbumSummary } from "../lib/ipc";
   import { albumKind, coverLarge, year } from "../lib/format";
+  import { platform } from "../lib/platform.svelte";
   import { go } from "../lib/stores/nav.svelte";
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
@@ -18,6 +19,9 @@
   } = $props();
 
   const large = $derived(coverLarge(album));
+  // Android (#277): the 96 px cover and the background, blurred at 60 px, both take the 320
+  // (a summary has no 160): one image to decode instead of the 640.
+  const image = $derived(platform.mobile ? (album.coverUrl ?? large) : large);
 </script>
 
 <!-- The Skip button sits next to the banner, not inside it: a button cannot contain another. -->
@@ -27,7 +31,7 @@
     style:--tint={album.color ?? "var(--album)"}
     onclick={() => go({ name: "album", id: album.id })}
   >
-    {#if large}<img class="bg" src={large} alt="" aria-hidden="true" />{/if}
+    {#if image}<img class="bg" src={image} alt="" aria-hidden="true" />{/if}
     <div class="content">
       <span class="label">{t.views.home.featured(context)}</span>
       <span class="title display">{album.title}</span>
@@ -38,7 +42,7 @@
         {#if album.hires}<span class="badge">HI-RES</span>{/if}
       </span>
     </div>
-    {#if large}<img class="cover" src={large} alt="" />{/if}
+    {#if image}<img class="cover" src={image} alt="" />{/if}
   </button>
   {#if onskip}
     <button class="hero-skip" onclick={onskip} title={t.views.home.skipFeaturedHint}>

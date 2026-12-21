@@ -21,7 +21,7 @@
           {#if inside.some((p) => p.imageUrl)}
             <div class="mosaic" class:single={inside.filter((p) => p.imageUrl).length < 4}>
               {#each inside.filter((p) => p.imageUrl).slice(0, 4) as p (p.uuid)}
-                <img src={p.imageUrl} alt="" loading="lazy" />
+                <img decoding="async" src={p.imageUrl} alt="" loading="lazy" />
               {/each}
             </div>
           {/if}

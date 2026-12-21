@@ -343,6 +343,11 @@
     font-size: 48px;
   }
 
+  /* No looping decoration on Android (#277): the ring already shows the clip running. */
+  :global(:root[data-platform="android"]) .disc.spinning .mystery {
+    animation: none;
+  }
+
   :global(:root[data-platform="android"]) .choices {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;

@@ -30,7 +30,7 @@
 >
   <div class="image" class:round={item.kind === "artist"}>
     {#if image}
-      <img src={image} alt="" loading="lazy" />
+      <img decoding="async" src={image} alt="" loading="lazy" />
     {/if}
   </div>
   <span class="title">

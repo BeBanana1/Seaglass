@@ -208,6 +208,7 @@
               <button class="picker-item" onclick={() => add(playlist)} disabled={busy}>
                 <span class="thumb">
                   {#if playlist.imageUrl}<img
+                      decoding="async"
                       src={playlist.imageUrl}
                       alt=""
                       loading="lazy"
