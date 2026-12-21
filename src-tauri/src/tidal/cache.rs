@@ -12,8 +12,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::models::{Track, TrackId};
 
-/// Tracks kept at most (not counting pinned tracks beyond this limit).
+/// Tracks kept at most (not counting pinned tracks beyond this limit). Lower on a phone
+/// (#276): memory weighs on whether Android keeps the app alive in the background.
+#[cfg(not(mobile))]
 const CAPACITY: usize = 20_000;
+#[cfg(mobile)]
+const CAPACITY: usize = 8_000;
 
 struct Entry {
     track: Track,

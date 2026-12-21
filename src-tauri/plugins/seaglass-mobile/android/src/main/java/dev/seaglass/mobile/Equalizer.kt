@@ -16,7 +16,10 @@ import kotlin.math.sqrt
 internal data class EqFilterSpec(val kind: String, val freq: Double, val gain: Double, val q: Double)
 
 /** Applied profile: effective preamp (dB) then filters. */
-internal data class EqSpec(val preamp: Double, val filters: List<EqFilterSpec>)
+internal data class EqSpec(val preamp: Double, val filters: List<EqFilterSpec>) {
+    /** Changes nothing: 0 dB preamp and only 0 dB filters (#276). */
+    fun isFlat(): Boolean = preamp == 0.0 && filters.all { it.gain == 0.0 }
+}
 
 /**
  * Android's parametric equalizer (gitea#467): preamp then biquads from R. Bristow-Johnson's
@@ -80,17 +83,24 @@ internal class Equalizer {
     fun process(input: ByteBuffer): ByteBuffer? {
         if (encoding == C.ENCODING_INVALID || !input.hasRemaining()) return null
         val spec = profile
-        if (spec != applied) rebuild(spec)
-        if (spec == null) return null
+        if (spec !== applied) {
+            // `Playback` hands over a new, often equal, object with each gain change: once
+            // compared, it is kept, so the next buffers compare references only (#276).
+            if (spec != applied) rebuild(spec) else applied = spec
+        }
+        // Nothing to change (no profile, flat or invalid one): the input goes on as is (#276).
+        if (spec == null || (stages.isEmpty() && preampLinear == 1.0)) return null
         val size = input.remaining()
         if (output.capacity() < size) {
             output = ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN)
         } else {
             output.clear()
         }
-        // PCM in Media3's encodings is little-endian whatever the buffer's own byte order.
-        val src = input.duplicate().order(ByteOrder.LITTLE_ENDIAN)
-        input.position(input.limit())
+        // PCM in Media3's encodings is little-endian whatever the buffer's own byte order. Read
+        // in place, its order put back after: no `duplicate()` per buffer (#276).
+        val src = input
+        val order = src.order()
+        src.order(ByteOrder.LITTLE_ENDIAN)
         val out = output
         var c = 0
         when (encoding) {
@@ -121,6 +131,8 @@ internal class Equalizer {
                 c = if (c + 1 == channels) 0 else c + 1
             }
         }
+        src.position(src.limit())
+        src.order(order)
         out.flip()
         return out
     }

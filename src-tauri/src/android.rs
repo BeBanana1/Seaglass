@@ -81,6 +81,10 @@ pub fn keep_alive(app: &AppHandle, event: &RunEvent) {
             tracing::info!("activity destroyed: the player stays active");
             // No more plugin commands until the new window: wry would panic.
             set_activity(false);
+            // No page to show the linked computer's state: its connection and the volume
+            // keys stop until the new page says it is visible (#276).
+            app.state::<crate::handoff::remote::RemoteControlState>()
+                .set_visible(app, false);
             if let Ok(mut lost) = WINDOW_LOST.lock() {
                 *lost = Some(Instant::now());
             }

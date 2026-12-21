@@ -13,6 +13,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.215
+
+- Android: less battery while paused or stopped: the player no longer wakes every second when idle, TIDAL's "playing elsewhere" connection closes 15 s after playback stops, and a flat equalizer profile keeps hardware decoding (#276).
+- Android: after swiping the app away and reopening it, the linked computer's controls resume (#276).
+
 ## 0.5.214
 
 - Android: after swiping the app away and reopening it, signing in, scanning a QR code, drive mode and the keyboard height work again; non-FLAC playback no longer crashes on Android 7 to 9, and a Keystore hiccup no longer erases the sign-in (#268, #275).

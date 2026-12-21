@@ -284,14 +284,17 @@ pub fn spawn(
 impl Player {
     async fn run(mut self, mut cmds: mpsc::Receiver<Cmd>, mut events: mpsc::Receiver<Event>) {
         let mut tick = tokio::time::interval(Duration::from_secs(1));
+        // Back after a quiet spell: one tick right away, not one per second missed.
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
+            let ticking = self.tick_due();
             tokio::select! {
                 cmd = cmds.recv() => match cmd {
                     Some(cmd) => self.handle_cmd(cmd).await,
                     None => break,
                 },
                 Some(ev) = events.recv() => self.handle_event(ev).await,
-                _ = tick.tick() => {
+                _ = tick.tick(), if ticking => {
                     self.persist_if_due();
                     self.check_sleep_timer().await;
                     self.check_blind_deadline().await;
@@ -305,6 +308,20 @@ impl Player {
 
     pub(super) fn is_opening(&self) -> bool {
         !matches!(self.opening, Opening::Idle)
+    }
+
+    /// The one-second tick has something to check (#276): a save to write, a sleep timer, a
+    /// blind test reveal or a stall to watch. Otherwise the actor sleeps until a command or an
+    /// engine event: paused with everything saved, it no longer wakes the phone every second.
+    fn tick_due(&self) -> bool {
+        (self.store.is_some()
+            && (self.persist_queue
+                || self.persist_position
+                || self.persist_volume
+                || self.persist_profiles))
+            || self.sleep_deadline.is_some()
+            || self.blind_reveal_pending()
+            || self.stall_watched()
     }
 
     /// Any change to the queue invalidates the preloaded track (window of 2 entries).

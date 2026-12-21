@@ -132,14 +132,17 @@ if (typeof document !== "undefined") {
       remoteControl.advancing = false;
     }
     if (platform.mobile) {
-      void commands.setRemoteVisible(page.visible);
+      void commands.setRemoteVisible(page.visible).catch(() => {});
     }
   });
 }
 
 export async function initRemoteControl() {
   if (!platform.mobile) return;
+  // A new page (the app reopened after a swipe from recents) starts visible without any
+  // `visibilitychange`, while Rust still holds the old page's "hidden" (#276).
   await events.onRemoteControlState(apply);
+  await commands.setRemoteVisible(page.visible).catch(() => {});
   apply(await commands.remoteControlState());
 }
 

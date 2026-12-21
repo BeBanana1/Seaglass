@@ -6,8 +6,12 @@ use tokio::time::Instant;
 
 use super::Playback;
 
-/// How long the connection stays open after playback stops (a pause, a track loading).
+/// How long the connection stays open after playback stops (a pause, a track loading). Short
+/// on a phone (#276): every 2 s ping wakes the radio, and a stopped phone has nothing to lose.
+#[cfg(not(mobile))]
 const LINGER: Duration = Duration::from_secs(120);
+#[cfg(mobile)]
+const LINGER: Duration = Duration::from_secs(15);
 /// A notification this soon after our own `USER_ACTION` may come from an earlier action of
 /// the other client, still in flight: it is ignored.
 const CLAIM_GRACE: Duration = Duration::from_millis(1500);

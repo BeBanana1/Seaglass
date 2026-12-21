@@ -190,7 +190,8 @@ internal object Playback {
                 currentGain = args.gain
                 nextGain = null
                 equalizer.profile = args.eq
-                offload.update(p, args.eq)
+                // A flat profile changes nothing: offload stays possible (#276).
+                offload.update(p, args.eq?.takeUnless { it.isFlat() })
                 applyVolume()
                 // Sent before `prepare()` so the load barrier lifts even if ExoPlayer jumps
                 // straight to `STATE_ENDED` without `STATE_READY` (#269).
@@ -241,7 +242,8 @@ internal object Playback {
             "currentGain" -> {
                 currentGain = args.gain
                 equalizer.profile = args.eq
-                offload.update(p, args.eq)
+                // A flat profile changes nothing: offload stays possible (#276).
+                offload.update(p, args.eq?.takeUnless { it.isFlat() })
                 applyVolume()
             }
             else -> throw IllegalArgumentException("unknown operation: ${args.op}")

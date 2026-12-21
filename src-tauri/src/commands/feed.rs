@@ -30,7 +30,8 @@ const DAY_MS: i64 = 86_400_000;
 /// First background read after launch, then the interval between two.
 const WATCH_DELAY: Duration = Duration::from_secs(20);
 const WATCH_EVERY: Duration = Duration::from_secs(6 * 3600);
-/// New attempt when the session is not ready or the read failed.
+/// First new attempt when the session is not ready or the read failed, doubled after each
+/// failure up to `WATCH_EVERY` (#276): signed out or offline, it no longer wakes every 5 min.
 const WATCH_RETRY: Duration = Duration::from_secs(5 * 60);
 
 /// Keys of the last feed read, for `mark_feed_seen`.
@@ -80,6 +81,7 @@ pub async fn mark_feed_seen(
 pub fn spawn_watch(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(WATCH_DELAY).await;
+        let mut retry = WATCH_RETRY;
         loop {
             let state = app.state::<AppState>();
             let feed = app.state::<FeedState>();
@@ -89,16 +91,24 @@ pub fn spawn_watch(app: AppHandle) {
                     if let Some(user) = user_id(&state.tidal).await {
                         super::feed_alerts::check(&app, state.store.as_ref(), user, &items).await;
                     }
+                    retry = WATCH_RETRY;
                     WATCH_EVERY
                 }
                 Err(e) => {
                     tracing::debug!("background news feed: {e}");
-                    WATCH_RETRY
+                    let wait = retry;
+                    retry = next_retry(retry);
+                    wait
                 }
             };
             tokio::time::sleep(wait).await;
         }
     });
+}
+
+/// The wait after another failure: twice the last one, at most the normal interval.
+fn next_retry(last: Duration) -> Duration {
+    last.saturating_mul(2).min(WATCH_EVERY)
 }
 
 async fn load(
@@ -208,6 +218,17 @@ mod tests {
     use crate::tidal::models::{AlbumSummary, MixSummary};
 
     const NOW: i64 = 1_000 * DAY_MS;
+
+    #[test]
+    fn failed_reads_back_off_up_to_the_normal_interval() {
+        let mut wait = WATCH_RETRY;
+        let mut waits = vec![];
+        for _ in 0..8 {
+            waits.push(wait.as_secs() / 60);
+            wait = next_retry(wait);
+        }
+        assert_eq!(waits, [5, 10, 20, 40, 80, 160, 320, 360]);
+    }
 
     fn album(id: u64, at: Option<i64>, seen: bool) -> FeedItem {
         FeedItem {
