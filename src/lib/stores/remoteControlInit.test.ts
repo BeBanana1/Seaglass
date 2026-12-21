@@ -25,8 +25,11 @@ describe("initRemoteControl", () => {
     mocks.remoteControlState.mockRejectedValue(new Error("stop here"));
     await expect(initRemoteControl()).rejects.toThrow("stop here");
     expect(mocks.setRemoteVisible).toHaveBeenCalledWith(true);
+    expect(mocks.onRemoteControlState.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.setRemoteVisible.mock.invocationCallOrder[0],
+    );
     expect(mocks.setRemoteVisible.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.onRemoteControlState.mock.invocationCallOrder[0],
+      mocks.remoteControlState.mock.invocationCallOrder[0],
     );
   });
 });

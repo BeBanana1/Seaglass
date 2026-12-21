@@ -59,7 +59,7 @@ impl TidalClient {
         match auth::refresh(&self.http, &self.creds, &refresh).await {
             Ok(mut tokens) => {
                 let mut refresh = refresh;
-                keep_rotated(&mut refresh, tokens.refresh.take());
+                keep_rotated(&mut refresh, tokens.refresh.take()).await;
                 self.install(tokens, refresh).await.map(drop)
             }
             // Refresh token revoked or expired: it is forgotten, the UI will offer to sign in.
@@ -177,7 +177,7 @@ impl TidalClient {
             }
             Err(e) => return Err(e),
         };
-        keep_rotated(&mut state.refresh, tokens.refresh);
+        keep_rotated(&mut state.refresh, tokens.refresh).await;
         state.access = tokens.access;
         state.expires_at = tokens.expires_at;
         Ok((state.access.clone(), state.session.country_code.clone()))
@@ -193,11 +193,12 @@ fn usable(state: &AuthState, rejected: Option<&str>, now: Instant) -> bool {
 /// Keeps the refresh token returned by a refresh if it replaces the old one. TIDAL returns
 /// none today (gitea#252); if it started to while invalidating the old one, the app would
 /// otherwise lose its session at the next launch.
-fn keep_rotated(current: &mut String, new: Option<String>) {
+async fn keep_rotated(current: &mut String, new: Option<String>) {
     let Some(new) = new.filter(|n| n != current) else {
         return;
     };
-    if let Err(e) = auth::store_refresh_token(&new) {
+    let to_store = new.clone();
+    if let Err(e) = auth::blocking(move || auth::store_refresh_token(&to_store)).await {
         tracing::warn!("new refresh token not saved: {e}");
     }
     *current = new;

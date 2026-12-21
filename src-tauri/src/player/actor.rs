@@ -314,10 +314,11 @@ impl Player {
     /// blind test reveal or a stall to watch. Otherwise the actor sleeps until a command or an
     /// engine event: paused with everything saved, it no longer wakes the phone every second.
     fn tick_due(&self) -> bool {
-        self.persist_queue
-            || self.persist_position
-            || self.persist_volume
-            || self.persist_profiles
+        (self.store.is_some()
+            && (self.persist_queue
+                || self.persist_position
+                || self.persist_volume
+                || self.persist_profiles))
             || self.sleep_deadline.is_some()
             || self.blind_reveal_pending()
             || self.stall_watched()
