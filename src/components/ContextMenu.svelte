@@ -148,10 +148,11 @@
     font-size: 13px;
     /* Not for scrolling: the script reads them as the room to keep around the menu (#277). */
     scroll-margin-top: calc(var(--safe-top, 0px) + 8px);
-    scroll-margin-bottom: calc(var(--safe-bottom, 0px) + var(--keyboard-inset, 0px) + 8px);
+    scroll-margin-bottom: calc(max(var(--safe-bottom, 0px), var(--keyboard-inset, 0px)) + 8px);
     /* A long menu scrolls instead of leaving the screen. */
     max-height: calc(
-      100dvh - var(--safe-top, 0px) - var(--safe-bottom, 0px) - var(--keyboard-inset, 0px) - 16px
+      100dvh - var(--safe-top, 0px) - max(var(--safe-bottom, 0px), var(--keyboard-inset, 0px)) -
+        16px
     );
     overflow-y: auto;
   }

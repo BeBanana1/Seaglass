@@ -390,6 +390,25 @@ describe("touchReorder", () => {
     expect(reorder.from).toBeNull();
   });
 
+  it("stops the frame loop when the scroller hits its limit (#277)", () => {
+    let top = 0;
+    Object.defineProperty(scroller, "scrollTop", {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => {
+        top = Math.min(10, Math.max(0, value));
+      },
+    });
+    hold();
+    row.dispatchEvent(pointer("pointermove", 600));
+    nextFrame();
+    expect(top).toBe(10);
+    expect(frames).toHaveLength(1);
+    nextFrame();
+    expect(top).toBe(10);
+    expect(frames).toHaveLength(0);
+  });
+
   it("runs no frame loop away from the edges (#277)", () => {
     hold();
     nextFrame();

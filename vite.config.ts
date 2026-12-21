@@ -54,6 +54,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     // Frontend tests (gitea#264): pure logic only, without a simulated DOM (`pnpm test`).
-    test: { include: ["src/**/*.test.ts"], environment: "node" },
+    // `css: true` keeps `.css?raw` imports (e.g. `animations.test.ts`) from being stubbed to `""`.
+    test: { include: ["src/**/*.test.ts"], environment: "node", css: true },
   };
 });

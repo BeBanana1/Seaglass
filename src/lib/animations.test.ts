@@ -24,6 +24,9 @@ describe("looping animations (#120)", () => {
       });
     }
     expect(Object.keys(sources).length).toBeGreaterThan(50);
+    // Guard against Vitest stubbing `.css?raw` imports to empty strings.
+    expect(sources["/src/app.css"]?.length).toBeGreaterThan(0);
+    expect(sources["/src/themes/seance.css"]?.length).toBeGreaterThan(0);
     expect(offenders).toEqual([]);
   });
 });
@@ -34,11 +37,11 @@ describe("looping animations (#120)", () => {
  * (short-lived, like the default one).
  */
 const ANDROID_EXEMPT = [/\/components\/backdrops\//, /\/components\/Ambient\.svelte$/];
-const SPINNER_ONLY = /\.spinner\s*\{[^}]*\binfinite\b/;
+const SPINNER_ONLY = /\.spinner(?:::(?:before|after))?\s*\{[^}]*\binfinite\b/;
 
 /** An Android-only block that stops or freezes an animation. */
 const ANDROID_STOP =
-  /data-platform="android"\][^{]*\{[^}]*animation(?:-play-state)?\s*:\s*(?:none|paused)/;
+  /(?<!:not\()\[data-platform="android"\][^{]*\{[^}]*animation(?:-play-state)?\s*:\s*(?:none|paused)/;
 
 describe("looping animations on Android (#277)", () => {
   it("each file with one also stops it on Android", () => {

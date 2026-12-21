@@ -122,7 +122,8 @@ export function touchReorder(node: HTMLElement, options: TouchReorderOptions) {
     if (step === 0) return;
     const before = scroller.scrollTop;
     scroller.scrollTop += step;
-    if (scroller.scrollTop !== before) place();
+    if (scroller.scrollTop === before) return;
+    place();
     frame = requestAnimationFrame(autoScroll);
   }
 
