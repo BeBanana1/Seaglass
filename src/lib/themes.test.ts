@@ -86,3 +86,31 @@ describe("toggleFavorite", () => {
     expect(toggleFavorite(["studio", "alloy", "riso"], "alloy")).toEqual(["studio", "riso"]);
   });
 });
+
+/** Every Svelte component and view, as text (Vite, no Node types needed). */
+const svelteSources = import.meta.glob<string>("/src/**/*.svelte", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+describe("theme class isolation (#267)", () => {
+  it("reserves the bare .row class for TrackRow.svelte", () => {
+    // Theme stylesheets target `.row:hover` and `.row.active` for track rows; any other
+    // element with the bare `row` class inherits those styles unintentionally.
+    const offenders: string[] = [];
+    for (const [file, text] of Object.entries(svelteSources)) {
+      if (file === "/src/components/TrackRow.svelte") continue;
+      const markup = text
+        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+        .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
+      const hasClassToken = [...markup.matchAll(/\bclass\s*=\s*"([^"]*)"/g)].some((m) =>
+        m[1].split(/\s+/).includes("row"),
+      );
+      const hasClassDirective = /\bclass:row(?=[\s=/>])/.test(markup);
+      if (hasClassToken || hasClassDirective) offenders.push(file);
+    }
+    expect(Object.keys(svelteSources).length).toBeGreaterThan(50);
+    expect(offenders).toEqual([]);
+  });
+});

@@ -62,6 +62,12 @@
   filter: saturate(1.4) contrast(1.05);
 }
 
+@media (hover: hover) {
+  :root[data-theme="acidwave"] .card:hover .title {
+    color: var(--accent);
+  }
+}
+
 /* Title rows: full-opacity left neon bar and accent title on pointer hover only. */
 @media (hover: hover) {
   :root[data-theme="acidwave"] .row:not(.active, .selected, .highlighted):hover {
