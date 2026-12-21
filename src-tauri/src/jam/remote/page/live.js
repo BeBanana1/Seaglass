@@ -191,6 +191,8 @@ function renderQueue(next) {
 function setupPlayer() {
   $("play").addEventListener("click", () => {
     if (!state) return;
+    // `render` dates the position from now: keep where the bar is, not the last push (#271).
+    state.position = position();
     // Explicit, not a toggle: a double tap does not trigger the pause again.
     state.paused = !state.paused;
     send("pause", { paused: state.paused });
@@ -240,5 +242,22 @@ function setupPlayer() {
     dragging.volume = false;
     await send("volume", { level: Number(volume.value) });
   });
+  // Gesture cancelled (the browser takes the finger back to scroll): no `change`, yet the
+  // sliders must follow the pushed state again (#271, like the Jam page).
+  for (const event of ["pointercancel", "blur"]) {
+    seek.addEventListener(event, () => {
+      if (!dragging.position) return;
+      dragging.position = false;
+      tick();
+    });
+    volume.addEventListener(event, () => {
+      if (!dragging.volume) return;
+      dragging.volume = false;
+      if (state) {
+        volume.value = String(state.volume);
+        $("volume-value").textContent = String(state.volume);
+      }
+    });
+  }
   setInterval(tick, 250);
 }

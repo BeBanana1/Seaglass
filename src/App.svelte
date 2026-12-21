@@ -19,7 +19,7 @@
   import { initWindow } from "./lib/stores/window.svelte";
   import { initBackButton } from "./lib/backButton";
   import { back, canGoBack, current, go, nav, openSettings } from "./lib/stores/nav.svelte";
-  import { clearSessionStores, Shell } from "./app/shell.svelte";
+  import { Shell } from "./app/shell.svelte";
   import { canClose, closeTop } from "./app/back";
   import { listenOutside, openShared } from "./app/outside";
   import {
@@ -120,8 +120,7 @@
     }
     void events.onSessionLost(() => {
       if (!shell.session) return;
-      shell.session = null;
-      clearSessionStores();
+      shell.endSession();
       pushToast({ level: "error", message: t.views.login.sessionLost });
     });
     listenOutside(shell);
@@ -342,7 +341,7 @@
   {/if}
 </div>
 
-{#if shell.nowPlayingOpen}
+{#if shell.nowPlayingOpen && shell.session}
   <NowPlaying onClose={shell.closeNowPlaying} />
 {/if}
 {#if shell.driveOpen && shell.session && platform.mobile}

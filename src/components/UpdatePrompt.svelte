@@ -16,14 +16,19 @@
 
   onMount(() => {
     let unlisten: (() => void) | undefined;
+    let mounted = true;
     events
       .onUpdateReady((u) => {
         update = u;
         dismissed = false;
       })
-      .then((u) => (unlisten = u));
+      // Unmounted before the listener was in place (#271): removed as soon as it is.
+      .then((u) => (mounted ? (unlisten = u) : u()));
     commands.updateStatus().then((u) => (update ??= u));
-    return () => unlisten?.();
+    return () => {
+      mounted = false;
+      unlisten?.();
+    };
   });
 
   const playing = $derived(player.playing);

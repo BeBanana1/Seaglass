@@ -71,7 +71,8 @@ def xor(a: bytes, b: bytes) -> bytes:
 class Key:
     def __init__(self, path: str):
         try:
-            raw = open(path, "rb").read().strip()
+            with open(path, "rb") as f:
+                raw = f.read().strip()
             self.text = base64.b64decode(raw, validate=True).decode("utf-8")
             data = base64.b64decode(self.text.split("\n")[1].strip(), validate=True)
         except (OSError, ValueError, UnicodeDecodeError, IndexError) as e:
@@ -143,7 +144,9 @@ def protect(src: str, dst: str) -> None:
         fail("the two passwords differ")
 
     wrapped = key.sealed_with(keynum_sk, new)
-    with open(dst, "x", encoding="ascii", newline="") as f:
+    # Created for its owner only (#271): `0o600` on POSIX, ignored on Windows (ACLs).
+    fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="ascii", newline="") as f:
         f.write(wrapped)
     # Read back: the new key must open with the new password, and be the same key.
     if Key(dst).open(new) != keynum_sk:

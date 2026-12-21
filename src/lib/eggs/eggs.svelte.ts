@@ -88,12 +88,19 @@ function flag(name: string, on: boolean) {
 /** Starts tracking the day, playback and keyboard, and the mirror on `<html>`. */
 export function initEggs() {
   state.today = today();
-  // The day changes while the app stays open: checked every minute.
-  setInterval(() => {
-    const egg = today();
-    if (egg !== state.today) state.today = egg;
-  }, 60_000);
   $effect.root(() => {
+    // The day changes while the app stays open: checked every minute, only while the eggs
+    // are on (#271). A hidden page's timers are already throttled by the WebView.
+    $effect(() => {
+      if (!ui.settings.easterEggs) return;
+      const check = () => {
+        const egg = today();
+        if (egg !== untrack(() => state.today)) state.today = egg;
+      };
+      check();
+      const timer = setInterval(check, 60_000);
+      return () => clearInterval(timer);
+    });
     $effect(() => {
       const root = document.documentElement;
       const on = ui.settings.easterEggs;

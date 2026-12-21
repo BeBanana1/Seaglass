@@ -56,7 +56,7 @@ function Build-Demo($ref, $out) {
     $tree = $root
     if ($ref) {
         $tree = Join-Path $env:TEMP "seaglass-demo-$PID"
-        git worktree add --detach $tree $ref
+        git worktree add --detach -- $tree $ref
         if ($LASTEXITCODE -ne 0) { Fail "could not check out $ref for the demo" }
     }
     try {
@@ -65,7 +65,11 @@ function Build-Demo($ref, $out) {
         pnpm --dir $tree exec vite build --mode demo --base /try/ --outDir $out --emptyOutDir
         if ($LASTEXITCODE -ne 0) { Fail "the demo build failed" }
     } finally {
-        if ($ref) { git worktree remove --force $tree }
+        if ($ref) {
+            git worktree remove --force $tree
+            # A warning, not `Fail`: it would hide the error that ended the build (#271).
+            if ($LASTEXITCODE -ne 0) { Write-Warning "could not remove the demo worktree $tree (git worktree prune)" }
+        }
     }
 }
 
@@ -172,12 +176,14 @@ $ssh = Split-SshDestination $dest
 if ($ssh) {
     $sshHost, $remotePath = $ssh
     # One tar stream per group over a single ssh connection each. Through cmd: Windows
-    # PowerShell 5.1 would re-encode the binary stream between two native programs.
+    # PowerShell 5.1 would re-encode the binary stream between two native programs. Windows'
+    # own tar (#271): a GNU tar found first in `PATH` (Git, MSYS2) reads `G:\…` as a remote
+    # host.
     foreach ($group in @($assets, $pages)) {
         $list = Join-Path $env:TEMP "seaglass-site-files-$PID.txt"
         try {
             [IO.File]::WriteAllLines($list, [string[]]$group)
-            cmd /c "tar -C `"$dist`" -cf - -T `"$list`" | ssh $sshHost `"mkdir -p '$remotePath' && tar -C '$remotePath' -xf -`""
+            cmd /c "`"%SystemRoot%\System32\tar.exe`" -C `"$dist`" -cf - -T `"$list`" | ssh $sshHost `"mkdir -p '$remotePath' && tar -C '$remotePath' -xf -`""
             $code = $LASTEXITCODE
         } finally {
             Remove-Item $list -ErrorAction SilentlyContinue

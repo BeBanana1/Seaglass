@@ -41,6 +41,8 @@ find "$work" -mindepth 1 -maxdepth 1 ! -name src-tauri -exec rm -rf -- {} +
 find "$work/src-tauri" -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf -- {} +
 rsync -a --files-from="$files" "$src/" "$work/"
 echo "    $(wc -l < "$files") files"
+# The build only needs `.env` while it runs (#271): not left in the WSL home afterwards.
+trap 'rm -f "$work/.env"' EXIT
 
 echo "==> building the AppImage"
 # Frontend already built. The AppImage is signed for the updater (gitea#314): the key and its
@@ -59,7 +61,7 @@ if [[ ! "$SEAGLASS_UPDATER_PUBKEY" =~ ^[A-Za-z0-9+/=_-]+$ ]]; then
     exit 1
 fi
 config=$(mktemp)
-trap 'rm -f "$config"' EXIT
+trap 'rm -f "$config" "$work/.env"' EXIT
 # Public key (gitea#489): the CLI checks the signature with `plugins.updater.pubkey`, which is
 # empty in `tauri.conf.json`. Base64, with no character to escape in JSON.
 printf '{"build":{"beforeBuildCommand":""},"plugins":{"updater":{"pubkey":"%s"}}}\n' \

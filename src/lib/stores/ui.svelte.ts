@@ -73,11 +73,12 @@ function contrastOn(hex: string): string {
 /** Choices offered for animations (gitea#351). */
 export const MOTIONS: Motion[] = ["system", "reduced", "full"];
 
-/** The system's "reduce motion" setting, followed live. */
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+/** The system's "reduce motion" setting, followed live (none outside a browser, #271). */
+const reducedMotion =
+  typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
 
 function applyMotion() {
-  const reduced = motionReduced(ui.settings.motion, reducedMotion.matches);
+  const reduced = motionReduced(ui.settings.motion, reducedMotion?.matches ?? false);
   document.documentElement.dataset.motion = reduced ? "reduced" : "full";
 }
 
@@ -108,35 +109,50 @@ export async function initUi() {
     // Default values if the backend does not answer.
   }
   apply();
-  reducedMotion.addEventListener("change", applyMotion);
+  reducedMotion?.addEventListener("change", applyMotion);
+}
+
+/** The saves, one at a time and in order (#271): each sends the whole settings, so two quick
+ *  changes could otherwise reach the backend out of order, the older one written last. */
+let saving: Promise<void> = Promise.resolve();
+
+/**
+ * Applies `change` at once (`reapply` redraws what it affects), then saves the settings. A
+ * refused save undoes its own fields only, those no later change replaced (a whole earlier
+ * copy would also undo them), before the next save goes out.
+ */
+export function updateUiSettings(change: Partial<UiSettings>, reapply?: () => void): Promise<void> {
+  const before = ui.settings;
+  ui.settings = { ...before, ...change };
+  reapply?.();
+  const save = saving.then(async () => {
+    try {
+      await commands.setUiSettings(ui.settings);
+    } catch (e) {
+      const undone = { ...ui.settings };
+      for (const key of Object.keys(change) as (keyof UiSettings)[]) {
+        // By value: the store hands back its own proxies, never the objects it was given.
+        if (JSON.stringify(undone[key]) === JSON.stringify(change[key])) {
+          Object.assign(undone, { [key]: before[key] });
+        }
+      }
+      ui.settings = undone;
+      reapply?.();
+      throw e;
+    }
+  });
+  saving = save.catch(() => {});
+  return save;
 }
 
 /** Interface animations (gitea#351), applied right away. */
 export async function setMotion(motion: Motion) {
   if (motion === ui.settings.motion) return;
-  const previous = ui.settings;
-  ui.settings = { ...ui.settings, motion };
-  applyMotion();
-  try {
-    await commands.setUiSettings(ui.settings);
-  } catch (e) {
-    ui.settings = previous;
-    applyMotion();
-    throw e;
-  }
+  await updateUiSettings({ motion }, applyMotion);
 }
 
-export async function setTheme(theme: Theme) {
-  const prev = ui.settings;
-  ui.settings = { ...ui.settings, theme };
-  apply();
-  try {
-    await commands.setUiSettings(ui.settings);
-  } catch (e) {
-    ui.settings = prev;
-    apply();
-    throw e;
-  }
+export function setTheme(theme: Theme) {
+  return updateUiSettings({ theme }, apply);
 }
 
 /** Color chosen for the current theme (gitea#250), `null`: the theme's own. */
@@ -145,112 +161,53 @@ export function currentAccent(): string | null {
 }
 
 /** For the current theme only; `null`: back to the theme's accent. */
-export async function setAccent(accent: string | null) {
-  const prev = ui.settings;
+export function setAccent(accent: string | null) {
   const accents = { ...ui.settings.accents };
   if (accent) accents[ui.settings.theme] = accent;
   else delete accents[ui.settings.theme];
-  ui.settings = { ...ui.settings, accents };
-  apply();
-  try {
-    await commands.setUiSettings(ui.settings);
-  } catch (e) {
-    ui.settings = prev;
-    apply();
-    throw e;
-  }
+  return updateUiSettings({ accents }, apply);
 }
 
 /** Adds a theme family to the favorites or removes it (gitea#390). */
-export async function toggleFavoriteTheme(family: Theme) {
-  const previous = ui.settings;
-  ui.settings = {
-    ...ui.settings,
+export function toggleFavoriteTheme(family: Theme) {
+  return updateUiSettings({
     favoriteThemes: toggleFavorite(ui.settings.favoriteThemes, family),
-  };
-  try {
-    await commands.setUiSettings(ui.settings);
-  } catch (e) {
-    ui.settings = previous;
-    throw e;
-  }
+  });
 }
 
 /** Discord presence (gitea#215), applied at once by the backend. */
-export async function setDiscord(discord: boolean) {
-  const previous = ui.settings;
-  ui.settings = { ...ui.settings, discord };
-  try {
-    await commands.setUiSettings(ui.settings);
-  } catch (e) {
-    ui.settings = previous;
-    throw e;
-  }
+export function setDiscord(discord: boolean) {
+  return updateUiSettings({ discord });
 }
 
 /** Switches read by the backend: automatic updates, Jam (gitea#452), new release notifications
  * (gitea#435). */
-export async function setUiToggle(
+export function setUiToggle(
   key: "autoUpdates" | "jam" | "releaseNotifications" | "remoteVolumeKeys",
   value: boolean,
 ) {
-  const previous = ui.settings;
-  ui.settings = { ...ui.settings, [key]: value };
-  try {
-    await commands.setUiSettings(ui.settings);
-  } catch (e) {
-    ui.settings = previous;
-    throw e;
-  }
+  return updateUiSettings({ [key]: value });
 }
 
 /** Easter eggs (gitea#399): the date and the searches read them again at once. */
-export async function setEasterEggs(easterEggs: boolean) {
-  const previous = ui.settings;
-  ui.settings = { ...ui.settings, easterEggs };
-  try {
-    await commands.setUiSettings(ui.settings);
-  } catch (e) {
-    ui.settings = previous;
-    throw e;
-  }
+export function setEasterEggs(easterEggs: boolean) {
+  return updateUiSettings({ easterEggs });
 }
 
 /** Content filter (gitea#368), applied by the backend to the lists loaded afterwards. */
-export async function setContentFilter(content: ContentFilter) {
-  const previous = ui.settings;
-  ui.settings = { ...ui.settings, content };
-  try {
-    await commands.setUiSettings(ui.settings);
-  } catch (e) {
-    ui.settings = previous;
-    throw e;
-  }
+export function setContentFilter(content: ContentFilter) {
+  return updateUiSettings({ content });
 }
 
 /** Global shortcuts (gitea#413): registered by the backend, which then reports those it could
  *  not take (`globalShortcutsStatus`). */
-export async function setGlobalShortcuts(globalShortcuts: GlobalShortcuts) {
-  const previous = ui.settings;
-  ui.settings = { ...ui.settings, globalShortcuts };
-  try {
-    await commands.setUiSettings(ui.settings);
-  } catch (e) {
-    ui.settings = previous;
-    throw e;
-  }
+export function setGlobalShortcuts(globalShortcuts: GlobalShortcuts) {
+  return updateUiSettings({ globalShortcuts });
 }
 
 /** "Close the window" setting (gitea#83), applied by the backend on close. */
-export async function setCloseAction(closeAction: CloseAction) {
-  const previous = ui.settings;
-  ui.settings = { ...ui.settings, closeAction };
-  try {
-    await commands.setUiSettings(ui.settings);
-  } catch (e) {
-    ui.settings = previous;
-    throw e;
-  }
+export function setCloseAction(closeAction: CloseAction) {
+  return updateUiSettings({ closeAction });
 }
 
 /** Interface sizes (gitea#337), the same as `zoom::LEVELS` on the Rust side. */
@@ -259,14 +216,7 @@ export const ZOOM_LEVELS = [80, 90, 100, 110, 125, 150];
 /** Interface size, applied to the WebView's zoom by the backend. */
 export async function setZoom(zoom: number) {
   if (zoom === ui.settings.zoom || !ZOOM_LEVELS.includes(zoom)) return;
-  const previous = ui.settings;
-  ui.settings = { ...ui.settings, zoom };
-  try {
-    await commands.setUiSettings(ui.settings);
-  } catch (e) {
-    ui.settings = previous;
-    throw e;
-  }
+  await updateUiSettings({ zoom });
 }
 
 /** Ctrl + "+" / "-" shortcuts: next level; 0 goes back to 100 %. */

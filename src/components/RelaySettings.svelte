@@ -23,8 +23,21 @@
     key = "";
   }
 
+  // The first read only fills an empty form (#271): never over a later change, nor after the
+  // panel is gone.
   $effect(() => {
-    commands.relaySettings().then(show, fail);
+    let mounted = true;
+    commands.relaySettings().then(
+      (view) => {
+        if (mounted && !relay) show(view);
+      },
+      (e) => {
+        if (mounted) fail(e);
+      },
+    );
+    return () => {
+      mounted = false;
+    };
   });
 
   async function apply(change: RelayChange, toast: boolean) {

@@ -13,6 +13,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.213
+
+- "Now playing" no longer stays open after signing out or losing the session, and two quick changes to the appearance or app settings are saved in order (#271).
+- The browser remote's sliders follow the computer again after a cancelled gesture, and Pause no longer moves the progress bar back (#271).
+
 ## 0.5.212
 
 - Hardened the local network remote and the linked phone: a clock correction is only taken from the computer's sealed answer, forged packets count as failed attempts, answers read by the phone are capped, a new remote code also closes the open state streams, link pre-fills only accept IP addresses, and stream URLs must be HTTPS (#270).

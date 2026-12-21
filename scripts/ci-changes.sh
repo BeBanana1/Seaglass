@@ -35,4 +35,7 @@ has() { grep -qE "$1" <<<"$files" && echo true || echo false; }
 not_app='^(site/|relay/|docs/|spike/|scripts/|\.claude/|\.github/)|\.md$|^(LICENSE|\.env\.example|\.mcp\.json|\.gitignore|\.gitattributes|\.git-blame-ignore-revs|\.editorconfig)$'
 if grep -qvE "$not_app" <<<"$files"; then app=true; else app=false; fi
 
-printf 'app=%s\nsite=%s\nrelay=%s\n' "$app" "$(has '^site/')" "$(has '^(relay/|src-tauri/src/jam/page/)')"
+# The site also builds from files it shares with the repository (`site/scripts/assets.mjs`,
+# #271): the README screenshots and the app icon.
+site_files='^(site/|docs/images/[^/]*\.webp$|src-tauri/icons/(64x64\.png|app-icon\.svg)$)'
+printf 'app=%s\nsite=%s\nrelay=%s\n' "$app" "$(has "$site_files")" "$(has '^(relay/|src-tauri/src/jam/page/)')"

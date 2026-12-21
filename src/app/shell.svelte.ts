@@ -69,7 +69,16 @@ export class Shell {
 
   logout = async () => {
     await commands.logout();
+    this.endSession();
+  };
+
+  /** Signed out or session lost: no panel of the account stays above the sign-in (#271). */
+  endSession = () => {
     this.session = null;
+    this.nowPlayingOpen = false;
+    this.nowPlayingFromOutside = false;
+    this.queueOpen = false;
+    this.driveOpen = false;
     clearSessionStores();
   };
 

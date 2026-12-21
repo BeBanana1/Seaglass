@@ -15,10 +15,20 @@
   const remoteOn = $derived(status?.remote ?? false);
   const handoffOn = $derived(status?.handoff ?? false);
 
-  // Clock of the pairing window (#62): the line goes away when it closes.
+  // Clock of the pairing window (#62): the line goes away when it closes. Only ticks while a
+  // window is open (#271).
   let now = $state(Date.now());
   $effect(() => {
-    const timer = setInterval(() => (now = Date.now()), 10_000);
+    const until = status?.pairingUntil;
+    // A local copy: reading `now` here would make the effect depend on what it writes.
+    const start = Date.now();
+    now = start;
+    if (!until || until <= start) return;
+    const timer = setInterval(() => {
+      const tick = Date.now();
+      now = tick;
+      if (tick >= until) clearInterval(timer);
+    }, 10_000);
     return () => clearInterval(timer);
   });
   const pairingUntil = $derived(
@@ -56,14 +66,13 @@
   /** New relay key and 10 minutes for a phone to learn the route (#62). */
   const pair = () => change(commands.openHandoffPairing);
 
-  async function renew() {
-    try {
-      status = await commands.renewRemoteCode();
+  /** Through `change`, like the switches (#271): a double click draws one code, not two. */
+  const renew = () =>
+    change(async () => {
+      const renewed = await commands.renewRemoteCode();
       pushToast({ level: "info", message: t.remote.renewed });
-    } catch (e) {
-      fail(e);
-    }
-  }
+      return renewed;
+    });
 
   /** Address with the code after `#`, like the QR code: a phone opens or pastes it. */
   async function copyUrl() {
@@ -131,7 +140,7 @@
       </dl>
       <div class="remote-actions">
         <button class="update-check" onclick={copyUrl}>{t.remote.copy}</button>
-        <button class="update-check" onclick={renew}>{t.remote.renew}</button>
+        <button class="update-check" disabled={busy} onclick={renew}>{t.remote.renew}</button>
         {#if handoffOn && status.relay}
           <button class="update-check" disabled={busy} onclick={pair}>{t.remote.pair}</button>
         {/if}
