@@ -2,18 +2,6 @@
 
 Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.md)).
 
-## Audit of 2026-12-21 (0.5.209)
-
-Audit by Gemini CLI at `df6b275`, filed as #267 to #272 and #275 to #278. What #272 settled about module size:
-
-- **Split** along the seam each file had:
-  - `store/sync.rs`: checking a batch from another device (`PlayBatch::received`, the `sanitize_*` helpers and their limits) moved to `store/sync/received.rs`. It cleans untrusted input; the rest of the file stores and reads.
-  - `integrations/scrobble/runner.rs`: the keyring entry (`load`, `save`, `forget`) moved to `runner/credentials.rs`. Where the account is kept is not how listens are sent.
-  - `PlaybackService.kt`: `RemotePlayer`, a class of its own (the player the session sees), moved to `RemotePlayer.kt`.
-- **Not split**:
-  - `lib.rs`: most of it is one `run()` that builds the app in order. Splitting it into steps would touch the startup order of three platforms, including Android's IPC readiness and `keep_alive`, for no change in behavior. Revisit with an S21 at hand.
-  - `player/blind/game.rs` (417): one responsibility, the round state machine. Its types are that machine's vocabulary.
-
 ## Audit of 2026-12-14 (0.5.204)
 
 Audit of the whole repository at `f6334e7`. It reads closely what changed since the 2026-12-08 audit (Android Auto `#204`, lost connection retry `#238`, sealed local network calls `#220`, `#226` and `#227`, releases on GitHub only `#232`, queue toast `#239`), and the areas earlier audits left out (themes, `site/`, CI and release scripts). With `cargo fmt`, `cargo clippy --all-targets -- -D warnings` (app, `--features e2e`, and relay), `cargo test` (919 app tests, 44 ignored; 37 relay tests), `pnpm check`, `pnpm test` (221 tests), `pnpm format:check`, the version check, `cargo audit` (no vulnerability; warnings below) and `pnpm audit` (root, `site/`, `e2e/`: none).
@@ -74,6 +62,12 @@ Findings, followed up in `#245` to `#249`:
 - **Module size.**
   - `integrations/car.rs` has 485 lines of code. Its seam is the pure tree (ids, items, cache, tested on the desktop) versus the Android glue (`ensure_signed_in`, `tracks_of`, `play_id`, `browse`, `play`). Splitting there would also drop its nine `cfg_attr(…, allow(dead_code))`.
   - `lib.rs` (510) and `scrobble/runner.rs` (424) are above the threshold too. This audit did not look for their seams.
+  - **Settled in #272** (after the 2026-12-21 audit), file by file:
+    - `store/sync.rs` was split: checking a batch from another device (`PlayBatch::received`, the `sanitize_*` helpers and their limits) moved to `store/sync/received.rs`. That part cleans untrusted input; the rest of the file stores and reads.
+    - `scrobble/runner.rs` was split: the keyring entry (`load`, `save`, `forget`) moved to `runner/credentials.rs`. The file is still at 413 lines; what is left is the send loop (`run`) and the account state it reads, with no further seam.
+    - `PlaybackService.kt` was split: `RemotePlayer`, a class of its own (the player the session sees), moved to `RemotePlayer.kt`.
+    - `lib.rs` was not split. Most of it is one `run()` that builds the app in order. Splitting it into steps would touch the startup order of three platforms, including Android's IPC readiness and `keep_alive`, for no change in behavior. Revisit with an S21 at hand.
+    - `player/blind/game.rs` (417) was not split. It has one responsibility, the round state machine, and its types are that machine's vocabulary.
 - **Docs drift.**
   - The layout in `AGENTS.md` lists neither `integrations/car.rs` nor `handoff/lan.rs`.
   - `docs/android.md` still opens its media session bullet with `MediaSessionService`.
