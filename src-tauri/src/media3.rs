@@ -65,12 +65,10 @@ fn eq_args(filters: &Filters) -> Value {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 enum Native {
+    /// `cached`: Media3's `bufferedPosition` (gitea#453).
     Position {
         value: Option<f64>,
-    },
-    /// Media3's `bufferedPosition`, sent with the position (gitea#453).
-    Cached {
-        value: Option<f64>,
+        cached: Option<f64>,
     },
     Duration {
         value: Option<f64>,
@@ -121,8 +119,10 @@ pub fn translate(json: &str) -> Option<Event> {
         }
     };
     Some(match native {
-        Native::Position { value } => Event::Position(value),
-        Native::Cached { value } => Event::Cached(value),
+        Native::Position { value, cached } => Event::Progress {
+            position: value,
+            cached,
+        },
         Native::Duration { value } => Event::Duration(value),
         Native::Paused { value } => Event::Paused(value),
         Native::Buffering { value } => Event::Buffering(value),
@@ -313,16 +313,18 @@ mod tests {
     #[test]
     fn native_events_are_translated() {
         assert_eq!(
-            translate(r#"{"type":"position","value":1.25}"#),
-            Some(Event::Position(Some(1.25)))
+            translate(r#"{"type":"position","value":1.25,"cached":80.5}"#),
+            Some(Event::Progress {
+                position: Some(1.25),
+                cached: Some(80.5)
+            })
         );
         assert_eq!(
             translate(r#"{"type":"position"}"#),
-            Some(Event::Position(None))
-        );
-        assert_eq!(
-            translate(r#"{"type":"cached","value":80.5}"#),
-            Some(Event::Cached(Some(80.5)))
+            Some(Event::Progress {
+                position: None,
+                cached: None
+            })
         );
         assert_eq!(
             translate(r#"{"type":"paused","value":true}"#),

@@ -177,6 +177,7 @@ Shipped: the APK is released with every version (`pnpm release:all`, see [`relea
   - the background feed read backs off;
   - the widget scales its artwork off the main thread;
   - the track and playlist caches hold 8,000 tracks;
+  - position and cache come in one Media3 event (#311);
   - after a swipe from recents, the linked computer's connection stops until the new page says it is visible, and that page now does so.
 
   **Left for a measurement session on the S21**, with what to measure:
@@ -186,7 +187,6 @@ Shipped: the APK is released with every version (`pnpm release:all`, see [`relea
   - **Cold-start items:**
     - crash setup off the main path;
     - `user_version`-gated DDL;
-    - one Media3 event for position and cache;
     - `NowPlaying` allocations on time-only ticks;
     - unchanged `PinShortcuts.set`.
 
