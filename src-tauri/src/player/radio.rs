@@ -7,6 +7,15 @@
 use super::actor::{Cmd, Player};
 use crate::tidal::models::{RadioSeed, TrackId};
 
+/// Why nothing plays anymore at the end of the queue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum QueueEnd {
+    /// The last track was heard.
+    Heard,
+    /// It could not be played (#289).
+    Unplayable,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct AutoRadio {
     pub(super) enabled: bool,
@@ -17,7 +26,7 @@ pub(super) struct AutoRadio {
     pub(super) asked: Option<TrackId>,
     pending: bool,
     /// Playback stopped at the end of the queue before the response: it resumes on the radio.
-    waiting: bool,
+    waiting: Option<QueueEnd>,
 }
 
 impl AutoRadio {
@@ -30,7 +39,7 @@ impl AutoRadio {
 
     /// Playback started again before the answer: the radio will not start by itself (#289).
     pub(super) fn stop_waiting(&mut self) {
-        self.waiting = false;
+        self.waiting = None;
     }
 }
 
@@ -72,17 +81,34 @@ impl Player {
         }
     }
 
-    /// End of the queue reached (last track finished, nothing preloaded): playback will
-    /// resume when the radio arrives, if it is on its way.
-    pub(super) fn on_queue_end(&mut self) {
+    /// End of the queue reached (last track finished or refused, nothing preloaded): playback
+    /// goes on when the radio arrives, if it is on its way.
+    pub(super) fn on_queue_end(&mut self, end: QueueEnd) {
         // Blind test (gitea#434): the revealed track played to the end, the next round waits.
         if self.blind.is_some() {
             return;
         }
         self.maybe_request_radio();
-        self.radio.waiting = self.radio.pending;
-        // Without a radio on its way, the queue is really over ("End" card, gitea#399).
-        self.state.ended = !self.radio.waiting;
+        if self.radio.pending {
+            self.radio.waiting = Some(end);
+            self.state.ended = false;
+        } else {
+            self.radio.waiting = None;
+            self.queue_over(end);
+        }
+    }
+
+    /// No radio comes: the queue is really over ("End" card, gitea#399). Playback that failed on
+    /// its last track stays paused on it instead, and Play tries it again.
+    fn queue_over(&mut self, end: QueueEnd) {
+        match end {
+            QueueEnd::Heard => self.state.ended = true,
+            QueueEnd::Unplayable => {
+                self.state.ended = false;
+                self.state.paused = true;
+            }
+        }
+        self.state_changed = true;
     }
 
     pub(super) async fn on_radio_resolved(
@@ -95,22 +121,27 @@ impl Player {
             return;
         }
         self.radio.pending = false;
-        let waiting = std::mem::take(&mut self.radio.waiting);
+        let waiting = self.radio.waiting.take();
         let tracks = match result {
             Ok(tracks) => tracks,
             Err(e) => {
+                tracing::warn!("radio for {seed} unavailable: {e}");
                 // The queue was waiting for this radio: it stops there.
-                self.state.ended |= waiting;
-                return tracing::warn!("radio for {seed} unavailable: {e}");
+                if let Some(end) = waiting {
+                    self.queue_over(end);
+                }
+                return;
             }
         };
         if !self.radio.enabled || !self.queue.extend_with_radio(seed, &tracks) {
-            self.state.ended |= waiting;
+            if let Some(end) = waiting {
+                self.queue_over(end);
+            }
             return;
         }
         tracing::info!("queue extended by the radio of {seed}");
         self.mark_queue_dirty();
-        if waiting {
+        if waiting.is_some() {
             if let Some(id) = self.queue.advance() {
                 self.load_current(id, 0.0);
             }

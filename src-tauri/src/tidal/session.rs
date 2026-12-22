@@ -60,7 +60,7 @@ impl TidalClient {
             Ok(mut tokens) => {
                 let mut refresh = refresh;
                 keep_rotated(&mut refresh, tokens.refresh.take()).await;
-                self.install(tokens, refresh).await.map(drop)
+                self.install(tokens, refresh, false).await.map(drop)
             }
             // Refresh token revoked or expired: it is forgotten, the UI will offer to sign in.
             Err(TidalError::Auth(reason)) => {
@@ -89,10 +89,7 @@ impl TidalClient {
             .ok_or_else(|| TidalError::Auth("no refresh token in the answer".into()))?;
         let stored = refresh.clone();
         auth::blocking(move || auth::store_refresh_token(&stored)).await?;
-        // Again: a request of the former account, still on its way when it signed out, may have
-        // filled them since (#290).
-        self.forget_account();
-        self.install(tokens, refresh).await
+        self.install(tokens, refresh, true).await
     }
 
     pub async fn logout(&self) -> Result<()> {
@@ -127,7 +124,13 @@ impl TidalClient {
         self.auth.read().await.as_ref().map(|a| a.session.clone())
     }
 
-    async fn install(&self, tokens: Tokens, refresh: String) -> Result<SessionInfo> {
+    /// `new_account`: a sign-in, not the stored session restored.
+    async fn install(
+        &self,
+        tokens: Tokens,
+        refresh: String,
+        new_account: bool,
+    ) -> Result<SessionInfo> {
         let raw: RawSession = self
             .send(&tokens.access, &Call::get(API_V1, "sessions", &[]))
             .await?
@@ -138,7 +141,13 @@ impl TidalClient {
             user_id: raw.user_id,
             country_code: raw.country_code,
         };
-        *self.auth.write().await = Some(AuthState {
+        let mut auth = self.auth.write().await;
+        if new_account {
+            // Again, at the last moment: a request of the former account, still on its way when it
+            // signed out, may have filled them since (#290).
+            self.forget_account();
+        }
+        *auth = Some(AuthState {
             access: tokens.access,
             expires_at: tokens.expires_at,
             refresh,

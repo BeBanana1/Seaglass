@@ -74,6 +74,8 @@ const ROUTES = [
     route(V1, "tracks/(\\d+)/playbackinfopostpaywall"),
     (m) => (findTrack(m[1]) ? json({ ...fixture("playback"), trackId: Number(m[1]) }) : missing()),
   ],
+  // Automatic radio: none for any track.
+  ["GET", route(V1, "tracks/(\\d+)/radio"), missing],
   // Play log (#34): accepted and forgotten.
   ["POST", /^\/ec\.tidal\.com\/api\/event-batch$/, () => json({})],
 ];
