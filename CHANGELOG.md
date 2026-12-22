@@ -15,7 +15,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 ## 0.5.228
 
-- Android: the loaded part of the progress bar now follows the position, instead of being two seconds late (#311).
+- Android: the loaded part of the progress bar is updated together with the position, instead of up to a second later (#311).
 
 ## 0.5.227
 

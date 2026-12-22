@@ -390,7 +390,7 @@ internal object Playback {
 
     /**
      * Position, and what Media3 already has in memory for the current track (gitea#453). In a
-     * single event: sent apart, the second one waited for the next tick to be shown (#311).
+     * single event: sent apart, the second one was only shown up to a second later (#311).
      */
     private fun sendPosition() {
         val p = exo ?: return
