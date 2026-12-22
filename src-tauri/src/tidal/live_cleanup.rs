@@ -106,13 +106,14 @@ fn describe(item: &CleanupItem) -> String {
             index,
             track,
             replacement,
+            searched,
         } => format!(
             "{index}: unavailable \"{}\" → {}",
             track.title,
-            replacement.as_ref().map_or("none".into(), |r| format!(
-                "{} \"{}\" ({})",
-                r.id, r.title, r.album.title
-            ))
+            replacement.as_ref().map_or(
+                if *searched { "none" } else { "not looked up" }.into(),
+                |r| format!("{} \"{}\" ({})", r.id, r.title, r.album.title)
+            )
         ),
     }
 }

@@ -88,9 +88,9 @@
       const text = item.sameTrack ? c.sameTrack : c.edition(fullTitle(item.kept));
       return positions ? `${text} (${c.position(item.keptIndex + 1)})` : text;
     }
-    return item.replacement
-      ? `${c.replaceWith} : ${fullTitle(item.replacement)} · ${item.replacement.album.title}`
-      : c.noReplacement;
+    if (item.replacement)
+      return `${c.replaceWith} : ${fullTitle(item.replacement)} · ${item.replacement.album.title}`;
+    return item.searched ? c.noReplacement : c.notSearched;
   }
 
   function onKeydown(event: KeyboardEvent) {

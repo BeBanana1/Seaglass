@@ -345,6 +345,7 @@ pub(crate) mod tests {
             index: 4,
             track: track(1, "A", None, 100),
             replacement: Some(Box::new(track(2, "A", None, 100))),
+            searched: true,
         };
         let json = serde_json::to_value(CleanupChange::from(item)).unwrap();
         assert_eq!(json["kind"], "unavailable");
@@ -370,6 +371,7 @@ pub(crate) mod tests {
             index: 5,
             track: track(1, "A", None, 100),
             replacement: None,
+            searched: false,
         };
         let json = serde_json::to_value(CleanupChange::from(lost)).unwrap();
         assert_eq!(
@@ -377,6 +379,7 @@ pub(crate) mod tests {
             "permanent removal: not ticked by default"
         );
         assert_eq!(json["op"]["op"], "remove");
+        assert_eq!(json["searched"], false);
     }
 
     #[test]

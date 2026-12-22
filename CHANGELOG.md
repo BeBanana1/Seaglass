@@ -13,6 +13,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.222
+
+- "Clean up" no longer says "no other version" for tracks it did not look up, and adding many tracks to a playlist says how many went in when it stops halfway (#294).
+- The hearts are right again after liking or unliking a large selection fails partway (#294).
+
 ## 0.5.221
 
 - Importing a playlist no longer stops at the first network error: the request is tried again, and a track that still fails is listed as "Not looked up" instead of losing the whole import (#292).

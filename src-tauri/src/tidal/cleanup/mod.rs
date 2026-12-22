@@ -66,14 +66,16 @@ impl TidalClient {
         let lookup_indices = &to_replace[..to_replace.len().min(MAX_REPLACEMENTS)];
         let mut lookups = Vec::with_capacity(lookup_indices.len());
         for &i in lookup_indices {
-            lookups.push(self.replacement_ok(&entries[i].track));
+            lookups.push(self.looked_up(&entries[i].track));
         }
         let mut found = try_join_bounded(lookups, LOOKUPS_IN_FLIGHT)
             .await
             .unwrap_or_default();
         found.resize(to_replace.len(), None);
-        for (&i, replacement) in to_replace.iter().zip(found) {
+        for (&i, looked_up) in to_replace.iter().zip(found) {
             let entry = &entries[i];
+            let searched = looked_up.is_some();
+            let replacement = looked_up.flatten();
             let kept = replacement.as_ref().and_then(|r| present.get(&r.id));
             items.push(match kept {
                 Some(kept) => CleanupItem::Duplicate {
@@ -87,6 +89,7 @@ impl TidalClient {
                     index: entry.index,
                     track: entry.track.clone(),
                     replacement: replacement.map(Box::new),
+                    searched,
                 },
             });
         }
@@ -99,12 +102,13 @@ impl TidalClient {
         }
     }
 
-    /// Replacement for `track`, a network error counting as « none » (logged).
-    async fn replacement_ok(&self, track: &Track) -> std::result::Result<Option<Track>, ()> {
-        Ok(self.replacement(track).await.unwrap_or_else(|e| {
-            tracing::warn!("replacement for {} not found: {e}", track.id);
-            None
-        }))
+    /// Replacement for `track` if there is one; the outer `None`: the search failed (logged).
+    async fn looked_up(&self, track: &Track) -> std::result::Result<Option<Option<Track>>, ()> {
+        Ok(self
+            .replacement(track)
+            .await
+            .inspect_err(|e| tracing::warn!("replacement for {} not looked up: {e}", track.id))
+            .ok())
     }
 
     /// Same recording by ISRC, otherwise the same song in a search.

@@ -93,34 +93,42 @@ impl TidalClient {
     }
 
     /// Adds tracks at the end of a playlist, in order, without duplicates.
-    /// Returns the number of tracks actually added (0 if they were all there).
+    /// Returns the number of tracks actually added (0 if they were all there); a failure after
+    /// some of them went in says so (`PartlyAdded`).
     pub async fn add_to_playlist(&self, uuid: &str, ids: &[TrackId]) -> Result<usize> {
         // Kept copy cleared before writing: even a partial failure makes it wrong.
         self.playlists.remove(uuid);
-        let path = format!("playlists/{uuid}/items");
         let mut added = 0;
         for chunk in ids.chunks(ADD_CHUNK) {
-            let ids: Vec<String> = chunk.iter().map(ToString::to_string).collect();
-            let form = [
-                ("trackIds", ids.join(",")),
-                ("onArtifactNotFound", "FAIL".to_owned()),
-                ("onDupes", "SKIP".to_owned()),
-            ];
-            // Each addition changes the ETag: it is read again before each request.
-            let (resp, etag) = retry_stale!(
-                async {
-                    let etag = self.fresh_etag(uuid).await?;
-                    self.write_raw(Method::POST, API_V1, &path, &[], Some(&form), Some(&etag))
-                        .await
-                        .map(|r| (r, etag))
-                }
+            added += self
+                .add_chunk(uuid, chunk)
                 .await
-            )?;
-            self.settle(uuid, &etag).await;
-            let resp: RawAdded = resp.json().await.map_err(|e| super::json_error(&path, e))?;
-            added += resp.added_item_ids.len();
+                .map_err(|e| after_adding(added, ids.len(), e))?;
         }
         Ok(added)
+    }
+
+    async fn add_chunk(&self, uuid: &str, ids: &[TrackId]) -> Result<usize> {
+        let path = format!("playlists/{uuid}/items");
+        let ids: Vec<String> = ids.iter().map(ToString::to_string).collect();
+        let form = [
+            ("trackIds", ids.join(",")),
+            ("onArtifactNotFound", "FAIL".to_owned()),
+            ("onDupes", "SKIP".to_owned()),
+        ];
+        // Each addition changes the ETag: it is read again before each request.
+        let (resp, etag) = retry_stale!(
+            async {
+                let etag = self.fresh_etag(uuid).await?;
+                self.write_raw(Method::POST, API_V1, &path, &[], Some(&form), Some(&etag))
+                    .await
+                    .map(|r| (r, etag))
+            }
+            .await
+        )?;
+        self.settle(uuid, &etag).await;
+        let resp: RawAdded = resp.json().await.map_err(|e| super::json_error(&path, e))?;
+        Ok(resp.added_item_ids.len())
     }
 
     /// Puts a track back at position `index` (0 = first): undoing a removal (gitea#349).
@@ -324,6 +332,18 @@ impl TidalClient {
     }
 }
 
+/// Failure of an addition of `total` tracks once `added` of them went in.
+fn after_adding(added: usize, total: usize, cause: TidalError) -> TidalError {
+    if added == 0 {
+        return cause;
+    }
+    TidalError::PartlyAdded {
+        added,
+        total,
+        cause: Box::new(cause),
+    }
+}
+
 fn stale_to_conflict(e: TidalError) -> TidalError {
     match e {
         TidalError::Api { status: 412, .. } => TidalError::Conflict(
@@ -367,6 +387,19 @@ struct RawItemId {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failure_halfway_says_how_many_tracks_went_in() {
+        let failure = || TidalError::Conflict("changed elsewhere".into());
+        assert!(matches!(
+            after_adding(0, 250, failure()),
+            TidalError::Conflict(_)
+        ));
+        let message = after_adding(100, 250, failure()).to_string();
+        for part in ["100", "250", "changed elsewhere"] {
+            assert!(message.contains(part), "{message}");
+        }
+    }
 
     #[test]
     fn added_ids_empty_on_duplicate() {

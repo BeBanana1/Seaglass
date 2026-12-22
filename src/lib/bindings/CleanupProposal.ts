@@ -9,4 +9,9 @@ export type CleanupProposal = { "kind": "duplicate", index: number, track: Track
 /**
  * The track kept.
  */
-kept: Track, sameTrack: boolean, } | { "kind": "unavailable", index: number, track: Track, replacement: Track | null, };
+kept: Track, sameTrack: boolean, } | { "kind": "unavailable", index: number, track: Track, replacement: Track | null, 
+/**
+ * Whether a replacement was looked for: not past the searches of one cleanup, nor when
+ * the search failed (#294).
+ */
+searched: boolean, };

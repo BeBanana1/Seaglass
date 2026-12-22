@@ -142,6 +142,8 @@ export const fr = {
     edition: (title: string) => `Autre édition de « ${title} »`,
     replaceWith: "Remplacé par",
     noReplacement: "Aucune autre version trouvée : il sera retiré",
+    notSearched:
+      "Autre version pas encore cherchée : relancez le nettoyage après celui-ci. Coché, il sera retiré",
     irreversible:
       "« Annuler » ne pourra pas remettre un titre indisponible retiré ou remplacé : le service refuse de le rajouter.",
     apply: (n: number) => `Appliquer (${num(n)})`,
@@ -471,6 +473,8 @@ export const en: typeof fr = {
     edition: (title: string) => `Another edition of “${title}”`,
     replaceWith: "Replaced with",
     noReplacement: "No other version found: it will be removed",
+    notSearched:
+      "Another version was not looked for yet: clean up again after this. If ticked, it will be removed",
     irreversible:
       "“Undo” cannot bring back an unavailable track once removed or replaced: the service refuses to add it again.",
     apply: (n: number) => `Apply (${num(n)})`,
