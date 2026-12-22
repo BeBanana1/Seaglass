@@ -13,6 +13,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.219
+
+- A 403 from a proxy, a VPN or a firewall no longer signs the user out: only TIDAL's own refusal does (#290).
+- The "playing on another device" connection comes back within a second after a long session, and starting playback no longer waits for its next retry (#290).
+
 ## 0.5.218
 
 - A track that cannot be played, alone or last in the queue, no longer leaves the previous one playing where Pause could not reach it (#289).

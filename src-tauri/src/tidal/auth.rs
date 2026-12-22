@@ -179,12 +179,7 @@ async fn token_request(http: &reqwest::Client, form: &[(&str, &str)]) -> Result<
     let status = resp.status();
     if !status.is_success() {
         let body: TokenErrorBody = resp.json().await.unwrap_or_default();
-        let message = format!(
-            "{} {}",
-            body.error.unwrap_or_default(),
-            body.error_description.unwrap_or_default()
-        );
-        return Err(token_error(status, message.trim().to_owned()));
+        return Err(token_error(status, body));
     }
     let token: TokenResponse = resp
         .json()
@@ -197,16 +192,23 @@ async fn token_request(http: &reqwest::Client, form: &[(&str, &str)]) -> Result<
     })
 }
 
-/// Only an explicit refusal (400 `invalid_grant`, 401, 403) invalidates the session. A server
-/// outage or a rate limit (5xx, 429) is temporary: treated as a refusal, it used to
-/// erase the refresh token and force a new sign-in (gitea#252).
-fn token_error(status: StatusCode, message: String) -> TidalError {
-    match status.as_u16() {
-        400 | 401 | 403 => TidalError::Auth(format!("{status} {message}")),
-        code => TidalError::Api {
-            status: code,
+/// Only an explicit refusal invalidates the session: 400, 401 or 403 with an OAuth `error`
+/// (TIDAL answers 400 `invalid_grant` to a dead refresh token). A server outage or a rate limit
+/// (5xx, 429) is temporary, and so is a 403 without that code, from a proxy, a VPN exit or a
+/// firewall: treated as refusals, they used to erase the refresh token and force a new sign-in
+/// (gitea#252, #290).
+fn token_error(status: StatusCode, body: TokenErrorBody) -> TidalError {
+    let code = body.error.unwrap_or_default();
+    let refused = !code.trim().is_empty() && matches!(status.as_u16(), 400 | 401 | 403);
+    let message = format!("{code} {}", body.error_description.unwrap_or_default());
+    let message = message.trim().to_owned();
+    if refused {
+        TidalError::Auth(format!("{status} {message}"))
+    } else {
+        TidalError::AuthUnavailable {
+            status: status.as_u16(),
             message,
-        },
+        }
     }
 }
 
@@ -260,18 +262,33 @@ mod tests {
 
     #[test]
     fn only_explicit_refusals_end_the_session() {
+        // Answer to a dead refresh token, read on 2026-12-22.
+        let refusal = || -> TokenErrorBody {
+            serde_json::from_str(
+                r#"{"error":"invalid_grant","error_description":"Token has invalid payload","status":400,"sub_status":1005}"#,
+            )
+            .unwrap()
+        };
+        let error = |code, body| token_error(StatusCode::from_u16(code).unwrap(), body);
         for code in [400, 401, 403] {
-            let status = StatusCode::from_u16(code).unwrap();
-            assert!(matches!(
-                token_error(status, String::new()),
-                TidalError::Auth(_)
-            ));
+            assert!(
+                matches!(error(code, refusal()), TidalError::Auth(m) if m.contains("invalid_grant"))
+            );
+            // A page of a proxy or of a firewall: no OAuth code (#290).
+            for body in [
+                TokenErrorBody::default(),
+                serde_json::from_str(r#"{"error":""}"#).unwrap(),
+            ] {
+                assert!(matches!(
+                    error(code, body),
+                    TidalError::AuthUnavailable { status, .. } if status == code
+                ));
+            }
         }
         for code in [429, 500, 502, 503] {
-            let status = StatusCode::from_u16(code).unwrap();
             assert!(matches!(
-                token_error(status, String::new()),
-                TidalError::Api { status, .. } if status == code
+                error(code, refusal()),
+                TidalError::AuthUnavailable { status, .. } if status == code
             ));
         }
     }

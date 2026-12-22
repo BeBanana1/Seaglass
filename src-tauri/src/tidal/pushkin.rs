@@ -242,6 +242,8 @@ async fn run(
                 Some(playback) => life.on(playback, Instant::now()),
                 None => return,
             }
+            // Nothing to connect for in between: the next playback starts over.
+            backoff = MIN_BACKOFF;
         }
         let socket = match connect(&tidal).await {
             Ok(socket) => socket,
@@ -259,6 +261,7 @@ async fn run(
             }
         };
         tracing::debug!("Pushkin: connected");
+        let connected_at = Instant::now();
         match connection(socket, &mut life, &mut control, &taken).await {
             End::Done => {
                 tracing::debug!("Pushkin: closed, nothing playing");
@@ -269,6 +272,7 @@ async fn run(
                 backoff = MIN_BACKOFF;
             }
             End::Lost => {
+                backoff = backoff_after_loss(backoff, connected_at.elapsed());
                 tracing::debug!("Pushkin: connection lost, retry in {backoff:?}");
                 if !wait(backoff, &mut life, &mut control).await {
                     return;
@@ -280,7 +284,18 @@ async fn run(
     }
 }
 
-/// Waits `delay` while following the player; `false` if it is gone.
+/// Wait after a connection that was up for `lived`: the backoff starts over if it held, and
+/// goes on growing if the server drops every connection right away (#290).
+fn backoff_after_loss(backoff: Duration, lived: Duration) -> Duration {
+    if lived >= MAX_BACKOFF {
+        MIN_BACKOFF
+    } else {
+        backoff
+    }
+}
+
+/// Waits `delay` while following the player; `false` if it is gone. The user starting playback
+/// cuts it short: the other device must hear of it now, not in a minute (#290).
 async fn wait(
     delay: Duration,
     life: &mut Lifecycle,
@@ -291,7 +306,13 @@ async fn wait(
         tokio::select! {
             () = tokio::time::sleep_until(deadline) => return true,
             playback = control.recv() => match playback {
-                Some(playback) => life.on(playback, Instant::now()),
+                Some(playback) => {
+                    let claimed = matches!(playback, Playback::Claim);
+                    life.on(playback, Instant::now());
+                    if claimed {
+                        return true;
+                    }
+                }
                 None => return false,
             },
         }
@@ -388,6 +409,32 @@ fn now_ms() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_backoff_starts_over_after_a_connection_that_held() {
+        let long = Duration::from_secs(32);
+        assert_eq!(
+            backoff_after_loss(long, Duration::from_secs(3600)),
+            MIN_BACKOFF
+        );
+        assert_eq!(backoff_after_loss(long, Duration::from_secs(5)), long);
+    }
+
+    #[tokio::test]
+    async fn starting_playback_cuts_the_wait() {
+        let (tx, mut control) = mpsc::unbounded_channel();
+        let mut life = Lifecycle::default();
+        let short = Duration::from_millis(100);
+        tx.send(Playback::Playing).unwrap();
+        let waiting = wait(MAX_BACKOFF, &mut life, &mut control);
+        assert!(tokio::time::timeout(short, waiting).await.is_err());
+        tx.send(Playback::Claim).unwrap();
+        let waiting = wait(MAX_BACKOFF, &mut life, &mut control);
+        assert_eq!(tokio::time::timeout(short, waiting).await, Ok(true));
+        assert!(life.take_claim(Instant::now()));
+        drop(tx);
+        assert!(!wait(MAX_BACKOFF, &mut life, &mut control).await);
+    }
 
     #[test]
     fn user_action_is_the_sdk_message() {

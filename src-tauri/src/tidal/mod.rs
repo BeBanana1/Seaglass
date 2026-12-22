@@ -94,6 +94,16 @@ pub enum TidalError {
     LoginCancelled,
     #[error("{}", trf!("authentification refusée : {}", "authentication refused: {}", .0))]
     Auth(String),
+    /// The sign-in service answered, but not with a refusal: outage, rate limit, page of a
+    /// proxy or of a firewall. The session is kept and the request can be tried again later;
+    /// never an `Api` error, whose 4xx some callers read as "refused" or "not found" (#290).
+    #[error("{}", trf!(
+        "service de connexion TIDAL indisponible ({}){}",
+        "TIDAL's sign-in service is unavailable ({}){}",
+        .status,
+        detail(.message)
+    ))]
+    AuthUnavailable { status: u16, message: String },
     #[error("{}", trf!("erreur API TIDAL {} : {}", "TIDAL API error {}: {}", .status, .message))]
     Api { status: u16, message: String },
     /// Always without a URL (see `From<reqwest::Error>`).
@@ -131,8 +141,21 @@ impl TidalError {
     /// resource itself may be fine and trying again later makes sense (#238). An HTTP status,
     /// a redirect loop or a body that is not the expected JSON is not one.
     pub fn is_network(&self) -> bool {
-        matches!(self, Self::Http(e)
-            if !(e.is_status() || e.is_builder() || e.is_redirect() || e.is_decode()))
+        match self {
+            Self::Http(e) => !(e.is_status() || e.is_builder() || e.is_redirect() || e.is_decode()),
+            // No access token for now: nothing is known of the resource either.
+            Self::AuthUnavailable { .. } => true,
+            _ => false,
+        }
+    }
+}
+
+/// What follows a complete message: nothing without a detail, as for a proxy's page.
+fn detail(message: &str) -> String {
+    if message.is_empty() {
+        String::new()
+    } else {
+        format!(" {message}")
     }
 }
 
@@ -200,6 +223,17 @@ mod tests {
             message: "not found".into(),
         };
         assert!(!api.is_network());
+        let unavailable = TidalError::AuthUnavailable {
+            status: 403,
+            message: String::new(),
+        };
+        assert!(unavailable.is_network());
+        assert!(unavailable.to_string().ends_with("(403)"));
+        let unavailable = TidalError::AuthUnavailable {
+            status: 503,
+            message: "try later".into(),
+        };
+        assert!(unavailable.to_string().ends_with("(503) try later"));
         assert!(!TidalError::Drm("Widevine".into()).is_network());
     }
 }
