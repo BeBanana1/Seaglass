@@ -36,6 +36,9 @@ pub enum CleanupItem {
         index: usize,
         track: Track,
         replacement: Option<Box<Track>>,
+        /// Whether a replacement was looked for: not past the searches of one cleanup, nor when
+        /// the search failed (#294).
+        searched: bool,
     },
 }
 
@@ -48,6 +51,7 @@ impl CleanupItem {
                 index,
                 track,
                 replacement: Some(with),
+                ..
             } => ListOp::Replace {
                 index: *index,
                 track_id: track.id,

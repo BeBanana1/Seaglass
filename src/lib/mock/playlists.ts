@@ -39,11 +39,11 @@ if (params.has("mine") && !own.some((p) => p.uuid === fx.playlist.playlist.uuid)
 }
 const ownPages = new Map<string, PlaylistPage>();
 
-/** Mock "Clean up" report (gitea#382): an unavailable track replaced, a duplicate edition, an
- *  unavailable track with no replacement (unchecked), after a short delay (`invoke`). */
+/** Mock "Clean up" report (gitea#382): an unavailable track replaced, a duplicate edition, two
+ *  unavailable tracks unchecked (no replacement, not looked up), after a short delay (`invoke`). */
 function cleanupReport(tracks: Track[]): CleanupReport {
-  const [a, b, c, d, e] = tracks;
-  return a && b && c && d && e
+  const [a, b, c, d, e, f] = tracks;
+  return a && b && c && d && e && f
     ? {
         scanned: tracks.length,
         items: [
@@ -52,6 +52,7 @@ function cleanupReport(tracks: Track[]): CleanupReport {
             index: 1,
             track: b,
             replacement: e,
+            searched: true,
             suggested: true,
             op: { op: "replace", index: 1, trackId: b.id, with: e.id },
           },
@@ -70,8 +71,18 @@ function cleanupReport(tracks: Track[]): CleanupReport {
             index: 3,
             track: d,
             replacement: null,
+            searched: true,
             suggested: false,
             op: { op: "remove", index: 3, trackId: d.id },
+          },
+          {
+            kind: "unavailable",
+            index: 5,
+            track: f,
+            replacement: null,
+            searched: false,
+            suggested: false,
+            op: { op: "remove", index: 5, trackId: f.id },
           },
         ],
       }

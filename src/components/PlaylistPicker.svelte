@@ -79,10 +79,14 @@
     },
   );
 
-  function done(uuid: string) {
-    notePlaylistChange(uuid);
+  function changed(uuid?: string) {
+    if (uuid) notePlaylistChange(uuid);
     // The library counters changed (and the list, after a creation).
     if (library.playlists.items) loadLibrary("playlists", true);
+  }
+
+  function done(uuid: string) {
+    changed(uuid);
     closePlaylistPicker();
   }
 
@@ -104,6 +108,8 @@
       done(playlist.uuid);
     } catch (e) {
       pushToast({ level: "error", message: String(e) });
+      // Some of the tracks may have gone in before the failure (#294).
+      changed(playlist.uuid);
     } finally {
       busy = false;
     }
@@ -121,6 +127,8 @@
       done(uuid);
     } catch (e) {
       pushToast({ level: "error", message: String(e) });
+      // The playlist may exist, without all its tracks.
+      changed();
     } finally {
       busy = false;
     }

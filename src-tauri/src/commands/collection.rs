@@ -46,13 +46,10 @@ pub async fn set_tracks_liked(
     if track_ids.is_empty() || track_ids.len() > MAX_ADD {
         return Err(trf!("entre 1 et {MAX_ADD} titres", "1 to {MAX_ADD} tracks"));
     }
-    state
-        .tidal
-        .set_tracks_liked(&track_ids, liked)
-        .await
-        .map_err(err)?;
+    let result = state.tidal.set_tracks_liked(&track_ids, liked).await;
+    // Even on a failure: it may come after a first request that went through (#294).
     emit_likes(&app, &state).await;
-    Ok(())
+    result.map_err(err)
 }
 
 /// A position in a playlist and the track expected at that position.
@@ -153,8 +150,8 @@ pub async fn create_playlist(
             .await
             .map_err(|e| {
                 trf!(
-                    "playlist créée, mais ajout des titres impossible : {e}",
-                    "playlist created, but the tracks could not be added: {e}"
+                    "playlist créée, mais tous les titres n'ont pas pu être ajoutés : {e}",
+                    "playlist created, but not all tracks could be added: {e}"
                 )
             })?;
     }
