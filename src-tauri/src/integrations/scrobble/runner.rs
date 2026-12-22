@@ -16,6 +16,7 @@ use crate::store::Store;
 use crate::tidal::models::Track;
 
 mod credentials;
+mod loading;
 const MIN_BACKOFF: Duration = Duration::from_secs(30);
 const MAX_BACKOFF: Duration = Duration::from_secs(30 * 60);
 
@@ -72,6 +73,7 @@ pub(crate) struct Channel<B: Backend> {
     wake: Notify,
     store: OnceLock<Arc<Store>>,
     app: OnceLock<AppHandle>,
+    loading: loading::Loading,
     _backend: PhantomData<B>,
 }
 
@@ -82,32 +84,25 @@ impl<B: Backend> Channel<B> {
             wake: Notify::new(),
             store: OnceLock::new(),
             app: OnceLock::new(),
+            loading: Default::default(),
             _backend: PhantomData,
         }
     }
 
     /// Loads the stored account and starts the submission task. After the Android keystore is
-    /// installed.
-    pub fn start(&'static self, app: AppHandle, store: Option<Arc<Store>>) {
+    /// installed. `sign_ins`: `TidalClient::sign_ins`.
+    pub fn start(
+        &'static self,
+        app: AppHandle,
+        store: Option<Arc<Store>>,
+        sign_ins: watch::Receiver<u64>,
+    ) {
         let _ = self.app.set(app);
         let Some(store) = store else { return };
         let _ = self.store.set(Arc::clone(&store));
+        self.loading.begin();
         tauri::async_runtime::spawn(async move {
-            match blocking(credentials::load::<B>).await {
-                Ok(saved) => {
-                    self.account
-                        .send_replace(saved.map(|(secret, user)| Account {
-                            secret,
-                            user,
-                            refused: false,
-                            stopped: false,
-                        }));
-                }
-                Err(e) => {
-                    tracing::warn!("{}: unreadable account in the keyring: {e}", B::NAME);
-                }
-            }
-            self.run(store).await;
+            tokio::join!(self.load_account(sign_ins), self.run(store));
         });
     }
 
@@ -136,7 +131,8 @@ impl<B: Backend> Channel<B> {
     /// Queues a counted listen (`started_at` in Unix seconds). Blocking (SQLite): called from
     /// `spawn_blocking`. Nothing is kept without an account.
     pub fn listened(&self, store: &Store, track: &Track, started_at: i64) {
-        if self.account.borrow().is_none() {
+        let connected = self.account.borrow().is_some();
+        if !self.loading.takes_listens(connected) {
             return;
         }
         let Some(payload) = B::serialize_listen(track, started_at) else {
@@ -181,6 +177,7 @@ impl<B: Backend> Channel<B> {
         let saved_user = user.clone();
         blocking(move || credentials::save::<B>(token, saved_user)).await?;
         tracing::info!("{} connected", B::NAME);
+        self.loading.settle();
         self.account.send_replace(Some(Account {
             secret,
             user,
@@ -195,6 +192,7 @@ impl<B: Backend> Channel<B> {
     /// to another account connected afterwards.
     pub async fn disconnect(&self) -> Result<(), String> {
         blocking(credentials::forget::<B>).await?;
+        self.loading.settle();
         self.account.send_replace(None);
         if let Some(store) = self.store.get().cloned() {
             blocking(move || store.clear_scrobbles(B::SERVICE).map_err(err)).await?;

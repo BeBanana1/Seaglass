@@ -13,6 +13,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.223
+
+- New releases are checked shortly after signing in, or once the session is back after an offline start, instead of up to 6 hours later (#295).
+- Scrobbling starts once the system's keyring opens, instead of staying off until the next launch; the listens made meanwhile are sent (#295).
+
 ## 0.5.222
 
 - "Clean up" no longer says "no other version" for tracks it did not look up, and adding many tracks to a playlist says how many went in when it stops halfway (#294).

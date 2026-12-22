@@ -11,6 +11,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use tauri::AppHandle;
+use tokio::sync::watch;
 
 use crate::store::Store;
 use crate::tidal::models::Track;
@@ -45,9 +46,9 @@ pub(crate) fn http_client() -> Result<reqwest::Client, String> {
         .clone()
 }
 
-pub fn start(app: AppHandle, store: Option<Arc<Store>>) {
-    listenbrainz::start(app.clone(), store.clone());
-    lastfm::start(app, store);
+pub fn start(app: AppHandle, store: Option<Arc<Store>>, sign_ins: watch::Receiver<u64>) {
+    listenbrainz::start(app.clone(), store.clone(), sign_ins.clone());
+    lastfm::start(app, store, sign_ins);
 }
 
 pub fn now_playing(track: &Track) {

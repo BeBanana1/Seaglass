@@ -13,6 +13,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use serde::Serialize;
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
+use tokio::sync::watch;
 
 use super::runner::{Backend, Channel};
 use super::{SendError, http_client};
@@ -144,11 +145,11 @@ fn credentials() -> Option<Credentials> {
     })
 }
 
-pub fn start(app: AppHandle, store: Option<Arc<Store>>) {
+pub fn start(app: AppHandle, store: Option<Arc<Store>>, sign_ins: watch::Receiver<u64>) {
     if !available() {
         return;
     }
-    CHANNEL.start(app, store);
+    CHANNEL.start(app, store, sign_ins);
 }
 
 pub fn now_playing(track: &Track) {
