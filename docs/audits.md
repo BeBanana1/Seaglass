@@ -2,6 +2,44 @@
 
 Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.md)).
 
+## Audit of 2026-12-22 (0.5.217)
+
+Audit at `1f7139f`, one day after the previous one of the whole repository. It therefore re-reads the fixes made since (`#268` to `#272` and `#276` to `#278`, 169 files, PRs `#279` to `#286`), the areas earlier audits never name (TIDAL library writes, scrobbling, import, statistics and recap, smart lists, export), and runs what they left out: the end-to-end suite and the real mpv window. With `cargo fmt -- --check`, `cargo clippy --all-targets -- -D warnings` (app, `--features e2e`, and relay), `cargo test` (931 app tests, 44 ignored; 38 relay tests), `cargo test live_engine_window -- --ignored` (real mpv), the end-to-end suite (8 of 8, with an already fetched `msedgedriver` of the same major version), `pnpm format:check`, `pnpm check`, `pnpm test` (234 tests), the version check, `cargo audit` (no vulnerability; the same 9 known warnings on the app, none on the relay) and `pnpm audit` (root and `site/`: none; `e2e/`: 1 high, below).
+
+The findings of 2026-12-21 are fixed in the code; two fixes are incomplete (player and UI settings, below). `#275` to `#277` stay open for measurements on the S21.
+
+Checked and sound:
+
+- **Player and mpv.** Load barrier (`Opening`) on mpv and Media3, IPC timeouts, ordered persistence, play-log worker, device profiles, queue logic.
+- **TIDAL library writes.** Playlist edits check the ETag and the track expected at each position; cleanup only selects what it is sure of, and can be undone; folder deletion and backup import are validated; the refresh token's storage does not race with a sign-out.
+- **Scrobbling, history and statistics.** Batch isolation, expiry, backoff and account change; migrations, sync cursors and sanitizing of received batches; calendar periods in local time, daylight saving included.
+- **Network.** Sealed local calls and their refusals, slots and failure counting, relay limits and timeouts, bounded reads; links from other services (allowed hosts, `https` only, no redirect, 2 MB cap).
+- **Updates and Android.** Installer signature on desktop; manifest, size and SHA-256 of the APK, single install session; Kotlin changes since `df6b275`.
+- **Frontend, scripts and CI.** Changes since `df6b275`; library export (CSV formulas, file names).
+
+Findings, by priority, filed as `#288` to `#295` and fixed in the pull requests stacked on `#296` (merge order in each). "Shown" means reproduced with a throwaway test, "read" means established from the code only:
+
+- **Medium, shown: a track that cannot be played leaves the previous one playing** (`#289`; `player/playback.rs`, `on_track_failed`). When the refused track is the last of the queue, or a single track clicked while another plays, nothing sends `Op::Stop`: the UI shows the new track (or none, if its metadata is not cached yet) as playing at 0:00 while the engine continues the old one. Pause only asks for the refused track again; the sound stops at the third failure or at the end of the old track. On the end-to-end build, with a 404 on the stream: `paused: false`, engine not idle, unchanged after a first Pause, stopped by the second. `stream_url` returning `None` leaves the same state.
+- **Medium, shown: `e2e/` has a high advisory** (`#288`; `GHSA-wp8c-jm64-5g84`, `parse5` below 8.1.1 through `webdriverio` and `cheerio`). Development only, nothing shipped, but CI audits `e2e/` since `#271`: the next app PR and the weekly run fail. An override in `e2e/pnpm-workspace.yaml`, like the two already there, should do.
+- **Low to medium, read: any 400, 401 or 403 from the token endpoint erases the refresh token** (`#290`; `tidal/auth.rs`, `token_error`). The comment says "400 `invalid_grant`", the code does not look at the OAuth error: a 403 from a proxy, a VPN exit or a firewall page forces a new sign-in.
+- **Low to medium, read: one failed request ends a whole playlist import** (`#292`; `foreign/import.rs`, `retry`). Only a 429 is retried; a timeout or a 5xx on one track of up to 500 loses the others.
+- **Low, shown: a pin, home layout or list sort can be lost** (`#291`; `ui.svelte.ts`, `ui.settings.pins = await …` and the four like it; incomplete part of `#271`). JavaScript evaluates `ui.settings` before the `await`: if another setting changes meanwhile, the answer lands on the replaced object, and the next save sends the old list (shown for a pin, on screen and in the saved settings). The window is one IPC call.
+- **Low, read: Play no longer tries a lost connection again at once** (`#289`; `player/controls.rs`, `set_paused`; side effect of `#269`). `loading` is true while the retry waits, so an explicit Play (headset, remote control) is ignored, against its own comment.
+- **Low, read: Pushkin's backoff survives a good connection** (`#290`; `tidal/pushkin.rs`, `run`). `End::Lost` keeps doubling up to 60 s even after hours connected, and starting playback does not cut the wait: the "one stream per account" notice can come late.
+- **Low, read: cleanup shows "no replacement" for tracks it did not look up** (`#294`; `tidal/cleanup/mod.rs`, `report`): past 200 lookups, or after a network error. They are not preselected.
+- **Low, read: import matching does not fold accents** (`#293`; `foreign/matching.rs`, `normalize`): "Deja Vu" does not match "Déjà Vu".
+- **Low, read: a multiple like or unlike that fails after its first 100 tracks** does not refresh the hearts (`#294`; `commands/collection.rs`, `set_tracks_liked`), and `add_to_playlist` does not say how many tracks went in.
+- **Low, read: late or missing background work** (`#295`, the handoff in `#289`). The feed watch backs off up to 6 h with nothing to wake it on sign-in or when the network returns (`commands/feed.rs`, side effect of `#276`); a Linux keyring locked at launch leaves scrobbling off for the session (`scrobble/runner.rs`, `start`); after a handoff, resuming on the same device opens no new play-log session (`player/handoff.rs`).
+- **Suspected at first, checked since.** `RemoveNext` sent just as mpv moves to the next track does cut it (shown on a real mpv with a live test, `#289`). Playlists that contain videos are ruled out: `/tracks` keeps a row for each video, at the same position as in `/items` but with another id (6 mixed playlists, editorial and artist; no user playlist at hand), so only an edit on a video's own row is refused, never misapplied. Read and fixed without a reproduction: an automatic radio arriving after the user replayed the last track (`#289`), and a request of the former account finishing after `forget_account` (`#290`).
+
+Not covered:
+
+- code unchanged since `df6b275` that earlier audits read, not read again in full: themes, `site/`, `integrations/car/`, the desktop integrations other than scrobbling, most views and components;
+- on-device testing: the S21, Android Auto on the DHU or in a car, and Android API 24–28 devices;
+- the live tests that use the real account, several of which write to the library;
+- the deployed relay;
+- new performance measurements.
+
 ## Audit of 2026-12-21 (0.5.209)
 
 Audit of the whole repository at `df6b275`. It covers what changed since the 2026-12-14 audit (`#245` to `#266`: Android Auto caller allowlist, Android CI Rust clippy and plugin Kotlin compile, `car/` split, Media3 1.11 deprecation replacements, relay 0.2.1 and CI version check, docs refresh) and the areas earlier audits left out, notably all 28 Kotlin files of the Android plugin, the player/mpv state machine, desktop integrations, release scripts and CI. With `cargo fmt -- --check`, `cargo clippy --all-targets -- -D warnings` (app, `--features e2e`, and relay), `cargo test` (919 app tests, 44 ignored; 37 relay tests), `pnpm format:check`, `pnpm check`, `pnpm test` (221 tests), `cargo audit` (no vulnerability; the same 9 known warnings on the app, none on the relay) and `pnpm audit` (root, `site/`, `e2e/`: none).
