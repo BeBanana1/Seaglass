@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use reqwest::Url;
 use serde::Deserialize;
+use tokio::sync::watch;
 
 use super::api::{API_V1, TidalClient};
 use super::auth::{self, PkceChallenge, Tokens};
@@ -120,6 +121,12 @@ impl TidalClient {
         self.session_lost.notified().await;
     }
 
+    /// Changes each time a session is installed: sign-in, or the stored one restored, which may
+    /// come long after launch (offline start). For background tasks that wait for one (#295).
+    pub fn sign_ins(&self) -> watch::Receiver<u64> {
+        self.sign_ins.subscribe()
+    }
+
     pub async fn session(&self) -> Option<SessionInfo> {
         self.auth.read().await.as_ref().map(|a| a.session.clone())
     }
@@ -153,6 +160,7 @@ impl TidalClient {
             refresh,
             session: session.clone(),
         });
+        self.sign_ins.send_modify(|n| *n += 1);
         Ok(session)
     }
 

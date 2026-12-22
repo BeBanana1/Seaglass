@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
+use tokio::sync::watch;
 
 use super::play_stats::blocking;
 use super::{AppState, CmdResult, err};
@@ -77,14 +78,18 @@ pub async fn mark_feed_seen(
 }
 
 /// Reads the feed in the background at launch then every 6 h, for the badge and the
-/// notifications of new releases (`feed_alerts`, gitea#435).
+/// notifications of new releases (`feed_alerts`, gitea#435). A sign-in, or a session restored
+/// late, starts a read without waiting for the next one (#295).
 pub fn spawn_watch(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
+        let mut sign_ins = app.state::<AppState>().tidal.sign_ins();
         tokio::time::sleep(WATCH_DELAY).await;
         let mut retry = WATCH_RETRY;
         loop {
             let state = app.state::<AppState>();
             let feed = app.state::<FeedState>();
+            // Those so far are for this read: only one from now on cuts the wait after a failure.
+            sign_ins.mark_unchanged();
             let wait = match load(&state.tidal, state.store.as_ref(), &feed).await {
                 Ok((items, unseen)) => {
                     emit_unseen(&app, unseen);
@@ -92,6 +97,8 @@ pub fn spawn_watch(app: AppHandle) {
                         super::feed_alerts::check(&app, state.store.as_ref(), user, &items).await;
                     }
                     retry = WATCH_RETRY;
+                    // The session just used, sometimes restored by this very read.
+                    sign_ins.mark_unchanged();
                     WATCH_EVERY
                 }
                 Err(e) => {
@@ -101,9 +108,21 @@ pub fn spawn_watch(app: AppHandle) {
                     wait
                 }
             };
-            tokio::time::sleep(wait).await;
+            if signed_in_within(wait, &mut sign_ins).await {
+                retry = WATCH_RETRY;
+                // As at launch: the home page and the library come first.
+                tokio::time::sleep(WATCH_DELAY).await;
+            }
         }
     });
+}
+
+/// Waits `delay`, or less if a session is installed meanwhile: then `true`.
+async fn signed_in_within(delay: Duration, sign_ins: &mut watch::Receiver<u64>) -> bool {
+    tokio::select! {
+        () = tokio::time::sleep(delay) => false,
+        Ok(()) = sign_ins.changed() => true,
+    }
 }
 
 /// The wait after another failure: twice the last one, at most the normal interval.
@@ -228,6 +247,26 @@ mod tests {
             wait = next_retry(wait);
         }
         assert_eq!(waits, [5, 10, 20, 40, 80, 160, 320, 360]);
+    }
+
+    #[tokio::test]
+    async fn a_sign_in_cuts_the_wait() {
+        let sender = watch::Sender::new(0u64);
+        let mut sign_ins = sender.subscribe();
+        let short = Duration::from_millis(50);
+        assert!(!signed_in_within(short, &mut sign_ins).await);
+        // During a failed read, then during the wait.
+        sender.send_modify(|n| *n += 1);
+        assert!(signed_in_within(WATCH_EVERY, &mut sign_ins).await);
+        let (signed_in, ()) = tokio::join!(signed_in_within(WATCH_EVERY, &mut sign_ins), async {
+            tokio::time::sleep(short).await;
+            sender.send_modify(|n| *n += 1);
+        });
+        assert!(signed_in);
+        // The session a successful read used does not start another one.
+        sender.send_modify(|n| *n += 1);
+        sign_ins.mark_unchanged();
+        assert!(!signed_in_within(short, &mut sign_ins).await);
     }
 
     fn album(id: u64, at: Option<i64>, seen: bool) -> FeedItem {

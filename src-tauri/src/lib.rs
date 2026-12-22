@@ -94,7 +94,7 @@ pub fn run() {
             // Before the remote control, whose tunnel goes through the relay (gitea#452).
             jam::relay_settings::load(store.as_deref());
             // Sending listens to ListenBrainz (gitea#431) and Last.fm (#154), if connected.
-            integrations::scrobble::start(app.handle().clone(), store.clone());
+            integrations::scrobble::start(app.handle().clone(), store.clone(), tidal.sign_ins());
             // TIDAL play log (#34): listens reported so that they are counted.
             player::start_play_log(Arc::clone(&tidal), store.clone());
             commands::shortcuts::sync(&ui_settings.pins);

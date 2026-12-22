@@ -12,6 +12,7 @@ use std::sync::{Arc, LazyLock};
 
 use serde::Serialize;
 use tauri::AppHandle;
+use tokio::sync::watch;
 
 use super::SendError;
 use super::http_client;
@@ -107,8 +108,8 @@ pub struct Status {
     pub pending: u32,
 }
 
-pub fn start(app: AppHandle, store: Option<Arc<Store>>) {
-    CHANNEL.start(app, store);
+pub fn start(app: AppHandle, store: Option<Arc<Store>>, sign_ins: watch::Receiver<u64>) {
+    CHANNEL.start(app, store, sign_ins);
 }
 
 pub fn now_playing(track: &Track) {

@@ -8,7 +8,7 @@
 use std::time::Duration;
 
 use serde::Deserialize;
-use tokio::sync::{Notify, OnceCell, RwLock};
+use tokio::sync::{Notify, OnceCell, RwLock, watch};
 
 use super::auth::ClientCredentials;
 use super::backoff::Backoff;
@@ -41,6 +41,8 @@ pub struct TidalClient {
     pub(super) restored: OnceCell<()>,
     /// Signaled when TIDAL refuses the refresh along the way (gitea#259).
     pub(super) session_lost: Notify,
+    /// Sessions installed since launch (`TidalClient::sign_ins`).
+    pub(super) sign_ins: watch::Sender<u64>,
     pub cache: TrackCache,
     pub(super) hires: HiresCache,
     pub(super) likes: Likes,
@@ -78,6 +80,7 @@ impl TidalClient {
             auth: RwLock::new(None),
             restored: OnceCell::new(),
             session_lost: Notify::new(),
+            sign_ins: watch::Sender::new(0),
             cache: TrackCache::default(),
             hires: HiresCache::default(),
             likes: Likes::default(),

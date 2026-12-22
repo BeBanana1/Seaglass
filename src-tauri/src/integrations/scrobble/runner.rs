@@ -16,6 +16,7 @@ use crate::store::Store;
 use crate::tidal::models::Track;
 
 mod credentials;
+mod loading;
 const MIN_BACKOFF: Duration = Duration::from_secs(30);
 const MAX_BACKOFF: Duration = Duration::from_secs(30 * 60);
 
@@ -72,6 +73,7 @@ pub(crate) struct Channel<B: Backend> {
     wake: Notify,
     store: OnceLock<Arc<Store>>,
     app: OnceLock<AppHandle>,
+    loading: loading::Loading,
     _backend: PhantomData<B>,
 }
 
@@ -82,32 +84,25 @@ impl<B: Backend> Channel<B> {
             wake: Notify::new(),
             store: OnceLock::new(),
             app: OnceLock::new(),
+            loading: Default::default(),
             _backend: PhantomData,
         }
     }
 
     /// Loads the stored account and starts the submission task. After the Android keystore is
-    /// installed.
-    pub fn start(&'static self, app: AppHandle, store: Option<Arc<Store>>) {
+    /// installed. `sign_ins`: `TidalClient::sign_ins`.
+    pub fn start(
+        &'static self,
+        app: AppHandle,
+        store: Option<Arc<Store>>,
+        sign_ins: watch::Receiver<u64>,
+    ) {
         let _ = self.app.set(app);
         let Some(store) = store else { return };
         let _ = self.store.set(Arc::clone(&store));
+        self.loading.begin();
         tauri::async_runtime::spawn(async move {
-            match blocking(credentials::load::<B>).await {
-                Ok(saved) => {
-                    self.account
-                        .send_replace(saved.map(|(secret, user)| Account {
-                            secret,
-                            user,
-                            refused: false,
-                            stopped: false,
-                        }));
-                }
-                Err(e) => {
-                    tracing::warn!("{}: unreadable account in the keyring: {e}", B::NAME);
-                }
-            }
-            self.run(store).await;
+            tokio::join!(self.load_account(sign_ins), self.run(store));
         });
     }
 
@@ -136,7 +131,8 @@ impl<B: Backend> Channel<B> {
     /// Queues a counted listen (`started_at` in Unix seconds). Blocking (SQLite): called from
     /// `spawn_blocking`. Nothing is kept without an account.
     pub fn listened(&self, store: &Store, track: &Track, started_at: i64) {
-        if self.account.borrow().is_none() {
+        let connected = self.account.borrow().is_some();
+        if !self.loading.takes_listens(connected) {
             return;
         }
         let Some(payload) = B::serialize_listen(track, started_at) else {
@@ -170,17 +166,28 @@ impl<B: Backend> Channel<B> {
     }
 
     pub async fn save_account(&self, secret: B::Secret, user: String) -> Result<(), String> {
-        let prev_user = self.account.borrow().as_ref().map(|a| a.user.clone());
-        if let Some(prev) = prev_user
-            && !prev.eq_ignore_ascii_case(&user)
-            && let Some(store) = self.store.get().cloned()
-        {
-            blocking(move || store.clear_scrobbles(B::SERVICE).map_err(err)).await?;
-        }
-        let token = B::secret_str(&secret).to_owned();
-        let saved_user = user.clone();
-        blocking(move || credentials::save::<B>(token, saved_user)).await?;
+        let known = self.account.borrow().as_ref().map(|a| a.user.clone());
+        let unread = self.loading.is_unknown();
+        let store = self.store.get().cloned();
+        let (token, saved_user) = (B::secret_str(&secret).to_owned(), user.clone());
+        blocking(move || {
+            // Whose listens wait in the queue: asked now if not read yet (keyring locked at
+            // launch).
+            let owner = if unread {
+                credentials::load::<B>().map(|saved| saved.map(|(_, user)| user))
+            } else {
+                Ok(known)
+            };
+            let clear = || match &store {
+                Some(store) => store.clear_scrobbles(B::SERVICE).map_err(err),
+                None => Ok(()),
+            };
+            let save = || credentials::save::<B>(token, saved_user.clone());
+            keep_account(owner, &saved_user, clear, save, credentials::forget::<B>)
+        })
+        .await?;
         tracing::info!("{} connected", B::NAME);
+        self.loading.settle();
         self.account.send_replace(Some(Account {
             secret,
             user,
@@ -195,12 +202,18 @@ impl<B: Backend> Channel<B> {
     /// to another account connected afterwards.
     pub async fn disconnect(&self) -> Result<(), String> {
         blocking(credentials::forget::<B>).await?;
+        self.loading.settle();
         self.account.send_replace(None);
-        if let Some(store) = self.store.get().cloned() {
-            blocking(move || store.clear_scrobbles(B::SERVICE).map_err(err)).await?;
-        }
+        self.clear_queue().await?;
         tracing::info!("{} disconnected", B::NAME);
         Ok(())
+    }
+
+    async fn clear_queue(&self) -> Result<(), String> {
+        let Some(store) = self.store.get().cloned() else {
+            return Ok(());
+        };
+        blocking(move || store.clear_scrobbles(B::SERVICE).map_err(err)).await
     }
 
     fn active_secret(&self) -> Option<B::Secret> {
@@ -365,6 +378,45 @@ impl<B: Backend> Channel<B> {
     }
 }
 
+/// Keeps the account of `user` in the keyring (`save`) and empties the queue (`clear`) unless it
+/// is theirs. `owner`: who the queue belongs to, an error if the stored account cannot be read. Its
+/// entry can sometimes be replaced all the same: the account is then saved first, so that a keyring
+/// still locked costs no listen, and forgotten again if the queue cannot be emptied (#295).
+fn keep_account(
+    owner: Result<Option<String>, String>,
+    user: &str,
+    clear: impl Fn() -> Result<(), String>,
+    save: impl FnOnce() -> Result<(), String>,
+    forget: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    match owner {
+        Ok(owner) => {
+            if !keeps_queue(owner.as_deref(), user) {
+                clear()?;
+            }
+            save()
+        }
+        Err(unreadable) => {
+            tracing::warn!(
+                "stored scrobbling account not read before its replacement: {unreadable}"
+            );
+            save()?;
+            if let Err(e) = clear() {
+                if let Err(e) = forget() {
+                    tracing::warn!("scrobbling account not forgotten: {e}");
+                }
+                return Err(e);
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Whether the listens waiting for `owner` may go to `user`: only if they are theirs.
+fn keeps_queue(owner: Option<&str>, user: &str) -> bool {
+    owner.is_some_and(|owner| owner.eq_ignore_ascii_case(user))
+}
+
 fn clamp_delay(wait: Option<Duration>, backoff: Duration) -> Duration {
     wait.unwrap_or(backoff)
         .clamp(Duration::from_secs(1), MAX_BACKOFF)
@@ -414,6 +466,45 @@ async fn blocking<T: Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn listens_only_go_to_their_account() {
+        assert!(keeps_queue(Some("Ann"), "ann"), "signed in again");
+        assert!(!keeps_queue(Some("ann"), "bob"));
+        assert!(!keeps_queue(None, "bob"), "counted without an account");
+    }
+
+    #[test]
+    fn an_unreadable_account_can_be_replaced() {
+        /// Steps run, in order, when those of `failing` fail.
+        fn steps(owner: Result<Option<&str>, &str>, failing: &[&str]) -> (bool, Vec<&'static str>) {
+            let done = std::sync::Mutex::new(Vec::new());
+            let step = |name: &'static str| {
+                done.lock().unwrap().push(name);
+                if failing.contains(&name) {
+                    Err(name.to_owned())
+                } else {
+                    Ok(())
+                }
+            };
+            let kept = keep_account(
+                owner.map(|o| o.map(str::to_owned)).map_err(str::to_owned),
+                "ann",
+                || step("clear"),
+                || step("save"),
+                || step("forget"),
+            );
+            (kept.is_ok(), done.into_inner().unwrap())
+        }
+        assert_eq!(steps(Ok(Some("ann")), &[]), (true, vec!["save"]));
+        assert_eq!(steps(Ok(Some("bob")), &[]), (true, vec!["clear", "save"]));
+        // Unreadable, but not locked.
+        assert_eq!(steps(Err("bad"), &[]), (true, vec!["save", "clear"]));
+        // Still locked: the queue is left alone.
+        assert_eq!(steps(Err("locked"), &["save"]), (false, vec!["save"]));
+        let not_cleared = steps(Err("bad"), &["clear"]);
+        assert_eq!(not_cleared, (false, vec!["save", "clear", "forget"]));
+    }
 
     #[test]
     fn retry_delay_clamps_between_one_second_and_max_backoff() {
