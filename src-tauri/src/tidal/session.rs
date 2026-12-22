@@ -1,13 +1,14 @@
 //! TIDAL session: restore, sign-in, sign-out and access token refresh.
 
+use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 
 use reqwest::Url;
-use serde::Deserialize;
+use tauri::async_runtime::{self, JoinHandle};
 use tokio::sync::watch;
 
 use super::api::{API_V1, TidalClient};
-use super::auth::{self, PkceChallenge, Tokens};
+use super::auth::{self, PkceChallenge, RawAccount, Tokens};
 use super::models::SessionInfo;
 use super::request::Call;
 use super::{Result, TidalError};
@@ -37,11 +38,51 @@ pub(super) struct AuthState {
     expires_at: Instant,
     refresh: String,
     session: SessionInfo,
+    /// `session` was read from `sessions`, not only from the token answer (#310).
+    confirmed: bool,
 }
 
+/// The restore started at launch, until someone asks for its result.
+pub(super) type LaunchRestore = std::sync::Mutex<Option<JoinHandle<Result<()>>>>;
+
 impl TidalClient {
+    /// Restores the session without waiting for the page to ask for it (#310): the page takes a
+    /// few hundred ms to load, during which the token can already be refreshed.
+    pub fn restore_at_launch(self: &Arc<Self>) {
+        let client = Arc::clone(self);
+        let restore =
+            async_runtime::spawn(async move { client.restored_session().await.map(drop) });
+        *self.launch.lock().unwrap_or_else(PoisonError::into_inner) = Some(restore);
+        let client = Arc::clone(self);
+        let mut sign_ins = self.sign_ins();
+        async_runtime::spawn(async move {
+            // May come long after launch (offline start).
+            if sign_ins.wait_for(|n| *n > 0).await.is_ok() {
+                client.confirm_session().await;
+            }
+        });
+    }
+
     /// Current session, restoring the stored refresh token's one on the first call.
     pub async fn current_session(&self) -> Result<Option<SessionInfo>> {
+        // The restore started at launch may still be running: its failure is the answer, since
+        // waiting on `restored` would try again first, so twice as long without a network. One
+        // that failed before anyone asked is tried again.
+        let launch = self
+            .launch
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+            .filter(|launch| !launch.inner().is_finished());
+        if let Some(launch) = launch
+            && let Ok(Err(e)) = launch.await
+        {
+            return Err(e);
+        }
+        self.restored_session().await
+    }
+
+    async fn restored_session(&self) -> Result<Option<SessionInfo>> {
         self.restored
             .get_or_try_init(|| async { self.restore().await })
             .await
@@ -138,15 +179,11 @@ impl TidalClient {
         refresh: String,
         new_account: bool,
     ) -> Result<SessionInfo> {
-        let raw: RawSession = self
-            .send(&tokens.access, &Call::get(API_V1, "sessions", &[]))
-            .await?
-            .json()
-            .await
-            .map_err(|e| super::json_error("sessions", e))?;
-        let session = SessionInfo {
-            user_id: raw.user_id,
-            country_code: raw.country_code,
+        let known = tokens.account.filter(|_| !new_account);
+        let confirmed = known.is_none();
+        let session = match known {
+            Some(account) => account,
+            None => self.read_session(&tokens.access).await?,
         };
         let mut auth = self.auth.write().await;
         if new_account {
@@ -159,9 +196,39 @@ impl TidalClient {
             expires_at: tokens.expires_at,
             refresh,
             session: session.clone(),
+            confirmed,
         });
         self.sign_ins.send_modify(|n| *n += 1);
         Ok(session)
+    }
+
+    async fn read_session(&self, access: &str) -> Result<SessionInfo> {
+        let raw: RawAccount = self
+            .send(access, &Call::get(API_V1, "sessions", &[]))
+            .await?
+            .json()
+            .await
+            .map_err(|e| super::json_error("sessions", e))?;
+        Ok(raw.into())
+    }
+
+    /// `sessions` has the last word on the country, which every request carries: read once the
+    /// session taken from the token answer is already in use (#310).
+    async fn confirm_session(&self) {
+        let access = match self.auth.read().await.as_ref() {
+            Some(auth) if !auth.confirmed => auth.access.clone(),
+            _ => return,
+        };
+        let session = match self.read_session(&access).await {
+            Ok(session) => session,
+            Err(e) => {
+                tracing::warn!("session not confirmed: {}", with_causes(&e));
+                return;
+            }
+        };
+        if let Some(auth) = self.auth.write().await.as_mut() {
+            confirm(auth, session);
+        }
     }
 
     /// Valid access token and country code, refreshing if it expires or if `rejected` (a
@@ -210,6 +277,18 @@ fn usable(state: &AuthState, rejected: Option<&str>, now: Instant) -> bool {
     rejected != Some(state.access.as_str()) && state.expires_at > now + REFRESH_MARGIN
 }
 
+/// Applies what `sessions` answered, unless another account signed in meanwhile.
+fn confirm(auth: &mut AuthState, session: SessionInfo) {
+    if auth.session.user_id != session.user_id {
+        return;
+    }
+    if auth.session.country_code != session.country_code {
+        tracing::info!("the country of the session is not the one given with the token");
+    }
+    auth.session = session;
+    auth.confirmed = true;
+}
+
 /// Keeps the refresh token returned by a refresh if it replaces the old one. TIDAL returns
 /// none today (gitea#252); if it started to while invalidating the old one, the app would
 /// otherwise lose its session at the next launch.
@@ -224,18 +303,11 @@ async fn keep_rotated(current: &mut String, new: Option<String>) {
     *current = new;
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RawSession {
-    user_id: u64,
-    country_code: String,
-}
-
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{AuthState, usable};
+    use super::{AuthState, confirm, usable};
     use crate::tidal::models::SessionInfo;
 
     fn state(access: &str, expires_in: Duration, now: Instant) -> AuthState {
@@ -247,7 +319,24 @@ mod tests {
                 user_id: 1,
                 country_code: "CH".into(),
             },
+            confirmed: false,
         }
+    }
+
+    /// `sessions` corrects the country given with the token, for the same account only (#310).
+    #[test]
+    fn sessions_has_the_last_word_on_the_country() {
+        let mut auth = state("a", Duration::from_secs(4 * 3600), Instant::now());
+        let read = |user_id, country: &str| SessionInfo {
+            user_id,
+            country_code: country.into(),
+        };
+        confirm(&mut auth, read(2, "FR"));
+        assert_eq!(auth.session.country_code, "CH");
+        assert!(!auth.confirmed);
+        confirm(&mut auth, read(1, "FR"));
+        assert_eq!(auth.session.country_code, "FR");
+        assert!(auth.confirmed);
     }
 
     /// A request that waited for the lock reuses the token another one refreshed (gitea#148).

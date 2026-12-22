@@ -34,7 +34,7 @@ const ROUTES = [
     /^\/auth\.tidal\.com\/v1\/oauth2\/token$/,
     (_m, _url, body) =>
       new URLSearchParams(body).get("refresh_token") === REFRESH_TOKEN
-        ? json({ access_token: ACCESS_TOKEN, expires_in: 86400 })
+        ? json({ access_token: ACCESS_TOKEN, expires_in: 86400, user: fixture("session") })
         : json({ error: "invalid_grant" }, 400),
   ],
   ["GET", route(V1, "sessions"), () => json(fixture("session"))],
