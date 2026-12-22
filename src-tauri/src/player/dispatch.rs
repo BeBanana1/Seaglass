@@ -263,6 +263,10 @@ impl Player {
                     && (expected.is_none() || got == expected)
                 {
                     self.opening = Opening::Idle;
+                } else if self.next_removed {
+                    // The track just removed from the window starts (#289). Its `Advanced` may
+                    // never come: alone in mpv's playlist, its index is 0 again.
+                    self.on_advanced().await;
                 }
             }
             Event::Loaded => {

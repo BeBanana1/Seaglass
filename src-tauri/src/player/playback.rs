@@ -42,6 +42,9 @@ impl Player {
         }
         self.preloading = false;
         self.next_loaded = None;
+        self.next_removed = false;
+        // Something plays again: a radio on its way extends the queue without interrupting it.
+        self.radio.stop_waiting();
         self.loaded = false;
         self.opening = Opening::Idle;
         self.network.on_load();
@@ -98,6 +101,7 @@ impl Player {
             h.abort();
         }
         if self.next_loaded.take().is_some() {
+            self.next_removed = true;
             self.engine_op(Op::RemoveNext).await;
         }
     }
@@ -178,8 +182,9 @@ impl Player {
                     }
                     Err(e) => return self.on_track_failed(e.message).await,
                 };
-                let Some(url) = self.stream_url(&track, &stream) else {
-                    return;
+                let url = match self.stream_url(&track, &stream) {
+                    Ok(url) => url,
+                    Err(message) => return self.on_track_failed(message).await,
                 };
                 log_stream("playing", &track, &stream);
                 // Normalization gain as a file option (gitea#82): it does not touch the track
@@ -216,14 +221,19 @@ impl Player {
                 match result {
                     Ok(resolved) => {
                         let (track, stream) = *resolved;
-                        let Some(url) = self.stream_url(&track, &stream) else {
-                            return;
+                        let url = match self.stream_url(&track, &stream) {
+                            Ok(url) => url,
+                            Err(message) => {
+                                tracing::warn!("cannot preload {id}: {message}");
+                                return self.network.preload_failed();
+                            }
                         };
                         log_stream("preloading", &track, &stream);
                         let gain = self.normalizer.preloaded(stream.gain);
                         let filters = self.filters(gain);
                         if self.engine_op(Op::Preload { url, filters }).await {
                             self.next_loaded = Some((track, stream.format, stream.session));
+                            self.next_removed = false;
                         }
                     }
                     // Without a preload, the end of the track triggers a regular load.
@@ -241,6 +251,15 @@ impl Player {
     /// removed.
     pub(super) async fn on_advanced(&mut self) {
         let Some((track, format, session)) = self.next_loaded.take() else {
+            // Removed just as the engine moved to it (#289): that track is not the one the
+            // queue wants, playback goes on with the right one, unless the end of the previous
+            // track already saw to it. Otherwise a late echo of a window replaced since.
+            if std::mem::take(&mut self.next_removed) {
+                self.engine_op(Op::Stop).await;
+                if self.loaded {
+                    self.on_track_ended().await;
+                }
+            }
             return;
         };
         let advanced = self.queue.advance();
@@ -288,19 +307,7 @@ impl Player {
                 self.on_track_failed(message.into()).await
             }
             // Natural end with nothing preloaded (no preload, or it failed).
-            End::Eof if self.loaded && self.next_loaded.is_none() => {
-                self.log_ended();
-                self.loaded = false;
-                self.opening = Opening::Idle;
-                if self.sleeps_at_end_of_track() {
-                    self.sleep_after_track().await;
-                } else if let Some(id) = self.queue.advance() {
-                    self.mark_queue_dirty();
-                    self.load_current(id, 0.0);
-                } else {
-                    self.on_queue_end();
-                }
-            }
+            End::Eof if self.loaded && self.next_loaded.is_none() => self.on_track_ended().await,
             End::Eof => {}
             // The chosen output device does not open: fallback, not a stream error.
             End::OutputFailed if self.loaded || self.state.loading => {
@@ -339,6 +346,21 @@ impl Player {
                 self.on_playback_error(error).await
             }
             End::Error(_) | End::Network(_) => {}
+        }
+    }
+
+    /// The current track was played to its end and nothing follows it in the engine.
+    async fn on_track_ended(&mut self) {
+        self.log_ended();
+        self.loaded = false;
+        self.opening = Opening::Idle;
+        if self.sleeps_at_end_of_track() {
+            self.sleep_after_track().await;
+        } else if let Some(id) = self.queue.advance() {
+            self.mark_queue_dirty();
+            self.load_current(id, 0.0);
+        } else {
+            self.on_queue_end();
         }
     }
 
@@ -388,7 +410,7 @@ impl Player {
                 )
                 .into(),
             );
-            self.engine_op(Op::Stop).await;
+            self.halt().await;
             return;
         }
         if self.blind_track_failed().await {
@@ -397,31 +419,43 @@ impl Player {
         if let Some(id) = self.queue.advance() {
             self.mark_queue_dirty();
             self.load_current(id, 0.0);
+        } else {
+            // Nothing follows: without a stop, the engine would go on with the track played
+            // before this one, which Pause no longer reaches (#289).
+            self.halt().await;
+            self.on_queue_end();
+            // Not the end of a queue that was heard: no "End" card.
+            self.state.ended = false;
         }
     }
 
-    fn stream_url(&self, track: &Track, stream: &Stream) -> Option<String> {
+    /// Nothing can be played anymore: the engine stops and the current track stays, paused.
+    /// Play tries it again.
+    async fn halt(&mut self) {
+        if self.engine.is_ok() {
+            self.engine_op(Op::Stop).await;
+        }
+        self.state.paused = true;
+        self.state_changed = true;
+    }
+
+    /// Address to give the engine, or why there is none.
+    fn stream_url(&self, track: &Track, stream: &Stream) -> Result<String, String> {
         // Android: the MPD goes as a `data:` URL, without a local server.
         #[cfg(mobile)]
         if let StreamSource::Dash(mpd) = &stream.source {
-            return Some(crate::media3::data_url(mpd));
+            return Ok(crate::media3::data_url(mpd));
         }
         match (&stream.source, &self.server) {
-            (StreamSource::Direct(url), _) => Some(url.clone()),
+            (StreamSource::Direct(url), _) => Ok(url.clone()),
             (StreamSource::Dash(mpd), Some(server)) => {
-                Some(server.publish(&track.id.to_string(), mpd.clone()))
+                Ok(server.publish(&track.id.to_string(), mpd.clone()))
             }
-            (StreamSource::Dash(_), None) => {
-                self.toast(
-                    "error",
-                    tr(
-                        "serveur de manifestes indisponible",
-                        "manifest server unavailable",
-                    )
-                    .into(),
-                );
-                None
-            }
+            (StreamSource::Dash(_), None) => Err(tr(
+                "serveur de manifestes indisponible",
+                "manifest server unavailable",
+            )
+            .into()),
         }
     }
 

@@ -27,6 +27,11 @@ impl AutoRadio {
             ..Self::default()
         }
     }
+
+    /// Playback started again before the answer: the radio will not start by itself (#289).
+    pub(super) fn stop_waiting(&mut self) {
+        self.waiting = false;
+    }
 }
 
 impl Player {

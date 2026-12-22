@@ -135,6 +135,26 @@ test("the setting and the queue survive a restart", async () => {
   await until(async () => (await nowPlaying()) === "Sea Glass", "queue not restored");
 });
 
+test("a track TIDAL refuses stops the one playing before it", async () => {
+  // Through the commands: no row of the fixtures is unplayable (#289).
+  const invoke = (cmd, args = {}) =>
+    app.execute((c, a) => window.__TAURI_INTERNALS__.invoke(c, a), cmd, args);
+  const play = (id) =>
+    invoke("play_tracks", { trackIds: [id], startIndex: 0, shuffle: false, source: null });
+  // What "Add to queue" left would follow the refused track.
+  await invoke("clear_queue");
+  await play(8001);
+  await until(async () => {
+    const s = await invoke("player_state");
+    return !s.paused && !s.idle && s.timePos > 0.2;
+  }, "the first track does not play");
+  await play(8999);
+  await until(async () => {
+    const s = await invoke("player_state");
+    return s.paused && s.idle && !s.loading;
+  }, "the engine still plays after the refused track");
+});
+
 test("no console error and no unknown TIDAL route", async () => {
   await collectConsoleErrors();
   assert.deepEqual(consoleErrors, []);

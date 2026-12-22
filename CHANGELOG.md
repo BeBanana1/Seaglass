@@ -13,6 +13,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.218
+
+- A track that cannot be played, alone or last in the queue, no longer leaves the previous one playing where Pause could not reach it (#289).
+- Play tries a lost connection again at once, a late automatic radio no longer interrupts a track started meanwhile, and removing the next track just as it starts no longer cuts the sound (#289).
+
 ## 0.5.217
 
 - Validation errors from the app's commands now follow the app's language (#272).

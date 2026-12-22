@@ -149,7 +149,9 @@ pub fn commands(op: &Op) -> Vec<Value> {
             set("pause", json!(false)),
         ],
         Op::Preload { url, filters } => vec![load(url, "append", file_options(0.0, filters))],
-        Op::RemoveNext => vec![json!(["playlist-remove", 1])],
+        // Everything but the entry being played: with `playlist-remove 1`, a removal just as
+        // mpv moves to entry 1 would cut the track it had started (#289).
+        Op::RemoveNext => vec![json!(["playlist-clear"])],
         Op::DropPrevious => vec![json!(["playlist-remove", 0])],
         Op::Stop => vec![json!(["stop"])],
         Op::TogglePause => vec![json!(["cycle", "pause"])],
@@ -271,10 +273,7 @@ mod tests {
 
     #[test]
     fn window_and_transport_commands() {
-        assert_eq!(
-            commands(&Op::RemoveNext),
-            vec![json!(["playlist-remove", 1])]
-        );
+        assert_eq!(commands(&Op::RemoveNext), vec![json!(["playlist-clear"])]);
         assert_eq!(
             commands(&Op::DropPrevious),
             vec![json!(["playlist-remove", 0])]
@@ -477,5 +476,70 @@ mod tests {
         for p in [a, b] {
             let _ = std::fs::remove_file(p);
         }
+    }
+
+    /// Removing the preloaded track just after mpv moved to it leaves it playing (#289):
+    /// `cargo test live_remove_next_at_the_transition -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore = "starts a real mpv on the audio output"]
+    async fn live_remove_next_at_the_transition() {
+        use std::time::Duration;
+
+        use crate::player::normalize::tests::quiet_wav;
+
+        let conf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("mpv/seaglass.conf");
+        let guard = Arc::new(ProcessGuard::default());
+        let (tx, mut events) = mpsc::channel(256);
+        let engine = MpvEngine::start(&conf, CacheSize::Mib32, Output::default(), &guard, tx)
+            .await
+            .unwrap();
+        let files = [
+            quiet_wav("remove-next-a", 1, 440.0),
+            quiet_wav("remove-next-b", 2, 660.0),
+        ];
+        let url = |i: usize| files[i].to_string_lossy().into_owned();
+        let filters = Filters::default();
+        for op in [
+            Op::Volume {
+                level: 30,
+                muted: false,
+            },
+            Op::Play {
+                url: url(0),
+                start: 0.0,
+                filters: filters.clone(),
+            },
+            Op::Preload {
+                url: url(1),
+                filters,
+            },
+        ] {
+            engine.apply(op).await.unwrap();
+        }
+        let mut last = 0.0;
+        let ended = tokio::time::timeout(Duration::from_secs(8), async {
+            let mut advanced = false;
+            while let Some(ev) = events.recv().await {
+                match ev {
+                    Event::Advanced => {
+                        advanced = true;
+                        engine.apply(Op::RemoveNext).await.unwrap();
+                    }
+                    Event::Position(Some(t)) if advanced => last = t,
+                    Event::Ended(End::Eof) if advanced && last > 0.0 => return true,
+                    Event::Idle(true) if advanced => return false,
+                    _ => {}
+                }
+            }
+            false
+        })
+        .await
+        .unwrap_or(false);
+        guard.kill();
+        for p in files {
+            let _ = std::fs::remove_file(p);
+        }
+        println!("track B heard up to {last:.1} s, natural end: {ended}");
+        assert!(ended && last > 1.0);
     }
 }

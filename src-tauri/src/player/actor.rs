@@ -99,6 +99,9 @@ pub(super) struct Player {
     pub(super) preloading: bool,
     /// Track preloaded as entry 1 of the engine.
     pub(super) next_loaded: Option<(Track, StreamFormat, PlaybackSession)>,
+    /// `next_loaded` was just removed from the engine, which may have moved to it before that:
+    /// its `Advanced` is then on its way (#289).
+    pub(super) next_removed: bool,
     /// Track for which a new URL was already requested after an error.
     pub(super) retried: Option<TrackId>,
     pub(super) failures: u32,
@@ -240,6 +243,7 @@ pub fn spawn(
             opening: Opening::Idle,
             preloading: false,
             next_loaded: None,
+            next_removed: false,
             retried: None,
             failures: 0,
             network: NetworkRetry::default(),

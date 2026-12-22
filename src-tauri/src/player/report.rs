@@ -245,6 +245,12 @@ impl Player {
         self.send_logs(ended);
     }
 
+    /// Playback goes to another device: the listen ends, and resuming here opens a new one.
+    pub(super) fn log_hand_off(&mut self, paused: bool) {
+        let ended = self.playlog.hand_off(paused, now_ms(), playlog::new_uuid);
+        self.send_logs(ended);
+    }
+
     /// Ends the current listen for the closing save (gitea#260), to be awaited with it.
     pub(super) fn log_close_for_exit(&mut self) -> Option<impl Future<Output = ()> + use<>> {
         let ended = self.playlog.close(now_ms())?;
