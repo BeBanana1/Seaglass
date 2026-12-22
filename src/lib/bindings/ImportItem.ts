@@ -5,4 +5,8 @@ export type ImportItem = {
 /**
  * Title and artist at the original service.
  */
-title: string, artist: string | null, track: Track | null, sure: boolean, };
+title: string, artist: string | null, track: Track | null, sure: boolean, 
+/**
+ * The search failed: not the same as a track TIDAL does not have (#292).
+ */
+failed: boolean, };

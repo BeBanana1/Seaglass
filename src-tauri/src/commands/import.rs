@@ -54,6 +54,8 @@ pub struct ImportItem {
     pub artist: Option<String>,
     pub track: Option<Track>,
     pub sure: bool,
+    /// The search failed: not the same as a track TIDAL does not have (#292).
+    pub failed: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -78,6 +80,7 @@ impl From<Matched> for ImportItem {
             artist: m.entry.wanted.artist,
             track: m.track,
             sure: m.sure,
+            failed: m.failed,
         }
     }
 }
