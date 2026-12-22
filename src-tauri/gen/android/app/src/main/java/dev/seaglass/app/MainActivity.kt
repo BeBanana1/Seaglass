@@ -1,5 +1,6 @@
 package dev.seaglass.app
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.KeyEvent
 import android.webkit.WebView
@@ -7,6 +8,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import dev.seaglass.mobile.KeyboardInset
 import dev.seaglass.mobile.RemoteVolumeKeys
+import kotlin.math.roundToInt
 
 class MainActivity : TauriActivity() {
   // Back is asked of the UI (`src/lib/backButton.ts`): `window.__seaglassBack()` closes what
@@ -14,6 +16,8 @@ class MainActivity : TauriActivity() {
   // background. Not through the WebView history (Wry's `handleBackNavigation`): it ignores
   // entries pushed without a user gesture, such as those of a view opened by a link (gitea#193).
   override val handleBackNavigation: Boolean = false
+
+  private var page: WebView? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -25,7 +29,15 @@ class MainActivity : TauriActivity() {
     return super.dispatchKeyEvent(event)
   }
 
+  // The page stays when the system's font or display size changes (`configChanges`, #315). It
+  // follows the display size by itself, but the WebView only reads the font size when created.
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    page?.settings?.textZoom = (newConfig.fontScale * 100).roundToInt()
+  }
+
   override fun onWebViewCreate(webView: WebView) {
+    page = webView
     // Here rather than in the plugin's `load`, which Tauri calls for the first WebView only:
     // the one rebuilt after a swipe from recents needs it too (#268, #275).
     KeyboardInset.watch(webView)
