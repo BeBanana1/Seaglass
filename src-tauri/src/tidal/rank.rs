@@ -15,7 +15,7 @@
 //! is.
 
 use super::models::Track;
-use crate::text::{fold, words};
+use crate::text::{fold, lower, words};
 
 /// Whole words: "stay" is in "stay with me", not in "stayin alive".
 fn contains_words(haystack: &str, needle: &str) -> bool {
@@ -36,7 +36,7 @@ fn tier(title: &str, query: &str) -> u8 {
 /// otherwise. A query typed with accents puts the names that have the same ones ahead of the
 /// others of their tier; one without any says nothing of them.
 pub fn titles_first(tracks: &mut [Track], query: &str) {
-    let typed = words(&query.to_lowercase());
+    let typed = words(&lower(query));
     let bare = words(&fold(query));
     if bare.is_empty() {
         return;
@@ -45,7 +45,7 @@ pub fn titles_first(tracks: &mut [Track], query: &str) {
     // Stable sort: at equal rank, TIDAL's order (relevance, popularity) stays.
     tracks.sort_by_cached_key(|t| {
         let rank = tier(&words(&fold(&t.title)), &bare);
-        let other_accents = accented && tier(&words(&t.title.to_lowercase()), &typed) > rank;
+        let other_accents = accented && tier(&words(&lower(&t.title)), &typed) > rank;
         (rank, other_accents)
     });
 }
@@ -134,6 +134,19 @@ mod tests {
         let mut tracks = peche();
         titles_first(&mut tracks, "Péché");
         assert_eq!(ids(&tracks), vec![3, 1, 4, 2, 5]);
+        // Pasted with its accents as separate characters.
+        let mut tracks = peche();
+        titles_first(&mut tracks, "Pe\u{301}che\u{301}");
+        assert_eq!(ids(&tracks), vec![3, 1, 4, 2, 5]);
+
+        // The lowercase of "İ" is two characters: still one word.
+        let mut tracks = vec![
+            track(1, "I Stanbul", "A"),
+            track(2, "Istanbul", "B"),
+            track(3, "İSTANBUL", "C"),
+        ];
+        titles_first(&mut tracks, "İstanbul");
+        assert_eq!(ids(&tracks), vec![3, 2, 1]);
     }
 
     #[test]
