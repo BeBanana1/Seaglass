@@ -13,6 +13,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.224
+
+- Playlist import and links from other services recognize titles and artists written without their accents ("Deja Vu" by "Beyonce") (#293).
+
 ## 0.5.223
 
 - New releases are checked shortly after signing in, or once the session is back after an offline start, instead of up to 6 hours later (#295).

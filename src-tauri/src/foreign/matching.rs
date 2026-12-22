@@ -2,6 +2,7 @@
 //! tested: a stable sort keeps TIDAL's order on equal scores.
 
 use super::meta::{Wanted, first_artist, strip_decorations};
+use crate::text::fold;
 use crate::tidal::models::{AlbumSummary, ArtistRef, Track};
 
 /// Results shown at most for a link.
@@ -9,20 +10,26 @@ pub const MAX_MATCHES: usize = 10;
 /// Tolerated duration gap between two services, in seconds.
 const DURATION_SLACK: u32 = 3;
 
-fn normalize(text: &str) -> String {
-    text.chars()
-        .filter(|c| !matches!(c, '\'' | '\u{2019}'))
-        .map(|c| {
-            if c.is_alphanumeric() {
-                c.to_lowercase().next().unwrap_or(c)
-            } else {
-                ' '
-            }
-        })
-        .collect::<String>()
-        .split_whitespace()
+/// Words alone: no punctuation, apostrophes removed ("don't" = "dont").
+fn words(text: &str) -> String {
+    text.replace(['\'', '\u{2019}'], "")
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// Words whatever their case and accents (#293).
+fn normalize(text: &str) -> String {
+    words(&fold(text))
+}
+
+/// Same title, accents included: "Péché" before "Pêche" between two equal scores. A wanted title
+/// without accents says nothing: its source may have dropped them, TIDAL's order is kept.
+fn same_accents(found: &str, wanted: &str) -> bool {
+    let written = |title: &str| words(&strip_decorations(title).to_lowercase());
+    let title = written(wanted);
+    title != fold(&title) && written(found) == title
 }
 
 fn title_score(found: &str, wanted: &str) -> u32 {
@@ -71,7 +78,7 @@ pub fn rank_tracks(mut tracks: Vec<Track>, wanted: &Wanted) -> Vec<Track> {
             + u32::from(duration)
             + u32::from(album)
     };
-    tracks.sort_by_key(|t| std::cmp::Reverse(score(t)));
+    tracks.sort_by_key(|t| std::cmp::Reverse((score(t), same_accents(&t.title, &wanted.title))));
     if tracks
         .iter()
         .any(|t| title_score(&t.title, &wanted.title) > 0)
@@ -115,7 +122,7 @@ pub fn rank_albums(mut albums: Vec<AlbumSummary>, wanted: &Wanted) -> Vec<AlbumS
     let score = |a: &AlbumSummary| {
         title_score(&a.title, &wanted.title) + artist_score(&a.artists, wanted.artist.as_deref())
     };
-    albums.sort_by_key(|a| std::cmp::Reverse(score(a)));
+    albums.sort_by_key(|a| std::cmp::Reverse((score(a), same_accents(&a.title, &wanted.title))));
     if albums
         .iter()
         .any(|a| title_score(&a.title, &wanted.title) > 0)
@@ -224,6 +231,49 @@ mod tests {
         assert_eq!(verdict(&other, &wanted), Some(false));
         let unrelated = track(4, "Go Your Own Way", "Fleetwood Mac", "Rumours", 258);
         assert_eq!(verdict(&unrelated, &wanted), None);
+    }
+
+    #[test]
+    fn accents_do_not_matter() {
+        let wanted = |title: &str, artist: &str| Wanted {
+            title: title.into(),
+            artist: Some(artist.into()),
+            album: None,
+            duration: Some(240),
+        };
+        let accented = track(1, "Déjà Vu", "Beyoncé", "B'Day", 240);
+        let plain = track(2, "Deja Vu", "Beyonce", "B'Day", 240);
+        assert_eq!(
+            verdict(&accented, &wanted("Deja Vu", "Beyonce")),
+            Some(true)
+        );
+        assert_eq!(verdict(&plain, &wanted("Déjà Vu", "Beyoncé")), Some(true));
+        // Another letter in Japanese, not an accent.
+        let glass = track(3, "ガラス", "X", "Y", 240);
+        assert_eq!(verdict(&glass, &wanted("カラス", "X")), None);
+    }
+
+    #[test]
+    fn the_same_accents_come_first() {
+        let wanted = Wanted {
+            title: "Péché".into(),
+            ..Wanted::default()
+        };
+        let found = vec![
+            track(1, "Pêche", "X", "Y", 1),
+            track(2, "Péché (Live)", "X", "Y", 1),
+        ];
+        assert_eq!(ids(&rank_tracks(found, &wanted)), vec![2, 1]);
+        // Accents dropped by the source: TIDAL's order, not the version written without them.
+        let wanted = Wanted {
+            title: "Hoppipolla".into(),
+            ..Wanted::default()
+        };
+        let found = vec![
+            track(1, "Hoppípolla", "X", "Y", 1),
+            track(2, "Hoppipolla (The Tape Variations)", "X", "Y", 1),
+        ];
+        assert_eq!(ids(&rank_tracks(found, &wanted)), vec![1, 2]);
     }
 
     #[test]

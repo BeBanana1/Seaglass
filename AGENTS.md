@@ -20,7 +20,7 @@ This file holds the instructions for any coding agent. It only keeps what matter
 | Layer | Choice |
 |---|---|
 | App | Tauri 2 |
-| Backend | Rust stable, `tokio`, `serde`, `reqwest` (rustls), `thiserror` + `anyhow`, `tracing`, `base64`, `rand` (codes, nonces, shuffle), `sha2` (PKCE, APK checksums) |
+| Backend | Rust stable, `tokio`, `serde`, `reqwest` (rustls), `thiserror` + `anyhow`, `tracing`, `base64`, `rand` (codes, nonces, shuffle), `sha2` (PKCE, APK checksums), `icu_normalizer` (titles compared without accents, already compiled by `url`, #293) |
 | Frontend | Svelte 5 + TypeScript + Vite, `pnpm`, `vitest` tests, Prettier (+ `prettier-plugin-svelte`), `@phosphor-icons/core` (dev only: SVG icon assets bundled at build time, #181), `axe-core` (dev only: accessibility audit, #113), `@noble/hashes` + `@noble/ciphers` (dev only: built into the remote page's committed `sealed.js`, `pnpm build:remote-crypto`, #227) |
 | Audio | mpv driven over JSON IPC (named pipe on Windows, Unix socket on Linux; Tauri sidecar in Windows release builds); Media3 on Android |
 | Storage | SQLite (`rusqlite`) for the queue, settings and metadata cache |
@@ -73,6 +73,7 @@ seaglass/
       ├─ apk_update.rs       # Android app updates (`android.json` manifest, APK, GitHub releases #141)
       ├─ export.rs           # library export (JSON and CSV)
       ├─ servers.rs          # built-in addresses of the online services (updates, relay), from the build
+      ├─ text.rs             # text compared without case or accents (import, blind test)
       ├─ utc.rs              # UTC dates without a date crate (crash reports, export)
       ├─ jam/                # Jam (gitea#25): api.rs (shared rules), backend.rs (the app's side), server.rs (local network), relay.rs (online), page/, remote/ (remote control, gitea#336)
       ├─ logs/               # on-disk log, crash reports (gitea#192)

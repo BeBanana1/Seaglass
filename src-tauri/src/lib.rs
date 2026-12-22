@@ -28,6 +28,7 @@ mod mpv;
 mod player;
 mod servers;
 mod store;
+mod text;
 mod tidal;
 mod tls;
 #[cfg(desktop)]

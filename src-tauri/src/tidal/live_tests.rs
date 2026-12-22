@@ -717,6 +717,46 @@ async fn live_import_playlists() {
     }
 }
 
+/// `cargo test live_import_without_accents -- --ignored --nocapture`: tracks written without
+/// their accents (#293), read only. The search finds them, the match must recognize them.
+#[tokio::test]
+#[ignore = "network and TIDAL session required"]
+async fn live_import_without_accents() {
+    use crate::foreign::{import::match_all, playlists::Entry};
+
+    let client = client().await;
+    let entries = [
+        ("Deja Vu", "Beyonce"),
+        ("Hoppipolla", "Sigur Ros"),
+        ("Joga", "Bjork"),
+        ("Non, je ne regrette rien", "Edith Piaf"),
+        ("Despecha", "Rosalia"),
+        ("Final Song", "MO"),
+    ]
+    .map(|(title, artist)| {
+        let mut entry = Entry::default();
+        entry.wanted.title = title.into();
+        entry.wanted.artist = Some(artist.into());
+        entry
+    });
+    let matched = match_all(&client, entries.into(), &|_| {}, &|| false)
+        .await
+        .unwrap();
+    for m in &matched {
+        println!(
+            "{} / {:?} → {:?}, sure: {}, failed: {}",
+            m.entry.wanted.title,
+            m.entry.wanted.artist,
+            m.track
+                .as_ref()
+                .map(|t| format!("{} / {}", t.title, t.artists[0].name)),
+            m.sure,
+            m.failed
+        );
+    }
+    assert!(matched.iter().all(|m| m.sure));
+}
+
 /// `cargo test live_mobile_qualities -- --ignored --nocapture`: the four tiers of the PKCE
 /// client (gitea#325, gitea#366): manifest type, codec, format, no DRM, normalization gain. 97320484
 /// is a hi-res track (24/96).
