@@ -2,7 +2,7 @@
 // Presentation only: no request, the list received from the backend is not modified.
 
 import { artistNames, fullTitle } from "./format";
-import type { SortKey, TrackEntry, TrackSort } from "./ipc";
+import type { SortKey, TrackEntry, TrackId, TrackSort } from "./ipc";
 import { locale } from "./i18n.svelte";
 
 export type { SortKey, TrackSort };
@@ -51,6 +51,24 @@ export const LIKED_DEFAULT_SORT: TrackSort = { key: "added", descending: true };
 
 export function listTracks(tracks: TrackEntry[]): ListedTrack[] {
   return tracks.map((track, i) => ({ track, position: i + 1 }));
+}
+
+/**
+ * Key of each row: the track and its occurrence, as a playlist can hold it several times. Without
+ * the position, so that a track moved or removed does not recreate every row after it (#307).
+ */
+export function rowKeys(tracks: { id: TrackId }[]): string[] {
+  const seen = new Map<TrackId, number>();
+  return tracks.map(({ id }) => {
+    const n = seen.get(id) ?? 0;
+    seen.set(id, n + 1);
+    return `${id}-${n}`;
+  });
+}
+
+/** Text that changes with the sort or the filter (`TrackList` › `view`). */
+export function viewKey(sort: TrackSort, query: string): string {
+  return `${sort.key} ${sort.descending} ${query.trim()}`;
 }
 
 /** Keeps the tracks whose title, artists or album contain every word. */

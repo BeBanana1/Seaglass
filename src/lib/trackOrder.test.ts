@@ -6,8 +6,11 @@ import {
   listTracks,
   normalize,
   playContext,
+  rowKeys,
   sortTracks,
+  viewKey,
   type ListedTrack,
+  type TrackSort,
 } from "./trackOrder";
 
 const ids = (list: ListedTrack[]) => list.map(({ track }) => track.id);
@@ -181,5 +184,38 @@ describe("playContext", () => {
       ids: [a.id, b.id, c.id],
       start: 2,
     });
+  });
+});
+
+describe("rowKeys", () => {
+  const list = (...ids: number[]) => ids.map((id) => ({ id }));
+
+  it("tells apart the occurrences of a track", () => {
+    expect(rowKeys(list(1, 2, 1, 1))).toEqual(["1-0", "2-0", "1-1", "1-2"]);
+  });
+
+  it("keeps the keys of the rows around a track moved or removed", () => {
+    expect(rowKeys(list(1, 3, 4))).toEqual(["1-0", "3-0", "4-0"]);
+    const before = rowKeys(list(1, 2, 3, 4));
+    expect(new Set(rowKeys(list(1, 3, 2, 4)))).toEqual(new Set(before));
+    expect(before).toEqual(expect.arrayContaining(rowKeys(list(1, 3, 4))));
+  });
+});
+
+describe("viewKey", () => {
+  const sort: TrackSort = { key: "title", descending: false };
+
+  it("changes with the sort, its direction and the filter", () => {
+    const keys = [
+      viewKey(sort, ""),
+      viewKey({ ...sort, key: "artist" }, ""),
+      viewKey({ ...sort, descending: true }, ""),
+      viewKey(sort, "halo"),
+    ];
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("ignores the spaces around the filter", () => {
+    expect(viewKey(sort, " halo ")).toBe(viewKey(sort, "halo"));
   });
 });

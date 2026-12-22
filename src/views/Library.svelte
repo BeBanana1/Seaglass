@@ -9,6 +9,7 @@
     listTracks,
     playContext,
     sortTracks,
+    viewKey,
     type SortKey,
     type TrackSort,
   } from "../lib/trackOrder";
@@ -250,6 +251,7 @@
         tracks={shownTracks.map((l) => l.track)}
         source={{ kind: "likedTracks" }}
         context={(i) => playContext(sortedTracks, shownTracks, i)}
+        view={viewKey(sort, query)}
       />
     {/if}
   {:else}

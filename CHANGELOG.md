@@ -13,6 +13,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.226
+
+- Long lists: moving or removing a track, or a list read again, keeps your place in the page; sorting and filtering respond faster (#307).
+
 ## 0.5.225
 
 - Search: a title typed without its accents ("despecha") no longer ends up behind its unaccented namesakes (#304).
