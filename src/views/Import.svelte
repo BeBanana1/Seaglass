@@ -13,6 +13,7 @@
     type Track,
   } from "../lib/ipc";
   import { formatLongDuration, formatTime } from "../lib/format";
+  import { keptAgain } from "../lib/importKept";
   import { t } from "../lib/i18n.svelte";
   import { go } from "../lib/stores/nav.svelte";
   import { library, loadLibrary } from "../lib/stores/library.svelte";
@@ -28,11 +29,14 @@
   let progress = $state<{ done: number; total: number } | null>(null);
   /** Positions of the tracks to check that the user keeps. */
   let kept = $state<Set<number>>(new Set());
+  /** What was ticked before a new search, ticked again if it finds the same tracks. */
+  let before: { items: ImportItem[]; kept: Set<number> } | null = null;
   let creating = $state(false);
   let finished = false;
   let alive = true;
 
   async function load() {
+    if (preview) before = { items: preview.items, kept };
     preview = null;
     error = null;
     progress = null;
@@ -49,7 +53,9 @@
       }
       unlisten = fn;
       const result = await commands.importPlaylist(link);
-      if (alive) preview = result;
+      if (!alive) return;
+      if (before) kept = keptAgain(before.items, before.kept, result.items);
+      preview = result;
     } catch (e) {
       if (alive) error = String(e);
     } finally {
