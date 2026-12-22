@@ -89,6 +89,9 @@ impl TidalClient {
             .ok_or_else(|| TidalError::Auth("no refresh token in the answer".into()))?;
         let stored = refresh.clone();
         auth::blocking(move || auth::store_refresh_token(&stored)).await?;
+        // Again: a request of the former account, still on its way when it signed out, may have
+        // filled them since (#290).
+        self.forget_account();
         self.install(tokens, refresh).await
     }
 
