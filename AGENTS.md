@@ -101,8 +101,8 @@ seaglass/
   - Shuffle = Fisher-Yates over the remaining tracks, current track first. Turning shuffle off restores the original order at the current track.
 - **mpv window of at most 2 entries**: current track + next one. Stream URLs are signed and expire, so nothing further is ever loaded.
   - Preload the next one (`loadfile <url> append`) when `duration - time_pos < 30 s`.
-  - On `playlist-pos == 1`: advance the queue, `playlist-remove 0`, `next_loaded = false`.
-  - **Any change to the queue** (play next, shuffle, removal, repeat) → `playlist-remove 1` if a next track is loaded, then `next_loaded = false`.
+  - On `playlist-pos == 1`: advance the queue, `playlist-remove 0`, the slot of the next track (`player/next_slot.rs`) is empty again.
+  - **Any change to the queue** (play next, shuffle, removal, repeat) → `playlist-clear` if a next track is loaded: it keeps the entry being played. Never `playlist-remove 1`, which can cut a track mpv has just moved to (#289).
 - **Repeat One** = `loop-file=inf` on the mpv side, no reload.
 - **Previous**: if `time_pos > 3 s`, seek to 0, otherwise the last track of `history` with `loadfile … replace`.
 - **Playback error** (`end-file` reason `error`): request a URL again once, then skip to the next track and emit a `toast` event.
