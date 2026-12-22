@@ -3,6 +3,7 @@
 //! requests in 5 min. A request that fails for now (429, 5xx, network) gives a pause and a new
 //! attempt; a track that still fails is set apart and the import goes on (#292).
 
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
@@ -45,7 +46,13 @@ pub async fn match_all(
     progress: &(dyn Fn(usize) + Sync),
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Result<Vec<Matched>, String> {
-    look_up_all(entries, |entry| find(tidal, entry), progress, cancelled).await
+    look_up_all(
+        entries,
+        |entry| find(tidal, entry, cancelled),
+        progress,
+        cancelled,
+    )
+    .await
 }
 
 /// `match_all` over any search. An error of one track only sets it apart, unless the session is
@@ -63,31 +70,47 @@ where
     let done = AtomicUsize::new(0);
     let in_a_row = AtomicUsize::new(0);
     let any_answer = AtomicBool::new(false);
+    let last_error = Mutex::new(None);
     let count = entries.len();
     // Futures built in a loop (see `paging.rs`: inference of `Send`).
     let mut futures = Vec::with_capacity(count);
     for entry in entries {
-        let (find, done, in_a_row, any_answer) = (&find, &done, &in_a_row, &any_answer);
+        let (find, done, in_a_row) = (&find, &done, &in_a_row);
+        let (any_answer, last_error) = (&any_answer, &last_error);
         futures.push(async move {
+            let stop = || Err(tr("import annulé", "import cancelled").to_owned());
             if cancelled() {
-                return Err(tr("import annulé", "import cancelled").to_owned());
+                return stop();
             }
-            let (entry, result) = find(entry).await;
+            // Nothing to ask TIDAL: not an answer, which would hide an outage.
+            let asked = isrc(&entry).is_some() || !entry.wanted.title.trim().is_empty();
+            let (entry, result) = if asked {
+                find(entry).await
+            } else {
+                (entry, Ok(None))
+            };
+            if cancelled() {
+                return stop();
+            }
             let processed = done.fetch_add(1, Ordering::Relaxed) + 1;
             let (found, failed) = match result {
                 Ok(found) => {
-                    any_answer.store(true, Ordering::Relaxed);
-                    in_a_row.store(0, Ordering::Relaxed);
+                    if asked {
+                        any_answer.store(true, Ordering::Relaxed);
+                        in_a_row.store(0, Ordering::Relaxed);
+                    }
                     (found, false)
                 }
                 Err(e @ TidalError::NotLoggedIn) => return Err(e.to_string()),
                 Err(e) => {
                     let failures = in_a_row.fetch_add(1, Ordering::Relaxed) + 1;
-                    let nothing = processed == count && !any_answer.load(Ordering::Relaxed);
-                    if failures >= MAX_FAILED_IN_A_ROW || nothing {
+                    if failures >= MAX_FAILED_IN_A_ROW {
                         return Err(e.to_string());
                     }
                     tracing::warn!("import: a track could not be looked up: {e}");
+                    if let Ok(mut last) = last_error.lock() {
+                        *last = Some(e.to_string());
+                    }
                     (None, true)
                 }
             };
@@ -101,22 +124,37 @@ where
             })
         });
     }
-    try_join_bounded(futures, IN_FLIGHT).await
+    let matched = try_join_bounded(futures, IN_FLIGHT).await?;
+    match last_error.into_inner() {
+        Ok(Some(e)) if !any_answer.into_inner() => Err(e),
+        _ => Ok(matched),
+    }
 }
 
-async fn find(tidal: &TidalClient, entry: Entry) -> (Entry, Result<Found, TidalError>) {
-    let found = find_track(tidal, &entry).await;
+async fn find(
+    tidal: &TidalClient,
+    entry: Entry,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> (Entry, Result<Found, TidalError>) {
+    let found = find_track(tidal, &entry, cancelled).await;
     (entry, found)
 }
 
-async fn find_track(tidal: &TidalClient, entry: &Entry) -> Result<Found, TidalError> {
-    let wanted = &entry.wanted;
-    if let Some(isrc) = entry
+fn isrc(entry: &Entry) -> Option<&str> {
+    entry
         .isrc
         .as_deref()
         .filter(|i| i.len() == 12 && i.chars().all(|c| c.is_ascii_alphanumeric()))
-    {
-        let found = retry(BACKOFF, || tidal.tracks_by_isrc(isrc)).await?;
+}
+
+async fn find_track(
+    tidal: &TidalClient,
+    entry: &Entry,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Result<Found, TidalError> {
+    let wanted = &entry.wanted;
+    if let Some(isrc) = isrc(entry) {
+        let found = retry(BACKOFF, cancelled, || tidal.tracks_by_isrc(isrc)).await?;
         if let Some(track) = rank_editions(found, wanted.album.as_deref())
             .into_iter()
             .next()
@@ -128,15 +166,20 @@ async fn find_track(tidal: &TidalClient, entry: &Entry) -> Result<Found, TidalEr
         return Ok(None);
     }
     let query = wanted.query();
-    let results = retry(BACKOFF, || tidal.search(&query, SEARCH_LIMIT)).await?;
+    let results = retry(BACKOFF, cancelled, || tidal.search(&query, SEARCH_LIMIT)).await?;
     Ok(rank_tracks(results.tracks, wanted)
         .into_iter()
         .next()
         .and_then(|t| verdict(&t, wanted).map(|sure| (t, sure))))
 }
 
-/// Tries again after a pause when the failure is only for now, `RETRIES` times at most.
-async fn retry<T, F, Fut>(pause: Duration, call: F) -> Result<T, TidalError>
+/// Tries again after a pause when the failure is only for now, `RETRIES` times at most, and no
+/// more once the import is `cancelled`.
+async fn retry<T, F, Fut>(
+    pause: Duration,
+    cancelled: &(dyn Fn() -> bool + Sync),
+    call: F,
+) -> Result<T, TidalError>
 where
     F: Fn() -> Fut,
     Fut: Future<Output = Result<T, TidalError>>,
@@ -144,9 +187,12 @@ where
     let mut attempt = 0;
     loop {
         match call().await {
-            Err(e) if attempt < RETRIES && for_now(&e) => {
+            Err(e) if attempt < RETRIES && for_now(&e) && !cancelled() => {
                 attempt += 1;
                 tokio::time::sleep(pause * attempt).await;
+                if cancelled() {
+                    return Err(e);
+                }
             }
             other => return other,
         }
@@ -199,7 +245,7 @@ mod tests {
         let answer = |failures: u32, status: u16| {
             calls.store(0, Ordering::Relaxed);
             let calls = &calls;
-            retry(Duration::ZERO, move || {
+            retry(Duration::ZERO, &|| false, move || {
                 let n = calls.fetch_add(1, Ordering::Relaxed);
                 async move {
                     if n < failures {
@@ -217,6 +263,37 @@ mod tests {
         }
         assert!(answer(1, 404).await.is_err());
         assert_eq!(calls.load(Ordering::Relaxed), 1);
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_import_asks_nothing_more() {
+        let (calls, checks) = (AtomicU32::new(0), AtomicU32::new(0));
+        let failing = || {
+            calls.fetch_add(1, Ordering::Relaxed);
+            async { Err::<(), _>(api(503)) }
+        };
+        // Before the pause, then during it.
+        assert!(retry(Duration::ZERO, &|| true, failing).await.is_err());
+        assert_eq!(calls.swap(0, Ordering::Relaxed), 1);
+        let during = || checks.fetch_add(1, Ordering::Relaxed) > 0;
+        assert!(retry(Duration::ZERO, &during, failing).await.is_err());
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+    }
+
+    #[tokio::test]
+    async fn a_track_without_a_title_is_no_answer() {
+        let mut list = entries(4);
+        list[3].wanted.title = " ".into();
+        let down = |entry: Entry| async move { (entry, Err(api(503))) };
+        assert!(
+            look_up_all(list, down, &|_| {}, &|| false).await.is_err(),
+            "nothing could be looked up"
+        );
+        let mut list = entries(2);
+        list[0].wanted.title.clear();
+        let fine = |entry: Entry| async move { (entry, Ok(None)) };
+        let matched = look_up_all(list, fine, &|_| {}, &|| false).await.unwrap();
+        assert!(matched.iter().all(|m| !m.failed));
     }
 
     #[tokio::test]
