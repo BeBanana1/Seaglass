@@ -9,28 +9,13 @@
 //!    daft punk"),
 //! 3. the rest.
 //!
+//! Accents are ignored, as TIDAL's search does: "despecha" is "DESPECHÁ" (#304).
+//!
 //! An artist search ("daft punk") finds no track of that name: TIDAL's order is kept as
 //! is.
 
 use super::models::Track;
-
-/// Lowercase, letters and digits only, spaces collapsed; apostrophes
-/// removed ("don't" = "dont").
-fn normalize(text: &str) -> String {
-    text.chars()
-        .filter(|c| !matches!(c, '\'' | '\u{2019}'))
-        .map(|c| {
-            if c.is_alphanumeric() {
-                c.to_lowercase().next().unwrap_or(c)
-            } else {
-                ' '
-            }
-        })
-        .collect::<String>()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-}
+use crate::text::{fold, lower, words};
 
 /// Whole words: "stay" is in "stay with me", not in "stayin alive".
 fn contains_words(haystack: &str, needle: &str) -> bool {
@@ -38,24 +23,31 @@ fn contains_words(haystack: &str, needle: &str) -> bool {
 }
 
 fn tier(title: &str, query: &str) -> u8 {
-    let title = normalize(title);
     if title == query {
         0
-    } else if contains_words(&title, query) || contains_words(query, &title) {
+    } else if contains_words(title, query) || contains_words(query, title) {
         1
     } else {
         2
     }
 }
 
-/// Tracks whose name matches the query first; TIDAL's order kept otherwise.
+/// Tracks whose name matches the query first, whatever its accents (#304); TIDAL's order kept
+/// otherwise. A query typed with accents puts the names that have the same ones ahead of the
+/// others of their tier; one without any says nothing of them.
 pub fn titles_first(tracks: &mut [Track], query: &str) {
-    let query = normalize(query);
-    if query.is_empty() {
+    let typed = words(&lower(query));
+    let bare = words(&fold(query));
+    if bare.is_empty() {
         return;
     }
+    let accented = typed != bare;
     // Stable sort: at equal rank, TIDAL's order (relevance, popularity) stays.
-    tracks.sort_by_key(|t| tier(&t.title, &query));
+    tracks.sort_by_cached_key(|t| {
+        let rank = tier(&words(&fold(&t.title)), &bare);
+        let other_accents = accented && tier(&words(&lower(&t.title)), &typed) > rank;
+        (rank, other_accents)
+    });
 }
 
 #[cfg(test)]
@@ -113,6 +105,48 @@ mod tests {
         ];
         titles_first(&mut stay, " stay ");
         assert_eq!(ids(&stay), vec![1, 3, 4, 2, 5]);
+    }
+
+    #[test]
+    fn accents_do_not_matter_unless_typed() {
+        // Real TIDAL titles (2026-12-22), the best known first.
+        let mut despecha = vec![
+            track(1, "DESPECHÁ", "ROSALÍA"),
+            track(2, "LA FAMA", "Despecha"),
+            track(3, "Despecha", "ODC"),
+            track(4, "DESPECHÁ RMX", "ROSALÍA"),
+        ];
+        titles_first(&mut despecha, "despecha");
+        assert_eq!(ids(&despecha), vec![1, 3, 4, 2]);
+
+        let peche = || {
+            vec![
+                track(1, "Pêche", "A"),
+                track(2, "Péché mignon", "B"),
+                track(3, "Péché", "C"),
+                track(4, "PECHE", "D"),
+                track(5, "La pêche", "E"),
+            ]
+        };
+        let mut tracks = peche();
+        titles_first(&mut tracks, "peche");
+        assert_eq!(ids(&tracks), vec![1, 3, 4, 2, 5]);
+        let mut tracks = peche();
+        titles_first(&mut tracks, "Péché");
+        assert_eq!(ids(&tracks), vec![3, 1, 4, 2, 5]);
+        // Pasted with its accents as separate characters.
+        let mut tracks = peche();
+        titles_first(&mut tracks, "Pe\u{301}che\u{301}");
+        assert_eq!(ids(&tracks), vec![3, 1, 4, 2, 5]);
+
+        // The lowercase of "İ" is two characters: still one word.
+        let mut tracks = vec![
+            track(1, "I Stanbul", "A"),
+            track(2, "Istanbul", "B"),
+            track(3, "İSTANBUL", "C"),
+        ];
+        titles_first(&mut tracks, "İstanbul");
+        assert_eq!(ids(&tracks), vec![3, 2, 1]);
     }
 
     #[test]
