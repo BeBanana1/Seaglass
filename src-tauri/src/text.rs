@@ -27,9 +27,25 @@ pub fn fold(text: &str) -> String {
     out
 }
 
+/// Words alone, one space apart: no punctuation, apostrophes removed ("don't" = "dont").
+pub fn words(text: &str) -> String {
+    text.replace(['\'', '\u{2019}'], "")
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 #[cfg(test)]
 mod tests {
-    use super::fold;
+    use super::{fold, words};
+
+    #[test]
+    fn words_without_punctuation() {
+        assert_eq!(words("  Don't stop, (me) – now!"), "Dont stop me now");
+        assert_eq!(words("Don’t"), "Dont");
+        assert_eq!(words("…"), "");
+    }
 
     #[test]
     fn accents_and_case_go() {

@@ -757,6 +757,29 @@ async fn live_import_without_accents() {
     assert!(matched.iter().all(|m| m.sure));
 }
 
+/// `cargo test live_search_without_accents -- --ignored --nocapture`: order of the tracks for
+/// titles typed without their accents, read only.
+#[tokio::test]
+#[ignore = "network and TIDAL session required"]
+async fn live_search_without_accents() {
+    let client = client().await;
+    for query in [
+        "deja vu",
+        "joga",
+        "despecha",
+        "hoppipolla",
+        "peche",
+        "péché",
+        "yellow",
+    ] {
+        let found = client.search(query, 30).await.unwrap();
+        println!("{query}");
+        for t in found.tracks.iter().take(8) {
+            println!("  {} / {}", t.title, t.artists[0].name);
+        }
+    }
+}
+
 /// `cargo test live_mobile_qualities -- --ignored --nocapture`: the four tiers of the PKCE
 /// client (gitea#325, gitea#366): manifest type, codec, format, no DRM, normalization gain. 97320484
 /// is a hi-res track (24/96).

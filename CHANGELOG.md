@@ -13,6 +13,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.225
+
+- Search: a title typed without its accents ("despecha") no longer ends up behind its unaccented namesakes (#304).
+
 ## 0.5.224
 
 - Playlist import and links from other services recognize titles and artists written without their accents ("Deja Vu" by "Beyonce") (#293).

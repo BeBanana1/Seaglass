@@ -73,7 +73,7 @@ seaglass/
       ├─ apk_update.rs       # Android app updates (`android.json` manifest, APK, GitHub releases #141)
       ├─ export.rs           # library export (JSON and CSV)
       ├─ servers.rs          # built-in addresses of the online services (updates, relay), from the build
-      ├─ text.rs             # text compared without case or accents (import, blind test)
+      ├─ text.rs             # text compared without case or accents (search, import, blind test)
       ├─ utc.rs              # UTC dates without a date crate (crash reports, export)
       ├─ jam/                # Jam (gitea#25): api.rs (shared rules), backend.rs (the app's side), server.rs (local network), relay.rs (online), page/, remote/ (remote control, gitea#336)
       ├─ logs/               # on-disk log, crash reports (gitea#192)

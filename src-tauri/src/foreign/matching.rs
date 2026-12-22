@@ -2,22 +2,13 @@
 //! tested: a stable sort keeps TIDAL's order on equal scores.
 
 use super::meta::{Wanted, first_artist, strip_decorations};
-use crate::text::fold;
+use crate::text::{fold, words};
 use crate::tidal::models::{AlbumSummary, ArtistRef, Track};
 
 /// Results shown at most for a link.
 pub const MAX_MATCHES: usize = 10;
 /// Tolerated duration gap between two services, in seconds.
 const DURATION_SLACK: u32 = 3;
-
-/// Words alone: no punctuation, apostrophes removed ("don't" = "dont").
-fn words(text: &str) -> String {
-    text.replace(['\'', '\u{2019}'], "")
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
-}
 
 /// Words whatever their case and accents (#293).
 fn normalize(text: &str) -> String {
