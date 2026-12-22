@@ -11,6 +11,7 @@ mod exclusive;
 pub mod handoff;
 mod listen;
 mod network;
+mod next_slot;
 pub mod normalize;
 pub mod output;
 mod persist;

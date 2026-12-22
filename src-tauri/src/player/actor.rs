@@ -16,6 +16,7 @@ use super::blind::{self, BlindTest};
 use super::eq::Equalizer;
 use super::listen::ListenTracker;
 use super::network::NetworkRetry;
+use super::next_slot::NextSlot;
 use super::normalize::Normalizer;
 use super::output::Output;
 use super::playlog::PlayLogTracker;
@@ -96,12 +97,11 @@ pub(super) struct Player {
     /// An `Op::Play` was sent and the engine has not yet reported the new file (`Started` or
     /// `Loaded`): position and end events still in the channel are the previous file's (#269).
     pub(super) opening: Opening,
+    /// Last pause reported while opening, applied once the file is open (`on_opened`).
+    pub(super) opening_pause: Option<bool>,
     pub(super) preloading: bool,
     /// Track preloaded as entry 1 of the engine.
-    pub(super) next_loaded: Option<(Track, StreamFormat, PlaybackSession)>,
-    /// `next_loaded` was just removed from the engine, which may have moved to it before that:
-    /// its `Advanced` is then on its way (#289).
-    pub(super) next_removed: bool,
+    pub(super) next: NextSlot<(Track, StreamFormat, PlaybackSession)>,
     /// Track for which a new URL was already requested after an error.
     pub(super) retried: Option<TrackId>,
     pub(super) failures: u32,
@@ -241,9 +241,9 @@ pub fn spawn(
             radio_task: None,
             loaded: false,
             opening: Opening::Idle,
+            opening_pause: None,
             preloading: false,
-            next_loaded: None,
-            next_removed: false,
+            next: NextSlot::default(),
             retried: None,
             failures: 0,
             network: NetworkRetry::default(),
@@ -392,7 +392,7 @@ impl Player {
         s.has_previous = playing || self.queue.has_previous();
         s.has_next = playing || self.queue.peek_next().is_some();
         s.blind_test = playing;
-        s.next_ready = self.next_loaded.is_some();
+        s.next_ready = self.next.is_loaded();
         s.soundtrack = s
             .track
             .as_ref()
