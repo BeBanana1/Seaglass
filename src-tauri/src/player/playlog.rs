@@ -227,7 +227,8 @@ impl PlayLogTracker {
                     start: open.last_pos,
                 })
             }
-            None => self.pending.take(),
+            // Handed off again without having resumed here in between: still the same one.
+            None => (self.pending.take()).or_else(|| self.handed.take().map(|h| h.next)),
         };
         let ended = self.close(now);
         self.handed = next.map(|next| Handed { next, paused });
@@ -341,6 +342,15 @@ mod tests {
         play(&mut t, 0.0, 10.0, 200.0, &mut clock);
         t.paused(true, clock);
         assert!(t.hand_off(true, clock, || "b".into()).is_some());
+        t.paused(false, clock);
+        play(&mut t, 10.0, 12.0, 200.0, &mut clock);
+        assert_eq!(t.close(clock).unwrap().session.id, "b");
+        // Handed off twice in a row, still paused.
+        t.loaded(session("a", 1), SRC, 0.0, clock);
+        play(&mut t, 0.0, 10.0, 200.0, &mut clock);
+        assert!(t.hand_off(false, clock, || "b".into()).is_some());
+        t.paused(true, clock);
+        assert_eq!(t.hand_off(true, clock, || "x".into()), None);
         t.paused(false, clock);
         play(&mut t, 10.0, 12.0, 200.0, &mut clock);
         assert_eq!(t.close(clock).unwrap().session.id, "b");
