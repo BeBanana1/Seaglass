@@ -205,7 +205,8 @@ impl Player {
     }
 
     pub(super) async fn handle_event(&mut self, ev: Event) {
-        let current = self.loaded && !self.is_opening();
+        let opening = self.is_opening();
+        let current = self.loaded && !opening;
         let s = &mut self.state;
         match ev {
             // Position and duration only hold for a loaded track: before that, they would
@@ -241,12 +242,10 @@ impl Player {
             // always applied (`set_cached`).
             Event::Cached(t) if current => s.set_cached(t),
             Event::Position(_) | Event::Duration(_) | Event::Cached(_) => {}
-            // With no track loaded or while opening a new file, ignore stale pause events (#269).
-            Event::Paused(p) if current => {
-                s.paused = p;
-                self.persist_position = true;
-                self.log_paused(p);
-            }
+            // While opening a new file, it may be the replaced one's (#269): the last one tells
+            // the state once the file is open. With no track loaded, it says nothing.
+            Event::Paused(p) if current => self.note_paused(p),
+            Event::Paused(p) if opening => self.opening_pause = Some(p),
             Event::Paused(_) => {}
             Event::Buffering(b) => {
                 s.buffering = b;
@@ -262,10 +261,9 @@ impl Player {
                 if let Opening::Waiting(expected) = self.opening
                     && (expected.is_none() || got == expected)
                 {
-                    self.opening = Opening::Idle;
-                } else if self.next_removed {
-                    // The track just removed from the window starts (#289). Its `Advanced` may
-                    // never come: alone in mpv's playlist, its index is 0 again.
+                    self.on_opened();
+                } else if self.next.on_started() {
+                    // The track just removed from the window starts (#289).
                     self.on_advanced().await;
                 }
             }
@@ -274,7 +272,7 @@ impl Player {
                     // Stale `file-loaded` from the replaced file while waiting for a specific id.
                     Opening::Waiting(Some(_)) => return,
                     // Engine without play/entry id (mpv 0.37): `Loaded` lifts the barrier.
-                    Opening::Waiting(None) => self.opening = Opening::Idle,
+                    Opening::Waiting(None) => self.on_opened(),
                     Opening::Idle => {}
                 }
                 if self.loaded {
@@ -285,6 +283,21 @@ impl Player {
             Event::Ended(end) => self.on_end_file(end).await,
             Event::Stopped => self.on_engine_stopped().await,
         }
+    }
+
+    /// The engine reported the file it was asked to play. A pause asked while it opened holds:
+    /// a handoff right after a skip, for example (#289).
+    fn on_opened(&mut self) {
+        self.opening = Opening::Idle;
+        if let Some(paused) = self.opening_pause.take() {
+            self.note_paused(paused);
+        }
+    }
+
+    fn note_paused(&mut self, paused: bool) {
+        self.state.paused = paused;
+        self.persist_position = true;
+        self.log_paused(paused);
     }
 
     /// Puts back the queue kept before a clear or a removal (gitea#349), if the current track is

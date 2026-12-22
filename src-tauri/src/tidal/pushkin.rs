@@ -242,6 +242,8 @@ async fn run(
                 Some(playback) => life.on(playback, Instant::now()),
                 None => return,
             }
+            // Nothing to connect for in between: the next playback starts over.
+            backoff = MIN_BACKOFF;
         }
         let socket = match connect(&tidal).await {
             Ok(socket) => socket,

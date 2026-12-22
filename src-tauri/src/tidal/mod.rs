@@ -98,10 +98,10 @@ pub enum TidalError {
     /// proxy or of a firewall. The session is kept and the request can be tried again later;
     /// never an `Api` error, whose 4xx some callers read as "refused" or "not found" (#290).
     #[error("{}", trf!(
-        "service de connexion TIDAL indisponible ({}) {}",
-        "TIDAL's sign-in service is unavailable ({}) {}",
+        "service de connexion TIDAL indisponible ({}){}",
+        "TIDAL's sign-in service is unavailable ({}){}",
         .status,
-        .message
+        detail(.message)
     ))]
     AuthUnavailable { status: u16, message: String },
     #[error("{}", trf!("erreur API TIDAL {} : {}", "TIDAL API error {}: {}", .status, .message))]
@@ -161,6 +161,15 @@ impl TidalError {
             Self::AuthUnavailable { .. } => true,
             _ => false,
         }
+    }
+}
+
+/// What follows a complete message: nothing without a detail, as for a proxy's page.
+fn detail(message: &str) -> String {
+    if message.is_empty() {
+        String::new()
+    } else {
+        format!(" {message}")
     }
 }
 
@@ -233,6 +242,12 @@ mod tests {
             message: String::new(),
         };
         assert!(unavailable.is_network());
+        assert!(unavailable.to_string().ends_with("(403)"));
+        let unavailable = TidalError::AuthUnavailable {
+            status: 503,
+            message: "try later".into(),
+        };
+        assert!(unavailable.to_string().ends_with("(503) try later"));
         assert!(!TidalError::Drm("Widevine".into()).is_network());
     }
 }
