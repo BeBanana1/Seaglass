@@ -105,11 +105,12 @@
       const uuid = await commands.createPlaylist(preview.name, keptIds);
       if (!alive) return;
       pushToast({ level: "info", message: t.views.import.created(preview.name) });
-      if (library.playlists.items) loadLibrary("playlists", true);
       go({ name: "playlist", uuid });
     } catch (e) {
       if (alive) pushToast({ level: "error", message: String(e) });
     } finally {
+      // Even after a failure: the playlist may exist, without all its tracks (#294).
+      if (library.playlists.items) loadLibrary("playlists", true);
       if (alive) creating = false;
     }
   }

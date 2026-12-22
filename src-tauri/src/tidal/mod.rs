@@ -115,11 +115,11 @@ pub enum TidalError {
     /// the current language.
     #[error("{0}")]
     Conflict(String),
-    /// Tracks are added to a playlist in several requests: one failed after `added` tracks went
-    /// in (#294).
+    /// Tracks are added to a playlist in several requests: one failed after `added` new tracks
+    /// went in (#294). Those the playlist already had are not counted.
     #[error("{}", trf!(
-        "{} titres ajoutés sur {}, puis : {}",
-        "{} of {} tracks added, then: {}",
+        "nouveaux titres ajoutés : {} sur {}, puis : {}",
+        "new tracks added: {} of {}, then: {}",
         .added,
         .total,
         .cause
