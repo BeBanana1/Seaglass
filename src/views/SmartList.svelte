@@ -10,7 +10,7 @@
 
   let { list }: { list: SmartList } = $props();
 
-  let tracks = $state<Track[] | null>(null);
+  let tracks = $state.raw<Track[] | null>(null);
   let error = $state<string | null>(null);
 
   $effect(() => {

@@ -13,6 +13,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.227
+
+- Library and playlists: with thousands of tracks, the page is lighter to update, and a list read again without any change no longer freezes it for a moment (#308).
+
 ## 0.5.226
 
 - Long lists: moving or removing a track, or a list read again, keeps your place in the page; sorting and filtering respond faster (#307).
