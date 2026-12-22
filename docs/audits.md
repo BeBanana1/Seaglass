@@ -31,7 +31,6 @@ Findings, by priority, filed as `#288` to `#295` and fixed in the pull requests 
 - **Low, read: a multiple like or unlike that fails after its first 100 tracks** does not refresh the hearts (`#294`; `commands/collection.rs`, `set_tracks_liked`), and `add_to_playlist` does not say how many tracks went in.
 - **Low, read: late or missing background work** (`#295`, the handoff in `#289`). The feed watch backs off up to 6 h with nothing to wake it on sign-in or when the network returns (`commands/feed.rs`, side effect of `#276`); a Linux keyring locked at launch leaves scrobbling off for the session (`scrobble/runner.rs`, `start`); after a handoff, resuming on the same device opens no new play-log session (`player/handoff.rs`).
 - **Suspected at first, checked since.** `RemoveNext` sent just as mpv moves to the next track does cut it (shown on a real mpv with a live test, `#289`). Playlists that contain videos are ruled out: `/tracks` keeps a row for each video, at the same position as in `/items` but with another id (6 mixed playlists, editorial and artist; no user playlist at hand), so only an edit on a video's own row is refused, never misapplied. Read and fixed without a reproduction: an automatic radio arriving after the user replayed the last track (`#289`), and a request of the former account finishing after `forget_account` (`#290`).
-- **Local housekeeping.** Three merged worktrees remain (two under `.claude/worktrees/`, one for `#267`).
 
 Not covered:
 
