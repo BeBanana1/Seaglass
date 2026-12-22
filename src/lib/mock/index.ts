@@ -139,7 +139,7 @@ const handlers: Handlers = {
       return kind === "playlist" ? { kind, uuid: id } : { kind, id };
     return { kind, id: Number(id) };
   },
-  // gitea#328: simulated progress, then tracks found, to check and not found.
+  // gitea#328: simulated progress, then tracks found, to check, not found and not looked up.
   import_playlist: async () => {
     const pool = [...fx.search.tracks, ...fx.album.tracks];
     const total = Math.min(pool.length, 12);
@@ -150,8 +150,9 @@ const handlers: Handlers = {
     const items = pool.slice(0, total).map((track, i) => ({
       title: track.title + (i % 5 === 3 ? " - 2011 Remaster" : ""),
       artist: track.artists[0]?.name ?? null,
-      track: i % 6 === 5 ? null : track,
-      sure: i % 5 !== 3,
+      track: i % 6 === 5 || i === 6 ? null : track,
+      sure: i % 5 !== 3 && i !== 6,
+      failed: i === 6,
     }));
     return { name: "Playlist d'un ami", service: "spotify", total: 150, read: 100, items };
   },

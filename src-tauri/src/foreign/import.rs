@@ -1,8 +1,9 @@
 //! TIDAL matches for the tracks of an imported playlist (gitea#328). Measured on 2026-11-12:
 //! `tracks?isrc=` ~0.09 s per track with 4 in flight, `search` ~0.75 s in series, no 429 over ~670
-//! requests in 5 min. A 429 still gives a pause and a new attempt.
+//! requests in 5 min. A request that fails for now (429, 5xx, network) gives a pause and a new
+//! attempt; a track that still fails is set apart and the import goes on (#292).
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use super::matching::{rank_editions, rank_tracks, verdict};
@@ -14,19 +15,27 @@ use crate::tidal::{TidalClient, TidalError, try_join_bounded};
 /// TIDAL requests in flight at most (same bound as the paging).
 const IN_FLIGHT: usize = 4;
 const SEARCH_LIMIT: u32 = 30;
-/// Pause before retrying after a 429.
+/// Pause before the first new attempt, longer for the next ones.
 const BACKOFF: Duration = Duration::from_secs(2);
 const RETRIES: u32 = 2;
+/// Tracks failed in a row past which the import stops: TIDAL or the network is down, and each
+/// of up to 500 tracks would wait for its own attempts.
+const MAX_FAILED_IN_A_ROW: usize = 2 * IN_FLIGHT;
 
 /// A track of the original playlist and what matches it on TIDAL.
 #[derive(Debug, Clone)]
 pub struct Matched {
     pub entry: Entry,
-    /// `None`: nothing similar.
+    /// `None`: nothing similar, or not looked up (`failed`).
     pub track: Option<Track>,
     /// Title, artist and duration agree (or same ISRC).
     pub sure: bool,
+    /// The search failed, even after new attempts: nothing is known of this track.
+    pub failed: bool,
 }
+
+/// A track found, and whether the match is sure.
+type Found = Option<(Track, bool)>;
 
 /// Looks for each track, `IN_FLIGHT` at a time, in the playlist's order. `progress` receives the
 /// number of tracks processed; `cancelled` stops everything (new import).
@@ -36,71 +45,98 @@ pub async fn match_all(
     progress: &(dyn Fn(usize) + Sync),
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Result<Vec<Matched>, String> {
+    look_up_all(entries, |entry| find(tidal, entry), progress, cancelled).await
+}
+
+/// `match_all` over any search. An error of one track only sets it apart, unless the session is
+/// lost, `MAX_FAILED_IN_A_ROW` tracks fail in a row, or none could be looked up.
+async fn look_up_all<F, Fut>(
+    entries: Vec<Entry>,
+    find: F,
+    progress: &(dyn Fn(usize) + Sync),
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Result<Vec<Matched>, String>
+where
+    F: Fn(Entry) -> Fut,
+    Fut: Future<Output = (Entry, Result<Found, TidalError>)>,
+{
     let done = AtomicUsize::new(0);
+    let in_a_row = AtomicUsize::new(0);
+    let any_answer = AtomicBool::new(false);
+    let count = entries.len();
     // Futures built in a loop (see `paging.rs`: inference of `Send`).
-    let mut futures = Vec::with_capacity(entries.len());
+    let mut futures = Vec::with_capacity(count);
     for entry in entries {
-        let done = &done;
+        let (find, done, in_a_row, any_answer) = (&find, &done, &in_a_row, &any_answer);
         futures.push(async move {
             if cancelled() {
                 return Err(tr("import annulé", "import cancelled").to_owned());
             }
-            let matched = match_one(tidal, entry).await?;
-            progress(done.fetch_add(1, Ordering::Relaxed) + 1);
-            Ok(matched)
+            let (entry, result) = find(entry).await;
+            let processed = done.fetch_add(1, Ordering::Relaxed) + 1;
+            let (found, failed) = match result {
+                Ok(found) => {
+                    any_answer.store(true, Ordering::Relaxed);
+                    in_a_row.store(0, Ordering::Relaxed);
+                    (found, false)
+                }
+                Err(e @ TidalError::NotLoggedIn) => return Err(e.to_string()),
+                Err(e) => {
+                    let failures = in_a_row.fetch_add(1, Ordering::Relaxed) + 1;
+                    let nothing = processed == count && !any_answer.load(Ordering::Relaxed);
+                    if failures >= MAX_FAILED_IN_A_ROW || nothing {
+                        return Err(e.to_string());
+                    }
+                    tracing::warn!("import: a track could not be looked up: {e}");
+                    (None, true)
+                }
+            };
+            progress(processed);
+            let (track, sure) = found.map_or((None, false), |(track, sure)| (Some(track), sure));
+            Ok(Matched {
+                entry,
+                track,
+                sure,
+                failed,
+            })
         });
     }
     try_join_bounded(futures, IN_FLIGHT).await
 }
 
-async fn match_one(tidal: &TidalClient, entry: Entry) -> Result<Matched, String> {
+async fn find(tidal: &TidalClient, entry: Entry) -> (Entry, Result<Found, TidalError>) {
+    let found = find_track(tidal, &entry).await;
+    (entry, found)
+}
+
+async fn find_track(tidal: &TidalClient, entry: &Entry) -> Result<Found, TidalError> {
     let wanted = &entry.wanted;
     if let Some(isrc) = entry
         .isrc
         .as_deref()
         .filter(|i| i.len() == 12 && i.chars().all(|c| c.is_ascii_alphanumeric()))
     {
-        let found = retry(|| tidal.tracks_by_isrc(isrc)).await?;
+        let found = retry(BACKOFF, || tidal.tracks_by_isrc(isrc)).await?;
         if let Some(track) = rank_editions(found, wanted.album.as_deref())
             .into_iter()
             .next()
         {
-            return Ok(Matched {
-                entry,
-                track: Some(track),
-                sure: true,
-            });
+            return Ok(Some((track, true)));
         }
     }
     if wanted.title.trim().is_empty() {
-        return Ok(Matched {
-            entry,
-            track: None,
-            sure: false,
-        });
+        return Ok(None);
     }
     let query = wanted.query();
-    let results = retry(|| tidal.search(&query, SEARCH_LIMIT)).await?;
-    let best = rank_tracks(results.tracks, wanted)
+    let results = retry(BACKOFF, || tidal.search(&query, SEARCH_LIMIT)).await?;
+    Ok(rank_tracks(results.tracks, wanted)
         .into_iter()
         .next()
-        .and_then(|t| verdict(&t, wanted).map(|sure| (t, sure)));
-    Ok(match best {
-        Some((track, sure)) => Matched {
-            entry,
-            track: Some(track),
-            sure,
-        },
-        None => Matched {
-            entry,
-            track: None,
-            sure: false,
-        },
-    })
+        .and_then(|t| verdict(&t, wanted).map(|sure| (t, sure))))
 }
 
-/// Retries after a pause on a 429 (rate limit), `RETRIES` times at most.
-async fn retry<T, F, Fut>(call: F) -> Result<T, String>
+/// Tries again after a pause when the failure is only for now, `RETRIES` times at most.
+async fn retry<T, F, Fut>(pause: Duration, call: F) -> Result<T, TidalError>
 where
     F: Fn() -> Fut,
     Fut: Future<Output = Result<T, TidalError>>,
@@ -108,11 +144,112 @@ where
     let mut attempt = 0;
     loop {
         match call().await {
-            Err(TidalError::Api { status: 429, .. }) if attempt < RETRIES => {
+            Err(e) if attempt < RETRIES && for_now(&e) => {
                 attempt += 1;
-                tokio::time::sleep(BACKOFF * attempt).await;
+                tokio::time::sleep(pause * attempt).await;
             }
-            other => return other.map_err(|e| e.to_string()),
+            other => return other,
         }
+    }
+}
+
+/// Rate limit, server error or network failure: the same request may work in a moment.
+fn for_now(e: &TidalError) -> bool {
+    e.is_network()
+        || matches!(e, TidalError::Api { status, .. } if *status == 429 || *status >= 500)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::AtomicU32;
+
+    use super::*;
+
+    fn api(status: u16) -> TidalError {
+        TidalError::Api {
+            status,
+            message: String::new(),
+        }
+    }
+
+    fn entries(n: usize) -> Vec<Entry> {
+        let entry = |i: usize| {
+            let mut entry = Entry::default();
+            entry.wanted.title = i.to_string();
+            entry
+        };
+        (0..n).map(entry).collect()
+    }
+
+    /// Imports `n` tracks whose search gives `result(position)`.
+    async fn import(
+        n: usize,
+        result: impl Fn(usize) -> Result<Found, TidalError>,
+    ) -> Result<Vec<Matched>, String> {
+        let find = |entry: Entry| {
+            let found = result(entry.wanted.title.parse().unwrap());
+            async move { (entry, found) }
+        };
+        look_up_all(entries(n), find, &|_| {}, &|| false).await
+    }
+
+    #[tokio::test]
+    async fn only_passing_failures_are_tried_again() {
+        let calls = AtomicU32::new(0);
+        let answer = |failures: u32, status: u16| {
+            calls.store(0, Ordering::Relaxed);
+            let calls = &calls;
+            retry(Duration::ZERO, move || {
+                let n = calls.fetch_add(1, Ordering::Relaxed);
+                async move {
+                    if n < failures {
+                        Err(api(status))
+                    } else {
+                        Ok(n)
+                    }
+                }
+            })
+        };
+        for status in [429, 500, 503] {
+            assert_eq!(answer(2, status).await.unwrap(), 2);
+            assert!(answer(3, status).await.is_err());
+            assert_eq!(calls.load(Ordering::Relaxed), 1 + RETRIES);
+        }
+        assert!(answer(1, 404).await.is_err());
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+    }
+
+    #[tokio::test]
+    async fn a_failed_track_is_set_apart() {
+        let matched = import(30, |i| if i % 10 == 3 { Err(api(503)) } else { Ok(None) })
+            .await
+            .unwrap();
+        let failed: Vec<&str> = matched
+            .iter()
+            .filter(|m| m.failed)
+            .map(|m| m.entry.wanted.title.as_str())
+            .collect();
+        assert_eq!((matched.len(), failed), (30, vec!["3", "13", "23"]));
+    }
+
+    #[tokio::test]
+    async fn an_outage_or_a_lost_session_stops_the_import() {
+        let asked = AtomicUsize::new(0);
+        let down = import(500, |i| {
+            asked.fetch_add(1, Ordering::Relaxed);
+            if i < 20 { Ok(None) } else { Err(api(503)) }
+        });
+        assert!(down.await.is_err());
+        assert!(asked.load(Ordering::Relaxed) < 20 + MAX_FAILED_IN_A_ROW + IN_FLIGHT);
+        // Short playlist, nothing looked up: an error to retry, not a list of failures.
+        assert!(import(3, |_| Err(api(503))).await.is_err());
+        let signed_out = import(9, |i| {
+            if i == 5 {
+                Err(TidalError::NotLoggedIn)
+            } else {
+                Ok(None)
+            }
+        });
+        assert!(signed_out.await.is_err());
     }
 }

@@ -1,10 +1,17 @@
 <script lang="ts">
   // Import of a playlist from another service (gitea#328): the backend reads the playlist and looks up
   // each track on TIDAL (`importPlaylist`), the page shows the tracks found, those to
-  // check (unchecked until the user keeps them) and the ones not found. Nothing
-  // is saved before "Create a playlist".
+  // check (unchecked until the user keeps them), the ones not found and the ones whose search
+  // failed (#292). Nothing is saved before "Create a playlist".
   import { onDestroy } from "svelte";
-  import { commands, events, type ImportPreview, type PlaySource, type Track } from "../lib/ipc";
+  import {
+    commands,
+    events,
+    type ImportItem,
+    type ImportPreview,
+    type PlaySource,
+    type Track,
+  } from "../lib/ipc";
   import { formatLongDuration, formatTime } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
   import { go } from "../lib/stores/nav.svelte";
@@ -64,7 +71,8 @@
   const toCheck = $derived(
     items.map((item, index) => ({ item, index })).filter(({ item }) => !item.sure && item.track),
   );
-  const missing = $derived(items.filter((i) => !i.track));
+  const missing = $derived(items.filter((i) => !i.track && !i.failed));
+  const failed = $derived(items.filter((i) => i.failed));
   /** Tracks kept, in the order of the original playlist. */
   const keptTracks = $derived(
     items.flatMap((item, index) =>
@@ -102,6 +110,17 @@
 
   const artists = (track: Track) => track.artists.map((a) => a.name).join(", ");
 </script>
+
+{#snippet names(list: ImportItem[])}
+  <ul class="import-missing">
+    {#each list as item, i (i)}
+      <li>
+        <span class="title">{item.title}</span>
+        {#if item.artist}<span class="sub">· {item.artist}</span>{/if}
+      </li>
+    {/each}
+  </ul>
+{/snippet}
 
 <section class="import">
   {#if error}
@@ -182,16 +201,16 @@
       </ul>
     {/if}
 
+    {#if failed.length > 0}
+      <h2>{t.views.import.failed} <span class="count">{failed.length}</span></h2>
+      <p class="muted hint">{t.views.import.failedHint}</p>
+      {@render names(failed)}
+      <button class="import-retry" onclick={() => void load()}>{t.views.import.retry}</button>
+    {/if}
+
     {#if missing.length > 0}
       <h2>{t.views.import.missing} <span class="count">{missing.length}</span></h2>
-      <ul class="import-missing">
-        {#each missing as item, i (i)}
-          <li>
-            <span class="title">{item.title}</span>
-            {#if item.artist}<span class="sub">· {item.artist}</span>{/if}
-          </li>
-        {/each}
-      </ul>
+      {@render names(missing)}
     {/if}
   {/if}
 </section>

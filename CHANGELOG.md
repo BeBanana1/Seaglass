@@ -13,6 +13,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.221
+
+- Importing a playlist no longer stops at the first network error: the request is tried again, and a track that still fails is listed as "Not looked up" instead of losing the whole import (#292).
+
 ## 0.5.220
 
 - A pin, the home layout or a list's sort is no longer lost when another setting changes at the same moment, and two items pinned quickly are both kept (#291).
