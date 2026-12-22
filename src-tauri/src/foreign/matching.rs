@@ -2,6 +2,7 @@
 //! tested: a stable sort keeps TIDAL's order on equal scores.
 
 use super::meta::{Wanted, first_artist, strip_decorations};
+use crate::text::{fold, lower, words};
 use crate::tidal::models::{AlbumSummary, ArtistRef, Track};
 
 /// Results shown at most for a link.
@@ -9,92 +10,112 @@ pub const MAX_MATCHES: usize = 10;
 /// Tolerated duration gap between two services, in seconds.
 const DURATION_SLACK: u32 = 3;
 
+/// Words whatever their case and accents (#293).
 fn normalize(text: &str) -> String {
-    text.chars()
-        .filter(|c| !matches!(c, '\'' | '\u{2019}'))
-        .map(|c| {
-            if c.is_alphanumeric() {
-                c.to_lowercase().next().unwrap_or(c)
-            } else {
-                ' '
-            }
-        })
-        .collect::<String>()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+    words(&fold(text))
 }
 
-fn title_score(found: &str, wanted: &str) -> u32 {
-    let (found, wanted) = (
-        normalize(&strip_decorations(found)),
-        normalize(&strip_decorations(wanted)),
-    );
-    if found.is_empty() || wanted.is_empty() {
-        0
-    } else if found == wanted {
-        4
-    } else if found.contains(&wanted) || wanted.contains(&found) {
-        2
-    } else {
-        0
+/// The wanted track or album, prepared once for all the candidates.
+struct Target {
+    title: String,
+    /// Title with its accents, if it has any: "Péché" before "Pêche" between two equal scores. A
+    /// wanted title without accents says nothing: its source may have dropped them, TIDAL's order
+    /// is kept.
+    accented: Option<String>,
+    artist: Option<String>,
+    album: Option<String>,
+    duration: Option<u32>,
+}
+
+impl Target {
+    fn new(wanted: &Wanted) -> Self {
+        let bare = strip_decorations(&wanted.title);
+        let (title, written) = (normalize(&bare), words(&lower(&bare)));
+        Self {
+            accented: (written != title).then_some(written),
+            title,
+            artist: wanted.artist.as_deref().and_then(|a| {
+                let artist = normalize(first_artist(a));
+                (!artist.is_empty()).then_some(artist)
+            }),
+            album: wanted.album.as_deref().map(normalize),
+            duration: wanted.duration,
+        }
     }
-}
 
-fn artist_score(found: &[ArtistRef], wanted: Option<&str>) -> u32 {
-    let Some(wanted) = wanted
-        .map(|a| normalize(first_artist(a)))
-        .filter(|a| !a.is_empty())
-    else {
-        return 0;
-    };
-    let hit = found.iter().any(|a| {
-        let name = normalize(&a.name);
-        !name.is_empty() && (name == wanted || name.contains(&wanted) || wanted.contains(&name))
-    });
-    if hit { 2 } else { 0 }
+    fn title_score(&self, found: &str) -> u32 {
+        let (found, wanted) = (normalize(&strip_decorations(found)), &self.title);
+        if found.is_empty() || wanted.is_empty() {
+            0
+        } else if found == *wanted {
+            4
+        } else if found.contains(wanted) || wanted.contains(&found) {
+            2
+        } else {
+            0
+        }
+    }
+
+    fn same_accents(&self, found: &str) -> bool {
+        self.accented
+            .as_ref()
+            .is_some_and(|wanted| words(&lower(&strip_decorations(found))) == *wanted)
+    }
+
+    fn artist_score(&self, found: &[ArtistRef]) -> u32 {
+        let Some(wanted) = &self.artist else {
+            return 0;
+        };
+        let hit = found.iter().any(|a| {
+            let name = normalize(&a.name);
+            !name.is_empty() && (name.contains(wanted) || wanted.contains(&name))
+        });
+        if hit { 2 } else { 0 }
+    }
+
+    fn same_duration(&self, found: u32) -> Option<bool> {
+        self.duration.map(|d| found.abs_diff(d) <= DURATION_SLACK)
+    }
 }
 
 /// Tracks of a search ranked by likeness to the wanted track; only those whose name is alike are
 /// kept, if there are any.
 pub fn rank_tracks(mut tracks: Vec<Track>, wanted: &Wanted) -> Vec<Track> {
-    let score = |t: &Track| {
-        let duration = wanted
-            .duration
-            .is_some_and(|d| t.duration.abs_diff(d) <= DURATION_SLACK);
-        let album = wanted
+    let target = Target::new(wanted);
+    tracks.sort_by_cached_key(|t| {
+        let album = target
             .album
-            .as_deref()
-            .is_some_and(|a| normalize(&t.album.title) == normalize(a));
-        title_score(&t.title, &wanted.title)
-            + artist_score(&t.artists, wanted.artist.as_deref())
-            + u32::from(duration)
-            + u32::from(album)
-    };
-    tracks.sort_by_key(|t| std::cmp::Reverse(score(t)));
-    if tracks
-        .iter()
-        .any(|t| title_score(&t.title, &wanted.title) > 0)
-    {
-        tracks.retain(|t| title_score(&t.title, &wanted.title) > 0);
-    }
-    tracks.truncate(MAX_MATCHES);
+            .as_ref()
+            .is_some_and(|a| normalize(&t.album.title) == *a);
+        let score = target.title_score(&t.title)
+            + target.artist_score(&t.artists)
+            + u32::from(target.same_duration(t.duration) == Some(true))
+            + u32::from(album);
+        std::cmp::Reverse((score, target.same_accents(&t.title)))
+    });
+    keep_alike(&mut tracks, |t| target.title_score(&t.title) > 0);
     tracks
+}
+
+/// Only those whose name is alike, if there are any, `MAX_MATCHES` at most.
+fn keep_alike<T>(found: &mut Vec<T>, alike: impl Fn(&T) -> bool) {
+    if found.iter().any(&alike) {
+        found.retain(alike);
+    }
+    found.truncate(MAX_MATCHES);
 }
 
 /// What the best candidate of a search is worth for an import (gitea#328): `None` if its name is not
 /// like the wanted track's (nothing found), `Some(true)` if title, artist and duration (when known)
 /// agree, `Some(false)` if it is doubtful.
 pub fn verdict(track: &Track, wanted: &Wanted) -> Option<bool> {
-    let title = title_score(&track.title, &wanted.title);
+    let target = Target::new(wanted);
+    let title = target.title_score(&track.title);
     if title == 0 {
         return None;
     }
-    let artist =
-        wanted.artist.is_none() || artist_score(&track.artists, wanted.artist.as_deref()) > 0;
-    let duration = wanted
-        .duration
-        .is_none_or(|d| track.duration.abs_diff(d) <= DURATION_SLACK);
+    let artist = wanted.artist.is_none() || target.artist_score(&track.artists) > 0;
+    let duration = target.same_duration(track.duration).unwrap_or(true);
     Some(title == 4 && artist && duration)
 }
 
@@ -112,17 +133,12 @@ pub fn rank_editions(mut tracks: Vec<Track>, album: Option<&str>) -> Vec<Track> 
 }
 
 pub fn rank_albums(mut albums: Vec<AlbumSummary>, wanted: &Wanted) -> Vec<AlbumSummary> {
-    let score = |a: &AlbumSummary| {
-        title_score(&a.title, &wanted.title) + artist_score(&a.artists, wanted.artist.as_deref())
-    };
-    albums.sort_by_key(|a| std::cmp::Reverse(score(a)));
-    if albums
-        .iter()
-        .any(|a| title_score(&a.title, &wanted.title) > 0)
-    {
-        albums.retain(|a| title_score(&a.title, &wanted.title) > 0);
-    }
-    albums.truncate(MAX_MATCHES);
+    let target = Target::new(wanted);
+    albums.sort_by_cached_key(|a| {
+        let score = target.title_score(&a.title) + target.artist_score(&a.artists);
+        std::cmp::Reverse((score, target.same_accents(&a.title)))
+    });
+    keep_alike(&mut albums, |a| target.title_score(&a.title) > 0);
     albums
 }
 
@@ -224,6 +240,61 @@ mod tests {
         assert_eq!(verdict(&other, &wanted), Some(false));
         let unrelated = track(4, "Go Your Own Way", "Fleetwood Mac", "Rumours", 258);
         assert_eq!(verdict(&unrelated, &wanted), None);
+    }
+
+    #[test]
+    fn accents_do_not_matter() {
+        let wanted = |title: &str, artist: &str| Wanted {
+            title: title.into(),
+            artist: Some(artist.into()),
+            album: None,
+            duration: Some(240),
+        };
+        let accented = track(1, "Déjà Vu", "Beyoncé", "B'Day", 240);
+        let plain = track(2, "Deja Vu", "Beyonce", "B'Day", 240);
+        assert_eq!(
+            verdict(&accented, &wanted("Deja Vu", "Beyonce")),
+            Some(true)
+        );
+        assert_eq!(verdict(&plain, &wanted("Déjà Vu", "Beyoncé")), Some(true));
+        // Another letter in Japanese, not an accent.
+        let glass = track(3, "ガラス", "X", "Y", 240);
+        assert_eq!(verdict(&glass, &wanted("カラス", "X")), None);
+    }
+
+    #[test]
+    fn the_same_accents_come_first() {
+        let wanted = Wanted {
+            title: "Péché".into(),
+            ..Wanted::default()
+        };
+        let found = vec![
+            track(1, "Pêche", "X", "Y", 1),
+            track(2, "Péché (Live)", "X", "Y", 1),
+        ];
+        assert_eq!(ids(&rank_tracks(found, &wanted)), vec![2, 1]);
+        // Accents dropped by the source: TIDAL's order, not the version written without them.
+        let wanted = Wanted {
+            title: "Hoppipolla".into(),
+            ..Wanted::default()
+        };
+        let found = vec![
+            track(1, "Hoppípolla", "X", "Y", 1),
+            track(2, "Hoppipolla (The Tape Variations)", "X", "Y", 1),
+        ];
+        assert_eq!(ids(&rank_tracks(found, &wanted)), vec![1, 2]);
+        // Accents written as separate characters, and one that only appears in lowercase.
+        for (wanted, other, same) in [
+            ("Pe\u{301}che\u{301}", "Pêche", "Péché"),
+            ("İstanbul", "Istanbul", "İSTANBUL"),
+        ] {
+            let wanted = Wanted {
+                title: wanted.into(),
+                ..Wanted::default()
+            };
+            let found = vec![track(1, other, "X", "Y", 1), track(2, same, "X", "Y", 1)];
+            assert_eq!(ids(&rank_tracks(found, &wanted)), vec![2, 1], "{same}");
+        }
     }
 
     #[test]

@@ -7,6 +7,7 @@
 //! artist and the title ("daft punk one more time").
 
 use crate::foreign::strip_decorations;
+use crate::text::fold;
 use crate::tidal::models::Track;
 
 /// What the answer found.
@@ -77,46 +78,14 @@ fn artist_key(name: &str) -> String {
 /// Lowercase, no accents or punctuation, collapsed spaces; "&" counts as "and", and so does
 /// "et" ("Simon & Garfunkel", "Simon et Garfunkel"). Apostrophes removed: "don't" = "dont".
 pub fn normalize(text: &str) -> String {
-    let mut folded = String::with_capacity(text.len());
-    for c in text.chars().flat_map(char::to_lowercase) {
-        match c {
-            '\'' | '\u{2019}' => {}
-            '&' => folded.push_str(" and "),
-            c => fold(c, &mut folded),
-        }
-    }
-    folded
+    fold(text)
+        .replace(['\'', '\u{2019}'], "")
+        .replace('&', " and ")
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
         .map(|w| if w == "et" { "and" } else { w })
         .collect::<Vec<_>>()
         .join(" ")
-}
-
-/// Letter without diacritic (common Latin); other characters are left as they are.
-fn fold(c: char, out: &mut String) {
-    let base = match c {
-        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
-        'ç' | 'ć' | 'č' => 'c',
-        'ď' | 'đ' => 'd',
-        'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' | 'ě' => 'e',
-        'ğ' => 'g',
-        'ì' | 'í' | 'î' | 'ï' | 'ī' | 'į' | 'ı' => 'i',
-        'ł' => 'l',
-        'ñ' | 'ń' | 'ň' => 'n',
-        'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' | 'ő' => 'o',
-        'ř' => 'r',
-        'ś' | 'š' | 'ş' => 's',
-        'ť' | 'ţ' => 't',
-        'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' | 'ű' | 'ų' => 'u',
-        'ý' | 'ÿ' => 'y',
-        'ź' | 'ż' | 'ž' => 'z',
-        'œ' => return out.push_str("oe"),
-        'æ' => return out.push_str("ae"),
-        'ß' => return out.push_str("ss"),
-        c => c,
-    };
-    out.push(base);
 }
 
 /// Typos tolerated for a key of `len` characters: none below 4.
