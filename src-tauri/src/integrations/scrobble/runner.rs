@@ -166,9 +166,15 @@ impl<B: Backend> Channel<B> {
     }
 
     pub async fn save_account(&self, secret: B::Secret, user: String) -> Result<(), String> {
-        let prev_user = self.account.borrow().as_ref().map(|a| a.user.clone());
-        if let Some(prev) = prev_user
-            && !prev.eq_ignore_ascii_case(&user)
+        // Whose listens wait in the queue. Not read yet (keyring locked at launch): asked now, and
+        // if it still does not answer nothing is connected, it could not keep this account either.
+        let owner = if self.loading.is_unknown() {
+            let saved = blocking(credentials::load::<B>).await?;
+            saved.map(|(_, user)| user)
+        } else {
+            self.account.borrow().as_ref().map(|a| a.user.clone())
+        };
+        if !keeps_queue(owner.as_deref(), &user)
             && let Some(store) = self.store.get().cloned()
         {
             blocking(move || store.clear_scrobbles(B::SERVICE).map_err(err)).await?;
@@ -363,6 +369,11 @@ impl<B: Backend> Channel<B> {
     }
 }
 
+/// Whether the listens waiting for `owner` may go to `user`: only if they are theirs.
+fn keeps_queue(owner: Option<&str>, user: &str) -> bool {
+    owner.is_some_and(|owner| owner.eq_ignore_ascii_case(user))
+}
+
 fn clamp_delay(wait: Option<Duration>, backoff: Duration) -> Duration {
     wait.unwrap_or(backoff)
         .clamp(Duration::from_secs(1), MAX_BACKOFF)
@@ -412,6 +423,13 @@ async fn blocking<T: Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn listens_only_go_to_their_account() {
+        assert!(keeps_queue(Some("Ann"), "ann"), "signed in again");
+        assert!(!keeps_queue(Some("ann"), "bob"));
+        assert!(!keeps_queue(None, "bob"), "counted without an account");
+    }
 
     #[test]
     fn retry_delay_clamps_between_one_second_and_max_backoff() {

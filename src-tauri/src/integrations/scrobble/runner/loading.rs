@@ -2,7 +2,6 @@
 //! can be locked then: read once, it used to leave scrobbling off for the whole session, and
 //! the listens made meanwhile were lost (#295).
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tokio::sync::watch;
@@ -22,22 +21,26 @@ const RETRIES: [Duration; 3] = [
 #[derive(Default)]
 pub(super) struct Loading {
     /// Whether there is an account is not known yet.
-    unknown: AtomicBool,
+    unknown: watch::Sender<bool>,
 }
 
 impl Loading {
     pub(super) fn begin(&self) {
-        self.unknown.store(true, Ordering::Release);
+        self.unknown.send_replace(true);
     }
 
     /// The user connected or removed an account: that settles it.
     pub(super) fn settle(&self) {
-        self.unknown.store(false, Ordering::Release);
+        self.unknown.send_replace(false);
+    }
+
+    pub(super) fn is_unknown(&self) -> bool {
+        *self.unknown.borrow()
     }
 
     /// Whether a listen counted now is queued: an account is `connected`, or there may be one.
     pub(super) fn takes_listens(&self, connected: bool) -> bool {
-        connected || self.unknown.load(Ordering::Acquire)
+        connected || self.is_unknown()
     }
 
     /// The keyring answered: `saved` becomes the account, unless the user settled it meanwhile.
@@ -48,7 +51,7 @@ impl Loading {
         account: &watch::Sender<Option<Account<S>>>,
         saved: Option<(S, String)>,
     ) -> bool {
-        if !self.unknown.swap(false, Ordering::AcqRel) {
+        if !self.unknown.send_replace(false) {
             return false;
         }
         let Some((secret, user)) = saved else {
@@ -68,13 +71,43 @@ impl Loading {
         });
         false
     }
+
+    /// Waits for the next time to read the keyring: the first of `delays`, then removed from
+    /// them, or a session installed before that, which leaves it for later. `false` if the user
+    /// settled it meanwhile.
+    async fn next_attempt(
+        &self,
+        delays: &mut &[Duration],
+        sign_ins: &mut watch::Receiver<u64>,
+    ) -> bool {
+        let mut unknown = self.unknown.subscribe();
+        let settled = async {
+            let _ = unknown.wait_for(|unknown| !unknown).await;
+        };
+        let next = delays.split_first();
+        let timer = async {
+            match next {
+                Some((delay, _)) => tokio::time::sleep(*delay).await,
+                None => std::future::pending().await,
+            }
+        };
+        tokio::select! {
+            biased;
+            () = settled => false,
+            signed_in = sign_ins.changed() => signed_in.is_ok(),
+            () = timer => {
+                *delays = next.map_or(&[], |(_, later)| later);
+                true
+            }
+        }
+    }
 }
 
 impl<B: Backend> Channel<B> {
     /// Reads the stored account; if the keyring cannot be read, again when a TIDAL session is
     /// installed (`sign_ins`: its token comes from the same keyring) and after `RETRIES`.
     pub(super) async fn load_account(&self, mut sign_ins: watch::Receiver<u64>) {
-        let mut retries = RETRIES.into_iter();
+        let mut delays = &RETRIES[..];
         loop {
             sign_ins.mark_unchanged();
             match blocking(credentials::load::<B>).await {
@@ -86,18 +119,7 @@ impl<B: Backend> Channel<B> {
                 }
                 Err(e) => tracing::warn!("{}: unreadable account in the keyring: {e}", B::NAME),
             }
-            match retries.next() {
-                Some(delay) => tokio::select! {
-                    () = tokio::time::sleep(delay) => {}
-                    signed_in = sign_ins.changed() => if signed_in.is_err() { return },
-                },
-                None => {
-                    if sign_ins.changed().await.is_err() {
-                        return;
-                    }
-                }
-            }
-            if !self.loading.unknown.load(Ordering::Acquire) {
+            if !self.loading.next_attempt(&mut delays, &mut sign_ins).await {
                 return;
             }
         }
@@ -146,6 +168,25 @@ mod tests {
         assert!(loading.adopt(&account, None));
         assert!(!loading.takes_listens(false));
         assert!(!loading.adopt(&account, None), "already settled");
+    }
+
+    #[tokio::test]
+    async fn a_sign_in_leaves_the_next_delay_for_later() {
+        let (loading, _account) = loading();
+        let sender = watch::Sender::new(0);
+        let mut sign_ins = sender.subscribe();
+        let schedule = [Duration::ZERO, Duration::from_secs(60)];
+        let mut delays = &schedule[..];
+        assert!(loading.next_attempt(&mut delays, &mut sign_ins).await);
+        assert_eq!(delays, &schedule[1..], "the first delay is over");
+        sender.send_modify(|n| *n += 1);
+        assert!(loading.next_attempt(&mut delays, &mut sign_ins).await);
+        assert_eq!(delays, &schedule[1..], "a sign-in does not count");
+        // Settled by the user: no need to wait any longer.
+        let (again, ()) = tokio::join!(loading.next_attempt(&mut delays, &mut sign_ins), async {
+            loading.settle();
+        });
+        assert!(!again);
     }
 
     #[test]
