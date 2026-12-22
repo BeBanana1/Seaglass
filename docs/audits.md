@@ -2,6 +2,52 @@
 
 Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.md)).
 
+## Android performance audit of 2026-12-22 (0.5.225)
+
+Audit at `f4f2614`, limited to Android and centred on performance: the Media3 engine and its Kotlin bridge, what the Rust side does at launch and in the background, the WebView UI, and the build. It starts from what `#276` and `#277` already fixed or deferred ([`android.md`](android.md)) and does not list it again without new evidence. No code was changed.
+
+**The S21 was not connected**, so nothing here was measured on a phone. UI figures come from the production demo build (`vite build --mode demo`, `?platform=android&long=<n>`) in a headless Edge on the PC, 360 × 800, CPU slowed 4 times, 1 or 2 runs (the slower of 2 is given): they compare two versions of the code, they do not predict phone times. Checks run: `cargo fmt -- --check`, `pnpm check`, `pnpm test`, `cargo audit` (no vulnerability, the same 9 warnings), `pnpm audit` (root: none). Clippy and `cargo test` were not run here; CI passed on this commit.
+
+Findings, by expected gain. "Measured" means with the method above, "read" means established from the code only, "to confirm" needs the S21:
+
+- **Medium, read: the home page waits for three requests in a row** (`App.svelte`, `onMount`; `tidal/session.rs`, `restore`; `Home.svelte`, `load`).
+  - The page mounts, runs its 12 `init*` calls, then `auth_status` refreshes the token (`auth.tidal.com`), then reads `sessions` (`api.tidal.com`); only then does Home mount and ask for its feed. Nothing starts the session earlier: the only other launch task that needs it, the feed watch, sleeps 20 s first.
+  - Existing S21 figures leave room: queue restored at 360–630 ms, home shown at 1.6–2 s.
+  - No copy of the home page is kept, unlike playlists and library tabs. Offline, launch ends on the sign-in page with an error, although those copies exist.
+  - Options, from the smallest: start `current_session()` from `setup`, once the Keystore and TLS are ready (the `OnceCell` already merges the calls); keep the user id and country, and check `sessions` in the background; keep the last home page per account and language, shown then refreshed (mix images are signed URLs that expire: leave them out or accept a missing cover). To confirm: time to the first card, before and after.
+- **Medium, measured: sorting or filtering a long list builds it twice** (`TrackList.svelte`, the `$effect` that sets `rendered = FIRST_ROWS`). The effect runs after the DOM update: every row of the new list is first created in one block, then all but 40 are removed, then they are created again in steps. This cancels the chunked rendering of gitea#181 exactly when the list is long. With `$effect.pre` instead (one word, tried on a copy), on the liked tracks:
+
+  | Sort by title | Rows created | Longest block | List complete |
+  |---|---|---|---|
+  | 500 tracks | 960 → 500 | 726 → 167 ms | 2.1 → 0.9 s |
+  | 1,000 tracks | 1,960 → 1,000 | 1,200 → 240 ms | 2.5 → 1.4 s |
+  | 2,000 tracks | 3,959 → 2,000 | 3,316 → 604 ms | 6.6 → 4.1 s |
+
+  Each letter typed in the filter costs the same way (first letter, 2,000 tracks: 2.6 → 0.5 s). On a playlist page, where row keys survive a sort, the block is shorter (0.9 s for 2,000 tracks, one run) but the double work is the same.
+- **Medium, measured: re-reading the liked tracks loses the scroll position** (`library.svelte.ts`, `apply`; same effect). The first opening after each launch shows the saved copy, then replaces it with the list just read, even when identical: all rows but 40 are rebuilt and the page jumps up (Refresh at 20,000 px lands at 6,331, with 500 to 2,000 tracks). `$effect.pre` does not fix this one: keep the current array when the new list is equal, and do not go back to 40 rows for a list already complete.
+  - The same read also downloads the whole list at each launch: about 119 KB per 100 tracks, never compressed (`tidal.md`), so ~2.4 MB for 2,000. `favorites/ids`, already read at every sign-in, could tell whether it changed. It includes unavailable tracks, so compare it with the ids saved at the last full read, not with the list.
+- **Low to medium, measured: long lists sit in deep `$state` proxies** (`Playlist.svelte`, `page`; `library.svelte.ts`). They are only ever replaced whole, so `$state.raw`, already used for the player, is enough: 17 to 26 % less script time on sort, refresh and clearing the filter with 2,000 tracks.
+- **Low, read: the buffered part of the progress bar is one tick late** (`Playback.kt`, `sendPosition`; `player/actor.rs`, `TIME_EMIT_INTERVAL`). `cached` arrives just after `position`, inside the 250 ms limit, so it only leaves with the next tick, 2 s later. One event for both, already on the `#276` list as an optimization, also fixes this.
+- **Low, read, to confirm: the init segment is downloaded twice before a track starts** (`tidal/api.rs`, `check_init_segment`), once by Rust for the DRM guard, then by Media3 over its own connection. That is one more round trip to the CDN between the tap and the sound. The guard itself must stay; Media3 parses the same segment (`Format.drmInitData`, to check), so the check could move there. Measure tap to `STATE_READY` first, on Wi-Fi and 4G.
+- **Low, a choice: the APK could be half the size to download.** In 0.5.209, `libseaglass_lib.so` is 20.5 MB of the 23.4 MB, stored uncompressed; deflated, it is 8.2 MB. `useLegacyPackaging = true` would bring each update to ~11 MB, but Android then keeps an extracted copy (more storage, longer install). Worth it only if update size matters more.
+- **Low, read:** changing the system font or display size recreates the activity and reloads the page (`configChanges` has neither `fontScale` nor `density`).
+
+Evidence for items already deferred in `#276` and `#277`:
+
+- **Lazy theme stylesheets: not worth it for the cold start.** Without the 20 `themes/*.css` (90 KB of 339), loading the home page takes 830 ms of main-thread work instead of 863, and a full style recalculation 20 ms instead of 36. Suggest dropping it, given the cascade risk. Lazy views were not measured.
+- **Per-track cells for likes:** one like blocks ~100 ms with 2,000 rows rendered, up to ~50 ms with 1,000, nothing notable with 500.
+- **Virtualizing lists:** fix the double rendering first, then measure again.
+
+Ruled out:
+
+- **`content-visibility: auto` on `Card`**, as `TrackRow` has: opening 1,000 albums gets cheaper, but jumping to the end of the grid then costs 5 to 6 s of layout, against almost nothing today.
+- **A large download by the DRM guard:** its 256 KB limit is only a cap. It reads the DASH init segment, and nothing for AAC (BTS) streams.
+- **16 KB pages:** the native library's segments are aligned.
+
+Read and sound: `Equalizer.kt`, `EqAudioSink.kt`, `Bridge.kt`, `direct.rs`, `KeyboardInset.kt`, `NowPlayingWidget.kt`; position saved every 10 s at most; launch tasks other than the session (feed, updates, history) all wait before their first request; lyrics and progress timers stop while the page is hidden.
+
+Not covered: anything on a device (frames, battery, memory, real cold start), Android Auto, API 24–28, the 0.5.225 APK (only 0.5.209 was at hand), and the themes' animated backgrounds beyond reading them.
+
 ## Audit of 2026-12-22 (0.5.217)
 
 Audit at `1f7139f`, one day after the previous one of the whole repository. It therefore re-reads the fixes made since (`#268` to `#272` and `#276` to `#278`, 169 files, PRs `#279` to `#286`), the areas earlier audits never name (TIDAL library writes, scrobbling, import, statistics and recap, smart lists, export), and runs what they left out: the end-to-end suite and the real mpv window. With `cargo fmt -- --check`, `cargo clippy --all-targets -- -D warnings` (app, `--features e2e`, and relay), `cargo test` (931 app tests, 44 ignored; 38 relay tests), `cargo test live_engine_window -- --ignored` (real mpv), the end-to-end suite (8 of 8, with an already fetched `msedgedriver` of the same major version), `pnpm format:check`, `pnpm check`, `pnpm test` (234 tests), the version check, `cargo audit` (no vulnerability; the same 9 known warnings on the app, none on the relay) and `pnpm audit` (root and `site/`: none; `e2e/`: 1 high, below).
