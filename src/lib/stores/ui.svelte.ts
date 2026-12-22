@@ -119,7 +119,9 @@ let nextGen = 0;
 const latestGen: Partial<Record<keyof UiSettings, number>> = {};
 const pendingBase: Partial<UiSettings> = {};
 
-/** Runs UI settings saves one at a time, in order (#271), without poisoning the chain on error. */
+/** Runs UI settings saves one at a time, in order (#271), without poisoning the chain on error.
+ *  Inside, wait for the answer **before** naming `ui.settings`: in `ui.settings.x = await …`, the
+ *  object is read first, and `updateUiSettings` may replace it meanwhile (#291). */
 export function serializeUiSave<T>(fn: () => Promise<T>): Promise<T> {
   const next = saving.then(fn);
   saving = next.then(
@@ -262,21 +264,22 @@ export function stepZoom(step: -1 | 0 | 1): Promise<void> {
 export function saveHomeLayout(sections: Pick<HomeSection, "key" | "hidden">[]): Promise<void> {
   // Keeps the local copy of the layout current: `setUiSettings` sends the whole object.
   return serializeUiSave(async () => {
-    ui.settings.home = await commands.setHomeLayout(
-      sections.map(({ key, hidden }) => ({ key, hidden })),
-    );
+    const home = await commands.setHomeLayout(sections.map(({ key, hidden }) => ({ key, hidden })));
+    ui.settings.home = home;
   });
 }
 
 export function setHomeFeatured(shown: boolean): Promise<void> {
   return serializeUiSave(async () => {
-    ui.settings.home = await commands.setHomeFeatured(shown);
+    const home = await commands.setHomeFeatured(shown);
+    ui.settings.home = home;
   });
 }
 
 export function resetHomeLayout(): Promise<void> {
   return serializeUiSave(async () => {
-    ui.settings.home = await commands.resetHomeLayout();
+    const home = await commands.resetHomeLayout();
+    ui.settings.home = home;
   });
 }
 
@@ -298,49 +301,60 @@ export function isPinned(pin: Pin): boolean {
   return ui.settings.pins.some((p) => samePin(p, pin));
 }
 
-function savePins(pins: Pin[]): Promise<void> {
+/** Saves what `change` makes of the pins, read when its turn comes: two quick changes add up
+ *  instead of the second dropping the first (#291). `null`: nothing to save. */
+function savePins(change: (pins: Pin[]) => Pin[] | null): Promise<void> {
   return serializeUiSave(async () => {
-    ui.settings.pins = await commands.setPins(pins);
+    const wanted = change(ui.settings.pins);
+    if (!wanted) return;
+    const pins = await commands.setPins(wanted);
+    ui.settings.pins = pins;
   });
 }
 
 /** Pins at the end of the sidebar (or of the driving mode tiles), or unpins.
  *  `limit`: number of pins past which adding is refused (`false` returned). */
 export async function togglePin(pin: Pin, limit = Infinity): Promise<boolean> {
-  const pins = ui.settings.pins;
-  if (isPinned(pin)) {
-    await savePins(pins.filter((p) => !samePin(p, pin)));
-    return true;
-  }
-  if (pins.length >= limit) return false;
-  await savePins([...pins, pin]);
-  return true;
+  // Pin or unpin: what the user saw when they clicked.
+  const unpin = isPinned(pin);
+  let refused = false;
+  await savePins((pins) => {
+    if (unpin) return pins.filter((p) => !samePin(p, pin));
+    if (pins.some((p) => samePin(p, pin))) return null;
+    refused = pins.length >= limit;
+    return refused ? null : [...pins, pin];
+  });
+  return !refused;
 }
 
 /** Moves a pin one place up (`-1`) or down (`1`). */
 export async function movePin(pin: Pin, delta: -1 | 1) {
-  const pins = [...ui.settings.pins];
-  const from = pins.findIndex((p) => samePin(p, pin));
-  const to = from + delta;
-  if (from < 0 || to < 0 || to >= pins.length) return;
-  [pins[from], pins[to]] = [pins[to], pins[from]];
-  await savePins(pins);
+  await savePins((current) => {
+    const pins = [...current];
+    const from = pins.findIndex((p) => samePin(p, pin));
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= pins.length) return null;
+    [pins[from], pins[to]] = [pins[to], pins[from]];
+    return pins;
+  });
 }
 
 /** Copies the current title of a pinned playlist (renamed since it was pinned). */
 export async function refreshPinTitle(uuid: string, title: string) {
-  const pins = ui.settings.pins;
-  const stale = pins.some((p) => p.kind === "playlist" && p.uuid === uuid && p.title !== title);
-  if (!stale) return;
-  await savePins(pins.map((p) => (p.kind === "playlist" && p.uuid === uuid ? { ...p, title } : p)));
+  await savePins((pins) => {
+    const stale = pins.some((p) => p.kind === "playlist" && p.uuid === uuid && p.title !== title);
+    if (!stale) return null;
+    return pins.map((p) => (p.kind === "playlist" && p.uuid === uuid ? { ...p, title } : p));
+  });
 }
 
 /** Copies the current title of a pinned custom smart playlist (renamed since it was pinned). */
 export async function refreshCustomSmartPinTitle(id: string, title: string) {
-  const pins = ui.settings.pins;
-  const stale = pins.some((p) => p.kind === "customSmart" && p.id === id && p.title !== title);
-  if (!stale) return;
-  await savePins(pins.map((p) => (p.kind === "customSmart" && p.id === id ? { ...p, title } : p)));
+  await savePins((pins) => {
+    const stale = pins.some((p) => p.kind === "customSmart" && p.id === id && p.title !== title);
+    if (!stale) return null;
+    return pins.map((p) => (p.kind === "customSmart" && p.id === id ? { ...p, title } : p));
+  });
 }
 
 /** Remembered sort of a list (playlist uuid or `likedTracks`, gitea#93), otherwise `fallback`. */
@@ -352,6 +366,7 @@ export function listSort(list: string, fallback: TrackSort): TrackSort {
 /** Remembers the chosen sort; the backend forgets the default sort. */
 export function saveListSort(list: string, sort: TrackSort): Promise<void> {
   return serializeUiSave(async () => {
-    ui.settings.sorts = await commands.setListSort(list, sort);
+    const sorts = await commands.setListSort(list, sort);
+    ui.settings.sorts = sorts;
   });
 }
