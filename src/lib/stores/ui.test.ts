@@ -150,8 +150,11 @@ describe("updateUiSettings", () => {
     const fourth: Pin = { kind: "playlist", uuid: "p4", title: "D" };
     expect(await Promise.all([togglePin(third, 3), togglePin(fourth, 3)])).toEqual([true, false]);
     expect(isPinned(fourth)).toBe(false);
-    await togglePin(pin);
+    // Two quick clicks to unpin: the second one has nothing left to save.
+    mocks.setPins.mockClear();
+    await Promise.all([togglePin(pin), togglePin(pin)]);
     expect(ui.settings.pins).toEqual([other, third]);
+    expect(mocks.setPins).toHaveBeenCalledTimes(1);
   });
 
   it("compares objects by value", async () => {
