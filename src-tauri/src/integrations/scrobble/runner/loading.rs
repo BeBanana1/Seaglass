@@ -23,8 +23,6 @@ const RETRIES: [Duration; 3] = [
 pub(super) struct Loading {
     /// Whether there is an account is not known yet.
     unknown: AtomicBool,
-    /// Listens were queued meanwhile.
-    queued_early: AtomicBool,
 }
 
 impl Loading {
@@ -39,19 +37,12 @@ impl Loading {
 
     /// Whether a listen counted now is queued: an account is `connected`, or there may be one.
     pub(super) fn takes_listens(&self, connected: bool) -> bool {
-        if connected {
-            return true;
-        }
-        let unknown = self.unknown.load(Ordering::Acquire);
-        if unknown {
-            self.queued_early.store(true, Ordering::Release);
-        }
-        unknown
+        connected || self.unknown.load(Ordering::Acquire)
     }
 
     /// The keyring answered: `saved` becomes the account, unless the user settled it meanwhile.
-    /// `true` if the listens queued early must go: there is no account after all, and nothing is
-    /// kept for one connected later.
+    /// `true` if there is no account: the queue must go, whatever session filled it (the app may
+    /// have closed before the keyring answered), so that nothing waits for one connected later.
     fn adopt<S>(
         &self,
         account: &watch::Sender<Option<Account<S>>>,
@@ -61,7 +52,7 @@ impl Loading {
             return false;
         }
         let Some((secret, user)) = saved else {
-            return self.queued_early.load(Ordering::Acquire);
+            return true;
         };
         account.send_if_modified(|current| {
             let none = current.is_none();
@@ -89,7 +80,7 @@ impl<B: Backend> Channel<B> {
             match blocking(credentials::load::<B>).await {
                 Ok(saved) => {
                     if self.loading.adopt(&self.account, saved) {
-                        self.drop_early_listens().await;
+                        self.drop_queue().await;
                     }
                     return;
                 }
@@ -112,12 +103,12 @@ impl<B: Backend> Channel<B> {
         }
     }
 
-    async fn drop_early_listens(&self) {
+    async fn drop_queue(&self) {
         let Some(store) = self.store.get().cloned() else {
             return;
         };
         if let Err(e) = blocking(move || store.clear_scrobbles(B::SERVICE).map_err(err)).await {
-            tracing::warn!("{}: early listens not removed: {e}", B::NAME);
+            tracing::warn!("{}: listens without an account not removed: {e}", B::NAME);
         }
     }
 }
@@ -148,14 +139,13 @@ mod tests {
     }
 
     #[test]
-    fn early_listens_go_if_there_is_no_account() {
+    fn the_queue_goes_if_there_is_no_account() {
+        // Even with nothing queued in this session: an earlier one may have closed before the
+        // keyring answered.
         let (loading, account) = loading();
-        assert!(loading.takes_listens(false));
         assert!(loading.adopt(&account, None));
         assert!(!loading.takes_listens(false));
-        // None queued meanwhile: the queue of an earlier session is left alone.
-        let (loading, account) = self::loading();
-        assert!(!loading.adopt(&account, None));
+        assert!(!loading.adopt(&account, None), "already settled");
     }
 
     #[test]
