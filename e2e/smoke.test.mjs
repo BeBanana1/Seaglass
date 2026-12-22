@@ -153,6 +153,20 @@ test("a track TIDAL refuses stops the one playing before it", async () => {
     const s = await invoke("player_state");
     return s.paused && s.idle && !s.loading;
   }, "the engine still plays after the refused track");
+
+  // Same with the automatic radio, which that track does not have either: not the "End" card of a
+  // queue that was heard.
+  const settings = await invoke("playback_settings");
+  await invoke("set_playback_settings", { settings: { ...settings, autoRadio: true } });
+  await play(8999);
+  await until(async () => {
+    const s = await invoke("player_state");
+    return s.paused && s.idle && !s.loading;
+  }, "the player does not pause without a radio");
+  // The radio's answer could still come after the pause.
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal((await invoke("player_state")).ended, false);
+  await invoke("set_playback_settings", { settings });
 });
 
 test("no console error and no unknown TIDAL route", async () => {

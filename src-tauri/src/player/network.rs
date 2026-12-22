@@ -209,7 +209,7 @@ impl Player {
             h.abort();
         }
         self.preloading = false;
-        self.next_loaded = None;
+        self.next.forget();
         self.loaded = false;
         self.opening = super::actor::Opening::Idle;
         self.pending_start = None;

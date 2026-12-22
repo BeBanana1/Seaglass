@@ -88,6 +88,8 @@ pub fn spawn_watch(app: AppHandle) {
         loop {
             let state = app.state::<AppState>();
             let feed = app.state::<FeedState>();
+            // Those so far are for this read: only one from now on cuts the wait after a failure.
+            sign_ins.mark_unchanged();
             let wait = match load(&state.tidal, state.store.as_ref(), &feed).await {
                 Ok((items, unseen)) => {
                     emit_unseen(&app, unseen);

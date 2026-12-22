@@ -39,7 +39,7 @@ impl Player {
         self.log_close();
         self.loaded = false;
         self.opening = super::actor::Opening::Idle;
-        self.next_loaded = None;
+        self.next.forget();
         self.preloading = false;
         self.state.loading = false;
         self.pending_start = None;

@@ -319,8 +319,9 @@ export async function togglePin(pin: Pin, limit = Infinity): Promise<boolean> {
   const unpin = isPinned(pin);
   let refused = false;
   await savePins((pins) => {
+    // Already done by an earlier click: nothing to save.
+    if (pins.some((p) => samePin(p, pin)) !== unpin) return null;
     if (unpin) return pins.filter((p) => !samePin(p, pin));
-    if (pins.some((p) => samePin(p, pin))) return null;
     refused = pins.length >= limit;
     return refused ? null : [...pins, pin];
   });

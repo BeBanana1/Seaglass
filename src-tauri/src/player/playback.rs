@@ -5,10 +5,12 @@
 use super::actor::{Cmd, Opening, Player, Slot};
 use super::command::Unresolved;
 use super::network::EndKind;
+use super::next_slot::{Advance, NextSlot, Removal};
 use super::queue::Repeat;
+use super::radio::QueueEnd;
 use super::settings::HiresUpgrade;
 use super::upgrade;
-use crate::engine::{End, Engine, Op};
+use crate::engine::{End, Engine, Event, Op};
 use crate::i18n::{tr, trf};
 use crate::tidal::models::{AudioQuality, Stream, StreamSource, StreamUse, Track, TrackId};
 
@@ -41,8 +43,7 @@ impl Player {
             h.abort();
         }
         self.preloading = false;
-        self.next_loaded = None;
-        self.next_removed = false;
+        self.next.forget();
         // Something plays again: a radio on its way extends the queue without interrupting it.
         self.radio.stop_waiting();
         self.loaded = false;
@@ -68,7 +69,7 @@ impl Player {
     /// is loaded alone, gitea#434). A failed preload waits a few seconds before the next try.
     pub(super) fn maybe_preload(&mut self) {
         let remaining = self.state.duration - self.state.time_pos;
-        if self.next_loaded.is_some()
+        if self.next.is_loaded()
             || self.blind.is_some()
             || self.preloading
             || self.network.preload_waits()
@@ -100,9 +101,15 @@ impl Player {
         if let Some(h) = self.preload_task.take() {
             h.abort();
         }
-        if self.next_loaded.take().is_some() {
-            self.next_removed = true;
-            self.engine_op(Op::RemoveNext).await;
+        let removal = self.next.remove();
+        if removal == Removal::Nothing {
+            return;
+        }
+        self.engine_op(Op::RemoveNext).await;
+        if removal == Removal::Started {
+            // The engine plays it, and may never report the move now that it is alone in the
+            // window (#289). Handled after the current command, which may load another track.
+            let _ = self.events_tx.try_send(Event::Advanced);
         }
     }
 
@@ -207,6 +214,7 @@ impl Player {
                 };
                 self.loaded = true;
                 self.opening = Opening::Waiting(entry_id);
+                self.opening_pause = None;
                 self.log_loaded(stream.session, track.album.id, start);
                 // The engine emits nothing if it was not paused: the state is set here.
                 self.state.paused = false;
@@ -232,8 +240,7 @@ impl Player {
                         let gain = self.normalizer.preloaded(stream.gain);
                         let filters = self.filters(gain);
                         if self.engine_op(Op::Preload { url, filters }).await {
-                            self.next_loaded = Some((track, stream.format, stream.session));
-                            self.next_removed = false;
+                            self.next = NextSlot::Loaded((track, stream.format, stream.session));
                         }
                     }
                     // Without a preload, the end of the track triggers a regular load.
@@ -250,17 +257,18 @@ impl Player {
     /// The engine moved to the preloaded entry: the queue advances and the old entry is
     /// removed.
     pub(super) async fn on_advanced(&mut self) {
-        let Some((track, format, session)) = self.next_loaded.take() else {
-            // Removed just as the engine moved to it (#289): that track is not the one the
-            // queue wants, playback goes on with the right one, unless the end of the previous
-            // track already saw to it. Otherwise a late echo of a window replaced since.
-            if std::mem::take(&mut self.next_removed) {
+        let (track, format, session) = match self.next.advance() {
+            Advance::To(next) => next,
+            // Removed just as the engine moved to it (#289): playback goes on with the track the
+            // queue wants, unless the end of the previous one already saw to it.
+            Advance::Unwanted => {
                 self.engine_op(Op::Stop).await;
                 if self.loaded {
                     self.on_track_ended().await;
                 }
+                return;
             }
-            return;
+            Advance::Stale => return,
         };
         let advanced = self.queue.advance();
         self.mark_queue_dirty();
@@ -307,7 +315,7 @@ impl Player {
                 self.on_track_failed(message.into()).await
             }
             // Natural end with nothing preloaded (no preload, or it failed).
-            End::Eof if self.loaded && self.next_loaded.is_none() => self.on_track_ended().await,
+            End::Eof if self.loaded && !self.next.is_loaded() => self.on_track_ended().await,
             End::Eof => {}
             // The chosen output device does not open: fallback, not a stream error.
             End::OutputFailed if self.loaded || self.state.loading => {
@@ -360,7 +368,7 @@ impl Player {
             self.mark_queue_dirty();
             self.load_current(id, 0.0);
         } else {
-            self.on_queue_end();
+            self.on_queue_end(QueueEnd::Heard);
         }
     }
 
@@ -422,21 +430,23 @@ impl Player {
         } else {
             // Nothing follows: without a stop, the engine would go on with the track played
             // before this one, which Pause no longer reaches (#289).
-            self.halt().await;
-            self.on_queue_end();
-            // Not the end of a queue that was heard: no "End" card.
-            self.state.ended = false;
+            self.stop_engine().await;
+            self.on_queue_end(QueueEnd::Unplayable);
         }
     }
 
     /// Nothing can be played anymore: the engine stops and the current track stays, paused.
     /// Play tries it again.
     async fn halt(&mut self) {
+        self.stop_engine().await;
+        self.state.paused = true;
+        self.state_changed = true;
+    }
+
+    async fn stop_engine(&mut self) {
         if self.engine.is_ok() {
             self.engine_op(Op::Stop).await;
         }
-        self.state.paused = true;
-        self.state_changed = true;
     }
 
     /// Address to give the engine, or why there is none.
