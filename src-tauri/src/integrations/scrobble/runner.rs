@@ -166,22 +166,26 @@ impl<B: Backend> Channel<B> {
     }
 
     pub async fn save_account(&self, secret: B::Secret, user: String) -> Result<(), String> {
-        // Whose listens wait in the queue. Not read yet (keyring locked at launch): asked now, and
-        // if it still does not answer nothing is connected, it could not keep this account either.
-        let owner = if self.loading.is_unknown() {
-            let saved = blocking(credentials::load::<B>).await?;
-            saved.map(|(_, user)| user)
-        } else {
-            self.account.borrow().as_ref().map(|a| a.user.clone())
-        };
-        if !keeps_queue(owner.as_deref(), &user)
-            && let Some(store) = self.store.get().cloned()
-        {
-            blocking(move || store.clear_scrobbles(B::SERVICE).map_err(err)).await?;
-        }
-        let token = B::secret_str(&secret).to_owned();
-        let saved_user = user.clone();
-        blocking(move || credentials::save::<B>(token, saved_user)).await?;
+        let known = self.account.borrow().as_ref().map(|a| a.user.clone());
+        let unread = self.loading.is_unknown();
+        let store = self.store.get().cloned();
+        let (token, saved_user) = (B::secret_str(&secret).to_owned(), user.clone());
+        blocking(move || {
+            // Whose listens wait in the queue: asked now if not read yet (keyring locked at
+            // launch).
+            let owner = if unread {
+                credentials::load::<B>().map(|saved| saved.map(|(_, user)| user))
+            } else {
+                Ok(known)
+            };
+            let clear = || match &store {
+                Some(store) => store.clear_scrobbles(B::SERVICE).map_err(err),
+                None => Ok(()),
+            };
+            let save = || credentials::save::<B>(token, saved_user.clone());
+            keep_account(owner, &saved_user, clear, save, credentials::forget::<B>)
+        })
+        .await?;
         tracing::info!("{} connected", B::NAME);
         self.loading.settle();
         self.account.send_replace(Some(Account {
@@ -200,11 +204,16 @@ impl<B: Backend> Channel<B> {
         blocking(credentials::forget::<B>).await?;
         self.loading.settle();
         self.account.send_replace(None);
-        if let Some(store) = self.store.get().cloned() {
-            blocking(move || store.clear_scrobbles(B::SERVICE).map_err(err)).await?;
-        }
+        self.clear_queue().await?;
         tracing::info!("{} disconnected", B::NAME);
         Ok(())
+    }
+
+    async fn clear_queue(&self) -> Result<(), String> {
+        let Some(store) = self.store.get().cloned() else {
+            return Ok(());
+        };
+        blocking(move || store.clear_scrobbles(B::SERVICE).map_err(err)).await
     }
 
     fn active_secret(&self) -> Option<B::Secret> {
@@ -369,6 +378,40 @@ impl<B: Backend> Channel<B> {
     }
 }
 
+/// Keeps the account of `user` in the keyring (`save`) and empties the queue (`clear`) unless it
+/// is theirs. `owner`: who the queue belongs to, an error if the stored account cannot be read. Its
+/// entry can sometimes be replaced all the same: the account is then saved first, so that a keyring
+/// still locked costs no listen, and forgotten again if the queue cannot be emptied (#295).
+fn keep_account(
+    owner: Result<Option<String>, String>,
+    user: &str,
+    clear: impl Fn() -> Result<(), String>,
+    save: impl FnOnce() -> Result<(), String>,
+    forget: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    match owner {
+        Ok(owner) => {
+            if !keeps_queue(owner.as_deref(), user) {
+                clear()?;
+            }
+            save()
+        }
+        Err(unreadable) => {
+            tracing::warn!(
+                "stored scrobbling account not read before its replacement: {unreadable}"
+            );
+            save()?;
+            if let Err(e) = clear() {
+                if let Err(e) = forget() {
+                    tracing::warn!("scrobbling account not forgotten: {e}");
+                }
+                return Err(e);
+            }
+            Ok(())
+        }
+    }
+}
+
 /// Whether the listens waiting for `owner` may go to `user`: only if they are theirs.
 fn keeps_queue(owner: Option<&str>, user: &str) -> bool {
     owner.is_some_and(|owner| owner.eq_ignore_ascii_case(user))
@@ -429,6 +472,38 @@ mod tests {
         assert!(keeps_queue(Some("Ann"), "ann"), "signed in again");
         assert!(!keeps_queue(Some("ann"), "bob"));
         assert!(!keeps_queue(None, "bob"), "counted without an account");
+    }
+
+    #[test]
+    fn an_unreadable_account_can_be_replaced() {
+        /// Steps run, in order, when those of `failing` fail.
+        fn steps(owner: Result<Option<&str>, &str>, failing: &[&str]) -> (bool, Vec<&'static str>) {
+            let done = std::sync::Mutex::new(Vec::new());
+            let step = |name: &'static str| {
+                done.lock().unwrap().push(name);
+                if failing.contains(&name) {
+                    Err(name.to_owned())
+                } else {
+                    Ok(())
+                }
+            };
+            let kept = keep_account(
+                owner.map(|o| o.map(str::to_owned)).map_err(str::to_owned),
+                "ann",
+                || step("clear"),
+                || step("save"),
+                || step("forget"),
+            );
+            (kept.is_ok(), done.into_inner().unwrap())
+        }
+        assert_eq!(steps(Ok(Some("ann")), &[]), (true, vec!["save"]));
+        assert_eq!(steps(Ok(Some("bob")), &[]), (true, vec!["clear", "save"]));
+        // Unreadable, but not locked.
+        assert_eq!(steps(Err("bad"), &[]), (true, vec!["save", "clear"]));
+        // Still locked: the queue is left alone.
+        assert_eq!(steps(Err("locked"), &["save"]), (false, vec!["save"]));
+        let not_cleared = steps(Err("bad"), &["clear"]);
+        assert_eq!(not_cleared, (false, vec!["save", "clear", "forget"]));
     }
 
     #[test]

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use tokio::sync::watch;
 
-use super::{Account, Backend, Channel, blocking, credentials, err};
+use super::{Account, Backend, Channel, blocking, credentials};
 
 /// New attempts after a failure, on top of the one at each sign-in. Few of them: each may show
 /// the system's unlock prompt.
@@ -112,8 +112,10 @@ impl<B: Backend> Channel<B> {
             sign_ins.mark_unchanged();
             match blocking(credentials::load::<B>).await {
                 Ok(saved) => {
-                    if self.loading.adopt(&self.account, saved) {
-                        self.drop_queue().await;
+                    if self.loading.adopt(&self.account, saved)
+                        && let Err(e) = self.clear_queue().await
+                    {
+                        tracing::warn!("{}: listens without an account not removed: {e}", B::NAME);
                     }
                     return;
                 }
@@ -122,15 +124,6 @@ impl<B: Backend> Channel<B> {
             if !self.loading.next_attempt(&mut delays, &mut sign_ins).await {
                 return;
             }
-        }
-    }
-
-    async fn drop_queue(&self) {
-        let Some(store) = self.store.get().cloned() else {
-            return;
-        };
-        if let Err(e) = blocking(move || store.clear_scrobbles(B::SERVICE).map_err(err)).await {
-            tracing::warn!("{}: listens without an account not removed: {e}", B::NAME);
         }
     }
 }
