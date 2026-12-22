@@ -13,6 +13,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.220
+
+- A pin, the home layout or a list's sort is no longer lost when another setting changes at the same moment, and two items pinned quickly are both kept (#291).
+
 ## 0.5.219
 
 - A 403 from a proxy, a VPN or a firewall no longer signs the user out: only TIDAL's own refusal does (#290).

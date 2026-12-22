@@ -1,14 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { UiSettings } from "../ipc";
+import type { Pin, UiSettings } from "../ipc";
 
 // Interface settings saves (#271): one at a time, in order, and a refused one only undoes
 // its own fields.
-const mocks = vi.hoisted(() => ({ setUiSettings: vi.fn(), setPins: vi.fn() }));
-vi.mock("../ipc", () => ({
-  commands: { setUiSettings: mocks.setUiSettings, setPins: mocks.setPins },
+const mocks = vi.hoisted(() => ({
+  setUiSettings: vi.fn(),
+  setPins: vi.fn(),
+  setHomeLayout: vi.fn(),
+  setHomeFeatured: vi.fn(),
+  resetHomeLayout: vi.fn(),
+  setListSort: vi.fn(),
 }));
+vi.mock("../ipc", () => ({ commands: mocks }));
 
-const { ui, updateUiSettings, togglePin } = await import("./ui.svelte");
+const {
+  ui,
+  updateUiSettings,
+  togglePin,
+  movePin,
+  isPinned,
+  saveHomeLayout,
+  setHomeFeatured,
+  resetHomeLayout,
+  saveListSort,
+} = await import("./ui.svelte");
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const sent = (call: number) => mocks.setUiSettings.mock.calls[call][0] as UiSettings;
@@ -90,6 +105,55 @@ describe("updateUiSettings", () => {
     release();
     await first;
     await pin;
+    expect(mocks.setPins).toHaveBeenCalledTimes(1);
+  });
+
+  // The answer lands on the settings as they are then, not on the object replaced meanwhile (#291).
+  const home = { sections: [], featured: true } as unknown as UiSettings["home"];
+  const sorts = [{ list: "likedTracks", key: "title", descending: true }] as UiSettings["sorts"];
+  const pin: Pin = { kind: "playlist", uuid: "p1", title: "Mix" };
+  it.each([
+    ["pins", mocks.setPins, [pin], () => togglePin(pin)],
+    ["home", mocks.setHomeLayout, home, () => saveHomeLayout([])],
+    ["home", mocks.setHomeFeatured, home, () => setHomeFeatured(true)],
+    ["home", mocks.resetHomeLayout, home, () => resetHomeLayout()],
+    [
+      "sorts",
+      mocks.setListSort,
+      sorts,
+      () => saveListSort("likedTracks", { key: "title", descending: true }),
+    ],
+  ] as const)(
+    "keeps %s saved while another setting changes",
+    async (key, command, answer, save) => {
+      let release!: (value: unknown) => void;
+      command.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
+      const saving = save();
+      await flush();
+      const other = updateUiSettings({ zoom: 110 });
+      release(answer);
+      await saving;
+      await other;
+      expect(ui.settings[key]).toEqual(answer);
+      expect(sent(0)).toMatchObject({ [key]: answer, zoom: 110 });
+    },
+  );
+
+  it("adds up two quick pins, and moves one of a list just changed", async () => {
+    mocks.setPins.mockImplementation((pins: Pin[]) => Promise.resolve(pins));
+    const other: Pin = { kind: "mix", id: "m1", title: "Daily" } as unknown as Pin;
+    const both = [togglePin(pin), togglePin(other), movePin(other, -1)];
+    await Promise.all(both);
+    expect(ui.settings.pins).toEqual([other, pin]);
+    // The limit counts the pins still on their way.
+    const third: Pin = { kind: "playlist", uuid: "p3", title: "C" };
+    const fourth: Pin = { kind: "playlist", uuid: "p4", title: "D" };
+    expect(await Promise.all([togglePin(third, 3), togglePin(fourth, 3)])).toEqual([true, false]);
+    expect(isPinned(fourth)).toBe(false);
+    // Two quick clicks to unpin: the second one has nothing left to save.
+    mocks.setPins.mockClear();
+    await Promise.all([togglePin(pin), togglePin(pin)]);
+    expect(ui.settings.pins).toEqual([other, third]);
     expect(mocks.setPins).toHaveBeenCalledTimes(1);
   });
 
