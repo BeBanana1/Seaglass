@@ -21,6 +21,16 @@ const LOOP_FROM: f64 = 5.0;
 pub struct PlayLogTracker {
     pending: Option<Pending>,
     open: Option<Open>,
+    handed: Option<Handed>,
+}
+
+/// Playback handed to another device while its stream stays loaded here, paused.
+#[derive(Debug)]
+struct Handed {
+    /// The session to open if playback resumes on this device.
+    next: Pending,
+    /// The pause was seen: before it, positions and states still in flight are not a resume.
+    paused: bool,
 }
 
 #[derive(Debug)]
@@ -101,6 +111,7 @@ impl PlayLogTracker {
         now: i64,
     ) -> Option<PlayLog> {
         self.pending = None;
+        self.handed = None;
         let ended = self
             .open
             .take()
@@ -146,6 +157,11 @@ impl PlayLogTracker {
 
     /// Pause (`PLAYBACK_STOP`) or resume (`PLAYBACK_START`) at the last position.
     pub fn paused(&mut self, paused: bool, now: i64) {
+        match &mut self.handed {
+            Some(handed) if paused => handed.paused = true,
+            Some(handed) if handed.paused => self.pending = self.handed.take().map(|h| h.next),
+            _ => {}
+        }
         let Some(open) = &mut self.open else { return };
         if open.paused == paused {
             return;
@@ -157,6 +173,9 @@ impl PlayLogTracker {
 
     /// Seek from the last position to `to`: stop there, start again at `to` if playing.
     pub fn seek(&mut self, to: f64, now: i64) {
+        if let Some(handed) = &mut self.handed {
+            handed.next.start = to;
+        }
         let Some(open) = &mut self.open else { return };
         let from = open.last_pos;
         open.action(false, from, now);
@@ -169,6 +188,7 @@ impl PlayLogTracker {
     /// Natural end of the current stream, nothing preloaded after it.
     pub fn ended(&mut self, duration: f64, now: i64) -> Option<PlayLog> {
         self.pending = None;
+        self.handed = None;
         let open = self.open.take()?;
         let end = if duration > 0.0 {
             duration
@@ -182,9 +202,37 @@ impl PlayLogTracker {
     /// the open session ends at its last position, a pending one is dropped.
     pub fn close(&mut self, now: i64) -> Option<PlayLog> {
         self.pending = None;
+        self.handed = None;
         let open = self.open.take()?;
         let pos = open.last_pos;
         Some(open.end(pos, now))
+    }
+
+    /// Playback goes to another device, the stream stays loaded here (`paused`: it already
+    /// was): the open session ends as in `close`, and the next resume opens a new one, under
+    /// a fresh id, where playback then is (#289).
+    pub fn hand_off(
+        &mut self,
+        paused: bool,
+        now: i64,
+        new_id: impl FnOnce() -> String,
+    ) -> Option<PlayLog> {
+        let next = match &self.open {
+            Some(open) => {
+                let mut session = open.log.session.clone();
+                session.id = new_id();
+                Some(Pending {
+                    session,
+                    source: open.log.source.clone(),
+                    start: open.last_pos,
+                })
+            }
+            // Handed off again without having resumed here in between: still the same one.
+            None => (self.pending.take()).or_else(|| self.handed.take().map(|h| h.next)),
+        };
+        let ended = self.close(now);
+        self.handed = next.map(|next| Handed { next, paused });
+        ended
     }
 }
 
@@ -258,6 +306,63 @@ mod tests {
         let log = t.loaded(session("b", 2), SRC, 0.0, clock).unwrap();
         assert_eq!(log.start_position, 120.0);
         assert_eq!(log.end_position, 130.0);
+    }
+
+    #[test]
+    fn resuming_after_a_handoff_opens_a_new_session() {
+        let mut t = PlayLogTracker::default();
+        let mut clock = 0;
+        t.loaded(session("a", 1), SRC, 0.0, clock);
+        play(&mut t, 0.0, 40.0, 200.0, &mut clock);
+        let first = t.hand_off(false, clock, || "b".into()).unwrap();
+        assert_eq!((first.session.id.as_str(), first.end_position), ("a", 40.0));
+        // Still in flight when the pause was asked: not a resume.
+        t.paused(false, clock);
+        t.position(40.5, 200.0, false, clock, || "x".into());
+        assert_eq!(t.close(clock), None);
+
+        t.loaded(session("a", 1), SRC, 0.0, clock);
+        play(&mut t, 0.0, 40.0, 200.0, &mut clock);
+        t.hand_off(false, clock, || "b".into());
+        t.paused(true, clock);
+        t.seek(90.0, clock);
+        t.paused(false, clock);
+        play(&mut t, 90.0, 95.0, 200.0, &mut clock);
+        let second = t.close(clock).unwrap();
+        assert_eq!(second.session.id, "b");
+        assert_eq!(second.start_position, 90.0);
+        assert_eq!(second.end_position, 95.0);
+    }
+
+    #[test]
+    fn a_handoff_while_paused_resumes_at_the_next_play() {
+        let mut t = PlayLogTracker::default();
+        let mut clock = 0;
+        t.loaded(session("a", 1), SRC, 0.0, clock);
+        play(&mut t, 0.0, 10.0, 200.0, &mut clock);
+        t.paused(true, clock);
+        assert!(t.hand_off(true, clock, || "b".into()).is_some());
+        t.paused(false, clock);
+        play(&mut t, 10.0, 12.0, 200.0, &mut clock);
+        assert_eq!(t.close(clock).unwrap().session.id, "b");
+        // Handed off twice in a row, still paused.
+        t.loaded(session("a", 1), SRC, 0.0, clock);
+        play(&mut t, 0.0, 10.0, 200.0, &mut clock);
+        assert!(t.hand_off(false, clock, || "b".into()).is_some());
+        t.paused(true, clock);
+        assert_eq!(t.hand_off(true, clock, || "x".into()), None);
+        t.paused(false, clock);
+        play(&mut t, 10.0, 12.0, 200.0, &mut clock);
+        assert_eq!(t.close(clock).unwrap().session.id, "b");
+        // Another track loaded meanwhile: the handed one is forgotten.
+        t.loaded(session("c", 3), SRC, 0.0, clock);
+        play(&mut t, 0.0, 5.0, 200.0, &mut clock);
+        t.hand_off(false, clock, || "d".into());
+        t.loaded(session("e", 4), SRC, 0.0, clock);
+        t.paused(true, clock);
+        t.paused(false, clock);
+        play(&mut t, 0.0, 2.0, 200.0, &mut clock);
+        assert_eq!(t.close(clock).unwrap().session.id, "e");
     }
 
     #[test]

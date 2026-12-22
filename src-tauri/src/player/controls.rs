@@ -55,8 +55,14 @@ impl Player {
     /// Pause does nothing when nothing is loaded, except cancel a pending try or load. Play
     /// while the track is being resolved leaves the resolution going (#269).
     pub(super) async fn set_paused(&mut self, paused: bool) {
-        if paused && self.network.pending() {
-            self.cancel_connection_retry();
+        if self.network.pending() {
+            if paused {
+                self.cancel_connection_retry();
+            } else if let Some(id) = self.queue.current() {
+                // `loading` is set while the try waits: checked first, or Play would be
+                // taken for one during a load and ignored (#289).
+                self.load_current(id, self.state.time_pos);
+            }
         } else if self.loaded {
             self.engine_op(Op::SetPaused(paused)).await;
         } else if self.state.loading {

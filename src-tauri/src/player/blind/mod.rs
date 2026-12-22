@@ -385,7 +385,7 @@ impl Player {
             h.abort();
         }
         self.preloading = false;
-        self.next_loaded = None;
+        self.next.forget();
         self.loaded = false;
         self.opening = crate::player::actor::Opening::Idle;
         self.queue = blind.saved;

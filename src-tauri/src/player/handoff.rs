@@ -57,9 +57,10 @@ impl Player {
             position: self.state.time_pos,
             tracks: self.tidal.cache.get_many(ids),
         };
+        let was_paused = self.state.paused;
         self.set_paused(true).await;
         // The other device goes on: this listen ends here (#34).
-        self.log_close();
+        self.log_hand_off(was_paused);
         tracing::info!(
             "playback handed off: track {} at {:.0} s",
             current.0,
