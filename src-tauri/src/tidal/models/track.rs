@@ -148,4 +148,8 @@ pub struct LibraryList<T> {
     /// Count announced by the API (`totalNumberOfItems`, unavailable items included), if
     /// known: it can exceed `items.len()` without the list being cut.
     pub total: Option<u32>,
+    /// Liked tracks only (#309): given back to `library_tracks`, which answers `null` if the
+    /// list has not changed since.
+    #[serde(default)]
+    pub revision: Option<String>,
 }

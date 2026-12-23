@@ -121,3 +121,27 @@ async fn live_playlist_etag() {
     assert_ne!(tags[0], tags[1], "ETag unchanged after an add");
     assert_ne!(tags[1], tags[2], "ETag unchanged after a removal");
 }
+
+/// Liked tracks (#309), read only: asked again with their revision, they are not downloaded; with
+/// another ETag, they are.
+#[tokio::test]
+#[ignore = "network and TIDAL session required"]
+async fn live_liked_revision() {
+    let client = client().await;
+    let start = Instant::now();
+    let full = client.favorite_tracks().await.unwrap();
+    let full_time = start.elapsed();
+    let revision = full.revision.clone().expect("no ETag on the liked tracks");
+    let start = Instant::now();
+    let same = client.favorite_tracks_since(Some(&revision)).await.unwrap();
+    println!(
+        "{} liked tracks: full read {full_time:?}, asked again {:?}",
+        full.items.len(),
+        start.elapsed()
+    );
+    assert!(same.is_none());
+    let (read_at, _) = revision.split_once(':').unwrap();
+    let other = format!("{read_at}:\"1\"");
+    let changed = client.favorite_tracks_since(Some(&other)).await.unwrap();
+    assert_eq!(changed.map(|l| l.items.len()), Some(full.items.len()));
+}

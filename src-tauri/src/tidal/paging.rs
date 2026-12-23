@@ -6,12 +6,14 @@ use std::future::Future;
 use std::pin::Pin;
 use std::task::Poll;
 
+use reqwest::StatusCode;
 use serde::de::DeserializeOwned;
 
-use super::Result;
-use super::api::TidalClient;
+use super::api::{API_V1, Call, TidalClient};
 use super::models::LibraryList;
 use super::raw::RawPage;
+use super::request::etag;
+use super::{Result, TidalError};
 
 /// Most page requests in flight for one list.
 const CONCURRENCY: usize = 4;
@@ -39,7 +41,35 @@ impl TidalClient {
         page_size: u32,
         max: usize,
     ) -> Result<LibraryList<T>> {
-        let first: RawPage<T> = self.page(path, params, page_size, 0).await?;
+        self.get_list_since(path, params, page_size, max, None)
+            .await?
+            .ok_or_else(|| TidalError::Decode(format!("{path}: unchanged without an ETag")))
+    }
+
+    /// `None` if the list still has the ETag `known` (a single request, without an answer to
+    /// download), otherwise the list, with its ETag as `revision` (#309).
+    pub(super) async fn get_list_since<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        params: &[(&str, String)],
+        page_size: u32,
+        max: usize,
+        known: Option<&str>,
+    ) -> Result<Option<LibraryList<T>>> {
+        let query = page_query(params, page_size, 0);
+        let resp = self
+            .call(&Call {
+                if_none_match: known,
+                ..Call::get(API_V1, path, &query)
+            })
+            .await?;
+        if resp.status() == StatusCode::NOT_MODIFIED {
+            return Ok(None);
+        }
+        // The first page's: a change during the read of the others gives an ETag already out of
+        // date, so one more full read next time, never a change missed.
+        let revision = etag(&resp);
+        let first: RawPage<T> = resp.json().await.map_err(|e| super::json_error(path, e))?;
         let total = first.total_number_of_items;
         let mut received = first.items.len();
         let mut out = first.items;
@@ -80,11 +110,12 @@ impl TidalClient {
         }
         let truncated = is_truncated(out.len(), max, total, offset, received, page_size);
         out.truncate(max);
-        Ok(LibraryList {
+        Ok(Some(LibraryList {
             items: out,
             truncated,
             total,
-        })
+            revision,
+        }))
     }
 
     async fn page<T: DeserializeOwned>(
@@ -94,11 +125,19 @@ impl TidalClient {
         page_size: u32,
         offset: u32,
     ) -> Result<RawPage<T>> {
-        let mut query = params.to_vec();
-        query.push(("limit", page_size.to_string()));
-        query.push(("offset", offset.to_string()));
-        self.get(path, &query).await
+        self.get(path, &page_query(params, page_size, offset)).await
     }
+}
+
+fn page_query<'a>(
+    params: &[(&'a str, String)],
+    page_size: u32,
+    offset: u32,
+) -> Vec<(&'a str, String)> {
+    let mut query = params.to_vec();
+    query.push(("limit", page_size.to_string()));
+    query.push(("offset", offset.to_string()));
+    query
 }
 
 /// Offsets of the next wave: enough to fill `missing` items, without exceeding `total`.

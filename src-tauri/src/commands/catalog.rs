@@ -67,10 +67,7 @@ pub async fn playlist(
     revision: Option<String>,
 ) -> CmdResult<Option<PlaylistPage>> {
     check_playlist_uuid(&uuid)?;
-    // A TIDAL ETag is a few dozen characters long; it is only compared.
-    if revision.as_ref().is_some_and(|r| r.len() > 256) {
-        return Err(tr("révision de playlist invalide", "invalid playlist revision").into());
-    }
+    check_revision(revision.as_deref())?;
     let known = revision.as_deref();
     let page = state
         .tidal
@@ -81,6 +78,14 @@ pub async fn playlist(
         snapshots::save_playlist(&state, page);
     }
     Ok(filtered(page))
+}
+
+/// A TIDAL ETag is a few dozen characters long; it is only compared or sent back to TIDAL.
+fn check_revision(revision: Option<&str>) -> CmdResult<()> {
+    if revision.is_some_and(|r| r.len() > 256) {
+        return Err(tr("révision de la liste invalide", "invalid list revision").into());
+    }
+    Ok(())
 }
 
 pub(super) fn check_playlist_uuid(uuid: &str) -> CmdResult<()> {
@@ -145,14 +150,22 @@ pub async fn library_mixes(
     Ok(mixes)
 }
 
+/// Liked tracks, or `null` if they have not changed since `revision` (that of the copy already
+/// displayed, #309).
 #[tauri::command]
 pub async fn library_tracks(
     app: AppHandle,
     state: State<'_, AppState>,
-) -> CmdResult<LibraryList<TrackEntry>> {
-    let tracks = state.tidal.favorite_tracks().await.map_err(err)?;
-    snapshots::save_library(&state, LibraryTab::Tracks, &tracks);
-    // The full list updates the hearts (likes made on another device).
+    revision: Option<String>,
+) -> CmdResult<Option<LibraryList<TrackEntry>>> {
+    check_revision(revision.as_deref())?;
+    let read = state.tidal.favorite_tracks_since(revision.as_deref());
+    let tracks = read.await.map_err(err)?;
+    if let Some(tracks) = &tracks {
+        snapshots::save_library(&state, LibraryTab::Tracks, tracks);
+    }
+    // The full list updates the hearts (likes made on another device). Also when nothing changed:
+    // this reads them if that failed at launch, otherwise they come from memory.
     super::collection::emit_likes(&app, &state).await;
     Ok(tracks)
 }

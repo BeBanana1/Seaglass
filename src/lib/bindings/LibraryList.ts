@@ -13,4 +13,9 @@ truncated: boolean,
  * Count announced by the API (`totalNumberOfItems`, unavailable items included), if
  * known: it can exceed `items.len()` without the list being cut.
  */
-total: number | null, };
+total: number | null, 
+/**
+ * Liked tracks only (#309): given back to `library_tracks`, which answers `null` if the
+ * list has not changed since.
+ */
+revision: string | null, };

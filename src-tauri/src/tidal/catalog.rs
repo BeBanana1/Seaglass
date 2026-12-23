@@ -20,7 +20,7 @@ use super::raw::{
     self, RawAlbumFull, RawArtistFull, RawFavorite, RawPage, RawPlaylistEntry, RawSearch, RawTrack,
     image_url,
 };
-use super::{Result, TidalError};
+use super::{Result, TidalError, revision};
 
 /// Page size of the paged lists.
 pub(super) const PAGE_SIZE: u32 = 100;
@@ -105,21 +105,39 @@ impl TidalClient {
 
     /// Favorite tracks, most recent first, with the date of the like.
     pub async fn favorite_tracks(&self) -> Result<LibraryList<TrackEntry>> {
-        let raw: LibraryList<RawFavorite<RawTrack>> = self.favorites("tracks").await?;
+        self.favorite_tracks_since(None).await?.ok_or_else(|| {
+            TidalError::Decode("favorites/tracks: list missing without a revision".into())
+        })
+    }
+
+    /// `None` if they did not change since `known` (the `revision` of a list read less than a day
+    /// ago), otherwise the whole list (#309).
+    pub async fn favorite_tracks_since(
+        &self,
+        known: Option<&str>,
+    ) -> Result<Option<LibraryList<TrackEntry>>> {
+        let now = revision::now_secs();
+        let known = known.and_then(|r| revision::usable(r, now));
+        let read = self.favorites_since("tracks", known).await?;
+        let Some(raw): Option<LibraryList<RawFavorite<RawTrack>>> = read else {
+            return Ok(None);
+        };
+        let etag = raw.revision.clone();
         self.availability.record(
             raw.items
                 .iter()
                 .map(|f| (f.item.track_id(), f.item.streamable())),
         );
-        let list = map_list(raw, |items| {
+        let mut list = map_list(raw, |items| {
             self.remember_entries(raw::favorite_entries(items))
         });
+        list.revision = etag.map(|etag| revision::dated(&etag, now));
         // Full list: it is authoritative for the hearts (likes made on another device).
         if !list.truncated {
             let ids = list.items.iter().map(|e| e.track.id).collect();
             self.likes.replace(LikedKind::Tracks(ids));
         }
-        Ok(list)
+        Ok(Some(list))
     }
 
     pub async fn favorite_albums(&self) -> Result<LibraryList<AlbumSummary>> {
@@ -174,8 +192,18 @@ impl TidalClient {
     }
 
     async fn favorites<T: DeserializeOwned>(&self, kind: &str) -> Result<LibraryList<T>> {
+        self.favorites_since(kind, None)
+            .await?
+            .ok_or_else(|| TidalError::Decode(format!("favorites/{kind}: unchanged")))
+    }
+
+    async fn favorites_since<T: DeserializeOwned>(
+        &self,
+        kind: &str,
+        known: Option<&str>,
+    ) -> Result<Option<LibraryList<T>>> {
         let user = self.user_id().await?;
-        self.get_list(
+        self.get_list_since(
             &format!("users/{user}/favorites/{kind}"),
             &[
                 ("order", "DATE".to_owned()),
@@ -183,6 +211,7 @@ impl TidalClient {
             ],
             PAGE_SIZE,
             LIBRARY_MAX,
+            known,
         )
         .await
     }
@@ -207,11 +236,13 @@ impl TidalClient {
     }
 }
 
-/// Converts the items of a list while keeping what it says about its truncation.
+/// Converts the items of a list while keeping what it says about its truncation. The ETag is not a
+/// `revision` that can be given back (`revision.rs`): left out.
 fn map_list<A, B>(list: LibraryList<A>, convert: impl FnOnce(Vec<A>) -> Vec<B>) -> LibraryList<B> {
     LibraryList {
         items: convert(list.items),
         truncated: list.truncated,
         total: list.total,
+        revision: None,
     }
 }

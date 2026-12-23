@@ -17,6 +17,7 @@ use super::models::PlaylistPage;
 #[cfg(desktop)]
 use super::models::TrackEntry;
 use super::raw::{self, RawPlaylist, RawTrack};
+use super::request::etag;
 use super::{Result, TidalError};
 
 /// Most playlists kept.
@@ -112,11 +113,7 @@ impl TidalClient {
     async fn playlist_head(&self, uuid: &str) -> Result<(RawPlaylist, Option<String>)> {
         let path = format!("playlists/{uuid}");
         let resp = self.call(&Call::get(API_V1, &path, &[])).await?;
-        let etag = resp
-            .headers()
-            .get(reqwest::header::ETAG)
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_owned);
+        let etag = etag(&resp);
         let head = resp.json().await.map_err(|e| super::json_error(&path, e))?;
         Ok((head, etag))
     }

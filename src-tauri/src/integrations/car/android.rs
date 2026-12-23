@@ -87,10 +87,11 @@ async fn tracks_of(app: &tauri::AppHandle, pin: &Pin) -> Result<Vec<Track>, CarE
                 .tracks
         }
         Pin::LikedTracks => entries(
-            catalog::library_tracks(app.clone(), state)
+            catalog::library_tracks(app.clone(), state, None)
                 .await
                 .map_err(CarError::io)?
-                .items,
+                .map(|list| list.items)
+                .unwrap_or_default(),
         ),
         Pin::Later => later::save_for_later(app.clone(), state)
             .await

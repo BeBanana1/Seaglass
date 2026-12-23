@@ -74,8 +74,10 @@ async function pinTracks(pin: Pin): Promise<TrackId[]> {
       const page = await commands.playlist(pin.uuid);
       return page ? sorted(page.tracks, pin.uuid, PLAYLIST_DEFAULT_SORT) : [];
     }
-    case "likedTracks":
-      return sorted((await commands.libraryTracks()).items, "likedTracks", LIKED_DEFAULT_SORT);
+    case "likedTracks": {
+      const list = await commands.libraryTracks();
+      return list ? sorted(list.items, "likedTracks", LIKED_DEFAULT_SORT) : [];
+    }
     case "mix":
       return (await commands.mix(pin.id)).tracks.map((track) => track.id);
     case "later":
