@@ -13,6 +13,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.233
+
+- Library: the number of items of each tab shows as soon as the library opens, without opening the tab first (#328).
+
 ## 0.5.232
 
 - Android: the mini player and the navigation come back when Back closes the keyboard (#325).

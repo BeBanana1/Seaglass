@@ -43,6 +43,7 @@ import type { Lang } from "./bindings/Lang";
 import type { LanguagePref } from "./bindings/LanguagePref";
 import type { LastFmStatus } from "./bindings/LastFmStatus";
 import type { LaterItem } from "./bindings/LaterItem";
+import type { LibraryCounts } from "./bindings/LibraryCounts";
 import type { LibraryExportProgress } from "./bindings/LibraryExportProgress";
 import type { LibraryExportReport } from "./bindings/LibraryExportReport";
 import type { LibraryList } from "./bindings/LibraryList";
@@ -177,6 +178,7 @@ export type { Lang } from "./bindings/Lang";
 export type { LanguagePref } from "./bindings/LanguagePref";
 export type { LastFmStatus } from "./bindings/LastFmStatus";
 export type { LaterItem } from "./bindings/LaterItem";
+export type { LibraryCounts } from "./bindings/LibraryCounts";
 export type { LibraryExportProgress } from "./bindings/LibraryExportProgress";
 export type { LibraryExportReport } from "./bindings/LibraryExportReport";
 export type { LibraryList } from "./bindings/LibraryList";
@@ -244,6 +246,7 @@ export type { SmartSort } from "./bindings/SmartSort";
 export type { SortKey } from "./bindings/SortKey";
 export type { StatsPeriod } from "./bindings/StatsPeriod";
 export type { StreamFormat } from "./bindings/StreamFormat";
+export type { TabCount } from "./bindings/TabCount";
 export type { Theme } from "./bindings/Theme";
 export type { Track } from "./bindings/Track";
 export type { TrackEntry } from "./bindings/TrackEntry";
@@ -404,6 +407,8 @@ export const commands = {
   /** Copy of the tab saved at the last launch (gitea#181), without network; no mixes. */
   cachedLibrary: (tab: "tracks" | "albums" | "artists" | "playlists") =>
     invoke<LibraryList<unknown> | null>("cached_library", { tab }),
+  /** Sizes of the copies kept on disk, `null` for a tab without a copy (#328). */
+  libraryCounts: () => invoke<LibraryCounts>("library_counts"),
   mix: (id: string) => invoke<MixPage>("mix", { id }),
   radio: (seed: RadioSeed, id: number) => invoke<RadioPage>("radio", { seed, id }),
   libraryMixes: () => invoke<MixSummary[]>("library_mixes"),

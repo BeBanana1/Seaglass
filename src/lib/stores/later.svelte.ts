@@ -7,6 +7,8 @@ import { pushToast, pushUndoToast } from "./toasts.svelte";
 import { t } from "../i18n.svelte";
 
 export const later = $state<{
+  /** Read since the sign-in: before that, the empty sets mean nothing. */
+  loaded: boolean;
   tracks: Set<number>;
   albums: Set<number>;
   artists: Set<number>;
@@ -14,6 +16,7 @@ export const later = $state<{
   /** Writes in progress, by `kind:id` key. */
   pending: Set<string>;
 }>({
+  loaded: false,
   tracks: new Set(),
   albums: new Set(),
   artists: new Set(),
@@ -22,6 +25,7 @@ export const later = $state<{
 });
 
 function apply(ids: LikedIds) {
+  later.loaded = true;
   later.tracks = new Set(ids.tracks);
   later.albums = new Set(ids.albums);
   later.artists = new Set(ids.artists);
@@ -68,6 +72,7 @@ export async function loadLater() {
 
 export function clearLater() {
   apply({ tracks: [], albums: [], artists: [], playlists: [], mixes: [] });
+  later.loaded = false;
 }
 
 /**

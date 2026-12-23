@@ -7,6 +7,8 @@ import { pushToast, pushUndoToast } from "./toasts.svelte";
 import { t } from "../i18n.svelte";
 
 export const likes = $state<{
+  /** Read since the sign-in: before that, the empty sets mean nothing. */
+  loaded: boolean;
   tracks: Set<TrackId>;
   albums: Set<number>;
   artists: Set<number>;
@@ -15,6 +17,7 @@ export const likes = $state<{
   /** Writes in progress, by `targetKey`. */
   pending: Set<string>;
 }>({
+  loaded: false,
   tracks: new Set(),
   albums: new Set(),
   artists: new Set(),
@@ -24,6 +27,7 @@ export const likes = $state<{
 });
 
 function apply(ids: LikedIds) {
+  likes.loaded = true;
   likes.tracks = new Set(ids.tracks);
   likes.albums = new Set(ids.albums);
   likes.artists = new Set(ids.artists);
@@ -73,6 +77,7 @@ export async function loadLikes() {
 
 export function clearLikes() {
   apply({ tracks: [], albums: [], artists: [], playlists: [], mixes: [] });
+  likes.loaded = false;
 }
 
 /** Library tab that lists this kind of favorite. */

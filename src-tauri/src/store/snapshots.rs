@@ -5,6 +5,8 @@
 //! clock (the largest + 1), updated on write as on read: it orders the copies for pruning,
 //! without depending on the system's time.
 
+use std::collections::HashMap;
+
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -99,6 +101,19 @@ impl Store {
         Ok(())
     }
 
+    /// Sizes of the copies whose key starts with `prefix`, without reading them (#328).
+    pub fn snapshot_sizes(&self, prefix: &str) -> Result<HashMap<String, usize>> {
+        let db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
+        let sizes = db
+            .conn
+            .prepare("SELECT key, size FROM snapshots WHERE substr(key, 1, ?1) = ?2")?
+            .query_map(params![prefix.len() as i64, prefix], |r| {
+                Ok((r.get(0)?, r.get::<_, i64>(1)?.max(0) as usize))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(sizes)
+    }
+
     pub fn remove_snapshot(&self, key: &str) -> Result<()> {
         let db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
         db.conn
@@ -158,6 +173,18 @@ mod tests {
         assert_eq!(store.get_snapshot::<Vec<u32>>("a").unwrap(), Some(vec![3]));
         store.remove_snapshot("a").unwrap();
         assert_eq!(store.get_snapshot::<Vec<u32>>("a").unwrap(), None);
+    }
+
+    #[test]
+    fn sizes_of_a_group_leave_the_copies_alone() {
+        let store = Store::in_memory().unwrap();
+        store.put_snapshot("p:a", &"a", 3, None).unwrap();
+        store.put_snapshot("q:c", &"c", 9, None).unwrap();
+        store.put_snapshot("p:b", &"b", 0, None).unwrap();
+        let before = keys(&store);
+        let sizes = store.snapshot_sizes("p:").unwrap();
+        assert_eq!(sizes, HashMap::from([("p:a".into(), 3), ("p:b".into(), 0)]));
+        assert_eq!(keys(&store), before);
     }
 
     #[test]
