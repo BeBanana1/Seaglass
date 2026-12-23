@@ -13,6 +13,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.232
+
+- Android: the mini player and the navigation come back when Back closes the keyboard (#325).
+
 ## 0.5.231
 
 - Liked tracks: no longer downloaded whole at their first opening after each launch when nothing changed (#309).

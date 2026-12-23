@@ -20,6 +20,7 @@ import { clearFeedCache } from "../views/Feed.svelte";
 import { clearSearchCache } from "../views/Search.svelte";
 import { remoteControl, selectPhone } from "../lib/stores/remoteControl.svelte";
 import { current, go } from "../lib/stores/nav.svelte";
+import { Typing } from "./typing.svelte";
 
 /** Clears all per-account frontend stores and view caches on sign-out or session loss. */
 export function clearSessionStores() {
@@ -43,8 +44,8 @@ export class Shell {
   driveOpen = $state(false);
   /** "Now playing" opened from the Android notification (gitea#240): the page below is any page. */
   nowPlayingFromOutside = false;
-  // Android: a text field has the focus, so the keyboard is open (gitea#151).
-  typing = $state(false);
+  /** Android: hides the mini player and the navigation while typing. */
+  readonly typing = new Typing();
 
   // Saved session not restored because of a passing error (no network yet when launched
   // with Windows, TIDAL outage): the refresh token is kept, so it retries instead of asking

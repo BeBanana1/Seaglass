@@ -13,8 +13,7 @@ import { appWindow, setFullscreen } from "../lib/stores/window.svelte";
 import { openTidalLink } from "../lib/links";
 import { selection } from "../lib/stores/selection.svelte";
 
-// Android: mini player and navigation hidden while typing, as in native apps; otherwise
-// they would take the place of the results above the keyboard (gitea#151).
+// Fields that never open the keyboard (`typing.svelte.ts`).
 const NOT_TEXT = new Set([
   "button",
   "checkbox",
@@ -33,7 +32,7 @@ function isTextField(el: EventTarget | null): boolean {
 
 export function onFocusChange(shell: Shell, e: FocusEvent) {
   if (!platform.mobile) return;
-  shell.typing = isTextField(e.type === "focusin" ? e.target : e.relatedTarget);
+  shell.typing.focused = isTextField(e.type === "focusin" ? e.target : e.relatedTarget);
 }
 
 export function onKeydown(shell: Shell, e: KeyboardEvent) {
