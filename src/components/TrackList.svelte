@@ -8,6 +8,7 @@
   import { platform } from "../lib/platform.svelte";
   import { selection, type SelectionList } from "../lib/stores/selection.svelte";
   import { selectionMenu } from "../lib/selectionActions";
+  import { rowKeys } from "../lib/trackOrder";
   import type { TrackId } from "../lib/ipc";
 
   let {
@@ -23,6 +24,7 @@
     notes,
     onRemoveSelected,
     context,
+    view,
   }: {
     /** Playback context: playing a track queues the whole list, in this order. */
     tracks: Track[];
@@ -52,6 +54,8 @@
      * (filter, gitea#496); without it, the displayed list.
      */
     context?: (index: number) => { ids: TrackId[]; start: number };
+    /** Sort and filter applied to the list: another value shows it from its first rows (#307). */
+    view?: string;
   } = $props();
 
   // Multiple selection (gitea#332): the list registers while it is mounted; leaving it
@@ -106,13 +110,16 @@
   // browser paint between two chunks. Playback keeps the whole list as its context.
   const FIRST_ROWS = 40;
   const ROWS_PER_STEP = 80;
-  let rendered = $state(FIRST_ROWS);
-  const visible = $derived(tracks.length > rendered ? tracks.slice(0, rendered) : tracks);
-
-  $effect(() => {
-    void tracks;
-    rendered = FIRST_ROWS;
+  // Back to the first rows only for another list, sort or filter (#307): an edit or a refresh keeps
+  // the rows already there, otherwise the page shortens and loses its scroll position. A derived
+  // rather than an effect, which would run after the whole new list was rendered in one block.
+  const shownAs = $derived(JSON.stringify([source ?? null, view ?? null]));
+  let rendered = $derived.by(() => {
+    void shownAs;
+    return FIRST_ROWS;
   });
+  const visible = $derived(tracks.length > rendered ? tracks.slice(0, rendered) : tracks);
+  const keys = $derived(rowKeys(tracks));
 
   $effect(() => {
     if (rendered >= tracks.length) return;
@@ -153,7 +160,7 @@
 {/snippet}
 
 <div role="list" bind:this={list} ondragleave={onMove && ((e) => reorder.dragleave(e, list))}>
-  {#each visible as track, i (`${positions?.[i] ?? i}-${track.id}`)}
+  {#each visible as track, i (keys[i])}
     {#if onMove}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div

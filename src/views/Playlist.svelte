@@ -8,6 +8,7 @@
     playContext,
     PLAYLIST_DEFAULT_SORT,
     sortTracks,
+    viewKey,
     type SortKey,
     type TrackSort,
   } from "../lib/trackOrder";
@@ -262,6 +263,7 @@
         tracks={shown.map((l) => l.track)}
         positions={shown.map((l) => l.position)}
         context={(i) => playContext(sorted, shown, i)}
+        view={viewKey(sort, query)}
         source={{ kind: "playlist", uuid: page.playlist.uuid, title: page.playlist.title }}
         numbering={platform.mobile ? "none" : "index"}
         onRemoveFromPlaylist={page.playlist.mine ? removeAt : undefined}
