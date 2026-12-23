@@ -58,7 +58,7 @@ Not covered: anything on a device (frames, battery, memory, real cold start), An
 
 Audit at `1f7139f`, one day after the previous one of the whole repository. It therefore re-reads the fixes made since (`#268` to `#272` and `#276` to `#278`, 169 files, PRs `#279` to `#286`), the areas earlier audits never name (TIDAL library writes, scrobbling, import, statistics and recap, smart lists, export), and runs what they left out: the end-to-end suite and the real mpv window. With `cargo fmt -- --check`, `cargo clippy --all-targets -- -D warnings` (app, `--features e2e`, and relay), `cargo test` (931 app tests, 44 ignored; 38 relay tests), `cargo test live_engine_window -- --ignored` (real mpv), the end-to-end suite (8 of 8, with an already fetched `msedgedriver` of the same major version), `pnpm format:check`, `pnpm check`, `pnpm test` (234 tests), the version check, `cargo audit` (no vulnerability; the same 9 known warnings on the app, none on the relay) and `pnpm audit` (root and `site/`: none; `e2e/`: 1 high, below).
 
-The findings of 2026-12-21 are fixed in the code; two fixes are incomplete (player and UI settings, below). `#275` to `#277` stay open for measurements on the S21.
+The findings of 2026-12-21 are fixed in the code; two fixes are incomplete (player and UI settings, below). `#275` to `#277` stayed open for measurements on the S21 and are closed since; the ping on mobile data is now `#336`.
 
 Checked and sound:
 
