@@ -84,7 +84,8 @@ export async function loadLibrary(tab: LibraryTab, force = false) {
       const cached = await commands.cachedLibrary(tab).catch(() => null);
       if (cached && !slot.items) {
         apply(slot, cached);
-        revision = cached.revision;
+        // `force` reads the whole list, even when there was only a copy to show.
+        if (!force) revision = cached.revision;
       }
     }
     const read = await loaders[tab](revision);

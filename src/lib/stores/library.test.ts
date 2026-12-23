@@ -52,6 +52,16 @@ describe("loadLibrary", () => {
     expect(library.tracks.items).toBe(fresh.items);
   });
 
+  it("reads the whole list on a refresh, even with only a saved copy to show (#309)", async () => {
+    const saved = { ...list(a, b), revision: "1000:etag" };
+    mocks.cachedLibrary.mockResolvedValue(saved);
+    const fresh = list(b);
+    mocks.libraryTracks.mockResolvedValue(fresh);
+    await loadLibrary("tracks", true);
+    expect(mocks.libraryTracks).toHaveBeenCalledExactlyOnceWith(null);
+    expect(library.tracks.items).toBe(fresh.items);
+  });
+
   it("replaces it when something changed, and keeps it after an error", async () => {
     mocks.cachedLibrary.mockResolvedValue(list(a, b));
     const fresh = list(b);

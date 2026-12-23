@@ -116,9 +116,7 @@ impl TidalClient {
         let resp = req.send().await?;
         let path = call.path;
         let status = resp.status();
-        // Only a read sent with an ETag gets a 304, whose caller checks for it.
-        let unchanged = status == StatusCode::NOT_MODIFIED && call.method == Method::GET;
-        if status.is_success() || unchanged {
+        if status.is_success() || is_unchanged(status, call) {
             self.backoff.success();
             return Ok(resp);
         }
@@ -146,6 +144,12 @@ impl TidalClient {
             },
         })
     }
+}
+
+/// A 304 to a read sent with an ETag, whose caller checks for it. Any other 304 is an error: its
+/// empty body would be read as JSON.
+fn is_unchanged(status: StatusCode, call: &Call<'_>) -> bool {
+    status == StatusCode::NOT_MODIFIED && call.method == Method::GET && call.if_none_match.is_some()
 }
 
 /// ETag of an answer.
@@ -205,5 +209,29 @@ impl RawApiError {
     fn message(self) -> Option<String> {
         self.user_message
             .or_else(|| self.errors.into_iter().find_map(|e| e.detail))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use reqwest::{Method, StatusCode};
+
+    use super::{API_V1, Call, is_unchanged};
+
+    #[test]
+    fn only_a_read_with_an_etag_can_be_unchanged() {
+        let read = Call::get(API_V1, "users/1/favorites/tracks", &[]);
+        let known = Call {
+            if_none_match: Some("\"1\""),
+            ..read.clone()
+        };
+        let write = Call {
+            method: Method::POST,
+            ..known.clone()
+        };
+        assert!(is_unchanged(StatusCode::NOT_MODIFIED, &known));
+        assert!(!is_unchanged(StatusCode::OK, &known));
+        assert!(!is_unchanged(StatusCode::NOT_MODIFIED, &read));
+        assert!(!is_unchanged(StatusCode::NOT_MODIFIED, &write));
     }
 }
