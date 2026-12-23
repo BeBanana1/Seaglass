@@ -77,6 +77,7 @@ impl TidalClient {
             total: Some(u32::try_from(entries.len()).unwrap_or(u32::MAX)),
             items,
             truncated,
+            revision: None,
         })
     }
 

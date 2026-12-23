@@ -1,7 +1,7 @@
 //! Copies of the lists kept from one launch to the next (gitea#181): playlist pages and library
 //! tabs. The UI displays the copy at once, then the up to date version: a
-//! playlist is revalidated by its ETag (gitea#152), a library tab is always read again
-//! in full (the API gives no revision).
+//! playlist is revalidated by its ETag (gitea#152), the liked tracks too for a day (#309), and
+//! the other library tabs, much shorter, are always read again in full.
 //!
 //! Writes and reads on a blocking thread (`spawn_blocking`): the database is shared
 //! with the queue saving. Writes are not awaited; two writes
@@ -219,8 +219,17 @@ mod tests {
             }],
             truncated: false,
             total: Some(1),
+            revision: None,
         };
         let json = serde_json::to_value(CachedLibrary::Artists(list.clone())).unwrap();
         assert_eq!(json, serde_json::to_value(&list).unwrap());
+    }
+
+    /// A copy saved before #309 is still shown; without a revision, it is read again in full.
+    #[test]
+    fn a_copy_without_a_revision_is_still_read() {
+        let json = r#"{"items":[],"truncated":false,"total":3}"#;
+        let list: LibraryList<TrackEntry> = serde_json::from_str(json).unwrap();
+        assert_eq!((list.total, list.revision), (Some(3), None));
     }
 }

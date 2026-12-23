@@ -116,7 +116,9 @@ impl TidalClient {
         let resp = req.send().await?;
         let path = call.path;
         let status = resp.status();
-        if status.is_success() {
+        // Only a read sent with an ETag gets a 304, whose caller checks for it.
+        let unchanged = status == StatusCode::NOT_MODIFIED && call.method == Method::GET;
+        if status.is_success() || unchanged {
             self.backoff.success();
             return Ok(resp);
         }
@@ -146,6 +148,12 @@ impl TidalClient {
     }
 }
 
+/// ETag of an answer.
+pub(super) fn etag(resp: &reqwest::Response) -> Option<String> {
+    let value = resp.headers().get(reqwest::header::ETAG)?;
+    value.to_str().ok().map(str::to_owned)
+}
+
 /// A request to the API: GET by default, or a write with a form and an ETag.
 #[derive(Clone)]
 pub(super) struct Call<'a> {
@@ -157,7 +165,8 @@ pub(super) struct Call<'a> {
     pub form: Option<&'a [(&'a str, String)]>,
     /// JSON:API body (`application/vnd.api+json`), for `openapi.tidal.com`.
     pub json: Option<&'a serde_json::Value>,
-    /// ETag of the resource: TIDAL refuses a playlist change without it.
+    /// ETag of the resource: TIDAL refuses a playlist change without it, and answers 304 to a
+    /// read if nothing changed (#309).
     pub if_none_match: Option<&'a str>,
     /// Extra headers (streaming session of a stream request, #34).
     pub headers: &'a [(&'a str, &'a str)],

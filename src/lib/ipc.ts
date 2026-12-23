@@ -407,7 +407,9 @@ export const commands = {
   mix: (id: string) => invoke<MixPage>("mix", { id }),
   radio: (seed: RadioSeed, id: number) => invoke<RadioPage>("radio", { seed, id }),
   libraryMixes: () => invoke<MixSummary[]>("library_mixes"),
-  libraryTracks: () => invoke<LibraryList<TrackEntry>>("library_tracks"),
+  /** `null` if the liked tracks have not changed since `revision` (#309). */
+  libraryTracks: (revision: string | null = null) =>
+    invoke<LibraryList<TrackEntry> | null>("library_tracks", { revision }),
   libraryAlbums: () => invoke<LibraryList<AlbumSummary>>("library_albums"),
   libraryArtists: () => invoke<LibraryList<ArtistSummary>>("library_artists"),
   libraryPlaylists: () => invoke<LibraryList<PlaylistSummary>>("library_playlists"),

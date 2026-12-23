@@ -26,8 +26,8 @@ import type {
 // 12,345 (`?truncated=nototal`: unknown total).
 function libraryList<T>(items: T[]): LibraryList<T> {
   const mode = params.get("truncated");
-  if (!mode) return { items, truncated: false, total: items.length };
-  return { items, truncated: true, total: mode === "nototal" ? null : 12345 };
+  if (!mode) return { items, truncated: false, total: items.length, revision: null };
+  return { items, truncated: true, total: mode === "nototal" ? null : 12345, revision: null };
 }
 
 const liked = new Set<number>(fx.library.tracks.map((t) => t.id));

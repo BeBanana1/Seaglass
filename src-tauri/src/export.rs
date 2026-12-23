@@ -355,6 +355,7 @@ mod tests {
             items,
             truncated: false,
             total: None,
+            revision: None,
         }
     }
 

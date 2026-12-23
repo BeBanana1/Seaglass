@@ -15,6 +15,7 @@ const list = (...items: TrackEntry[]): LibraryList<TrackEntry> => ({
   items: structuredClone(items),
   truncated: false,
   total: items.length,
+  revision: null,
 });
 
 describe("loadLibrary", () => {
@@ -32,6 +33,23 @@ describe("loadLibrary", () => {
     await loadLibrary("tracks");
     expect(library.tracks.items).toBe(saved.items);
     expect(library.tracks.loading).toBe(false);
+  });
+
+  it("asks only whether the saved copy changed when it has a revision (#309)", async () => {
+    const saved = { ...list(a, b), revision: "1000:etag" };
+    mocks.cachedLibrary.mockResolvedValue(saved);
+    mocks.libraryTracks.mockResolvedValue(null);
+    await loadLibrary("tracks");
+    expect(mocks.libraryTracks).toHaveBeenCalledWith("1000:etag");
+    expect(library.tracks.items).toBe(saved.items);
+    expect(library.tracks.total).toBe(2);
+    expect(library.tracks.loading).toBe(false);
+    // "Refresh" reads the whole list: it also brings what the revision does not cover.
+    const fresh = list(b);
+    mocks.libraryTracks.mockResolvedValue(fresh);
+    await loadLibrary("tracks", true);
+    expect(mocks.libraryTracks).toHaveBeenLastCalledWith(null);
+    expect(library.tracks.items).toBe(fresh.items);
   });
 
   it("replaces it when something changed, and keeps it after an error", async () => {

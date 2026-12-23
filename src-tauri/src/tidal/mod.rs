@@ -54,6 +54,7 @@ mod rank;
 mod raw;
 mod releases;
 mod request;
+mod revision;
 pub mod rewind;
 mod session;
 pub mod soundtracks;

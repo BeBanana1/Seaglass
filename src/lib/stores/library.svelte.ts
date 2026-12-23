@@ -55,7 +55,10 @@ export function clearLibrary() {
 }
 
 // Mixes come as a plain list (cursor, no cap); the rest as a `LibraryList`.
-const loaders: Record<LibraryTab, () => Promise<unknown[] | LibraryList<unknown>>> = {
+// `revision`: that of the copy shown. Only the liked tracks have one, and give `null` when they have
+// not changed since (#309).
+type Loader = (revision: string | null) => Promise<unknown[] | LibraryList<unknown> | null>;
+const loaders: Record<LibraryTab, Loader> = {
   playlists: commands.libraryPlaylists,
   mixes: commands.libraryMixes,
   albums: commands.libraryAlbums,
@@ -67,20 +70,25 @@ const loaders: Record<LibraryTab, () => Promise<unknown[] | LibraryList<unknown>
 /** Loads the tab if it is not loaded yet (`force` to refresh).
  *
  * First load after launch (gitea#181): the copy saved during the previous run shows at once,
- * then the whole list is read again and replaces it (the API does not say whether it
- * changed). An error on that read leaves the copy shown, with a toast. */
+ * then the whole list is read again and replaces it, unless the copy has a revision and nothing
+ * changed since (#309). An error on that read leaves the copy shown, with a toast. */
 export async function loadLibrary(tab: LibraryTab, force = false) {
   const slot = library[tab];
   if (slot.loading || (slot.items && !force)) return;
   slot.loading = true;
   slot.error = null;
+  let revision: string | null = null;
   try {
     // No copy on disk for mixes or for "Save for later".
     if (!slot.items && tab !== "mixes" && tab !== "later") {
       const cached = await commands.cachedLibrary(tab).catch(() => null);
-      if (cached && !slot.items) apply(slot, cached);
+      if (cached && !slot.items) {
+        apply(slot, cached);
+        revision = cached.revision;
+      }
     }
-    apply(slot, await loaders[tab]());
+    const read = await loaders[tab](revision);
+    if (read) apply(slot, read);
   } catch (e) {
     if (slot.items) pushToast({ level: "error", message: String(e) });
     else slot.error = String(e);
@@ -91,7 +99,7 @@ export async function loadLibrary(tab: LibraryTab, force = false) {
 
 function apply(slot: Slot<unknown>, result: unknown[] | LibraryList<unknown>) {
   const list = Array.isArray(result) ? { items: result, truncated: false, total: null } : result;
-  // Read again, most often for nothing: the same array keeps the page as it is (#308).
+  // Read again, often for nothing: the same array keeps the page as it is (#308).
   if (JSON.stringify(slot.items) !== JSON.stringify(list.items)) slot.items = list.items;
   slot.truncated = list.truncated;
   slot.total = list.total;
