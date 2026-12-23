@@ -233,6 +233,13 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # The plugin's Kotlin (`plugins/seaglass-mobile/android`) and the `tauri-android` module it
+      # builds on, from the cargo registry that clippy fills, then `:app` (one ABI flavor is
+      # enough for the Kotlin) and its manifest merged with the plugins' ones (#271).
+      GRADLE_TASKS: >-
+        :tauri-plugin-seaglass-mobile:compileReleaseKotlin
+        :app:compileArmReleaseKotlin :app:processArmReleaseMainManifest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -245,8 +252,12 @@ jobs:
           components: clippy
           targets: aarch64-linux-android
 
-      - name: NDK
+      # JDK 17 pinned from the image rather than its default `JAVA_HOME`, which may move on. Set
+      # from the shell: the `env` context does not have the image's own variables.
+      - name: NDK and JDK
         run: |
+          test -x "$JAVA_HOME_17_X64/bin/java"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           bin="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           test -x "$bin/aarch64-linux-android24-clang"
           echo "CC_aarch64_linux_android=$bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
@@ -271,20 +282,28 @@ jobs:
           mkdir -p "$WRY_ANDROID_KOTLIN_FILES_OUT_DIR"
           cargo clippy --all-targets --target aarch64-linux-android -- -D warnings
 
-      # The plugin's Kotlin (`plugins/seaglass-mobile/android`) and the `tauri-android` module it
-      # builds on, from the cargo registry that clippy just filled, then `:app` (one ABI flavor
-      # is enough for the Kotlin) and its manifest merged with the plugins' ones (#271).
-      # `gradlew` is not executable in the repository (Windows).
-      # JDK 17 pinned from the image rather than its default `JAVA_HOME`, which may move on.
-      - name: Kotlin
+      # Maven Central sometimes refuses a runner (429, twice on 2026-12-22). A dry run downloads
+      # all that the tasks need without compiling, so it can be tried again, while an error in the
+      # Kotlin still fails at once in the next step. `gradlew` is not executable in the repository
+      # (Windows).
+      - name: Gradle dependencies
         working-directory: src-tauri/gen/android
-        env:
-          JAVA_HOME: ${{ env.JAVA_HOME_17_X64 }}
         run: |
           test -f tauri.settings.gradle || { echo "::error::tauri.settings.gradle was not generated"; exit 1; }
           test -f app/src/main/java/dev/seaglass/app/generated/TauriActivity.kt || { echo "::error::the Kotlin glue was not generated"; exit 1; }
-          bash gradlew :tauri-plugin-seaglass-mobile:compileReleaseKotlin \
-            :app:compileArmReleaseKotlin :app:processArmReleaseMainManifest --no-daemon
+          for pause in 30 60 120 0; do
+            if bash gradlew $GRADLE_TASKS --no-daemon --dry-run; then exit 0; fi
+            if [ "$pause" -gt 0 ]; then
+              echo "::warning::Gradle dependencies not downloaded, trying again in $pause s"
+              sleep "$pause"
+            fi
+          done
+          exit 1
+
+      # Reuses the configuration cache entry of the dry run.
+      - name: Kotlin
+        working-directory: src-tauri/gen/android
+        run: bash gradlew $GRADLE_TASKS --no-daemon
 
   # End-to-end smoke tests (#111, docs/release.md), in parallel with `windows` (#146): the real
   # app built with the `e2e` feature (fake TIDAL server, fake engine, secrets in memory), started

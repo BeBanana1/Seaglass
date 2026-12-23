@@ -1,5 +1,5 @@
-# svgo 4.1 (from astro) still asks for css-what 7 and css-select 6 (css-what 7), which are
-# affected by GHSA-9j36-46c5-8qff, GHSA-2xp8-p559-r942 and GHSA-4x64-245j-54h4; css-what 8.1
-# fixes all three (ESM-only, supported on Node 24).
+# svgo (from astro) is left out ("-"): astro only loads it for `svgoOptimizer`, which the site does
+# not use, and it keeps asking for versions of css-what and domutils affected by advisories (the
+# latest: GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr, through css-select 6).
 overrides:
-  css-what: ^8.1.0
+  svgo: "-"
