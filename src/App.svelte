@@ -22,6 +22,7 @@
   import { Shell } from "./app/shell.svelte";
   import { canClose, closeTop } from "./app/back";
   import { listenOutside, openShared } from "./app/outside";
+  import { initKeyboard } from "./app/typing.svelte";
   import {
     onContextmenu,
     onFocusChange,
@@ -88,11 +89,13 @@
   });
 
   onMount(async () => {
-    if (platform.mobile)
+    if (platform.mobile) {
       initBackButton(
         () => canClose(shell),
         () => closeTop(shell),
       );
+      initKeyboard(shell.typing);
+    }
     void initActions();
     await Promise.all([
       initLanguage(),
@@ -322,7 +325,7 @@
   </div>
 
   {#if platform.mobile}
-    {#if shell.session && !shell.typing}
+    {#if shell.session && !shell.typing.active}
       {#if selection.count > 0}
         <SelectionBar />
       {:else}
