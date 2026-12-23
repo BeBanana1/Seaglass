@@ -160,13 +160,14 @@ pub async fn library_tracks(
 ) -> CmdResult<Option<LibraryList<TrackEntry>>> {
     check_revision(revision.as_deref())?;
     let read = state.tidal.favorite_tracks_since(revision.as_deref());
-    let Some(tracks) = read.await.map_err(err)? else {
-        return Ok(None);
-    };
-    snapshots::save_library(&state, LibraryTab::Tracks, &tracks);
-    // The full list updates the hearts (likes made on another device).
+    let tracks = read.await.map_err(err)?;
+    if let Some(tracks) = &tracks {
+        snapshots::save_library(&state, LibraryTab::Tracks, tracks);
+    }
+    // The full list updates the hearts (likes made on another device). Also when nothing changed:
+    // this reads them if that failed at launch, otherwise they come from memory.
     super::collection::emit_likes(&app, &state).await;
-    Ok(Some(tracks))
+    Ok(tracks)
 }
 
 // As for tracks, each full list updates the displayed favorites (gitea#81).
