@@ -75,6 +75,7 @@ case ${1:-} in
   start)
     shift
     rm -f "$result"
+    : > "$log" # here, not only in the background: `wait` may come before that has started
     # shellcheck disable=SC2016,SC2086 # expanded by the inner bash; four words
     setsid bash -c '
       rc=0
@@ -92,8 +93,10 @@ case ${1:-} in
     # Live, so that a step cancelled or killed here has already shown the log.
     echo "::group::apt-get log"
     timeout "$deadline" tail -n +1 -f --pid="$(cat "$pid")" "$log" &
-    trap 'kill "$!"; exit 130' INT TERM
+    # `|| true`: with `set -e`, a failed `kill` would replace the exit code.
+    trap 'kill "$!" 2> /dev/null || true; exit 130' INT TERM
     wait "$!" || true
+    trap - INT TERM
     echo "::endgroup::"
     if [ ! -f "$result" ]; then
       echo "::error title=apt-get::No result after $((SECONDS - start)) s of waiting, see the log above"

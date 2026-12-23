@@ -137,7 +137,7 @@ jobs:
       # When an earlier step failed or was cancelled, the wait is skipped, but `apt-get` may be why.
       - name: System libraries (log)
         if: ${{ always() && steps.apt.outcome == 'skipped' }}
-        run: cat /tmp/apt.log || true
+        run: test -f /tmp/apt.log && cat /tmp/apt.log || true
 
       # `pnpm build` first: `tauri::generate_context!` requires `dist/` to exist.
       - name: Rust
