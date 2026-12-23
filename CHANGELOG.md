@@ -13,6 +13,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.237
+
+- Android: "Scan QR code" opens the scanner instead of always answering that it is unavailable (#178).
+
 ## 0.5.236
 
 - Android: on mobile data, skipping a track within its first 30 seconds uses about a third of the data it did: only its first minute is loaded until then. Nothing changes on Wi-Fi (#276).
