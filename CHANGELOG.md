@@ -13,6 +13,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.229
+
+- Android: changing the system's font or display size no longer sends the app back to the home page (#315).
+
 ## 0.5.228
 
 - Android: the loaded part of the progress bar is updated together with the position, instead of up to a second later (#311).
