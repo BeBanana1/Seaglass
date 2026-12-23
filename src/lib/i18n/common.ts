@@ -27,6 +27,8 @@ export const fr = {
   about: "À propos",
   logout: "Se déconnecter",
   loading: "Chargement…",
+  /** Opened without its session (#310). */
+  offline: "TIDAL est injoignable : pages enregistrées. Nouvel essai automatique.",
   close: "Fermer",
   /** Banner of the website demo (#28). */
   demo: {
@@ -70,6 +72,7 @@ export const en: typeof fr = {
   about: "About",
   logout: "Sign out",
   loading: "Loading…",
+  offline: "TIDAL cannot be reached: showing saved pages. Retrying automatically.",
   close: "Close",
   demo: {
     label: "Demo",

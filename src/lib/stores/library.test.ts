@@ -62,6 +62,20 @@ describe("loadLibrary", () => {
     expect(library.tracks.items).toBe(fresh.items);
   });
 
+  it("reads the list again at the next visit when only the copy could be shown (#310)", async () => {
+    const saved = list(a, b);
+    mocks.cachedLibrary.mockResolvedValue(saved);
+    mocks.libraryTracks.mockRejectedValueOnce("offline");
+    await loadLibrary("tracks");
+    expect(library.tracks.items).toBe(saved.items);
+    const fresh = list(b);
+    mocks.libraryTracks.mockResolvedValue(fresh);
+    await loadLibrary("tracks");
+    expect(library.tracks.items).toBe(fresh.items);
+    await loadLibrary("tracks");
+    expect(mocks.libraryTracks).toHaveBeenCalledTimes(2);
+  });
+
   it("replaces it when something changed, and keeps it after an error", async () => {
     mocks.cachedLibrary.mockResolvedValue(list(a, b));
     const fresh = list(b);

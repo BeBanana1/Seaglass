@@ -13,6 +13,11 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.234
+
+- Faster start: the app opens at once on the home page of the last launch, then brings it up to date. Without a network, it opens on what it kept (home, playlists, library) instead of the sign-in page, and signs back in by itself (#310).
+- Library: a tab that could not be loaded no longer asks again without pause (#310).
+
 ## 0.5.233
 
 - Library: the number of items of each tab shows as soon as the library opens, without opening the tab first (#328).

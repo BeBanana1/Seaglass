@@ -16,10 +16,12 @@ import { closePalette } from "../lib/stores/palette.svelte";
 import { closePlaylistPicker } from "../lib/stores/playlistPicker.svelte";
 import { selection } from "../lib/stores/selection.svelte";
 import { closeTrackInfo } from "../lib/stores/trackInfo.svelte";
-import { clearHomeCache } from "../views/Home.svelte";
+import { clearHome, showHomeCopy, type HomeCopy } from "../lib/stores/home.svelte";
 import { clearFeedCache } from "../views/Feed.svelte";
 import { clearSearchCache } from "../views/Search.svelte";
 import { remoteControl, selectPhone } from "../lib/stores/remoteControl.svelte";
+import { pushToast } from "../lib/stores/toasts.svelte";
+import { t } from "../lib/i18n.svelte";
 import { current, go } from "../lib/stores/nav.svelte";
 import { Typing } from "./typing.svelte";
 
@@ -32,13 +34,17 @@ export function clearSessionStores() {
   clearFolders();
   clearLibrary();
   clearLibraryCounts();
-  clearHomeCache();
+  clearHome();
   clearFeedCache();
   clearSearchCache();
 }
 
 export class Shell {
+  /** Session the backend answered with. What only asks whether to show the app reads `signedIn`. */
   session = $state<SessionInfo | null>(null);
+  /** Opened on the copies kept on disk, before the stored session is restored (#310). */
+  resuming = $state(false);
+  readonly signedIn = $derived(this.session !== null || this.resuming);
   ready = $state(false);
   queueOpen = $state(false);
   nowPlayingOpen = $state(false);
@@ -55,35 +61,81 @@ export class Shell {
   restoreError = $state<string | null>(null);
   #restoreTimer: ReturnType<typeof setTimeout> | undefined;
   #restoreDelay = 5_000;
+  /** Changes at each sign-in and sign-out: the answer of a restore asked before is worth nothing. */
+  #account = 0;
+
+  /** At launch: on the copy of the home if there is one, the session following in the background
+   *  (#310), otherwise once the session is restored. */
+  start = async (copy: HomeCopy | null) => {
+    if (copy) {
+      showHomeCopy(copy);
+      this.resuming = true;
+      void this.restoreSession();
+    } else {
+      await this.restoreSession();
+    }
+    this.ready = true;
+  };
 
   restoreSession = async () => {
     clearTimeout(this.#restoreTimer);
+    const account = this.#account;
     try {
       const restored = await commands.authStatus();
-      if (!this.session) this.session = restored;
+      if (account !== this.#account) return;
       this.restoreError = null;
       this.#restoreDelay = 5_000;
+      if (restored) {
+        this.session = restored;
+        this.resuming = false;
+      } else if (this.resuming) {
+        this.loseSession();
+      }
     } catch (e) {
+      if (account !== this.#account) return;
       this.restoreError = String(e);
       this.#restoreTimer = setTimeout(() => void this.restoreSession(), this.#restoreDelay);
       this.#restoreDelay = Math.min(this.#restoreDelay * 2, 60_000);
     }
   };
 
-  signIn = (s: SessionInfo) => {
+  /** What a restore in progress answers does not count anymore. */
+  #dropRestore() {
+    this.#account++;
     clearTimeout(this.#restoreTimer);
+  }
+
+  #changeAccount(session: SessionInfo | null) {
+    this.#dropRestore();
     this.restoreError = null;
-    this.session = s;
+    this.resuming = false;
+    this.session = session;
+  }
+
+  signIn = (s: SessionInfo) => this.#changeAccount(s);
+
+  /** TIDAL refused the stored session: sign-in needed (gitea#259). */
+  loseSession = () => {
+    if (!this.signedIn) return;
+    this.endSession();
+    pushToast({ level: "error", message: t.views.login.sessionLost });
   };
 
   logout = async () => {
-    await commands.logout();
+    // Before the answer: a restore finding no session meanwhile is not a session lost (#310).
+    this.#dropRestore();
+    try {
+      await commands.logout();
+    } catch (e) {
+      if (this.resuming) void this.restoreSession();
+      throw e;
+    }
     this.endSession();
   };
 
   /** Signed out or session lost: no panel of the account stays above the sign-in (#271). */
   endSession = () => {
-    this.session = null;
+    this.#changeAccount(null);
     this.nowPlayingOpen = false;
     this.nowPlayingFromOutside = false;
     this.queueOpen = false;

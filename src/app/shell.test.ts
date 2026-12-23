@@ -1,0 +1,129 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { HomeSection, SessionInfo } from "../lib/ipc";
+
+const mocks = vi.hoisted(() => ({ authStatus: vi.fn(), logout: vi.fn() }));
+
+vi.mock("../lib/ipc", async (original) => ({
+  ...(await original<typeof import("../lib/ipc")>()),
+  commands: mocks,
+}));
+// Pages: only their cache matters to the shell.
+vi.mock("../views/Feed.svelte", () => ({ clearFeedCache: () => {} }));
+vi.mock("../views/Search.svelte", () => ({ clearSearchCache: () => {} }));
+
+const { Shell } = await import("./shell.svelte");
+const { home } = await import("../lib/stores/home.svelte");
+const { toasts } = await import("../lib/stores/toasts.svelte");
+
+const session: SessionInfo = { userId: 1, countryCode: "CH" };
+const copy = {
+  rows: [{ key: "a", title: "A", hidden: false, items: [] }] as HomeSection[],
+  history: null,
+};
+
+/** Answers by hand. */
+function pending<T>() {
+  let resolve: (value: T) => void = () => {};
+  let reject: (error: unknown) => void = () => {};
+  const promise = new Promise<T>((r, j) => ((resolve = r), (reject = j)));
+  return { promise, resolve, reject };
+}
+
+describe("Shell.start", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.resetAllMocks();
+    toasts.items = [];
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("waits for the session without a copy", async () => {
+    const shell = new Shell();
+    const status = pending<SessionInfo | null>();
+    mocks.authStatus.mockReturnValue(status.promise);
+    const starting = shell.start(null);
+    expect(shell.ready).toBe(false);
+    status.resolve(session);
+    await starting;
+    expect(shell.ready && shell.signedIn).toBe(true);
+    expect(shell.session).toEqual(session);
+  });
+
+  it("opens on the copy before the session, and stays open without a network", async () => {
+    const shell = new Shell();
+    mocks.authStatus.mockRejectedValueOnce("offline");
+    await shell.start(copy);
+    expect(shell.ready && shell.signedIn).toBe(true);
+    expect(shell.session).toBeNull();
+    expect(home.rows).toBe(copy.rows);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shell.restoreError).toBe("offline");
+    expect(shell.signedIn).toBe(true);
+    mocks.authStatus.mockResolvedValue(session);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(shell.session).toEqual(session);
+    expect(shell.resuming).toBe(false);
+    expect(shell.restoreError).toBeNull();
+  });
+
+  it("goes to the sign-in when the stored session is refused", async () => {
+    const shell = new Shell();
+    mocks.authStatus.mockResolvedValue(null);
+    await shell.start(copy);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shell.signedIn).toBe(false);
+    expect(home.rows).toBeNull();
+    expect(toasts.items).toHaveLength(1);
+  });
+
+  it("stays signed out when the session answers after the sign-out", async () => {
+    const shell = new Shell();
+    const status = pending<SessionInfo | null>();
+    mocks.authStatus.mockReturnValue(status.promise);
+    await shell.start(copy);
+    await shell.logout();
+    status.resolve(session);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shell.signedIn).toBe(false);
+  });
+
+  it("does not call a voluntary sign-out a lost session", async () => {
+    const shell = new Shell();
+    const status = pending<SessionInfo | null>();
+    const logout = pending<void>();
+    mocks.authStatus.mockReturnValue(status.promise);
+    mocks.logout.mockReturnValue(logout.promise);
+    await shell.start(copy);
+    const leaving = shell.logout();
+    status.resolve(null);
+    await vi.advanceTimersByTimeAsync(0);
+    logout.resolve();
+    await leaving;
+    expect(shell.signedIn).toBe(false);
+    expect(toasts.items).toEqual([]);
+  });
+
+  it("goes on restoring the session when the sign-out fails", async () => {
+    const shell = new Shell();
+    mocks.authStatus.mockRejectedValueOnce("offline");
+    await shell.start(copy);
+    await vi.advanceTimersByTimeAsync(0);
+    mocks.logout.mockRejectedValue("keyring");
+    mocks.authStatus.mockResolvedValue(session);
+    await expect(shell.logout()).rejects.toBe("keyring");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shell.session).toEqual(session);
+  });
+
+  it("stops trying to restore the session once signed out", async () => {
+    const shell = new Shell();
+    mocks.authStatus.mockRejectedValue("offline");
+    await shell.start(copy);
+    await vi.advanceTimersByTimeAsync(0);
+    await shell.logout();
+    mocks.authStatus.mockClear();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(mocks.authStatus).not.toHaveBeenCalled();
+    expect(shell.restoreError).toBeNull();
+  });
+});

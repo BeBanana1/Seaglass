@@ -216,9 +216,10 @@ impl TidalClient {
         .await
     }
 
+    /// Waits for the stored session if it is not restored yet (#310).
     pub(super) async fn user_id(&self) -> Result<u64> {
-        self.session()
-            .await
+        self.current_session()
+            .await?
             .map(|s| s.user_id)
             .ok_or(TidalError::NotLoggedIn)
     }

@@ -1,14 +1,17 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { events } from "./lib/ipc";
   import { initPlayer, player } from "./lib/stores/player.svelte";
   import { initQueue } from "./lib/stores/queue.svelte";
-  import { initToasts, noticeCrash, pushToast } from "./lib/stores/toasts.svelte";
+  import { initToasts, noticeCrash } from "./lib/stores/toasts.svelte";
   import { initLikes, loadLikes } from "./lib/stores/likes.svelte";
   import { initJam } from "./lib/stores/jam.svelte";
   import JamDialog from "./components/JamDialog.svelte";
   import { initLater, loadLater } from "./lib/stores/later.svelte";
   import { initFeed } from "./lib/stores/feed.svelte";
+  import { loadHome, readHomeCopy } from "./lib/stores/home.svelte";
+  import { loadFolders } from "./lib/stores/folders.svelte";
+  import { loadLibrary } from "./lib/stores/library.svelte";
   import { initUi, ui } from "./lib/stores/ui.svelte";
   import { initActions, runAction, setActionContext } from "./lib/actions";
   import { togglePalette } from "./lib/stores/palette.svelte";
@@ -82,7 +85,7 @@
 
   // Action registry (gitea#412): what it cannot do without `App` (panels, session).
   setActionContext({
-    loggedIn: () => !!shell.session,
+    loggedIn: () => shell.signedIn,
     openNowPlaying: () => (shell.nowPlayingOpen = true),
     closeNowPlaying: () => (shell.nowPlayingOpen = false),
     toggleQueue: () => (shell.queueOpen = !shell.queueOpen),
@@ -97,6 +100,7 @@
       initKeyboard(shell.typing);
     }
     void initActions();
+    const homeCopy = readHomeCopy();
     await Promise.all([
       initLanguage(),
       initUi(),
@@ -112,8 +116,8 @@
       initRemoteControl(),
     ]);
     initEggs();
-    await shell.restoreSession();
-    shell.ready = true;
+    void events.onSessionLost(shell.loseSession);
+    await shell.start(await homeCopy);
     void noticeCrash();
     // Global "Like" shortcut (gitea#413): run here, through the action registry.
     if (!platform.mobile) {
@@ -121,11 +125,6 @@
         if (action === "like") runAction("play.like");
       });
     }
-    void events.onSessionLost(() => {
-      if (!shell.session) return;
-      shell.endSession();
-      pushToast({ level: "error", message: t.views.login.sessionLost });
-    });
     listenOutside(shell);
     if ((import.meta.env.DEV || __DEMO__) && !("__TAURI_INTERNALS__" in window)) {
       const view = (await import("./lib/mock")).initialView();
@@ -149,6 +148,16 @@
       loadLikes();
       loadLater();
       if (platform.mobile) void loadLinkedComputer();
+      // Opened before the session was restored (#310): what could not be read then. Nothing is
+      // asked twice for a page that is being read or is up to date.
+      untrack(() => {
+        const page = current();
+        if (page.name === "home") void loadHome();
+        else if (page.name === "library") {
+          void loadLibrary(page.tab);
+          if (page.tab === "playlists") void loadFolders();
+        }
+      });
     }
   });
 
@@ -189,7 +198,7 @@
   onfocusout={(e) => onFocusChange(shell, e)}
 />
 
-{#if !(shell.nowPlayingOpen && shell.session)}<div class="backdrop-layer"><Backdrop /></div>{/if}
+{#if !(shell.nowPlayingOpen && shell.signedIn)}<div class="backdrop-layer"><Backdrop /></div>{/if}
 <EggLayer />
 <EndCard />
 
@@ -200,7 +209,7 @@
         <span></span>
       </span>{/if}
     <div class="left">
-      {#if shell.session || route.name === "settings"}
+      {#if shell.signedIn || route.name === "settings"}
         <button
           class="back"
           onclick={back}
@@ -227,7 +236,7 @@
       <!-- Android: navigation at the bottom, settings at the top right (gitea#143), sign-out in Settings › Application. -->
       {#if route.name !== "settings"}
         <div class="actions">
-          {#if shell.session}
+          {#if shell.signedIn}
             <button
               class="icon-action"
               onclick={() => (shell.driveOpen = true)}
@@ -247,7 +256,7 @@
       {/if}
     {:else}
       <div class="actions">
-        {#if shell.session}
+        {#if shell.signedIn}
           <button
             class="search-hint"
             onclick={() => (platform.mobile ? runAction("go.search") : togglePalette())}
@@ -265,17 +274,20 @@
 
   <div
     class="body"
-    class:with-nav={shell.session && !platform.mobile}
-    class:with-queue={shell.queueOpen && shell.session && !platform.mobile}
+    class:with-nav={shell.signedIn && !platform.mobile}
+    class:with-queue={shell.queueOpen && shell.signedIn && !platform.mobile}
   >
-    {#if shell.session && !platform.mobile}<div class="panel nav"><Sidebar /></div>{/if}
+    {#if shell.signedIn && !platform.mobile}<div class="panel nav"><Sidebar /></div>{/if}
     <main class="panel" bind:this={main}>
+      {#if shell.resuming && shell.restoreError}
+        <p class="offline" role="status" title={shell.restoreError}>{t.common.offline}</p>
+      {/if}
       {#if !shell.ready}
         <!-- `.boot`: startup screen, which some themes decorate (Ship Computer, gitea#339). -->
         <p class="muted boot">{t.common.loading}</p>
       {:else if route.name === "settings"}
-        <Settings section={route.section} onLogout={shell.session ? shell.logout : undefined} />
-      {:else if !shell.session}
+        <Settings section={route.section} onLogout={shell.signedIn ? shell.logout : undefined} />
+      {:else if !shell.signedIn}
         <Login
           restoreError={shell.restoreError}
           onLogin={(s) => {
@@ -284,7 +296,7 @@
           }}
         />
       {:else if route.name === "home"}
-        <Home />
+        <Home resuming={shell.resuming} />
       {:else if route.name === "feed"}
         <Feed />
       {:else if route.name === "search"}
@@ -319,13 +331,13 @@
         <Mix source={{ seed: route.seed, id: route.id }} />
       {/if}
     </main>
-    {#if shell.queueOpen && shell.session && !platform.mobile}
+    {#if shell.queueOpen && shell.signedIn && !platform.mobile}
       <div class="panel queue"><Queue /></div>
     {/if}
   </div>
 
   {#if platform.mobile}
-    {#if shell.session && !shell.typing.active}
+    {#if shell.signedIn && !shell.typing.active}
       {#if selection.count > 0}
         <SelectionBar />
       {:else}
@@ -338,20 +350,20 @@
       <PlayerBar
         queueOpen={shell.queueOpen}
         onToggleQueue={() => {
-          if (shell.session) shell.queueOpen = !shell.queueOpen;
+          if (shell.signedIn) shell.queueOpen = !shell.queueOpen;
         }}
         onOpenNowPlaying={() => {
-          if (shell.session) shell.nowPlayingOpen = true;
+          if (shell.signedIn) shell.nowPlayingOpen = true;
         }}
       />
     </div>
   {/if}
 </div>
 
-{#if shell.nowPlayingOpen && shell.session}
+{#if shell.nowPlayingOpen && shell.signedIn}
   <NowPlaying onClose={shell.closeNowPlaying} />
 {/if}
-{#if shell.driveOpen && shell.session && platform.mobile}
+{#if shell.driveOpen && shell.signedIn && platform.mobile}
   <Drive
     onClose={() => (shell.driveOpen = false)}
     onOpen={(target) => {
@@ -360,7 +372,7 @@
     }}
   />
 {/if}
-{#if shell.session && !platform.mobile && selection.count > 0 && !shell.nowPlayingOpen}
+{#if shell.signedIn && !platform.mobile && selection.count > 0 && !shell.nowPlayingOpen}
   <SelectionBar />
 {/if}
 <Toasts />
@@ -373,7 +385,7 @@
 <FolderPicker />
 <TrackInfo />
 <JamDialog />
-{#if shell.session && !platform.mobile}<CommandPalette />{/if}
+{#if shell.signedIn && !platform.mobile}<CommandPalette />{/if}
 
 <style>
   /* The theme's own background (empty for Studio and Atelier). */
@@ -672,6 +684,21 @@
   .muted {
     padding: 20px;
     color: var(--text-muted);
+  }
+
+  .offline {
+    margin: 24px 34px 0;
+    padding: 8px 12px;
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--text-muted);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .shell.mobile main > .offline {
+    margin: 16px 22px 0;
+    padding: 8px 12px;
   }
 
   /* Studio and Atelier: flat areas separated by rules. */

@@ -25,7 +25,7 @@ export function canClose(shell: Shell): boolean {
     selection.count > 0 ||
     listSearch.active ||
     canGoBack() ||
-    (!!shell.session && current().name !== "home")
+    (shell.signedIn && current().name !== "home")
   );
 }
 

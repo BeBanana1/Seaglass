@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { commands, type MediaItem, type PlaySource, type Track } from "../lib/ipc";
   import { library, loadLibrary } from "../lib/stores/library.svelte";
   import { loadLibraryCounts, tabCount } from "../lib/stores/libraryCounts.svelte";
@@ -91,9 +92,12 @@
     void tab;
     slow = false;
     const timer = setTimeout(() => (slow = true), LOADING_DELAY_MS);
-    loadLibrary(tab);
-    // Playlist folders (gitea#331): one small request, nothing shown if there are none.
-    if (tab === "playlists") loadFolders();
+    // Untracked: they read and write `loading`, so a failed read would start again at once, for ever.
+    untrack(() => {
+      void loadLibrary(tab);
+      // Playlist folders (gitea#331): one small request, nothing shown if there are none.
+      if (tab === "playlists") void loadFolders();
+    });
     return () => clearTimeout(timer);
   });
 
