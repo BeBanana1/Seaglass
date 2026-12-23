@@ -21,14 +21,13 @@ describe("context menu and window resizes", () => {
     expect(menu.open).not.toBeNull();
   });
 
-  it("closes on a rotation or a new height", () => {
+  it.each([
+    ["a rotation", 800, 360],
+    ["a new width", 500, 800],
+    ["a new height", 360, 500],
+  ])("closes on %s", (_change, width, height) => {
     open();
-    size(800, 360);
-    menuWindowResized();
-    expect(menu.open).toBeNull();
-
-    open();
-    size(800, 500);
+    size(width, height);
     menuWindowResized();
     expect(menu.open).toBeNull();
   });
@@ -39,6 +38,12 @@ describe("context menu and window resizes", () => {
     size(800, 360);
     open();
     menuWindowResized();
+    expect(menu.open).not.toBeNull();
+  });
+
+  it("opens where there is no window, as in the tests of other modules", () => {
+    vi.unstubAllGlobals();
+    open();
     expect(menu.open).not.toBeNull();
   });
 });

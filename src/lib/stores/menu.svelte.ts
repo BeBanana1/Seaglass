@@ -31,7 +31,7 @@ export const menu = $state<{ open: OpenMenu | null }>({ open: null });
 
 /** Size of the window when the menu was opened. */
 let openedIn = "";
-const windowSize = () => `${innerWidth}x${innerHeight}`;
+const windowSize = () => `${globalThis.innerWidth}x${globalThis.innerHeight}`;
 
 export function openMenu(open: OpenMenu) {
   openedIn = windowSize();
