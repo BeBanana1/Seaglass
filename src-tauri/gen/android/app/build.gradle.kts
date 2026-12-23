@@ -83,6 +83,16 @@ android {
     }
 }
 
+// Smaller download (#314): the Rust library, 7/8 of the APK, is compressed in it (23.6 -> 11.2 MB).
+// Android then extracts it on install, which takes about 8 MB more on the phone. Release only:
+// compressing the debug library (~200 MB) would slow down every local build. Set per variant, as
+// `packaging` in a build type applies to all of them.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.useLegacyPackaging.set(true)
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_17
