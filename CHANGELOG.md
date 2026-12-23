@@ -13,6 +13,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.238
+
+- Android: the menu of a track stays open when it is opened while the on-screen keyboard is showing (#334).
+
 ## 0.5.237
 
 - Android: "Scan QR code" opens the scanner instead of always answering that it is unavailable (#178).
