@@ -204,6 +204,27 @@ impl Player {
         }
     }
 
+    /// Position of the loaded track, from the engine.
+    async fn on_position(&mut self, position: Option<f64>) {
+        let prev = self.state.time_pos;
+        let next = position.unwrap_or(0.0);
+        self.state.time_pos = next;
+        // Repeat One (`loop-file=inf`) jumps back to 0 without changing track or queue:
+        // wake remote clients immediately instead of waiting for the periodic resync (#189).
+        if next + 1.0 < prev {
+            self.state_changed = true;
+            // A loop is not the lost connection's place anymore (#269).
+            if self.queue.repeat() == Repeat::One {
+                self.network.forget_episode();
+            }
+        }
+        self.persist_position = true;
+        self.note_listen();
+        self.log_position();
+        self.maybe_preload();
+        self.blind_on_position().await;
+    }
+
     pub(super) async fn handle_event(&mut self, ev: Event) {
         let opening = self.is_opening();
         let current = self.loaded && !opening;
@@ -212,24 +233,10 @@ impl Player {
             // Position and duration only hold for a loaded track: before that, they would
             // overwrite the restored position or that of the track being resolved. Right after
             // `Op::Play`, those still in the channel are the replaced file's (#269).
-            Event::Position(t) if current => {
-                let prev = s.time_pos;
-                let next = t.unwrap_or(0.0);
-                s.time_pos = next;
-                // Repeat One (`loop-file=inf`) jumps back to 0 without changing track or queue:
-                // wake remote clients immediately instead of waiting for the periodic resync (#189).
-                if next + 1.0 < prev {
-                    self.state_changed = true;
-                    // A loop is not the lost connection's place anymore (#269).
-                    if self.queue.repeat() == Repeat::One {
-                        self.network.forget_episode();
-                    }
-                }
-                self.persist_position = true;
-                self.note_listen();
-                self.log_position();
-                self.maybe_preload();
-                self.blind_on_position().await;
+            Event::Position(t) if current => self.on_position(t).await,
+            Event::Progress { position, cached } if current => {
+                s.set_cached(cached);
+                self.on_position(position).await;
             }
             Event::Duration(d) if current => {
                 s.duration = d.unwrap_or(0.0);
@@ -241,7 +248,8 @@ impl Player {
             // After a gapless transition, the engine sends the new track's value: a drop is
             // always applied (`set_cached`).
             Event::Cached(t) if current => s.set_cached(t),
-            Event::Position(_) | Event::Duration(_) | Event::Cached(_) => {}
+            Event::Position(_) | Event::Progress { .. } | Event::Duration(_) | Event::Cached(_) => {
+            }
             // While opening a new file, it may be the replaced one's (#269): the last one tells
             // the state once the file is open. With no track loaded, it says nothing.
             Event::Paused(p) if current => self.note_paused(p),

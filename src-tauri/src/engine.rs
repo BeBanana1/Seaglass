@@ -111,6 +111,13 @@ pub enum Event {
     /// Position (seconds) up to which the current track is already in memory (gitea#453): mpv's
     /// demuxer cache, Media3's `bufferedPosition`. Nothing on disk.
     Cached(Option<f64>),
+    /// `Position` and `Cached` read together (Media3): applied in one go, otherwise the second
+    /// one falls within the actor's limit on time updates and waits for its next wake-up (#311).
+    #[cfg_attr(desktop, allow(dead_code))]
+    Progress {
+        position: Option<f64>,
+        cached: Option<f64>,
+    },
     Duration(Option<f64>),
     Paused(bool),
     Buffering(bool),

@@ -388,11 +388,18 @@ internal object Playback {
         events?.send(o)
     }
 
+    /**
+     * Position, and what Media3 already has in memory for the current track (gitea#453). In a
+     * single event: sent apart, the second one was only shown up to a second later (#311).
+     */
     private fun sendPosition() {
         val p = exo ?: return
-        send("position") { if (p.mediaItemCount > 0) put("value", p.currentPosition / 1000.0) }
-        // What Media3 already has in memory for the current track (gitea#453), at the same rate.
-        send("cached") { if (p.mediaItemCount > 0) put("value", p.bufferedPosition / 1000.0) }
+        send("position") {
+            if (p.mediaItemCount > 0) {
+                put("value", p.currentPosition / 1000.0)
+                put("cached", p.bufferedPosition / 1000.0)
+            }
+        }
     }
 
     private fun sendDuration() {
