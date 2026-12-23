@@ -16,6 +16,7 @@ import type {
   BlockTarget,
   Blocked,
   LaterItem,
+  LibraryCounts,
   LibraryList,
   LikedIds,
   LikeTarget,
@@ -174,6 +175,15 @@ export const favoritesHandlers: Handlers = {
   library_albums: () => libraryList([...favAlbums]),
   library_artists: () => libraryList([...favArtists]),
   library_playlists: () => libraryList([...libPlaylists]),
+  library_counts: (): LibraryCounts => {
+    const of = (items: unknown[]) => ({ count: items.length, truncated: params.has("truncated") });
+    return {
+      tracks: of(longCount ? longTracks : fx.library.tracks),
+      albums: of(favAlbums),
+      artists: of(favArtists),
+      playlists: of(libPlaylists),
+    };
+  },
   // Copy "from the previous launch" (gitea#181): the current list, as if nothing had changed.
   cached_library: ({ tab }) =>
     (<Record<string, () => unknown>>{

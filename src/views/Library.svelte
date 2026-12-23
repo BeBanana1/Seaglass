@@ -1,6 +1,7 @@
 <script lang="ts">
   import { commands, type MediaItem, type PlaySource, type Track } from "../lib/ipc";
   import { library, loadLibrary } from "../lib/stores/library.svelte";
+  import { loadLibraryCounts, tabCount } from "../lib/stores/libraryCounts.svelte";
   import BlindTestButton from "../components/BlindTestButton.svelte";
   import { go, replace, type LibraryTab } from "../lib/stores/nav.svelte";
   import {
@@ -96,6 +97,8 @@
     return () => clearTimeout(timer);
   });
 
+  void loadLibraryCounts();
+
   const slot = $derived(library[tab]);
 
   const cards = $derived.by((): MediaItem[] => {
@@ -152,6 +155,7 @@
     {:else}
       <div class="tabs" role="tablist">
         {#each tabs as id (id)}
+          {@const count = tabCount(id)}
           <button
             role="tab"
             aria-selected={id === tab}
@@ -159,9 +163,7 @@
             onclick={() => replace({ name: "library", tab: id })}
           >
             {t.library.tabs[id]}
-            {#if library[id].items}<span class="count">
-                {library[id].items?.length}{library[id].truncated ? "+" : ""}
-              </span>{/if}
+            {#if count}<span class="count">{count.count}{count.truncated ? "+" : ""}</span>{/if}
           </button>
         {/each}
       </div>

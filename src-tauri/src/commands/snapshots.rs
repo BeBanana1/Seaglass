@@ -8,6 +8,7 @@
 //! of the same key can therefore swap, which at worst leaves a slightly
 //! old copy, replaced at the next opening.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde::de::DeserializeOwned;
@@ -15,9 +16,10 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use super::catalog::check_playlist_uuid;
-use super::{AppState, CmdResult};
+use super::{AppState, CmdResult, err};
 use crate::content::filtered;
 use crate::store::{SnapshotLimit, Store};
+use crate::tidal::LIBRARY_MAX;
 use crate::tidal::models::{
     AlbumSummary, ArtistSummary, LibraryList, PlaylistPage, PlaylistSummary, TrackEntry,
 };
@@ -40,6 +42,8 @@ pub enum LibraryTab {
     Playlists,
 }
 
+const LIBRARY: &str = "library:";
+
 impl LibraryTab {
     fn key(self) -> &'static str {
         match self {
@@ -59,6 +63,51 @@ pub enum CachedLibrary {
     Albums(LibraryList<AlbumSummary>),
     Artists(LibraryList<ArtistSummary>),
     Playlists(LibraryList<PlaylistSummary>),
+}
+
+/// Number of items of a tab, `truncated` if its list stopped at the cap (gitea#91).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub struct TabCount {
+    pub count: usize,
+    pub truncated: bool,
+}
+
+/// Sizes of the tabs' copies, `None` without a copy.
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub struct LibraryCounts {
+    pub tracks: Option<TabCount>,
+    pub albums: Option<TabCount>,
+    pub artists: Option<TabCount>,
+    pub playlists: Option<TabCount>,
+}
+
+impl LibraryCounts {
+    fn new(sizes: &HashMap<String, usize>) -> Self {
+        let count = |tab: LibraryTab| {
+            sizes.get(tab.key()).map(|&count| TabCount {
+                count,
+                truncated: count >= LIBRARY_MAX,
+            })
+        };
+        Self {
+            tracks: count(LibraryTab::Tracks),
+            albums: count(LibraryTab::Albums),
+            artists: count(LibraryTab::Artists),
+            playlists: count(LibraryTab::Playlists),
+        }
+    }
 }
 
 fn playlist_key(uuid: &str) -> String {
@@ -105,6 +154,20 @@ pub async fn cached_library(
         LibraryTab::Artists => load(store, key).await.map(CachedLibrary::Artists),
         LibraryTab::Playlists => load(store, key).await.map(CachedLibrary::Playlists),
     })
+}
+
+/// Number of items of each tab before it is opened (#328): the lists themselves, up to a few MB,
+/// are not read.
+#[tauri::command]
+pub async fn library_counts(state: State<'_, AppState>) -> CmdResult<LibraryCounts> {
+    let Some(store) = state.store.clone() else {
+        return Ok(LibraryCounts::default());
+    };
+    let sizes = tauri::async_runtime::spawn_blocking(move || store.snapshot_sizes(LIBRARY))
+        .await
+        .map_err(err)?
+        .map_err(err)?;
+    Ok(LibraryCounts::new(&sizes))
 }
 
 /// Page read in full: kept if it has a revision (without one, nothing would say whether it
@@ -223,6 +286,29 @@ mod tests {
         };
         let json = serde_json::to_value(CachedLibrary::Artists(list.clone())).unwrap();
         assert_eq!(json, serde_json::to_value(&list).unwrap());
+    }
+
+    #[test]
+    fn counts_follow_the_keys_of_the_tabs() {
+        let sizes = HashMap::from([
+            ("library:tracks".to_owned(), LIBRARY_MAX),
+            ("library:albums".to_owned(), 0),
+        ]);
+        let of = |count, truncated| Some(TabCount { count, truncated });
+        let expected = LibraryCounts {
+            tracks: of(LIBRARY_MAX, true),
+            albums: of(0, false),
+            ..LibraryCounts::default()
+        };
+        assert_eq!(LibraryCounts::new(&sizes), expected);
+        for tab in [
+            LibraryTab::Tracks,
+            LibraryTab::Albums,
+            LibraryTab::Artists,
+            LibraryTab::Playlists,
+        ] {
+            assert!(tab.key().starts_with(LIBRARY));
+        }
     }
 
     /// A copy saved before #309 is still shown; without a revision, it is read again in full.

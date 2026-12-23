@@ -9,6 +9,7 @@ import { clearLater } from "../lib/stores/later.svelte";
 import { clearFeed } from "../lib/stores/feed.svelte";
 import { clearFolders, closeFolderPicker } from "../lib/stores/folders.svelte";
 import { clearLibrary } from "../lib/stores/library.svelte";
+import { clearLibraryCounts } from "../lib/stores/libraryCounts.svelte";
 import { closeJamDialog } from "../lib/stores/jam.svelte";
 import { closeMenu } from "../lib/stores/menu.svelte";
 import { closePalette } from "../lib/stores/palette.svelte";
@@ -30,6 +31,7 @@ export function clearSessionStores() {
   clearFeed();
   clearFolders();
   clearLibrary();
+  clearLibraryCounts();
   clearHomeCache();
   clearFeedCache();
   clearSearchCache();

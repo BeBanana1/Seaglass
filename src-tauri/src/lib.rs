@@ -186,6 +186,7 @@ pub fn run() {
             commands::catalog::playlist,
             commands::snapshots::cached_playlist,
             commands::snapshots::cached_library,
+            commands::snapshots::library_counts,
             commands::catalog::mix,
             commands::catalog::radio,
             commands::catalog::library_mixes,
