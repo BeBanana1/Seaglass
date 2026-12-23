@@ -180,12 +180,13 @@ Shipped: the APK is released with every version (`pnpm release:all`, see [`relea
   - position and cache come in one Media3 event (#311);
   - after a swipe from recents, the linked computer's connection stops until the new page says it is visible, and that page now does so.
 
-  **Measured on the S21 on 2026-12-23** (0.5.235 with throwaway timers, and variants switched through `debug.sg.*` system properties so that one build covers them all; USB, 5 GHz Wi-Fi). Nothing below calls for a change, except the buffer, which is a choice:
+  **Measured on the S21 on 2026-12-23** (0.5.235 with throwaway timers, and variants switched through `debug.sg.*` system properties so that one build covers them all; USB, 5 GHz Wi-Fi). Only the buffer on mobile data calls for a change:
   - **Pushkin's 2 s ping during playback**: invisible on Wi-Fi. Screen off, buffer full, 3 pairs of windows of 16 to 25 s: app CPU 6.8 to 7.2 % of one core with it, 5.7 to 6.8 % without; packets received on `wlan0` 1.8 to 2.1 per second with it, 0.7 to 2.7 without, lost in the phone's own traffic. **Still open on mobile data**, where the radio is the question: no signal where the phone was (RSRP −126 dBm), and this phone's modem counters are unusable (see above).
-  - **`WAKE_MODE_LOCAL`**: `dumpsys wifi` shows that Android 15 turns ExoPlayer's Wi-Fi lock into a "full low latency" one (0 "full high perf" acquired since boot). It is still held with the screen off, where Android's documentation says such a lock has no effect. The lock only matters on older versions, so the mode stays. Its battery cost was not measured (the phone was on USB).
-  - **Data used per skipped track** (4 skips, 9 s each, best quality): 20 to 58 MB with the 64 MB target, 13 to 19 MB with 12 MB (all of `wlan0`). On the same track: 58 → 16 MB for a hi-res one, 36 → 13 MB for *Money For Nothing*. On mobile data the default quality (High, AAC 320) stays under ~12 MB by calculation, because the 5 min limit comes first; only the lossless settings waste data there. A smaller target loads more often: rebuffers and battery were not measured.
+  - **`WAKE_MODE_LOCAL`**: `dumpsys wifi` shows that Android 15 turns ExoPlayer's Wi-Fi lock into a "full low latency" one (0 "full high perf" acquired since boot). It is still held with the screen off, where such a lock is [not active](https://developer.android.com/reference/android/net/wifi/WifiManager#WIFI_MODE_FULL_LOW_LATENCY) (it needs the screen on and the app in the foreground). The lock only matters on older versions, so the mode stays. Its battery cost was not measured (the phone was on USB).
+  - **Data used per skipped track** (4 skips, 9 s each, best quality): 20 to 58 MB with the 64 MB target, 13 to 19 MB with 12 MB (all of `wlan0`). On the same track: 58 → 16 MB for a hi-res one, 36 → 13 MB for *Money For Nothing*. On mobile data the 5 min limit comes first in 16/44.1: by calculation about 35 MB per skipped track in Lossless, the default there, and 12 MB in High. A smaller target on metered networks would save most of it, but loads more often: rebuffers and battery are to be measured with it.
   - **`keep_alive` while headless**: no retry loop. 28 s swiped away while playing: 2 `MainEventsCleared`, 1 rebuild attempt, the one that succeeds at reopening.
-  - **Cold-start items**: none is worth moving. Crash setup 1.5 to 2.2 ms, all the DDL and migrations 2 to 3 ms, `NowPlaying::from_player` 5 µs per call, `PinShortcuts.set` 7 ms on its own thread (67 ms once, right after an install).
+  - **Cold-start items** (3 launches): none is worth moving. Crash setup 1.5 to 2.2 ms, all the DDL and migrations 2 to 3 ms, `NowPlaying::from_player` 5 µs per call, `PinShortcuts.set` 7 ms on its own thread (67 ms once, unexplained).
+  - **AAC offload with the equalizer** (the check PR #283 asked for): `offload active` with a flat profile as without any, `offload off` as soon as a band is at +3 dB, and back once it returns to 0.
   - **A trap in `setup`**: it takes 145 ms, nearly all of it in its first `app.path()` call (107 to 146 ms): Tauri's `PathPlugin` answers on Android's main thread, busy creating the activity. Reading the folder directly brings `setup` down to 10 ms but shows nothing sooner (7 launches each, alternated, median ms since the process start: first paint 705 → 716, largest paint 999 → 997), because the page loads meanwhile. Left as is.
 - **WebView work, #277** (from the 0.5.209 audit, done without the S21):
   - track rows on Android render neither the cover overlay, album, duration nor the queue buttons (they were hidden with CSS), and the Now playing volume is only mounted for remote control;
@@ -197,17 +198,18 @@ Shipped: the APK is released with every version (`pnpm release:all`, see [`relea
   - the page pads its bottom by `--keyboard-inset`, so the end of a list scrolls above the keyboard.
 
   **Measured on the S21 on 2026-12-23** (same build, WebView 159 driven through DevTools; Tauri's `devtools` feature turns that on in a release build. Answers were faked in the page only, by wrapping `invoke` before Tauri defines it):
-  - **Lazy loading of the views and the theme stylesheets: declined.** Over 3 reloads, the longest script run takes 22 to 29 ms, compiling 5 to 6 ms and parsing the whole stylesheet 4 ms.
+  - **Lazy loading of the views and the theme stylesheets: declined.** On a real cold start, the scripts and the stylesheet are read 85 ms after the navigation starts and `DOMContentLoaded` comes at 148 ms. Over 3 reloads, the longest script run takes 22 to 29 ms, compiling 5 to 6 ms and parsing the whole stylesheet 4 ms.
   - **Virtualizing long track lists: worth it only well past 500 tracks.** One run per size, tracing on; the longer lists repeat the 494 tracks of a real playlist:
 
-    | Rows | Opening (main thread) | DOM nodes | Renderer memory | 14 flings: main thread | Frames in 9 s | One like, longest block |
+    | Rows | Opening (main thread) | DOM nodes | Renderer memory | 14 flings: main thread | Frames in 9 s | One like, longest block (4 likes) |
     |---|---|---|---|---|---|---|
-    | 494 | 0.3 s | 6,900 | 272 MB | 2.5 s | 714 | 18 ms |
-    | 1,000 | 1.0 s | 13,800 | 337 MB | 4.2 s | 604 | 23 ms |
-    | 2,000 | 1.7 s | 27,500 | 478 MB | 7.1 s | 393 | 35 ms |
+    | 494 | 0.3 s | 6,900 | 272 MB | 2.5 s | 714 | 20 to 27 ms |
+    | 1,000 | 1.0 s | 13,800 | 337 MB | 4.2 s | 604 | 30 to 54 ms |
+    | 2,000 | 1.7 s | 27,500 | 478 MB | 7.1 s | 393 | 24 to 26 ms |
 
-    The last column also settles the per-track cells for likes: not worth it. Without tracing, the 494 tracks scroll with 3.1 % janky frames (`gfxinfo`).
-  - **One `Backdrop` kept across the "Now playing" transition: declined.** Even with no backdrop at all, which is the most it could save, the opening gains little (median of 3): second frame at 68 → 48 ms on Estampe, longest gap 69 → 31 ms on Acidwave, nothing beyond the noise on Midnight, Seaglass, Noir, Surrealism and Terminal.
+    The last column (the `likes` event faked in the page) also settles the per-track cells for likes: not worth it. Without tracing, the 494 tracks scroll with 3.1 % janky frames (`gfxinfo`).
+  - **One `Backdrop` kept across the "Now playing" transition: declined.** With the backdrop hidden (`display: none`, so still mounted), the opening gains little (median of 3): second frame at 68 → 48 ms on Estampe, longest gap 69 → 31 ms on Acidwave, nothing beyond the noise on Midnight, Seaglass, Noir, Surrealism and Terminal. The filters do cost GPU time over the 0.7 s of the opening (Estampe 105 ms against 13, Acidwave 75 against 18, Noir 51 against 11), without making frames late: simplifying the SVG turbulence is not needed on this phone.
+  - **Not measured**: swipe delegation and a debounce on the list filter.
 
   **Declined**: wrapping the themes' `:hover` rules in `@media (hover: hover)`. Several share their rule with a state (Aero's `.card:hover, .card.menu-open`, Alloy's `:is(.card:hover, .card.menu-open)`), which a wrap would drop on Android; the sticky row hover is already cancelled (gitea#291), and a tapped card leaves the page.
 - **Measurements of 2026-12-23** (S21, Android 15, 5 GHz Wi-Fi, USB, a 0.5.228 build with `tracing::info!` and `Log.i` timers, never committed; Rust's log reaches `logcat` under `RustStdoutStderr`). Mobile data was not measured (no signal where the phone was).
