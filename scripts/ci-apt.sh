@@ -53,6 +53,9 @@ download() { # <seconds> <package>…
 install() { # <the four bounds> <package>…
   local update1=$1 download1=$2 update2=$3 download2=$4 mirrors=/etc/apt/apt-mirrors.txt
   shift 4
+  # Otherwise it restarts systemd-networkd and systemd-resolved at the end, which cuts the network
+  # of the steps running at the same time ("Temporary failure in name resolution").
+  export NEEDRESTART_SUSPEND=1
   echo "Servers:"
   cat "$mirrors" || true
   if ! { update "$update1" && download "$download1" "$@"; }; then

@@ -130,8 +130,14 @@ jobs:
 
       # Gives up by itself after 10 min (scripts/ci-apt.sh); the limit here is only a safety net.
       - name: System libraries (wait)
+        id: apt
         timeout-minutes: 12
         run: bash scripts/ci-apt.sh wait
+
+      # When an earlier step failed or was cancelled, the wait is skipped, but `apt-get` may be why.
+      - name: System libraries (log)
+        if: ${{ always() && steps.apt.outcome == 'skipped' }}
+        run: cat /tmp/apt.log || true
 
       # `pnpm build` first: `tauri::generate_context!` requires `dist/` to exist.
       - name: Rust
