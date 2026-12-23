@@ -99,9 +99,14 @@ export class Shell {
     }
   };
 
-  #changeAccount(session: SessionInfo | null) {
+  /** What a restore in progress answers does not count anymore. */
+  #dropRestore() {
     this.#account++;
     clearTimeout(this.#restoreTimer);
+  }
+
+  #changeAccount(session: SessionInfo | null) {
+    this.#dropRestore();
     this.restoreError = null;
     this.resuming = false;
     this.session = session;
@@ -117,7 +122,14 @@ export class Shell {
   };
 
   logout = async () => {
-    await commands.logout();
+    // Before the answer: a restore finding no session meanwhile is not a session lost (#310).
+    this.#dropRestore();
+    try {
+      await commands.logout();
+    } catch (e) {
+      if (this.resuming) void this.restoreSession();
+      throw e;
+    }
     this.endSession();
   };
 

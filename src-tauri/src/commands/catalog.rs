@@ -231,12 +231,16 @@ pub async fn home(state: State<'_, AppState>) -> CmdResult<HomeFeed> {
     })
 }
 
-/// The whole home (first and following pages), laid out: replaces the first page.
+/// The whole home (first and following pages), laid out: replaces the first page. Still `more` if
+/// one of the pages failed.
 #[tauri::command]
-pub async fn home_rest(state: State<'_, AppState>) -> CmdResult<Vec<HomeSection>> {
+pub async fn home_rest(state: State<'_, AppState>) -> CmdResult<HomeFeed> {
     let home = state.tidal.home_rest().await.map_err(err)?;
     super::snapshots::save_home(&state, &home).await;
-    Ok(laid_out(&state, home.rows).await)
+    Ok(HomeFeed {
+        more: !home.complete,
+        sections: laid_out(&state, home.rows).await,
+    })
 }
 
 /// The home of the last launch, for the app to open on while its session is restored (#310).

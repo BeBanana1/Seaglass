@@ -421,8 +421,9 @@ export const commands = {
   home: () => invoke<HomeFeed>("home"),
   /** The home of the last launch, `null` without a stored session or without a copy (#310). */
   cachedHome: () => invoke<HomeSection[] | null>("cached_home"),
-  /** The whole home, following pages included: replaces the first page. */
-  homeRest: () => invoke<HomeSection[]>("home_rest"),
+  /** The whole home, following pages included: replaces the first page. Still `more` if one of the
+   *  pages failed. */
+  homeRest: () => invoke<HomeFeed>("home_rest"),
   /** Completed feed of releases by followed artists (gitea#415); also emits `feed-unseen`. */
   feed: () => invoke<FeedItem[]>("feed"),
   /** Marks the whole last feed read as seen (page opening). */

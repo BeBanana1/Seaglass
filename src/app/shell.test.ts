@@ -87,6 +87,34 @@ describe("Shell.start", () => {
     expect(shell.signedIn).toBe(false);
   });
 
+  it("does not call a voluntary sign-out a lost session", async () => {
+    const shell = new Shell();
+    const status = pending<SessionInfo | null>();
+    const logout = pending<void>();
+    mocks.authStatus.mockReturnValue(status.promise);
+    mocks.logout.mockReturnValue(logout.promise);
+    await shell.start(copy);
+    const leaving = shell.logout();
+    status.resolve(null);
+    await vi.advanceTimersByTimeAsync(0);
+    logout.resolve();
+    await leaving;
+    expect(shell.signedIn).toBe(false);
+    expect(toasts.items).toEqual([]);
+  });
+
+  it("goes on restoring the session when the sign-out fails", async () => {
+    const shell = new Shell();
+    mocks.authStatus.mockRejectedValueOnce("offline");
+    await shell.start(copy);
+    await vi.advanceTimersByTimeAsync(0);
+    mocks.logout.mockRejectedValue("keyring");
+    mocks.authStatus.mockResolvedValue(session);
+    await expect(shell.logout()).rejects.toBe("keyring");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shell.session).toEqual(session);
+  });
+
   it("stops trying to restore the session once signed out", async () => {
     const shell = new Shell();
     mocks.authStatus.mockRejectedValue("offline");

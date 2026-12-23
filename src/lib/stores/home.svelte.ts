@@ -133,21 +133,21 @@ export async function reloadHome(): Promise<string | null> {
  *  the first one alone would make it shrink then grow again: it is only replaced by the whole. */
 async function read(asked: number): Promise<string | null> {
   home.error = null;
+  const kept = home.rows !== null;
   try {
-    const feed = await commands.home();
+    let feed = await commands.home();
     if (asked !== generation) return null;
     if (feed.more) {
-      if (!home.rows) {
+      if (!kept) {
         stale = true;
         home.rows = feed.sections;
       }
-      const all = await commands.homeRest();
+      feed = await commands.homeRest();
       if (asked !== generation) return null;
-      replace(all);
-    } else {
-      replace(feed.sections);
     }
-    stale = false;
+    // Still incomplete, a page failed: worth showing only when there was nothing before.
+    if (!feed.more || !kept) replace(feed.sections);
+    stale = feed.more;
     return null;
   } catch (e) {
     if (asked !== generation) return null;

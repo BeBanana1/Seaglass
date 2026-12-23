@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AlbumSummary, HomeSection } from "../ipc";
+import type { AlbumSummary, HomeFeed, HomeSection } from "../ipc";
 
 const mocks = vi.hoisted(() => ({
   cachedHome: vi.fn(),
@@ -59,12 +59,12 @@ describe("home", () => {
 
   it("shows the first page at once without a copy", async () => {
     mocks.home.mockResolvedValue({ sections: fresh.slice(0, 1), more: true });
-    const rest = pending<HomeSection[]>();
+    const rest = pending<HomeFeed>();
     mocks.homeRest.mockReturnValue(rest.promise);
     const loading = loadHome();
     await settle();
     expect(home.rows).toEqual(fresh.slice(0, 1));
-    rest.resolve(fresh);
+    rest.resolve({ sections: fresh, more: false });
     expect(await loading).toBeNull();
     expect(home.rows).toEqual(fresh);
     // Up to date: the next visit asks nothing.
@@ -77,13 +77,13 @@ describe("home", () => {
     await openOnCopy();
     const featured = home.featured?.album.id;
     mocks.home.mockResolvedValue({ sections: fresh.slice(0, 1), more: true });
-    const rest = pending<HomeSection[]>();
+    const rest = pending<HomeFeed>();
     mocks.homeRest.mockReturnValue(rest.promise);
     const loading = loadHome();
     await settle();
     // The first page alone would make the page shrink.
     expect(home.rows).toBe(copy);
-    rest.resolve([...fresh, section("e", 1, 2, 3, 4)]);
+    rest.resolve({ sections: [...fresh, section("e", 1, 2, 3, 4)], more: false });
     await loading;
     expect(home.rows).toHaveLength(4);
     expect(home.featured?.album.id).toBe(featured);
@@ -107,6 +107,27 @@ describe("home", () => {
     expect(home.rows).toBe(fresh);
   });
 
+  it("keeps the whole copy when a later page fails, and tries again", async () => {
+    await openOnCopy();
+    mocks.home.mockResolvedValue({ sections: fresh.slice(0, 1), more: true });
+    mocks.homeRest.mockResolvedValueOnce({ sections: fresh.slice(0, 2), more: true });
+    await loadHome();
+    expect(home.rows).toBe(copy);
+    mocks.homeRest.mockResolvedValue({ sections: fresh, more: false });
+    await loadHome();
+    expect(home.rows).toBe(fresh);
+  });
+
+  it("shows what arrived when a later page fails without a copy, and tries again", async () => {
+    mocks.home.mockResolvedValue({ sections: fresh.slice(0, 1), more: true });
+    mocks.homeRest.mockResolvedValueOnce({ sections: fresh.slice(0, 2), more: true });
+    await loadHome();
+    expect(home.rows).toEqual(fresh.slice(0, 2));
+    mocks.homeRest.mockResolvedValue({ sections: fresh, more: false });
+    await loadHome();
+    expect(home.rows).toBe(fresh);
+  });
+
   it("shows the error without a page to keep", async () => {
     mocks.home.mockRejectedValue("offline");
     await loadHome();
@@ -121,7 +142,7 @@ describe("home", () => {
   });
 
   it("reads everything again after a reset, even during a read", async () => {
-    const first = pending<{ sections: HomeSection[]; more: boolean }>();
+    const first = pending<HomeFeed>();
     mocks.home.mockReturnValueOnce(first.promise);
     void loadHome();
     mocks.home.mockResolvedValue({ sections: fresh, more: false });
@@ -134,7 +155,7 @@ describe("home", () => {
   it("forgets the page in another language, and what was read after a sign-out", async () => {
     await openOnCopy();
     i18n.lang = "fr";
-    const late = pending<{ sections: HomeSection[]; more: boolean }>();
+    const late = pending<HomeFeed>();
     mocks.home.mockReturnValueOnce(late.promise);
     const loading = loadHome();
     expect(home.rows).toBeNull();

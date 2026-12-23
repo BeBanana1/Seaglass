@@ -82,11 +82,13 @@ impl TidalClient {
     }
 
     async fn restore(&self) -> Result<()> {
+        // Read first: a sign-out sets `restored`, then changes it (`end_restores`).
+        let since = self.account_changes.load(Ordering::SeqCst);
         // The restore that was running when this one was asked for may just have ended.
         if self.restored.load(Ordering::SeqCst) {
             return Ok(());
         }
-        self.restore_stored().await.inspect_err(|e| {
+        self.restore_stored(since).await.inspect_err(|e| {
             // The UI retries with a backoff (gitea#252); without this line the log only showed
             // the "no TIDAL session" that followed, not why (TLS refused by a VPN exit, DNS…).
             tracing::warn!("session restore failed, retrying: {}", with_causes(e));
@@ -95,8 +97,7 @@ impl TidalClient {
         Ok(())
     }
 
-    async fn restore_stored(&self) -> Result<()> {
-        let since = self.account_changes.load(Ordering::SeqCst);
+    async fn restore_stored(&self, since: u64) -> Result<()> {
         let Some(refresh) = auth::blocking(auth::load_refresh_token).await? else {
             return Ok(());
         };
@@ -141,8 +142,15 @@ impl TidalClient {
     }
 
     pub async fn logout(&self) -> Result<()> {
-        self.close_session().await;
+        self.end_restores().await;
         auth::blocking(auth::clear_refresh_token).await
+    }
+
+    /// Signed out for good, even after a launch without a network (#310): the token is still
+    /// stored for a moment, and no request may restore its session meanwhile.
+    async fn end_restores(&self) {
+        self.restored.store(true, Ordering::SeqCst);
+        self.close_session().await;
     }
 
     /// No session anymore, and none from a restore still running (#310).
@@ -364,10 +372,14 @@ mod tests {
                 country_code: "CH".into(),
             }),
         };
+        // The restore was running. (`logout` itself would erase the real token of this computer.)
         let since = client.account_changes.load(Ordering::SeqCst);
-        client.close_session().await;
+        client.end_restores().await;
         client.resume(tokens(), "r".into(), since).await.unwrap();
         assert!(client.session().await.is_none());
+        // One asked after the sign-out does not start: it would read the token still stored.
+        assert!(client.restored.load(Ordering::SeqCst));
+        assert!(client.current_session().await.unwrap().is_none());
 
         let since = client.account_changes.load(Ordering::SeqCst);
         client.resume(tokens(), "r".into(), since).await.unwrap();

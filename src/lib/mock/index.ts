@@ -106,7 +106,10 @@ const handlers: Handlers = {
     sections: arrangeHome(withPlayed(withRewind(fx.home.slice(0, homeFirstPage))), ui.home),
     more: homeFirstPage < fx.home.length,
   }),
-  home_rest: () => arrangeHome(withPlayed(withRewind(fx.home)), ui.home),
+  home_rest: () => ({
+    sections: arrangeHome(withPlayed(withRewind(fx.home)), ui.home),
+    more: false,
+  }),
   // `?cachedhome=1`: the app opens on the home of the last launch (#310), even with `authfail`.
   cached_home: () => (params.has("cachedhome") ? arrangeHome(withPlayed(fx.home), ui.home) : null),
   feed: () => {
