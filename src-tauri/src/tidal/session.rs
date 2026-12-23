@@ -1,10 +1,10 @@
 //! TIDAL session: restore, sign-in, sign-out and access token refresh.
 
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use reqwest::Url;
-use tauri::async_runtime::{self, JoinHandle};
+use tauri::async_runtime;
 use tokio::sync::watch;
 
 use super::api::{API_V1, TidalClient};
@@ -42,17 +42,13 @@ pub(super) struct AuthState {
     confirmed: bool,
 }
 
-/// The restore started at launch, until someone asks for its result.
-pub(super) type LaunchRestore = std::sync::Mutex<Option<JoinHandle<Result<()>>>>;
-
 impl TidalClient {
     /// Restores the session without waiting for the page to ask for it (#310): the page takes a
     /// few hundred ms to load, during which the token can already be refreshed.
     pub fn restore_at_launch(self: &Arc<Self>) {
         let client = Arc::clone(self);
-        let restore =
-            async_runtime::spawn(async move { client.restored_session().await.map(drop) });
-        *self.launch.lock().unwrap_or_else(PoisonError::into_inner) = Some(restore);
+        self.launch
+            .start(async move { client.restored_session().await.map(drop) });
         let client = Arc::clone(self);
         let mut sign_ins = self.sign_ins();
         async_runtime::spawn(async move {
@@ -66,19 +62,8 @@ impl TidalClient {
     /// Current session, restoring the stored refresh token's one on the first call.
     pub async fn current_session(&self) -> Result<Option<SessionInfo>> {
         // The restore started at launch may still be running: its failure is the answer, since
-        // waiting on `restored` would try again first, so twice as long without a network. One
-        // that failed before anyone asked is tried again.
-        let launch = self
-            .launch
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
-            .filter(|launch| !launch.inner().is_finished());
-        if let Some(launch) = launch
-            && let Ok(Err(e)) = launch.await
-        {
-            return Err(e);
-        }
+        // waiting on `restored` would try again first, so twice as long without a network.
+        self.launch.wait().await?;
         self.restored_session().await
     }
 
