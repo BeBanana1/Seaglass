@@ -29,12 +29,26 @@ export interface OpenMenu {
 
 export const menu = $state<{ open: OpenMenu | null }>({ open: null });
 
+/** Size of the window when the menu was opened. */
+let openedIn = "";
+const windowSize = () => `${innerWidth}x${innerHeight}`;
+
 export function openMenu(open: OpenMenu) {
+  openedIn = windowSize();
   menu.open = open;
 }
 
 export function closeMenu() {
   menu.open = null;
+}
+
+/**
+ * The window's `resize`: closes the menu, whose position no longer means anything, but only if
+ * the size did change. Android's WebView also fires it, with the same size, when the on-screen
+ * keyboard goes away, and opening a menu is what closes the keyboard: it takes the focus (#334).
+ */
+export function menuWindowResized() {
+  if (menu.open && windowSize() !== openedIn) closeMenu();
 }
 
 /**

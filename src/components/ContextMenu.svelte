@@ -2,7 +2,7 @@
   // Single context menu (gitea#52), opened by `openMenu` (lib/stores/menu.svelte.ts).
   // Closes on a click elsewhere, Escape, Tab, the wheel, a resize or a page change.
   import { untrack } from "svelte";
-  import { closeMenu, menu, type MenuItem } from "../lib/stores/menu.svelte";
+  import { closeMenu, menu, menuWindowResized, type MenuItem } from "../lib/stores/menu.svelte";
   import { nav } from "../lib/stores/nav.svelte";
   import Icon from "./Icon.svelte";
 
@@ -92,7 +92,7 @@
 <svelte:window
   onpointerdowncapture={onPointerdown}
   onwheel={onWheel}
-  onresize={dismiss}
+  onresize={menuWindowResized}
   onblur={dismiss}
 />
 

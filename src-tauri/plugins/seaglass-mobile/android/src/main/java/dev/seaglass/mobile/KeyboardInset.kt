@@ -8,11 +8,11 @@ import androidx.core.view.WindowInsetsCompat
 
 /**
  * Keyboard height for the UI (gitea#251). The app is edge to edge (`enableEdgeToEdge`, enforced
- * since Android 15): the keyboard covers the WebView without resizing it, and the page
- * does not see it (`visualViewport` unchanged). So we set the keyboard height, in CSS
- * pixels, in the `--keyboard-inset` variable of `<html>` (0 when it is closed), and pass it to
- * `window.__seaglassKeyboard` (`src/app/typing.svelte.ts`), as a script cannot follow a variable
- * (#325).
+ * since Android 15): the keyboard covers the WebView without resizing it, and the page only
+ * sees it in `visualViewport`, and not in every version (unchanged at first, shrunk in WebView
+ * 159, #334). So we set the keyboard height, in CSS pixels, in the `--keyboard-inset` variable
+ * of `<html>` (0 when it is closed), and pass it to `window.__seaglassKeyboard`
+ * (`src/app/typing.svelte.ts`), as a script cannot follow a variable (#325).
  *
  * Purely additive listening: `OnGlobalLayoutListener` rereads the window insets on every
  * layout pass (opening the keyboard triggers one) without replacing the insets listener
