@@ -7,8 +7,8 @@
 #   backend, dependencies). Conservative: a file is "app" unless it is in the list below.
 # - site: `site/`, `docs/images/*.webp`, and the shared icons copied by `site/scripts/assets.mjs`.
 #   relay: `relay/`, and the Jam guest page it embeds (`src-tauri/src/jam/page/`).
-# - The CI itself (this script, the workflow, the version checks, the accessibility audit) runs
-#   everything.
+# - The CI itself (this script, the workflow, the version checks, the system libraries, the
+#   accessibility audit) runs everything.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -24,7 +24,7 @@ fi
 
 files=$(git diff --name-only "$base" "$head")
 
-if grep -qxE '\.github/workflows/ci\.yml|scripts/ci-changes\.sh|scripts/check-(relay-)?version\.sh|scripts/a11y-audit\.mjs' <<<"$files"; then
+if grep -qxE '\.github/workflows/ci\.yml|scripts/ci-(changes|apt)\.sh|scripts/check-(relay-)?version\.sh|scripts/a11y-audit\.mjs' <<<"$files"; then
   all
   exit 0
 fi
