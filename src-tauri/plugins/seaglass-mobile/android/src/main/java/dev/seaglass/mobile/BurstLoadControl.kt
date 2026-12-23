@@ -8,6 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.LoadControl
+import androidx.media3.exoplayer.source.MediaSource.MediaPeriodId
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 
 /**
@@ -25,39 +26,48 @@ import androidx.media3.exoplayer.upstream.DefaultAllocator
  * building the player again. Everything runs on the playback thread.
  */
 @OptIn(UnstableApi::class)
-internal class BurstLoadControl(private val context: Context) : DefaultLoadControl(
-    DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
-    // Each limit twice, streaming then "local playback", with the same value: a DASH manifest
+internal class BurstLoadControl(context: Context) : DefaultLoadControl(
+    /* allocator = */ DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
+    // A Java constructor, so no named arguments: check their order when updating Media3. Each
+    // limit comes twice, streaming then "local playback", with the same value: a DASH manifest
     // goes as a `data:` URL (`Playback.item`), which Media3 counts as local.
-    MIN_BUFFER_MS,
-    MIN_BUFFER_MS,
-    MAX_BUFFER_MS,
-    MAX_BUFFER_MS,
+    /* minBufferMs = */ MIN_BUFFER_MS,
+    /* minBufferForLocalPlaybackMs = */ MIN_BUFFER_MS,
+    /* maxBufferMs = */ MAX_BUFFER_MS,
+    /* maxBufferForLocalPlaybackMs = */ MAX_BUFFER_MS,
     // Playback start unchanged: Media3's default thresholds.
-    DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-    DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-    DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
-    DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
-    TARGET_BUFFER_BYTES,
-    DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS,
-    DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS,
-    DEFAULT_BACK_BUFFER_DURATION_MS,
-    DEFAULT_RETAIN_BACK_BUFFER_FROM_KEYFRAME,
+    /* bufferForPlaybackMs = */ DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+    /* bufferForPlaybackForLocalPlaybackMs = */ DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+    /* bufferForPlaybackAfterRebufferMs = */ DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+    /* bufferForPlaybackAfterRebufferForLocalPlaybackMs = */ DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+    /* targetBufferBytes = */ TARGET_BUFFER_BYTES,
+    /* prioritizeTimeOverSizeThresholds = */ DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS,
+    /* prioritizeTimeOverSizeThresholdsForLocalPlayback = */ DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS,
+    /* backBufferDurationMs = */ DEFAULT_BACK_BUFFER_DURATION_MS,
+    /* retainBackBufferFromKeyframe = */ DEFAULT_RETAIN_BACK_BUFFER_FROM_KEYFRAME,
 ) {
+    private val appContext = context.applicationContext
+
     private var metered = false
     private var meteredReadAt = 0L
 
-    /** For the log only. */
-    private var holding = false
+    /**
+     * The track held back, for the log only. The track and not a flag: a skip replaces the track
+     * without going through `onStopped` or `onPrepared`, where a flag could be reset.
+     */
+    private var held: MediaPeriodId? = null
 
     override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
         val wanted = super.shouldContinueLoading(parameters)
         val hold = wanted && startIsEnough(parameters) && isMetered()
-        if (wanted && hold != holding) {
-            holding = hold
-            Log.i(TAG, if (hold) "metered network: only the start of the track for now" else "loading ahead again")
-        }
+        if (wanted) logHold(parameters.mediaPeriodId, hold)
         return wanted && !hold
+    }
+
+    private fun logHold(track: MediaPeriodId, hold: Boolean) {
+        if (hold == (track == held)) return
+        held = if (hold) track else null
+        Log.i(TAG, if (hold) "metered network: only the start of the track for now" else "loading ahead again")
     }
 
     /**
@@ -73,7 +83,7 @@ internal class BurstLoadControl(private val context: Context) : DefaultLoadContr
     private fun isMetered(): Boolean {
         val now = SystemClock.elapsedRealtime()
         if (meteredReadAt == 0L || now - meteredReadAt >= METERED_READ_MS) {
-            metered = DeviceConditions.isMetered(context)
+            metered = DeviceConditions.isMetered(appContext)
             meteredReadAt = now
         }
         return metered
