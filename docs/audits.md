@@ -42,7 +42,7 @@ Evidence for items already deferred in `#276` and `#277`:
 
 - **Lazy theme stylesheets: not worth it for the cold start.** Without the 20 `themes/*.css` (90 KB of 339), loading the home page takes 830 ms of main-thread work instead of 863, and a full style recalculation 20 ms instead of 36. Suggest dropping it, given the cascade risk. Lazy views were not measured.
 - **Per-track cells for likes:** one like blocks ~100 ms with 2,000 rows rendered, up to ~50 ms with 1,000, nothing notable with 500.
-- **Virtualizing lists:** fix the double rendering first, then measure again.
+- **Virtualizing lists:** fix the double rendering first, then measure again. **Measured since** on the S21 ([`android.md`](android.md), "WebView work, #277"): fine at 500 tracks, scrolling loses nearly half its frames at 2,000.
 
 Ruled out:
 
