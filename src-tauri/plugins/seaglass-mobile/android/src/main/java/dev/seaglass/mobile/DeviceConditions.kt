@@ -16,10 +16,7 @@ import org.json.JSONObject
 object DeviceConditions {
     fun read(context: Context): JSONObject {
         val result = JSONObject()
-        // Metered network (mobile data, tethering) or no network: Android's practice for
-        // "avoid large transfers".
-        val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        result.put("metered", connectivity?.isActiveNetworkMetered ?: true)
+        result.put("metered", isMetered(context))
         // Sticky intent: read without registering a receiver.
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         if (battery != null) {
@@ -33,4 +30,11 @@ object DeviceConditions {
         result.put("powerSave", power?.isPowerSaveMode ?: false)
         return result
     }
+
+    /**
+     * Metered network (mobile data, tethering) or no network: Android's practice for "avoid large
+     * transfers". Also what `BurstLoadControl` goes by (#276).
+     */
+    fun isMetered(context: Context): Boolean =
+        context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
 }

@@ -19,7 +19,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
@@ -55,18 +54,6 @@ internal object Playback {
      */
     private const val FOREGROUND_POSITION_MS = 2_000L
     private const val BACKGROUND_POSITION_MS = 5_000L
-
-    /**
-     * Burst buffering (gitea#323). By default Media3 keeps 50 s ahead (minimum = maximum) and so
-     * downloads again drip by drip throughout playback: the modem never sleeps. Here the
-     * player loads up to 5 minutes ahead in one go, then asks for nothing more until it has
-     * dropped back to 1 minute. A current track fits in one burst.
-     * The byte limit (13 MB by default, about 2 min of 16/44.1 FLAC) is raised so as not to
-     * cut the burst short. In-memory buffer only, nothing on disk.
-     */
-    private const val MIN_BUFFER_MS = 60_000
-    private const val MAX_BUFFER_MS = 300_000
-    private const val TARGET_BUFFER_BYTES = 64 * 1024 * 1024
 
     private val main = Handler(Looper.getMainLooper())
     private var context: Context? = null
@@ -278,16 +265,6 @@ internal object Playback {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
-        // Playback start unchanged: Media3's default thresholds.
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                MIN_BUFFER_MS,
-                MAX_BUFFER_MS,
-                DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-                DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
-            )
-            .setTargetBufferBytes(TARGET_BUFFER_BYTES)
-            .build()
         // Media3's default sink, behind the equalizer (`EqAudioSink`). Float output (#208):
         // hi-res tracks keep their 24 bits instead of being decoded to 16. The sink then skips
         // its custom audio processors for high-resolution PCM, hence the equalizer in front of
@@ -338,7 +315,7 @@ internal object Playback {
             }
         }.setEnableAudioFloatOutput(true)
         val player = ExoPlayer.Builder(appContext, renderers)
-            .setLoadControl(loadControl)
+            .setLoadControl(BurstLoadControl(appContext))
             .setAudioAttributes(attributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
