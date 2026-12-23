@@ -185,6 +185,18 @@ impl Jam {
             inner.pending.insert(rid, tx);
             (host, rid, rx)
         };
+        /// Frees the slot however the call ends: a guest hanging up drops this future
+        /// midway (#324).
+        struct PendingGuard<'a> {
+            jam: &'a Jam,
+            rid: u64,
+        }
+        impl Drop for PendingGuard<'_> {
+            fn drop(&mut self) {
+                self.jam.lock().pending.remove(&self.rid);
+            }
+        }
+        let _guard = PendingGuard { jam: self, rid };
         let request = ToHost::Request {
             rid,
             client: client.to_string(),
@@ -192,19 +204,14 @@ impl Jam {
             code,
             body,
         };
-        let result = async {
-            host.send(request)
-                .await
-                .map_err(|_| ForwardError::Offline)?;
-            match tokio::time::timeout(HOST_TIMEOUT, rx).await {
-                Ok(Ok(reply)) => Ok(reply),
-                Ok(Err(_)) => Err(ForwardError::Offline),
-                Err(_) => Err(ForwardError::Busy),
-            }
+        host.send(request)
+            .await
+            .map_err(|_| ForwardError::Offline)?;
+        match tokio::time::timeout(HOST_TIMEOUT, rx).await {
+            Ok(Ok(reply)) => Ok(reply),
+            Ok(Err(_)) => Err(ForwardError::Offline),
+            Err(_) => Err(ForwardError::Busy),
         }
-        .await;
-        self.lock().pending.remove(&rid);
-        result
     }
 
     pub fn respond(&self, rid: u64, reply: Reply) {
@@ -520,5 +527,28 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(reply.body, "10.0.0.2");
+        assert!(jam.lock().pending.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_guest_hanging_up_frees_its_pending_slot() {
+        let registry = Registry::default();
+        let jam = registry.create("AB23CD".into(), IP, 5, 3).unwrap();
+        // The host stays connected (`rx` is kept) but never answers.
+        let (mut rx, _) = jam.attach("AB23CD".into(), IP);
+        let call = {
+            let jam = Arc::clone(&jam);
+            tokio::spawn(async move {
+                jam.forward(IP, "/api/join".into(), None, String::new())
+                    .await
+            })
+        };
+        assert!(matches!(rx.recv().await, Some(ToHost::Request { .. })));
+        assert_eq!(jam.lock().pending.len(), 1);
+        // What axum does when the guest hangs up: the call is dropped midway.
+        call.abort();
+        assert!(call.await.unwrap_err().is_cancelled());
+        assert!(jam.host_online());
+        assert!(jam.lock().pending.is_empty());
     }
 }
