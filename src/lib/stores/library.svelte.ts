@@ -84,7 +84,8 @@ export async function loadLibrary(tab: LibraryTab, force = false) {
       const cached = await commands.cachedLibrary(tab).catch(() => null);
       if (cached && !slot.items) {
         apply(slot, cached);
-        revision = cached.revision;
+        // `force` reads the whole list, even when there was only a copy to show.
+        if (!force) revision = cached.revision;
       }
     }
     const read = await loaders[tab](revision);
@@ -100,7 +101,11 @@ export async function loadLibrary(tab: LibraryTab, force = false) {
 function apply(slot: Slot<unknown>, result: unknown[] | LibraryList<unknown>) {
   const list = Array.isArray(result) ? { items: result, truncated: false, total: null } : result;
   // Read again, often for nothing: the same array keeps the page as it is (#308).
-  if (JSON.stringify(slot.items) !== JSON.stringify(list.items)) slot.items = list.items;
+  // Lengths first: a long list written as JSON takes megabytes.
+  const same =
+    slot.items?.length === list.items.length &&
+    JSON.stringify(slot.items) === JSON.stringify(list.items);
+  if (!same) slot.items = list.items;
   slot.truncated = list.truncated;
   slot.total = list.total;
 }
