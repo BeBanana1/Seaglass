@@ -16,7 +16,7 @@
   let { id }: { id: string } = $props();
 
   let list = $state<CustomSmartList | null>(null);
-  let tracks = $state<Track[] | null>(null);
+  let tracks = $state.raw<Track[] | null>(null);
   let notFound = $state(false);
   let error = $state<string | null>(null);
   let editing = $state(false);

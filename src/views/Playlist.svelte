@@ -45,7 +45,8 @@
 
   let { uuid }: { uuid: string } = $props();
 
-  let page = $state<PlaylistPage | null>(null);
+  // `raw`: up to thousands of tracks, always replaced whole (#308).
+  let page = $state.raw<PlaylistPage | null>(null);
   let error = $state<string | null>(null);
   let slow = $state(false);
   let query = $state("");

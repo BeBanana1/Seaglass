@@ -23,13 +23,17 @@ interface Slot<T> {
   loading: boolean;
 }
 
-const empty = <T>(): Slot<T> => ({
-  items: null,
-  truncated: false,
-  total: null,
-  error: null,
-  loading: false,
-});
+/** `items` is only ever replaced whole: `raw`, otherwise each field read on thousands of tracks goes
+ *  through a proxy and creates a signal (#308). Never changed in place. */
+class TabSlot<T> implements Slot<T> {
+  items = $state.raw<T[] | null>(null);
+  truncated = $state(false);
+  total = $state<number | null>(null);
+  error = $state<string | null>(null);
+  loading = $state(false);
+}
+
+const empty = <T>(): Slot<T> => new TabSlot<T>();
 
 export const library = $state({
   playlists: empty<PlaylistSummary>(),
@@ -87,7 +91,12 @@ export async function loadLibrary(tab: LibraryTab, force = false) {
 
 function apply(slot: Slot<unknown>, result: unknown[] | LibraryList<unknown>) {
   const list = Array.isArray(result) ? { items: result, truncated: false, total: null } : result;
-  slot.items = list.items;
+  // Read again, most often for nothing: the same array keeps the page as it is (#308).
+  // Lengths first: a long list written as JSON takes megabytes.
+  const same =
+    slot.items?.length === list.items.length &&
+    JSON.stringify(slot.items) === JSON.stringify(list.items);
+  if (!same) slot.items = list.items;
   slot.truncated = list.truncated;
   slot.total = list.total;
 }
