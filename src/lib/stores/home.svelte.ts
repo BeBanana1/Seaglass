@@ -62,11 +62,17 @@ let lang: string | null = null;
 /** `rows` is the copy of the last launch, or lacks what a failed read did not bring. */
 let stale = false;
 let loading: Promise<string | null> | null = null;
-/** Changes when what is being read is not wanted anymore: signed out, other language. */
+/** Changes when the home being read is not wanted anymore: signed out, other language. */
 let generation = 0;
+/** Changes at each sign-out only: the listening history has no language. */
+let account = 0;
+/** `topPlayed` and the local row were just read, with the copy. */
+let historyRead = false;
 
 export function clearHome() {
   generation++;
+  account++;
+  historyRead = false;
   loading = null;
   lang = null;
   stale = false;
@@ -100,6 +106,7 @@ export function showHomeCopy({ rows, history }: HomeCopy) {
   lang = i18n.lang;
   stale = true;
   home.topPlayed = history?.top ?? [];
+  historyRead = history !== null;
   home.rows = rows;
 }
 
@@ -123,8 +130,10 @@ export function loadHome(): Promise<string | null> {
 
 /** Reads it again, for a change only the backend knows the effect of. */
 export async function reloadHome(): Promise<string | null> {
+  const asked = account;
   // The read in progress may have missed the change.
   await loading;
+  if (asked !== account) return null;
   stale = true;
   return loadHome();
 }
@@ -169,14 +178,22 @@ export function skipFeatured() {
   home.featuredId = candidates[(candidates.indexOf(featured) + 1) % candidates.length].album.id;
 }
 
+/** On a visit: nothing to do on the first one when the app opened on the copy. */
+export function visitPlayHistory() {
+  if (historyRead) historyRead = false;
+  else void refreshPlayHistory();
+}
+
 /**
  * Local listening history (gitea#202), reread on every visit: TIDAL's home page stays kept
  * in memory, but "Listened to in Seaglass" follows the plays made since. The section
  * only appears at the next full load if the history was empty.
  */
 export async function refreshPlayHistory() {
+  const asked = account;
   try {
     const history = await commands.playHistory();
+    if (asked !== account) return;
     home.topPlayed = history.top;
     if (!home.rows) return;
     const items = history.recent.map((a) => ({ kind: "album" as const, ...a }));

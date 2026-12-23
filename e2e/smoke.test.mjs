@@ -144,12 +144,17 @@ test("without a network, opens on the saved home and gets its session back (#310
   await until(showsAlbum, "home not loaded");
   await collectConsoleErrors();
   await app.deleteSession();
+  let notice;
   harness.server.network.down = true;
-  app = await harness.launch();
-  await until(showsAlbum, "saved home not shown", 20_000);
-  const notice = await app.$("main .offline");
-  await notice.waitForDisplayed();
-  harness.server.network.down = false;
+  try {
+    app = await harness.launch();
+    await until(showsAlbum, "saved home not shown", 20_000);
+    notice = await app.$("main .offline");
+    await notice.waitForDisplayed();
+  } finally {
+    // A failure here must not take the next tests with it.
+    harness.server.network.down = false;
+  }
   // First retry after 5 s.
   await notice.waitForExist({ reverse: true, timeout: 20_000 });
   assert.equal(await showsAlbum(), true);

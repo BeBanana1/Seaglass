@@ -7,6 +7,7 @@
     refreshPlayHistory,
     reloadHome,
     skipFeatured,
+    visitPlayHistory,
   } from "../lib/stores/home.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { watchHistory } from "../lib/stores/handoff.svelte";
@@ -34,7 +35,7 @@
   onMount(() => watchHistory(refreshPlayHistory, false));
 
   onMount(async () => {
-    void refreshPlayHistory();
+    visitPlayHistory();
     const error = await loadHome();
     // Without a page to show, the error takes its place.
     if (error && home.rows && !resuming) pushToast({ level: "error", message: error });

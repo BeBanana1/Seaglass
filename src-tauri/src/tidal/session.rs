@@ -62,10 +62,9 @@ impl TidalClient {
 
     /// Current session, restoring the stored refresh token's one as long as that was not done.
     pub async fn current_session(&self) -> Result<Option<SessionInfo>> {
-        if let Some(session) = self.session().await {
-            return Ok(Some(session));
-        }
-        if !self.restored.load(Ordering::SeqCst) {
+        // Again if the restore it joined was dropped by a sign-out that failed: the stored session
+        // is still the one to restore.
+        while self.session().await.is_none() && !self.restored.load(Ordering::SeqCst) {
             self.restoring.run(self.restore()).await?;
         }
         Ok(self.session().await)
@@ -82,7 +81,7 @@ impl TidalClient {
     }
 
     async fn restore(&self) -> Result<()> {
-        // Read first: a sign-out sets `restored`, then changes it (`end_restores`).
+        // Read first: a sign-out sets `restored`, then changes it (`close_session`).
         let since = self.account_changes.load(Ordering::SeqCst);
         // The restore that was running when this one was asked for may just have ended.
         if self.restored.load(Ordering::SeqCst) {
@@ -93,8 +92,17 @@ impl TidalClient {
             // the "no TIDAL session" that followed, not why (TLS refused by a VPN exit, DNS…).
             tracing::warn!("session restore failed, retrying: {}", with_causes(e));
         })?;
-        self.restored.store(true, Ordering::SeqCst);
+        self.mark_restored(since).await;
         Ok(())
+    }
+
+    /// Not for a restore that was dropped: whoever signed in or out decides (`close_session`,
+    /// `allow_restores`).
+    async fn mark_restored(&self, since: u64) {
+        let _auth = self.auth.read().await;
+        if self.account_changes.load(Ordering::SeqCst) == since {
+            self.restored.store(true, Ordering::SeqCst);
+        }
     }
 
     async fn restore_stored(&self, since: u64) -> Result<()> {
@@ -128,11 +136,25 @@ impl TidalClient {
             .refresh
             .take()
             .ok_or_else(|| TidalError::Auth("no refresh token in the answer".into()))?;
-        // A restore still running must not install the former session anymore.
-        self.close_session().await;
+        // A restore still running must not install the former session anymore, and none may start
+        // from the new token before this sign-in ends.
+        let retrying = !self.restored.load(Ordering::SeqCst);
+        let closed = self.close_session().await;
         let stored = refresh.clone();
-        auth::blocking(move || auth::store_refresh_token(&stored)).await?;
-        let session = self.read_session(&tokens.access).await?;
+        let opened = async {
+            auth::blocking(move || auth::store_refresh_token(&stored)).await?;
+            self.read_session(&tokens.access).await
+        };
+        let session = match opened.await {
+            Ok(session) => session,
+            Err(e) => {
+                // The sign-in page was trying to restore a session: the stored one may still do.
+                if retrying {
+                    self.allow_restores(closed).await;
+                }
+                return Err(e);
+            }
+        };
         let mut auth = self.auth.write().await;
         // Again, at the last moment: a request of the former account, still on its way when it
         // signed out, may have filled them since (#290).
@@ -142,23 +164,32 @@ impl TidalClient {
     }
 
     pub async fn logout(&self) -> Result<()> {
-        self.end_restores().await;
-        auth::blocking(auth::clear_refresh_token).await
+        let closed = self.close_session().await;
+        let cleared = auth::blocking(auth::clear_refresh_token).await;
+        if cleared.is_err() {
+            // Still signed in, as the UI says: the next request restores the session.
+            self.allow_restores(closed).await;
+        }
+        cleared
     }
 
-    /// Signed out for good, even after a launch without a network (#310): the token is still
-    /// stored for a moment, and no request may restore its session meanwhile.
-    async fn end_restores(&self) {
-        self.restored.store(true, Ordering::SeqCst);
-        self.close_session().await;
-    }
-
-    /// No session anymore, and none from a restore still running (#310).
-    async fn close_session(&self) {
+    /// No session anymore, and none from a restore, whether it is still running or asked for later
+    /// (#310): the token stays stored for a moment, and the launch may have been without a network.
+    /// Returns what `allow_restores` takes if the sign-in or sign-out fails.
+    async fn close_session(&self) -> u64 {
         let mut auth = self.auth.write().await;
+        self.restored.store(true, Ordering::SeqCst);
         *auth = None;
-        self.account_changes.fetch_add(1, Ordering::SeqCst);
         self.forget_account();
+        self.account_changes.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    /// Undoes what `close_session` forbids, unless someone signed in or out since.
+    async fn allow_restores(&self, closed: u64) {
+        let auth = self.auth.write().await;
+        if auth.is_none() && self.account_changes.load(Ordering::SeqCst) == closed {
+            self.restored.store(false, Ordering::SeqCst);
+        }
     }
 
     /// Caches tied to the account, cleared on sign-out and when the session is lost.
@@ -374,7 +405,7 @@ mod tests {
         };
         // The restore was running. (`logout` itself would erase the real token of this computer.)
         let since = client.account_changes.load(Ordering::SeqCst);
-        client.end_restores().await;
+        client.close_session().await;
         client.resume(tokens(), "r".into(), since).await.unwrap();
         assert!(client.session().await.is_none());
         // One asked after the sign-out does not start: it would read the token still stored.
@@ -385,6 +416,29 @@ mod tests {
         client.resume(tokens(), "r".into(), since).await.unwrap();
         assert_eq!(client.user_id().await.unwrap(), 1);
         assert_eq!(client.credentials(None).await.unwrap().0, "a");
+    }
+
+    /// A sign-out that fails leaves the stored session to restore, unless another change followed
+    /// (#310).
+    #[tokio::test]
+    async fn a_failed_sign_out_lets_the_session_be_restored() {
+        let client = TidalClient::with(ClientCredentials::none()).unwrap();
+        let restored = || client.restored.load(Ordering::SeqCst);
+        let since = client.account_changes.load(Ordering::SeqCst);
+        let closed = client.close_session().await;
+        assert!(restored());
+        client.allow_restores(closed).await;
+        assert!(!restored());
+        // The restore it interrupted ends: dropped, so there is still one to do.
+        client.mark_restored(since).await;
+        assert!(!restored());
+        client.mark_restored(closed).await;
+        assert!(restored());
+
+        let first = client.close_session().await;
+        client.close_session().await;
+        client.allow_restores(first).await;
+        assert!(restored());
     }
 
     /// `sessions` corrects the country given with the token, for the same account only (#310).

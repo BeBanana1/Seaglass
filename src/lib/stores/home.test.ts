@@ -14,8 +14,16 @@ vi.mock("../ipc", async (original) => ({
   events: {},
 }));
 
-const { clearHome, home, loadHome, readHomeCopy, reloadHome, showHomeCopy } =
-  await import("./home.svelte");
+const {
+  clearHome,
+  home,
+  loadHome,
+  readHomeCopy,
+  refreshPlayHistory,
+  reloadHome,
+  showHomeCopy,
+  visitPlayHistory,
+} = await import("./home.svelte");
 const { i18n } = await import("../i18n.svelte");
 
 const album = (id: number) => ({ kind: "album" as const, id, title: `A${id}` });
@@ -150,6 +158,42 @@ describe("home", () => {
     first.resolve({ sections: copy, more: false });
     await reloaded;
     expect(home.rows).toBe(fresh);
+  });
+
+  it("reads nothing again after a sign-out during a reset", async () => {
+    const first = pending<HomeFeed>();
+    mocks.home.mockReturnValue(first.promise);
+    void loadHome();
+    const reloaded = reloadHome();
+    clearHome();
+    first.resolve({ sections: fresh, more: false });
+    await reloaded;
+    expect(home.rows).toBeNull();
+    expect(mocks.home).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a listening history read before a sign-out, not one read as home loads", async () => {
+    const late = pending<ReturnType<typeof history>>();
+    mocks.playHistory.mockReturnValueOnce(late.promise);
+    const before = refreshPlayHistory();
+    clearHome();
+    late.resolve(history(1));
+    await before;
+    expect(home.topPlayed).toEqual([]);
+    // First load: the language is only set now.
+    mocks.playHistory.mockResolvedValue(history(2));
+    mocks.home.mockResolvedValue({ sections: fresh, more: false });
+    const during = refreshPlayHistory();
+    await Promise.all([during, loadHome()]);
+    expect(home.topPlayed).toHaveLength(1);
+  });
+
+  it("does not read the listening history twice when it opens on the copy", async () => {
+    await openOnCopy();
+    visitPlayHistory();
+    expect(mocks.playHistory).toHaveBeenCalledTimes(1);
+    visitPlayHistory();
+    expect(mocks.playHistory).toHaveBeenCalledTimes(2);
   });
 
   it("forgets the page in another language, and what was read after a sign-out", async () => {
