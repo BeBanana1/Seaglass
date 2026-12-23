@@ -1,7 +1,8 @@
 //! Copies of the lists kept from one launch to the next (gitea#181): playlist pages and library
 //! tabs. The UI displays the copy at once, then the up to date version: a
 //! playlist is revalidated by its ETag (gitea#152), the liked tracks too for a day (#309), and
-//! the other library tabs, much shorter, are always read again in full.
+//! the other library tabs, much shorter, are always read again in full. The home is kept too: the
+//! app opens on it before its session is restored (#310).
 //!
 //! Writes and reads on a blocking thread (`spawn_blocking`): the database is shared
 //! with the queue saving. Writes are not awaited; two writes
@@ -20,8 +21,9 @@ use super::{AppState, CmdResult, err};
 use crate::content::filtered;
 use crate::store::{SnapshotLimit, Store};
 use crate::tidal::LIBRARY_MAX;
+use crate::tidal::home::HomeRead;
 use crate::tidal::models::{
-    AlbumSummary, ArtistSummary, LibraryList, PlaylistPage, PlaylistSummary, TrackEntry,
+    AlbumSummary, ArtistSummary, HomeRow, LibraryList, PlaylistPage, PlaylistSummary, TrackEntry,
 };
 
 /// As in memory (`tidal/playlist.rs`): 20 playlists, 20,000 tracks at most.
@@ -108,6 +110,49 @@ impl LibraryCounts {
             playlists: count(LibraryTab::Playlists),
         }
     }
+}
+
+const HOME: &str = "home";
+
+/// Home as TIDAL gave it: the local row, the content filter and the layout, which may change
+/// meanwhile, are applied when it is read back.
+#[derive(Serialize, Deserialize)]
+struct HomeCopy {
+    /// The titles are in this language.
+    locale: String,
+    rows: Vec<HomeRow>,
+}
+
+impl HomeCopy {
+    fn new(home: &HomeRead) -> Self {
+        let mut rows = home.rows.clone();
+        for row in &mut rows {
+            // Its card opens the personal link, only known once the home is read again (#129).
+            row.rewind = None;
+        }
+        Self {
+            locale: home.locale.to_owned(),
+            rows,
+        }
+    }
+
+    fn rows(self, locale: &str) -> Option<Vec<HomeRow>> {
+        (self.locale == locale && !self.rows.is_empty()).then_some(self.rows)
+    }
+}
+
+/// Keeps the home once read in full, unless its account signed out meanwhile.
+pub(super) async fn save_home(state: &AppState, home: &HomeRead) {
+    let user = state.tidal.session().await.map(|s| s.user_id);
+    if home.complete && user == Some(home.user) {
+        let copy = HomeCopy::new(home);
+        save(state, HOME.to_owned(), copy, home.rows.len(), None);
+    }
+}
+
+pub(super) async fn load_home(state: &AppState) -> Option<Vec<HomeRow>> {
+    let copy: HomeCopy = load(state.store.clone(), HOME.to_owned()).await?;
+    copy.rows(crate::i18n::tidal_locale())
 }
 
 fn playlist_key(uuid: &str) -> String {
@@ -286,6 +331,44 @@ mod tests {
         };
         let json = serde_json::to_value(CachedLibrary::Artists(list.clone())).unwrap();
         assert_eq!(json, serde_json::to_value(&list).unwrap());
+    }
+
+    /// Every kind of card comes back from the disk, without Rewind's card and only in the language
+    /// it was read in (#310).
+    #[test]
+    fn home_copy_round_trip() {
+        let cards = r##"[
+            {"kind":"album","id":1,"title":"A","artists":[{"id":2,"name":"B"}],"coverUrl":null,
+             "coverLargeUrl":null,"color":"#112233","releaseDate":"2026-01-02","numberOfTracks":3,
+             "albumType":"EP","explicit":true,"ai":false,"hires":false},
+            {"kind":"artist","id":2,"name":"B","pictureUrl":null},
+            {"kind":"playlist","uuid":"u","title":"P","description":null,"imageUrl":null,
+             "numberOfTracks":4,"duration":5,"editorial":true,"mine":false},
+            {"kind":"mix","id":"m","title":"M","subtitle":null,
+             "imageUrl":"https://images.tidal.com/x?token=y","mixType":"DAILY_MIX"}
+        ]"##;
+        let row = HomeRow {
+            key: "SHORTCUT_LIST".into(),
+            title: "Shortcuts".into(),
+            items: serde_json::from_str(cards).unwrap(),
+            rewind: Some("Rewind 2026".into()),
+        };
+        let home = HomeRead {
+            rows: vec![row.clone()],
+            complete: true,
+            user: 1,
+            locale: "en_US",
+        };
+        let read = || {
+            let json = serde_json::to_string(&HomeCopy::new(&home)).unwrap();
+            serde_json::from_str::<HomeCopy>(&json).unwrap()
+        };
+        let expected = HomeRow {
+            rewind: None,
+            ..row
+        };
+        assert_eq!(read().rows("en_US"), Some(vec![expected]));
+        assert_eq!(read().rows("fr_FR"), None);
     }
 
     #[test]

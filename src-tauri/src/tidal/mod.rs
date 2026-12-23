@@ -22,7 +22,6 @@ mod hires;
 pub mod home;
 mod info;
 mod later;
-mod launch;
 mod likes;
 #[cfg(test)]
 mod live_auth;
@@ -55,6 +54,7 @@ mod rank;
 mod raw;
 mod releases;
 mod request;
+mod restoring;
 mod revision;
 pub mod rewind;
 mod session;
@@ -148,7 +148,7 @@ pub enum TidalError {
         error("{}", trf!("Trousseau du système (GNOME Keyring, KWallet) : {}", "System keyring (GNOME Keyring, KWallet): {}", .0))
     )]
     Keyring(#[from] keyring::Error),
-    /// The failure of one restore that several callers waited for (`launch.rs`).
+    /// The failure of one restore that several callers waited for (`restoring.rs`).
     #[error(transparent)]
     Shared(std::sync::Arc<TidalError>),
 }

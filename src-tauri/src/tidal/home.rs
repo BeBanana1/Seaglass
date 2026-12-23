@@ -19,11 +19,14 @@ use super::rewind::{self, RewindLink};
 /// Maximum number of pages read (two exist).
 const MAX_PAGES: usize = 5;
 
-/// First page of home.
-pub struct HomeStart {
+/// Home as just read.
+pub struct HomeRead {
     pub rows: Vec<HomeRow>,
-    /// More pages exist: `home_rest` reads them.
-    pub more: bool,
+    /// Every page is there. Otherwise `home_rest` reads the others, or one of them failed.
+    pub complete: bool,
+    /// Account and language it was read for.
+    pub user: u64,
+    pub locale: &'static str,
 }
 
 /// First page read by `home_start`, with the next page's cursor, kept for `home_rest`.
@@ -39,7 +42,7 @@ impl HomeCache {
 }
 
 struct FirstPage {
-    user: Option<u64>,
+    user: u64,
     locale: &'static str,
     rows: Vec<HomeRow>,
     rewind: Option<RewindLink>,
@@ -54,21 +57,21 @@ impl TidalClient {
     #[cfg(test)]
     pub async fn home(&self) -> Result<Vec<HomeRow>> {
         let start = self.home_start().await?;
-        if !start.more {
+        if start.complete {
             return Ok(start.rows);
         }
-        self.home_rest().await
+        Ok(self.home_rest().await?.rows)
     }
 
-    /// First page alone; `more` says whether `home_rest` must be called.
-    pub async fn home_start(&self) -> Result<HomeStart> {
-        let user = self.user_id().await.ok();
+    /// First page alone: `home_rest` must be called unless it is `complete`.
+    pub async fn home_start(&self) -> Result<HomeRead> {
+        let user = self.user_id().await?;
         let locale = crate::i18n::tidal_locale();
         let raw = self.home_page(locale, None).await?;
         let (mut rows, link) = home_rows(raw.items, user);
         self.first_page_rewind(&mut rows, link.as_ref());
         let cursor = next_cursor(raw.page, &[]);
-        let more = cursor.is_some();
+        let complete = cursor.is_none();
         if let Ok(mut first) = self.home.0.lock() {
             *first = cursor.map(|cursor| FirstPage {
                 user,
@@ -78,14 +81,19 @@ impl TidalClient {
                 cursor,
             });
         }
-        Ok(HomeStart { rows, more })
+        Ok(HomeRead {
+            rows,
+            complete,
+            user,
+            locale,
+        })
     }
 
     /// All the rows: the first page kept by `home_start` (read again if it is missing or no
     /// longer matches the account or language), then the following ones. A later page that
     /// fails is logged: home keeps the previous ones.
-    pub async fn home_rest(&self) -> Result<Vec<HomeRow>> {
-        let user = self.user_id().await.ok();
+    pub async fn home_rest(&self) -> Result<HomeRead> {
+        let user = self.user_id().await?;
         let locale = crate::i18n::tidal_locale();
         let first = self.home.0.lock().ok().and_then(|mut f| f.take());
         let (mut rows, link, cursor) = match first {
@@ -97,12 +105,14 @@ impl TidalClient {
                 (rows, link, next_cursor(raw.page, &[]))
             }
         };
+        let mut complete = true;
         let mut cursors: Vec<String> = cursor.into_iter().collect();
         while let Some(cursor) = cursors.last() {
             let raw = match self.home_page(locale, Some(cursor)).await {
                 Ok(raw) => raw,
                 Err(e) => {
                     tracing::warn!("home page {}: {e}", cursors.len() + 1);
+                    complete = false;
                     break;
                 }
             };
@@ -114,7 +124,12 @@ impl TidalClient {
         }
         // A yearly mix may come on a later page (the Shortcuts row is on the first one).
         rewind::apply(&mut rows, link.as_ref());
-        Ok(rows)
+        Ok(HomeRead {
+            rows,
+            complete,
+            user,
+            locale,
+        })
     }
 
     /// Rewind (#129) of the first page, which holds the Shortcuts row: remembers the
@@ -147,7 +162,7 @@ fn next_cursor(page: Option<RawHomePage>, seen: &[String]) -> Option<String> {
 /// Rows kept from a page (a row without a readable item is dropped), and the page's
 /// Rewind link if any. Several rows may share a key ("Because you listened to"): the
 /// layout groups them (`home_layout.rs`).
-fn home_rows(raw: Vec<RawHomeRow>, user: Option<u64>) -> (Vec<HomeRow>, Option<RewindLink>) {
+fn home_rows(raw: Vec<RawHomeRow>, user: u64) -> (Vec<HomeRow>, Option<RewindLink>) {
     let mut link = None;
     let rows = raw
         .into_iter()
@@ -156,7 +171,7 @@ fn home_rows(raw: Vec<RawHomeRow>, user: Option<u64>) -> (Vec<HomeRow>, Option<R
             for it in row.items {
                 if it.kind == "DEEP_LINK" {
                     link = link.take().or_else(|| rewind::rewind_link(&it.data));
-                } else if let Some(item) = home_item(&it.kind, it.data, user) {
+                } else if let Some(item) = home_item(&it.kind, it.data, Some(user)) {
                     items.push(item);
                 }
             }
@@ -251,7 +266,7 @@ mod tests {
             {"moduleId": "NEW_TRACK_SUGGESTIONS", "title": "Titres", "items": [{"type": "TRACK", "data": {}}]},
         ]}))
         .unwrap();
-        let (rows, link) = home_rows(raw.items, None);
+        let (rows, link) = home_rows(raw.items, 1);
         assert_eq!(rows.len(), 2);
         assert_eq!(link, None);
         assert!(
@@ -274,7 +289,7 @@ mod tests {
             ]},
         ]}))
         .unwrap();
-        let (rows, link) = home_rows(raw.items, None);
+        let (rows, link) = home_rows(raw.items, 1);
         assert_eq!(rows[0].items.len(), 1);
         assert_eq!(link.unwrap().title, "Rewind 2026");
     }

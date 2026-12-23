@@ -224,21 +224,38 @@ pub struct HomeFeed {
 #[tauri::command]
 pub async fn home(state: State<'_, AppState>) -> CmdResult<HomeFeed> {
     let start = state.tidal.home_start().await.map_err(err)?;
+    super::snapshots::save_home(&state, &start).await;
     Ok(HomeFeed {
-        sections: settings::load(&state)
-            .home
-            .arrange(with_local_row(&state, start.rows).await),
-        more: start.more,
+        more: !start.complete,
+        sections: laid_out(&state, start.rows).await,
     })
 }
 
 /// The whole home (first and following pages), laid out: replaces the first page.
 #[tauri::command]
 pub async fn home_rest(state: State<'_, AppState>) -> CmdResult<Vec<HomeSection>> {
-    let rows = state.tidal.home_rest().await.map_err(err)?;
-    Ok(settings::load(&state)
-        .home
-        .arrange(with_local_row(&state, rows).await))
+    let home = state.tidal.home_rest().await.map_err(err)?;
+    super::snapshots::save_home(&state, &home).await;
+    Ok(laid_out(&state, home.rows).await)
+}
+
+/// The home of the last launch, for the app to open on while its session is restored (#310).
+/// `None` without a stored session, or without a copy in the current language.
+#[tauri::command]
+pub async fn cached_home(state: State<'_, AppState>) -> CmdResult<Option<Vec<HomeSection>>> {
+    let (rows, stored) = tokio::join!(
+        super::snapshots::load_home(&state),
+        state.tidal.has_stored_session()
+    );
+    Ok(match rows.filter(|_| stored) {
+        Some(rows) => Some(laid_out(&state, rows).await),
+        None => None,
+    })
+}
+
+async fn laid_out(state: &AppState, rows: Vec<HomeRow>) -> Vec<HomeSection> {
+    let rows = with_local_row(state, rows).await;
+    settings::load(state).home.arrange(rows)
 }
 
 /// "Listened in Seaglass" (gitea#202) at the head of the feed: the saved layout then applies

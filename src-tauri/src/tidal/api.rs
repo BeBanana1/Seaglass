@@ -5,10 +5,11 @@
 //! Endpoints checked with the spike: `sessions`, `tracks/{id}`,
 //! `tracks/{id}/playbackinfopostpaywall`.
 
+use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::time::Duration;
 
 use serde::Deserialize;
-use tokio::sync::{Notify, OnceCell, RwLock, watch};
+use tokio::sync::{Notify, RwLock, watch};
 
 use super::auth::ClientCredentials;
 use super::backoff::Backoff;
@@ -38,9 +39,12 @@ pub struct TidalClient {
     pub(super) http: reqwest::Client,
     pub(super) creds: ClientCredentials,
     pub(super) auth: RwLock<Option<AuthState>>,
-    pub(super) restored: OnceCell<()>,
-    /// The restore started at launch (`TidalClient::restore_at_launch`).
-    pub(super) launch: super::launch::LaunchRestore,
+    /// The stored session was read: installed, refused, or there was none.
+    pub(super) restored: AtomicBool,
+    pub(super) restoring: super::restoring::Restoring,
+    /// Sign-ins and sign-outs, changed under `auth`'s write lock: a restore started before one of
+    /// them must not install its session after it (#310).
+    pub(super) account_changes: AtomicU64,
     /// Signaled when TIDAL refuses the refresh along the way (gitea#259).
     pub(super) session_lost: Notify,
     /// Sessions installed since launch (`TidalClient::sign_ins`).
@@ -70,6 +74,10 @@ pub struct TidalClient {
 
 impl TidalClient {
     pub fn new() -> Result<Self> {
+        Self::with(ClientCredentials::load()?)
+    }
+
+    pub(super) fn with(creds: ClientCredentials) -> Result<Self> {
         let http = reqwest::Client::builder()
             .user_agent(USER_AGENT)
             // Plain http only towards the local fake server of the end-to-end tests (#111).
@@ -78,10 +86,11 @@ impl TidalClient {
             .build()?;
         Ok(Self {
             http,
-            creds: ClientCredentials::load()?,
+            creds,
             auth: RwLock::new(None),
-            restored: OnceCell::new(),
-            launch: Default::default(),
+            restored: AtomicBool::new(false),
+            restoring: Default::default(),
+            account_changes: AtomicU64::new(0),
             session_lost: Notify::new(),
             sign_ins: watch::Sender::new(0),
             cache: TrackCache::default(),

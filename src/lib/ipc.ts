@@ -419,6 +419,8 @@ export const commands = {
   libraryArtists: () => invoke<LibraryList<ArtistSummary>>("library_artists"),
   libraryPlaylists: () => invoke<LibraryList<PlaylistSummary>>("library_playlists"),
   home: () => invoke<HomeFeed>("home"),
+  /** The home of the last launch, `null` without a stored session or without a copy (#310). */
+  cachedHome: () => invoke<HomeSection[] | null>("cached_home"),
   /** The whole home, following pages included: replaces the first page. */
   homeRest: () => invoke<HomeSection[]>("home_rest"),
   /** Completed feed of releases by followed artists (gitea#415); also emits `feed-unseen`. */

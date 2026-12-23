@@ -1,6 +1,7 @@
 //! TIDAL session: restore, sign-in, sign-out and access token refresh.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use reqwest::Url;
@@ -47,8 +48,8 @@ impl TidalClient {
     /// few hundred ms to load, during which the token can already be refreshed.
     pub fn restore_at_launch(self: &Arc<Self>) {
         let client = Arc::clone(self);
-        self.launch
-            .start(async move { client.restored_session().await.map(drop) });
+        // A failure is logged there; the UI tries again.
+        async_runtime::spawn(async move { client.current_session().await.map(drop) });
         let client = Arc::clone(self);
         let mut sign_ins = self.sign_ins();
         async_runtime::spawn(async move {
@@ -59,40 +60,52 @@ impl TidalClient {
         });
     }
 
-    /// Current session, restoring the stored refresh token's one on the first call.
+    /// Current session, restoring the stored refresh token's one as long as that was not done.
     pub async fn current_session(&self) -> Result<Option<SessionInfo>> {
-        // The restore started at launch may still be running: its failure is the answer, since
-        // waiting on `restored` would try again first, so twice as long without a network.
-        self.launch.wait().await?;
-        self.restored_session().await
-    }
-
-    async fn restored_session(&self) -> Result<Option<SessionInfo>> {
-        self.restored
-            .get_or_try_init(|| async { self.restore().await })
-            .await
-            .inspect_err(|e| {
-                // The UI retries with a backoff (gitea#252); without this line the log only showed
-                // the "no TIDAL session" that followed, not why (TLS refused by a VPN exit, DNS…).
-                tracing::warn!("session restore failed, retrying: {}", with_causes(e));
-            })?;
+        if let Some(session) = self.session().await {
+            return Ok(Some(session));
+        }
+        if !self.restored.load(Ordering::SeqCst) {
+            self.restoring.run(self.restore()).await?;
+        }
         Ok(self.session().await)
     }
 
+    /// A session is stored, whether or not it was restored yet: the app can open on the copies it
+    /// kept (#310).
+    pub async fn has_stored_session(&self) -> bool {
+        if self.session().await.is_some() {
+            return true;
+        }
+        let stored = auth::blocking(auth::load_refresh_token).await;
+        stored.is_ok_and(|token| token.is_some())
+    }
+
     async fn restore(&self) -> Result<()> {
+        // The restore that was running when this one was asked for may just have ended.
+        if self.restored.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        self.restore_stored().await.inspect_err(|e| {
+            // The UI retries with a backoff (gitea#252); without this line the log only showed
+            // the "no TIDAL session" that followed, not why (TLS refused by a VPN exit, DNS…).
+            tracing::warn!("session restore failed, retrying: {}", with_causes(e));
+        })?;
+        self.restored.store(true, Ordering::SeqCst);
+        Ok(())
+    }
+
+    async fn restore_stored(&self) -> Result<()> {
+        let since = self.account_changes.load(Ordering::SeqCst);
         let Some(refresh) = auth::blocking(auth::load_refresh_token).await? else {
             return Ok(());
         };
         match auth::refresh(&self.http, &self.creds, &refresh).await {
-            Ok(mut tokens) => {
-                let mut refresh = refresh;
-                keep_rotated(&mut refresh, tokens.refresh.take()).await;
-                self.install(tokens, refresh, false).await.map(drop)
-            }
+            Ok(tokens) => self.resume(tokens, refresh, since).await,
             // Refresh token revoked or expired: it is forgotten, the UI will offer to sign in.
             Err(TidalError::Auth(reason)) => {
                 tracing::warn!("refresh token refused ({reason}), sign-in needed");
-                auth::blocking(auth::clear_refresh_token).await
+                auth::blocking(move || auth::clear_refused_token(&refresh)).await
             }
             Err(e) => Err(e),
         }
@@ -114,15 +127,30 @@ impl TidalClient {
             .refresh
             .take()
             .ok_or_else(|| TidalError::Auth("no refresh token in the answer".into()))?;
+        // A restore still running must not install the former session anymore.
+        self.close_session().await;
         let stored = refresh.clone();
         auth::blocking(move || auth::store_refresh_token(&stored)).await?;
-        self.install(tokens, refresh, true).await
+        let session = self.read_session(&tokens.access).await?;
+        let mut auth = self.auth.write().await;
+        // Again, at the last moment: a request of the former account, still on its way when it
+        // signed out, may have filled them since (#290).
+        self.forget_account();
+        self.install(&mut auth, tokens, refresh, session.clone(), true);
+        Ok(session)
     }
 
     pub async fn logout(&self) -> Result<()> {
-        *self.auth.write().await = None;
-        self.forget_account();
+        self.close_session().await;
         auth::blocking(auth::clear_refresh_token).await
+    }
+
+    /// No session anymore, and none from a restore still running (#310).
+    async fn close_session(&self) {
+        let mut auth = self.auth.write().await;
+        *auth = None;
+        self.account_changes.fetch_add(1, Ordering::SeqCst);
+        self.forget_account();
     }
 
     /// Caches tied to the account, cleared on sign-out and when the session is lost.
@@ -157,34 +185,41 @@ impl TidalClient {
         self.auth.read().await.as_ref().map(|a| a.session.clone())
     }
 
-    /// `new_account`: a sign-in, not the stored session restored.
-    async fn install(
-        &self,
-        tokens: Tokens,
-        refresh: String,
-        new_account: bool,
-    ) -> Result<SessionInfo> {
-        let known = tokens.account.filter(|_| !new_account);
+    /// Installs the stored session, unless someone signed in or out since the restore started
+    /// (`since`): the app can be used, so signed out of, before it ends (#310).
+    async fn resume(&self, mut tokens: Tokens, mut refresh: String, since: u64) -> Result<()> {
+        let known = tokens.account.take();
         let confirmed = known.is_none();
         let session = match known {
             Some(account) => account,
             None => self.read_session(&tokens.access).await?,
         };
         let mut auth = self.auth.write().await;
-        if new_account {
-            // Again, at the last moment: a request of the former account, still on its way when it
-            // signed out, may have filled them since (#290).
-            self.forget_account();
+        if self.account_changes.load(Ordering::SeqCst) != since {
+            tracing::info!("session restored too late, dropped");
+            return Ok(());
         }
+        keep_rotated(&mut refresh, tokens.refresh.take()).await;
+        self.install(&mut auth, tokens, refresh, session, confirmed);
+        Ok(())
+    }
+
+    fn install(
+        &self,
+        auth: &mut Option<AuthState>,
+        tokens: Tokens,
+        refresh: String,
+        session: SessionInfo,
+        confirmed: bool,
+    ) {
         *auth = Some(AuthState {
             access: tokens.access,
             expires_at: tokens.expires_at,
             refresh,
-            session: session.clone(),
+            session,
             confirmed,
         });
         self.sign_ins.send_modify(|n| *n += 1);
-        Ok(session)
     }
 
     async fn read_session(&self, access: &str) -> Result<SessionInfo> {
@@ -217,8 +252,12 @@ impl TidalClient {
     }
 
     /// Valid access token and country code, refreshing if it expires or if `rejected` (a
-    /// token refused by a 401) is still the current token.
+    /// token refused by a 401) is still the current token. Waits for the stored session if it is
+    /// not restored yet (#310).
     pub(super) async fn credentials(&self, rejected: Option<&str>) -> Result<(String, String)> {
+        self.current_session()
+            .await?
+            .ok_or(TidalError::NotLoggedIn)?;
         {
             let guard = self.auth.read().await;
             let state = guard.as_ref().ok_or(TidalError::NotLoggedIn)?;
@@ -292,7 +331,11 @@ async fn keep_rotated(current: &mut String, new: Option<String>) {
 mod tests {
     use std::time::{Duration, Instant};
 
+    use std::sync::atomic::Ordering;
+
     use super::{AuthState, confirm, usable};
+    use crate::tidal::TidalClient;
+    use crate::tidal::auth::{ClientCredentials, Tokens};
     use crate::tidal::models::SessionInfo;
 
     fn state(access: &str, expires_in: Duration, now: Instant) -> AuthState {
@@ -306,6 +349,30 @@ mod tests {
             },
             confirmed: false,
         }
+    }
+
+    /// Signing out while the stored session is being restored is final (#310).
+    #[tokio::test]
+    async fn a_session_restored_after_a_sign_out_is_dropped() {
+        let client = TidalClient::with(ClientCredentials::none()).unwrap();
+        let tokens = || Tokens {
+            access: "a".into(),
+            expires_at: Instant::now() + Duration::from_secs(4 * 3600),
+            refresh: None,
+            account: Some(SessionInfo {
+                user_id: 1,
+                country_code: "CH".into(),
+            }),
+        };
+        let since = client.account_changes.load(Ordering::SeqCst);
+        client.close_session().await;
+        client.resume(tokens(), "r".into(), since).await.unwrap();
+        assert!(client.session().await.is_none());
+
+        let since = client.account_changes.load(Ordering::SeqCst);
+        client.resume(tokens(), "r".into(), since).await.unwrap();
+        assert_eq!(client.user_id().await.unwrap(), 1);
+        assert_eq!(client.credentials(None).await.unwrap().0, "a");
     }
 
     /// `sessions` corrects the country given with the token, for the same account only (#310).

@@ -56,6 +56,17 @@ impl ClientCredentials {
     }
 }
 
+#[cfg(test)]
+impl ClientCredentials {
+    /// For a client that sends nothing: CI has no `.env`.
+    pub(super) fn none() -> Self {
+        Self {
+            id: String::new(),
+            secret: None,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct PkceChallenge {
     verifier: String,
@@ -273,6 +284,14 @@ pub fn load_refresh_token() -> Result<Option<String>> {
         Ok(token) => Ok(Some(token)),
         Err(keyring::Error::NoEntry) => Ok(None),
         Err(e) => Err(e.into()),
+    }
+}
+
+/// Clears the token a restore was refused, unless a sign-in replaced it meanwhile (#310).
+pub(super) fn clear_refused_token(refused: &str) -> Result<()> {
+    match load_refresh_token()? {
+        Some(stored) if stored == refused => clear_refresh_token(),
+        _ => Ok(()),
     }
 }
 

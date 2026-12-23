@@ -214,6 +214,7 @@ pub fn run() {
             commands::catalog::library_playlists,
             commands::catalog::home,
             commands::catalog::home_rest,
+            commands::catalog::cached_home,
             commands::feed::feed,
             commands::feed::mark_feed_seen,
             commands::catalog::lyrics,

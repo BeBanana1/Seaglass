@@ -10,12 +10,12 @@
 
 use serde::Deserialize;
 
+use super::Result;
 use super::api::{API_V2, TidalClient};
 use super::date::timestamp_ms;
 use super::mix::RawMix;
 use super::models::{FeedItem, MediaItem};
 use super::raw::RawAlbumFull;
-use super::{Result, TidalError};
 
 #[derive(Deserialize)]
 struct RawFeed {
@@ -62,7 +62,7 @@ impl RawActivity {
 impl TidalClient {
     /// Recent releases from followed artists and monthly mixes, most recent first.
     pub async fn feed(&self) -> Result<Vec<FeedItem>> {
-        let user = self.session().await.ok_or(TidalError::NotLoggedIn)?.user_id;
+        let user = self.user_id().await?;
         let raw: RawFeed = self
             .get_at(
                 API_V2,

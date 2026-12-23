@@ -1,6 +1,7 @@
 <script lang="ts">
   // Playlist folder (gitea#331): its playlists as cards, Rename and Delete.
   // The playlists come from the library (Playlists tab), filtered by the folder.
+  import { onMount } from "svelte";
   import type { MediaItem } from "../lib/ipc";
   import { library, loadLibrary } from "../lib/stores/library.svelte";
   import {
@@ -24,9 +25,9 @@
   let busy = $state(false);
   let nameInput = $state<HTMLInputElement>();
 
-  $effect(() => {
-    loadLibrary("playlists");
-    loadFolders();
+  onMount(() => {
+    void loadLibrary("playlists");
+    void loadFolders();
   });
 
   $effect(() => {

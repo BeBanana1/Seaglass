@@ -15,7 +15,7 @@ import { handoff } from "../lib/stores/handoff.svelte";
 // startup, if the notification reopened the app).
 async function openFromNotification(shell: Shell) {
   if (!(await commands.takeNowPlayingRequest().catch(() => false))) return;
-  if (shell.session && player.state.track) {
+  if (shell.signedIn && player.state.track) {
     shell.nowPlayingOpen = true;
     shell.nowPlayingFromOutside = true;
   }
@@ -25,7 +25,7 @@ async function openFromNotification(shell: Shell) {
 // at startup). Signed out, it is dropped: there is nothing to play there.
 async function openDriveFromOutside(shell: Shell) {
   if (!(await commands.takeDriveRequest().catch(() => false))) return;
-  if (!shell.session) return;
+  if (!shell.signedIn) return;
   shell.nowPlayingOpen = false;
   shell.driveOpen = true;
 }
@@ -34,7 +34,7 @@ async function openDriveFromOutside(shell: Shell) {
 // like a driving mode tile, then "Now playing" opens. Signed out, the request is dropped.
 async function playPinFromOutside(shell: Shell) {
   const pin = await commands.takePinRequest().catch(() => null);
-  if (!pin || !shell.session) return;
+  if (!pin || !shell.signedIn) return;
   try {
     await playPin(pin, player.state.shuffle);
     shell.driveOpen = false;
@@ -47,7 +47,7 @@ async function playPinFromOutside(shell: Shell) {
 
 // Link shared from another app (gitea#203): only when signed in, otherwise it waits.
 export async function openShared(shell: Shell) {
-  if (!shell.session) return;
+  if (!shell.signedIn) return;
   shell.nowPlayingOpen = false;
   await openSharedLink();
 }

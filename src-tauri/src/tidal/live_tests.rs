@@ -81,10 +81,16 @@ async fn live_rewind() {
 async fn live_home_pages() {
     let client = client().await;
     // First call: token refresh included; the second measures home alone.
-    client.home().await.unwrap();
+    let earlier = client.home().await.unwrap();
     let start = std::time::Instant::now();
     let home = client.home().await.unwrap();
     println!("{} rows in {:?}", home.len(), start.elapsed());
+    println!("same as the previous read: {}", earlier == home);
+    // The copy kept on disk gives the same page back (#310).
+    let json = serde_json::to_string(&home).unwrap();
+    println!("copy: {} kB", json.len() / 1024);
+    let copy: Vec<super::models::HomeRow> = serde_json::from_str(&json).unwrap();
+    assert!(copy == home, "the copy differs");
     for row in &home {
         println!("  {}: {} ({} items)", row.key, row.title, row.items.len());
     }

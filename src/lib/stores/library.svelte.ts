@@ -21,6 +21,8 @@ interface Slot<T> {
   total: number | null;
   error: string | null;
   loading: boolean;
+  /** The last read failed: `items` may be out of date, and is read again at the next visit. */
+  stale: boolean;
 }
 
 /** `items` is only ever replaced whole: `raw`, otherwise each field read on thousands of tracks goes
@@ -31,6 +33,7 @@ class TabSlot<T> implements Slot<T> {
   total = $state<number | null>(null);
   error = $state<string | null>(null);
   loading = $state(false);
+  stale = $state(false);
 }
 
 const empty = <T>(): Slot<T> => new TabSlot<T>();
@@ -67,14 +70,14 @@ const loaders: Record<LibraryTab, Loader> = {
   later: commands.saveForLater,
 };
 
-/** Loads the tab if it is not loaded yet (`force` to refresh).
+/** Loads the tab if it is not loaded yet or if its last read failed (`force` to refresh).
  *
  * First load after launch (gitea#181): the copy saved during the previous run shows at once,
  * then the whole list is read again and replaces it, unless the copy has a revision and nothing
  * changed since (#309). An error on that read leaves the copy shown, with a toast. */
 export async function loadLibrary(tab: LibraryTab, force = false) {
   const slot = library[tab];
-  if (slot.loading || (slot.items && !force)) return;
+  if (slot.loading || (slot.items && !slot.stale && !force)) return;
   slot.loading = true;
   slot.error = null;
   let revision: string | null = null;
@@ -90,7 +93,9 @@ export async function loadLibrary(tab: LibraryTab, force = false) {
     }
     const read = await loaders[tab](revision);
     if (read) apply(slot, read);
+    slot.stale = false;
   } catch (e) {
+    slot.stale = true;
     if (slot.items) pushToast({ level: "error", message: String(e) });
     else slot.error = String(e);
   } finally {

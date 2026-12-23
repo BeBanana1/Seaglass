@@ -135,6 +135,28 @@ test("the setting and the queue survive a restart", async () => {
   await until(async () => (await nowPlaying()) === "Sea Glass", "queue not restored");
 });
 
+test("without a network, opens on the saved home and gets its session back (#310)", async () => {
+  const showsAlbum = async () => {
+    const hero = await app.$("main .hero");
+    return (await hero.isExisting()) && (await hero.getText()).includes("Low Tide Sessions");
+  };
+  // Read in full by this launch, so saved for the next one.
+  await until(showsAlbum, "home not loaded");
+  await collectConsoleErrors();
+  await app.deleteSession();
+  harness.server.network.down = true;
+  app = await harness.launch();
+  await until(showsAlbum, "saved home not shown", 20_000);
+  const notice = await app.$("main .offline");
+  await notice.waitForDisplayed();
+  harness.server.network.down = false;
+  // First retry after 5 s.
+  await notice.waitForExist({ reverse: true, timeout: 20_000 });
+  assert.equal(await showsAlbum(), true);
+  const session = await app.execute(() => window.__TAURI_INTERNALS__.invoke("auth_status"));
+  assert.equal(session.userId, 4242);
+});
+
 test("a track TIDAL refuses stops the one playing before it", async () => {
   // Through the commands: no row of the fixtures is unplayable (#289).
   const invoke = (cmd, args = {}) =>

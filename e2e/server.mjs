@@ -82,7 +82,12 @@ const ROUTES = [
 
 export function startServer() {
   const unknown = [];
+  const network = { down: false };
   const server = createServer((req, res) => {
+    if (network.down) {
+      req.socket.destroy();
+      return;
+    }
     let body = "";
     req.on("data", (chunk) => (body += chunk));
     req.on("end", () => {
@@ -112,6 +117,8 @@ export function startServer() {
       resolve({
         url: `http://127.0.0.1:${port}`,
         unknown,
+        /** `down: true`: every request fails, as without a network (#310). */
+        network,
         close: () => new Promise((done) => server.close(done)),
       });
     });

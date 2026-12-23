@@ -94,11 +94,7 @@ const handlers: Handlers = {
   ...jamHandlers,
   ...detailsHandlers,
   ...settingsHandlers,
-  auth_status: () => {
-    // Session not resumed (no network at launch, gitea#252): sign-in screen that retries.
-    if (params.has("authfail")) throw new Error("réseau : error sending request");
-    return params.has("loggedout") ? null : { userId: 1, countryCode: "CH" };
-  },
+  auth_status: () => (params.has("loggedout") ? null : { userId: 1, countryCode: "CH" }),
   login: () => ({ userId: 1, countryCode: "CH" }),
   // `?browserLogin=1`: sign-in through the system browser, as on Linux.
   login_in_browser: () => params.get("browserLogin") === "1",
@@ -111,6 +107,8 @@ const handlers: Handlers = {
     more: homeFirstPage < fx.home.length,
   }),
   home_rest: () => arrangeHome(withPlayed(withRewind(fx.home)), ui.home),
+  // `?cachedhome=1`: the app opens on the home of the last launch (#310), even with `authfail`.
+  cached_home: () => (params.has("cachedhome") ? arrangeHome(withPlayed(fx.home), ui.home) : null),
   feed: () => {
     const items = fx.feed ?? [];
     emit("feed-unseen", items.filter((i) => !i.seen).length);
@@ -228,6 +226,14 @@ const handlers: Handlers = {
   radio: ({ seed, id }) => ({ ...radioPage, seed, id }),
 };
 
+// `?authfail=1`: no network at launch, so the session is not resumed (gitea#252): sign-in screen
+// that retries, or saved pages with `cachedhome=1` (#310). `authfail=<seconds>` from 2: it is back
+// after that time.
+const NETWORK =
+  /^(auth_status|home|home_rest|likes|later_ids|library_(?!counts).*|save_for_later)$/;
+const outage = Number(params.get("authfail") ?? 0);
+const offline = () => outage === 1 || performance.now() < outage * 1000;
+
 export async function invoke<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
   const handler = handlers[cmd];
   if (!handler) throw new Error(`unknown mock command: ${cmd}`);
@@ -236,6 +242,7 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
   const delay =
     cmd === "playlist" ? slowPlaylist : cmd === "home_rest" || cmd.endsWith("_cleanup") ? 500 : 0;
   await new Promise((r) => setTimeout(r, 120 + delay));
+  if (NETWORK.test(cmd) && offline()) throw new Error("réseau : error sending request");
   // A handler can be asynchronous (progress emitted along the way, gitea#330).
   const result = structuredClone(await handler(args)) as T;
   if (__DEMO__) saveDemoUi();

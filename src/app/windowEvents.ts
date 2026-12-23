@@ -66,7 +66,7 @@ export function onKeydown(shell: Shell, e: KeyboardEvent) {
     runAction("go.settings");
     return;
   }
-  if (!shell.session) return;
+  if (!shell.signedIn) return;
   // Desktop mini player (gitea#384).
   if (e.ctrlKey && e.key.toLowerCase() === "m" && !platform.mobile) {
     e.preventDefault();
@@ -130,7 +130,7 @@ export function onContextmenu(e: MouseEvent) {
 
 // TIDAL link pasted outside a text field (gitea#203): opens its page.
 export function onPaste(shell: Shell, e: ClipboardEvent) {
-  if (!shell.session) return;
+  if (!shell.signedIn) return;
   const target = e.target as HTMLElement | null;
   if (target?.closest?.("input, textarea, [contenteditable]")) return;
   const text = e.clipboardData?.getData("text/plain");
