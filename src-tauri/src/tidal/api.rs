@@ -39,6 +39,8 @@ pub struct TidalClient {
     pub(super) creds: ClientCredentials,
     pub(super) auth: RwLock<Option<AuthState>>,
     pub(super) restored: OnceCell<()>,
+    /// The restore started at launch (`TidalClient::restore_at_launch`).
+    pub(super) launch: super::launch::LaunchRestore,
     /// Signaled when TIDAL refuses the refresh along the way (gitea#259).
     pub(super) session_lost: Notify,
     /// Sessions installed since launch (`TidalClient::sign_ins`).
@@ -79,6 +81,7 @@ impl TidalClient {
             creds: ClientCredentials::load()?,
             auth: RwLock::new(None),
             restored: OnceCell::new(),
+            launch: Default::default(),
             session_lost: Notify::new(),
             sign_ins: watch::Sender::new(0),
             cache: TrackCache::default(),

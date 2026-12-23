@@ -90,6 +90,8 @@ pub fn run() {
             let ui_settings = commands::settings::load_from(store.as_deref());
             i18n::set(ui_settings.language.resolve());
             ui_settings.apply_to_backend();
+            // Before the page asks for it (#310), after the language, which the requests follow.
+            tidal.restore_at_launch();
             app.state::<handoff::remote::RemoteControlState>()
                 .set_volume_keys_enabled(app.handle(), ui_settings.remote_volume_keys);
             // Before the remote control, whose tunnel goes through the relay (gitea#452).

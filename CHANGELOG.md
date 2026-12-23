@@ -13,6 +13,10 @@ a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows a
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
+## 0.5.230
+
+- Faster start: the session is restored while the page loads, with one request less to wait for before the home page (#310).
+
 ## 0.5.229
 
 - Android: changing the system's font or display size no longer sends the app back to the home page (#315).

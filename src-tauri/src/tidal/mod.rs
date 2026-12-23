@@ -22,6 +22,7 @@ mod hires;
 pub mod home;
 mod info;
 mod later;
+mod launch;
 mod likes;
 #[cfg(test)]
 mod live_auth;
@@ -146,6 +147,9 @@ pub enum TidalError {
         error("{}", trf!("Trousseau du système (GNOME Keyring, KWallet) : {}", "System keyring (GNOME Keyring, KWallet): {}", .0))
     )]
     Keyring(#[from] keyring::Error),
+    /// The failure of one restore that several callers waited for (`launch.rs`).
+    #[error(transparent)]
+    Shared(std::sync::Arc<TidalError>),
 }
 
 pub type Result<T> = std::result::Result<T, TidalError>;
@@ -159,6 +163,7 @@ impl TidalError {
             Self::Http(e) => !(e.is_status() || e.is_builder() || e.is_redirect() || e.is_decode()),
             // No access token for now: nothing is known of the resource either.
             Self::AuthUnavailable { .. } => true,
+            Self::Shared(e) => e.is_network(),
             _ => false,
         }
     }

@@ -12,6 +12,7 @@ use reqwest::{StatusCode, Url};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
+use super::models::SessionInfo;
 use super::{Result, TidalError};
 
 pub const REDIRECT_URI: &str = "https://tidal.com/android/login/auth";
@@ -118,6 +119,10 @@ pub struct Tokens {
     /// Present after the code exchange. A refresh does not return one (checked on
     /// 2026-11-10, `live_refresh_rotation`); if it did, the app would keep it.
     pub refresh: Option<String>,
+    /// User and country, given with the tokens (checked on 2026-12-23, same values as
+    /// `sessions`): a restored session does not wait for that request (#310). `None` if TIDAL
+    /// stops sending them.
+    pub account: Option<SessionInfo>,
 }
 
 #[derive(Deserialize)]
@@ -125,6 +130,41 @@ struct TokenResponse {
     access_token: String,
     refresh_token: Option<String>,
     expires_in: u64,
+    /// Read apart (`account`): an unexpected shape must not refuse the tokens. Also holds the
+    /// account's email address: never logged.
+    #[serde(default)]
+    user: serde_json::Value,
+}
+
+impl From<TokenResponse> for Tokens {
+    fn from(token: TokenResponse) -> Self {
+        Self {
+            access: token.access_token,
+            expires_at: Instant::now() + Duration::from_secs(token.expires_in),
+            refresh: token.refresh_token,
+            account: RawAccount::deserialize(token.user)
+                .ok()
+                .filter(|a| !a.country_code.is_empty())
+                .map(Into::into),
+        }
+    }
+}
+
+/// User and country, in the token answer (`user`) and in `sessions`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct RawAccount {
+    user_id: u64,
+    country_code: String,
+}
+
+impl From<RawAccount> for SessionInfo {
+    fn from(raw: RawAccount) -> Self {
+        Self {
+            user_id: raw.user_id,
+            country_code: raw.country_code,
+        }
+    }
 }
 
 #[derive(Deserialize, Default)]
@@ -185,11 +225,7 @@ async fn token_request(http: &reqwest::Client, form: &[(&str, &str)]) -> Result<
         .json()
         .await
         .map_err(|e| super::json_error("token response", e))?;
-    Ok(Tokens {
-        access: token.access_token,
-        expires_at: Instant::now() + Duration::from_secs(token.expires_in),
-        refresh: token.refresh_token,
-    })
+    Ok(token.into())
 }
 
 /// Only an explicit refusal invalidates the session: 400, 401 or 403 with an OAuth `error`
@@ -250,6 +286,29 @@ pub fn clear_refresh_token() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The account comes with the tokens (#310); without it or with another shape, the tokens
+    /// are still accepted and `sessions` is read instead.
+    #[test]
+    fn the_account_is_read_from_the_token_answer() {
+        let account = |user: &str| {
+            let json = format!(r#"{{"access_token":"a","expires_in":14400{user}}}"#);
+            let tokens = Tokens::from(serde_json::from_str::<TokenResponse>(&json).unwrap());
+            assert_eq!(tokens.access, "a");
+            tokens.account.map(|a| (a.user_id, a.country_code))
+        };
+        assert_eq!(
+            account(r#","user":{"userId":7,"countryCode":"CH","email":"x"},"user_id":7"#),
+            Some((7, "CH".to_owned()))
+        );
+        assert_eq!(account(""), None);
+        assert_eq!(account(r#","user":null"#), None);
+        assert_eq!(
+            account(r#","user":{"userId":"7","countryCode":"CH"}"#),
+            None
+        );
+        assert_eq!(account(r#","user":{"userId":7,"countryCode":""}"#), None);
+    }
 
     #[test]
     fn pkce_challenge_is_sha256_of_verifier() {
