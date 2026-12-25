@@ -225,6 +225,8 @@ try {
   await eachPage(pages, Math.max(1, Number(args.jobs ?? 4) || 1), async (browser, p, i) => {
     if (!fixed.has(browser)) {
       await browser.send("Page.addScriptToEvaluateOnNewDocument", { source: FIXED_RANDOM });
+      // Their length follows what is loaded below the window (seen in CI, on an unchanged tree).
+      await browser.send("Emulation.setScrollbarsHidden", { hidden: true });
       fixed.add(browser);
     }
     let previous = null;
