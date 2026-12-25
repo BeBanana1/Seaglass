@@ -37,10 +37,14 @@ export function formatLongDuration(seconds: number | null): string | null {
   return t.format.longDuration(Math.floor(minutes / 60), minutes % 60);
 }
 
-/** Same artists, whatever their order. */
-export function sameArtists(a: { id: number }[], b: { id: number }[]): boolean {
-  const ids = new Set(b.map((artist) => artist.id));
-  return a.length === b.length && a.every((artist) => ids.has(artist.id));
+type NamedArtist = { id: number; name: string };
+
+/** Same artists, whatever their order or repeats. An artist without a page has no id (0): its name
+ *  tells it apart. */
+export function sameArtists(a: NamedArtist[], b: NamedArtist[]): boolean {
+  const keys = (list: NamedArtist[]) => new Set(list.map(({ id, name }) => (id > 0 ? id : name)));
+  const [left, right] = [keys(a), keys(b)];
+  return left.size === right.size && [...left].every((key) => right.has(key));
 }
 
 export function artistNames(track: Track): string {
