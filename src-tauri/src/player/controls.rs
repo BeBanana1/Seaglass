@@ -126,6 +126,8 @@ impl Player {
             }
         } else {
             self.state.time_pos = secs;
+            // Otherwise Play would start the last track over (`resume_position`).
+            self.state.ended = false;
             if self.state.loading {
                 self.pending_start = Some(secs);
             }

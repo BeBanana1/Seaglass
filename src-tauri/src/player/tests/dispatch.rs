@@ -96,6 +96,17 @@ async fn play_after_the_end_of_the_queue_starts_the_last_track_over() {
     }
 }
 
+/// A place chosen on the bar once the queue has ended is where Play starts.
+#[tokio::test]
+async fn play_after_the_end_of_the_queue_starts_where_the_user_moved_to() {
+    let mut rig = Rig::playing(&[1]).await;
+    rig.ended().await;
+    rig.cmd(Cmd::Seek(42.0)).await;
+    rig.cmd(Cmd::TogglePause).await;
+    rig.resolve().await;
+    assert_eq!(rig.ops(), [play(1, 42.0)]);
+}
+
 #[tokio::test]
 async fn a_seek_stays_within_the_track() {
     let mut rig = Rig::playing(&[1]).await;
