@@ -1,4 +1,4 @@
-<!-- Linked computer (gitea#414), Settings › Application, Android: link by typing the address and the
+<!-- Linked computer (gitea#414), Settings › Connections, Android: link by typing the address and the
      remote-control code of the PC, then "Resume here" / "Continue on the computer"
      (also in "Now playing") and synced listening history (gitea#430). `.setting-row`
      and `.update-check` classes reused from Settings: the themes already style them;
@@ -171,7 +171,7 @@
           message: result.message,
           action: () => {
             if (alive) void scan();
-            else go({ name: "settings", section: "app" });
+            else go({ name: "settings", section: "connections" });
           },
           actionLabel: t.handoff.retry,
         });

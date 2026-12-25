@@ -248,8 +248,7 @@
         bind:query
         bind:sort={() => sort, setSort}
         keys={SORT_KEYS}
-        shown={shown.length}
-        total={page.tracks.length}
+        count={t.common.tracksOf(shown.length, page.tracks.length)}
       />
     {/if}
     <!-- Android: no numbers, they clutter more than they help (gitea#162). -->

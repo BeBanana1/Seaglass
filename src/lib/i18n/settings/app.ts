@@ -1,4 +1,4 @@
-// Settings › Application: startup, window, integrations, updates, logs, backup, about.
+// Settings › Connections, System, Data and About.
 
 import { num } from "../state.svelte";
 

@@ -5,7 +5,16 @@ import type { RadioSeed, SmartList } from "../ipc";
 
 export type LibraryTab = "playlists" | "mixes" | "albums" | "artists" | "tracks" | "later";
 
-export type SettingsSection = "appearance" | "playback" | "app";
+/** Settings tabs, in the order of the page. */
+export const SETTINGS_SECTIONS = [
+  "appearance",
+  "playback",
+  "connections",
+  "system",
+  "data",
+  "about",
+] as const;
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export type Route =
   | { name: "home" }

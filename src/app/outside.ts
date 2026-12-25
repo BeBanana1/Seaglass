@@ -52,7 +52,7 @@ export async function openShared(shell: Shell) {
   await openSharedLink();
 }
 
-// `seaglass://link?host=…&code=…` from the PC's web remote (#202): opens Settings › App
+// `seaglass://link?host=…&code=…` from the PC's web remote (#202): opens Settings › Connections
 // and pre-fills both manual linking fields without auto-linking.
 async function openComputerLinkFromOutside(shell: Shell) {
   const prefill = await commands.takeComputerLinkPrefill().catch(() => null);
@@ -60,7 +60,7 @@ async function openComputerLinkFromOutside(shell: Shell) {
   handoff.prefill = prefill;
   shell.driveOpen = false;
   shell.nowPlayingOpen = false;
-  go({ name: "settings", section: "app" });
+  go({ name: "settings", section: "connections" });
 }
 
 /** Listens for the requests and takes those already waiting at startup. */

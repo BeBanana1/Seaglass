@@ -25,6 +25,8 @@
     track,
     number,
     showCover = true,
+    showArtists = true,
+    showHires = true,
     active = false,
     compact = false,
     actions = true,
@@ -45,8 +47,12 @@
     track: Track;
     /** Number shown before the title (position in the album or playlist). */
     number?: number;
-    /** Cover at the start of the row (useless on an album page). */
+    /** Cover at the start of the row (useless on an album page: the number is there instead, and
+     *  the play button takes its place on hover). */
     showCover?: boolean;
+    /** Artists and HI-RES badge: off when the album's header already says the same. */
+    showArtists?: boolean;
+    showHires?: boolean;
     /** Current track (gitea#241): tinted background, accent bar, equalizer replacing cover / number. */
     active?: boolean;
     /** Narrow variant (queue panel): without the album column. */
@@ -181,7 +187,7 @@
        list without covers, play button, album, queue buttons, duration): about half of a
        row's nodes, in lists of hundreds of rows. -->
   {#if showCover || !platform.mobile}<div class="cover" class:hidden={!showCover}>
-      {#if track.album.coverUrl}
+      {#if showCover && track.album.coverUrl}
         <img decoding="async" src={coverSmall(track.album)} alt="" loading="lazy" />
       {/if}
       {#if active && number === undefined}<NowBars />{/if}
@@ -199,22 +205,22 @@
       {fullTitle(track)}
       {#if track.explicit}<span class="badge muted">E</span>{/if}
       {#if track.ai}<span class="badge muted">{t.common.ai}</span>{/if}
-      {#if track.hires}<span class="badge">HI-RES</span>{/if}
+      {#if track.hires && showHires}<span class="badge">HI-RES</span>{/if}
     </span>
     <!-- Android (gitea#180): artists are not links, the tap falls on the row and starts
          the track; they stay in the menu (long press or "…") and in "Now playing". -->
-    <span class="sub">
-      {#if platform.mobile}{track.artists
-          .map((a) => a.name)
-          .join(
-            ", ",
-          )}{:else}{#each track.artists as artist, i (`${i}-${artist.id}`)}{#if i > 0},&nbsp;{/if}{#if artist.id > 0}<button
-              class="link"
-              onclick={() => go({ name: "artist", id: artist.id })}
-            >
-              {artist.name}
-            </button>{:else}<span>{artist.name}</span>{/if}{/each}{/if}
-    </span>
+    {#if showArtists}<span class="sub">
+        {#if platform.mobile}{track.artists
+            .map((a) => a.name)
+            .join(
+              ", ",
+            )}{:else}{#each track.artists as artist, i (`${i}-${artist.id}`)}{#if i > 0},&nbsp;{/if}{#if artist.id > 0}<button
+                class="link"
+                onclick={() => go({ name: "artist", id: artist.id })}
+              >
+                {artist.name}
+              </button>{:else}<span>{artist.name}</span>{/if}{/each}{/if}
+      </span>{/if}
     {#if addedBy}<span class="added-by">{t.jam.addedBy(addedBy)}</span>{/if}
     {#if note}<span class="note">{note}</span>{/if}
   </div>
@@ -308,18 +314,34 @@
     grid-template-columns: 24px 40px minmax(0, 1fr) auto 48px;
   }
 
-  .row.no-cover .cover.hidden {
-    width: 32px;
-    background: none;
+  /* Album page: no cover, and no empty column in its place. The number and the play button share
+     the first one. */
+  .row.compact.no-cover {
+    grid-template-columns: 28px minmax(0, 1fr) auto 40px;
+    padding-block: 4px;
+    contain-intrinsic-size: auto 48px;
   }
 
-  .row.no-cover .cover.hidden img {
-    display: none;
+  .row.no-cover :is(.number, .cover) {
+    grid-area: 1 / 1;
+  }
+
+  .row.no-cover .cover.hidden {
+    width: 28px;
+    background: none;
   }
 
   .row.no-cover .cover-play {
+    place-items: center end;
     background: none;
     color: var(--accent);
+  }
+
+  :global(:root:not([data-platform="android"]))
+    .row.no-cover:is(:hover, .menu-open, .selected)
+    .number,
+  .row.no-cover:has(:global(.cover-play:focus-visible)) .number {
+    visibility: hidden;
   }
 
   .number {
@@ -388,6 +410,7 @@
   }
 
   .cover.hidden .selected-mark {
+    place-items: center end;
     color: var(--accent);
     background: none;
   }
@@ -401,12 +424,6 @@
     padding: 13px 12px;
     color: #fff;
     background: rgb(0 0 0 / 0.5);
-  }
-
-  .cover.hidden :global(.now-bars) {
-    padding: 14px 9px;
-    color: var(--accent);
-    background: none;
   }
 
   /* The play button takes the place on hover (desktop: on Android, `:hover` stays
@@ -528,13 +545,10 @@
     grid-template-columns: 22px 40px minmax(0, 1fr) auto;
   }
 
-  /* Album page: no empty cover column. */
-  :global(:root[data-platform="android"]) .row.no-cover {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  :global(:root[data-platform="android"]) .row.no-cover.numbered {
+  /* Album page: no cover column, and the same height with or without artists. */
+  :global(:root[data-platform="android"]) .row.compact.no-cover.numbered {
     grid-template-columns: 22px minmax(0, 1fr) auto;
+    min-height: 48px;
   }
 
   /* With a finger, the touched row keeps `:hover` until the next tap elsewhere: no

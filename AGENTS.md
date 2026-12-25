@@ -13,7 +13,7 @@ This file holds the instructions for any coding agent. It only keeps what matter
 2. **Rust is the source of truth.** The UI has no business logic: it displays the state received from the backend and sends commands. It never talks to TIDAL or mpv directly.
 3. **Everything TIDAL-related lives in `src-tauri/src/tidal/`.** It is an undocumented private API that can change at any time: the rest of the code only depends on the types in `tidal::models`, never on raw JSON formats.
 4. **No secrets in the repository.** Client ID / secret in `.env` (gitignored) or environment variables. User tokens in the system credential store (`keyring` on Windows Credential Manager / Linux Secret Service, Android Keystore). Never log a token, even truncated.
-5. **No TIDAL name or logo** in the app name, icon or window title. The notice "Unofficial client, not affiliated with TIDAL" appears in Settings › Application and in the README.
+5. **No TIDAL name or logo** in the app name, icon or window title. The notice "Unofficial client, not affiliated with TIDAL" appears in Settings › About and in the README.
 
 ## Stack
 

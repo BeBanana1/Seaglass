@@ -1,8 +1,8 @@
-// Playback handoff with the computer (gitea#414), phone side: Settings › App and "Now playing".
+// Playback handoff with the computer (gitea#414), phone side: Settings › Connections and "Now playing".
 
 export const fr = {
   title: "Ordinateur lié",
-  hint: "Reprenez sur le téléphone ce qui joue sur l'ordinateur, ou l'inverse, avec Seaglass ouvert sur l'ordinateur et « Accepter les transferts » activé (Réglages › Application › Télécommande). Liez-les sur le même Wi-Fi, après « Lier un téléphone » sur l'ordinateur ; ensuite, ça marche aussi hors de chez vous.",
+  hint: "Reprenez sur le téléphone ce qui joue sur l'ordinateur, ou l'inverse, avec Seaglass ouvert sur l'ordinateur et « Accepter les transferts » activé (Réglages › Connexions › Télécommande). Liez-les sur le même Wi-Fi, après « Lier un téléphone » sur l'ordinateur ; ensuite, ça marche aussi hors de chez vous.",
   online: "Joignable aussi hors de chez vous, par le relais (chiffré de bout en bout).",
   lanOnly:
     "Sur le même réseau seulement : pour le joindre aussi hors de chez vous, appuyez sur « Lier un téléphone » sur l'ordinateur, puis liez-le de nouveau ici.",
@@ -11,7 +11,7 @@ export const fr = {
   codeLabel: "Code",
   codePlaceholder: "XXXX-XXXX-XXXX",
   linkHint:
-    "Scannez le code QR affiché sur l'ordinateur (Réglages › Application › Télécommande), ouvrez-le avec l'appareil photo du téléphone, ou saisissez l'adresse et les 12 caractères du code.",
+    "Scannez le code QR affiché sur l'ordinateur (Réglages › Connexions › Télécommande), ouvrez-le avec l'appareil photo du téléphone, ou saisissez l'adresse et les 12 caractères du code.",
   alreadyLinkedHint:
     "Un ordinateur est déjà lié : déliez-le d'abord pour utiliser les champs pré-remplis.",
   link: "Lier",
@@ -55,7 +55,7 @@ export const fr = {
 
 export const en: typeof fr = {
   title: "Linked computer",
-  hint: "Resume on the phone what plays on the computer, or the other way round, with Seaglass open on the computer and “Accept transfers” turned on (Settings › App › Remote). Link them on the same Wi-Fi, after “Link a phone” on the computer; after that, it also works away from home.",
+  hint: "Resume on the phone what plays on the computer, or the other way round, with Seaglass open on the computer and “Accept transfers” turned on (Settings › Connections › Remote). Link them on the same Wi-Fi, after “Link a phone” on the computer; after that, it also works away from home.",
   online: "Also reachable away from home, through the relay (end-to-end encrypted).",
   lanOnly:
     "Same network only: to also reach it away from home, press “Link a phone” on the computer, then link it again here.",
@@ -64,7 +64,7 @@ export const en: typeof fr = {
   codeLabel: "Code",
   codePlaceholder: "XXXX-XXXX-XXXX",
   linkHint:
-    "Scan the QR code shown on the computer (Settings › App › Remote), open it with your phone's camera app, or type the address and 12-character code.",
+    "Scan the QR code shown on the computer (Settings › Connections › Remote), open it with your phone's camera app, or type the address and 12-character code.",
   alreadyLinkedHint: "A computer is already linked: unlink it first to use the pre-filled link.",
   link: "Link",
   scan: "Scan QR code",

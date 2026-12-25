@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { MediaItem } from "../lib/ipc";
+  import { cardKeys } from "../lib/cardOrder";
   import Card from "./Card.svelte";
 
   let {
@@ -22,6 +23,8 @@
     /** Extra card placed before `items[at]` (TIDAL Rewind card, #129). */
     insert?: { at: number; card: Snippet };
   } = $props();
+
+  const keys = $derived(cardKeys(items));
 </script>
 
 {#if items.length > 0}
@@ -33,7 +36,7 @@
       </div>
     {:else if title}<h2>{title}</h2>{/if}
     <div class="items" class:shelf={row}>
-      {#each items as item, i (`${item.kind}-${i}`)}
+      {#each items as item, i (keys[i])}
         {#if insert && insert.at === i}{@render insert.card()}{/if}
         {#if notes}
           <div class="noted">

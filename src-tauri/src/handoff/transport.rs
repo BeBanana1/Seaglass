@@ -262,8 +262,8 @@ impl RemoteError {
             )
             .to_owned(),
             Self::RemoteDisabled => tr(
-                "la télécommande n'est pas activée sur l'ordinateur (Réglages › Application › Télécommande)",
-                "remote control is not turned on on the computer (Settings › App › Remote)",
+                "la télécommande n'est pas activée sur l'ordinateur (Réglages › Connexions › Télécommande)",
+                "remote control is not turned on on the computer (Settings › Connections › Remote)",
             )
             .to_owned(),
             Self::CodeRefused => refusal(401, "code"),
@@ -304,8 +304,8 @@ fn refusal(status: u16, kind: &str) -> String {
             "code refused: link the computer again",
         ),
         (403, "handoff") => tr(
-            "l'ordinateur n'accepte pas les transferts (Réglages › Application)",
-            "the computer does not accept transfers (Settings › App)",
+            "l'ordinateur n'accepte pas les transferts (Réglages › Connexions)",
+            "the computer does not accept transfers (Settings › Connections)",
         ),
         (409, "idle") => tr(
             "rien ne joue sur l'ordinateur",

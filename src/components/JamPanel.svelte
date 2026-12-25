@@ -1,5 +1,5 @@
 <!-- Jam content (gitea#25): start, connection state, QR code, address, code, stop.
-     Shared by Settings › Application and the dialog opened from "Now playing"
+     Shared by Settings › Connections and the dialog opened from "Now playing"
      (JamDialog), with the host controls (JamHostControls, gitea#288). Classes `.setting-row` and
      `.update-check` come from Settings: the themes already dress them. -->
 <script lang="ts">

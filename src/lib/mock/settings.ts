@@ -185,7 +185,7 @@ export const settingsHandlers: Handlers = {
     {
       version: "0.5.12",
       published: null,
-      entries: ["Journal des versions dans Réglages › Application (#340)."],
+      entries: ["Journal des versions dans Réglages › À propos (#340)."],
     },
     {
       version: "0.5.11",
@@ -221,7 +221,8 @@ export const settingsHandlers: Handlers = {
   set_list_sort: ({ list, sort }) => {
     const id = list as string;
     const next = sort as TrackSort | null;
-    const fallback = id === "likedTracks" ? "added:true" : "position:false";
+    const newest = ["likedTracks", "libraryAlbums", "libraryArtists"].includes(id);
+    const fallback = newest ? "added:true" : "position:false";
     ui.sorts = (ui.sorts ?? []).filter((s) => s.list !== id);
     if (next && `${next.key}:${next.descending}` !== fallback) {
       ui.sorts.unshift({ list: id, key: next.key, descending: next.descending });

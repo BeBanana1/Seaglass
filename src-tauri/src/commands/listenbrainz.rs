@@ -1,4 +1,4 @@
-//! Settings › Application › ListenBrainz (gitea#431): connected account, sign-in by token,
+//! Settings › Connections › ListenBrainz (gitea#431): connected account, sign-in by token,
 //! removal. Everything goes through `integrations::scrobble::listenbrainz`; the UI never talks
 //! to the service.
 

@@ -1,4 +1,4 @@
-// Remote (gitea#336) and playback handoff (gitea#414, #62): Settings › App.
+// Remote (gitea#336) and playback handoff (gitea#414, #62): Settings › Connections.
 
 export const fr = {
   title: "Télécommande",
@@ -22,9 +22,9 @@ export const fr = {
   handoffHint:
     "L'app Android liée peut reprendre ici ce qui joue sur le téléphone, ou continuer sur le téléphone ce qui joue ici, et les deux échangent leur historique d'écoute.",
   handoffHowToLan:
-    "Sur le téléphone : Réglages › Application › Ordinateur lié, puis tapez l'adresse et le code ci-dessus.",
+    "Sur le téléphone : Réglages › Connexions › Ordinateur lié, puis tapez l'adresse et le code ci-dessus.",
   handoffHowTo:
-    "Appuyez sur « Lier un téléphone », puis sur le téléphone : Réglages › Application › Ordinateur lié, et tapez l'adresse et le code ci-dessus dans les 10 minutes. Le téléphone apprend alors aussi à joindre cet ordinateur hors de chez vous.",
+    "Appuyez sur « Lier un téléphone », puis sur le téléphone : Réglages › Connexions › Ordinateur lié, et tapez l'adresse et le code ci-dessus dans les 10 minutes. Le téléphone apprend alors aussi à joindre cet ordinateur hors de chez vous.",
   pair: "Lier un téléphone",
   pairing: (until: string) => `Un téléphone peut se lier jusqu'à ${until}.`,
   pairNote:
@@ -52,9 +52,9 @@ export const en: typeof fr = {
   handoffHint:
     "The linked Android app can resume here what plays on the phone, or continue on the phone what plays here, and both exchange their listening history.",
   handoffHowToLan:
-    "On the phone: Settings › App › Linked computer, then type the address and code above.",
+    "On the phone: Settings › Connections › Linked computer, then type the address and code above.",
   handoffHowTo:
-    "Press “Link a phone”, then on the phone: Settings › App › Linked computer, and type the address and code above within 10 minutes. The phone then also learns how to reach this computer away from home.",
+    "Press “Link a phone”, then on the phone: Settings › Connections › Linked computer, and type the address and code above within 10 minutes. The phone then also learns how to reach this computer away from home.",
   pair: "Link a phone",
   pairing: (until: string) => `A phone can link until ${until}.`,
   pairNote:

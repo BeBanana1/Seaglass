@@ -21,7 +21,7 @@ export function normalize(text: string): string {
 // Alphabetical sort of the current language, recreated only when it changes.
 let collator: { locale: string; intl: Intl.Collator } | null = null;
 
-function collate(a: string, b: string): number {
+export function collate(a: string, b: string): number {
   const current = locale();
   if (collator?.locale !== current) {
     collator = {
@@ -71,14 +71,21 @@ export function viewKey(sort: TrackSort, query: string): string {
   return `${sort.key} ${sort.descending} ${query.trim()}`;
 }
 
+/** Test of a normalized text: every word of the query is in it. `null`: nothing to look for. */
+export function matcher(query: string): ((text: string) => boolean) | null {
+  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  return terms.length === 0 ? null : (text) => terms.every((term) => text.includes(term));
+}
+
 /** Keeps the tracks whose title, artists or album contain every word. */
 export function filterTracks(list: ListedTrack[], query: string): ListedTrack[] {
-  const terms = normalize(query).split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return list;
-  return list.filter(({ track }) => {
-    const text = haystack(track);
-    return terms.every((term) => text.includes(term));
-  });
+  const matches = matcher(query);
+  return matches ? list.filter(({ track }) => matches(haystack(track))) : list;
+}
+
+/** Sort of a criterion that was just picked: names from A to Z, the latest or the most first. */
+export function sortBy(key: SortKey): TrackSort {
+  return { key, descending: key === "added" || key === "year" || key === "tracks" };
 }
 
 /**
@@ -96,7 +103,11 @@ export function playContext(
   return { ids: sorted.map((l) => l.track.id), start };
 }
 
-function compare(a: TrackEntry, b: TrackEntry, key: Exclude<SortKey, "position" | "added">) {
+function compare(
+  a: TrackEntry,
+  b: TrackEntry,
+  key: Exclude<SortKey, "position" | "added">,
+): number {
   switch (key) {
     case "title":
       return collate(fullTitle(a), fullTitle(b));
@@ -106,6 +117,10 @@ function compare(a: TrackEntry, b: TrackEntry, key: Exclude<SortKey, "position" 
       return collate(a.album.title, b.album.title);
     case "duration":
       return a.duration - b.duration;
+    // Criteria of the cards (`cardOrder.ts`), not offered for tracks.
+    case "year":
+    case "tracks":
+      return 0;
   }
 }
 

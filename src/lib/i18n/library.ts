@@ -22,12 +22,12 @@ export const fr = {
   truncated: (tab: LimitedTab, shown: number, total: number | null) => {
     const of = total !== null && total > shown ? ` sur ${num(total)}` : "";
     if (tab === "playlists")
-      return `Les ${num(shown)} playlists les plus récentes${of} sont affichées.`;
+      return `Les ${num(shown)} playlists les plus récentes${of} sont affichées. Le filtre et le tri ne portent que sur elles.`;
     const noun = { tracks: "titres likés", albums: "albums", artists: "artistes" }[tab];
     const text = `Les ${num(shown)} ${noun} les plus récents${of} sont affichés.`;
     return tab === "tracks"
       ? `${text} Le filtre, le tri et la lecture ne portent que sur eux.`
-      : text;
+      : `${text} Le filtre et le tri ne portent que sur eux.`;
   },
   likedTracks: "Titres likés",
   // "Save for later" (gitea#196).
@@ -54,6 +54,19 @@ export const fr = {
     artist: "Artiste",
     album: "Album",
     duration: "Durée",
+    year: "Année",
+    tracks: "Nombre de titres",
+  },
+  // Albums, artists and playlists tabs.
+  cards: {
+    filter: {
+      albums: "Filtrer les albums",
+      artists: "Filtrer les artistes",
+      playlists: "Filtrer les playlists",
+    },
+    sort: { albums: {}, artists: { title: "Nom" }, playlists: { position: "Ordre par défaut" } },
+    count: (shown: number, total: number) => `${num(shown)} sur ${num(total)}`,
+    noMatch: (query: string) => `Rien ne correspond à « ${query} ».`,
   },
 
   // Local listening stats (gitea#326).
@@ -73,7 +86,7 @@ export const fr = {
     artists: "Artistes",
     empty:
       "Aucune écoute sur cette période. Un titre compte une fois joué à moitié (ou 4 minutes).",
-    note: "Calculées sur cet appareil, à partir de l'historique d'écoute de Seaglass (avec celui de l'appareil lié, s'il y en a un) : elles ne sont pas envoyées à TIDAL. Elles sont effacées avec l'historique (déconnexion, Réglages › Application).",
+    note: "Calculées sur cet appareil, à partir de l'historique d'écoute de Seaglass (avec celui de l'appareil lié, s'il y en a un) : elles ne sont pas envoyées à TIDAL. Elles sont effacées avec l'historique (déconnexion, Réglages › Données).",
   },
 
   // Month and year recap (gitea#417).
@@ -188,7 +201,9 @@ export const en: typeof fr = {
       playlists: "playlists",
     }[tab];
     const text = `Showing the ${num(shown)} most recent ${noun}${of}.`;
-    return tab === "tracks" ? `${text} Filtering, sorting and playback only cover these.` : text;
+    return tab === "tracks"
+      ? `${text} Filtering, sorting and playback only cover these.`
+      : `${text} Filtering and sorting only cover these.`;
   },
   likedTracks: "Liked tracks",
   later: {
@@ -214,6 +229,18 @@ export const en: typeof fr = {
     artist: "Artist",
     album: "Album",
     duration: "Duration",
+    year: "Year",
+    tracks: "Number of tracks",
+  },
+  cards: {
+    filter: {
+      albums: "Filter albums",
+      artists: "Filter artists",
+      playlists: "Filter playlists",
+    },
+    sort: { albums: {}, artists: { title: "Name" }, playlists: { position: "Default order" } },
+    count: (shown: number, total: number) => `${num(shown)} of ${num(total)}`,
+    noMatch: (query: string) => `Nothing matches “${query}”.`,
   },
 
   stats: {
@@ -231,7 +258,7 @@ export const en: typeof fr = {
     albums: "Albums",
     artists: "Artists",
     empty: "No plays in this period. A track counts once half of it (or 4 minutes) has played.",
-    note: "Computed on this device from Seaglass's listening history (including the linked device's, if any): they are not sent to TIDAL. They are cleared along with the history (sign-out, Settings › App).",
+    note: "Computed on this device from Seaglass's listening history (including the linked device's, if any): they are not sent to TIDAL. They are cleared along with the history (sign-out, Settings › Data).",
   },
 
   recap: {

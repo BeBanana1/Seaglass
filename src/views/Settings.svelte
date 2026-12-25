@@ -1,7 +1,7 @@
 <!-- Settings page: one section per tab, in `settings/`. Every value comes from the backend. -->
 <script lang="ts">
   import { commands, events } from "../lib/ipc";
-  import { replace, type SettingsSection } from "../lib/stores/nav.svelte";
+  import { replace, SETTINGS_SECTIONS, type SettingsSection } from "../lib/stores/nav.svelte";
   import { t } from "../lib/i18n.svelte";
   import { platform } from "../lib/platform.svelte";
   import { playbackSettingsChanged } from "../lib/stores/palette.svelte";
@@ -9,9 +9,10 @@
   import Appearance from "./settings/Appearance.svelte";
   import PlaybackOutput from "./settings/PlaybackOutput.svelte";
   import PlaybackListening from "./settings/PlaybackListening.svelte";
-  import AppSystem from "./settings/AppSystem.svelte";
-  import AppData from "./settings/AppData.svelte";
-  import AppAbout from "./settings/AppAbout.svelte";
+  import Connections from "./settings/Connections.svelte";
+  import System from "./settings/System.svelte";
+  import Data from "./settings/Data.svelte";
+  import About from "./settings/About.svelte";
 
   let { section, onLogout }: { section: SettingsSection; onLogout?: () => void } = $props();
 
@@ -19,7 +20,13 @@
   // tiers (gitea#366), no window, launch at startup or updates (desktop settings).
   const desktop = $derived(!platform.mobile);
 
-  const sections: SettingsSection[] = ["appearance", "playback", "app"];
+  let tabs = $state<HTMLElement>();
+
+  // Phone: the tabs scroll sideways, the open one may be off the screen (link from outside).
+  $effect(() => {
+    void section;
+    tabs?.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
 
   // Shared by the tabs, for as long as this page is mounted.
   const s = new SettingsState();
@@ -49,7 +56,7 @@
 
   $effect(() => {
     if (section === "playback" && s.playback === null) s.loadPlayback();
-    if (section === "app" && s.autostart === null && desktop) s.loadAutostart();
+    if (section === "system" && s.autostart === null && desktop) s.loadAutostart();
   });
 
   $effect(() => {
@@ -59,24 +66,21 @@
   });
 
   $effect(() => {
-    if (section === "app" && desktop) {
-      commands.discordAvailable().then((v) => (s.discordAvailable = v), fail);
+    if (section === "connections") {
+      if (desktop) commands.discordAvailable().then((v) => (s.discordAvailable = v), fail);
+      commands.lastfmAvailable().then((v) => (s.lastfmAvailable = v), fail);
+    } else if (section === "system" && desktop) {
       commands
         .globalShortcutsStatus()
         .then((st) => (s.globalShortcutsAvailable = st.available), fail);
-      commands.updatesAvailable().then((v) => (s.updatesAvailable = v), fail);
-    }
-  });
-
-  $effect(() => {
-    if (section === "app") {
+    } else if (section === "about") {
+      if (desktop) commands.updatesAvailable().then((v) => (s.updatesAvailable = v), fail);
       commands.updateServer().then((v) => (s.updateServer = v), fail);
-      commands.lastfmAvailable().then((v) => (s.lastfmAvailable = v), fail);
     }
   });
 
   $effect(() => {
-    if (section !== "app" || desktop) return;
+    if (section !== "system" || desktop) return;
     const load = () => commands.linkHandling().then((v) => (s.links = v), fail);
     load();
     // Back from the system setting: the state may have changed.
@@ -115,8 +119,8 @@
 
 <section class="settings">
   <h1>{t.settings.title}</h1>
-  <div class="tabs" role="tablist">
-    {#each sections as id (id)}
+  <div class="tabs" role="tablist" bind:this={tabs}>
+    {#each SETTINGS_SECTIONS as id (id)}
       <button
         role="tab"
         aria-selected={id === section}
@@ -133,10 +137,14 @@
   {:else if section === "playback"}
     <PlaybackOutput {s} />
     <PlaybackListening {s} />
+  {:else if section === "connections"}
+    <Connections {s} />
+  {:else if section === "system"}
+    <System {s} />
+  {:else if section === "data"}
+    <Data {s} />
   {:else}
-    <AppSystem {s} />
-    <AppData {s} />
-    <AppAbout {s} {onLogout} />
+    <About {s} {onLogout} />
   {/if}
 </section>
 
@@ -153,6 +161,7 @@
 
   .tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
     margin: 16px 10px 20px;
   }
@@ -167,6 +176,18 @@
   .tabs button.active {
     color: var(--bg);
     background: var(--text);
+  }
+
+  /* Android (gitea#24): tabs on one row, which scrolls with the finger. */
+  :global(:root[data-platform="android"]) .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  :global(:root[data-platform="android"]) .tabs button {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   /* Studio: sharp corners. */

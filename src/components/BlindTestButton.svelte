@@ -3,6 +3,7 @@
   // page. Hidden below `BLIND_MIN_TRACKS` tracks.
   import type { TrackId } from "../lib/ipc";
   import { t } from "../lib/i18n.svelte";
+  import { platform } from "../lib/platform.svelte";
   import { open } from "../lib/actions";
   import { BLIND_MIN_TRACKS, blindTest } from "../lib/stores/blindTest.svelte";
   import Icon from "./Icon.svelte";
@@ -20,9 +21,11 @@
     class="blind-test-button"
     onclick={start}
     title={t.blindTest.start}
-    aria-label={t.blindTest.start}
+    aria-label={platform.mobile ? t.blindTest.start : undefined}
   >
-    <Icon name="quiz" size={18} />
+    <!-- Icon alone on a phone: the text would push the header's buttons to one more row. -->
+    <Icon name="game" size={18} />
+    {#if !platform.mobile}{t.blindTest.title}{/if}
   </button>
 {/if}
 
@@ -31,10 +34,12 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 37px;
+    gap: 6px;
     height: 37px;
+    padding: 0 14px;
     border: 1px solid var(--border);
     border-radius: var(--radius-pill);
+    font-weight: 600;
     color: var(--text-muted);
     clip-path: var(--control-clip);
   }
@@ -48,5 +53,6 @@
   :global(:root[data-platform="android"]) button {
     width: 44px;
     height: 44px;
+    padding: 0;
   }
 </style>

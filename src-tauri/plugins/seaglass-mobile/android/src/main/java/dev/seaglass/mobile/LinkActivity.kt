@@ -7,7 +7,7 @@ import android.os.Bundle
 /**
  * Computer link from the PC's web remote (#202): target of
  * `seaglass://link?host=…&code=…`. No UI, like `PinActivity`: the address and code go
- * to Rust (validated and held until the UI pre-fills Settings › App › Linked computer),
+ * to Rust (validated and held until the UI pre-fills Settings › Connections › Linked computer),
  * the app comes back to the foreground, then the activity closes. Never logs the code.
  */
 class LinkActivity : Activity() {

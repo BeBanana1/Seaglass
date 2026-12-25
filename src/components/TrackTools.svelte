@@ -1,3 +1,4 @@
+<!-- Filter field and sort above a list: tracks (playlist, liked tracks) or library cards. -->
 <script lang="ts">
   import { tick } from "svelte";
   import { t } from "../lib/i18n.svelte";
@@ -5,23 +6,26 @@
   import { setListSearch } from "../lib/stores/listSearch.svelte";
   import { openMenu, type MenuEntry } from "../lib/stores/menu.svelte";
   import Icon from "./Icon.svelte";
-  import type { SortKey, TrackSort } from "../lib/trackOrder";
+  import { sortBy, type SortKey, type TrackSort } from "../lib/trackOrder";
 
   let {
     query = $bindable(""),
     sort = $bindable(),
     keys,
-    shown,
-    total,
+    labels = {},
+    placeholder = t.library.filter,
+    count,
   }: {
-    /** Filter text (title, artists, album). */
+    /** Filter text. */
     query: string;
     sort: TrackSort;
     /** Offered criteria, in the menu order. */
     keys: SortKey[];
-    /** Number of tracks displayed after filtering, and total number. */
-    shown: number;
-    total: number;
+    /** Names of the criteria that are not those of a track. */
+    labels?: Partial<Record<SortKey, string>>;
+    placeholder?: string;
+    /** "12 of 300 tracks", shown while filtering. */
+    count: string;
   } = $props();
 
   let root = $state<HTMLElement>();
@@ -50,8 +54,10 @@
     return () => setListSearch(false, null);
   });
 
-  function setKey(e: Event) {
-    sort = { ...sort, key: (e.currentTarget as HTMLSelectElement).value as SortKey };
+  const label = (key: SortKey) => labels[key] ?? t.library.sort[key];
+
+  function setKey(key: SortKey) {
+    if (key !== sort.key) sort = sortBy(key);
   }
 
   // Android (gitea#182): a single sort button, which opens the app's menu (criteria, then direction).
@@ -60,9 +66,9 @@
     const rect = button.getBoundingClientRect();
     const entries: MenuEntry[] = [
       ...keys.map((key) => ({
-        label: t.library.sort[key],
+        label: label(key),
         checked: sort.key === key,
-        action: () => (sort = { ...sort, key }),
+        action: () => setKey(key),
       })),
       "separator",
       {
@@ -86,8 +92,8 @@
   <input
     type="search"
     class="filter"
-    placeholder={t.library.filter}
-    aria-label={t.library.filter}
+    {placeholder}
+    aria-label={placeholder}
     bind:value={query}
     bind:this={input}
     onfocus={enter}
@@ -101,7 +107,7 @@
     </button>
   {/if}
   {#if query.trim()}
-    <span class="count">{t.common.tracksOf(shown, total)}</span>
+    <span class="count">{count}</span>
   {/if}
   {#if !searching && platform.mobile}
     <button
@@ -114,9 +120,13 @@
     </button>
   {:else if !searching}
     <div class="sort">
-      <select value={sort.key} onchange={setKey} aria-label={t.library.sortBy}>
+      <select
+        value={sort.key}
+        onchange={(e) => setKey(e.currentTarget.value as SortKey)}
+        aria-label={t.library.sortBy}
+      >
         {#each keys as key (key)}
-          <option value={key}>{t.library.sort[key]}</option>
+          <option value={key}>{label(key)}</option>
         {/each}
       </select>
       <button

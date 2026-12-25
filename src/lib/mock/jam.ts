@@ -143,7 +143,7 @@ let remoteControlState: RemoteControlSnapshot =
           target: "computer",
           connection: "error",
           error:
-            "la télécommande n'est pas activée sur l'ordinateur (Réglages › Application › Télécommande)",
+            "la télécommande n'est pas activée sur l'ordinateur (Réglages › Connexions › Télécommande)",
           host: linkedComputer.host,
           view: null,
         }
@@ -197,7 +197,7 @@ export const jamHandlers: Handlers = {
     const m = /^\s*(?:http:\/\/)?([^/#\s]+)\/?[#\s]/.exec(String(link));
     if (!m)
       throw new Error(
-        "adresse non reconnue : copiez-la depuis Réglages › Application › Télécommande sur l'ordinateur",
+        "adresse non reconnue : copiez-la depuis Réglages › Connexions › Télécommande sur l'ordinateur",
       );
     lastComputerHost = m[1];
     return (linkedComputer = { host: m[1], syncedAt: null, online: true });
@@ -261,7 +261,7 @@ export const jamHandlers: Handlers = {
         target: "computer",
         connection: "error",
         error:
-          "la télécommande n'est pas activée sur l'ordinateur (Réglages › Application › Télécommande)",
+          "la télécommande n'est pas activée sur l'ordinateur (Réglages › Connexions › Télécommande)",
         host: linkedComputer.host,
         view: null,
       };

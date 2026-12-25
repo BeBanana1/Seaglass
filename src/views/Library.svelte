@@ -21,8 +21,8 @@
   import PinButton from "../components/PinButton.svelte";
   import Icon from "../components/Icon.svelte";
   import CleanupDialog from "../components/CleanupDialog.svelte";
-  import FolderCards from "../components/FolderCards.svelte";
-  import { folders, loadFolders, rootPlaylists } from "../lib/stores/folders.svelte";
+  import LibraryCards from "../components/LibraryCards.svelte";
+  import { folders, loadFolders } from "../lib/stores/folders.svelte";
   import { listSort, saveListSort } from "../lib/stores/ui.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
@@ -105,24 +105,9 @@
 
   const slot = $derived(library[tab]);
 
-  const cards = $derived.by((): MediaItem[] => {
-    switch (tab) {
-      case "playlists":
-        // Playlists filed in a folder only appear in their folder (gitea#331).
-        return rootPlaylists(library.playlists.items ?? []).map((p) => ({
-          kind: "playlist",
-          ...p,
-        }));
-      case "mixes":
-        return (library.mixes.items ?? []).map((m) => ({ kind: "mix", ...m }));
-      case "albums":
-        return (library.albums.items ?? []).map((a) => ({ kind: "album", ...a }));
-      case "artists":
-        return (library.artists.items ?? []).map((a) => ({ kind: "artist", ...a }));
-      default:
-        return [];
-    }
-  });
+  const mixes = $derived<MediaItem[]>(
+    (library.mixes.items ?? []).map((m) => ({ kind: "mix", ...m })),
+  );
 </script>
 
 <section>
@@ -247,8 +232,7 @@
       bind:query
       bind:sort={() => sort, setSort}
       keys={TRACK_SORT_KEYS}
-      shown={shownTracks.length}
-      total={allTracks.length}
+      count={t.common.tracksOf(shownTracks.length, allTracks.length)}
     />
     {#if shownTracks.length === 0}
       <p class="muted">{t.library.noMatch(query.trim())}</p>
@@ -260,11 +244,10 @@
         view={viewKey(sort, query)}
       />
     {/if}
+  {:else if tab === "mixes"}
+    <CardGrid items={mixes} />
   {:else}
-    {#if tab === "playlists" && folders.items}
-      <FolderCards items={folders.items} playlists={library.playlists.items ?? []} />
-    {/if}
-    <CardGrid items={cards} />
+    {#key tab}<LibraryCards {tab} />{/key}
   {/if}
 {/snippet}
 

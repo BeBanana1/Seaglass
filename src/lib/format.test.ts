@@ -14,6 +14,7 @@ import {
   outputFormat,
   peak,
   playlistSubtitle,
+  sameArtists,
   signalVerdict,
   tagLabel,
   year,
@@ -401,5 +402,31 @@ describe("technical labels", () => {
     expect(outputFormat("float")).toBe("32 bits flottant");
     expect(outputFormat("offload")).toBe("décodé par la puce audio");
     expect(outputFormat("u8")).toBe("u8");
+  });
+});
+
+describe("sameArtists", () => {
+  const [a, b, c] = [1, 2, 3].map((id) => ({ id, name: `Artist ${id}` }));
+  const unlisted = (name: string) => ({ id: 0, name });
+
+  it("ignores the order", () => {
+    expect(sameArtists([a, b], [b, a])).toBe(true);
+  });
+
+  it("a guest or another artist makes a difference", () => {
+    expect(sameArtists([a, b], [a])).toBe(false);
+    expect(sameArtists([a], [a, b])).toBe(false);
+    expect(sameArtists([c], [a])).toBe(false);
+  });
+
+  it("counts an artist listed twice once", () => {
+    expect(sameArtists([a, a], [a])).toBe(true);
+    expect(sameArtists([a, a], [a, b])).toBe(false);
+  });
+
+  it("tells artists without an id apart by their name", () => {
+    expect(sameArtists([unlisted("Choir")], [unlisted("Choir")])).toBe(true);
+    expect(sameArtists([unlisted("Choir")], [unlisted("Orchestra")])).toBe(false);
+    expect(sameArtists([a, unlisted("Choir")], [a, unlisted("Orchestra")])).toBe(false);
   });
 });
