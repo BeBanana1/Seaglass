@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Version log (gitea#340), in Settings › Application. The backend returns the
+  // Version log (gitea#340), in Settings › About. The backend returns the
   // versions already filtered for the platform.
   import { commands, type Release } from "../lib/ipc";
   import { pushToast } from "../lib/stores/toasts.svelte";
@@ -7,7 +7,7 @@
 
   let releases = $state<Release[] | null>(null);
 
-  // Mounted on open (button in Settings › Application).
+  // Mounted on open (button in Settings › About).
   $effect(() => {
     commands.changelog().then(
       (r) => (releases = r),

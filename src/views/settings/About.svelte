@@ -1,4 +1,4 @@
-<!-- Settings › Application, last part: updates and changelog, about, account. -->
+<!-- Settings › About: version and notices, updates and changelog, account. -->
 <script lang="ts">
   import { commands, type ProjectPage } from "../../lib/ipc";
   import { setUiToggle, ui } from "../../lib/stores/ui.svelte";
@@ -26,6 +26,39 @@
     }
   }
 </script>
+
+<div class="group about">
+  <h2>{t.settings.about}</h2>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <p>
+    <span class="app-name">Seaglass</span>
+    <span class="mono" onclick={s.clickVersion}>v{__APP_VERSION__}</span>
+  </p>
+  {#if s.creditsOpen}<CreditsRoll onClose={() => (s.creditsOpen = false)} />{/if}
+  <p><strong>{t.settings.disclaimer}</strong></p>
+  <p>{t.settings.clientNotice}</p>
+  <p>{t.settings.streamingOnly}</p>
+  <p>{t.settings.license}</p>
+  <!-- gitea#188: fixed URLs on the Rust side, opened in the system browser. -->
+  <div class="project-links">
+    <button class="update-check" onclick={() => openProject("website")}>
+      {t.settings.website}
+    </button>
+    <button class="update-check" onclick={() => openProject("clientId")}>
+      {t.settings.clientNoticeMore}
+    </button>
+    <button class="update-check" onclick={() => openProject("repo")}>
+      {t.settings.sourceCode}
+    </button>
+    <button
+      class="update-check"
+      onclick={() => openProject("newIssue")}
+      title={t.settings.reportIssueHint}
+    >
+      {t.settings.reportIssue}
+    </button>
+  </div>
+</div>
 
 <div class="group">
   <h2>{t.settings.updates}</h2>
@@ -92,40 +125,8 @@
     </div>
   {/if}
 </div>
-<div class="group about">
-  <h2>{t.settings.about}</h2>
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <p>
-    <span class="app-name">Seaglass</span>
-    <span class="mono" onclick={s.clickVersion}>v{__APP_VERSION__}</span>
-  </p>
-  {#if s.creditsOpen}<CreditsRoll onClose={() => (s.creditsOpen = false)} />{/if}
-  <p><strong>{t.settings.disclaimer}</strong></p>
-  <p>{t.settings.clientNotice}</p>
-  <p>{t.settings.streamingOnly}</p>
-  <p>{t.settings.license}</p>
-  <!-- gitea#188: fixed URLs on the Rust side, opened in the system browser. -->
-  <div class="project-links">
-    <button class="update-check" onclick={() => openProject("website")}>
-      {t.settings.website}
-    </button>
-    <button class="update-check" onclick={() => openProject("clientId")}>
-      {t.settings.clientNoticeMore}
-    </button>
-    <button class="update-check" onclick={() => openProject("repo")}>
-      {t.settings.sourceCode}
-    </button>
-    <button
-      class="update-check"
-      onclick={() => openProject("newIssue")}
-      title={t.settings.reportIssueHint}
-    >
-      {t.settings.reportIssue}
-    </button>
-  </div>
-</div>
 
-<!-- gitea#189: under About, on both platforms (no longer in the desktop header). -->
+<!-- gitea#189: in About, on both platforms (no longer in the desktop header). -->
 {#if onLogout}
   <div class="group">
     <h2>{t.settings.account}</h2>

@@ -182,7 +182,7 @@ fn is_local_address(host_port: &str) -> bool {
 }
 
 /// Validates and stores a `seaglass://link?host=…&code=…` pre-fill (#202), then notifies
-/// the UI to open Settings › Application › Linked computer.
+/// the UI to open Settings › Connections › Linked computer.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub fn request_link_prefill(app: &AppHandle, host: String, code: String) {
     let Some(prefill) = parse_link_prefill(&host, &code) else {
@@ -337,8 +337,8 @@ fn extract_error_code<'a>(raw: &'a str, prefix: &str) -> Option<&'a str> {
 fn parse_link(link: &str) -> CmdResult<Link> {
     Link::parse(link).ok_or_else(|| {
         tr(
-            "adresse non reconnue : copiez-la depuis Réglages › Application › Télécommande sur l'ordinateur",
-            "address not recognized: copy it from Settings › App › Remote on the computer",
+            "adresse non reconnue : copiez-la depuis Réglages › Connexions › Télécommande sur l'ordinateur",
+            "address not recognized: copy it from Settings › Connections › Remote on the computer",
         )
         .to_owned()
     })
@@ -354,8 +354,8 @@ fn scanned_link(text: &str) -> CmdResult<Link> {
     if !is_local_address(&link.info().host) {
         tracing::warn!("QR code refused: not a local network address");
         return Err(tr(
-            "ce QR code ne mène pas à un ordinateur du réseau local : scannez celui de Réglages › Application › Télécommande sur l'ordinateur",
-            "this QR code does not lead to a computer on the local network: scan the one in Settings › App › Remote on the computer",
+            "ce QR code ne mène pas à un ordinateur du réseau local : scannez celui de Réglages › Connexions › Télécommande sur l'ordinateur",
+            "this QR code does not lead to a computer on the local network: scan the one in Settings › Connections › Remote on the computer",
         )
         .to_owned());
     }

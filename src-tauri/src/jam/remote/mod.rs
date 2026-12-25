@@ -56,7 +56,7 @@ pub fn is_code(code: &str) -> bool {
     super::guard::is_code(code, OWNER_CODE_LEN)
 }
 
-/// Running remote control, for Settings › Application.
+/// Running remote control, for Settings › Connections.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(

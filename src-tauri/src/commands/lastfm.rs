@@ -1,4 +1,4 @@
-//! Settings › Application › Last.fm (#154): availability, desktop auth flow, connected
+//! Settings › Connections › Last.fm (#154): availability, desktop auth flow, connected
 //! account, removal. Everything goes through `integrations::scrobble::lastfm`.
 
 use tauri::AppHandle;

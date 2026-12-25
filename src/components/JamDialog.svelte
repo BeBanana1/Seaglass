@@ -1,5 +1,5 @@
 <!-- Jam (gitea#25) quick access: window opened from "Now playing" (`.jam-open` button),
-     same content as Settings › Application (JamPanel). Opened by `openJamDialog`. -->
+     same content as Settings › Connections (JamPanel). Opened by `openJamDialog`. -->
 <script lang="ts">
   import { closeJamDialog, jam } from "../lib/stores/jam.svelte";
   import { t } from "../lib/i18n.svelte";

@@ -19,6 +19,7 @@ import {
   go,
   openSettings,
   replace,
+  SETTINGS_SECTIONS,
   type LibraryTab,
   type Route,
   type SettingsSection,
@@ -91,7 +92,15 @@ function goAction(id: string, label: () => string, route: Route, keywords?: stri
 }
 
 const LIBRARY_TABS: LibraryTab[] = ["mixes", "albums", "artists", "tracks", "later"];
-const SETTINGS_SECTIONS: SettingsSection[] = ["playback", "app"];
+/** What each settings tab holds, for a search by the name of a setting. */
+const SETTINGS_KEYWORDS: Record<SettingsSection, string[]> = {
+  appearance: ["theme", "thème", "language", "langue"],
+  playback: ["quality", "qualité", "equalizer", "égaliseur"],
+  connections: ["discord", "last.fm", "listenbrainz", "jam", "remote", "télécommande"],
+  system: ["shortcuts", "raccourcis", "startup", "démarrage", "notifications"],
+  data: ["export", "backup", "sauvegarde", "logs", "journal"],
+  about: ["version", "updates", "mises à jour", "changelog"],
+};
 const REPEAT_NEXT: Record<Repeat, Repeat> = { off: "all", all: "one", one: "off" };
 const SLEEP_MINUTES = [15, 30, 60];
 
@@ -165,7 +174,7 @@ export const ACTIONS: Action[] = [
     id: `go.settings.${section}`,
     group: "go",
     label: () => a().settingsSection(t.settings.sections[section]),
-    keywords: ["settings"],
+    keywords: ["settings", ...SETTINGS_KEYWORDS[section]],
     run: () => {
       context.closeNowPlaying();
       openSettings(section);

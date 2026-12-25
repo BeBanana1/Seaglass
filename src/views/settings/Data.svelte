@@ -1,5 +1,4 @@
-<!-- Settings › Application, second part: play history, logs, library export, settings
-     backup. -->
+<!-- Settings › Data: play history, library export, settings backup, logs. -->
 <script lang="ts">
   import { commands } from "../../lib/ipc";
   import { t } from "../../lib/i18n.svelte";
@@ -50,21 +49,6 @@
     <button class="update-check" onclick={clearPlayHistory}>
       {t.settings.clearPlayHistory}
     </button>
-  </div>
-</div>
-
-<!-- gitea#192: log and crash report kept locally, copied for an issue. -->
-<div class="group">
-  <h2>{t.settings.logs}</h2>
-  <p class="hint">{t.settings.logsHint}</p>
-  <div class="project-links">
-    <button class="update-check" onclick={copyLog}>{t.settings.copyLog}</button>
-    <button class="update-check" onclick={copyCrash}>{t.settings.copyCrash}</button>
-    {#if desktop}
-      <button class="update-check" onclick={() => commands.openLogDir().catch(fail)}>
-        {t.settings.openLogDir}
-      </button>
-    {/if}
   </div>
 </div>
 
@@ -120,6 +104,21 @@
       </button>
     </div>
   {/if}
+</div>
+
+<!-- gitea#192: log and crash report kept locally, copied for an issue. -->
+<div class="group">
+  <h2>{t.settings.logs}</h2>
+  <p class="hint">{t.settings.logsHint}</p>
+  <div class="project-links">
+    <button class="update-check" onclick={copyLog}>{t.settings.copyLog}</button>
+    <button class="update-check" onclick={copyCrash}>{t.settings.copyCrash}</button>
+    {#if desktop}
+      <button class="update-check" onclick={() => commands.openLogDir().catch(fail)}>
+        {t.settings.openLogDir}
+      </button>
+    {/if}
+  </div>
 </div>
 
 <style>

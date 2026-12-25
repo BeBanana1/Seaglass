@@ -1,5 +1,5 @@
 //! Logs and crash reports (gitea#192), kept local: nothing leaves on its own,
-//! the user copies the report from Settings › Application.
+//! the user copies the report from Settings › Data.
 
 mod file;
 mod report;

@@ -21,7 +21,7 @@ Music streaming client for Windows, Android and Linux, with a fully custom inter
 
 <sub>Seaglass, Midnight (Android), Estampe and Cassette: 4 of the 23 themes.</sub>
 
-Current version: see [`VERSION`](VERSION); what's new in [`CHANGELOG.md`](CHANGELOG.md), also shown in the app (Settings › Application).
+Current version: see [`VERSION`](VERSION); what's new in [`CHANGELOG.md`](CHANGELOG.md), also shown in the app (Settings › About).
 
 ## Features
 
@@ -84,7 +84,7 @@ Guests add tracks to the queue from their phone, with no app or account: they sc
 - **Desktop**: optional global keyboard shortcuts, always-on-top mini player, **remote control** from a phone's browser on the same Wi-Fi.
 - **Android**: media notification and session (headphones, car stereo, watch), Android Auto (controls, pins browsable from the car screen), remote control of the linked computer from the app, home screen widget, pins as app icon shortcuts, full-screen driving mode with large tiles.
 - Signed automatic updates on all three platforms.
-- Logs and crash reports kept locally, copyable from Settings › Application.
+- Logs and crash reports kept locally, copyable from Settings › Data.
 
 ## Compared with the official app
 
@@ -226,8 +226,8 @@ SEAGLASS_RELAY_KEY=...
 SEAGLASS_UPDATE_BASE_URL=https://updates.example.org/seaglass
 ```
 
-- **Relay**: anyone can host their own (folder [`relay/`](relay/README.md), same `SEAGLASS_RELAY_KEY` as the app). In the app, Settings › Application › Relay also lets you pick another one, with its key, or turn it off. Without a relay, the Jam still works on the local network (computer), and the "Jam" switch removes it from the app.
-- **Updates**: the app only installs versions signed by the key whose public part is built in (`SEAGLASS_UPDATER_PUBKEY`, which the release scripts read from `<private key>.pub`; APK certificate on Android). To publish your own versions, you therefore need your own key, your own GitHub releases or folder, and to build them into your build. Without an address or a key, the app offers no updates; with them, automatic checking can be turned off in Settings › Application.
+- **Relay**: anyone can host their own (folder [`relay/`](relay/README.md), same `SEAGLASS_RELAY_KEY` as the app). In the app, Settings › Connections › Relay also lets you pick another one, with its key, or turn it off. Without a relay, the Jam still works on the local network (computer), and the "Jam" switch removes it from the app.
+- **Updates**: the app only installs versions signed by the key whose public part is built in (`SEAGLASS_UPDATER_PUBKEY`, which the release scripts read from `<private key>.pub`; APK certificate on Android). To publish your own versions, you therefore need your own key, your own GitHub releases or folder, and to build them into your build. Without an address or a key, the app offers no updates; with them, automatic checking can be turned off in Settings › About.
 
 ## Publishing a version
 

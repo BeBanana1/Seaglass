@@ -1,4 +1,4 @@
-<!-- Global shortcuts (gitea#413, Settings › Application): one row per action, with its
+<!-- Global shortcuts (gitea#413, Settings › System): one row per action, with its
      combination. A click on the combination waits for the next one on the keyboard; the backend
      registers it with the system and reports those another app has already taken. -->
 <script lang="ts">

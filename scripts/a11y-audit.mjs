@@ -36,7 +36,10 @@ const VIEWS = {
   search: "route=search",
   "settings-appearance": "route=settings&tab=appearance",
   "settings-playback": "route=settings&tab=playback",
-  "settings-app": "route=settings&tab=app",
+  "settings-connections": "route=settings&tab=connections",
+  "settings-system": "route=settings&tab=system",
+  "settings-data": "route=settings&tab=data",
+  "settings-about": "route=settings&tab=about",
   nowplaying: "route=album&nowplaying=1",
   queue: "route=album&queue=1",
 };

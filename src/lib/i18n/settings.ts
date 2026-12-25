@@ -7,7 +7,14 @@ import * as themes from "./settings/themes";
 
 export const fr = {
   title: "Réglages",
-  sections: { appearance: "Apparence", playback: "Lecture", app: "Application" },
+  sections: {
+    appearance: "Apparence",
+    playback: "Lecture",
+    connections: "Connexions",
+    system: "Système",
+    data: "Données",
+    about: "À propos",
+  },
 
   language: "Langue",
   languageHint: "Langue de l'interface et des contenus proposés par le service (accueil, mixes).",
@@ -63,7 +70,14 @@ export const fr = {
 
 export const en: typeof fr = {
   title: "Settings",
-  sections: { appearance: "Appearance", playback: "Playback", app: "Application" },
+  sections: {
+    appearance: "Appearance",
+    playback: "Playback",
+    connections: "Connections",
+    system: "System",
+    data: "Data",
+    about: "About",
+  },
 
   language: "Language",
   languageHint:

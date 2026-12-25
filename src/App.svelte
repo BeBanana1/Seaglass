@@ -239,7 +239,7 @@
       </span>
     </div>
     {#if platform.mobile}
-      <!-- Android: navigation at the bottom, settings at the top right (gitea#143), sign-out in Settings › Application. -->
+      <!-- Android: navigation at the bottom, settings at the top right (gitea#143), sign-out in Settings › About. -->
       {#if route.name !== "settings"}
         <div class="actions">
           {#if shell.signedIn}
@@ -273,7 +273,7 @@
         <button onclick={() => openSettings()} title={t.common.settingsHint}>
           {t.common.nav.settings}
         </button>
-        <button onclick={() => openSettings("app")}>{t.common.about}</button>
+        <button onclick={() => openSettings("about")}>{t.common.about}</button>
       </div>
     {/if}
   </header>

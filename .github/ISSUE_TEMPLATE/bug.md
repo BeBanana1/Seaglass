@@ -22,14 +22,14 @@ labels:
 
 **Environment**
 
-- Seaglass version (Settings › Application):
+- Seaglass version (Settings › About):
 - Platform: Windows / Linux / Android
 - OS version (and phone model on Android):
 - Audio output, if playback is involved (device, exclusive mode on or off):
 
 **Log or crash report**
 
-<!-- Settings › Application › Logs: "Copy log" or "Copy last crash report". Signed URLs are already masked; check that nothing personal is left before pasting. -->
+<!-- Settings › Data › Logs: "Copy log" or "Copy last crash report". Signed URLs are already masked; check that nothing personal is left before pasting. -->
 
 ```
 
