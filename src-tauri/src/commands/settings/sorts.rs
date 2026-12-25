@@ -1,4 +1,4 @@
-//! Sort remembered per list (gitea#93): each playlist, and Library › Tracks, keeps the
+//! Sort remembered per list (gitea#93): each playlist, and each tab of the library, keeps the
 //! last sort chosen. Pure logic: the list is stored in `UiSettings::sorts`, the
 //! most recently sorted first. The filter is not remembered.
 
@@ -10,8 +10,17 @@ use super::pins::is_uuid;
 /// Maximum number of remembered lists; beyond it, the least recently sorted is forgotten.
 pub const MAX_SORTS: usize = 200;
 
-/// Identifier of Library › Tracks; any other list is a playlist (uuid).
+/// Identifier of Library › Tracks.
 const LIKED_TRACKS: &str = "likedTracks";
+/// Library › Albums and Artists: the service gives them from newest to oldest too.
+const ALBUMS: &str = "libraryAlbums";
+const ARTISTS: &str = "libraryArtists";
+const PLAYLISTS: &str = "libraryPlaylists";
+
+/// Tab of the library; any other list is a playlist (uuid).
+fn is_library(list: &str) -> bool {
+    [LIKED_TRACKS, ALBUMS, ARTISTS, PLAYLISTS].contains(&list)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -21,7 +30,7 @@ const LIKED_TRACKS: &str = "likedTracks";
     ts(export, export_to = "../../src/lib/bindings/")
 )]
 pub enum SortKey {
-    /// Playlist order.
+    /// Playlist order; the service's order for the playlists of the library.
     Position,
     /// Date added (or liked).
     Added,
@@ -29,6 +38,10 @@ pub enum SortKey {
     Artist,
     Album,
     Duration,
+    /// Release date of an album.
+    Year,
+    /// Number of tracks of a playlist.
+    Tracks,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,7 +64,8 @@ pub struct TrackSort {
     ts(export, export_to = "../../src/lib/bindings/")
 )]
 pub struct ListSort {
-    /// Playlist uuid (lowercase), or `likedTracks`.
+    /// Playlist uuid (lowercase), or a tab of the library: `likedTracks`, `libraryAlbums`,
+    /// `libraryArtists`, `libraryPlaylists`.
     pub list: String,
     #[serde(flatten)]
     pub sort: TrackSort,
@@ -63,10 +77,10 @@ pub enum SortError {
     InvalidList,
 }
 
-/// Sort displayed when nothing is remembered: playlist order, or most recent like
-/// first (API order) for the liked tracks.
+/// Sort displayed when nothing is remembered: the API order, i.e. the most recent like first, or
+/// the playlist's own order.
 fn default_sort(list: &str) -> TrackSort {
-    if list == LIKED_TRACKS {
+    if [LIKED_TRACKS, ALBUMS, ARTISTS].contains(&list) {
         TrackSort {
             key: SortKey::Added,
             descending: true,
@@ -85,14 +99,14 @@ pub(crate) fn are_valid(sorts: &[ListSort]) -> bool {
     sorts.len() <= MAX_SORTS
         && sorts
             .iter()
-            .all(|s| s.list == LIKED_TRACKS || is_uuid(&s.list))
+            .all(|s| is_library(&s.list) || is_uuid(&s.list))
 }
 
 /// Normalizes list identifiers (lowercase playlist UUIDs, deduplicated newest-first, capped).
 pub(crate) fn normalize(sorts: Vec<ListSort>) -> Vec<ListSort> {
     let mut out: Vec<ListSort> = Vec::with_capacity(sorts.len().min(MAX_SORTS));
     for mut s in sorts {
-        if s.list != LIKED_TRACKS {
+        if !is_library(&s.list) {
             if !is_uuid(&s.list) {
                 continue;
             }
@@ -115,7 +129,7 @@ pub fn update(
     list: &str,
     sort: Option<TrackSort>,
 ) -> Result<(), SortError> {
-    let list = if list == LIKED_TRACKS {
+    let list = if is_library(list) {
         list.to_owned()
     } else if is_uuid(list) {
         list.to_ascii_lowercase()
@@ -190,6 +204,21 @@ mod tests {
         update(&mut sorts, UUID, Some(by(SortKey::Added, true))).unwrap();
         update(&mut sorts, LIKED_TRACKS, Some(by(SortKey::Position, false))).unwrap();
         assert_eq!(sorts.len(), 2);
+    }
+
+    #[test]
+    fn library_tabs_have_their_own_sort() {
+        let mut sorts = Vec::new();
+        update(&mut sorts, ALBUMS, Some(by(SortKey::Year, true))).unwrap();
+        update(&mut sorts, PLAYLISTS, Some(by(SortKey::Tracks, true))).unwrap();
+        update(&mut sorts, ARTISTS, Some(by(SortKey::Title, false))).unwrap();
+        assert!(are_valid(&sorts));
+        assert_eq!(normalize(sorts.clone()), sorts);
+        // Each one's default is the order the service gives.
+        update(&mut sorts, ALBUMS, Some(by(SortKey::Added, true))).unwrap();
+        update(&mut sorts, ARTISTS, Some(by(SortKey::Added, true))).unwrap();
+        update(&mut sorts, PLAYLISTS, Some(by(SortKey::Position, false))).unwrap();
+        assert!(sorts.is_empty());
     }
 
     #[test]
