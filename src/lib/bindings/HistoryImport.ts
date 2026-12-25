@@ -9,6 +9,10 @@ export type HistoryImport = { added: number,
  */
 known: number, 
 /**
+ * Older than all those the history keeps: it was full.
+ */
+tooOld: number, 
+/**
  * Left out: unreadable, or an impossible date or duration.
  */
 invalid: number, };

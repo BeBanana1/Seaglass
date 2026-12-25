@@ -128,10 +128,14 @@ export const fr = {
   playHistoryBackup:
     "« Exporter la bibliothèque », plus bas, en garde une copie. « Importer » remet les écoutes de son fichier «\u00a0listening-history.json\u00a0» ; celles déjà présentes ne sont pas comptées deux fois.",
   importPlayHistory: "Importer…",
-  playHistoryImported: ({ added, known, invalid }: HistoryImport) => {
+  playHistoryImported: ({ added, known, tooOld, invalid }: HistoryImport) => {
     const s = added > 1 ? "s" : "";
     const parts = [added ? `${num(added)} écoute${s} ajoutée${s}` : "Aucune écoute à ajouter"];
     if (known) parts.push(`${num(known)} déjà présente${known > 1 ? "s" : ""}`);
+    if (tooOld) {
+      const p = tooOld > 1 ? "s" : "";
+      parts.push(`${num(tooOld)} trop ancienne${p} pour être gardée${p}`);
+    }
     if (invalid) parts.push(`${num(invalid)} illisible${invalid > 1 ? "s" : ""}`);
     return parts.join(", ");
   },
@@ -330,9 +334,10 @@ export const en: typeof fr = {
   playHistoryBackup:
     "“Export library”, below, keeps a copy of it. “Import” puts back the plays of its “listening-history.json” file; those already here are not counted twice.",
   importPlayHistory: "Import…",
-  playHistoryImported: ({ added, known, invalid }: HistoryImport) => {
+  playHistoryImported: ({ added, known, tooOld, invalid }: HistoryImport) => {
     const parts = [added ? `${num(added)} play${added > 1 ? "s" : ""} added` : "No play to add"];
     if (known) parts.push(`${num(known)} already here`);
+    if (tooOld) parts.push(`${num(tooOld)} too old to be kept`);
     if (invalid) parts.push(`${num(invalid)} unreadable`);
     return parts.join(", ");
   },

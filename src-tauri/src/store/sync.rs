@@ -10,6 +10,7 @@
 //! answers without keeping anything, which allows several phones.
 
 use std::collections::BTreeSet;
+use std::ops::RangeInclusive;
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -22,6 +23,8 @@ use crate::tidal::models::{AlbumSummary, Track};
 
 #[cfg(desktop)]
 mod backup;
+#[cfg(desktop)]
+pub use backup::Restored;
 mod received;
 
 /// Plays per batch (one HTTP call): about 1 MB with the track and album records.
@@ -176,25 +179,29 @@ impl Store {
     /// Adds the received plays missing here; returns how many. Plays that came from `own` (this
     /// device) are ignored: if one is missing, it was deleted here.
     pub fn merge_plays(&self, batch: &PlayBatch, own: &str) -> Result<usize> {
-        self.insert_plays(
+        let (added, _) = self.insert_plays(
             batch.plays.iter().filter(|p| p.device != own),
             batch.tracks.iter(),
             batch.albums.iter(),
             own,
-        )
+        )?;
+        Ok(added)
     }
 
     /// Adds the plays missing here, with their records, which do not replace those from here.
+    /// Beyond the limit, the oldest plays then go, maybe some of these. Returns how many were added
+    /// and their ids, which no other play shares: they are added in one transaction.
     fn insert_plays<'a>(
         &self,
         plays: impl Iterator<Item = &'a SyncPlay>,
         tracks: impl Iterator<Item = &'a Track>,
         albums: impl Iterator<Item = &'a AlbumSummary>,
         own: &str,
-    ) -> Result<usize> {
+    ) -> Result<(usize, RangeInclusive<i64>)> {
         let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
         let tx = db.conn.transaction()?;
         let mut added = 0;
+        let (mut first, mut last) = (None, 0);
         {
             let insert_sql = format!(
                 "INSERT INTO plays
@@ -214,7 +221,7 @@ impl Store {
                     .transpose()?;
                 let (quality, codec, bit_depth, sample_rate, bit_perfect) =
                     formats::values(play.format.as_ref());
-                added += insert_play.execute(params![
+                let inserted = insert_play.execute(params![
                     play.track_id as i64,
                     play.album_id.map(|id| id as i64),
                     source,
@@ -229,6 +236,11 @@ impl Store {
                     sample_rate,
                     bit_perfect,
                 ])?;
+                if inserted > 0 {
+                    last = tx.last_insert_rowid();
+                    first.get_or_insert(last);
+                    added += inserted;
+                }
             }
         }
         if added > 0 {
@@ -246,7 +258,8 @@ impl Store {
             prune(&tx)?;
         }
         tx.commit()?;
-        Ok(added)
+        // None added: an empty range.
+        Ok((added, first.unwrap_or(1)..=last))
     }
 }
 

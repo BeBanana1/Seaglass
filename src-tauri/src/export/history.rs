@@ -77,8 +77,10 @@ pub fn read(text: &str) -> Result<(PlayBatch, usize), HistoryFileError> {
         tracing::info!("listening history file not read: {e}");
         HistoryFileError::Unknown
     })?;
-    if file.format > FORMAT {
-        return Err(HistoryFileError::Newer(file.format));
+    match file.format {
+        0 => return Err(HistoryFileError::Unknown),
+        1..=FORMAT => {}
+        newer => return Err(HistoryFileError::Newer(newer)),
     }
     let total = file.plays.len();
     let history = PlayBatch {
@@ -222,7 +224,8 @@ mod tests {
     fn import(store: &Store, text: &str) -> usize {
         let (history, unreadable) = read(text).unwrap();
         assert_eq!(unreadable, 0);
-        store.restore_plays(history.checked(NOW, is_uuid)).unwrap()
+        let restored = store.restore_plays(history.checked(NOW, is_uuid)).unwrap();
+        restored.added
     }
 
     #[test]
@@ -275,6 +278,10 @@ mod tests {
         // The library export next to it.
         let library = r#"{ "format": 1, "app": "Seaglass", "likedTracks": { "items": [] } }"#;
         assert_eq!(read(library).unwrap_err(), HistoryFileError::Unknown);
+        assert_eq!(
+            read(r#"{ "format": 0, "plays": [] }"#).unwrap_err(),
+            HistoryFileError::Unknown
+        );
         assert_eq!(
             read(r#"{ "format": 2, "plays": [] }"#).unwrap_err(),
             HistoryFileError::Newer(2)

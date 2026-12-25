@@ -6,6 +6,14 @@ use std::collections::{BTreeSet, HashMap};
 use super::{BATCH, PLAY_COLUMNS, PlayBatch, SyncPlay, read_play, records};
 use crate::store::{Result, Store, StoreError, formats};
 
+/// What became of the plays given to `Store::restore_plays`; the others were already here.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Restored {
+    pub added: usize,
+    /// Missing here, but older than all those the history keeps (`MAX_PLAYS`).
+    pub too_old: usize,
+}
+
 impl Store {
     /// Every play, whatever device it was played on, oldest first, with its records.
     pub fn every_play(&self) -> Result<PlayBatch> {
@@ -22,32 +30,44 @@ impl Store {
         records(&db.conn, plays)
     }
 
-    /// Adds the plays of an export missing here, those played on this device included; returns
-    /// how many. By batches: the player can write between two of them, and an import cut short
-    /// can simply be done again.
-    pub fn restore_plays(&self, history: PlayBatch) -> Result<usize> {
+    /// Adds the plays of an export missing here, those played on this device included. By batches:
+    /// the player can write between two of them, and an import cut short can simply be done again.
+    pub fn restore_plays(&self, history: PlayBatch) -> Result<Restored> {
         let own = self.device_id()?;
         let tracks: HashMap<u64, _> = history.tracks.iter().map(|t| (t.id.0, t)).collect();
         let albums: HashMap<u64, _> = history.albums.iter().map(|a| (a.id, a)).collect();
-        let mut added = 0;
+        let mut batches = Vec::new();
         for plays in history.plays.chunks(BATCH) {
             // Only the records of these plays: pruning removes those that no play uses yet.
             let track_ids: BTreeSet<u64> = plays.iter().map(|p| p.track_id).collect();
             let album_ids: BTreeSet<u64> = plays.iter().filter_map(|p| p.album_id).collect();
-            added += self.insert_plays(
+            batches.push(self.insert_plays(
                 plays.iter(),
                 track_ids.iter().filter_map(|id| tracks.get(id).copied()),
                 album_ids.iter().filter_map(|id| albums.get(id).copied()),
                 &own,
-            )?;
+            )?);
         }
-        Ok(added)
+        // Counted at the end: each batch can push out plays of the previous ones.
+        let db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
+        let mut still_here = db
+            .conn
+            .prepare("SELECT COUNT(*) FROM plays WHERE id BETWEEN ?1 AND ?2")?;
+        let mut restored = Restored::default();
+        for (count, ids) in batches {
+            let kept =
+                still_here.query_row([ids.start(), ids.end()], |r| r.get::<_, i64>(0))? as usize;
+            restored.added += kept;
+            restored.too_old += count - kept;
+        }
+        Ok(restored)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::plays::tests::play;
+    use super::super::super::plays::MAX_PLAYS;
+    use super::super::super::plays::tests::{fill, play};
     use super::*;
     use crate::store::Outgoing;
 
@@ -67,7 +87,7 @@ mod tests {
         assert_eq!(devices, [pc_id.as_str(), phone_id.as_str()]);
 
         pc.clear_plays().unwrap();
-        assert_eq!(pc.restore_plays(saved).unwrap(), 2);
+        assert_eq!(pc.restore_plays(saved).unwrap().added, 2);
         // Its own play is its own again, and the phone does not get its own back.
         let own = pc.outgoing_plays(0, Outgoing::Own, BATCH).unwrap().batch;
         assert_eq!(own.plays.len(), 1);
@@ -91,9 +111,44 @@ mod tests {
         assert_eq!(saved.tracks.len(), count as usize);
 
         let other = Store::in_memory().unwrap();
-        assert_eq!(other.restore_plays(saved).unwrap(), count as usize);
+        assert_eq!(
+            other.restore_plays(saved).unwrap(),
+            Restored {
+                added: count as usize,
+                too_old: 0
+            }
+        );
         let back = other.every_play().unwrap();
         assert_eq!(back.tracks.len(), count as usize);
         assert_eq!(back.albums.len(), 7);
+    }
+
+    /// The limit is by date: a full history has no room for what is older than all of it.
+    #[test]
+    fn plays_too_old_to_be_kept_are_not_said_to_be_added() {
+        let old = Store::in_memory().unwrap();
+        let count = 2 * BATCH as i64;
+        for at in 0..count {
+            play(&old, at as u64 + 1, 1, at);
+        }
+        // One more recent than everything here.
+        play(&old, 7, 1, 1_000_000);
+
+        let store = Store::in_memory().unwrap();
+        fill(&store, 100_000..100_000 + MAX_PLAYS);
+        let restored = store.restore_plays(old.every_play().unwrap()).unwrap();
+        assert_eq!(restored.added + restored.too_old, count as usize + 1);
+        let recent = |store: &Store| {
+            let db = store.db.lock().unwrap();
+            db.conn
+                .query_row(
+                    "SELECT COUNT(*) FROM plays WHERE id > ?1",
+                    [MAX_PLAYS],
+                    |r| r.get::<_, i64>(0),
+                )
+                .unwrap() as usize
+        };
+        assert_eq!(restored.added, recent(&store));
+        assert!(restored.added >= 1 && restored.too_old > 0, "{restored:?}");
     }
 }

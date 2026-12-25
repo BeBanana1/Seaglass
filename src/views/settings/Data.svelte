@@ -48,6 +48,8 @@
   const MAX_HISTORY_FILE = 200 * 1024 * 1024;
   let historyFile = $state<HTMLInputElement>();
   let readingHistory = $state(false);
+  /** Never one during the other: an import would bring back plays just cleared. */
+  const historyBusy = $derived(readingHistory || clearing);
 
   /** #346: puts back the listening history of a library export. */
   async function importPlayHistory(e: Event & { currentTarget: HTMLInputElement }) {
@@ -91,7 +93,7 @@
       <button
         class="update-check"
         onclick={() => historyFile?.click()}
-        disabled={readingHistory}
+        disabled={historyBusy}
         aria-busy={readingHistory}
       >
         {t.settings.importPlayHistory}
@@ -115,11 +117,16 @@
       >
         {t.common.cancel}
       </button>
-      <button class="update-check danger" onclick={clearPlayHistory} disabled={clearing}>
+      <button class="update-check danger" onclick={clearPlayHistory} disabled={historyBusy}>
         {t.settings.clearPlayHistory}
       </button>
     {:else}
-      <button class="update-check" bind:this={clearButton} onclick={() => askClear(true)}>
+      <button
+        class="update-check"
+        bind:this={clearButton}
+        onclick={() => askClear(true)}
+        disabled={historyBusy}
+      >
         {t.settings.clearPlayHistory}
       </button>
     {/if}

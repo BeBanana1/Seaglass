@@ -12,13 +12,13 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
-use super::play_history::now_ms;
+use super::play_history::{REWRITE_LOCK, now_ms};
 use super::settings::pins::is_uuid;
 use super::{AppState, CmdResult, err};
 use crate::export::history::HistoryFileError;
 use crate::export::{self, Library, PlaylistExport};
 use crate::i18n::{tr, trf};
-use crate::store::{PlayBatch, Store};
+use crate::store::{PlayBatch, Restored, Store};
 use crate::utc::Utc;
 
 const PROGRESS_EVENT: &str = "library-export";
@@ -206,6 +206,8 @@ pub struct HistoryImport {
     pub added: usize,
     /// Already here.
     pub known: usize,
+    /// Older than all those the history keeps: it was full.
+    pub too_old: usize,
     /// Left out: unreadable, or an impossible date or duration.
     pub invalid: usize,
 }
@@ -224,6 +226,7 @@ pub async fn import_play_history(
         )
         .into());
     };
+    let _guard = REWRITE_LOCK.lock().await;
     tauri::async_runtime::spawn_blocking(move || import(&store, &text))
         .await
         .map_err(err)?
@@ -243,11 +246,12 @@ fn import(store: &Store, text: &str) -> CmdResult<HistoryImport> {
     let read = history.plays.len();
     let history = history.checked(now_ms(), is_uuid);
     let valid = history.plays.len();
-    let added = store.restore_plays(history).map_err(err)?;
-    tracing::info!("listening history imported: {added} added out of {valid}");
+    let Restored { added, too_old } = store.restore_plays(history).map_err(err)?;
+    tracing::info!("listening history imported: {added} added out of {valid}, {too_old} too old");
     Ok(HistoryImport {
         added,
-        known: valid - added,
+        known: valid - added - too_old,
+        too_old,
         invalid: unreadable + read - valid,
     })
 }
@@ -292,6 +296,7 @@ mod tests {
             HistoryImport {
                 added: 2,
                 known: 1,
+                too_old: 0,
                 invalid: 2
             }
         );

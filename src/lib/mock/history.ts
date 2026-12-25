@@ -95,7 +95,8 @@ export const historyHandlers: Handlers = {
     }
     if (!Array.isArray(plays)) throw new Error("this file is not a Seaglass listening history");
     const added = Math.ceil(plays.length / 2);
-    return { added, known: plays.length - added, invalid: 0 } satisfies HistoryImport;
+    const known = plays.length - added;
+    return { added, known, tooOld: 0, invalid: 0 } satisfies HistoryImport;
   },
   play_stats: ({ period }) => {
     if (playedAlbums.length === 0)
