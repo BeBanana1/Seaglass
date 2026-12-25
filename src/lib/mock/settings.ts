@@ -207,6 +207,7 @@ export const settingsHandlers: Handlers = {
       albums: 14,
       artists: 9,
       playlists: 3,
+      plays: 4210,
       failed: [],
       truncated: false,
     };

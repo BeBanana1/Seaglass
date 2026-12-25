@@ -1,7 +1,7 @@
 //! Library export (gitea#330): metadata only (lists of tracks), never
 //! audio. A complete `library.json`, plus one CSV per list for spreadsheets and
-//! transfer tools between services. Pure logic: reading the lists and writing
-//! the files are in `commands/export.rs`.
+//! transfer tools between services. The listening history goes with it (`history.rs`).
+//! Pure logic: reading the lists and writing the files are in `commands/export.rs`.
 
 use serde::Serialize;
 
@@ -9,6 +9,8 @@ use crate::tidal::models::{
     AlbumSummary, ArtistSummary, LibraryList, PlaylistSummary, Track, TrackEntry,
 };
 use crate::utc::Utc;
+
+pub mod history;
 
 /// Version of the `library.json` format, to raise if its shape changes.
 const FORMAT: u32 = 1;

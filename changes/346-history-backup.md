@@ -1,0 +1,1 @@
+- Desktop: "Export library" also saves your listening history, and Settings › Data can import it back without counting a play twice (#346).

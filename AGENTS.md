@@ -72,7 +72,7 @@ seaglass/
       ├─ media3.rs           # Android Media3 engine (plugin `plugins/seaglass-mobile`)
       ├─ updater.rs          # Desktop self-updates (`latest.json` manifest)
       ├─ apk_update.rs       # Android app updates (`android.json` manifest, APK, GitHub releases #141)
-      ├─ export.rs           # library export (JSON and CSV)
+      ├─ export.rs           # library export (JSON and CSV) + history.rs (listening history, read back too, #346)
       ├─ servers.rs          # built-in addresses of the online services (updates, relay), from the build
       ├─ text.rs             # text compared without case or accents (search, import, blind test)
       ├─ utc.rs              # UTC dates without a date crate (crash reports, export)

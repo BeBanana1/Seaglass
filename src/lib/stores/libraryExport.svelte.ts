@@ -21,7 +21,10 @@ export async function startLibraryExport() {
   });
   try {
     const report = await commands.exportLibrary();
-    pushToast({ level: "info", message: t.settings.exportDone(report.playlists, report.tracks) });
+    pushToast({
+      level: "info",
+      message: t.settings.exportDone(report.playlists, report.tracks, report.plays),
+    });
     if (report.failed.length) {
       pushToast({ level: "error", message: t.settings.exportFailed(report.failed) });
     }

@@ -5,6 +5,9 @@
 //   pnpm --dir e2e build    (the `e2e` build of the app)
 //   pnpm --dir e2e test
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 
 import { startHarness } from "./harness.mjs";
@@ -194,6 +197,44 @@ test("a track TIDAL refuses stops the one playing before it", async () => {
   await new Promise((r) => setTimeout(r, 500));
   assert.equal((await invoke("player_state")).ended, false);
   await invoke("set_playback_settings", { settings });
+});
+
+test("an exported listening history comes back, once (#346)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "seaglass-e2e-"));
+  try {
+    const device = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+    const album = { id: 7100, title: "Kept Album", artists: [], explicit: false, hires: false };
+    const plays = [1_790_000_000_000, 1_790_000_300_000].map((playedAt, i) => ({
+      device,
+      trackId: 7101 + i,
+      albumId: album.id,
+      playedAt,
+      duration: 200,
+    }));
+    const file = join(dir, "listening-history.json");
+    writeFileSync(file, JSON.stringify({ format: 1, plays, albums: [album] }));
+
+    await app.keys(["Control", ","]);
+    const tab = await app.$("main").$("button=Data");
+    await tab.waitForClickable();
+    await tab.click();
+    const input = await app.$('main input[type="file"]');
+    await input.waitForExist();
+    const imports = async (answer) => {
+      // Not `setValue`, which first clears the field: impossible on a hidden one.
+      await input.addValue(file);
+      await until(
+        async () => (await app.$("body").getText()).includes(answer),
+        `import without "${answer}"`,
+      );
+    };
+    await imports("2 plays added");
+    await imports("No play to add, 2 already here");
+    const history = await app.execute(() => window.__TAURI_INTERNALS__.invoke("play_history"));
+    assert.ok(history.recent.some((a) => a.title === "Kept Album"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("no console error and no unknown TIDAL route", async () => {

@@ -1,5 +1,6 @@
 // Settings › Connections, System, Data and About.
 
+import type { HistoryImport } from "../../bindings/HistoryImport";
 import { num } from "../state.svelte";
 
 export const fr = {
@@ -123,6 +124,18 @@ export const fr = {
     "Gardé dans Seaglass, pour « Écoutés dans Seaglass », « À la une » et les statistiques ; échangé seulement avec l'appareil lié (ordinateur ↔ téléphone). Cet historique n'est pas envoyé à TIDAL, qui reçoit chaque écoute à part, comme avec ses applications. Effacer n'efface que cet appareil.",
   clearPlayHistory: "Effacer",
   playHistoryCleared: "Historique d'écoute effacé",
+  playHistoryBackup:
+    "« Exporter la bibliothèque », plus bas, en garde une copie. « Importer » remet les écoutes de son fichier «\u00a0listening-history.json\u00a0» ; celles déjà présentes ne sont pas comptées deux fois.",
+  importPlayHistory: "Importer…",
+  playHistoryImported: ({ added, known, invalid }: HistoryImport) => {
+    const s = added > 1 ? "s" : "";
+    const parts = [added ? `${num(added)} écoute${s} ajoutée${s}` : "Aucune écoute à ajouter"];
+    if (known) parts.push(`${num(known)} déjà présente${known > 1 ? "s" : ""}`);
+    if (invalid) parts.push(`${num(invalid)} illisible${invalid > 1 ? "s" : ""}`);
+    return parts.join(", ");
+  },
+  playHistoryFileTooLarge:
+    "Fichier trop volumineux pour un historique d'écoute : choisissez « listening-history.json » dans le dossier d'un export",
 
   changelog: "Journal des versions",
   changelogHint: "Les changements de chaque version qui concernent cet appareil.",
@@ -143,11 +156,11 @@ export const fr = {
 
   libraryExport: "Exporter la bibliothèque",
   libraryExportHint:
-    "Titres likés, albums, artistes et playlists (avec leurs titres), en JSON et en CSV dans Documents\\Seaglass. Métadonnées seulement : aucun fichier audio.",
+    "Titres likés, albums, artistes, playlists (avec leurs titres) et historique d'écoute, en JSON et en CSV dans Documents\\Seaglass. Métadonnées seulement : aucun fichier audio.",
   exportLibrary: "Exporter",
   exportProgress: (done: number, total: number) => `Playlists : ${done} / ${total}`,
-  exportDone: (playlists: number, tracks: number) =>
-    `Bibliothèque exportée : ${tracks} titre${tracks > 1 ? "s" : ""} likés, ${playlists} playlist${playlists > 1 ? "s" : ""}`,
+  exportDone: (playlists: number, tracks: number, plays: number) =>
+    `Bibliothèque exportée : ${num(tracks)} titre${tracks > 1 ? "s" : ""} liké${tracks > 1 ? "s" : ""}, ${num(playlists)} playlist${playlists > 1 ? "s" : ""}, ${num(plays)} écoute${plays > 1 ? "s" : ""}`,
   exportFailed: (titles: string[]) =>
     `Playlists illisibles, laissées de côté : ${titles.join(", ")}`,
   exportTruncated: "Une liste dépasse 10 000 éléments : seuls les plus récents sont exportés.",
@@ -312,6 +325,17 @@ export const en: typeof fr = {
     "Kept in Seaglass, for “Played in Seaglass”, “Featured” and the stats; only exchanged with the linked device (computer ↔ phone). This history is not sent to TIDAL, which is told of each listen separately, as with its own apps. Clearing only clears this device.",
   clearPlayHistory: "Clear",
   playHistoryCleared: "Listening history cleared",
+  playHistoryBackup:
+    "“Export library”, below, keeps a copy of it. “Import” puts back the plays of its “listening-history.json” file; those already here are not counted twice.",
+  importPlayHistory: "Import…",
+  playHistoryImported: ({ added, known, invalid }: HistoryImport) => {
+    const parts = [added ? `${num(added)} play${added > 1 ? "s" : ""} added` : "No play to add"];
+    if (known) parts.push(`${num(known)} already here`);
+    if (invalid) parts.push(`${num(invalid)} unreadable`);
+    return parts.join(", ");
+  },
+  playHistoryFileTooLarge:
+    "File too large for a listening history: choose “listening-history.json” in the folder of an export",
 
   changelog: "Changelog",
   changelogHint: "What changed in each version, for this device.",
@@ -332,11 +356,11 @@ export const en: typeof fr = {
 
   libraryExport: "Export library",
   libraryExportHint:
-    "Liked tracks, albums, artists and playlists (with their tracks), as JSON and CSV in Documents\\Seaglass. Metadata only: no audio files.",
+    "Liked tracks, albums, artists, playlists (with their tracks) and listening history, as JSON and CSV in Documents\\Seaglass. Metadata only: no audio files.",
   exportLibrary: "Export",
   exportProgress: (done: number, total: number) => `Playlists: ${done} / ${total}`,
-  exportDone: (playlists: number, tracks: number) =>
-    `Library exported: ${tracks} liked track${tracks > 1 ? "s" : ""}, ${playlists} playlist${playlists > 1 ? "s" : ""}`,
+  exportDone: (playlists: number, tracks: number, plays: number) =>
+    `Library exported: ${num(tracks)} liked track${tracks > 1 ? "s" : ""}, ${num(playlists)} playlist${playlists > 1 ? "s" : ""}, ${num(plays)} play${plays > 1 ? "s" : ""}`,
   exportFailed: (titles: string[]) => `Unreadable playlists, skipped: ${titles.join(", ")}`,
   exportTruncated: "A list has more than 10,000 items: only the most recent are exported.",
 

@@ -1,4 +1,4 @@
-//! Checking a batch received from another device (gitea#430): plays from a broken clock or
+//! Checking plays that come from outside, another device (gitea#430) or a file (#346): plays from a broken clock or
 //! with out-of-range ids are dropped, names cut, covers kept only on TIDAL's image hosts.
 
 use std::collections::HashSet;
@@ -16,13 +16,18 @@ const MAX_URL_CHARS: usize = 500;
 const FUTURE_MS: i64 = 24 * 3600 * 1000;
 
 impl PlayBatch {
-    /// A batch received from another device, checked: `None` if it is too large; invalid
-    /// plays (device, date, duration) are dropped, names cut, the source cleaned.
+    /// A batch received from another device, checked: `None` if it is too large.
     pub fn received(self, now_ms: i64, is_uuid: impl Fn(&str) -> bool) -> Option<Self> {
         let max = self.plays.len();
         if max > BATCH || self.tracks.len() > max || self.albums.len() > max {
             return None;
         }
+        Some(self.checked(now_ms, is_uuid))
+    }
+
+    /// Invalid plays (device, date, duration) are dropped, names cut, the source cleaned. Also
+    /// for a history read from a file (#346), which has no size limit.
+    pub fn checked(self, now_ms: i64, is_uuid: impl Fn(&str) -> bool) -> Self {
         let plays: Vec<SyncPlay> = self
             .plays
             .into_iter()
@@ -59,11 +64,11 @@ impl PlayBatch {
             .filter(|a| wanted_albums.contains(&a.id) && a.id <= i64::MAX as u64)
             .map(sanitize_album)
             .collect();
-        Some(Self {
+        Self {
             plays,
             tracks,
             albums,
-        })
+        }
     }
 }
 

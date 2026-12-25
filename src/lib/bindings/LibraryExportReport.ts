@@ -9,6 +9,10 @@ export type LibraryExportReport = {
  */
 dir: string, tracks: number, albums: number, artists: number, playlists: number, 
 /**
+ * Plays of the listening history (#346).
+ */
+plays: number, 
+/**
  * Titles of unreadable playlists (deleted, unavailable), left aside.
  */
 failed: Array<string>, 

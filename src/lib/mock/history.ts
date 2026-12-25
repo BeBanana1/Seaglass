@@ -6,6 +6,7 @@ import type {
   AlbumSummary,
   CustomSmartList,
   CustomSmartListInput,
+  HistoryImport,
   LastFmStatus,
   ListenBrainzStatus,
   SmartPreset,
@@ -84,6 +85,18 @@ let lastfm: LastFmStatus = {
 export const historyHandlers: Handlers = {
   play_history: () => ({ recent: playedAlbums, top: playedAlbums.slice(0, 2) }),
   clear_play_history: () => void (playedAlbums = []),
+  // #346: only counts, nothing is added. Refuses the files the backend refuses.
+  import_play_history: ({ text }) => {
+    let plays: unknown;
+    try {
+      plays = JSON.parse(String(text)).plays;
+    } catch {
+      // Not JSON: refused below.
+    }
+    if (!Array.isArray(plays)) throw new Error("this file is not a Seaglass listening history");
+    const added = Math.ceil(plays.length / 2);
+    return { added, known: plays.length - added, invalid: 0 } satisfies HistoryImport;
+  },
   play_stats: ({ period }) => {
     if (playedAlbums.length === 0)
       return { plays: 0, seconds: 0, unknown: 0, tracks: [], albums: [], artists: [] };

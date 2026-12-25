@@ -26,6 +26,30 @@
     }
   }
 
+  /** Far above a full history (50,000 plays, about 30 MB): a video chosen by mistake is not read. */
+  const MAX_HISTORY_FILE = 200 * 1024 * 1024;
+  let historyFile = $state<HTMLInputElement>();
+  let readingHistory = $state(false);
+
+  /** #346: puts back the listening history of a library export. */
+  async function importPlayHistory(e: Event & { currentTarget: HTMLInputElement }) {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    readingHistory = true;
+    try {
+      if (file.size > MAX_HISTORY_FILE) throw t.settings.playHistoryFileTooLarge;
+      const report = await commands.importPlayHistory(await file.text());
+      pushToast({ level: "info", message: t.settings.playHistoryImported(report) });
+    } catch (e) {
+      fail(e);
+    } finally {
+      // Otherwise choosing the same file again would do nothing.
+      input.value = "";
+      readingHistory = false;
+    }
+  }
+
   function copyLog() {
     void copyText(commands.currentLog, t.settings.logCopied, t.settings.logUnavailable);
   }
@@ -42,10 +66,26 @@
 <!-- gitea#202: listens kept locally (home, "Featured"). -->
 <div class="group">
   <h2>{t.settings.playHistory}</h2>
-  <div class="setting-row">
-    <span class="text">
-      <span class="hint">{t.settings.playHistoryHint}</span>
-    </span>
+  <p class="hint">{t.settings.playHistoryHint}</p>
+  {#if desktop}<p class="hint">{t.settings.playHistoryBackup}</p>{/if}
+  <div class="project-links">
+    {#if desktop}
+      <button
+        class="update-check"
+        onclick={() => historyFile?.click()}
+        disabled={readingHistory}
+        aria-busy={readingHistory}
+      >
+        {t.settings.importPlayHistory}
+      </button>
+      <input
+        type="file"
+        accept=".json,application/json"
+        hidden
+        bind:this={historyFile}
+        onchange={importPlayHistory}
+      />
+    {/if}
     <button class="update-check" onclick={clearPlayHistory}>
       {t.settings.clearPlayHistory}
     </button>
@@ -138,29 +178,6 @@
     color: var(--text-muted);
   }
 
-  .setting-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    max-width: 640px;
-    padding: 12px 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg-raised);
-  }
-
-  .setting-row .text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .setting-row .hint {
-    margin: 0;
-    font-size: 12px;
-  }
-
   .update-check {
     flex-shrink: 0;
     padding: 6px 14px;
@@ -205,17 +222,8 @@
     font-size: 12px;
   }
 
-  /* Studio: sharp corners. Atelier: barely rounded corners, no background. */
-  :global([data-theme="studio"]) .setting-row,
+  /* Studio: sharp corners. */
   :global([data-theme="studio"]) .update-check {
     border-radius: 0;
-  }
-
-  :global([data-theme="atelier"]) .setting-row {
-    border-radius: 2px;
-  }
-
-  :global([data-theme="atelier"]) .setting-row {
-    background: transparent;
   }
 </style>
