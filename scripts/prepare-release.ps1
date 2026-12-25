@@ -77,6 +77,7 @@ $log = Read-Text 'CHANGELOG.md'
 $eol = if ($log.Contains("`r`n")) { "`r`n" } else { "`n" }
 $first = [regex]::Match($log, '(?m)^## (\S+)[^\r\n]*(\r?\n){2}')
 if (-not $first.Success) { Fail "CHANGELOG.md has no version section" }
+$before = $log
 if ($pending) {
     if ($first.Groups[1].Value -ne $next) { Fail "CHANGELOG.md does not start with $next" }
     $added = ($entries | ForEach-Object { "$_$eol" }) -join ''
@@ -84,6 +85,13 @@ if ($pending) {
 } else {
     $section = (@($title, '') + $entries + @('', '')) -join $eol
     $log = $log.Insert($first.Index, $section)
+}
+
+# Prepared earlier today, and no note since: a commit with nothing in it would fail, after the
+# branch was created.
+if ($log -ceq $before) {
+    Write-Host "$next is already prepared for today, nothing to do. From main: pnpm release:all -Publish" -ForegroundColor Green
+    exit 0
 }
 
 Step "$current -> $next, $($notes.Count) note(s)"
@@ -94,8 +102,6 @@ if ($DryRun) { exit 0 }
 # --- Files ------------------------------------------------------------------------------
 if (-not $NoCommit) {
     $branch = "release-$next"
-    # Prepared a second time: the first branch, already merged, may still be here.
-    for ($i = 2; git branch --list $branch; $i++) { $branch = "release-$next-$i" }
     # Prepared a second time: the first branch, already merged, may still be here.
     for ($i = 2; git branch --list $branch; $i++) { $branch = "release-$next-$i" }
     git switch --quiet -c $branch
