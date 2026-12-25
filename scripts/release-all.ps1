@@ -3,7 +3,8 @@
   Builds then publishes Seaglass for Windows, Android and Linux, on the same commit.
 
 .DESCRIPTION
-  1. Checks the git tree and the `v<version>` tag (absent, or already on HEAD).
+  1. Checks the git tree, the `v<version>` tag (absent, or already on HEAD) and, with
+     -Publish, that the version was prepared (`prepare-release.ps1`).
   2. Builds the Windows installer (`release.ps1`), the APK (`release-android.ps1`), then
      the AppImage (`release-linux.ps1`, in WSL), without publishing anything: if a build
      fails, nothing is online.
@@ -41,6 +42,7 @@ Set-Location $root
 function Fail($message) { Write-Host "ERROR: $message" -ForegroundColor Red; exit 1 }
 function Step($message) { Write-Host "`n=== $message ===" -ForegroundColor Magenta }
 . (Join-Path $PSScriptRoot 'release-env.ps1')
+. (Join-Path $PSScriptRoot 'release-notes.ps1')
 
 # Each script in its own process: its `exit` and its environment variables do not affect
 # this one. Called directly (not in a function) so that their output goes to the console
@@ -60,10 +62,11 @@ $tag = "v$version"
 if (git status --porcelain) { Fail "there are uncommitted changes" }
 if ($Publish) {
     Assert-ReleaseBranch
+    Assert-ReleasePrepared $version
     # $null: no server copy, the GitHub release is the publication (#232).
     $dest = Get-ReleaseDest (Use-UpdateBaseUrl)
     if ((git tag --list $tag) -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
-        Fail "tag $tag exists on another commit: bump VERSION before publishing"
+        Fail "tag $tag exists on another commit: run 'pnpm release:prepare' first"
     }
 }
 $buildArgs = if ($Notes) { @('-Notes', $Notes) } else { @() }

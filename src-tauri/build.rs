@@ -71,4 +71,16 @@ fn check_version() {
     if version != cargo {
         panic!("VERSION ({version}) and Cargo.toml ({cargo}) differ: update both");
     }
+    // Shown in the logs and crash reports: `+dev` while notes wait in `changes/`, since `VERSION`
+    // is then still the last release (changes/README.md). Same rule in `vite.config.ts`.
+    println!("cargo:rerun-if-changed=../changes");
+    let pending = std::fs::read_dir("../changes").is_ok_and(|dir| {
+        dir.flatten().any(|entry| {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            name.ends_with(".md") && name != "README.md"
+        })
+    });
+    let suffix = if pending { "+dev" } else { "" };
+    println!("cargo:rustc-env=SEAGLASS_VERSION_LABEL={version}{suffix}");
 }

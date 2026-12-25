@@ -1,7 +1,7 @@
 # Dependabot version updates: GitHub Actions only (docs/release.md, "Dependabot").
 # Cargo and npm are covered by Dependabot security alerts and `cargo audit` / `pnpm audit`
 # in CI: a lockfile change counts as an app change for scripts/check-version.sh, so automatic
-# PRs for them would always fail until VERSION is bumped by hand.
+# PRs for them would always fail until a note is added in changes/ by hand.
 version: 2
 updates:
   - package-ecosystem: github-actions

@@ -47,6 +47,40 @@ function Get-PreviousReleaseVersion([version]$version) {
     $previous
 }
 
+# Notes waiting for a version (`changes/*.md`, changes/README.md), newest first (by the commit
+# that added them): @{ path; entries }. Throws on a line that is not an entry, which the app and
+# this file would drop silently. Same rule as check-version.sh.
+function Get-ChangeNotes {
+    $dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'changes'
+    if (-not (Test-Path $dir)) { return }
+    $notes = foreach ($file in Get-ChildItem $dir -Filter '*.md' | Where-Object { $_.Name -ne 'README.md' }) {
+        $lines = [IO.File]::ReadAllText($file.FullName, [Text.Encoding]::UTF8) -split '\r?\n' | Where-Object { $_.Trim() }
+        foreach ($line in $lines) {
+            if (-not $line.StartsWith('- ', [StringComparison]::Ordinal)) {
+                throw "changes/$($file.Name): not an entry starting with '- ': $line"
+            }
+        }
+        if (-not $lines) { throw "changes/$($file.Name): no entry" }
+        $added = git log -1 --diff-filter=A --format=%ct -- "changes/$($file.Name)"
+        [pscustomobject]@{ path = $file.FullName; entries = @($lines); added = [long]"0$added" }
+    }
+    $notes | Sort-Object -Property @{ Expression = 'added'; Descending = $true }, path
+}
+
+# Before publishing: the version went through prepare-release.ps1 (its CHANGELOG.md section
+# carries the publication date, compiled into the app) and no note was merged since.
+function Assert-ReleasePrepared([string]$version) {
+    $redo = "run 'pnpm release:prepare' and merge its pull request first"
+    if (@(Get-ChangeNotes)) { Fail "changes/ holds notes that are not in ${version}: $redo" }
+    $path = Join-Path (Split-Path -Parent $PSScriptRoot) 'CHANGELOG.md'
+    $title = "(?m)^## $([regex]::Escape($version)) \(published (\d{4}-\d{2}-\d{2})\)"
+    $match = [regex]::Match([IO.File]::ReadAllText($path, [Text.Encoding]::UTF8), $title)
+    if (-not $match.Success) { Fail "CHANGELOG.md has no '## $version (published <date>)' section: $redo" }
+    if ($match.Groups[1].Value -ne (Get-Date -Format 'yyyy-MM-dd')) {
+        Write-Host "WARNING: CHANGELOG.md says $version was published on $($match.Groups[1].Value)" -ForegroundColor Yellow
+    }
+}
+
 # "- entry" lines of the versions after the previous tag up to $version, for $platform. Throws if
 # CHANGELOG.md has no section for $version: a release without its log entry is a mistake.
 function Get-ReleaseNotes([string]$version, [ValidateSet('windows', 'linux', 'android', 'desktop', 'all')][string]$platform) {

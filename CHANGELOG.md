@@ -1,6 +1,7 @@
 # Changelog
 
-One entry per `VERSION`. A **published** version carries a `v<version>` tag:
+One entry per `VERSION`, written by `pnpm release:prepare` from the notes of the pull
+requests ([`changes/`](changes/README.md)). A **published** version carries a `v<version>` tag:
 it is a release (installer and APK online), which also includes the intermediate
 versions. Versions from before 2026-11-10 come from the old "Status" line
 of `CLAUDE.md`; those that were not there reuse the subject of the commits that set their number.
@@ -11,9 +12,10 @@ one of GitHub.
 This log is also shown in the app (Settings › Application, gitea#340). An entry specific to
 a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows and
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
-shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
+shown. A published version's title ends with `(published <YYYY-MM-DD>)`; up to 0.5.238, the
+versions without it are intermediate ones, included in the next published version.
 
-## 0.5.238
+## 0.5.238 (published 2026-12-23)
 
 - Android: the menu of a track stays open when it is opened while the on-screen keyboard is showing (#334).
 
@@ -141,7 +143,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - Fixed horizontal card shelves and Appearance rows picking up track-row hover styles in several themes, and Acidwave now highlights only the hovered card's title (#267).
 
-## 0.5.209
+## 0.5.209 (published 2026-12-17)
 
 - chore: the Android plugin's four deprecated Media3 1.11 calls replaced by their successors, with no change in playback, and a Kotlin warning in the plugin now fails the build (#259).
 
@@ -1022,7 +1024,7 @@ shown. A published version's title ends with `(published <YYYY-MM-DD>)`.
 
 - Customized home: drag and drop of sections works again on Windows (the queue and playlists too), and on Android a section moves with a long press then dragging the finger (#290).
 
-## 0.4.112
+## 0.4.112 (published 2026-11-10)
 
 - Jam: host controls (collapsed): per-guest limit on pending tracks, albums allowed or not, additions paused, guests kicked or readmitted; a track already in the queue is refused (#288).
 

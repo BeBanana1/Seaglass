@@ -12,6 +12,7 @@
     "format:check": "prettier --check src e2e",
     "tauri": "tauri",
     "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1",
+    "release:prepare": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-release.ps1",
     "release:all": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release-all.ps1"
   },
   "dependencies": {

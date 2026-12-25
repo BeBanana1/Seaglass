@@ -231,7 +231,7 @@ SEAGLASS_UPDATE_BASE_URL=https://updates.example.org/seaglass
 
 ## Publishing a version
 
-1. Bump `VERSION` (and `src-tauri/Cargo.toml`), add the `CHANGELOG.md` entry, commit.
+1. `pnpm release:prepare` (`-DryRun` to look first): turns the notes of [`changes/`](changes/README.md) into the next version and its `CHANGELOG.md` section, committed on a `release-<version>` branch. Merge it into `main`.
 2. `pnpm release:all`: builds the Windows installer, the APK and the AppImage (in WSL), signed, with the update manifests, without publishing anything. `pnpm release` only builds the Windows installer.
 3. `pnpm release:all -Publish`: adds the `v<version>` tag, creates the GitHub release the app updates from (plus a server copy if `SEAGLASS_RELEASE_DEST` is set) and republishes the website.
 
