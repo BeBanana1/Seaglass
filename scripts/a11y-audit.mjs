@@ -18,18 +18,11 @@
 //   --json=<file>      also writes every violation, with its nodes, as JSON
 //   --fail             exit code 1 if a serious or critical violation is left
 //
-// Browser: SEAGLASS_BROWSER, otherwise Edge on Windows and `google-chrome` elsewhere.
-import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// The browser and the still frame: `preview-browser.mjs` (SEAGLASS_BROWSER picks another browser).
+import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { allThemes, args, eachPage, openStill, sleep } from "./preview-browser.mjs";
 
-const BROWSER =
-  process.env.SEAGLASS_BROWSER ??
-  (process.platform === "win32"
-    ? "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
-    : "google-chrome");
 const PREVIEW = process.env.SEAGLASS_PREVIEW ?? "http://localhost:1420/";
 const COMMON = "demo=1&lang=en&eggs=off";
 /** Main views: the query added to COMMON. */
@@ -47,28 +40,9 @@ const VIEWS = {
   nowplaying: "route=album&nowplaying=1",
   queue: "route=album&queue=1",
 };
-/** Longest wait for the preview to open the view of the URL (a cold dev server in CI). */
-const READY_TIMEOUT_MS = 30_000;
 // Once the view is open, lets it load its data and settle its entrance animations.
 const SETTLE_MS = 1000;
-/** Speed of the page's animations once settled (#221). */
-const ANIMATION_RATE = 1000;
-/** Rounds without a running entrance animation before the page counts as still (#221). */
-const QUIET_ROUNDS = 3;
-const ROUND_MS = 100;
-const MAX_ROUNDS = 40;
 
-const args = Object.fromEntries(
-  process.argv.slice(2).map((a) => {
-    const [k, v] = a.replace(/^--/, "").split("=");
-    return [k, v ?? true];
-  }),
-);
-const allThemes = [
-  ...readFileSync(join(import.meta.dirname, "..", "src/lib/bindings/Theme.ts"), "utf8").matchAll(
-    /"([\w-]+)"/g,
-  ),
-].map((m) => m[1]);
 const themes = args.themes ? String(args.themes).split(",") : allThemes;
 const views = args.routes ? String(args.routes).split(",") : Object.keys(VIEWS);
 const jobs = Math.max(1, Math.floor(Number(args.jobs ?? 1)) || 1);
@@ -76,8 +50,6 @@ const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/
 const axeOptions = args["contrast-only"]
   ? { runOnly: { type: "rule", values: ["color-contrast"] }, resultTypes: ["violations"] }
   : { resultTypes: ["violations"] };
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Presses Tab up to 150 times from the top of the page. Returns, as axe-like violations, the
  *  stops without a visible focus indicator (no outline and no box-shadow), the stops on an
@@ -143,173 +115,10 @@ async function tabThrough(send, evaluate) {
   return out;
 }
 
-/** Starts a headless browser with its own profile and connects to its page. DevTools port 0:
- *  the browser picks a free port and writes it to `DevToolsActivePort` in its profile, so
- *  several browsers can run at once (`--jobs`) next to any other one. Returns `send`, `evaluate`
- *  and `close`. */
-async function openBrowser() {
-  const profile = mkdtempSync(join(tmpdir(), "seaglass-a11y-"));
-  const child = spawn(
-    BROWSER,
-    [
-      "--headless=new",
-      "--remote-debugging-port=0",
-      `--user-data-dir=${profile}`,
-      "--force-color-profile=srgb",
-      "--no-first-run",
-      ...(process.platform === "linux" ? ["--no-sandbox"] : []),
-      "about:blank",
-    ],
-    { stdio: "ignore" },
-  );
-  let spawnError = null;
-  child.on("error", (e) => (spawnError = e));
-  let ws;
-  let browserUrl;
-  // Edge can relaunch itself and leave at once (seen on Windows with `__COMPAT_LAYER` set): the
-  // process spawned here is then not the browser, and killing it would leave the browser running.
-  // `Browser.close` ends the real one, wherever it runs.
-  const close = async () => {
-    ws?.close();
-    if (browserUrl) {
-      try {
-        const b = new WebSocket(browserUrl);
-        await new Promise((resolve, reject) => {
-          b.addEventListener("open", resolve);
-          b.addEventListener("error", reject);
-        });
-        const closed = new Promise((resolve) => b.addEventListener("close", resolve));
-        b.send(JSON.stringify({ id: 1, method: "Browser.close" }));
-        // Unref'd: once the browser is gone, this timer must not keep Node running 5 s more.
-        await Promise.race([closed, new Promise((r) => setTimeout(r, 5000).unref())]);
-      } catch {
-        // Already gone.
-      }
-    }
-    child.kill();
-    await sleep(500);
-    try {
-      rmSync(profile, { recursive: true, force: true, maxRetries: 10 });
-    } catch (e) {
-      process.stderr.write(`could not remove ${profile}: ${e.message}\n`);
-    }
-  };
-  try {
-    // Until the page target exists: DevTools can answer with an empty list first (seen in CI).
-    let page;
-    for (let i = 0; i < 100 && !page && !spawnError; i++) {
-      try {
-        // The port, then the browser's path: read once both lines are written.
-        const active = readFileSync(join(profile, "DevToolsActivePort"), "utf8");
-        const [, port, path] = /^(\d+)\r?\n(\/devtools\/browser\/\S+)/.exec(active) ?? [];
-        if (port) {
-          browserUrl = `ws://127.0.0.1:${port}${path}`;
-          const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-          page = targets.find((t) => t.type === "page");
-        }
-      } catch {
-        // Not listening yet.
-      }
-      if (!page) await sleep(200);
-    }
-    if (!page) {
-      const why = spawnError ? `: ${spawnError.message}` : "";
-      throw new Error(`the browser did not start (${BROWSER})${why}`);
-    }
-    ws = new WebSocket(page.webSocketDebuggerUrl);
-    await new Promise((resolve, reject) => {
-      ws.addEventListener("open", resolve);
-      ws.addEventListener("error", reject);
-    });
-  } catch (e) {
-    await close();
-    throw e;
-  }
-  let lastId = 0;
-  const pending = new Map();
-  ws.addEventListener("message", (e) => {
-    const msg = JSON.parse(e.data);
-    pending.get(msg.id)?.(msg);
-    pending.delete(msg.id);
-  });
-  const send = (method, params = {}) =>
-    new Promise((resolve, reject) => {
-      const id = ++lastId;
-      pending.set(id, (m) => (m.error ? reject(new Error(m.error.message)) : resolve(m.result)));
-      ws.send(JSON.stringify({ id, method, params }));
-    });
-  const evaluate = async (expression) => {
-    const { result, exceptionDetails } = await send("Runtime.evaluate", {
-      expression,
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? "evaluate");
-    return result.value;
-  };
-  return { send, evaluate, close };
-}
-
 /** Audits one page in the browser of `send` / `evaluate`: its violations. */
 async function auditPage({ send, evaluate }, theme, view) {
-  // The preview marks the page once the view of the URL is open (`App.svelte`): before it, the
-  // page is still the home page, and it passed for the view asked for (#221). The previous
-  // page's mark goes first, in case it is still the one answering.
-  await evaluate(`delete document.documentElement.dataset.preview; true`);
-  await send("Page.navigate", { url: `${PREVIEW}?${COMMON}&theme=${theme}&${VIEWS[view]}` });
-  const start = Date.now();
-  for (;;) {
-    // The previous page's context may be torn down during the navigation.
-    const ready = await evaluate(`document.documentElement.dataset.preview === "ready"`).catch(
-      () => false,
-    );
-    if (ready) break;
-    if (Date.now() - start > READY_TIMEOUT_MS) {
-      throw new Error(`${theme} ${view}: the preview did not open the view in time`);
-    }
-    await sleep(50);
-  }
-  await sleep(SETTLE_MS);
-  // From here the page's animations run 1,000 times faster (the document timeline, which
-  // also drives animations created later): a view that mounts late (cold dev server, parallel
-  // jobs in CI) ends its entrance within a frame instead of being audited mid-fade (#221).
-  await send("Animation.setPlaybackRate", { playbackRate: ANIMATION_RATE });
-  // Entrance animations and transitions jump to their end state (`finish()`: a paused fade
-  // left "Now playing" translucent, #221), round after round while elements or animations
-  // still appear (a view mounted after the settling); then the looping ones are paused on
-  // their first frame: the same still frame on every run.
-  const rounds = await evaluate(`(async () => {
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const loops = (a) => a.effect?.getTiming().iterations === Infinity;
-    const running = () =>
-      document.getAnimations().filter((a) => !loops(a) && a.playState !== "finished");
-    let added = false;
-    const observer = new MutationObserver(() => (added = true));
-    observer.observe(document.body, { childList: true, subtree: true });
-    let round = 0;
-    for (let quiet = 0; quiet < ${QUIET_ROUNDS} && round < ${MAX_ROUNDS}; round++) {
-      const once = running();
-      for (const a of once) {
-        try {
-          a.finish();
-        } catch {
-          a.cancel();
-        }
-      }
-      quiet = once.length || added ? 0 : quiet + 1;
-      added = false;
-      await sleep(${ROUND_MS});
-    }
-    observer.disconnect();
-    for (const a of document.getAnimations().filter(loops)) {
-      a.pause();
-      a.currentTime = 0;
-    }
-    document.head.append(Object.assign(document.createElement("style"), {
-      textContent: "*,*::before,*::after{transition:none!important}",
-    }));
-    return round;
-  })()`);
+  const url = `${PREVIEW}?${COMMON}&theme=${theme}&${VIEWS[view]}`;
+  const rounds = await openStill({ send, evaluate }, url, SETTLE_MS);
   if (process.env.A11Y_DEBUG) {
     process.stderr.write(`${theme} ${view}: still after ${rounds} rounds\n`);
   }
@@ -345,37 +154,15 @@ try {
 // page, so the summary and the JSON keep the order of a run with one browser.
 const pages = themes.flatMap((theme) => views.map((view) => ({ theme, view })));
 const results = pages.map(() => []);
-let next = 0;
-let failed = false;
-async function worker() {
-  let browser;
-  try {
-    browser = await openBrowser();
-    await browser.send("Page.enable");
-    await browser.send("Emulation.setDeviceMetricsOverride", {
-      width: 1280,
-      height: 800,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
-    while (!failed && next < pages.length) {
-      const i = next++;
-      const { theme, view } = pages[i];
-      results[i] = (await auditPage(browser, theme, view)).map((v) => ({ theme, view, ...v }));
-    }
-  } catch (e) {
-    // The other workers stop after their current page.
-    failed = true;
-    throw e;
-  } finally {
-    await browser?.close();
-  }
-}
-const outcomes = await Promise.allSettled(
-  Array.from({ length: Math.min(jobs, pages.length) }, worker),
-);
-const error = outcomes.find((o) => o.status === "rejected");
-if (error) throw error.reason;
+await eachPage(pages, jobs, async (browser, { theme, view }, i) => {
+  await browser.send("Emulation.setDeviceMetricsOverride", {
+    width: 1280,
+    height: 800,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  results[i] = (await auditPage(browser, theme, view)).map((v) => ({ theme, view, ...v }));
+});
 
 /** Violations, one entry per rule, view and theme. */
 const found = results.flat();

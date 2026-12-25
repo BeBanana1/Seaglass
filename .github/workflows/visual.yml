@@ -1,0 +1,80 @@
+# Visual comparison of a PR with its base (docs/interface.md, "Visual comparison"): the same views
+# captured on both sides by the same runner, compared pixel by pixel. Red when something changed;
+# the report (a page to open in the browser) is attached to the run. If the change is wanted, the
+# label `visual-ok` on the PR turns the check green. Not a required check.
+name: Visual
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - "src/**"
+      - "index.html"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "vite.config.ts"
+      - "svelte.config.js"
+      - "scripts/visual-diff.mjs"
+      - "scripts/preview-browser.mjs"
+      - ".github/workflows/visual.yml"
+
+# A PR's code must not be able to write to the repository.
+permissions:
+  contents: read
+
+# A new push cancels the run still going on the previous one. An event about another label is in a
+# group of its own: it must not cancel the comparison.
+concurrency:
+  group: visual-${{ github.ref }}-${{ github.event.label && github.event.label.name != 'visual-ok' && github.run_id || 'compare' }}
+  cancel-in-progress: true
+
+env:
+  PNPM_VERSION: "12.16.1"
+
+jobs:
+  visual:
+    # Another name for the events about another label: they must not hide the real result. No `if`
+    # on the job for them: a skipped job keeps its name unevaluated, expression and all.
+    name: ${{ github.event.label && github.event.label.name != 'visual-ok' && 'visual (other label)' || 'visual' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # A push, or the label `visual-ok` taken off.
+      COMPARE: ${{ !github.event.label || (github.event.action == 'unlabeled' && github.event.label.name == 'visual-ok') }}
+    steps:
+      - name: Accepted
+        if: ${{ github.event.action == 'labeled' && github.event.label.name == 'visual-ok' }}
+        run: echo "Visual changes accepted with the label visual-ok."
+      # The base commit is needed too.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: ${{ env.COMPARE == 'true' }}
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        if: ${{ env.COMPARE == 'true' }}
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: ${{ env.COMPARE == 'true' }}
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        if: ${{ env.COMPARE == 'true' }}
+        run: pnpm install --frozen-lockfile
+      # With the label already there (a push after the approval), the report is still made, without
+      # failing.
+      - name: Compare
+        if: ${{ env.COMPARE == 'true' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          ALLOW: ${{ contains(github.event.pull_request.labels.*.name, 'visual-ok') && '--allow' || '' }}
+        run: node scripts/visual-diff.mjs --base="$BASE" --jobs=4 $ALLOW
+      # Not zipped: the report opens in the browser from the run's page.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() && env.COMPARE == 'true' }}
+        with:
+          path: visual-report.html
+          archive: false
+          if-no-files-found: ignore
+          retention-days: 14

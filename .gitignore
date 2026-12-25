@@ -28,3 +28,6 @@ release/
 
 # End-to-end tests (#111): WebView2 driver fetched by e2e/driver.mjs
 e2e/.driver/
+
+# Report of scripts/visual-diff.mjs
+/visual-report.html

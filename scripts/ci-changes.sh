@@ -24,7 +24,7 @@ fi
 
 files=$(git diff --name-only "$base" "$head")
 
-if grep -qxE '\.github/workflows/ci\.yml|scripts/ci-(changes|apt)\.sh|scripts/check-(relay-)?version\.sh|scripts/a11y-audit\.mjs' <<<"$files"; then
+if grep -qxE '\.github/workflows/ci\.yml|scripts/ci-(changes|apt)\.sh|scripts/check-(relay-)?version\.sh|scripts/(a11y-audit|preview-browser)\.mjs' <<<"$files"; then
   all
   exit 0
 fi
