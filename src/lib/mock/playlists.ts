@@ -105,7 +105,8 @@ function ownPage(uuid: string): PlaylistPage | undefined {
   if (!page) {
     const summary = own.find((p) => p.uuid === uuid);
     if (!summary) return undefined;
-    const start = fx.pages?.playlists.find((p) => p.playlist.uuid === uuid) ?? fx.playlist;
+    const start =
+      longPlaylist ?? fx.pages?.playlists.find((p) => p.playlist.uuid === uuid) ?? fx.playlist;
     page = { playlist: summary, tracks: start.tracks.map((t) => ({ ...t })), revision: null };
     ownPages.set(uuid, page);
   }

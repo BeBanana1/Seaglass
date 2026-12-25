@@ -39,6 +39,7 @@
     addedBy,
     laterButton = false,
     note,
+    place,
     selected = false,
     selecting = false,
     onSelect,
@@ -74,6 +75,8 @@
     laterButton?: boolean;
     /** Short note under the artists (listen count from the statistics, gitea#326). */
     note?: string;
+    /** Place in a list whose rows are not all in the page (#345), for screen readers. */
+    place?: { index: number; of: number };
     /** Track checked in the multiple selection (gitea#332). */
     selected?: boolean;
     /** Selection in progress in the list: on Android, a tap checks instead of playing. */
@@ -170,6 +173,8 @@
   bind:this={rowEl}
   use:swipeRight={{ enabled: swipeable, onSwipe: swipeToQueue }}
   role="listitem"
+  aria-posinset={place?.index}
+  aria-setsize={place?.of}
   aria-current={active ? "true" : undefined}
   ondblclick={platform.mobile || selecting ? undefined : onPlay}
   onclick={onTap}
@@ -300,10 +305,10 @@
     padding: 6px 10px;
     border-radius: var(--radius);
     /* Off-screen rows neither laid out nor painted (lists of thousands of tracks, gitea#88). The
-       reserved height is that of one row (40 px cover + margins), `auto` then keeps the
-       measured height. Contains the paint: nothing in a row must overflow its frame. */
+       reserved height is that of one row's content (40 px cover; the margins come on top), `auto`
+       then keeps the measured height. Contains the paint: nothing in a row must overflow its frame. */
     content-visibility: auto;
-    contain-intrinsic-size: auto 52px;
+    contain-intrinsic-size: auto 40px;
   }
 
   .row.numbered {
@@ -319,7 +324,6 @@
   .row.compact.no-cover {
     grid-template-columns: 28px minmax(0, 1fr) auto 40px;
     padding-block: 4px;
-    contain-intrinsic-size: auto 48px;
   }
 
   .row.no-cover :is(.number, .cover) {

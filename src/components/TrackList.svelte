@@ -10,6 +10,8 @@
   import { selection, type SelectionList } from "../lib/stores/selection.svelte";
   import { selectionMenu } from "../lib/selectionActions";
   import { rowKeys } from "../lib/trackOrder";
+  import { CHUNK, chunkCount, chunkOf, RowWindow, WHOLE_UP_TO } from "../lib/rowWindow.svelte";
+  import { menu } from "../lib/stores/menu.svelte";
   import type { TrackId } from "../lib/ipc";
 
   let {
@@ -99,7 +101,8 @@
     if (!onMove || !(await onMove(from, to)) || focusButton === undefined) return;
     // The focus follows the row moved with the keyboard.
     await tick();
-    list?.children[to]?.querySelectorAll<HTMLElement>("button")[focusButton]?.focus();
+    const row = list?.children[chunkOf(to)]?.children[to % CHUNK];
+    row?.querySelectorAll<HTMLElement>("button")[focusButton]?.focus();
   }
 
   function onKeydown(e: KeyboardEvent, i: number) {
@@ -109,10 +112,11 @@
     move(i, to, Math.max(0, buttons.indexOf(document.activeElement as HTMLButtonElement)));
   }
 
-  // Chunked rendering (gitea#181): a long list created all its rows in one block, and the
-  // page stayed empty until then (nearly a second for 500 tracks on the phone). The
-  // first rows go out right away, the rest follows task after task, which leaves the
-  // browser paint between two chunks. Playback keeps the whole list as its context.
+  // Rendering by chunks (`rowWindow.svelte.ts`). Playback, selection and drag keep the whole list.
+  // Up to `WHOLE_UP_TO` tracks, the first rows go out right away and the rest follows task after
+  // task, which leaves the browser paint between two steps (gitea#181): in one block, the page
+  // stayed empty for nearly a second with 500 tracks on the phone. Past that, only the rows around
+  // the screen exist (#345).
   const FIRST_ROWS = 40;
   const ROWS_PER_STEP = 80;
   // Back to the first rows only for another list, sort or filter (#307): an edit or a refresh keeps
@@ -123,13 +127,41 @@
     void shownAs;
     return FIRST_ROWS;
   });
-  const visible = $derived(tracks.length > rendered ? tracks.slice(0, rendered) : tracks);
   const keys = $derived(rowKeys(tracks));
+  const whole = $derived(tracks.length <= WHOLE_UP_TO);
+  const chunks = $derived(chunkCount(whole ? Math.min(tracks.length, rendered) : tracks.length));
 
   $effect(() => {
-    if (rendered >= tracks.length) return;
+    if (!whole || rendered >= tracks.length) return;
     const timer = setTimeout(() => (rendered += ROWS_PER_STEP), 0);
     return () => clearTimeout(timer);
+  });
+
+  // Far from the screen, a chunk stays while it holds the focus or the row of the open menu.
+  const rows = new RowWindow((chunk) => {
+    const el = list?.children[chunk];
+    return !!el && (el.contains(document.activeElement) || el.contains(menu.open?.owner ?? null));
+  });
+  const highlighted = $derived(
+    highlight === undefined ? -1 : chunkOf(tracks.findIndex((t) => t.id === highlight)),
+  );
+  const isShown = (chunk: number) =>
+    whole ||
+    rows.has(chunk) ||
+    chunk === highlighted ||
+    (reorder.from !== null && chunk === chunkOf(reorder.from));
+
+  // Another sort or filter: the chunks shown so far, maybe thousands of rows further down, say
+  // nothing of the new list, which would first appear empty.
+  $effect.pre(() => {
+    void shownAs;
+    rows.restart();
+  });
+
+  $effect(() => {
+    void shownAs;
+    if (whole || !list) return;
+    return rows.follow(list, tracks.length);
   });
 
   async function play(index: number) {
@@ -155,6 +187,7 @@
     highlighted={highlight === track.id}
     laterButton={source?.kind === "later"}
     note={notes?.[i]}
+    place={whole ? undefined : { index: i + 1, of: tracks.length }}
     selected={selection.isSelected(handle, track.id)}
     {selecting}
     onSelect={(how) => select(track.id, how)}
@@ -167,26 +200,36 @@
 {/snippet}
 
 <div role="list" bind:this={list} ondragleave={onMove && ((e) => reorder.dragleave(e, list))}>
-  {#each visible as track, i (keys[i])}
-    {#if onMove}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div
-        class="track-item"
-        class:dragging={reorder.from === i}
-        class:drop-before={reorder.marker(i)}
-        class:drop-after={i === visible.length - 1 && reorder.marker(i + 1)}
-        draggable={platform.mobile ? undefined : "true"}
-        ondragstart={(e) => reorder.dragstart(e, i)}
-        ondragover={(e) => reorder.dragover(e, i)}
-        ondrop={(e) => reorder.drop(e)}
-        ondragend={() => reorder.end()}
-        onkeydown={(e) => onKeydown(e, i)}
-      >
-        {@render row(track, i)}
-      </div>
-    {:else}
-      {@render row(track, i)}
-    {/if}
+  {#each { length: chunks }, chunk}
+    {@const first = chunk * CHUNK}
+    {@const slice = tracks.slice(first, first + CHUNK)}
+    {@const shown = isShown(chunk)}
+    <div role="presentation" style:height={shown ? undefined : rows.height(chunk, slice.length)}>
+      {#if shown}
+        {#each slice as track, j (keys[first + j])}
+          {@const i = first + j}
+          {#if onMove}
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div
+              class="track-item"
+              class:dragging={reorder.from === i}
+              class:drop-before={reorder.marker(i)}
+              class:drop-after={i === tracks.length - 1 && reorder.marker(i + 1)}
+              draggable={platform.mobile ? undefined : "true"}
+              ondragstart={(e) => reorder.dragstart(e, i)}
+              ondragover={(e) => reorder.dragover(e, i)}
+              ondrop={(e) => reorder.drop(e)}
+              ondragend={() => reorder.end()}
+              onkeydown={(e) => onKeydown(e, i)}
+            >
+              {@render row(track, i)}
+            </div>
+          {:else}
+            {@render row(track, i)}
+          {/if}
+        {/each}
+      {/if}
+    </div>
   {/each}
 </div>
 
