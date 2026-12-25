@@ -21,7 +21,7 @@ This file holds the instructions for any coding agent. It only keeps what matter
 |---|---|
 | App | Tauri 2 |
 | Backend | Rust stable, `tokio`, `serde`, `reqwest` (rustls), `thiserror` + `anyhow`, `tracing`, `base64`, `rand` (codes, nonces, shuffle), `sha2` (PKCE, APK checksums), `icu_normalizer` (titles compared without accents, already compiled by `url`, #293) |
-| Frontend | Svelte 5 + TypeScript + Vite, `pnpm`, `vitest` tests, Prettier (+ `prettier-plugin-svelte`), `@phosphor-icons/core` (dev only: SVG icon assets bundled at build time, #181), `axe-core` (dev only: accessibility audit, #113), `@noble/hashes` + `@noble/ciphers` (dev only: built into the remote page's committed `sealed.js`, `pnpm build:remote-crypto`, #227) |
+| Frontend | Svelte 5 + TypeScript + Vite, `pnpm`, `vitest` tests, Prettier (+ `prettier-plugin-svelte`), `@phosphor-icons/core` (dev only: SVG icon assets bundled at build time, #181), `axe-core` (dev only: accessibility audit, #113), `pixelmatch` + `pngjs` (dev only: visual comparison), `@noble/hashes` + `@noble/ciphers` (dev only: built into the remote page's committed `sealed.js`, `pnpm build:remote-crypto`, #227) |
 | Audio | mpv driven over JSON IPC (named pipe on Windows, Unix socket on Linux; Tauri sidecar in Windows release builds); Media3 on Android |
 | Storage | SQLite (`rusqlite`) for the queue, settings and metadata cache |
 | Secrets | `keyring` (Windows Credential Manager, Linux Secret Service via `sync-secret-service`) and Android Keystore |
@@ -44,7 +44,7 @@ seaglass/
 ├─ CHANGELOG.md              # version log
 ├─ changes/                  # release notes of the next version, one file per PR (changes/README.md)
 ├─ docs/                     # implementation notes per area (see "Documentation")
-├─ .github/                  # CI (workflows/ci.yml, workflows/codeql.yml, dependabot.yml), issue and PR templates
+├─ .github/                  # CI (workflows/ci.yml, workflows/visual.yml, workflows/codeql.yml, dependabot.yml), issue and PR templates
 ├─ scripts/                  # release, Android/Linux/site publishing, screenshots, CI helpers
 ├─ spike/                    # phase 0: throwaway Python scripts
 ├─ relay/                    # Jam relay (gitea#25): separate crate, Docker behind Caddy
@@ -160,6 +160,7 @@ cargo test dump_ui_fixtures -- --ignored          # UI preview data
 pnpm format                                       # Prettier on src/ and e2e/ (CI: pnpm format:check)
 pnpm check
 pnpm test                                         # frontend tests (vitest)
+node scripts/visual-diff.mjs --base=origin/main    # what changed on screen (docs/interface.md, "Visual comparison")
 pnpm --dir e2e build; pnpm --dir e2e test          # end-to-end smoke tests, Windows (docs/release.md)
 pnpm --dir site dev                               # website (build: `build`, then `preview` under the server's CSP)
 pnpm release                                      # signed installer in release/ (see docs/release.md)

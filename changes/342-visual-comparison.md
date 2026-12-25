@@ -1,0 +1,1 @@
+- chore: every pull request that touches the interface is compared on screen with its base, in the 25 themes (#342).
