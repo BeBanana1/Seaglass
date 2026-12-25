@@ -147,13 +147,13 @@ impl Profiles {
     }
 }
 
-/// Saved profiles; none without a database or if the value is unreadable.
+/// Saved profiles, without those that cannot be read; none without a database.
 pub(super) fn load(store: Option<&Store>) -> Vec<Entry> {
     let Some(store) = store else {
         return Vec::new();
     };
-    match store.get_setting::<Vec<Entry>>(KEY) {
-        Ok(Some(mut entries)) => {
+    match store.load_list::<Entry>(KEY) {
+        Ok(mut entries) => {
             entries.retain(|e| !e.id.is_empty() && e.id.len() <= 256);
             if entries.len() > MAX_PROFILES {
                 let extra = entries.len() - MAX_PROFILES;
@@ -161,9 +161,8 @@ pub(super) fn load(store: Option<&Store>) -> Vec<Entry> {
             }
             entries
         }
-        Ok(None) => Vec::new(),
         Err(e) => {
-            tracing::warn!("unreadable output profiles, forgotten: {e}");
+            tracing::warn!("output profiles not read: {e}");
             Vec::new()
         }
     }
@@ -246,7 +245,7 @@ impl Player {
             }
             let _guard = super::settings::PLAYBACK_SETTINGS_LOCK.lock().await;
             let saved = tokio::task::spawn_blocking(move || {
-                let mut settings = PlaybackSettings::load(Some(&store));
+                let mut settings = PlaybackSettings::try_load(&store)?;
                 settings.normalization = profile.normalization;
                 settings.exclusive = profile.exclusive;
                 // Only the switch and the chosen profile come from the device: the saved
@@ -416,5 +415,18 @@ mod tests {
             p.switch(Some(HEADSET), dac).0.and_then(|p| p.equalizer),
             Some(3)
         );
+    }
+
+    #[test]
+    fn an_unreadable_profile_leaves_the_others() {
+        let store = Store::in_memory().unwrap();
+        let entry = |id: &str| Entry {
+            id: id.into(),
+            profile: profile(40, Normalization::Track, false),
+        };
+        let mut saved = serde_json::to_value([entry(DAC), entry(HEADSET)]).unwrap();
+        saved[0]["profile"]["normalization"] = "loudest".into();
+        store.set_setting(KEY, &saved).unwrap();
+        assert_eq!(load(Some(&store)), [entry(HEADSET)]);
     }
 }

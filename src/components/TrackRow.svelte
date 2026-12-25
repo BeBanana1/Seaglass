@@ -453,7 +453,6 @@
     min-width: 0;
   }
 
-  .title,
   .note {
     font-size: 12px;
     color: var(--text-muted);
@@ -467,6 +466,8 @@
     color: var(--accent);
   }
 
+  /* The title keeps the row's size and color: it is what the row is about. */
+  .title,
   .sub,
   .album {
     overflow: hidden;

@@ -153,40 +153,31 @@ impl<'de> Deserialize<'de> for HiresUpgrade {
 }
 
 impl PlaybackSettings {
-    /// Saved settings; defaults without a database or if the value is unreadable (old
-    /// version, size removed from the choices).
+    /// Saved settings; defaults without a database or if it cannot be read.
     pub fn load(store: Option<&Store>) -> Self {
         let Some(store) = store else {
             return Self::default();
         };
-        let saved = store
-            .get_setting::<serde_json::Value>(KEY)
-            .map_err(|e| e.to_string())
-            .and_then(|saved| {
-                saved
-                    .map(Self::from_saved)
-                    .transpose()
-                    .map_err(|e| e.to_string())
-            });
-        match saved {
-            Ok(saved) => saved.unwrap_or_default(),
-            Err(e) => {
-                tracing::warn!("unreadable playback settings, using defaults: {e}");
-                Self::default()
-            }
-        }
+        Self::try_load(store).unwrap_or_else(|e| {
+            tracing::warn!("playback settings not read, using defaults: {e}");
+            Self::default()
+        })
     }
 
-    /// Reads the saved settings. `mobileQuality` (a single quality, 0.5.22 to 0.5.29) becomes
-    /// the quality of both networks (gitea#365).
-    fn from_saved(mut saved: serde_json::Value) -> serde_json::Result<Self> {
-        if let Some(map) = saved.as_object_mut()
-            && let Some(old) = map.remove("mobileQuality")
-        {
-            map.entry("wifiQuality").or_insert_with(|| old.clone());
-            map.entry("cellularQuality").or_insert(old);
+    /// Saved settings, before saving them again: a database that cannot be read is an error, not
+    /// defaults to write over them. A field that cannot be read (old version, size removed from
+    /// the choices) takes its default (`Store::load_fields`).
+    pub fn try_load(store: &Store) -> crate::store::Result<Self> {
+        store.load_fields(KEY, Self::migrate)
+    }
+
+    /// `mobileQuality` (a single quality, 0.5.22 to 0.5.29) becomes the quality of both networks
+    /// (gitea#365).
+    fn migrate(saved: &mut serde_json::Map<String, serde_json::Value>) {
+        if let Some(old) = saved.remove("mobileQuality") {
+            saved.entry("wifiQuality").or_insert_with(|| old.clone());
+            saved.entry("cellularQuality").or_insert(old);
         }
-        serde_json::from_value(saved)
     }
 
     pub fn save(&self, store: &Store) -> crate::store::Result<()> {
@@ -260,7 +251,10 @@ mod tests {
     #[test]
     fn single_mobile_quality_becomes_both_networks() {
         let read = |json: &str| {
-            let s = PlaybackSettings::from_saved(serde_json::from_str(json).unwrap()).unwrap();
+            let store = Store::in_memory().unwrap();
+            let saved: serde_json::Value = serde_json::from_str(json).unwrap();
+            store.set_setting(KEY, &saved).unwrap();
+            let s = PlaybackSettings::try_load(&store).unwrap();
             (s.wifi_quality, s.cellular_quality, s.low_battery_quality)
         };
         assert_eq!(
@@ -275,7 +269,11 @@ mod tests {
             read("{}"),
             (MobileQuality::Lossless, MobileQuality::Lossless, false)
         );
-        assert!(PlaybackSettings::from_saved(serde_json::json!({"mobileQuality": "x"})).is_err());
+        assert_eq!(
+            read(r#"{"mobileQuality":"x","lowBatteryQuality":true}"#),
+            (MobileQuality::Lossless, MobileQuality::Lossless, true),
+            "an unknown quality leaves the other settings"
+        );
     }
 
     #[test]
@@ -315,5 +313,30 @@ mod tests {
         );
         assert!(read(r#"{"hiresUpgrade":"always"}"#).is_err());
         assert!(read(r#"{"hiresUpgrade":1}"#).is_err());
+    }
+
+    #[test]
+    fn an_unreadable_equalizer_profile_leaves_the_others() {
+        let store = Store::in_memory().unwrap();
+        let profile = |id: u32, kind: &str| {
+            serde_json::json!({
+                "id": id,
+                "name": format!("P{id}"),
+                "filters": [{ "kind": kind, "freq": 100.0, "gain": 2.0, "q": 1.0 }],
+            })
+        };
+        let saved = serde_json::json!({
+            "autoRadio": true,
+            "equalizer": {
+                "enabled": true,
+                "active": 2,
+                "profiles": [profile(1, "notch"), profile(2, "peaking")],
+            },
+        });
+        store.set_setting(KEY, &saved).unwrap();
+        let read = PlaybackSettings::try_load(&store).unwrap();
+        assert!(read.auto_radio && read.equalizer.enabled);
+        assert_eq!(read.equalizer.applied().unwrap().name, "P2");
+        assert_eq!(read.equalizer.profiles.len(), 1);
     }
 }
