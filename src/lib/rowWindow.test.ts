@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHUNK, chunkCount, chunkOf, RowWindow } from "./rowWindow.svelte";
+import { CHUNK, chunkCount, chunkOf, isNear, RowWindow } from "./rowWindow.svelte";
 
 const move = (chunk: number, near: boolean, height = CHUNK * 52, rows = CHUNK) => ({
   chunk,
@@ -17,6 +17,18 @@ describe("chunks", () => {
     expect(chunkCount(CHUNK + 1)).toBe(2);
     expect(chunkOf(CHUNK - 1)).toBe(0);
     expect(chunkOf(CHUNK)).toBe(1);
+  });
+});
+
+describe("isNear", () => {
+  const screen = { top: 100, bottom: 900 };
+
+  it("takes one more screen above and below", () => {
+    expect(isNear({ top: 300, bottom: 500 }, screen)).toBe(true);
+    expect(isNear({ top: -900, bottom: -700 }, screen)).toBe(true);
+    expect(isNear({ top: -900, bottom: -701 }, screen)).toBe(false);
+    expect(isNear({ top: 1700, bottom: 2700 }, screen)).toBe(true);
+    expect(isNear({ top: 1701, bottom: 2700 }, screen)).toBe(false);
   });
 });
 
@@ -59,5 +71,24 @@ describe("RowWindow", () => {
     const w = new RowWindow();
     w.moved([move(8, false, 1)]);
     expect(w.height(8, CHUNK)).toContain("--row-height");
+  });
+
+  it("ignores the height of a list that is hidden", () => {
+    const w = new RowWindow();
+    w.moved([move(1, false, CHUNK * 70)]);
+    w.moved([move(1, true)]);
+    w.moved([move(1, false, 0)]);
+    expect(w.height(1, CHUNK)).not.toBe("0px");
+  });
+
+  it("starts again from the first rows for another sort or filter", () => {
+    const w = new RowWindow();
+    w.moved([move(0, false), move(1, false, CHUNK * 70), move(74, true), move(75, true)]);
+    w.restart();
+    expect(shown(w, 80)).toEqual([0, 1]);
+    expect(w.height(1, CHUNK)).toContain("--row-height");
+    // What was near before does not come back with the next move.
+    w.moved([move(3, true)]);
+    expect(shown(w, 80)).toEqual([3]);
   });
 });

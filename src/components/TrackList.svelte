@@ -151,7 +151,15 @@
     chunk === highlighted ||
     (reorder.from !== null && chunk === chunkOf(reorder.from));
 
+  // Another sort or filter: the chunks shown so far, maybe thousands of rows further down, say
+  // nothing of the new list, which would first appear empty.
+  $effect.pre(() => {
+    void shownAs;
+    rows.restart();
+  });
+
   $effect(() => {
+    void shownAs;
     if (whole || !list) return;
     return rows.follow(list, tracks.length);
   });
@@ -196,7 +204,7 @@
     {@const first = chunk * CHUNK}
     {@const slice = tracks.slice(first, first + CHUNK)}
     {@const shown = isShown(chunk)}
-    <div style:height={shown ? undefined : rows.height(chunk, slice.length)}>
+    <div role="presentation" style:height={shown ? undefined : rows.height(chunk, slice.length)}>
       {#if shown}
         {#each slice as track, j (keys[first + j])}
           {@const i = first + j}
