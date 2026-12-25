@@ -246,7 +246,7 @@ impl Player {
             }
             let _guard = super::settings::PLAYBACK_SETTINGS_LOCK.lock().await;
             let saved = tokio::task::spawn_blocking(move || {
-                let mut settings = PlaybackSettings::load(Some(&store));
+                let mut settings = PlaybackSettings::try_load(&store)?;
                 settings.normalization = profile.normalization;
                 settings.exclusive = profile.exclusive;
                 // Only the switch and the chosen profile come from the device: the saved
