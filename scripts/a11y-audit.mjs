@@ -33,6 +33,8 @@ const VIEWS = {
   playlist: "route=playlist",
   library: "route=library",
   liked: "route=library&tab=tracks",
+  // Past 500 tracks, only the rows around the screen exist (#345).
+  "liked-long": "route=library&tab=tracks&long=1500",
   search: "route=search",
   "settings-appearance": "route=settings&tab=appearance",
   "settings-playback": "route=settings&tab=playback",

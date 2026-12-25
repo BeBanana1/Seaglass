@@ -225,7 +225,7 @@ Shipped: the APK is released with every version (`pnpm release:all`, see [`relea
 
   **Measured on the S21 on 2026-12-23** (same build, WebView 159 driven through DevTools; Tauri's `devtools` feature turns that on in a release build. Answers were faked in the page only, by wrapping `invoke` before Tauri defines it):
   - **Lazy loading of the views and the theme stylesheets: declined.** On a real cold start, the scripts and the stylesheet are read 85 ms after the navigation starts and `DOMContentLoaded` comes at 148 ms. Over 3 reloads, the longest script run takes 22 to 29 ms, compiling 5 to 6 ms and parsing the whole stylesheet 4 ms.
-  - **Virtualizing long track lists: dropped, worth it only well past 500 tracks.** One run per size, tracing on; the longer lists repeat the 494 tracks of a real playlist:
+  - **Virtualizing long track lists: worth it only well past 500 tracks** (done since, past 500: #345, [`interface.md`](interface.md), "Long lists"). One run per size, tracing on; the longer lists repeat the 494 tracks of a real playlist:
 
     | Rows | Opening (main thread) | DOM nodes | Renderer memory | 14 flings: main thread | Frames in 9 s | One like, longest block (4 likes) |
     |---|---|---|---|---|---|---|
