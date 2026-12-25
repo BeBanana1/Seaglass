@@ -550,4 +550,18 @@ mod tests {
         let read = try_load(&store).unwrap();
         assert_eq!(read, saved);
     }
+
+    #[test]
+    fn an_unreadable_accent_leaves_the_others() {
+        let store = Store::in_memory().unwrap();
+        let saved = serde_json::json!({
+            "accents": { "studio": "#ff5c8a", "a-later-theme": "#00ff00", "acidwave": "red" },
+        });
+        store.set_setting(KEY_UI, &saved).unwrap();
+        let accents = try_load(&store).unwrap().accents;
+        assert_eq!(
+            accents.into_iter().collect::<Vec<_>>(),
+            [(Theme::Studio, "#ff5c8a".into())]
+        );
+    }
 }

@@ -18,6 +18,7 @@ use super::home_layout::{HomeLayout, MAX_KEY_LEN, MAX_SECTIONS};
 use super::{UiSettings, pins, sorts};
 use crate::i18n::tr;
 use crate::player::{Cmd, PlaybackSettings};
+use crate::store::StoreError;
 
 const FORMAT: &str = "seaglass-settings";
 const VERSION: u32 = 1;
@@ -190,17 +191,27 @@ fn merge<T: Serialize + DeserializeOwned>(
     serde_json::from_value(Value::Object(base)).map_err(err)
 }
 
-/// Settings of this device, as JSON to paste elsewhere.
+/// Settings of this device, as JSON to paste elsewhere. A database that cannot be read is an
+/// error: the defaults would pass for a backup.
 #[tauri::command]
 pub async fn export_settings(state: State<'_, AppState>) -> CmdResult<String> {
-    let store = state.store.clone();
-    let playback = match store {
-        Some(store) => tokio::task::spawn_blocking(move || PlaybackSettings::load(Some(&store)))
-            .await
-            .map_err(err)?,
-        None => PlaybackSettings::default(),
+    let Some(store) = state.store.clone() else {
+        return Err(tr(
+            "base SQLite indisponible, réglages non copiés",
+            "SQLite database unavailable, settings not copied",
+        )
+        .into());
     };
-    export(&super::read(&state).await, &playback).map_err(err)
+    let (ui, playback) = tokio::task::spawn_blocking(move || {
+        Ok::<_, StoreError>((
+            super::try_load(&store)?,
+            PlaybackSettings::try_load(&store)?,
+        ))
+    })
+    .await
+    .map_err(err)?
+    .map_err(err)?;
+    export(&ui, &playback).map_err(err)
 }
 
 /// Imports a pasted backup, saves it and applies it; the UI then reloads.
