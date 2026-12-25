@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { commands, type PlaySource, type Track } from "../lib/ipc";
+  import { commands, type AlbumSummary, type PlaySource, type Track } from "../lib/ipc";
+  import { sameArtists } from "../lib/format";
   import { player } from "../lib/stores/player.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import TrackRow from "./TrackRow.svelte";
@@ -15,8 +16,7 @@
     tracks,
     numbering = "none",
     positions,
-    showAlbum = true,
-    showCover = true,
+    album,
     onRemoveFromPlaylist,
     source,
     highlight,
@@ -33,8 +33,9 @@
     numbering?: "none" | "index";
     /** Numbers to display (original position of a sorted or filtered list), otherwise 1, 2, 3… */
     positions?: number[];
-    showAlbum?: boolean;
-    showCover?: boolean;
+    /** The list is this album's page: its rows leave out what the header already says (cover,
+     *  album, artists of the album, hi-res when every track is). */
+    album?: Pick<AlbumSummary, "artists" | "hires">;
     /** List of one of your playlists: "Remove from this playlist" on every track. */
     onRemoveFromPlaylist?: (index: number) => void;
     /** Track highlighted and brought into view (pasted link, gitea#203). */
@@ -86,6 +87,10 @@
     if (how === "extend") selection.extend(handle, id);
     else selection.toggle(handle, id);
   }
+
+  // Guests and compilations: the artists of a track are shown when they are not the album's.
+  const showArtists = (track: Track) => !album || !sameArtists(track.artists, album.artists);
+  const showHires = $derived(!album?.hires || tracks.some((t) => !t.hires));
 
   let list = $state<HTMLElement>();
   const reorder = new Reorder((from, to) => move(from, to));
@@ -142,8 +147,10 @@
   <TrackRow
     {track}
     number={numbering === "index" ? (positions?.[i] ?? i + 1) : undefined}
-    compact={!showAlbum}
-    {showCover}
+    compact={!!album}
+    showCover={!album}
+    showArtists={showArtists(track)}
+    {showHires}
     active={player.currentTrackId === track.id}
     highlighted={highlight === track.id}
     laterButton={source?.kind === "later"}

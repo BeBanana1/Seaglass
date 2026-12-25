@@ -20,6 +20,7 @@ export type IconName =
   | "folder"
   | "fullscreen"
   | "fullscreenExit"
+  | "game"
   | "grip"
   | "heart"
   | "history"

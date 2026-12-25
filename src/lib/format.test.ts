@@ -14,6 +14,7 @@ import {
   outputFormat,
   peak,
   playlistSubtitle,
+  sameArtists,
   signalVerdict,
   tagLabel,
   year,
@@ -401,5 +402,19 @@ describe("technical labels", () => {
     expect(outputFormat("float")).toBe("32 bits flottant");
     expect(outputFormat("offload")).toBe("décodé par la puce audio");
     expect(outputFormat("u8")).toBe("u8");
+  });
+});
+
+describe("sameArtists", () => {
+  const [a, b, c] = [{ id: 1 }, { id: 2 }, { id: 3 }];
+
+  it("ignores the order", () => {
+    expect(sameArtists([a, b], [b, a])).toBe(true);
+  });
+
+  it("a guest or another artist makes a difference", () => {
+    expect(sameArtists([a, b], [a])).toBe(false);
+    expect(sameArtists([a], [a, b])).toBe(false);
+    expect(sameArtists([c], [a])).toBe(false);
   });
 });

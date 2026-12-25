@@ -20,6 +20,7 @@ import feed from "@phosphor-icons/core/assets/regular/bell.svg?raw";
 import folder from "@phosphor-icons/core/assets/regular/folder-simple.svg?raw";
 import fullscreen from "@phosphor-icons/core/assets/regular/corners-out.svg?raw";
 import fullscreenExit from "@phosphor-icons/core/assets/regular/corners-in.svg?raw";
+import game from "@phosphor-icons/core/assets/regular/game-controller.svg?raw";
 import grip from "@phosphor-icons/core/assets/regular/dots-six-vertical.svg?raw";
 import heart from "@phosphor-icons/core/assets/regular/heart.svg?raw";
 import history from "@phosphor-icons/core/assets/regular/clock.svg?raw";
@@ -74,6 +75,7 @@ export const regularIcons: RawIconMap = {
   folder,
   fullscreen,
   fullscreenExit,
+  game,
   grip,
   heart,
   history,

@@ -20,6 +20,7 @@ import feed from "@phosphor-icons/core/assets/bold/bell-bold.svg?raw";
 import folder from "@phosphor-icons/core/assets/bold/folder-simple-bold.svg?raw";
 import fullscreen from "@phosphor-icons/core/assets/bold/corners-out-bold.svg?raw";
 import fullscreenExit from "@phosphor-icons/core/assets/bold/corners-in-bold.svg?raw";
+import game from "@phosphor-icons/core/assets/bold/game-controller-bold.svg?raw";
 import grip from "@phosphor-icons/core/assets/bold/dots-six-vertical-bold.svg?raw";
 import heart from "@phosphor-icons/core/assets/bold/heart-bold.svg?raw";
 import history from "@phosphor-icons/core/assets/bold/clock-bold.svg?raw";
@@ -74,6 +75,7 @@ export const boldIcons: RawIconMap = {
   folder,
   fullscreen,
   fullscreenExit,
+  game,
   grip,
   heart,
   history,

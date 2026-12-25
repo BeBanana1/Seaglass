@@ -37,6 +37,12 @@ export function formatLongDuration(seconds: number | null): string | null {
   return t.format.longDuration(Math.floor(minutes / 60), minutes % 60);
 }
 
+/** Same artists, whatever their order. */
+export function sameArtists(a: { id: number }[], b: { id: number }[]): boolean {
+  const ids = new Set(b.map((artist) => artist.id));
+  return a.length === b.length && a.every((artist) => ids.has(artist.id));
+}
+
 export function artistNames(track: Track): string {
   return track.artists.map((a) => a.name).join(", ");
 }

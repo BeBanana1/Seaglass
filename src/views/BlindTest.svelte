@@ -66,7 +66,7 @@
 
 <section class="blind-test">
   <header>
-    <span class="eyebrow"><Icon name="quiz" size={14} /> {t.blindTest.title}</span>
+    <span class="eyebrow"><Icon name="game" size={14} /> {t.blindTest.title}</span>
     <h1>{view?.title || pool?.title || t.blindTest.title}</h1>
     {#if view}
       <div class="stats">

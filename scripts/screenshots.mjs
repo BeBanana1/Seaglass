@@ -120,9 +120,12 @@ try {
       if (broken === 0) break;
     }
     if (broken > 0) throw new Error(`${shot.name}: ${broken} image(s) did not load`);
-    // Freezes the ambient animations so the frame does not depend on timing.
+    // Freezes the ambient animations so the frame does not depend on timing. Between two releases,
+    // the version of the header ends with "+dev": not for the README.
     await send("Runtime.evaluate", {
-      expression: `document.head.append(Object.assign(document.createElement("style"), {
+      expression: `const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n; (n = texts.nextNode()); ) n.data = n.data.replace(/^(\\s*v?[\\d.]+)\\+dev/, "$1");
+      document.head.append(Object.assign(document.createElement("style"), {
         textContent: "*,*::before,*::after{animation-play-state:paused!important;transition:none!important;caret-color:transparent!important}",
       }))`,
     });

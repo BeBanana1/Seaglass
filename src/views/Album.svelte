@@ -123,8 +123,7 @@
       source={{ kind: "album", id: page.album.id, title: page.album.title }}
       numbering="index"
       highlight={track}
-      showAlbum={false}
-      showCover={false}
+      {album}
     />
     <AlbumCredits albumId={page.album.id} tracks={page.tracks} />
     {#if page.copyright}<p class="copyright">{page.copyright}</p>{/if}
