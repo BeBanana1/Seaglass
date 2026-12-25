@@ -406,7 +406,8 @@ describe("technical labels", () => {
 });
 
 describe("sameArtists", () => {
-  const [a, b, c] = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  const [a, b, c] = [1, 2, 3].map((id) => ({ id, name: `Artist ${id}` }));
+  const unlisted = (name: string) => ({ id: 0, name });
 
   it("ignores the order", () => {
     expect(sameArtists([a, b], [b, a])).toBe(true);
@@ -416,5 +417,16 @@ describe("sameArtists", () => {
     expect(sameArtists([a, b], [a])).toBe(false);
     expect(sameArtists([a], [a, b])).toBe(false);
     expect(sameArtists([c], [a])).toBe(false);
+  });
+
+  it("counts an artist listed twice once", () => {
+    expect(sameArtists([a, a], [a])).toBe(true);
+    expect(sameArtists([a, a], [a, b])).toBe(false);
+  });
+
+  it("tells artists without an id apart by their name", () => {
+    expect(sameArtists([unlisted("Choir")], [unlisted("Choir")])).toBe(true);
+    expect(sameArtists([unlisted("Choir")], [unlisted("Orchestra")])).toBe(false);
+    expect(sameArtists([a, unlisted("Choir")], [a, unlisted("Orchestra")])).toBe(false);
   });
 });

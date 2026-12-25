@@ -314,4 +314,29 @@ mod tests {
         assert!(read(r#"{"hiresUpgrade":"always"}"#).is_err());
         assert!(read(r#"{"hiresUpgrade":1}"#).is_err());
     }
+
+    #[test]
+    fn an_unreadable_equalizer_profile_leaves_the_others() {
+        let store = Store::in_memory().unwrap();
+        let profile = |id: u32, kind: &str| {
+            serde_json::json!({
+                "id": id,
+                "name": format!("P{id}"),
+                "filters": [{ "kind": kind, "freq": 100.0, "gain": 2.0, "q": 1.0 }],
+            })
+        };
+        let saved = serde_json::json!({
+            "autoRadio": true,
+            "equalizer": {
+                "enabled": true,
+                "active": 2,
+                "profiles": [profile(1, "notch"), profile(2, "peaking")],
+            },
+        });
+        store.set_setting(KEY, &saved).unwrap();
+        let read = PlaybackSettings::try_load(&store).unwrap();
+        assert!(read.auto_radio && read.equalizer.enabled);
+        assert_eq!(read.equalizer.applied().unwrap().name, "P2");
+        assert_eq!(read.equalizer.profiles.len(), 1);
+    }
 }

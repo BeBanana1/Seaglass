@@ -49,11 +49,10 @@
   const sorted = $derived(sortCards(listed, sort));
   const shown = $derived(filterCards(sorted, query));
 
+  const allFolders = $derived(tab === "playlists" ? (folders.items ?? []) : []);
   const shownFolders = $derived.by(() => {
-    if (tab !== "playlists") return [];
     const matches = matcher(query);
-    const items = folders.items ?? [];
-    return matches ? items.filter((f) => matches(normalize(f.name))) : items;
+    return matches ? allFolders.filter((f) => matches(normalize(f.name))) : allFolders;
   });
 </script>
 
@@ -64,7 +63,10 @@
     keys={spec.keys}
     labels={t.library.cards.sort[tab]}
     placeholder={t.library.cards.filter[tab]}
-    count={t.library.cards.count(shown.length, all.length)}
+    count={t.library.cards.count(
+      shownFolders.length + shown.length,
+      allFolders.length + all.length,
+    )}
   />
 {/if}
 {#if filtering && shown.length === 0 && shownFolders.length === 0}
