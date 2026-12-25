@@ -45,6 +45,7 @@ import type { LastFmStatus } from "./bindings/LastFmStatus";
 import type { LaterItem } from "./bindings/LaterItem";
 import type { LibraryCounts } from "./bindings/LibraryCounts";
 import type { LibraryExportProgress } from "./bindings/LibraryExportProgress";
+import type { HistoryImport } from "./bindings/HistoryImport";
 import type { LibraryExportReport } from "./bindings/LibraryExportReport";
 import type { LibraryList } from "./bindings/LibraryList";
 import type { LikeTarget } from "./bindings/LikeTarget";
@@ -180,6 +181,7 @@ export type { LastFmStatus } from "./bindings/LastFmStatus";
 export type { LaterItem } from "./bindings/LaterItem";
 export type { LibraryCounts } from "./bindings/LibraryCounts";
 export type { LibraryExportProgress } from "./bindings/LibraryExportProgress";
+export type { HistoryImport } from "./bindings/HistoryImport";
 export type { LibraryExportReport } from "./bindings/LibraryExportReport";
 export type { LibraryList } from "./bindings/LibraryList";
 export type { LikeTarget } from "./bindings/LikeTarget";
@@ -314,6 +316,8 @@ export const commands = {
   /** Local listening history (gitea#202): recent and most listened albums. */
   playHistory: () => invoke<PlayHistory>("play_history"),
   clearPlayHistory: () => invoke<void>("clear_play_history"),
+  /** Content of an export's `listening-history.json` (#346, desktop): adds the missing plays. */
+  importPlayHistory: (text: string) => invoke<HistoryImport>("import_play_history", { text }),
   playStats: (period: StatsPeriod) => invoke<PlayStats>("play_stats", { period }),
   recapPeriods: () => invoke<RecapPeriod[]>("recap_periods"),
   recap: (year: number, month: number | null) => invoke<Recap>("recap", { year, month }),

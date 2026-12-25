@@ -325,7 +325,23 @@ pub(super) mod tests {
         albums.into_iter().map(|a| a.id).collect()
     }
 
-    fn count(store: &Store, table: &str) -> i64 {
+    /// One play per date, of the track that has the date as its id. Direct insert: `add_play` one
+    /// by one would be slow for 50,000 rows.
+    pub fn fill(store: &Store, dates: std::ops::Range<i64>) {
+        let mut db = store.db.lock().unwrap();
+        let tx = db.conn.transaction().unwrap();
+        for i in dates {
+            tx.execute(
+                "INSERT INTO plays (track_id, album_id, played_at) VALUES (?1, 1, ?1)",
+                [i],
+            )
+            .unwrap();
+            tx.execute(UPSERT_TRACK, params![i, "{}"]).unwrap();
+        }
+        tx.commit().unwrap();
+    }
+
+    pub fn count(store: &Store, table: &str) -> i64 {
         let db = store.db.lock().unwrap();
         db.conn
             .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
@@ -369,20 +385,7 @@ pub(super) mod tests {
     fn prune_and_clear() {
         let store = Store::in_memory().unwrap();
         let total = MAX_PLAYS + PRUNE_BATCH + 1;
-        {
-            // Direct insert: `add_play` one by one would be slow for 50,000 rows.
-            let mut db = store.db.lock().unwrap();
-            let tx = db.conn.transaction().unwrap();
-            for i in 0..total - 1 {
-                tx.execute(
-                    "INSERT INTO plays (track_id, album_id, played_at) VALUES (?1, 1, ?1)",
-                    [i],
-                )
-                .unwrap();
-                tx.execute(UPSERT_TRACK, params![i, "{}"]).unwrap();
-            }
-            tx.commit().unwrap();
-        }
+        fill(&store, 0..total - 1);
         play(&store, 999_999, 1, total);
         assert_eq!(count(&store, "plays"), MAX_PLAYS);
         // Tracks of the pruned plays removed, the others kept.

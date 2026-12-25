@@ -12,9 +12,13 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
+use super::play_history::{REWRITE_LOCK, now_ms};
+use super::settings::pins::is_uuid;
 use super::{AppState, CmdResult, err};
+use crate::export::history::HistoryFileError;
 use crate::export::{self, Library, PlaylistExport};
 use crate::i18n::{tr, trf};
+use crate::store::{PlayBatch, Restored, Store};
 use crate::utc::Utc;
 
 const PROGRESS_EVENT: &str = "library-export";
@@ -58,6 +62,8 @@ pub struct ExportReport {
     pub albums: usize,
     pub artists: usize,
     pub playlists: usize,
+    /// Plays of the listening history (#346).
+    pub plays: usize,
     /// Titles of unreadable playlists (deleted, unavailable), left aside.
     pub failed: Vec<String>,
     /// At least one list is cut at the loading cap.
@@ -85,6 +91,15 @@ pub async fn export_library(app: AppHandle, state: State<'_, AppState>) -> CmdRe
     let _guard = RunGuard;
     CANCELLED.store(false, Ordering::SeqCst);
 
+    // First: it takes no time, and a history that cannot be read must not go unnoticed at the end
+    // of a long export.
+    let history = match state.store.clone() {
+        Some(store) => tauri::async_runtime::spawn_blocking(move || store.every_play())
+            .await
+            .map_err(err)?
+            .map_err(err)?,
+        None => PlayBatch::default(),
+    };
     let tidal = &state.tidal;
     let (tracks, albums, artists, playlists) = tokio::try_join!(
         tidal.favorite_tracks(),
@@ -138,17 +153,24 @@ pub async fn export_library(app: AppHandle, state: State<'_, AppState>) -> CmdRe
         now.minute,
         now.second
     ));
-    let files = export::files(&library, now).map_err(err)?;
     let target = dir.clone();
-    tokio::task::spawn_blocking(move || write_all(&target, &files))
-        .await
-        .map_err(err)?
-        .map_err(|e| {
-            trf!(
-                "Écriture de l'export impossible : {e}",
-                "Could not write the export: {e}"
-            )
-        })?;
+    let plays = history.plays.len();
+    tokio::task::spawn_blocking(move || {
+        let mut files = export::files(&library, now)?;
+        // No file rather than an empty one: nothing was ever played, or it was cleared.
+        if !history.plays.is_empty() {
+            files.extend(export::history::files(&history, now)?);
+        }
+        write_all(&target, &files)
+    })
+    .await
+    .map_err(err)?
+    .map_err(|e| {
+        trf!(
+            "Écriture de l'export impossible : {e}",
+            "Could not write the export: {e}"
+        )
+    })?;
 
     if let Err(e) = app.opener().open_path(dir.to_string_lossy(), None::<&str>) {
         tracing::warn!("export: could not open the folder: {e}");
@@ -160,6 +182,7 @@ pub async fn export_library(app: AppHandle, state: State<'_, AppState>) -> CmdRe
         albums,
         artists,
         playlists,
+        plays,
         failed,
         truncated,
     })
@@ -169,6 +192,68 @@ pub async fn export_library(app: AppHandle, state: State<'_, AppState>) -> CmdRe
 #[tauri::command]
 pub fn cancel_library_export() {
     CANCELLED.store(true, Ordering::SeqCst);
+}
+
+/// Result of an import, shown to the user.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub struct HistoryImport {
+    pub added: usize,
+    /// Already here.
+    pub known: usize,
+    /// Older than all those the history keeps: it was full.
+    pub too_old: usize,
+    /// Left out: unreadable, or an impossible date or duration.
+    pub invalid: usize,
+}
+
+/// Puts back the listening history of an export (#346): `text` is the content of its
+/// `listening-history.json`, chosen in the page.
+#[tauri::command]
+pub async fn import_play_history(
+    state: State<'_, AppState>,
+    text: String,
+) -> CmdResult<HistoryImport> {
+    let Some(store) = state.store.clone() else {
+        return Err(tr(
+            "Historique d'écoute indisponible",
+            "Listening history unavailable",
+        )
+        .into());
+    };
+    let _guard = REWRITE_LOCK.lock().await;
+    tauri::async_runtime::spawn_blocking(move || import(&store, &text))
+        .await
+        .map_err(err)?
+}
+
+fn import(store: &Store, text: &str) -> CmdResult<HistoryImport> {
+    let (history, unreadable) = export::history::read(text).map_err(|e| match e {
+        HistoryFileError::Unknown => tr(
+            "Ce fichier n'est pas un historique d'écoute de Seaglass : choisissez « listening-history.json » dans le dossier d'un export",
+            "This file is not a Seaglass listening history: choose “listening-history.json” in the folder of an export",
+        ),
+        HistoryFileError::Newer(_) => tr(
+            "Cet historique vient d'une version plus récente de Seaglass : mettez l'app à jour",
+            "This history comes from a newer version of Seaglass: update the app",
+        ),
+    })?;
+    let read = history.plays.len();
+    let history = history.checked(now_ms(), is_uuid);
+    let valid = history.plays.len();
+    let Restored { added, too_old } = store.restore_plays(history).map_err(err)?;
+    tracing::info!("listening history imported: {added} added out of {valid}, {too_old} too old");
+    Ok(HistoryImport {
+        added,
+        known: valid - added - too_old,
+        too_old,
+        invalid: unreadable + read - valid,
+    })
 }
 
 fn emit(app: &AppHandle, done: usize, total: usize) {
@@ -183,4 +268,40 @@ fn write_all(dir: &Path, files: &[export::File]) -> std::io::Result<()> {
         std::fs::write(dir.join(&file.name), &file.content)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DEVICE: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+    #[test]
+    fn an_import_says_what_became_of_every_play() {
+        let play = |track: u64, at: i64| {
+            format!(r#"{{ "device": "{DEVICE}", "trackId": {track}, "playedAt": {at} }}"#)
+        };
+        let text = format!(
+            r#"{{ "format": 1, "plays": [{}, {}, {}, {}, {{ "trackId": "?" }}] }}"#,
+            play(1, 1_000),
+            play(2, 2_000),
+            // The same play twice, then one from before 1970.
+            play(2, 2_000),
+            play(3, -1),
+        );
+        let store = Store::in_memory().unwrap();
+        let first = import(&store, &text).unwrap();
+        assert_eq!(
+            first,
+            HistoryImport {
+                added: 2,
+                known: 1,
+                too_old: 0,
+                invalid: 2
+            }
+        );
+        let again = import(&store, &text).unwrap();
+        assert_eq!((again.added, again.known), (0, 3));
+        assert!(import(&store, "[]").is_err());
+    }
 }

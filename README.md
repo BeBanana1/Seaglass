@@ -53,7 +53,7 @@ Current version: see [`VERSION`](VERSION); what's new in [`CHANGELOG.md`](CHANGE
 - Hide explicit content or AI-generated music ("AI" badge otherwise).
 - Pasted or tapped `tidal.com` links open directly in the app.
 - Pins in the sidebar.
-- Library export to JSON and CSV (desktop).
+- Library and listening history export to JSON and CSV; the history can be imported back (desktop).
 
 ### Stats and discovery
 

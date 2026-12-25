@@ -1,5 +1,6 @@
 <!-- Settings › Data: play history, library export, settings backup, logs. -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { commands } from "../../lib/ipc";
   import { t } from "../../lib/i18n.svelte";
   import { copyText, pushToast } from "../../lib/stores/toasts.svelte";
@@ -17,12 +18,55 @@
 
   const importing = $derived(s.importing);
 
+  let confirmingClear = $state(false);
+  let clearing = $state(false);
+  let clearButton = $state<HTMLButtonElement>();
+  let keepButton = $state<HTMLButtonElement>();
+
+  /** Shows or hides the question. The clicked button goes away: the focus moves to the one that
+   *  clears nothing, so that Enter pressed twice does not clear by mistake. */
+  async function askClear(asking: boolean) {
+    confirmingClear = asking;
+    await tick();
+    (asking ? keepButton : clearButton)?.focus();
+  }
+
   async function clearPlayHistory() {
+    clearing = true;
     try {
       await commands.clearPlayHistory();
       pushToast({ level: "info", message: t.settings.playHistoryCleared });
     } catch (e) {
       fail(e);
+    } finally {
+      clearing = false;
+      await askClear(false);
+    }
+  }
+
+  /** Far above a full history (50,000 plays, about 30 MB): a video chosen by mistake is not read. */
+  const MAX_HISTORY_FILE = 200 * 1024 * 1024;
+  let historyFile = $state<HTMLInputElement>();
+  let readingHistory = $state(false);
+  /** Never one during the other: an import would bring back plays just cleared. */
+  const historyBusy = $derived(readingHistory || clearing);
+
+  /** #346: puts back the listening history of a library export. */
+  async function importPlayHistory(e: Event & { currentTarget: HTMLInputElement }) {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    readingHistory = true;
+    try {
+      if (file.size > MAX_HISTORY_FILE) throw t.settings.playHistoryFileTooLarge;
+      const report = await commands.importPlayHistory(await file.text());
+      pushToast({ level: "info", message: t.settings.playHistoryImported(report) });
+    } catch (e) {
+      fail(e);
+    } finally {
+      // Otherwise choosing the same file again would do nothing.
+      input.value = "";
+      readingHistory = false;
     }
   }
 
@@ -42,13 +86,50 @@
 <!-- gitea#202: listens kept locally (home, "Featured"). -->
 <div class="group">
   <h2>{t.settings.playHistory}</h2>
-  <div class="setting-row">
-    <span class="text">
-      <span class="hint">{t.settings.playHistoryHint}</span>
-    </span>
-    <button class="update-check" onclick={clearPlayHistory}>
-      {t.settings.clearPlayHistory}
-    </button>
+  <p class="hint">{t.settings.playHistoryHint}</p>
+  {#if desktop}<p class="hint">{t.settings.playHistoryBackup}</p>{/if}
+  <div class="project-links">
+    {#if desktop}
+      <button
+        class="update-check"
+        onclick={() => historyFile?.click()}
+        disabled={historyBusy}
+        aria-busy={readingHistory}
+      >
+        {t.settings.importPlayHistory}
+      </button>
+      <input
+        type="file"
+        accept=".json,application/json"
+        hidden
+        bind:this={historyFile}
+        onchange={importPlayHistory}
+      />
+    {/if}
+    {#if confirmingClear}
+      <span class="confirm" role="alert">{t.settings.clearPlayHistoryConfirm}</span>
+      <!-- First: on a phone it takes the place of the button just pressed, for a double tap. -->
+      <button
+        class="update-check"
+        bind:this={keepButton}
+        onclick={() => askClear(false)}
+        disabled={clearing}
+      >
+        {t.common.cancel}
+      </button>
+      <button class="update-check danger" onclick={clearPlayHistory} disabled={historyBusy}>
+        {t.settings.clearPlayHistory}
+      </button>
+    {:else}
+      <button
+        class="update-check"
+        bind:this={clearButton}
+        onclick={() => askClear(true)}
+        disabled={historyBusy}
+      >
+        {t.settings.clearPlayHistory}
+      </button>
+    {/if}
   </div>
 </div>
 
@@ -138,29 +219,6 @@
     color: var(--text-muted);
   }
 
-  .setting-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    max-width: 640px;
-    padding: 12px 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg-raised);
-  }
-
-  .setting-row .text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .setting-row .hint {
-    margin: 0;
-    font-size: 12px;
-  }
-
   .update-check {
     flex-shrink: 0;
     padding: 6px 14px;
@@ -177,6 +235,16 @@
   .update-check:disabled {
     opacity: 0.6;
     cursor: default;
+  }
+
+  .update-check.danger {
+    border-color: var(--danger) !important;
+    color: var(--danger);
+  }
+
+  .confirm {
+    align-self: center;
+    font-size: 13px;
   }
 
   .import-text {
@@ -205,17 +273,8 @@
     font-size: 12px;
   }
 
-  /* Studio: sharp corners. Atelier: barely rounded corners, no background. */
-  :global([data-theme="studio"]) .setting-row,
+  /* Studio: sharp corners. */
   :global([data-theme="studio"]) .update-check {
     border-radius: 0;
-  }
-
-  :global([data-theme="atelier"]) .setting-row {
-    border-radius: 2px;
-  }
-
-  :global([data-theme="atelier"]) .setting-row {
-    background: transparent;
   }
 </style>

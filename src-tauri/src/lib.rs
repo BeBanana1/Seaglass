@@ -234,6 +234,8 @@ pub fn run() {
             commands::export::export_library,
             #[cfg(desktop)]
             commands::export::cancel_library_export,
+            #[cfg(desktop)]
+            commands::export::import_play_history,
             commands::catalog::hires_twin_album,
             commands::blocks::blocked,
             commands::blocks::set_blocked,

@@ -18,6 +18,10 @@ const TOP_WINDOW_MS: i64 = 30 * 24 * 3600 * 1000;
 const TOP_MIN_PLAYS: i64 = 2;
 const TOP_LIMIT: usize = 10;
 
+/// Held by an import (#346) and by what clears the history: an import writes in batches, and one
+/// still running would bring back plays just cleared.
+pub(super) static REWRITE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
@@ -69,6 +73,7 @@ pub async fn clear_play_history(state: State<'_, AppState>) -> CmdResult<()> {
     let Some(store) = state.store.clone() else {
         return Ok(());
     };
+    let _guard = REWRITE_LOCK.lock().await;
     tauri::async_runtime::spawn_blocking(move || store.clear_plays())
         .await
         .map_err(err)?
@@ -98,6 +103,7 @@ pub(super) async fn clear(state: &AppState) {
     let Some(store) = state.store.clone() else {
         return;
     };
+    let _guard = REWRITE_LOCK.lock().await;
     match tokio::task::spawn_blocking(move || store.clear_plays()).await {
         Ok(Ok(())) => {}
         Ok(Err(e)) => tracing::warn!("listening history not cleared: {e}"),
