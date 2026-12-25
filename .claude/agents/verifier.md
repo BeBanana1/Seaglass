@@ -19,7 +19,7 @@ The request states the scope. Without one, run everything.
   1. `pnpm format:check`
   2. `pnpm check`
   3. `pnpm test`
-- **version**: `bash scripts/check-version.sh` from the root.
+- **version**: `bash scripts/check-version.sh origin/main` from the root (release note in `changes/`).
 
 Never run the ignored tests (`-- --ignored`): they call the real TIDAL endpoints or a real mpv. Do not run `pnpm tauri dev`, `pnpm release`, or anything that publishes.
 

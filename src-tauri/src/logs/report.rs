@@ -59,7 +59,7 @@ fn panic_text(info: &PanicHookInfo<'_>) -> String {
 fn header(now: SystemTime) -> String {
     format!(
         "Seaglass {} ({} {}), {}",
-        env!("CARGO_PKG_VERSION"),
+        env!("SEAGLASS_VERSION_LABEL"),
         std::env::consts::OS,
         std::env::consts::ARCH,
         utc(now)

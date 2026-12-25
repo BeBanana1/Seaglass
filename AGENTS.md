@@ -42,6 +42,7 @@ seaglass/
 ├─ CLAUDE.md                # Claude Code only: imports AGENTS.md, adds its own specifics
 ├─ GEMINI.md                # Gemini CLI only: same, for Gemini
 ├─ CHANGELOG.md              # version log
+├─ changes/                  # release notes of the next version, one file per PR (changes/README.md)
 ├─ docs/                     # implementation notes per area (see "Documentation")
 ├─ .github/                  # CI (workflows/ci.yml, workflows/codeql.yml, dependabot.yml), issue and PR templates
 ├─ scripts/                  # release, Android/Linux/site publishing, screenshots, CI helpers
@@ -162,6 +163,7 @@ pnpm test                                         # frontend tests (vitest)
 pnpm --dir e2e build; pnpm --dir e2e test          # end-to-end smoke tests, Windows (docs/release.md)
 pnpm --dir site dev                               # website (build: `build`, then `preview` under the server's CSP)
 pnpm release                                      # signed installer in release/ (see docs/release.md)
+pnpm release:prepare                              # version number + CHANGELOG.md section from changes/, on a branch
 pnpm release:all -Publish                         # Windows + Android + Linux (WSL), tag, GitHub release
 ```
 
@@ -174,7 +176,7 @@ pnpm release:all -Publish                         # Windows + Android + Linux (W
 - Unit tests are mandatory for `player/queue.rs` (shuffle, repeat, manual queue, previous): it is pure logic, with no mpv or network.
 - **Language**: identifiers, code, docs (`*.md`), comments, `tracing` log messages and untranslated technical error details, commit messages, issues and PRs in English. Everything is in English since #8: French left in code is data, test values or the French half of a UI string. A message shown to the user goes through `tr` / `trf!`, never a bare French or English string. UI strings stay translated in `src/lib/i18n/` and `src-tauri/src/i18n.rs` (French and English). `CHANGELOG.md` is in English too: the app shows it to everyone, whatever its language.
 - Commits follow Conventional Commits (`feat(player): …`).
-- **Version**: `VERSION` at the root is the source of truth, shown in the app header. `0.<phase>.<patch>` before 1.0: patch for every change set **that modifies the shipped app** (code, config, dependencies), minor at the end of a phase. No version change for documentation alone (`*.md`), otherwise every doc fix would become an "update" once the updater is in place. CI checks it ("Version check" in `docs/release.md`). `src-tauri/Cargo.toml` must be updated at the same time (`build.rs` fails the build otherwise); `tauri.conf.json` has no version and takes Cargo's.
+- **Version**: `VERSION` at the root is the source of truth, shown in the app header (followed by `+dev` between two releases). `0.<phase>.<patch>` before 1.0: patch for every release, minor at the end of a phase. **A pull request never touches it**: every change set that modifies the shipped app (code, config, dependencies) adds a release note `changes/<issue>-<topic>.md` instead ([`changes/README.md`](changes/README.md)), none for documentation alone (`*.md`), CI or scripts. CI checks it ("Version check" in `docs/release.md`). `pnpm release:prepare` turns the notes into a version (`VERSION`, `src-tauri/Cargo.toml`, `Cargo.lock`, `CHANGELOG.md`); `tauri.conf.json` has no version and takes Cargo's.
 - License GPL-3.0 (`LICENSE`).
 
 ## Issues and pull requests
@@ -182,7 +184,7 @@ pnpm release:all -Publish                         # Windows + Android + Linux (W
 - **Repository**: [`BeBanana1/Seaglass`](https://github.com/BeBanana1/Seaglass) on GitHub (issues, PRs, CI, releases). The former Gitea repository is a private archive (`docs/maintainer.md`). In code and docs, a Gitea issue or PR is written `gitea#n` and a bare `#n` is always a GitHub one (#247). Two places keep the old form: commit messages older than 2026-11-22 and `CHANGELOG.md` entries up to 0.5.106, whose `#n` (up to 528) are Gitea's.
 - **Labels**: `platform/android` | `platform/windows` | `platform/linux` (one at most; none = all), `type/bug` | `feature` | `improvement` | `perf` | `security` | `chore` | `docs` (one), `area/player` | `tidal` | `ui` | `theme` | `library` | `release` | `ci` (several allowed), `status/needs-info` | `blocked` | `wontdo` | `duplicate` (one at most; GitHub does not enforce it). Every issue created or handled gets at least one `type/` and one `area/`; `status/needs-info` when it waits for an answer from the maintainer or the reporter, removed once they answered; `status/wontdo` on a rejected proposal.
 - To handle an issue: read it with its comments, post a comment with the plan before coding, work on an `issue-<n>-<topic>` branch, reference the issue in the commit (`fix(ui): … (#8)`) and open a PR to `main` with `Closes #<n>`. Answer in the issue when a question comes up rather than guessing.
-- **Several issues in a row**: open each issue's PR as soon as its branch is verified and pushed, before moving to the next one, so that CI jobs spread out instead of piling up at the end. Each change set bumps `VERSION` and `CHANGELOG.md`: branch off the previous branch rather than `main` (stacked PRs, otherwise they conflict) and state the merge order in each description. On GitHub, a stacked PR only moves its base to `main` when the branch below it is deleted on merge ("Automatically delete head branches"); otherwise it merges into that branch and never reaches `main` (seen with #2): check the base before merging.
+- **Several issues in a row**: open each issue's PR as soon as its branch is verified and pushed, before moving to the next one, so that CI jobs spread out instead of piling up at the end. Branch each one off `main`: release notes are separate files, so PRs no longer conflict on the version. Stack a PR on another one only when its code needs it, and then state the merge order in each description. On GitHub, a stacked PR only moves its base to `main` when the branch below it is deleted on merge ("Automatically delete head branches"); otherwise it merges into that branch and never reaches `main` (seen with #2): check the base before merging.
 
 ## Way of working (for coding agents)
 
@@ -191,7 +193,7 @@ pnpm release:all -Publish                         # Windows + Android + Linux (W
 - Before implementing anything that depends on a TIDAL endpoint, check its real behavior (spike or test request) rather than assuming it.
 - Keep modules small: past about 400 lines of code (not counting tests, generated types, i18n dictionaries and fixtures), look for a natural seam (a separate responsibility, a group of commands, a transport) and propose a split along it. No seam, no split: line count alone is not a reason.
 - **Documentation**: this file stays short. What is learned while handling an issue (verified endpoint, measurement, pitfall, decision and its reason) goes into the area's file in `docs/`, in the same PR. Fix or remove what is outdated rather than appending.
-- **Changelog**: every `VERSION` change adds its entry at the top of `CHANGELOG.md` (one line, with the issue number; platform prefixes `Android:`, `Windows:`, `Linux:`, `Desktop:`). After a release, the title of the tagged version gets "(published <YYYY-MM-DD>)": the app's parser reads these exact markers.
+- **Changelog**: a PR writes its entry in `changes/` (one line, with the issue number; platform prefixes `Android:`, `Windows:`, `Linux:`, `Desktop:`; `chore:` when users see nothing of it), never in `CHANGELOG.md`: `pnpm release:prepare` moves the entries there and writes the "(published <YYYY-MM-DD>)" marker the app's parser reads.
 - Update the "Status" line and the roadmap of this file at the end of each phase.
 - `CONTRIBUTING.md` restates the conventions for human contributors, `SECURITY.md` the reporting policy, `.github/ISSUE_TEMPLATE/` and `.github/PULL_REQUEST_TEMPLATE.md` the forms: update them when a convention here changes.
 - **Tool-specific files**: this file is shared by every agent. A rule that only one tool can follow (its subagents, its import syntax, its signature) goes into that tool's own file (`CLAUDE.md` for Claude Code, `GEMINI.md` for Gemini CLI), never here; a rule that applies to every agent goes here, never only in a tool's file.

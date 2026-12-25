@@ -56,7 +56,7 @@ pub fn setup(app: &tauri::App) {
     }
     tracing::info!(
         "Seaglass {} ({} {})",
-        env!("CARGO_PKG_VERSION"),
+        env!("SEAGLASS_VERSION_LABEL"),
         std::env::consts::OS,
         std::env::consts::ARCH
     );

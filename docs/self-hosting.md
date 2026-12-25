@@ -64,7 +64,7 @@ updates.example.org {
 
 ## 5. Releasing
 
-1. Bump `VERSION` and `src-tauri/Cargo.toml`, add the `CHANGELOG.md` entry, commit: "Publishing a version" in the [README](../README.md).
+1. `pnpm release:prepare`, then merge its branch into `main`: "Publishing a version" in the [README](../README.md).
 2. Build everything without publishing:
 
    ```powershell

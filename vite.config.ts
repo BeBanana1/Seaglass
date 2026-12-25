@@ -1,11 +1,17 @@
 /// <reference types="vitest/config" />
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 
 const host = process.env.TAURI_DEV_HOST;
 // Single source of truth for the version: the VERSION file at the root.
-const version = readFileSync(new URL("./VERSION", import.meta.url), "utf8").trim();
+const released = readFileSync(new URL("./VERSION", import.meta.url), "utf8").trim();
+// Notes waiting in `changes/` (changes/README.md): `VERSION` is still the last release, so a
+// build made from here says it is a later one. Same rule in `src-tauri/build.rs`.
+const changes = new URL("./changes", import.meta.url);
+const pending =
+  existsSync(changes) && readdirSync(changes).some((f) => f.endsWith(".md") && f !== "README.md");
+const version = pending ? `${released}+dev` : released;
 
 /** Website demo (#28): `src/lib/mock/fixtures.json` holds the maintainer's library and real
  *  catalog data, so in demo mode it loads as `null` and the mock falls back to the invented

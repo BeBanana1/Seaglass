@@ -74,8 +74,9 @@ if ($dirty -and ($Publish -or -not $AllowDirty)) {
 $tagExists = [bool](git tag --list $tag)
 if ($Publish) {
     Assert-ReleaseBranch
+    Assert-ReleasePrepared $version
     if ($tagExists -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
-        Fail "tag $tag exists on another commit: bump VERSION before publishing"
+        Fail "tag $tag exists on another commit: run 'pnpm release:prepare' first"
     }
 }
 if (-not (Test-Path .env)) { Fail ".env missing: the client ID is injected at build time" }
