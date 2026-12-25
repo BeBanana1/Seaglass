@@ -199,7 +199,7 @@ test("a track TIDAL refuses stops the one playing before it", async () => {
   await invoke("set_playback_settings", { settings });
 });
 
-test("an exported listening history comes back, once (#346)", async () => {
+test("an exported listening history comes back once, and clearing it asks first (#346)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "seaglass-e2e-"));
   try {
     const device = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -230,8 +230,26 @@ test("an exported listening history comes back, once (#346)", async () => {
     };
     await imports("2 plays added");
     await imports("No play to add, 2 already here");
-    const history = await app.execute(() => window.__TAURI_INTERNALS__.invoke("play_history"));
-    assert.ok(history.recent.some((a) => a.title === "Kept Album"));
+    const kept = async () => {
+      const history = await app.execute(() => window.__TAURI_INTERNALS__.invoke("play_history"));
+      return history.recent.some((a) => a.title === "Kept Album");
+    };
+    assert.ok(await kept());
+
+    // Clearing asks first, with the focus on "Cancel": Enter twice clears nothing.
+    const clear = async () => (await app.$("main").$("button=Clear")).click();
+    await clear();
+    await app.$("main .confirm").waitForDisplayed();
+    await until(
+      () => app.execute(() => document.activeElement?.textContent.trim() === "Cancel"),
+      "focus not on Cancel",
+    );
+    await app.keys(["Enter"]);
+    await app.$("main .confirm").waitForExist({ reverse: true });
+    assert.ok(await kept());
+    await clear();
+    await app.$("main .update-check.danger").click();
+    await until(async () => !(await kept()), "history not cleared");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -123,6 +123,7 @@ export const fr = {
   playHistoryHint:
     "Gardé dans Seaglass, pour « Écoutés dans Seaglass », « À la une » et les statistiques ; échangé seulement avec l'appareil lié (ordinateur ↔ téléphone). Cet historique n'est pas envoyé à TIDAL, qui reçoit chaque écoute à part, comme avec ses applications. Effacer n'efface que cet appareil.",
   clearPlayHistory: "Effacer",
+  clearPlayHistoryConfirm: "Effacer toutes les écoutes de cet appareil ? C'est définitif.",
   playHistoryCleared: "Historique d'écoute effacé",
   playHistoryBackup:
     "« Exporter la bibliothèque », plus bas, en garde une copie. « Importer » remet les écoutes de son fichier «\u00a0listening-history.json\u00a0» ; celles déjà présentes ne sont pas comptées deux fois.",
@@ -324,6 +325,7 @@ export const en: typeof fr = {
   playHistoryHint:
     "Kept in Seaglass, for “Played in Seaglass”, “Featured” and the stats; only exchanged with the linked device (computer ↔ phone). This history is not sent to TIDAL, which is told of each listen separately, as with its own apps. Clearing only clears this device.",
   clearPlayHistory: "Clear",
+  clearPlayHistoryConfirm: "Clear every play on this device? This cannot be undone.",
   playHistoryCleared: "Listening history cleared",
   playHistoryBackup:
     "“Export library”, below, keeps a copy of it. “Import” puts back the plays of its “listening-history.json” file; those already here are not counted twice.",

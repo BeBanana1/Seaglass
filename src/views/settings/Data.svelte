@@ -1,5 +1,6 @@
 <!-- Settings › Data: play history, library export, settings backup, logs. -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { commands } from "../../lib/ipc";
   import { t } from "../../lib/i18n.svelte";
   import { copyText, pushToast } from "../../lib/stores/toasts.svelte";
@@ -17,12 +18,29 @@
 
   const importing = $derived(s.importing);
 
+  let confirmingClear = $state(false);
+  let clearing = $state(false);
+  let clearButton = $state<HTMLButtonElement>();
+  let keepButton = $state<HTMLButtonElement>();
+
+  /** Shows or hides the question. The clicked button goes away: the focus moves to the one that
+   *  clears nothing, so that Enter pressed twice does not clear by mistake. */
+  async function askClear(asking: boolean) {
+    confirmingClear = asking;
+    await tick();
+    (asking ? keepButton : clearButton)?.focus();
+  }
+
   async function clearPlayHistory() {
+    clearing = true;
     try {
       await commands.clearPlayHistory();
       pushToast({ level: "info", message: t.settings.playHistoryCleared });
     } catch (e) {
       fail(e);
+    } finally {
+      clearing = false;
+      await askClear(false);
     }
   }
 
@@ -86,9 +104,25 @@
         onchange={importPlayHistory}
       />
     {/if}
-    <button class="update-check" onclick={clearPlayHistory}>
-      {t.settings.clearPlayHistory}
-    </button>
+    {#if confirmingClear}
+      <span class="confirm" role="alert">{t.settings.clearPlayHistoryConfirm}</span>
+      <!-- First: on a phone it takes the place of the button just pressed, for a double tap. -->
+      <button
+        class="update-check"
+        bind:this={keepButton}
+        onclick={() => askClear(false)}
+        disabled={clearing}
+      >
+        {t.common.cancel}
+      </button>
+      <button class="update-check danger" onclick={clearPlayHistory} disabled={clearing}>
+        {t.settings.clearPlayHistory}
+      </button>
+    {:else}
+      <button class="update-check" bind:this={clearButton} onclick={() => askClear(true)}>
+        {t.settings.clearPlayHistory}
+      </button>
+    {/if}
   </div>
 </div>
 
@@ -194,6 +228,16 @@
   .update-check:disabled {
     opacity: 0.6;
     cursor: default;
+  }
+
+  .update-check.danger {
+    border-color: var(--danger) !important;
+    color: var(--danger);
+  }
+
+  .confirm {
+    align-self: center;
+    font-size: 13px;
   }
 
   .import-text {
