@@ -14,7 +14,6 @@ use std::borrow::Cow;
 use std::time::Instant;
 
 use serde::Serialize;
-use tauri::Emitter;
 use tokio::sync::oneshot;
 
 use super::actor::{Cmd, Player};
@@ -242,7 +241,7 @@ impl Player {
 
     pub(super) fn emit_blind_test(&self) {
         let view = self.blind.as_ref().map(BlindTest::view);
-        if let Err(e) = self.app.emit("blind-test", view) {
+        if let Err(e) = self.outlet.emit("blind-test", view) {
             tracing::warn!("emitting blind-test: {e}");
         }
     }

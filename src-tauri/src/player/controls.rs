@@ -8,6 +8,8 @@ use crate::mpv::CacheSize;
 
 /// Below this, Previous goes to the previous track rather than the start of this one.
 const RESTART_THRESHOLD: f64 = 3.0;
+/// Closer to its end than this, a track was heard whole.
+const AT_END: f64 = 1.0;
 
 impl Player {
     pub(super) async fn skip_next(&mut self) {
@@ -47,7 +49,7 @@ impl Player {
         } else if self.state.loading {
             self.cancel_load().await;
         } else if let Some(id) = self.queue.current() {
-            self.load_current(id, self.state.time_pos);
+            self.load_current(id, self.resume_position());
         }
     }
 
@@ -70,7 +72,18 @@ impl Player {
                 self.cancel_load().await;
             }
         } else if !paused && let Some(id) = self.queue.current() {
-            self.load_current(id, self.state.time_pos);
+            self.load_current(id, self.resume_position());
+        }
+    }
+
+    /// Where Play loads a track the engine does not have: its position, or its start once it was
+    /// heard to the end (last track of the queue): there, it would end again at once.
+    fn resume_position(&self) -> f64 {
+        let (position, duration) = (self.state.time_pos, self.state.duration);
+        if self.state.ended || (duration > 0.0 && position > duration - AT_END) {
+            0.0
+        } else {
+            position
         }
     }
 
@@ -113,6 +126,8 @@ impl Player {
             }
         } else {
             self.state.time_pos = secs;
+            // Otherwise Play would start the last track over (`resume_position`).
+            self.state.ended = false;
             if self.state.loading {
                 self.pending_start = Some(secs);
             }

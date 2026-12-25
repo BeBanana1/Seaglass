@@ -2,7 +2,6 @@
 //! default device when the choice is unplugged, without losing that choice.
 
 use serde::Serialize;
-use tauri::Emitter;
 
 use super::actor::Player;
 use crate::engine::Op;
@@ -181,7 +180,7 @@ impl Player {
             .flatten();
         let lost = self.output.set_list(list, system_default);
         let devices = self.output.devices();
-        if let Err(e) = self.app.emit("audio-devices", &devices) {
+        if let Err(e) = self.outlet.emit("audio-devices", &devices) {
             tracing::warn!("cannot emit audio-devices: {e}");
         }
         // Unplugged during playback (gitea#348): pause before switching the output, so that

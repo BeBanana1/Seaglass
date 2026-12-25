@@ -6,6 +6,7 @@ pub mod blind;
 mod command;
 mod controls;
 mod dispatch;
+mod emit;
 pub mod eq;
 mod exclusive;
 pub mod handoff;
@@ -28,6 +29,8 @@ pub mod sleep;
 pub mod source;
 pub mod state;
 mod takeover;
+#[cfg(all(test, desktop))]
+pub(crate) mod tests;
 mod upgrade;
 pub mod volume;
 

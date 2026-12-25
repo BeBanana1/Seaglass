@@ -21,6 +21,8 @@ pub mod mpris;
 pub mod notify;
 #[cfg(desktop)]
 pub mod page_visibility;
+// The player's unit tests note the scrobbles instead of sending them (`player/emit.rs`).
+#[cfg_attr(test, allow(dead_code))]
 pub mod scrobble;
 #[cfg(windows)]
 pub mod smtc;

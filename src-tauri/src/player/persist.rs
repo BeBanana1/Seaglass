@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
 use super::actor::{Cmd, Player};
-use crate::integrations::scrobble;
 use crate::store::Play;
 use crate::tidal::models::{AlbumSummary, Track, TrackId};
 
@@ -245,7 +244,7 @@ impl Player {
             .on_position(track.id, duration, self.state.time_pos);
         // Start of the track announced to scrobbling services (gitea#431, #154) once it really plays.
         if !self.state.paused && self.listen.announce(track.id) {
-            scrobble::now_playing(track);
+            self.outlet.now_playing(track);
         }
         if counted.is_none() {
             return;
@@ -255,7 +254,7 @@ impl Player {
         };
         let album = album_of(track);
         let source = self.queue.source().cloned();
-        let track = track.clone();
+        let (track, outlet) = (track.clone(), self.outlet.clone());
         let format = self.state.played_format();
         let played_at = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -274,7 +273,7 @@ impl Player {
             if let Err(e) = store.add_play(&play) {
                 tracing::warn!("listen not recorded: {e}");
             }
-            scrobble::listened(&store, &track, started_at);
+            outlet.listened(&store, &track, started_at);
         });
     }
 }

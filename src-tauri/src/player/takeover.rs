@@ -32,6 +32,10 @@ impl Takeover {
                 }
             }
         });
+        Self::new(pushkin)
+    }
+
+    pub(super) fn new(pushkin: Pushkin) -> Self {
         Self {
             pushkin,
             claim: false,

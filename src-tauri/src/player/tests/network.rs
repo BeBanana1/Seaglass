@@ -1,0 +1,80 @@
+//! Lost connection (`network.rs`): the same track again, at the same place.
+
+use super::*;
+
+/// The pending try comes due, without waiting for its delay.
+async fn retry(rig: &mut Rig) {
+    let request = rig.player.load_req;
+    rig.cmd(Cmd::RetryConnection(request)).await;
+}
+
+#[tokio::test]
+async fn a_stream_cut_short_starts_again_where_it_stopped() {
+    let mut rig = Rig::preloaded(&[1, 2]).await;
+    rig.at(80.0).await;
+    rig.event(Event::Ended(End::Eof)).await;
+    // Neither the preloaded track nor the end of this one.
+    assert_eq!(rig.ops(), [Op::Stop]);
+    assert_eq!(rig.toasts(), ["info"]);
+    assert_eq!(rig.shown(), Some(1));
+    assert!(rig.player.state.loading);
+
+    retry(&mut rig).await;
+    rig.resolve().await;
+    assert_eq!(rig.ops(), [play(1, 80.0)]);
+}
+
+#[tokio::test]
+async fn a_stream_that_ends_early_twice_at_the_same_place_is_refused() {
+    let mut rig = Rig::playing(&[1, 2]).await;
+    rig.at(80.0).await;
+    rig.event(Event::Ended(End::Eof)).await;
+    retry(&mut rig).await;
+    rig.resolve().await;
+    rig.opened().await;
+    rig.at(80.2).await;
+    rig.toasts();
+    rig.event(Event::Ended(End::Eof)).await;
+    assert_eq!(rig.toasts(), ["error:unplayable"]);
+    assert_eq!(rig.shown(), Some(2));
+}
+
+#[tokio::test]
+async fn a_track_the_network_refuses_is_tried_again_rather_than_skipped() {
+    let mut rig = Rig::new();
+    rig.pick(&[1, 2], 0).await;
+    rig.resolve_with(Err(unresolved(true))).await;
+    assert_eq!(rig.toasts(), ["info"]);
+    for _ in 0..4 {
+        retry(&mut rig).await;
+        rig.resolve_with(Err(unresolved(true))).await;
+        assert_eq!(rig.toasts(), [""; 0], "said once");
+        assert!(rig.player.state.loading);
+    }
+    retry(&mut rig).await;
+    rig.resolve_with(Err(unresolved(true))).await;
+    assert_eq!(rig.toasts(), ["error"]);
+    assert!(rig.player.state.paused && !rig.player.state.loading);
+    assert_eq!(rig.shown(), Some(1));
+}
+
+#[tokio::test]
+async fn pause_drops_the_pending_try_and_play_starts_it_at_once() {
+    let mut rig = Rig::playing(&[1]).await;
+    rig.at(80.0).await;
+    rig.event(Event::Ended(End::Network(None))).await;
+    let request = rig.player.load_req;
+    rig.cmd(Cmd::TogglePause).await;
+    assert!(rig.player.state.paused);
+    rig.cmd(Cmd::RetryConnection(request)).await;
+    assert!(!rig.player.state.loading);
+
+    rig.cmd(Cmd::TogglePause).await;
+    rig.resolve().await;
+    rig.opened().await;
+    rig.event(Event::Ended(End::Network(None))).await;
+    rig.ops();
+    rig.cmd(Cmd::SetPaused(false)).await;
+    rig.resolve().await;
+    assert_eq!(rig.ops(), [play(1, 80.0)]);
+}

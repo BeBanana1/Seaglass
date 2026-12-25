@@ -111,6 +111,17 @@ impl TidalClient {
         })
     }
 
+    /// Signed out for good: every request fails at once, without the network nor the stored
+    /// session of this computer (which `with` alone would restore).
+    #[cfg(all(test, desktop))]
+    pub(crate) fn signed_out() -> Self {
+        let client = Self::with(ClientCredentials::none()).expect("HTTP client");
+        client
+            .restored
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        client
+    }
+
     /// Metadata of a track, from the cache if possible.
     pub async fn track(&self, id: TrackId) -> Result<Track> {
         if let Some(track) = self.cache.get(id) {

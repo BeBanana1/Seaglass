@@ -22,11 +22,13 @@ pub struct MpvEngine {
 
 /// What it takes to start mpv: its dedicated config and the process guard (stopped when
 /// the app exits and before an update).
+#[cfg_attr(test, allow(dead_code))] // The tests have their own (`engine.rs`).
 pub struct Launch {
     pub conf: std::path::PathBuf,
     pub process: Arc<ProcessGuard>,
 }
 
+#[cfg_attr(test, allow(dead_code))]
 impl Launch {
     pub async fn start(
         &self,
