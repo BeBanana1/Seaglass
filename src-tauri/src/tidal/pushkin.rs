@@ -74,6 +74,13 @@ impl Pushkin {
         (Self { control }, taken_rx)
     }
 
+    /// No connection: what would have been sent comes out of the receiver.
+    #[cfg(all(test, desktop))]
+    pub(crate) fn recorded() -> (Self, mpsc::UnboundedReceiver<Playback>) {
+        let (control, sent) = mpsc::unbounded_channel();
+        (Self { control }, sent)
+    }
+
     /// Never waits: playback does not depend on the connection.
     pub fn send(&self, playback: Playback) {
         let _ = self.control.send(playback);

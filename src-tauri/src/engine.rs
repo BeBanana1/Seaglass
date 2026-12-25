@@ -151,12 +151,16 @@ pub(crate) trait Engine {
 }
 
 /// End-to-end tests (#111): a fake engine, no mpv.
-#[cfg(all(desktop, feature = "e2e"))]
+#[cfg(all(desktop, feature = "e2e", not(test)))]
 pub use crate::e2e::engine::{FakeEngine as ActiveEngine, Launch};
 #[cfg(mobile)]
 pub use crate::media3::{Launch, Media3Engine as ActiveEngine};
-#[cfg(all(desktop, not(feature = "e2e")))]
+#[cfg(all(desktop, not(feature = "e2e"), not(test)))]
 pub use crate::mpv::engine::{Launch, MpvEngine as ActiveEngine};
+
+/// Unit tests of the player actor: an engine that notes what it is asked and says nothing.
+#[cfg(all(desktop, test))]
+pub use crate::player::tests::engine::{Launch, SilentEngine as ActiveEngine};
 
 /// Engine problem to show as a banner after a failed launch or a stop (gitea#92).
 pub fn diagnose() -> Option<crate::mpv::MpvIssue> {

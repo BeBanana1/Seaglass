@@ -113,7 +113,9 @@ impl ThumbView {
 /// The actor's observer: only wakes the main thread up when the view changes (the state
 /// arrives at ~4 Hz during playback).
 pub struct ThumbBarHandle {
-    app: AppHandle<Wry>,
+    /// Draws the buttons on the main thread. A closure rather than the app's handle, which the
+    /// unit tests of the player cannot link (`docs/player.md`).
+    show: Box<dyn Fn(ThumbView) + Send + Sync>,
     last: Mutex<Option<ThumbView>>,
 }
 
@@ -127,12 +129,7 @@ impl ThumbBarHandle {
             return;
         }
         *last = Some(view);
-        let _ = self.app.run_on_main_thread(move || {
-            with_bar(|bar| {
-                bar.view = view;
-                bar.refresh();
-            });
-        });
+        (self.show)(view);
     }
 }
 
@@ -199,8 +196,17 @@ pub fn start(
         BAR.with(|bar| bar.borrow_mut().take());
         return Err("could not subclass the window".to_owned());
     }
+    let app = app.clone();
+    let show = move |view| {
+        let _ = app.run_on_main_thread(move || {
+            with_bar(|bar| {
+                bar.view = view;
+                bar.refresh();
+            });
+        });
+    };
     Ok(ThumbBarHandle {
-        app: app.clone(),
+        show: Box::new(show),
         last: Mutex::new(None),
     })
 }

@@ -9,7 +9,6 @@
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use tauri::Emitter;
 
 use super::actor::Player;
 use super::normalize::Normalization;
@@ -236,7 +235,7 @@ impl Player {
         let Some(store) = self.store.as_ref().map(Arc::clone) else {
             return;
         };
-        let app = self.app.clone();
+        let outlet = self.outlet.clone();
         // Chained in FIFO order and under the lock, off the actor: back-to-back device switches
         // persist in order, and a save from Settings › Playback in between is not overwritten (#269).
         let previous = self.last_profile_save.take();
@@ -258,7 +257,7 @@ impl Player {
             .await;
             match saved {
                 Ok(Ok(())) => {
-                    if let Err(e) = app.emit("playback-settings", ()) {
+                    if let Err(e) = outlet.emit("playback-settings", ()) {
                         tracing::warn!("emitting playback-settings: {e}");
                     }
                 }

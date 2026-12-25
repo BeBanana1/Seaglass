@@ -27,7 +27,7 @@ pub mod remote;
 mod rules;
 mod server;
 #[cfg(test)]
-mod testing;
+pub(crate) mod testing;
 mod view;
 
 use std::collections::HashMap;

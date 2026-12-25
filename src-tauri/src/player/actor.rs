@@ -8,11 +8,11 @@ use std::time::{Duration, Instant};
 
 use rand::SeedableRng;
 use rand::rngs::StdRng;
-use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 use tokio::sync::mpsc;
 
-use super::blind::{self, BlindTest};
+use super::blind::BlindTest;
+use super::emit::Outlet;
 use super::eq::Equalizer;
 use super::listen::ListenTracker;
 use super::network::NetworkRetry;
@@ -25,33 +25,16 @@ use super::quality::QualityPolicy;
 use super::queue::Queue;
 use super::radio::AutoRadio;
 use super::settings::{HiresUpgrade, PlaybackSettings};
-use super::source::PlaySource;
-use super::state::{PlayerState, QueueView};
+use super::state::PlayerState;
 use super::takeover::Takeover;
 use crate::engine::{self, ActiveEngine, Event, Launch};
-use crate::i18n::trf;
 use crate::integrations::Observers;
 use crate::mpv::{MpvIssue, serve::ManifestServer};
 use crate::store::Store;
 use crate::tidal::TidalClient;
-use crate::tidal::models::{PlaybackSession, RadioSeed, StreamFormat, Track, TrackId};
-
-/// Minimum interval between two events that only change `time_pos` (~4 Hz).
-const TIME_EMIT_INTERVAL: Duration = Duration::from_millis(250);
-/// Number of context tracks sent to the UI in `queue-state`.
-const UPCOMING_LIMIT: usize = 50;
+use crate::tidal::models::{PlaybackSession, StreamFormat, Track, TrackId};
 
 pub use super::command::{Cmd, Slot};
-
-#[derive(Clone, Serialize)]
-struct Toast {
-    level: &'static str,
-    message: String,
-    /// Refusal by the player (easter egg gitea#399): the UI may dress it up per theme, the
-    /// message stays this one.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    kind: Option<&'static str>,
-}
 
 /// Load barrier after `Op::Play` (#269): ignores events from the replaced file until the
 /// engine reports the new file (`Started` with a matching id, or `Loaded` when no id exists).
@@ -63,7 +46,7 @@ pub(super) enum Opening {
 }
 
 pub(super) struct Player {
-    pub(super) app: AppHandle,
+    pub(super) outlet: Outlet,
     pub(super) tidal: Arc<TidalClient>,
     pub(super) store: Option<Arc<Store>>,
     pub(super) tx: mpsc::Sender<Cmd>,
@@ -79,9 +62,10 @@ pub(super) struct Player {
     /// (gitea#349).
     pub(super) undo_queue: Option<Queue>,
     pub(super) state: PlayerState,
-    emitted: PlayerState,
-    last_emit: Instant,
-    changes: tokio::sync::watch::Sender<u64>,
+    /// Last state sent to the UI, and when (`emit.rs`).
+    pub(super) emitted: PlayerState,
+    pub(super) last_emit: Instant,
+    pub(super) changes: tokio::sync::watch::Sender<u64>,
     pub(super) state_changed: bool,
     /// Counters that invalidate resolutions gone stale.
     pub(super) load_req: u64,
@@ -154,6 +138,24 @@ pub(super) struct Player {
     pub(super) observers: Observers,
 }
 
+/// What the actor is handed or started before it runs. Everything else in `Player` comes from
+/// the settings (`Player::new`): the tests build the same player from their own parts.
+pub(super) struct Parts {
+    pub(super) outlet: Outlet,
+    pub(super) tidal: Arc<TidalClient>,
+    pub(super) store: Option<Arc<Store>>,
+    pub(super) tx: mpsc::Sender<Cmd>,
+    pub(super) engine: Result<ActiveEngine, String>,
+    pub(super) mpv_issue: Option<MpvIssue>,
+    pub(super) exclusive: bool,
+    pub(super) launch: Launch,
+    pub(super) events_tx: mpsc::Sender<Event>,
+    pub(super) server: Option<ManifestServer>,
+    pub(super) output: Output,
+    pub(super) takeover: Takeover,
+    pub(super) changes: tokio::sync::watch::Sender<u64>,
+}
+
 pub fn spawn(
     app: AppHandle,
     tidal: Arc<TidalClient>,
@@ -181,7 +183,6 @@ pub fn spawn(
             .await
             .unwrap_or_else(|_| (PlaybackSettings::default(), Vec::new(), Ok(None), Ok(None)));
         let output = Output::new(settings.audio_device.clone());
-        let device_profiles = Profiles::new(settings.device_profiles, stored_profiles);
         let exclusive = super::exclusive::supported() && settings.exclusive;
         let mut engine = launch
             .start(
@@ -209,28 +210,66 @@ pub fn spawn(
         #[cfg(mobile)]
         let server: Option<ManifestServer> = None;
         let takeover = Takeover::start(Arc::clone(&tidal), actor_tx.clone());
-        let mut player = Player {
-            app,
+        let parts = Parts {
+            outlet: app.into(),
             tidal,
             store,
             tx: actor_tx,
             engine,
+            mpv_issue,
+            exclusive,
             launch,
             events_tx,
-            last_restart: None,
             server,
-            rng: StdRng::from_os_rng(),
+            output,
+            takeover,
+            changes: changes_tx,
+        };
+        let rng = StdRng::from_os_rng();
+        let mut player = Player::new(parts, &settings, stored_profiles, rng);
+        player.apply_restored(restored_volume, restored_player);
+        if may_resume && settings.resume_on_launch {
+            player.resume_when_signed_in();
+        }
+        player.apply_loop_file().await;
+        player.apply_volume().await;
+        player.run(rx, events_rx).await;
+    });
+    (tx, changes_rx)
+}
+
+impl Player {
+    /// A player at rest: empty queue, nothing loaded.
+    pub(super) fn new(
+        parts: Parts,
+        settings: &PlaybackSettings,
+        stored_profiles: Vec<profiles::Entry>,
+        rng: StdRng,
+    ) -> Self {
+        let equalizer = Equalizer::new(settings.equalizer.clone());
+        Self {
+            outlet: parts.outlet,
+            tidal: parts.tidal,
+            store: parts.store,
+            tx: parts.tx,
+            engine: parts.engine,
+            launch: parts.launch,
+            events_tx: parts.events_tx,
+            last_restart: None,
+            server: parts.server,
+            rng,
             queue: Queue::default(),
             undo_queue: None,
             state: PlayerState {
                 idle: true,
-                exclusive,
-                mpv_issue,
+                exclusive: parts.exclusive,
+                mpv_issue: parts.mpv_issue,
+                equalizer: equalizer.applied_name(),
                 ..PlayerState::default()
             },
             emitted: PlayerState::default(),
             last_emit: Instant::now(),
-            changes: changes_tx,
+            changes: parts.changes,
             state_changed: false,
             load_req: 0,
             preload_req: 0,
@@ -247,15 +286,15 @@ pub fn spawn(
             retried: None,
             failures: 0,
             network: NetworkRetry::default(),
-            quality: QualityPolicy::new(&settings),
+            quality: QualityPolicy::new(settings),
             hires_upgrade: settings.hires_upgrade,
             hires_answers: HashMap::new(),
             offer_req: 0,
-            normalizer: Normalizer::new(settings.normalization, exclusive),
-            equalizer: Equalizer::new(settings.equalizer.clone()),
-            output,
+            normalizer: Normalizer::new(settings.normalization, parts.exclusive),
+            equalizer,
+            output: parts.output,
             pause_on_unplug: settings.pause_on_unplug,
-            profiles: device_profiles,
+            profiles: Profiles::new(settings.device_profiles, stored_profiles),
             sleep_deadline: None,
             radio: AutoRadio::new(settings.auto_radio),
             queue_dirty: true,
@@ -270,22 +309,11 @@ pub fn spawn(
             playlog: PlayLogTracker::default(),
             blind: None,
             blind_dirty: false,
-            takeover,
+            takeover: parts.takeover,
             observers: Observers::default(),
-        };
-        player.state.equalizer = player.equalizer.applied_name();
-        player.apply_restored(restored_volume, restored_player);
-        if may_resume && settings.resume_on_launch {
-            player.resume_when_signed_in();
         }
-        player.apply_loop_file().await;
-        player.apply_volume().await;
-        player.run(rx, events_rx).await;
-    });
-    (tx, changes_rx)
-}
+    }
 
-impl Player {
     async fn run(mut self, mut cmds: mpsc::Receiver<Cmd>, mut events: mpsc::Receiver<Event>) {
         let mut tick = tokio::time::interval(Duration::from_secs(1));
         // Back after a quiet spell: one tick right away, not one per second missed.
@@ -317,7 +345,7 @@ impl Player {
     /// The one-second tick has something to check (#276): a save to write, a sleep timer, a
     /// blind test reveal or a stall to watch. Otherwise the actor sleeps until a command or an
     /// engine event: paused with everything saved, it no longer wakes the phone every second.
-    fn tick_due(&self) -> bool {
+    pub(super) fn tick_due(&self) -> bool {
         (self.store.is_some()
             && (self.persist_queue
                 || self.persist_position
@@ -351,108 +379,5 @@ impl Player {
             ids.extend(blind.saved.referenced_ids());
         }
         self.tidal.cache.set_pinned(ids);
-    }
-
-    /// The user's queue, the one set aside during a blind test (gitea#434).
-    pub(super) fn queue_view(&self) -> QueueView {
-        let queue = self.main_queue();
-        QueueView {
-            manual: self.tidal.cache.get_many(queue.manual()),
-            upcoming: self
-                .tidal
-                .cache
-                .get_many(queue.upcoming_context(UPCOMING_LIMIT)),
-            radio: queue.radio().and_then(|id| self.tidal.cache.get(id)),
-            source: self.play_source(),
-        }
-    }
-
-    /// "Playing from" (gitea#124): the automatic radio if the current track comes from it, else
-    /// the source given with the context.
-    fn play_source(&self) -> Option<PlaySource> {
-        let queue = self.main_queue();
-        match queue.radio_playing() {
-            Some(seed) => self.tidal.cache.get(seed).map(|track| PlaySource::Radio {
-                seed: RadioSeed::Track,
-                id: seed.0,
-                title: trf!("Radio de {}", "{} radio", track.title),
-            }),
-            None => queue.source().cloned(),
-        }
-    }
-
-    fn emit(&mut self) {
-        let playing = self.blind.is_some();
-        let queue = self.main_queue();
-        let (shuffle, repeat) = (queue.shuffle(), queue.repeat());
-        let s = &mut self.state;
-        s.shuffle = shuffle;
-        s.repeat = repeat;
-        // Blind test: Previous replays the clip, Next skips the round.
-        s.has_previous = playing || self.queue.has_previous();
-        s.has_next = playing || self.queue.peek_next().is_some();
-        s.blind_test = playing;
-        s.next_ready = self.next.is_loaded();
-        s.soundtrack = s
-            .track
-            .as_ref()
-            .is_some_and(|t| crate::tidal::soundtracks::is_soundtrack(t.album.id));
-
-        let blind_changed = std::mem::take(&mut self.blind_dirty);
-        if blind_changed {
-            self.emit_blind_test();
-        }
-        let queue_changed = self.queue_dirty;
-        if self.queue_dirty {
-            self.queue_dirty = false;
-            if let Err(e) = self.app.emit("queue-state", self.queue_view()) {
-                tracing::warn!("emitting queue-state: {e}");
-            }
-        }
-        let force = std::mem::take(&mut self.state_changed);
-        // Without the track while a blind test round is not revealed (gitea#434).
-        let state = blind::public_state(&self.state, self.masks_track());
-        let time_only = self.emitted.differs_only_by_time(&state);
-        let state_differs = *state != self.emitted;
-        if force || queue_changed || blind_changed || (state_differs && !time_only) {
-            self.changes.send_modify(|v| *v = v.wrapping_add(1));
-        }
-        if !state_differs || (time_only && !force && self.last_emit.elapsed() < TIME_EMIT_INTERVAL)
-        {
-            return;
-        }
-        if let Err(e) = self.app.emit("player-state", &*state) {
-            tracing::warn!("emitting player-state: {e}");
-        }
-        self.observers.notify(&state);
-        if time_only {
-            self.emitted.time_pos = state.time_pos;
-            self.emitted.cached = state.cached;
-        } else {
-            self.emitted = state.into_owned();
-        }
-        self.last_emit = Instant::now();
-    }
-
-    pub(super) fn toast(&self, level: &'static str, message: String) {
-        self.toast_kind(level, None, message);
-    }
-
-    /// Toast of a named refusal (`unplayable`, `stopped`), see `Toast::kind`.
-    pub(super) fn toast_kind(
-        &self,
-        level: &'static str,
-        kind: Option<&'static str>,
-        message: String,
-    ) {
-        tracing::warn!("{message}");
-        let _ = self.app.emit(
-            "toast",
-            Toast {
-                level,
-                message,
-                kind,
-            },
-        );
     }
 }
