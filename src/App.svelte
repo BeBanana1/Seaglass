@@ -21,10 +21,11 @@
   import { platform } from "./lib/platform.svelte";
   import { initWindow } from "./lib/stores/window.svelte";
   import { initBackButton } from "./lib/backButton";
-  import { back, canGoBack, current, go, nav, openSettings } from "./lib/stores/nav.svelte";
+  import { back, canGoBack, current, go, openSettings } from "./lib/stores/nav.svelte";
   import { Shell } from "./app/shell.svelte";
   import { canClose, closeTop } from "./app/back";
   import { listenOutside, openShared } from "./app/outside";
+  import { ScrollMemory } from "./app/scrollMemory";
   import { initKeyboard } from "./app/typing.svelte";
   import {
     onContextmenu,
@@ -173,11 +174,16 @@
     document.documentElement.dataset.playing = String(player.playing);
   });
 
-  // Every page change starts from the top.
-  $effect(() => {
-    void nav.stack.length;
+  // Every page opens at the top; Back and Forward return to where it was left. Read before the
+  // page is replaced (`$effect.pre`), set once the new one is in place.
+  const scroll = new ScrollMemory();
+  $effect.pre(() => {
     void current();
-    main?.scrollTo({ top: 0 });
+    untrack(() => main && scroll.leave(main.scrollTop));
+  });
+  $effect(() => {
+    const entry = current();
+    if (main) scroll.enter(entry, main);
   });
 
   // Closed another way (Esc, shortcut, shared link): the mark must not outlive it.

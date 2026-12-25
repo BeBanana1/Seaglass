@@ -220,11 +220,11 @@ pub async fn import_settings(
     let _ui_guard = super::UI_SETTINGS_LOCK.lock().await;
     let _pb_guard = crate::player::settings::PLAYBACK_SETTINGS_LOCK.lock().await;
     let store_for_load = store.clone();
-    let current =
-        tokio::task::spawn_blocking(move || PlaybackSettings::load(Some(&store_for_load)))
-            .await
-            .map_err(err)?;
-    let before = super::read(&state).await;
+    let current = tokio::task::spawn_blocking(move || PlaybackSettings::try_load(&store_for_load))
+        .await
+        .map_err(err)?
+        .map_err(err)?;
+    let before = super::read_to_change(&state).await?;
     let (ui, playback, report) = import(&text, &before, &current, cfg!(desktop))?;
     super::store_and_apply(&app, &state, &ui).await?;
     super::super::shortcuts::sync(&ui.pins);

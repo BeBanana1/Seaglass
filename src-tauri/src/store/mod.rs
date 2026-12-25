@@ -21,6 +21,7 @@ use crate::player::queue::Queue;
 use crate::player::volume::Volume;
 use crate::tidal::models::{Track, TrackId};
 
+mod fields;
 mod formats;
 mod moments;
 mod playlogs;
@@ -197,13 +198,18 @@ impl Store {
     /// JSON value of a setting (`None` if it was never saved). Read once from the
     /// database, then from memory.
     pub fn get_setting<T: serde::de::DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
+        let json = self.setting_json(key)?;
+        Ok(json.map(|j| serde_json::from_str(&j)).transpose()?)
+    }
+
+    fn setting_json(&self, key: &str) -> Result<Option<String>> {
         let cached = self
             .settings
             .lock()
             .map_err(|_| StoreError::Poisoned)?
             .get(key)
             .cloned();
-        let json = match cached {
+        Ok(match cached {
             Some(json) => json,
             None => {
                 let db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
@@ -217,8 +223,7 @@ impl Store {
                     .insert(key.to_owned(), json.clone());
                 json
             }
-        };
-        Ok(json.map(|j| serde_json::from_str(&j)).transpose()?)
+        })
     }
 
     pub fn set_setting<T: Serialize>(&self, key: &str, value: &T) -> Result<()> {

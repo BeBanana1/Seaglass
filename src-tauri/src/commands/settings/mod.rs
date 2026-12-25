@@ -202,7 +202,8 @@ impl UiSettings {
     }
 }
 
-/// Saved settings; unreadable (older version, unknown value): defaults.
+/// Saved settings; a field that cannot be read (another version's value) takes its default
+/// (`Store::load_fields`).
 pub(crate) fn load(state: &AppState) -> UiSettings {
     load_from(state.store.as_deref())
 }
@@ -211,12 +212,16 @@ pub(crate) fn load_from(store: Option<&Store>) -> UiSettings {
     let Some(store) = store else {
         return UiSettings::default();
     };
-    let mut settings = store
-        .get_setting::<UiSettings>(KEY_UI)
-        .unwrap_or_default()
-        .unwrap_or_default();
+    try_load(store).unwrap_or_else(|e| {
+        tracing::warn!("interface settings not read, using defaults: {e}");
+        UiSettings::default()
+    })
+}
+
+fn try_load(store: &Store) -> crate::store::Result<UiSettings> {
+    let mut settings: UiSettings = store.load_fields(KEY_UI, |_| {})?;
     settings.migrate_accent();
-    settings
+    Ok(settings)
 }
 
 /// `load`, off the async workers: a read may wait on SQLite's lock (#269).
@@ -227,14 +232,30 @@ pub(super) async fn read(state: &AppState) -> UiSettings {
         .unwrap_or_default()
 }
 
+/// `read` for a command that then saves: a database that cannot be read is an error, otherwise
+/// the defaults would replace every setting still in it.
+pub(super) async fn read_to_change(state: &AppState) -> CmdResult<UiSettings> {
+    let Some(store) = state.store.clone() else {
+        return Err(no_database());
+    };
+    tokio::task::spawn_blocking(move || try_load(&store))
+        .await
+        .map_err(err)?
+        .map_err(err)
+}
+
+fn no_database() -> String {
+    tr(
+        "base SQLite indisponible, réglage non enregistré",
+        "SQLite database unavailable, setting not saved",
+    )
+    .into()
+}
+
 /// Saves off the async workers, like `read` (#269).
 async fn save(state: &AppState, settings: &UiSettings) -> CmdResult<()> {
     let Some(store) = state.store.clone() else {
-        return Err(tr(
-            "base SQLite indisponible, réglage non enregistré",
-            "SQLite database unavailable, setting not saved",
-        )
-        .into());
+        return Err(no_database());
     };
     let settings = settings.clone();
     tokio::task::spawn_blocking(move || store.set_setting(KEY_UI, &settings))
@@ -339,7 +360,7 @@ pub async fn language() -> CmdResult<Lang> {
 #[tauri::command]
 pub async fn set_language(state: State<'_, AppState>, language: LanguagePref) -> CmdResult<Lang> {
     let _guard = UI_SETTINGS_LOCK.lock().await;
-    let mut settings = read(&state).await;
+    let mut settings = read_to_change(&state).await?;
     settings.language = language;
     save(&state, &settings).await?;
     let lang = language.resolve();
@@ -369,7 +390,7 @@ pub async fn set_home_layout(
     sections: Vec<SectionPref>,
 ) -> CmdResult<HomeLayout> {
     let _guard = UI_SETTINGS_LOCK.lock().await;
-    let mut settings = read(&state).await;
+    let mut settings = read_to_change(&state).await?;
     settings.home.update(&sections).map_err(err)?;
     save(&state, &settings).await?;
     Ok(settings.home)
@@ -379,7 +400,7 @@ pub async fn set_home_layout(
 #[tauri::command]
 pub async fn set_home_featured(state: State<'_, AppState>, shown: bool) -> CmdResult<HomeLayout> {
     let _guard = UI_SETTINGS_LOCK.lock().await;
-    let mut settings = read(&state).await;
+    let mut settings = read_to_change(&state).await?;
     settings.home.featured_hidden = !shown;
     save(&state, &settings).await?;
     Ok(settings.home)
@@ -389,7 +410,7 @@ pub async fn set_home_featured(state: State<'_, AppState>, shown: bool) -> CmdRe
 #[tauri::command]
 pub async fn reset_home_layout(state: State<'_, AppState>) -> CmdResult<HomeLayout> {
     let _guard = UI_SETTINGS_LOCK.lock().await;
-    let mut settings = read(&state).await;
+    let mut settings = read_to_change(&state).await?;
     settings.home = HomeLayout::default();
     save(&state, &settings).await?;
     Ok(settings.home)
@@ -400,7 +421,7 @@ pub async fn reset_home_layout(state: State<'_, AppState>) -> CmdResult<HomeLayo
 #[tauri::command]
 pub async fn set_pins(state: State<'_, AppState>, pins: Vec<Pin>) -> CmdResult<Vec<Pin>> {
     let _guard = UI_SETTINGS_LOCK.lock().await;
-    let mut settings = read(&state).await;
+    let mut settings = read_to_change(&state).await?;
     settings.pins = pins::normalize(pins).map_err(err)?;
     save(&state, &settings).await?;
     super::shortcuts::sync(&settings.pins);
@@ -417,7 +438,7 @@ pub async fn set_list_sort(
     sort: Option<TrackSort>,
 ) -> CmdResult<Vec<ListSort>> {
     let _guard = UI_SETTINGS_LOCK.lock().await;
-    let mut settings = read(&state).await;
+    let mut settings = read_to_change(&state).await?;
     sorts::update(&mut settings.sorts, &list, sort).map_err(err)?;
     save(&state, &settings).await?;
     Ok(settings.sorts)
@@ -512,5 +533,21 @@ mod tests {
         assert!(s.home.hidden.contains("B"));
         let back: UiSettings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);
+    }
+
+    /// The theme of a later version, read by this one: the pins and sorts stay.
+    #[test]
+    fn an_unknown_theme_keeps_the_other_settings() {
+        let store = Store::in_memory().unwrap();
+        let mut saved = UiSettings {
+            close_action: CloseAction::Tray,
+            ..UiSettings::default()
+        };
+        saved.home.featured_hidden = true;
+        let mut json = serde_json::to_value(&saved).unwrap();
+        json["theme"] = "from-a-later-version".into();
+        store.set_setting(KEY_UI, &json).unwrap();
+        let read = try_load(&store).unwrap();
+        assert_eq!(read, saved);
     }
 }
