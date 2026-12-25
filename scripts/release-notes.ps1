@@ -68,14 +68,15 @@ function Get-ChangeNotes {
 }
 
 # Before publishing: the version went through prepare-release.ps1 (its CHANGELOG.md section
-# carries the publication date, compiled into the app) and no note was merged since.
+# carries the publication date, compiled into the app) and no note was merged since. Throws
+# otherwise, like the other functions here: `Fail` belongs to the scripts that load this file.
 function Assert-ReleasePrepared([string]$version) {
     $redo = "run 'pnpm release:prepare' and merge its pull request first"
-    if (@(Get-ChangeNotes)) { Fail "changes/ holds notes that are not in ${version}: $redo" }
+    if (@(Get-ChangeNotes)) { throw "changes/ holds notes that are not in ${version}: $redo" }
     $path = Join-Path (Split-Path -Parent $PSScriptRoot) 'CHANGELOG.md'
     $title = "(?m)^## $([regex]::Escape($version)) \(published (\d{4}-\d{2}-\d{2})\)"
     $match = [regex]::Match([IO.File]::ReadAllText($path, [Text.Encoding]::UTF8), $title)
-    if (-not $match.Success) { Fail "CHANGELOG.md has no '## $version (published <date>)' section: $redo" }
+    if (-not $match.Success) { throw "CHANGELOG.md has no '## $version (published <date>)' section: $redo" }
     if ($match.Groups[1].Value -ne (Get-Date -Format 'yyyy-MM-dd')) {
         Write-Host "WARNING: CHANGELOG.md says $version was published on $($match.Groups[1].Value)" -ForegroundColor Yellow
     }

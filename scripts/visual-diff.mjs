@@ -17,7 +17,7 @@
 // The base is checked out in a temporary worktree, removed at the end. Exit code 1 if a page
 // changed. Browser: `preview-browser.mjs`.
 import { execFileSync, execSync, spawn } from "node:child_process";
-import { appendFileSync, mkdtempSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -192,6 +192,10 @@ function crop(image, { left, top, right, bottom }) {
 }
 
 // --- Report ------------------------------------------------------------------------------
+/** The subject of a commit goes into the page: `<key>` in it must not open a tag. */
+const escapeHtml = (text) =>
+  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
 function report(changed, total, from) {
   const percent = (c) => ((100 * c.count) / (c.before.width * c.before.height)).toFixed(2);
   const shown = changed.slice(0, MAX_SHOWN).map(
@@ -205,14 +209,15 @@ function report(changed, total, from) {
 <style>body{margin:24px;font:15px system-ui;color:#e8eeee;background:#14191b}h2{font-size:17px}
 small{font-weight:400;color:#9fb0b0}section>div{display:flex;gap:12px}figure{flex:1;min-width:0;margin:0}
 figcaption{margin-bottom:4px;color:#9fb0b0}img{max-width:100%;border:1px solid #3a4548}</style>
-<h1>${changed.length} of ${total} pages changed</h1><p>Compared with ${from}. Images are cropped to
+<h1>${changed.length} of ${total} pages changed</h1><p>Compared with ${escapeHtml(from)}. Images are cropped to
 the changed area.</p>${shown.join("\n")}${rest.length ? `<h2>Also changed</h2><ul>${rest.join("")}</ul>` : ""}</html>`;
 }
 
 // --- Run ---------------------------------------------------------------------------------
 const commit = git("rev-parse", "--verify", `${args.base}^{commit}`);
 const from = git("log", "-1", "--format=%h %s", commit);
-const baseDir = join(mkdtempSync(join(tmpdir(), "seaglass-visual-")), "base");
+const tempDir = mkdtempSync(join(tmpdir(), "seaglass-visual-"));
+const baseDir = join(tempDir, "base");
 const results = [];
 try {
   git("worktree", "add", "--detach", "--quiet", baseDir, commit);
@@ -247,7 +252,17 @@ try {
 } finally {
   for (const s of servers) s.kill();
   await sleep(300);
-  git("worktree", "remove", "--force", baseDir);
+  // A failure here must not hide the one that led here (a worktree that could not be added).
+  try {
+    git("worktree", "remove", "--force", baseDir);
+  } catch (e) {
+    log(`worktree not removed: ${e.message.split("\n")[0]}`);
+  }
+  try {
+    rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (e) {
+    log(`${tempDir} not removed: ${e.message}`);
+  }
 }
 
 const changed = results.filter(Boolean);
