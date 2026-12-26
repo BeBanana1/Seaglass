@@ -9,6 +9,7 @@
 mod dispatch;
 mod emit;
 pub(crate) mod engine;
+mod equalizer;
 mod exclusive;
 mod network;
 mod persist;

@@ -1,0 +1,2 @@
+- Equalizer: the sound follows the slider while it moves, without clicks (#364).
+- Desktop: equalizer computed in 64 bits, so that a band at 0 dB leaves the sound untouched (#364).

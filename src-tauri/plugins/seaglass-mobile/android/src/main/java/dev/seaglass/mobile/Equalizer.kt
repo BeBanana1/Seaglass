@@ -7,6 +7,7 @@ import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
@@ -44,6 +45,9 @@ internal class Equalizer {
     private var channels = 0
     private var applied: EqSpec? = null
     private var preampLinear = 1.0
+    /** Where `preampLinear` goes, by `preampStep` per frame (#364). */
+    private var preampTarget = 1.0
+    private var preampStep = 0.0
     private var stages: Array<Biquad> = emptyArray()
     private var output: ByteBuffer = EMPTY
 
@@ -72,7 +76,7 @@ internal class Equalizer {
     fun reset() {
         applied = null
         stages = emptyArray()
-        preampLinear = 1.0
+        setPreamp(1.0)
     }
 
     /**
@@ -86,10 +90,10 @@ internal class Equalizer {
         if (spec !== applied) {
             // `Playback` hands over a new, often equal, object with each gain change: once
             // compared, it is kept, so the next buffers compare references only (#276).
-            if (spec != applied) rebuild(spec) else applied = spec
+            if (spec != applied) apply(spec) else applied = spec
         }
         // Nothing to change (no profile, flat or invalid one): the input goes on as is (#276).
-        if (spec == null || (stages.isEmpty() && preampLinear == 1.0)) return null
+        if (spec == null || atRest()) return null
         val size = input.remaining()
         if (output.capacity() < size) {
             output = ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN)
@@ -141,16 +145,37 @@ internal class Equalizer {
         // A non-finite sample would stay in the filters' memory and silence the rest of the
         // track (#268): it plays as silence, alone.
         if (!sample.isFinite()) return 0.0
+        if (channel == 0 && preampLinear != preampTarget) stepPreamp()
         var s = sample * preampLinear
         for (stage in stages) s = stage.process(channel, s)
         return s
     }
 
-    private fun rebuild(spec: EqSpec?) {
+    private fun setPreamp(gain: Double) {
+        preampLinear = gain
+        preampTarget = gain
+    }
+
+    private fun stepPreamp() {
+        val next = preampLinear + preampStep
+        val done = if (preampStep > 0) next >= preampTarget else next <= preampTarget
+        preampLinear = if (done) preampTarget else next
+    }
+
+    /** Output equal to the input: 0 dB everywhere, and nothing left in the filters' memory. */
+    private fun atRest(): Boolean =
+        preampLinear == 1.0 && preampTarget == 1.0 && stages.all { it.atRest() }
+
+    /**
+     * New profile. Same filters with other gains, as when a slider moves (#364): they keep their
+     * memory and the preamp slides, a new memory or a jump of the preamp would click.
+     */
+    private fun apply(spec: EqSpec?) {
+        val playing = applied != null
         applied = spec
         if (spec == null) {
             stages = emptyArray()
-            preampLinear = 1.0
+            setPreamp(1.0)
             return
         }
         val rate = rate.toDouble()
@@ -158,23 +183,27 @@ internal class Equalizer {
         val gain = 10.0.pow(spec.preamp / 20.0)
         if (rate <= 0.0 || channels <= 0 || !gain.isFinite()) {
             stages = emptyArray()
-            preampLinear = 1.0
+            setPreamp(1.0)
             return
         }
-        preampLinear = gain
-        // A 0 dB filter does nothing; non-finite, non-positive Q/freq, or >= Nyquist are ignored.
-        stages = spec.filters
-            .filter {
-                it.gain.isFinite() &&
-                    it.gain != 0.0 &&
-                    it.freq.isFinite() &&
-                    it.freq > 0.0 &&
-                    it.freq < rate * 0.49 &&
-                    it.q.isFinite() &&
-                    it.q > 0.0
-            }
-            .map { Biquad(it, rate, channels) }
-            .toTypedArray()
+        // Non-finite, non-positive Q/freq, or >= Nyquist are ignored. A 0 dB filter is kept, for
+        // the slider that may move it.
+        val filters = spec.filters.filter {
+            it.gain.isFinite() &&
+                it.freq.isFinite() &&
+                it.freq > 0.0 &&
+                it.freq < rate * 0.49 &&
+                it.q.isFinite() &&
+                it.q > 0.0
+        }
+        if (playing && stages.size == filters.size && stages.indices.all { stages[it].fits(filters[it]) }) {
+            for (i in stages.indices) stages[i].tune(filters[i].gain)
+            preampTarget = gain
+            preampStep = (gain - preampLinear) / (rate * PREAMP_SLIDE_S)
+            return
+        }
+        setPreamp(gain)
+        stages = filters.map { Biquad(it, rate, channels) }.toTypedArray()
         Log.i(
             TAG,
             "equalizer: ${stages.size} filters at ${rate.toInt()} Hz, " +
@@ -183,17 +212,31 @@ internal class Equalizer {
     }
 
     /** Biquad in transposed direct form II, one memory per channel. */
-    private class Biquad(f: EqFilterSpec, rate: Double, channels: Int) {
-        private val b0: Double
-        private val b1: Double
-        private val b2: Double
-        private val a1: Double
-        private val a2: Double
+    private class Biquad(private val f: EqFilterSpec, private val rate: Double, channels: Int) {
+        private var b0 = 1.0
+        private var b1 = 0.0
+        private var b2 = 0.0
+        private var a1 = 0.0
+        private var a2 = 0.0
         private val z1 = DoubleArray(channels)
         private val z2 = DoubleArray(channels)
 
         init {
-            val a = 10.0.pow(f.gain / 40.0)
+            tune(f.gain)
+        }
+
+        /** Same filter as `other`, whatever the gain. */
+        fun fits(other: EqFilterSpec): Boolean =
+            f.kind == other.kind && f.freq == other.freq && f.q == other.q
+
+        /** At 0 dB, what is left of the previous gain fades out: below -180 dB, it is over. */
+        fun atRest(): Boolean =
+            b0 == 1.0 && b1 == a1 && b2 == a2 &&
+                z1.all { abs(it) < 1e-9 } && z2.all { abs(it) < 1e-9 }
+
+        /** Coefficients for `gain` dB, memory untouched. */
+        fun tune(gain: Double) {
+            val a = 10.0.pow(gain / 40.0)
             val w0 = 2 * PI * f.freq / rate
             val cw = cos(w0)
             val alpha = sin(w0) / (2 * f.q)
@@ -249,6 +292,8 @@ internal class Equalizer {
 
     private companion object {
         const val TAG = "SeaglassPlayback"
+        /** Time the preamp takes to reach a new gain, in seconds. */
+        const val PREAMP_SLIDE_S = 0.01
         val EMPTY: ByteBuffer = ByteBuffer.allocateDirect(0).order(ByteOrder.LITTLE_ENDIAN)
         val SUPPORTED = setOf(
             C.ENCODING_PCM_16BIT,

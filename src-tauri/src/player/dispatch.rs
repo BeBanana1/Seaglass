@@ -156,6 +156,8 @@ impl Player {
                 self.set_exclusive(settings.exclusive).await;
                 self.set_audio_device(settings.audio_device).await;
             }
+            Cmd::PreviewEqGains { profile, gains } => self.preview_eq_gains(profile, &gains).await,
+            Cmd::EndEqPreview => self.end_eq_preview().await,
             Cmd::AnswerHiresOffer(accept) => self.answer_hires_offer(accept).await,
             Cmd::SetSleepTimer(request) => self.set_sleep_timer(request).await,
             Cmd::HiresOffer { request, offer } => {

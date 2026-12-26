@@ -2,7 +2,7 @@
   // Active equalizer profile editor (gitea#428): curve, band sliders (#364), name, and the
   // detailed settings, folded by default.
   import { onDestroy, untrack } from "svelte";
-  import type { EqProfile } from "../../lib/ipc";
+  import { commands, type EqProfile } from "../../lib/ipc";
   import { defaultBands } from "../../lib/eqBands";
   import { effectivePreamp } from "../../lib/eqCurve";
   import { gainLabel } from "../../lib/format";
@@ -31,7 +31,14 @@
   const id = untrack(() => profile.id);
   const save = (change: Partial<EqProfile>) => onchange(id, change);
 
-  const draft = new GainDraft((filters) => save({ filters }));
+  const draft = new GainDraft(
+    (filters) => save({ filters }),
+    (filters) =>
+      commands.previewEqGains(
+        id,
+        filters.map((f) => f.gain),
+      ),
+  );
   /** Profile with the gains being set: everything here follows the slider. */
   const shown = $derived(draft.filters ? { ...profile, filters: draft.filters } : profile);
   onDestroy(() => void draft.saveNow());

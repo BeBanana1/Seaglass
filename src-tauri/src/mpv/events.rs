@@ -59,6 +59,9 @@ pub enum MpvEvent {
         reason: EndReason,
         error: Option<String>,
     },
+    /// mpv may have rebuilt its filters from the file's `af` option (#364): after a seek or a
+    /// loop (`playback-restart`), or with the output opened again (`audio-reconfig`).
+    FiltersRebuilt,
     /// The IPC pipe closed (mpv stopped or crashed).
     Disconnected,
 }
@@ -70,6 +73,7 @@ pub fn parse(msg: &Value) -> Option<MpvEvent> {
             msg.get("playlist_entry_id").and_then(Value::as_i64),
         )),
         "file-loaded" => Some(MpvEvent::FileLoaded),
+        "playback-restart" | "audio-reconfig" => Some(MpvEvent::FiltersRebuilt),
         "end-file" => Some(MpvEvent::EndFile {
             reason: match msg.get("reason").and_then(Value::as_str) {
                 Some("eof") => EndReason::Eof,

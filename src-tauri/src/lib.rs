@@ -317,6 +317,7 @@ pub fn run() {
             #[cfg(target_os = "android")]
             commands::settings::playback::quality_cap,
             commands::settings::equalizer::parse_autoeq,
+            commands::settings::equalizer::preview_eq_gains,
             commands::settings::playback::audio_devices,
             commands::settings::system::platform,
             commands::settings::system::autostart_enabled,

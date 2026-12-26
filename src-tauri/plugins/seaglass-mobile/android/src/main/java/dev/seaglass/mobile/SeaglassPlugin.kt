@@ -43,7 +43,7 @@ class EngineArgs {
     var on: Boolean? = null
     var level: Int? = null
     var muted: Boolean? = null
-    /** Equalizer (gitea#467) with `play` and `currentGain`; `null` = disabled. */
+    /** Equalizer (gitea#467) with `play`, `currentGain` and `previewGain`; `null` = disabled. */
     internal var eq: EqSpec? = null
     /** Correlates `started` back to the `play` operation (#269). */
     var playId: Long? = null

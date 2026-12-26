@@ -10,7 +10,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use super::actor::Player;
-use crate::engine::{Filters, Op};
+use crate::engine::{Engine, Filters, Op};
 
 /// Most filters per profile (AutoEQ gives 10; some corrections up to 15).
 pub const MAX_FILTERS: usize = 20;
@@ -64,6 +64,22 @@ fn within(v: f64, (min, max): (f64, f64)) -> bool {
     v.is_finite() && (min..=max).contains(&v)
 }
 
+/// Checks gains on their own, as they come from the sliders (#364).
+pub fn check_gains(gains: &[f64]) -> Result<(), Invalid> {
+    match gains.iter().position(|g| !within(*g, GAIN_RANGE)) {
+        Some(i) => Err(gain_out_of_range(i + 1)),
+        None => Ok(()),
+    }
+}
+
+fn gain_out_of_range(n: usize) -> Invalid {
+    Invalid(crate::i18n::trf!(
+        "filtre {} : gain hors de ±20 dB",
+        "filter {}: gain outside ±20 dB",
+        n
+    ))
+}
+
 impl Filter {
     /// Checks the bounds; `n` is the filter number (from 1) for the message.
     pub fn check(&self, n: usize) -> Result<(), Invalid> {
@@ -76,11 +92,7 @@ impl Filter {
             )));
         }
         if !within(self.gain, GAIN_RANGE) {
-            return Err(Invalid(trf!(
-                "filtre {} : gain hors de ±20 dB",
-                "filter {}: gain outside ±20 dB",
-                n
-            )));
+            return Err(gain_out_of_range(n));
         }
         if !within(self.q, Q_RANGE) {
             return Err(Invalid(trf!(
@@ -271,6 +283,8 @@ impl EqSettings {
 pub(super) struct Equalizer {
     pub(super) settings: EqSettings,
     applied: Option<Arc<EqProfile>>,
+    /// Applied profile with the gains being set on the sliders (#364): heard, not saved.
+    preview: Option<Arc<EqProfile>>,
 }
 
 /// Profile actually applied by the engine (mpv, or `Equalizer.kt` on Android).
@@ -281,7 +295,11 @@ fn engine_profile(settings: &EqSettings) -> Option<EqProfile> {
 impl Equalizer {
     pub(super) fn new(settings: EqSettings) -> Self {
         let applied = engine_profile(&settings).map(Arc::new);
-        Self { settings, applied }
+        Self {
+            settings,
+            applied,
+            preview: None,
+        }
     }
 
     /// Name of the applied profile, for the signal path.
@@ -291,6 +309,36 @@ impl Equalizer {
 
     pub(super) fn applied(&self) -> Option<Arc<EqProfile>> {
         self.applied.clone()
+    }
+
+    /// Profile heard on the current track: with the gains being set, if any.
+    fn heard(&self) -> Option<Arc<EqProfile>> {
+        self.preview.clone().or_else(|| self.applied.clone())
+    }
+
+    /// Gains set on the sliders of profile `id`; returns `true` if the sound changes. Only the
+    /// applied profile is heard, and only while `gains` has one gain per filter: otherwise the
+    /// profile was edited meanwhile.
+    fn preview(&mut self, id: u32, gains: &[f64]) -> bool {
+        let Some(applied) = self
+            .applied
+            .as_deref()
+            .filter(|p| p.id == id && p.filters.len() == gains.len())
+        else {
+            return false;
+        };
+        let mut profile = applied.clone();
+        for (filter, gain) in profile.filters.iter_mut().zip(gains) {
+            filter.gain = *gain;
+        }
+        let before = self.heard();
+        self.preview = (profile != *applied).then(|| Arc::new(profile));
+        self.heard() != before
+    }
+
+    /// Back to the saved gains; returns `true` if others were being heard.
+    fn end_preview(&mut self) -> bool {
+        self.preview.take().is_some()
     }
 
     /// New setting; returns `true` if the applied profile changed.
@@ -306,7 +354,7 @@ impl Equalizer {
 }
 
 impl Player {
-    /// Filters of a file: given normalization gain, current equalizer.
+    /// Filters of the preloaded file: given normalization gain, saved equalizer.
     pub(super) fn filters(&self, gain: Option<f64>) -> Filters {
         Filters {
             gain,
@@ -314,24 +362,74 @@ impl Player {
         }
     }
 
+    /// Filters of the current track: with the gains being set on the sliders (#364).
+    pub(super) fn current_filters(&self, gain: Option<f64>) -> Filters {
+        Filters {
+            gain,
+            eq: self.equalizer.heard(),
+        }
+    }
+
     /// Filters of the current track, set live (normalization or equalizer changed), then the
     /// preloaded track is removed so it is reloaded with its own.
     pub(super) async fn refresh_filters(&mut self) {
+        self.refresh_current_filters().await;
+        self.invalidate_next().await;
+    }
+
+    async fn refresh_current_filters(&mut self) {
         let gain = self.normalizer.current_gain();
         if self.loaded {
-            self.engine_op(Op::CurrentFilters(self.filters(gain))).await;
+            let filters = self.current_filters(gain);
+            self.engine_op(Op::CurrentFilters(filters)).await;
             self.state.normalization = gain;
         }
-        self.invalidate_next().await;
+    }
+
+    /// Gains of a slider being moved (#364): on the current track only. The preloaded one keeps
+    /// the saved gains, and is loaded again once the new ones are saved.
+    pub(super) async fn preview_eq_gains(&mut self, profile: u32, gains: &[f64]) {
+        if self.equalizer.preview(profile, gains) {
+            self.send_preview().await;
+        }
+    }
+
+    /// The track that starts was preloaded with the saved gains.
+    pub(super) async fn preview_after_advance(&mut self) {
+        if self.equalizer.preview.is_some() {
+            self.send_preview().await;
+        }
+    }
+
+    async fn send_preview(&mut self) {
+        if !self.loaded {
+            return;
+        }
+        let filters = self.current_filters(self.normalizer.current_gain());
+        // No toast: there would be one per step of the slider.
+        if let Ok(engine) = &self.engine
+            && let Err(e) = engine.apply(Op::PreviewFilters(filters)).await
+        {
+            tracing::warn!("equalizer gains not heard: {e}");
+        }
+    }
+
+    pub(super) async fn end_eq_preview(&mut self) {
+        if self.equalizer.end_preview() {
+            self.refresh_current_filters().await;
+        }
     }
 
     /// New equalizer setting.
     pub(super) async fn set_equalizer(&mut self, settings: EqSettings) {
+        let previewed = self.equalizer.end_preview();
         let changed = self.equalizer.set(settings);
         self.state.equalizer = self.equalizer.applied_name();
         self.note_device_profile();
         if changed {
             self.refresh_filters().await;
+        } else if previewed {
+            self.refresh_current_filters().await;
         }
     }
 }
@@ -464,6 +562,45 @@ mod tests {
         assert!(eq.set(more));
         assert!(eq.set(off));
         assert!(eq.applied().is_none());
+    }
+
+    #[test]
+    fn a_preview_is_heard_without_touching_the_saved_profile() {
+        let saved = profile(1, vec![pk(100.0, 2.0, 1.0), pk(1000.0, 0.0, 1.0)]);
+        let settings = EqSettings {
+            enabled: true,
+            active: Some(1),
+            profiles: vec![saved.clone(), profile(2, vec![pk(100.0, 1.0, 1.0)])],
+        };
+        let mut eq = Equalizer::new(settings.clone());
+        assert!(eq.preview(1, &[2.0, 6.0]));
+        assert!(!eq.preview(1, &[2.0, 6.0]), "already heard");
+        let heard = eq.heard().unwrap();
+        assert_eq!(heard.filters[1].gain, 6.0);
+        assert_eq!(heard.effective_preamp(), -6.0, "the preamp follows");
+        assert_eq!(eq.applied().as_deref(), Some(&saved));
+
+        // Another profile, or filters added or removed meanwhile.
+        assert!(!eq.preview(2, &[5.0]));
+        assert!(!eq.preview(1, &[5.0]));
+        assert_eq!(eq.heard(), Some(heard));
+
+        assert!(eq.preview(1, &[2.0, 0.0]), "back to the saved gains");
+        assert!(!eq.end_preview(), "nothing left to undo");
+
+        eq.set(EqSettings {
+            enabled: false,
+            ..settings
+        });
+        assert!(!eq.preview(1, &[2.0, 6.0]), "equalizer off");
+    }
+
+    #[test]
+    fn preview_gains_are_checked() {
+        assert!(check_gains(&[-20.0, 0.0, 20.0]).is_ok());
+        for bad in [20.5, -21.0, f64::NAN, f64::INFINITY] {
+            assert!(check_gains(&[0.0, bad]).is_err(), "{bad}");
+        }
     }
 
     #[test]

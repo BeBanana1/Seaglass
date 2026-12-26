@@ -1,6 +1,6 @@
 <script lang="ts">
   // Band sliders of an equalizer profile (#364): one vertical slider per filter, from bass to
-  // treble, setting its gain. The gain goes to `draft` at every step, and is saved on release.
+  // treble, setting its gain. The gain goes to `draft` at every step, which makes it heard, and is saved on release.
   import { onMount } from "svelte";
   import type { EqFilter } from "../../lib/ipc";
   import { bandGain, bandLabel, byFrequency, sliderReach } from "../../lib/eqBands";
