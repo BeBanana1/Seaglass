@@ -49,6 +49,14 @@ outside=$(find "$dest" -type f -exec otool -L {} + | awk '/^\t/ { print $1 }' |
     grep -vE '^(/usr/lib/|/System/|@executable_path/|@rpath/|@loader_path/)' | sort -u || true)
 [ -z "$outside" ] || fail "libraries outside the bundle: $outside"
 
+# The oldest macOS it was built for, against the one the app announces.
+minimum=$(sed -n 's/.*"minimumSystemVersion": "\([0-9.]*\)".*/\1/p' src-tauri/tauri.macos.conf.json)
+needed=$(find "$dest" -type f -exec vtool -show-build {} \; |
+    awk '$1 == "minos" { print $2 }' | sort -V | tail -1)
+[ -n "$minimum" ] && [ -n "$needed" ] || fail "minimum system unknown (app '$minimum', mpv '$needed')"
+[ "$(printf '%s\n%s\n' "$minimum" "$needed" | sort -V | tail -1)" = "$minimum" ] ||
+    fail "mpv needs macOS $needed, tauri.macos.conf.json announces $minimum"
+
 output=$("$dest/mpv" --no-config --version)
 case "$output" in
     "$version "*) ;;

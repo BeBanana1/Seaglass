@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tries the macOS app built by `.github/workflows/macos-app.yml` (#371), since nobody on the project
-# owns a Mac: signature, minimum system, launch as from the Finder, bundled mpv started and
+# owns a Mac: signature, launch as from the Finder, bundled mpv started and
 # answering, and stopped when the app is killed.
 # Usage: bash scripts/macos-smoke.sh <Seaglass.app> <folder for the screenshot and the log>
 set -euo pipefail
@@ -32,16 +32,7 @@ finish() {
 trap finish EXIT
 
 echo "==> signature"
-codesign --verify --deep --strict --verbose=2 "$app" || problem "signature refused"
-
-echo "==> minimum system"
-minimum=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist")
-needed=$(find "$app/Contents/MacOS" "$app/Contents/Helpers" -type f -exec vtool -show-build {} \; |
-    awk '$1 == "minos" { print $2 }' | sort -V | tail -1)
-echo "announced $minimum, needed $needed"
-[ -n "$needed" ] || problem "vtool found no minimum system in the executables"
-[ "$(printf '%s\n%s\n' "$minimum" "$needed" | sort -V | tail -1)" = "$minimum" ] ||
-    problem "the app announces macOS $minimum but holds code for $needed"
+codesign --verify --deep --strict --verbose=1 "$app" || problem "signature refused"
 
 echo "==> audio devices seen by mpv"
 "$app/Contents/Helpers/mpv/mpv" --no-config --audio-device=help || true
