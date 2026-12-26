@@ -44,6 +44,12 @@
       copied = false;
     });
 
+  function backToWindow() {
+    loginUrl = null;
+    redirect = "";
+    error = null;
+  }
+
   // Fallback when no browser opens: the address can be copied into any of them.
   async function copyLoginUrl(input: HTMLInputElement) {
     input.select();
@@ -122,6 +128,11 @@
     <button class="link" onclick={openBrowser} disabled={pending}>
       {t.views.login.reopenBrowser}
     </button>
+    {#if method === "windowOrBrowser"}
+      <button class="link" onclick={backToWindow} disabled={pending}>
+        {t.views.login.signInWindow}
+      </button>
+    {/if}
   {/if}
   {#if error}
     <p class="error">{error}</p>

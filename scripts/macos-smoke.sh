@@ -5,15 +5,17 @@
 # Usage: bash scripts/macos-smoke.sh <Seaglass.app> <folder for the screenshot and the log>
 set -euo pipefail
 
-app=$(cd "$1" && pwd)
+# Physical path: the one `pgrep` sees.
+app=$(cd "$1" && pwd -P)
 mkdir -p "$2"
 out=$(cd "$2" && pwd)
+name=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
 log="$HOME/Library/Logs/dev.seaglass.app/seaglass.log"
 
 fail() { echo "::error::$*"; exit 1; }
 # Oldest process whose command line matches, nothing without one.
 pid_of() { pgrep -o -f "$1" || true; }
-app_pid() { pid_of "^$app/Contents/MacOS/seaglass"; }
+app_pid() { pid_of "^$app/Contents/MacOS/$name"; }
 mpv_pid() { pid_of "^$app/Contents/.*Helpers/mpv/mpv "; }
 
 finish() {
@@ -34,6 +36,7 @@ minimum=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Conte
 needed=$(find "$app/Contents/MacOS" "$app/Contents/Helpers" -type f -exec vtool -show-build {} \; |
     awk '$1 == "minos" { print $2 }' | sort -V | tail -1)
 echo "announced $minimum, needed $needed"
+[ -n "$needed" ] || fail "vtool found no minimum system in the executables"
 [ "$(printf '%s\n%s\n' "$minimum" "$needed" | sort -V | tail -1)" = "$minimum" ] ||
     fail "the app announces macOS $minimum but holds code for $needed"
 

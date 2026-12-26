@@ -81,6 +81,7 @@ export const fr = {
     unreachable: "Impossible de reprendre la session, nouvel essai automatique.",
     signInBrowser: "Se connecter dans le navigateur",
     reopenBrowser: "Rouvrir la page de connexion",
+    signInWindow: "Se connecter dans l'app",
     browserSteps:
       "Une fois connecté, TIDAL affiche une page d'erreur : c'est normal. Copiez l'adresse de cette page et collez-la ici.",
     redirectLabel: "Adresse de la page",
@@ -413,6 +414,7 @@ export const en: typeof fr = {
     unreachable: "Could not resume the session, retrying automatically.",
     signInBrowser: "Sign in with your browser",
     reopenBrowser: "Reopen the sign-in page",
+    signInWindow: "Sign in within the app",
     browserSteps:
       "Once signed in, TIDAL shows an error page: that is expected. Copy the address of that page and paste it here.",
     redirectLabel: "Page address",

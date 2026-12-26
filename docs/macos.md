@@ -24,7 +24,7 @@ Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on i
 - **Where it comes from**: the mpv project's own release for Apple silicon, pinned by its SHA-256 in `scripts/mpv-macos.lock`. `scripts/macos-mpv.sh` checks it, takes the executable and its `lib/` out of `mpv.app` and signs the executable again (its signature covered `mpv.app`'s `Info.plist`). Not Homebrew's: its libraries are at fixed paths, outside the app.
 - **Which file**: `macos-15-arm`, the oldest system among mpv's builds, hence `minimumSystemVersion` 15.0. The smoke test fails if a library needs a newer one.
 - **Why `Contents/Helpers/mpv/`** (`bundle.macOS.files`) and not Tauri's `externalBin`: that one goes to `Contents/MacOS`, where a process belongs to the app's bundle. mpv creates an `NSApplication`, so it could show a second Seaglass icon in the Dock.
-- **Stopping it on a crash**: mpv's `--input-ipc-client=fd://0` quits the player when that connection closes (documented, `quit_on_close` in mpv's `input/ipc-unix.c`). Its standard input is one end of a socket pair and the kernel closes the app's end however the app ends. A frozen mpv would stay, unlike with a Job Object.
+- **Stopping it on a crash**: mpv's `--input-ipc-client=fd://0` quits the player when that connection closes (documented, `quit_on_close` in mpv's `input/ipc-unix.c`). Its standard input is one end of a socket pair and the kernel closes the app's end however the app ends. A frozen mpv would stay, unlike with a Job Object. The code is the same on Linux, where its tests run too (`cargo test live_lifeline -- --ignored` with a real mpv).
 
 ## The app built by the CI
 
@@ -34,6 +34,8 @@ Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on i
 - **For a tester**: Actions › macOS app › Run workflow. The run then also holds `Seaglass_<version>_<commit>_macos-arm64.zip`, kept 30 days; downloading it takes a GitHub account. It needs the repository secrets `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET` (same values as in `.env`), otherwise it fails at once. They are only read by this manual run, never on a pull request.
 
 **Opening it**: ad hoc signature, not notarized, so macOS refuses the first launch. The tester unzips it, moves it to Applications, opens it once, then allows it in System Settings › Privacy & Security › Open Anyway ([Apple's page](https://support.apple.com/en-au/102445)).
+
+**A macOS job that never starts** is GitHub short of Apple silicon machines, not our files (seen several times on 2026-12-26). It gets a machine within seconds or not at all, then fails after exactly 15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts". Run it again: Re-run failed jobs. `macos-15` would not help, GitHub's notice is about all arm64 machines.
 
 ## Pitfalls
 

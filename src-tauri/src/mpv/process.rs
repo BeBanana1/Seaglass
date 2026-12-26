@@ -89,7 +89,8 @@ fn bundled() -> Option<PathBuf> {
         .filter(|bundled| bundled.is_file())
 }
 
-/// True if `spawn` starts the installer's mpv (x86-64-v3 build, see `cpu.rs`).
+/// True if `spawn` starts the mpv installed with the app: the installer's on Windows (x86-64-v3
+/// build, see `cpu.rs`), the one inside the `.app` on macOS.
 pub fn is_bundled() -> bool {
     std::env::var_os("SEAGLASS_MPV_PATH").is_none() && bundled().is_some()
 }
@@ -109,7 +110,7 @@ pub fn spawn(
     audio_device: Option<&str>,
     exclusive: bool,
     pipe_name: &str,
-) -> Result<Child> {
+) -> Result<ActiveProcess> {
     let exe = executable()?;
     // The name only: the folder holds the session's user name.
     tracing::info!(
@@ -144,15 +145,21 @@ pub fn spawn(
         clean_appimage_env(&mut cmd);
     }
     #[cfg(target_os = "macos")]
-    if let Err(e) = super::lifeline::attach(&mut cmd) {
-        tracing::warn!("mpv could outlive a crash: {e}");
-    }
+    let lifeline = super::lifeline::Lifeline::attach(&mut cmd)
+        .inspect_err(|e| tracing::warn!("mpv could outlive a crash: {e}"))
+        .ok();
     let child = cmd.spawn().map_err(MpvError::Spawn)?;
     #[cfg(windows)]
     if let Some(handle) = child.raw_handle() {
         super::job::adopt(handle);
     }
-    Ok(child)
+    Ok(ActiveProcess {
+        child,
+        #[cfg(not(windows))]
+        socket: Some(pipe_name.to_owned()),
+        #[cfg(target_os = "macos")]
+        _lifeline: lifeline,
+    })
 }
 
 /// Started from the AppImage (`APPDIR` set), the app would pass the AppImage's library
@@ -226,10 +233,12 @@ fn die_with_parent(cmd: &mut Command) {
 /// hence the explicit call to `kill` on `RunEvent::Exit` (and before an update is
 /// installed). On a crash, the Job Object (`job.rs`) stops mpv, or
 /// `PR_SET_PDEATHSIG` on Linux, or the connection of `lifeline.rs` on macOS (#371).
-struct ActiveProcess {
-    child: Child,
+pub struct ActiveProcess {
+    pub child: Child,
     #[cfg(not(windows))]
     socket: Option<String>,
+    #[cfg(target_os = "macos")]
+    _lifeline: Option<super::lifeline::Lifeline>,
 }
 
 #[derive(Default)]
@@ -240,14 +249,7 @@ pub struct ProcessGuard {
 }
 
 impl ProcessGuard {
-    pub fn set(&self, child: Child, pipe: String) -> bool {
-        let mut next = ActiveProcess {
-            child,
-            #[cfg(not(windows))]
-            socket: Some(pipe),
-        };
-        #[cfg(windows)]
-        let _ = pipe;
+    pub fn set(&self, mut next: ActiveProcess) -> bool {
         let Ok(mut slot) = self.child.lock() else {
             let _ = next.child.start_kill();
             #[cfg(not(windows))]
@@ -333,7 +335,13 @@ mod tests {
             .kill_on_drop(true)
             .spawn()
             .unwrap();
-        assert!(!guard.set(child, new_pipe_name()));
+        assert!(!guard.set(ActiveProcess {
+            child,
+            #[cfg(not(windows))]
+            socket: Some(new_pipe_name()),
+            #[cfg(target_os = "macos")]
+            _lifeline: None,
+        }));
         assert!(guard.child.lock().unwrap().is_none());
     }
 

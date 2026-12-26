@@ -47,8 +47,8 @@ jobs:
           TIDAL_CLIENT_ID: ${{ secrets.TIDAL_CLIENT_ID }}
           TIDAL_CLIENT_SECRET: ${{ secrets.TIDAL_CLIENT_SECRET }}
         run: |
-          if [ -z "$TIDAL_CLIENT_ID" ]; then
-            echo "::error::the secret TIDAL_CLIENT_ID is missing: nobody could sign in (docs/macos.md)"
+          if [ -z "$TIDAL_CLIENT_ID" ] || [ -z "$TIDAL_CLIENT_SECRET" ]; then
+            echo "::error::secret TIDAL_CLIENT_ID or TIDAL_CLIENT_SECRET missing: nobody could sign in, or stay signed in (docs/macos.md)"
             exit 1
           fi
           printf 'TIDAL_CLIENT_ID=%s\nTIDAL_CLIENT_SECRET=%s\n' \
@@ -86,13 +86,15 @@ jobs:
 
       # `ditto`: a plain zip loses the permissions and the links of the app.
       - name: Archive
+        id: archive
         if: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
-          ditto -c -k --keepParent src-tauri/target/release/bundle/macos/Seaglass.app \
-            "Seaglass_$(cat VERSION)_${GITHUB_SHA::8}_macos-arm64.zip"
+          zip="Seaglass_$(tr -d '[:space:]' < VERSION)_${GITHUB_SHA::8}_macos-arm64.zip"
+          ditto -c -k --keepParent src-tauri/target/release/bundle/macos/Seaglass.app "$zip"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ github.event_name == 'workflow_dispatch' }}
         with:
-          path: Seaglass_*_macos-arm64.zip
+          path: ${{ steps.archive.outputs.zip }}
           archive: false
           retention-days: 30

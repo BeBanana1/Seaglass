@@ -74,9 +74,9 @@ impl MpvEngine {
         events: mpsc::Sender<Event>,
     ) -> Result<Self, String> {
         let pipe = super::process::new_pipe_name();
-        let child = super::process::spawn(conf, cache, output.device, output.exclusive, &pipe)
+        let mpv = super::process::spawn(conf, cache, output.device, output.exclusive, &pipe)
             .map_err(|e| e.to_string())?;
-        if !process.set(child, pipe.clone()) {
+        if !process.set(mpv) {
             return Err("mpv stopped: app closing".into());
         }
         let (raw_tx, mut raw_rx) = mpsc::channel(256);

@@ -267,7 +267,7 @@ mod tests {
         let url = server.publish(&track.id.to_string(), mpd);
         let conf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("mpv/seaglass.conf");
         let pipe = crate::mpv::process::new_pipe_name();
-        let mut child =
+        let mut mpv =
             crate::mpv::process::spawn(&conf, CacheSize::Mib32, None, false, &pipe).unwrap();
         let (events_tx, mut events_rx) = tokio::sync::mpsc::channel(256);
         tokio::spawn(async move { while events_rx.recv().await.is_some() {} });
@@ -296,7 +296,7 @@ mod tests {
             .await
             .unwrap();
         println!("mpv : {codec} {params}");
-        let _ = child.kill().await;
+        let _ = mpv.child.kill().await;
         assert_eq!(codec, json!("flac"));
         assert_eq!(params["format"], json!("s32"));
         assert!(params["samplerate"].as_u64().unwrap() > 44_100);

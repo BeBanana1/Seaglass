@@ -18,7 +18,7 @@ pub mod filters;
 pub mod ipc;
 #[cfg(windows)]
 mod job;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
 mod lifeline;
 pub mod process;
 pub mod serve;
