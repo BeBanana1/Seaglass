@@ -14,8 +14,8 @@
 //   --list           only prints the names of the pages
 //   --allow          exit code 0 even with differences (accepted change)
 //
-// The base is checked out in a temporary worktree, removed at the end. Exit code 1 if a page
-// changed. Browser: `preview-browser.mjs`.
+// The base is checked out in a temporary worktree, removed at the end, also when interrupted
+// (Ctrl+C). Exit code 1 if a page changed. Browser: `preview-browser.mjs`.
 import { execFileSync, execSync, spawn } from "node:child_process";
 import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -23,7 +23,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
-import { allThemes, args, eachPage, openStill, sleep } from "./preview-browser.mjs";
+import { allThemes, args, closeBrowsers, eachPage, openStill, sleep } from "./preview-browser.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 const COMMON = "demo=1&lang=en&eggs=off&paused=1";
@@ -94,6 +94,7 @@ if (args.list) {
 }
 if (!args.base || args.base === true) throw new Error("--base=<commit> is required");
 if (!pages.length) throw new Error("no page matches --pages");
+if (args.out === true || args.out === "") throw new Error("--out needs a file: --out=<file>");
 
 const git = (...a) => execFileSync("git", a, { cwd: ROOT, encoding: "utf8" }).trim();
 const started = Date.now();
@@ -113,6 +114,7 @@ const servers = [];
 /** Vite dev server of `dir`; its address once it answers. */
 async function preview(dir) {
   const port = await freePort();
+  if (cleaning) throw new Error("stopping");
   // Vite itself, not `pnpm vite`: killing the wrapper would leave the server running.
   const child = spawn(
     process.execPath,
@@ -125,7 +127,13 @@ async function preview(dir) {
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 150; i++) {
     if (child.exitCode !== null) break;
-    if (await fetch(url).then((r) => r.ok, () => false)) return url;
+    if (
+      await fetch(url).then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      return url;
     await sleep(200);
   }
   throw new Error(`the preview of ${dir} did not start: ${errors}`);
@@ -214,11 +222,41 @@ the changed area.</p>${shown.join("\n")}${rest.length ? `<h2>Also changed</h2><u
 }
 
 // --- Run ---------------------------------------------------------------------------------
-const commit = git("rev-parse", "--verify", `${args.base}^{commit}`);
+const commit = git("rev-parse", "--verify", "--end-of-options", `${args.base}^{commit}`);
 const from = git("log", "-1", "--format=%h %s", commit);
 const tempDir = mkdtempSync(join(tmpdir(), "seaglass-visual-"));
 const baseDir = join(tempDir, "base");
 const results = [];
+
+/** Set once the cleanup has started: at the end, or when interrupted. */
+let cleaning = null;
+const cleanUp = () => (cleaning ??= removeAll());
+async function removeAll() {
+  for (const s of servers) s.kill();
+  await closeBrowsers();
+  await sleep(300);
+  // A failure here must not hide the one that led here (a worktree that could not be added).
+  try {
+    git("worktree", "remove", "--force", baseDir);
+  } catch (e) {
+    log(`worktree not removed: ${e.message.split("\n")[0]}`);
+  }
+  try {
+    rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (e) {
+    log(`${tempDir} not removed: ${e.message}`);
+  }
+}
+for (const [signal, code] of [
+  ["SIGINT", 130],
+  ["SIGTERM", 143],
+]) {
+  process.on(signal, () => {
+    if (!cleaning) log(`${signal}: cleaning up`);
+    void cleanUp().finally(() => process.exit(code));
+  });
+}
+
 try {
   git("worktree", "add", "--detach", "--quiet", baseDir, commit);
   // A shell on Windows, where pnpm is a `.cmd`: one fixed string, nothing to escape.
@@ -240,7 +278,10 @@ try {
     }
     let previous = null;
     for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-      const images = { before: await capture(browser, before, p), after: await capture(browser, after, p) };
+      const images = {
+        before: await capture(browser, before, p),
+        after: await capture(browser, after, p),
+      };
       const found = compare(images.before, images.after);
       results[i] = found.count < MIN_PIXELS ? null : { name: p.name, ...images, ...found };
       if (!results[i] || found.count === previous) break;
@@ -250,19 +291,7 @@ try {
   });
   log(`compared, ${retried} capture(s) with a difference`);
 } finally {
-  for (const s of servers) s.kill();
-  await sleep(300);
-  // A failure here must not hide the one that led here (a worktree that could not be added).
-  try {
-    git("worktree", "remove", "--force", baseDir);
-  } catch (e) {
-    log(`worktree not removed: ${e.message.split("\n")[0]}`);
-  }
-  try {
-    rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  } catch (e) {
-    log(`${tempDir} not removed: ${e.message}`);
-  }
+  await cleanUp();
 }
 
 const changed = results.filter(Boolean);
