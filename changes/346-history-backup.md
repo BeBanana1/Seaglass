@@ -1,2 +1,0 @@
-- Desktop: "Export library" also saves your listening history, and Settings › Data can import it back without counting a play twice (#346).
-- Clearing the listening history in Settings › Data now asks for confirmation (#346).

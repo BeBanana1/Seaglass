@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   1. Reads the notes (`changes/*.md`, changes/README.md), newest first.
-  2. Picks the version: the last `v*` tag plus one patch (-Minor for the end of a phase,
+  2. Picks the version: the last `v*` tag plus one patch (-Minor for a release with new features,
      -Version for a given number). If VERSION is already above the last tag (prepared, not
      published yet), that version is kept: the new notes are added to it and its date is
      brought to today.

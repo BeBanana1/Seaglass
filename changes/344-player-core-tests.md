@@ -1,2 +1,0 @@
-- Play starts the last track over once the queue has ended: it was loaded at its end and stopped again at once (#344).
-- chore: unit tests of the player as a whole (loading, gapless, errors, lost connection, automatic radio, exclusive mode, one stream per account), with a recorded engine and no network (#344).

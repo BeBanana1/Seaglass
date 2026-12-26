@@ -1,3 +1,0 @@
-- Back returns to where the page was scrolled instead of its top (#341).
-- Track lists: the title is again larger and brighter than the artist under it, and a long one stays on one line (#341).
-- A setting written by another version of the app no longer resets all the others (theme, pins, sorts, home page, playback) (#341).

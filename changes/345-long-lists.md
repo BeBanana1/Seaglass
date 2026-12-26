@@ -1,2 +1,0 @@
-- Lists of more than 500 tracks open at once, scroll more smoothly and use far less memory: only the tracks around the screen are drawn (#345).
-- The scrollbar of a track list no longer changes size while scrolling down (#345).
