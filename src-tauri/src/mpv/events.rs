@@ -137,6 +137,18 @@ mod tests {
     }
 
     #[test]
+    fn filters_may_have_been_rebuilt() {
+        for event in ["playback-restart", "audio-reconfig"] {
+            assert_eq!(
+                parse(&json!({ "event": event })),
+                Some(MpvEvent::FiltersRebuilt),
+                "{event}"
+            );
+        }
+        assert_eq!(parse(&json!({"event":"seek"})), None);
+    }
+
+    #[test]
     fn audio_params() {
         let ev = parse(
             &json!({"event":"property-change","name":"audio-params","data":{

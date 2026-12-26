@@ -331,12 +331,14 @@ impl Equalizer {
         for (filter, gain) in profile.filters.iter_mut().zip(gains) {
             filter.gain = *gain;
         }
-        let before = self.heard();
-        self.preview = (profile != *applied).then(|| Arc::new(profile));
-        self.heard() != before
+        let changed = self.heard().as_deref() != Some(&profile);
+        // Kept with the saved gains too: what the engine puts off during the gesture (offload on
+        // Android) waits for its end.
+        self.preview = Some(Arc::new(profile));
+        changed
     }
 
-    /// Back to the saved gains; returns `true` if others were being heard.
+    /// The gesture is over, back to the saved gains; returns `true` if there was one.
     fn end_preview(&mut self) -> bool {
         self.preview.take().is_some()
     }
@@ -586,7 +588,8 @@ mod tests {
         assert_eq!(eq.heard(), Some(heard));
 
         assert!(eq.preview(1, &[2.0, 0.0]), "back to the saved gains");
-        assert!(!eq.end_preview(), "nothing left to undo");
+        assert!(eq.end_preview(), "the gesture still has to end");
+        assert!(!eq.end_preview());
 
         eq.set(EqSettings {
             enabled: false,

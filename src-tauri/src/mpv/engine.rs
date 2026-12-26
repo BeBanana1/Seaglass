@@ -150,6 +150,9 @@ impl Link {
                 entry_id = value.get("playlist_entry_id").and_then(Value::as_i64);
             }
         }
+        if is_play {
+            chains.opening(entry_id);
+        }
         Ok(entry_id)
     }
 
@@ -162,6 +165,11 @@ impl Link {
         limit: Duration,
     ) -> super::Result<()> {
         let target = chain(filters);
+        // `follow` gives them to the file as soon as it starts.
+        if chains.is_opening() {
+            chains.heard(target);
+            return Ok(());
+        }
         if let Some(commands) = chains.commands_to(&target) {
             match self.send_all(commands, limit).await {
                 Ok(()) => {
@@ -187,17 +195,24 @@ impl Link {
 
     /// Gives the `af` option the gains changed since (`Chains`).
     async fn catch_up(&self, chains: &mut Chains, limit: Duration) {
-        if let Some(af) = chains.catch_up()
-            && let Err(e) = self.send(set_af(&af), limit).await
-        {
-            tracing::warn!("filters not updated: {e}");
+        let Some(af) = chains.behind() else {
+            return;
+        };
+        match self.send(set_af(&af), limit).await {
+            Ok(_) => chains.caught_up(),
+            Err(e) => tracing::warn!("filters not updated: {e}"),
         }
     }
 
     /// What an event says about the filters, before the actor hears of it.
     async fn follow(&self, ev: &MpvEvent) {
         match ev {
-            MpvEvent::StartFile(_) => self.chains.lock().await.started(),
+            // Gains changed while the file was being opened: before its first sample.
+            MpvEvent::StartFile(entry) => {
+                let mut chains = self.chains.lock().await;
+                chains.started(*entry);
+                self.catch_up(&mut chains, COMMAND_TIMEOUT).await;
+            }
             MpvEvent::Property(Property::PlaylistPos(Some(1))) => {
                 self.chains.lock().await.advanced();
             }
@@ -657,6 +672,25 @@ mod tests {
         reload.unwrap();
         pause(500).await;
         assert_eq!(option().await, "4.00", "after the output was opened again");
+
+        // Right after `Play`, before mpv has opened the file: for that file, not the one before.
+        for gain in [5.0, 6.0, 7.0] {
+            let url = file.to_string_lossy().into_owned();
+            engine
+                .apply(Op::Play {
+                    url,
+                    start: 0.0,
+                    filters: filters(0.0),
+                })
+                .await
+                .unwrap();
+            engine
+                .apply(Op::PreviewFilters(filters(gain)))
+                .await
+                .unwrap();
+            pause(400).await;
+            assert_eq!(option().await, format!("{gain:.2}"), "file being opened");
+        }
 
         guard.kill();
         let _ = std::fs::remove_file(file);

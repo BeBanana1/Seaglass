@@ -48,6 +48,8 @@ internal class Equalizer {
     /** Where `preampLinear` goes, by `preampStep` per frame (#364). */
     private var preampTarget = 1.0
     private var preampStep = 0.0
+    /** Gains that wait for the preamp to have gone down: raised before it, they would clip. */
+    private var waiting: List<EqFilterSpec>? = null
     private var stages: Array<Biquad> = emptyArray()
     private var output: ByteBuffer = EMPTY
 
@@ -154,12 +156,21 @@ internal class Equalizer {
     private fun setPreamp(gain: Double) {
         preampLinear = gain
         preampTarget = gain
+        waiting = null
     }
 
     private fun stepPreamp() {
         val next = preampLinear + preampStep
-        val done = if (preampStep > 0) next >= preampTarget else next <= preampTarget
+        // A step too small to change it would never get there.
+        val done = next == preampLinear || if (preampStep > 0) next >= preampTarget else next <= preampTarget
         preampLinear = if (done) preampTarget else next
+        if (done) waiting?.let(::tune)
+    }
+
+    /** Gives the running filters the gains of `filters`, the same ones otherwise. */
+    private fun tune(filters: List<EqFilterSpec>) {
+        waiting = null
+        for (i in stages.indices) stages[i].tune(filters[i].gain)
     }
 
     /** Output equal to the input: 0 dB everywhere, and nothing left in the filters' memory. */
@@ -197,9 +208,9 @@ internal class Equalizer {
                 it.q > 0.0
         }
         if (playing && stages.size == filters.size && stages.indices.all { stages[it].fits(filters[it]) }) {
-            for (i in stages.indices) stages[i].tune(filters[i].gain)
             preampTarget = gain
             preampStep = (gain - preampLinear) / (rate * PREAMP_SLIDE_S)
+            if (gain < preampLinear) waiting = filters else tune(filters)
             return
         }
         setPreamp(gain)

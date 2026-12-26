@@ -18,7 +18,13 @@ pub struct Chains {
     /// What it plays with, gains changed since included.
     heard: Vec<Stage>,
     next: Option<Vec<Stage>>,
+    /// File of the last `Op::Play`, until its `start-file`: a command sent before that could
+    /// still reach the file it replaces.
+    opening: Option<Entry>,
 }
+
+/// Id mpv gave the playlist entry, if it did.
+type Entry = Option<i64>;
 
 impl Chains {
     /// Operations that change the window.
@@ -42,9 +48,27 @@ impl Chains {
         }
     }
 
-    /// A file starts, with the gains of its option: those changed since belong to the one before.
-    pub fn started(&mut self) {
-        self.heard.clone_from(&self.option);
+    /// `Op::Play` was accepted: the file is `entry`.
+    pub fn opening(&mut self, entry: Entry) {
+        self.opening = Some(entry);
+    }
+
+    pub fn is_opening(&self) -> bool {
+        self.opening.is_some()
+    }
+
+    /// `start-file`: a file starts, with the gains of its option.
+    pub fn started(&mut self, entry: Entry) {
+        match self.opening {
+            // The one asked for: the gains set since `Op::Play` are its own.
+            Some(asked) if asked == entry || asked.is_none() || entry.is_none() => {
+                self.opening = None;
+            }
+            // An older one, replaced before its event was read.
+            Some(_) => {}
+            // The preloaded one: gains changed live belong to the file before.
+            None => self.heard.clone_from(&self.option),
+        }
     }
 
     /// Commands that take the file being played to `target`, `None` if its chain has to be
@@ -53,7 +77,8 @@ impl Chains {
         gain_commands(&self.heard, target)
     }
 
-    /// Gains changed by `commands_to`: the option is behind.
+    /// Gains changed by `commands_to`, or to be given to the file once it starts: the option is
+    /// behind.
     pub fn heard(&mut self, chain: Vec<Stage>) {
         self.heard = chain;
     }
@@ -64,13 +89,15 @@ impl Chains {
         self.option = chain;
     }
 
-    /// Value to give the option for it to catch up, `None` if it is not behind.
-    pub fn catch_up(&mut self) -> Option<String> {
-        if self.option == self.heard {
-            return None;
-        }
+    /// Value the option needs to catch up, `None` if it is not behind or if its file has not
+    /// started. Behind until `caught_up`: a refused command is tried again next time.
+    pub fn behind(&self) -> Option<String> {
+        (!self.is_opening() && self.option != self.heard).then(|| af_value(&self.heard))
+    }
+
+    /// mpv accepted the value of `behind`.
+    pub fn caught_up(&mut self) {
         self.option.clone_from(&self.heard);
-        Some(af_value(&self.option))
     }
 }
 
@@ -115,18 +142,55 @@ mod tests {
     }
 
     #[test]
-    fn the_option_catches_up_once() {
+    fn the_option_catches_up_once_mpv_accepted_it() {
         let mut chains = Chains::default();
         chains.apply(&play(1.0));
-        assert_eq!(chains.catch_up(), None);
+        assert_eq!(chains.behind(), None);
         assert_eq!(follow(&mut chains, 2.0), 1);
         assert_eq!(follow(&mut chains, 2.0), 0, "already heard");
-        let value = chains.catch_up().expect("behind");
+        let value = chains.behind().expect("behind");
         assert!(
             value.contains("bass=f=105.0:t=q:w=0.700:r=f64:g=2.00"),
             "{value}"
         );
-        assert_eq!(chains.catch_up(), None);
+        assert_eq!(chains.behind(), Some(value), "refused: still behind");
+        chains.caught_up();
+        assert_eq!(chains.behind(), None);
+    }
+
+    #[test]
+    fn a_gain_set_before_the_file_starts_is_for_that_file() {
+        for (asked, started) in [(Some(7), Some(7)), (None, Some(7)), (Some(7), None)] {
+            let mut chains = Chains::default();
+            chains.apply(&play(1.0));
+            chains.opening(asked);
+            assert!(chains.is_opening());
+            chains.heard(chain(&filters(2.0)));
+            assert_eq!(chains.behind(), None, "the file before may still be there");
+            chains.started(started);
+            assert!(!chains.is_opening());
+            let value = chains.behind().expect("to be given to the file");
+            assert!(value.contains(":g=2.00"), "{value}");
+        }
+    }
+
+    #[test]
+    fn a_replaced_file_that_starts_late_changes_nothing() {
+        let mut chains = Chains::default();
+        chains.apply(&play(1.0));
+        chains.opening(Some(7));
+        chains.apply(&play(3.0));
+        chains.opening(Some(8));
+        chains.heard(chain(&filters(4.0)));
+        chains.started(Some(7));
+        assert!(chains.is_opening());
+        assert_eq!(chains.behind(), None);
+        chains.started(Some(8));
+        assert!(chains.behind().is_some_and(|v| v.contains(":g=4.00")));
+
+        chains.opening(Some(9));
+        chains.apply(&Op::Stop);
+        assert!(!chains.is_opening());
     }
 
     #[test]
@@ -137,10 +201,10 @@ mod tests {
         follow(&mut chains, 2.0);
         // `start-file` of the next track, then `playlist-pos`: nothing to catch up, the new
         // file has its own option.
-        chains.started();
-        assert_eq!(chains.catch_up(), None);
+        chains.started(Some(2));
+        assert_eq!(chains.behind(), None);
         chains.advanced();
-        assert_eq!(chains.catch_up(), None);
+        assert_eq!(chains.behind(), None);
         assert_eq!(
             follow(&mut chains, 2.0),
             1,

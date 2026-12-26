@@ -86,6 +86,7 @@ async fn a_moving_slider_is_heard_and_leaves_the_preloaded_track() {
 async fn a_slider_back_where_it_was_ends_like_any_other() {
     let mut rig = preloaded().await;
     rig.cmd(moved([0.0, 3.0])).await;
+    rig.cmd(moved([0.0, 0.0])).await;
     sent(&rig);
     rig.cmd(Cmd::SetPlaybackSettings(settings([0.0, 0.0])))
         .await;

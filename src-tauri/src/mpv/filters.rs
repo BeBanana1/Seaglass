@@ -104,7 +104,8 @@ pub fn af_value(chain: &[Stage]) -> String {
 /// the filters are not the same. The volume goes down before the bands go up and up after they
 /// went down: nothing clips between two commands.
 pub fn gain_commands(from: &[Stage], to: &[Stage]) -> Option<Vec<Value>> {
-    let same = |(a, b): (&Stage, &Stage)| a.name == b.name && a.shape == b.shape;
+    let same =
+        |(a, b): (&Stage, &Stage)| a.label == b.label && a.name == b.name && a.shape == b.shape;
     if from.len() != to.len() || !from.iter().zip(to).all(same) {
         return None;
     }
