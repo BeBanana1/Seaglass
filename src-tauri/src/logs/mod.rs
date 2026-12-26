@@ -29,7 +29,11 @@ pub fn init() {
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("seaglass_lib=info"))
     };
     tracing_subscriber::registry()
-        .with(tracing_subscriber::fmt::layer().with_filter(filter()))
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(|| file::Redacted(std::io::stdout()))
+                .with_filter(filter()),
+        )
         .with(
             tracing_subscriber::fmt::layer()
                 .with_ansi(false)

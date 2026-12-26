@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::actor::Player;
 use super::queue::Queue;
+use crate::store::sync::sanitize_track;
 use crate::tidal::models::Track;
 
 /// Upcoming context tracks whose metadata travels (the UI shows 50).
@@ -26,6 +27,7 @@ pub struct Handoff {
 
 impl Handoff {
     /// The handoff if it is consistent (queue checked, position bounded), otherwise `None`.
+    /// The metadata is cleaned like a received history's: it goes into this device's cache.
     pub fn received(self, is_uuid: impl Fn(&str) -> bool) -> Option<Self> {
         let queue = self.queue.received(is_uuid)?;
         let position = if self.position.is_finite() {
@@ -33,8 +35,13 @@ impl Handoff {
         } else {
             0.0
         };
-        let mut tracks = self.tracks;
-        tracks.truncate(MAX_TRACKS);
+        let tracks = self
+            .tracks
+            .into_iter()
+            .take(MAX_TRACKS)
+            .filter(|t| t.id.0 <= i64::MAX as u64 && t.album.id <= i64::MAX as u64)
+            .map(sanitize_track)
+            .collect();
         Some(Self {
             queue,
             position,
@@ -115,6 +122,24 @@ mod tests {
         assert_eq!(ok(-4.0), Some(0.0));
         assert_eq!(ok(f64::NAN), Some(0.0));
         assert_eq!(ok(f64::INFINITY), Some(0.0));
+    }
+
+    #[test]
+    fn received_metadata_is_cleaned() {
+        let mut good = crate::jam::testing::track(2);
+        good.title = "x".repeat(10_000);
+        good.album.cover_url = Some("https://other.example/cover.jpg".into());
+        let mut out_of_range = crate::jam::testing::track(3);
+        out_of_range.album.id = u64::MAX;
+        let h = Handoff {
+            tracks: vec![good, out_of_range],
+            ..handoff(0.0)
+        };
+        let tracks = h.received(|_| true).unwrap().tracks;
+        assert_eq!(tracks.len(), 1);
+        assert_eq!(tracks[0].id, TrackId(2));
+        assert!(tracks[0].title.len() < 1_000);
+        assert_eq!(tracks[0].album.cover_url, None);
     }
 
     #[test]

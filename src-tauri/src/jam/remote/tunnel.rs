@@ -25,7 +25,7 @@ use super::RemoteSite;
 use super::api::{Owner, Remote};
 use crate::handoff::sealed::{self, Replay, TunnelKey};
 use crate::jam::protocol::{FromDevice, ToDevice};
-use crate::jam::relay::RelayConfig;
+use crate::jam::relay::{RelayConfig, first_text};
 use crate::tls;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -43,23 +43,8 @@ const MAX_INFLIGHT_REQUESTS: usize = 8;
 /// Verifies that the relay's `Ready { url }` matches the configured relay origin and
 /// points to `/d/<settings.id>` with HTTPS (or loopback HTTP in tests).
 fn ready_url_matches(config: &RelayConfig, settings: &TunnelSettings, raw: &str) -> bool {
-    let Some(ready) = crate::handoff::valid_relay_url(raw) else {
-        return false;
-    };
-    let Ok(device) = reqwest::Url::parse(&config.device_url()) else {
-        return false;
-    };
-    let expected_scheme = match device.scheme() {
-        "wss" => "https",
-        "ws" if cfg!(test) && device.host_str() == Some("127.0.0.1") => "http",
-        _ => return false,
-    };
-    let prefix = device.path().strip_suffix("/device").unwrap_or("");
-    let expected_path = format!("{prefix}/d/{}", settings.id);
-    ready.scheme() == expected_scheme
-        && ready.host_str() == device.host_str()
-        && ready.port_or_known_default() == device.port_or_known_default()
-        && ready.path() == expected_path
+    crate::handoff::valid_relay_url(raw).is_some()
+        && config.serves(raw, &format!("/d/{}", settings.id))
 }
 
 /// The PC's identity on the relay and the key shared with the phone, kept in the remote
@@ -253,15 +238,10 @@ async fn session<R: Remote>(
         secret: settings.secret.clone(),
     };
     send(&mut sink, &hello).await?;
-    let ready = loop {
-        match tokio::time::timeout(READY_TIMEOUT, stream.next()).await {
-            Ok(Some(Ok(Message::Text(text)))) => {
-                break serde_json::from_str::<ToDevice>(&text).map_err(|_| Failure::Retry)?;
-            }
-            Ok(Some(Ok(_))) => {}
-            _ => return Err(Failure::Retry),
-        }
-    };
+    let ready = first_text(&mut stream, READY_TIMEOUT)
+        .await
+        .and_then(|text| serde_json::from_str::<ToDevice>(&text).ok())
+        .ok_or(Failure::Retry)?;
     match ready {
         ToDevice::Ready { url } => {
             if !ready_url_matches(config, settings, &url) {

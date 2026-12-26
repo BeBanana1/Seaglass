@@ -26,6 +26,7 @@ mod backup;
 #[cfg(desktop)]
 pub use backup::Restored;
 mod received;
+pub use received::sanitize_track;
 
 /// Plays per batch (one HTTP call): about 1 MB with the track and album records.
 pub const BATCH: usize = 1_000;

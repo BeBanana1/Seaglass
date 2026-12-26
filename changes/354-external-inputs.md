@@ -1,0 +1,1 @@
+- chore: stricter checks on what a relay or a linked device sends, and less detail in the logs (#354).

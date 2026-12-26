@@ -32,7 +32,7 @@ mod smart;
 mod smart_rules;
 mod snapshots;
 mod stats;
-mod sync;
+pub(crate) mod sync;
 
 pub use formats::{AudioTotals, PlayFormat};
 pub use moments::Moments;

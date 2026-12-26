@@ -106,7 +106,9 @@ fn sanitize_artists(artists: Vec<ArtistRef>) -> Vec<ArtistRef> {
         .collect()
 }
 
-fn sanitize_track(t: Track) -> Track {
+/// Metadata of a track received from another device: names cut, covers kept only on TIDAL's
+/// image hosts.
+pub fn sanitize_track(t: Track) -> Track {
     Track {
         id: t.id,
         title: cut(t.title, MAX_TITLE_CHARS),
