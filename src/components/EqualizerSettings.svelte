@@ -1,9 +1,11 @@
 <script lang="ts">
   // Settings › Playback › Equalizer (gitea#428): switch, chosen profile, AutoEQ import,
-  // filter editing and response curve. The rules (bounds, parsing of the AutoEQ
+  // band sliders (#364), filter editing and response curve. The rules (bounds, parsing of the AutoEQ
   // file) are on the Rust side (`player::eq`, `player::autoeq`); here, display and input.
   import type { EqProfile, EqSettings } from "../lib/ipc";
+  import { defaultBands } from "../lib/eqBands";
   import { t } from "../lib/i18n.svelte";
+  import { SaveQueue } from "../lib/saveQueue";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import EqualizerImport from "./equalizer/EqualizerImport.svelte";
   import EqualizerProfile from "./equalizer/EqualizerProfile.svelte";
@@ -15,8 +17,9 @@
   }: {
     settings: EqSettings;
     disabled?: boolean;
-    /** Saves the new settings (the backend validates them and applies them live). */
-    onchange: (next: EqSettings) => void;
+    /** Saves the new settings (the backend validates them and applies them live); resolves once
+     *  `settings` is up to date, or unchanged on failure. */
+    onchange: (next: EqSettings) => Promise<void>;
   } = $props();
 
   /** Same bounds as `player::eq`, to guide input; the backend checks them again. */
@@ -24,26 +27,42 @@
 
   const active = $derived(settings.profiles.find((p) => p.id === settings.active) ?? null);
   let importing = $state(false);
+  /** Detailed settings unfolded; kept from one profile to the next. */
+  let detailed = $state(false);
 
-  function save(next: Partial<EqSettings>) {
-    onchange({ ...settings, ...next });
+  // One save at a time, each change starting from the last one asked for (`queue.latest`): a gain
+  // saved as its slider is left never undoes the change made meanwhile, such as another profile.
+  const queue = new SaveQueue<EqSettings>(
+    (next) => onchange(next),
+    () => settings,
+  );
+  $effect.pre(() => queue.received(settings));
+
+  const save = (change: Partial<EqSettings>) => queue.save(change);
+
+  /** Without a profile, turning the equalizer on starts from ten flat bands. */
+  function toggle() {
+    const { enabled, active: chosen, profiles } = queue.latest;
+    if (profiles.some((p) => p.id === chosen)) save({ enabled: !enabled });
+    else if (profiles.length) save({ enabled: true, active: profiles[0].id });
+    else newProfile();
   }
 
   function nextId(): number {
-    return Math.max(0, ...settings.profiles.map((p) => p.id)) + 1;
+    return Math.max(0, ...queue.latest.profiles.map((p) => p.id)) + 1;
   }
 
   function addProfile(profile: EqProfile) {
-    if (settings.profiles.length >= MAX_PROFILES) {
+    if (queue.latest.profiles.length >= MAX_PROFILES) {
       pushToast({ level: "error", message: t.equalizer.maxProfiles(MAX_PROFILES) });
       return;
     }
-    save({ enabled: true, active: profile.id, profiles: [...settings.profiles, profile] });
+    save({ enabled: true, active: profile.id, profiles: [...queue.latest.profiles, profile] });
   }
 
   function newProfile() {
     const id = nextId();
-    addProfile({ id, name: t.equalizer.newProfileName(id), preamp: null, filters: [] });
+    addProfile({ id, name: t.equalizer.newProfileName(id), preamp: null, filters: defaultBands() });
   }
 
   function importProfile(parsed: EqProfile, name: string) {
@@ -54,19 +73,18 @@
 
   function deleteProfile() {
     if (!active) return;
-    const profiles = settings.profiles.filter((p) => p.id !== active.id);
-    save({
-      profiles,
-      active: profiles[0]?.id ?? null,
-      enabled: settings.enabled && profiles.length > 0,
-    });
+    const { enabled, active: chosen, profiles: all } = queue.latest;
+    const profiles = all.filter((p) => p.id !== active.id);
+    // Another profile chosen meanwhile stays chosen.
+    const next = profiles.find((p) => p.id === chosen) ?? profiles[0];
+    save({ profiles, active: next?.id ?? null, enabled: enabled && profiles.length > 0 });
   }
 
-  /** Edits the chosen profile. */
-  function updateActive(change: Partial<EqProfile>) {
-    if (!active) return;
-    save({
-      profiles: settings.profiles.map((p) => (p.id === active.id ? { ...p, ...change } : p)),
+  async function updateProfile(id: number, change: Partial<EqProfile>) {
+    // Deleted meanwhile: nothing left to update.
+    if (!queue.latest.profiles.some((p) => p.id === id)) return;
+    await save({
+      profiles: queue.latest.profiles.map((p) => (p.id === id ? { ...p, ...change } : p)),
     });
   }
 </script>
@@ -83,8 +101,8 @@
       role="switch"
       aria-checked={settings.enabled}
       aria-label={t.equalizer.enable}
-      disabled={disabled || !active}
-      onclick={() => save({ enabled: !settings.enabled })}
+      {disabled}
+      onclick={toggle}
     >
       <span class="knob"></span>
     </button>
@@ -121,12 +139,16 @@
   {/if}
 
   {#if active}
-    <EqualizerProfile
-      profile={active}
-      {disabled}
-      onchange={updateActive}
-      ondelete={deleteProfile}
-    />
+    <!-- One editor per profile: a gain not saved yet never ends up in another one. -->
+    {#key active.id}
+      <EqualizerProfile
+        profile={active}
+        {disabled}
+        bind:detailed
+        onchange={updateProfile}
+        ondelete={deleteProfile}
+      />
+    {/key}
   {/if}
 </div>
 

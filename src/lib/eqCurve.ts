@@ -10,7 +10,8 @@ const FS = 48_000;
 /** Preamp applied: the profile's, otherwise the automatic one (same rule as
  *  `EqProfile::effective_preamp`). */
 export function effectivePreamp(profile: EqProfile): number {
-  return profile.preamp ?? -Math.max(0, ...profile.filters.map((f) => f.gain));
+  // Not `-Math.max(…)`: a flat profile would show "−0".
+  return profile.preamp ?? 0 - Math.max(0, ...profile.filters.map((f) => f.gain));
 }
 
 /** Coefficients `[b0, b1, b2, a0, a1, a2]` of a filter. */
