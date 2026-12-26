@@ -9,7 +9,7 @@ The log was written in French until 0.5.96 and translated to English in 0.5.97.
 Up to 0.5.106, an issue number `#n` is one of the former Gitea tracker; from 0.5.107 on,
 one of GitHub.
 
-This log is also shown in the app (Settings › Application, gitea#340). An entry specific to
+This log is also shown in the app (Settings › About, gitea#340). An entry specific to
 a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows and
 Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`; up to 0.5.238, the
@@ -17,37 +17,37 @@ versions without it are intermediate ones, included in the next published versio
 
 ## 0.6.0 (published 2026-12-26)
 
-- Android: reopening the app within a second of swiping it away no longer leaves a blank screen (#351).
-- Android: an update prepared while you are in another app now asks for its confirmation when you come back, instead of never (#351).
-- Android: scanning a QR code works again after the app was closed just as the scanner opened (#351).
-- Linux: without a system keyring, listens no longer pile up for a ListenBrainz or Last.fm account that cannot be read (#352).
-- chore: scrobbling accounts are read, connected and removed one at a time, and the Windows taskbar buttons release COM with the window (#352).
+- Lists of more than 500 tracks open at once, scroll more smoothly and use far less memory: only the tracks around the screen are drawn (#345).
+- Library: albums, artists and playlists can be filtered and sorted (date added, title, artist, year, number of tracks), and each tab remembers its sort; a filter also finds the playlists filed in a folder (#343).
+- Settings: the long Application tab becomes four, Connections, System, Data and About; About opens straight on it (#343).
+- Desktop: "Export library" also saves your listening history, and Settings › Data can import it back without counting a play twice (#346).
+- Back returns to where the page was scrolled instead of its top (#341).
+- Album page: the artist and the HI-RES badge are no longer repeated on every track, only shown where they differ; no more empty space before the titles (#343).
+- Track lists: the title is again larger and brighter than the artist under it, and a long one stays on one line (#341).
+- Lists: choosing a sort starts in its natural direction, titles from A to Z and the latest first (#343).
+- The scrollbar of a track list no longer changes size while scrolling down (#345).
+- The blind test button has a game icon and its name instead of a question mark (#343).
+- Clearing the listening history in Settings › Data now asks for confirmation (#346).
 - A queue of more than 2,000 added tracks is no longer lost at the next launch, nor refused when playback moves to another device; the queue takes 10,000 added tracks and says so when it is full (#350).
 - Settings that cannot be read at launch are no longer replaced by the defaults at the next change (#350).
 - Playback handoff and history sync work again through the relay when the clocks of the phone and the computer are more than five minutes apart (#350).
-- Desktop: a very large listening history file is imported with much less memory, keeping its most recent plays (#350).
 - The app's log goes on when its file cannot be archived (#350).
 - An album or the player bar no longer breaks when several artists of a track have no page on the service; their names are plain text there too (#348).
 - Closing a playlist before it has loaded no longer shows its error on another page (#348).
 - Jam: on the guest page, the volume slider follows the host again after a gesture that changed nothing, and lyrics no longer close when the track changes quickly (#348).
 - Signing in with another account no longer shows anything of the previous one: last page visited, home, library, favorites, folders or feed (#349).
 - The feed is only marked as read once it was actually displayed (#349).
-- chore: stricter checks on what a relay or a linked device sends, and less detail in the logs (#354).
-- Desktop: "Export library" also saves your listening history, and Settings › Data can import it back without counting a play twice (#346).
-- Clearing the listening history in Settings › Data now asks for confirmation (#346).
-- Lists of more than 500 tracks open at once, scroll more smoothly and use far less memory: only the tracks around the screen are drawn (#345).
-- The scrollbar of a track list no longer changes size while scrolling down (#345).
 - Play starts the last track over once the queue has ended: it was loaded at its end and stopped again at once (#344).
-- chore: unit tests of the player as a whole (loading, gapless, errors, lost connection, automatic radio, exclusive mode, one stream per account), with a recorded engine and no network (#344).
-- Settings: the long Application tab becomes four, Connections, System, Data and About; About opens straight on it (#343).
-- Library: albums, artists and playlists can be filtered and sorted (date added, title, artist, year, number of tracks), and each tab remembers its sort; a filter also finds the playlists filed in a folder (#343).
-- Lists: choosing a sort starts in its natural direction, titles from A to Z and the latest first (#343).
-- Album page: the artist and the HI-RES badge are no longer repeated on every track, only shown where they differ; no more empty space before the titles (#343).
-- The blind test button has a game icon and its name instead of a question mark (#343).
-- chore: every pull request that touches the interface is compared on screen with its base, in the 25 themes (#342).
-- Back returns to where the page was scrolled instead of its top (#341).
-- Track lists: the title is again larger and brighter than the artist under it, and a long one stays on one line (#341).
 - A setting written by another version of the app no longer resets all the others (theme, pins, sorts, home page, playback) (#341).
+- Android: reopening the app within a second of swiping it away no longer leaves a blank screen (#351).
+- Android: an update prepared while you are in another app now asks for its confirmation when you come back, instead of never (#351).
+- Android: scanning a QR code works again after the app was closed just as the scanner opened (#351).
+- Linux: without a system keyring, listens no longer pile up for a ListenBrainz or Last.fm account that cannot be read (#352).
+- Desktop: a very large listening history file is imported with much less memory, keeping its most recent plays (#350).
+- chore: scrobbling accounts are read, connected and removed one at a time, and the Windows taskbar buttons release COM with the window (#352).
+- chore: stricter checks on what a relay or a linked device sends, and less detail in the logs (#354).
+- chore: unit tests of the player as a whole (loading, gapless, errors, lost connection, automatic radio, exclusive mode, one stream per account), with a recorded engine and no network (#344).
+- chore: every pull request that touches the interface is compared on screen with its base, in the 25 themes (#342).
 - chore: a pull request brings its release note as a file in `changes/`; the version number and publication date are set when the release is prepared (#340).
 
 ## 0.5.238 (published 2026-12-23)
