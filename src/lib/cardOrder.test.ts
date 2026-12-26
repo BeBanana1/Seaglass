@@ -1,10 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { cardKeys, filterCards, sortCards } from "./cardOrder";
+import {
+  CARD_LISTS,
+  cardDurations,
+  cardKeys,
+  filterCards,
+  laterKeys,
+  laterKind,
+  sortCards,
+} from "./cardOrder";
 import type { MediaItem } from "./ipc";
 
 let nextId = 1;
 
-function album(title: string, artist: string, releaseDate: string | null = null): MediaItem {
+function album(
+  title: string,
+  artist: string,
+  releaseDate: string | null = null,
+  duration: number | null = null,
+): MediaItem {
   return {
     kind: "album",
     id: nextId++,
@@ -15,6 +28,7 @@ function album(title: string, artist: string, releaseDate: string | null = null)
     color: null,
     releaseDate,
     numberOfTracks: null,
+    duration,
     albumType: "ALBUM",
     explicit: false,
     ai: false,
@@ -22,7 +36,11 @@ function album(title: string, artist: string, releaseDate: string | null = null)
   };
 }
 
-function playlist(title: string, numberOfTracks: number | null): MediaItem {
+function playlist(
+  title: string,
+  numberOfTracks: number | null,
+  duration: number | null = null,
+): MediaItem {
   return {
     kind: "playlist",
     uuid: `uuid-${nextId++}`,
@@ -30,7 +48,7 @@ function playlist(title: string, numberOfTracks: number | null): MediaItem {
     description: null,
     imageUrl: null,
     numberOfTracks,
-    duration: null,
+    duration,
     editorial: false,
     mine: true,
   };
@@ -93,10 +111,47 @@ describe("sortCards", () => {
     expect(sortCards(lists, { key: "position", descending: false })).toBe(lists);
   });
 
+  it("duration: albums and playlists together, an unknown one at the end in both directions", () => {
+    // Copied to the disk by an earlier version: the field is not there at all.
+    const old = album("Old copy", "X");
+    delete (old as { duration?: number | null }).duration;
+    const list = [
+      old,
+      album("Long", "X", null, 5400),
+      playlist("Endless", 300, 68_000),
+      album("Unknown", "X"),
+      album("Single", "X", null, 200),
+    ];
+    const sort = (descending: boolean) => sortCards(list, { key: "duration", descending });
+    expect(titles(sort(false))).toEqual(["Single", "Long", "Endless", "Old copy", "Unknown"]);
+    expect(titles(sort(true))).toEqual(["Endless", "Long", "Single", "Old copy", "Unknown"]);
+    const shown = cardDurations(sort(false));
+    expect(shown.slice(3)).toEqual(["", ""]);
+    expect(shown.slice(0, 3).every((text) => text !== "")).toBe(true);
+  });
+
   it("does not modify the received list", () => {
     const before = titles(items);
     sortCards(items, { key: "title", descending: true });
     expect(titles(items)).toEqual(before);
+  });
+});
+
+describe("Save for later", () => {
+  const [a, p] = [album("A", "X"), playlist("P", 1)];
+
+  it("shows the wanted kind, or the only one there is", () => {
+    expect(laterKind([a, p], "all")).toBe("all");
+    expect(laterKind([a, p], "playlist")).toBe("playlist");
+    // The last playlist was removed while only the playlists were shown.
+    expect(laterKind([a], "playlist")).toBe("album");
+    expect(laterKind([p], "album")).toBe("playlist");
+  });
+
+  it("offers the artist and the year for albums only", () => {
+    expect(laterKeys("album")).toEqual(CARD_LISTS.albums.keys);
+    for (const kind of ["all", "playlist"] as const)
+      expect(laterKeys(kind)).toEqual(["added", "title", "duration"]);
   });
 });
 

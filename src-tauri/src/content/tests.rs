@@ -48,6 +48,7 @@ fn album(id: u64, explicit: bool) -> AlbumSummary {
         color: None,
         release_date: None,
         number_of_tracks: None,
+        duration: None,
         album_type: None,
         explicit,
         ai: false,

@@ -16,7 +16,8 @@
     title?: string;
     /** A single scrolling row (home, search) rather than a grid. */
     row?: boolean;
-    /** Note under each card (play count of the statistics, gitea#326), in the order of `items`. */
+    /** Note under each card (play count of the statistics, gitea#326; duration, #369), in the
+     *  order of `items`. */
     notes?: string[];
     /** Link on the right of the title ("View artist", gitea#350). */
     more?: { label: string; onclick: () => void };
@@ -38,14 +39,7 @@
     <div class="items" class:shelf={row}>
       {#each items as item, i (keys[i])}
         {#if insert && insert.at === i}{@render insert.card()}{/if}
-        {#if notes}
-          <div class="noted">
-            <Card {item} />
-            <span class="card-note">{notes[i]}</span>
-          </div>
-        {:else}
-          <Card {item} />
-        {/if}
+        <Card {item} note={notes?.[i]} />
       {/each}
       {#if insert && insert.at >= items.length}{@render insert.card()}{/if}
     </div>
@@ -89,18 +83,6 @@
   .items {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  }
-
-  .noted {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  .card-note {
-    margin: -6px 12px 8px;
-    font-size: 12px;
-    color: var(--text-muted);
   }
 
   .items.shelf {

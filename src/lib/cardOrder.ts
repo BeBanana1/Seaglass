@@ -1,7 +1,7 @@
 // Filter and sort of the library's cards (albums, artists, playlists), as `trackOrder.ts` does for
 // tracks. Presentation only: no request, the list received from the backend is not modified.
 
-import { mediaTitle } from "./format";
+import { formatLongDuration, mediaTitle } from "./format";
 import type { MediaItem } from "./ipc";
 import { collate, matcher, normalize, type SortKey, type TrackSort } from "./trackOrder";
 
@@ -20,7 +20,11 @@ interface CardList {
 const NEWEST: TrackSort = { key: "added", descending: true };
 
 export const CARD_LISTS: Record<CardTab, CardList> = {
-  albums: { list: "libraryAlbums", keys: ["added", "title", "artist", "year"], sort: NEWEST },
+  albums: {
+    list: "libraryAlbums",
+    keys: ["added", "title", "artist", "year", "duration"],
+    sort: NEWEST,
+  },
   artists: { list: "libraryArtists", keys: ["added", "title"], sort: NEWEST },
   playlists: {
     list: "libraryPlaylists",
@@ -28,6 +32,24 @@ export const CARD_LISTS: Record<CardTab, CardList> = {
     sort: { key: "position", descending: false },
   },
 };
+
+/** What "Save for later" shows of its albums and playlists (#369). */
+export type LaterKind = "all" | "album" | "playlist";
+
+/** Their remembered sort: a single one, whatever the kind shown. */
+export const LATER_LIST = { list: "laterCards", sort: NEWEST };
+
+/** Criteria offered: only the albums have an artist and a year. */
+export function laterKeys(kind: LaterKind): SortKey[] {
+  return kind === "album" ? CARD_LISTS.albums.keys : ["added", "title", "duration"];
+}
+
+/** Kind to show: the wanted one, or the only one the list has. */
+export function laterKind(items: MediaItem[], wanted: LaterKind): LaterKind {
+  const has = (kind: LaterKind) => items.some((item) => item.kind === kind);
+  if (!has("playlist")) return "album";
+  return has("album") ? wanted : "playlist";
+}
 
 const artists = (item: MediaItem) =>
   item.kind === "album" ? item.artists.map((a) => a.name).join(", ") : "";
@@ -51,9 +73,16 @@ export function filterCards(items: MediaItem[], query: string): MediaItem[] {
 }
 
 /** Value compared for a sort by number or date; `null`: unknown. */
-function rank(item: MediaItem, key: "year" | "tracks"): string | number | null {
+function rank(item: MediaItem, key: "year" | "tracks" | "duration"): string | number | null {
   if (key === "year") return item.kind === "album" ? item.releaseDate : null;
-  return item.kind === "album" || item.kind === "playlist" ? item.numberOfTracks : null;
+  if (item.kind !== "album" && item.kind !== "playlist") return null;
+  // `?? null`: an album copied to the disk by an earlier version has no duration.
+  return (key === "tracks" ? item.numberOfTracks : item.duration) ?? null;
+}
+
+/** Duration of each card, shown under it while they are sorted by it; empty if unknown. */
+export function cardDurations(items: MediaItem[]): string[] {
+  return items.map((item) => formatLongDuration(Number(rank(item, "duration"))) ?? "");
 }
 
 /** Stable sort; on a tie, the received order. Cards without the value stay at the end. */
@@ -70,6 +99,7 @@ export function sortCards(items: MediaItem[], sort: TrackSort): MediaItem[] {
       return [...items].sort((a, b) => dir * collate(artists(a), artists(b)));
     case "year":
     case "tracks":
+    case "duration":
       return [...items].sort((a, b) => {
         const [x, y] = [rank(a, key), rank(b, key)];
         if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;

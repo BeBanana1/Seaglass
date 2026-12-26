@@ -6,7 +6,14 @@
   import { go } from "../lib/stores/nav.svelte";
   import { t } from "../lib/i18n.svelte";
 
-  let { item }: { item: MediaItem } = $props();
+  let {
+    item,
+    note,
+  }: {
+    item: MediaItem;
+    /** Extra line under the card (play count, duration). */
+    note?: string;
+  } = $props();
 
   let cardEl = $state<HTMLButtonElement>();
   const menuOpen = $derived(!!cardEl && menu.open?.owner === cardEl);
@@ -40,6 +47,7 @@
     {#if item.kind === "album" && item.hires}<span class="badge">HI-RES</span>{/if}
   </span>
   <span class="sub">{mediaSubtitle(item)}</span>
+  {#if note}<span class="sub">{note}</span>{/if}
 </button>
 
 <style>

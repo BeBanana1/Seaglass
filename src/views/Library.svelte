@@ -22,6 +22,7 @@
   import Icon from "../components/Icon.svelte";
   import CleanupDialog from "../components/CleanupDialog.svelte";
   import LibraryCards from "../components/LibraryCards.svelte";
+  import LaterCards from "../components/LaterCards.svelte";
   import { folders, loadFolders } from "../lib/stores/folders.svelte";
   import { listSort, saveListSort } from "../lib/stores/ui.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
@@ -216,14 +217,12 @@
 
 {#snippet content()}
   {#if tab === "later"}
-    {#if laterTracks.length > 0}
+    <!-- Hidden while the cards below are searched (Android). -->
+    {#if laterTracks.length > 0 && !listSearch.active}
       {@render playButtons()}
       <TrackList tracks={laterTracks} source={{ kind: "later" }} />
     {/if}
-    {#if laterCards.length > 0}
-      {#if laterTracks.length > 0}<h2 class="later-others">{t.library.later.others}</h2>{/if}
-      <CardGrid items={laterCards} />
-    {/if}
+    <LaterCards items={laterCards} />
   {:else if tab === "tracks"}
     {#if !listSearch.active}
       {@render playButtons()}
@@ -357,11 +356,6 @@
   .error {
     margin: 0 10px;
     color: var(--danger);
-  }
-
-  .later-others {
-    margin: 28px 10px 12px;
-    font-size: 18px;
   }
 
   .library-truncated {

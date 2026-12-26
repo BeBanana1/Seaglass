@@ -420,6 +420,7 @@ mod tests {
             artists: vec![],
             release_date: None,
             number_of_tracks: None,
+            duration: None,
             album_type: None,
             explicit: false,
             ai: false,

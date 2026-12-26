@@ -300,6 +300,7 @@ fn album_of(track: &Track) -> AlbumSummary {
         color: album.color.clone(),
         release_date: None,
         number_of_tracks: None,
+        duration: None,
         album_type: None,
         explicit: track.explicit,
         ai: track.ai,
