@@ -7,7 +7,8 @@
 //! Writes and reads on a blocking thread (`spawn_blocking`): the database is shared
 //! with the queue saving. Writes are not awaited; two writes
 //! of the same key can therefore swap, which at worst leaves a slightly
-//! old copy, replaced at the next opening.
+//! old copy, replaced at the next opening. A list asked before a sign-in or a sign-out is never
+//! written after it (`Asked`, #349).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -114,10 +115,24 @@ impl LibraryCounts {
 
 const HOME: &str = "home";
 
+/// State of the copies when a list was asked for, to take before the request: `save` writes
+/// nothing if they were cleared meanwhile (another account, #349).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Asked(Option<u64>);
+
+impl Asked {
+    pub(super) fn now(state: &AppState) -> Self {
+        Self(state.store.as_ref().map(|s| s.snapshot_generation()))
+    }
+}
+
 /// Home as TIDAL gave it: the local row, the content filter and the layout, which may change
 /// meanwhile, are applied when it is read back.
 #[derive(Serialize, Deserialize)]
 struct HomeCopy {
+    /// Account it was read for; absent from the copies made before #349.
+    #[serde(default)]
+    user: Option<u64>,
     /// The titles are in this language.
     locale: String,
     rows: Vec<HomeRow>,
@@ -131,28 +146,32 @@ impl HomeCopy {
             row.rewind = None;
         }
         Self {
+            user: Some(home.user),
             locale: home.locale.to_owned(),
             rows,
         }
     }
 
-    fn rows(self, locale: &str) -> Option<Vec<HomeRow>> {
-        (self.locale == locale && !self.rows.is_empty()).then_some(self.rows)
+    /// `user`: the account signed in, if it is known yet (not at launch, #310).
+    fn rows(self, locale: &str, user: Option<u64>) -> Option<Vec<HomeRow>> {
+        let same_user = user.is_none() || self.user.is_none() || self.user == user;
+        (same_user && self.locale == locale && !self.rows.is_empty()).then_some(self.rows)
     }
 }
 
 /// Keeps the home once read in full, unless its account signed out meanwhile.
-pub(super) async fn save_home(state: &AppState, home: &HomeRead) {
+pub(super) async fn save_home(state: &AppState, home: &HomeRead, asked: Asked) {
     let user = state.tidal.session().await.map(|s| s.user_id);
     if home.complete && user == Some(home.user) {
         let copy = HomeCopy::new(home);
-        save(state, HOME.to_owned(), copy, home.rows.len(), None);
+        save(state, HOME.to_owned(), copy, home.rows.len(), None, asked);
     }
 }
 
 pub(super) async fn load_home(state: &AppState) -> Option<Vec<HomeRow>> {
     let copy: HomeCopy = load(state.store.clone(), HOME.to_owned()).await?;
-    copy.rows(crate::i18n::tidal_locale())
+    let user = state.tidal.session().await.map(|s| s.user_id);
+    copy.rows(crate::i18n::tidal_locale(), user)
 }
 
 fn playlist_key(uuid: &str) -> String {
@@ -169,9 +188,13 @@ pub async fn cached_playlist(
     if let Some(page) = state.tidal.cached_playlist(&uuid) {
         return Ok(Some(filtered(page)));
     }
+    let since = state.tidal.account_mark();
     let page: Option<PlaylistPage> = load(state.store.clone(), playlist_key(&uuid)).await;
     if let Some(page) = &page {
-        state.tidal.restore_playlist(&uuid, page.clone());
+        state
+            .tidal
+            .restore_playlist(&uuid, page.clone(), since)
+            .await;
     }
     Ok(filtered(page))
 }
@@ -217,12 +240,19 @@ pub async fn library_counts(state: State<'_, AppState>) -> CmdResult<LibraryCoun
 
 /// Page read in full: kept if it has a revision (without one, nothing would say whether it
 /// is still right).
-pub(super) fn save_playlist(state: &AppState, page: &PlaylistPage) {
+pub(super) fn save_playlist(state: &AppState, page: &PlaylistPage, asked: Asked) {
     if page.revision.is_none() {
         return;
     }
     let key = playlist_key(&page.playlist.uuid);
-    save(state, key, page.clone(), page.tracks.len(), Some(PLAYLISTS));
+    save(
+        state,
+        key,
+        page.clone(),
+        page.tracks.len(),
+        Some(PLAYLISTS),
+        asked,
+    );
 }
 
 /// Playlist modified by the app: its copy is worth nothing anymore.
@@ -242,6 +272,7 @@ pub(super) fn save_library<T: Serialize + Clone + Send + 'static>(
     state: &AppState,
     tab: LibraryTab,
     list: &LibraryList<T>,
+    asked: Asked,
 ) {
     save(
         state,
@@ -249,6 +280,7 @@ pub(super) fn save_library<T: Serialize + Clone + Send + 'static>(
         list.clone(),
         list.items.len(),
         None,
+        asked,
     );
 }
 
@@ -295,12 +327,13 @@ fn save<T: Serialize + Send + 'static>(
     value: T,
     size: usize,
     limit: Option<SnapshotLimit>,
+    asked: Asked,
 ) {
-    let Some(store) = state.store.clone() else {
+    let (Some(store), Asked(Some(generation))) = (state.store.clone(), asked) else {
         return;
     };
     tauri::async_runtime::spawn_blocking(move || {
-        if let Err(e) = store.put_snapshot(&key, &value, size, limit) {
+        if let Err(e) = store.put_snapshot(&key, &value, size, limit, generation) {
             tracing::warn!("copy {key} not stored: {e}");
         }
     });
@@ -367,8 +400,16 @@ mod tests {
             rewind: None,
             ..row
         };
-        assert_eq!(read().rows("en_US"), Some(vec![expected]));
-        assert_eq!(read().rows("fr_FR"), None);
+        assert_eq!(read().rows("en_US", None), Some(vec![expected.clone()]));
+        assert_eq!(read().rows("fr_FR", None), None);
+        // Another account's, once the session is known (#349).
+        assert_eq!(read().rows("en_US", Some(1)), Some(vec![expected.clone()]));
+        assert_eq!(read().rows("en_US", Some(2)), None);
+        let old = HomeCopy {
+            user: None,
+            ..read()
+        };
+        assert_eq!(old.rows("en_US", Some(2)), Some(vec![expected]));
     }
 
     #[test]

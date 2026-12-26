@@ -8,12 +8,12 @@ vi.mock("../lib/ipc", async (original) => ({
   commands: mocks,
 }));
 // Pages: only their cache matters to the shell.
-vi.mock("../views/Feed.svelte", () => ({ clearFeedCache: () => {} }));
 vi.mock("../views/Search.svelte", () => ({ clearSearchCache: () => {} }));
 
 const { Shell } = await import("./shell.svelte");
 const { home } = await import("../lib/stores/home.svelte");
 const { toasts } = await import("../lib/stores/toasts.svelte");
+const { canGoBack, current, go } = await import("../lib/stores/nav.svelte");
 
 const session: SessionInfo = { userId: 1, countryCode: "CH" };
 const copy = {
@@ -85,6 +85,16 @@ describe("Shell.start", () => {
     status.resolve(session);
     await vi.advanceTimersByTimeAsync(0);
     expect(shell.signedIn).toBe(false);
+  });
+
+  it("leaves the pages of the account at sign-out (#349)", async () => {
+    const shell = new Shell();
+    mocks.authStatus.mockResolvedValue(session);
+    await shell.start(null);
+    go({ name: "playlist", uuid: "private" });
+    await shell.logout();
+    expect(current()).toEqual({ name: "home" });
+    expect(canGoBack()).toBe(false);
   });
 
   it("does not call a voluntary sign-out a lost session", async () => {

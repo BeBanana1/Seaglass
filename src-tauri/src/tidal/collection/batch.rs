@@ -25,6 +25,7 @@ impl TidalClient {
     /// Adds or removes several tracks from the favorites. Tracks already in the requested
     /// state are ignored by the caller; here everything is sent.
     pub async fn set_tracks_liked(&self, ids: &[TrackId], liked: bool) -> Result<()> {
+        let since = self.account_mark();
         let user = self.user_id().await?;
         for chunk in ids.chunks(CHUNK) {
             let joined = join(chunk);
@@ -41,9 +42,12 @@ impl TidalClient {
                 self.write(Method::DELETE, API_V1, &path, &[], None, None)
                     .await?;
             }
-            for id in chunk {
-                self.likes.set(&LikeTarget::Track { id: *id }, liked);
-            }
+            self.for_account(since, || {
+                for id in chunk {
+                    self.likes.set(&LikeTarget::Track { id: *id }, liked);
+                }
+            })
+            .await;
         }
         Ok(())
     }

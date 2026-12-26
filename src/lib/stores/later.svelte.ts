@@ -24,6 +24,9 @@ export const later = $state<{
   pending: new Set(),
 });
 
+/** Changes at each sign-out: what was asked before is the former account's (#349). */
+let account = 0;
+
 function apply(ids: LikedIds) {
   later.loaded = true;
   later.tracks = new Set(ids.tracks);
@@ -63,14 +66,17 @@ export async function initLater() {
 /** On sign-in. An error is not shown: only the menus depend on it, and the list is read
  * again when its tab opens. */
 export async function loadLater() {
+  const asked = account;
   try {
-    apply(await commands.laterIds());
+    const ids = await commands.laterIds();
+    if (asked === account) apply(ids);
   } catch (e) {
     console.warn("Save for later list unreadable", e);
   }
 }
 
 export function clearLater() {
+  account++;
   apply({ tracks: [], albums: [], artists: [], playlists: [], mixes: [] });
   later.loaded = false;
 }

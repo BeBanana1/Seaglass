@@ -62,16 +62,20 @@ impl TidalClient {
         if let Some(ids) = self.later.get() {
             return Ok(ids);
         }
+        let since = self.account_mark();
         let (entries, _) = self.later_entries().await?;
-        self.later.load(ids_of(&entries));
+        self.for_account(since, || self.later.load(ids_of(&entries)))
+            .await;
         Ok(self.later.get().unwrap_or_default())
     }
 
     /// The whole list, from most recent to oldest; items that became unavailable are
     /// omitted.
     pub async fn save_for_later(&self) -> Result<LibraryList<LaterItem>> {
+        let since = self.account_mark();
         let (entries, truncated) = self.later_entries().await?;
-        self.later.load(ids_of(&entries));
+        self.for_account(since, || self.later.load(ids_of(&entries)))
+            .await;
         let items = self.resolve(&entries).await?;
         Ok(LibraryList {
             total: Some(u32::try_from(entries.len()).unwrap_or(u32::MAX)),
@@ -83,6 +87,7 @@ impl TidalClient {
 
     /// Adds to the list or removes. Mixes do not go in (refused by the API).
     pub async fn set_saved_for_later(&self, target: &LikeTarget, saved: bool) -> Result<()> {
+        let since = self.account_mark();
         let (kind, id) = match target {
             LikeTarget::Track { id } => ("tracks", id.to_string()),
             LikeTarget::Album { id } => ("albums", id.to_string()),
@@ -99,7 +104,8 @@ impl TidalClient {
         call.method = if saved { Method::POST } else { Method::DELETE };
         call.json = Some(&body);
         self.call(&call).await?;
-        self.later.set(target, saved);
+        self.for_account(since, || self.later.set(target, saved))
+            .await;
         Ok(())
     }
 

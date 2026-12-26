@@ -17,12 +17,11 @@ import { closePlaylistPicker } from "../lib/stores/playlistPicker.svelte";
 import { selection } from "../lib/stores/selection.svelte";
 import { closeTrackInfo } from "../lib/stores/trackInfo.svelte";
 import { clearHome, showHomeCopy, type HomeCopy } from "../lib/stores/home.svelte";
-import { clearFeedCache } from "../views/Feed.svelte";
 import { clearSearchCache } from "../views/Search.svelte";
 import { remoteControl, selectPhone } from "../lib/stores/remoteControl.svelte";
 import { pushToast } from "../lib/stores/toasts.svelte";
 import { t } from "../lib/i18n.svelte";
-import { current, go } from "../lib/stores/nav.svelte";
+import { current, go, resetNav } from "../lib/stores/nav.svelte";
 import { Typing } from "./typing.svelte";
 
 /** Clears all per-account frontend stores and view caches on sign-out or session loss. */
@@ -35,7 +34,6 @@ export function clearSessionStores() {
   clearLibrary();
   clearLibraryCounts();
   clearHome();
-  clearFeedCache();
   clearSearchCache();
 }
 
@@ -147,6 +145,7 @@ export class Shell {
     closeJamDialog();
     closePalette();
     selection.clear();
+    resetNav();
     clearSessionStores();
   };
 

@@ -56,6 +56,12 @@ export function current(): Route {
   return nav.stack[nav.stack.length - 1];
 }
 
+/** On sign-out: the pages visited belong to the account that leaves (#349). */
+export function resetNav() {
+  nav.stack = [{ name: "home" }];
+  nav.forward = [];
+}
+
 /** Opens a new page: the pages to go forward to are forgotten, as in a browser. */
 export function go(route: Route) {
   nav.stack = [...nav.stack, route].slice(-MAX_HISTORY);

@@ -1,25 +1,12 @@
-<script lang="ts" module>
-  let cached: FeedItem[] | null = null;
-  let cachedLang: string | null = null;
-
-  export function clearFeedCache() {
-    cached = null;
-    cachedLang = null;
-  }
-</script>
-
 <script lang="ts">
   import { onMount } from "svelte";
-  import { commands, type FeedItem, type MediaItem } from "../lib/ipc";
+  import type { FeedItem, MediaItem } from "../lib/ipc";
   import { albumKind } from "../lib/format";
   import Card from "../components/Card.svelte";
-  import { i18n, locale, t } from "../lib/i18n.svelte";
-  import { feed } from "../lib/stores/feed.svelte";
+  import { locale, t } from "../lib/i18n.svelte";
+  import { keptFeed, openFeed } from "../lib/stores/feed.svelte";
 
-  // Kept between two visits, like the home page: the feed only changes once a day.
-  // Reloaded if the language changes (mix subtitles) or if there is something new (gitea#415).
-  if (cachedLang !== i18n.lang || feed.unseen > 0) cached = null;
-  let items = $state<FeedItem[] | null>(cached);
+  let items = $state<FeedItem[] | null>(keptFeed());
   let error = $state<string | null>(null);
 
   const DAY_MS = 24 * 60 * 60 * 1000;
@@ -61,21 +48,16 @@
       : new Date(at).toLocaleDateString(locale(), { day: "numeric", month: "short" });
   }
 
-  onMount(async () => {
+  onMount(() => {
     if (items) return;
-    try {
-      const loaded = await commands.feed();
-      items = loaded;
-      cachedLang = i18n.lang;
-      // Opening the page counts as reading (gitea#415): the "New" badges stay shown
-      // during this visit, not the next one.
-      cached = loaded.map((entry) => ({ ...entry, seen: true }));
-      if (loaded.some((entry) => !entry.seen)) {
-        commands.markFeedSeen().catch((e) => console.warn("feed not marked as seen", e));
-      }
-    } catch (e) {
-      error = String(e);
-    }
+    let left = false;
+    openFeed(() => left).then(
+      (loaded) => {
+        if (loaded) items = loaded;
+      },
+      (e) => (error = String(e)),
+    );
+    return () => (left = true);
   });
 </script>
 

@@ -92,6 +92,7 @@ impl Blocks {
 impl TidalClient {
     /// Both lists, from the most recent block to the oldest; updates the sets.
     pub async fn blocked(&self) -> Result<Blocked> {
+        let since = self.account_mark();
         let user = self.user_id().await?;
         let (tracks_path, artists_path) = (
             format!("users/{user}/blocks/tracks"),
@@ -111,11 +112,12 @@ impl TidalClient {
                 .map(|f| ArtistSummary::from(f.item))
                 .collect(),
         };
-        self.blocks.load(&blocked);
+        self.for_account(since, || self.blocks.load(&blocked)).await;
         Ok(blocked)
     }
 
     pub async fn set_blocked(&self, target: &BlockTarget, blocked: bool) -> Result<()> {
+        let since = self.account_mark();
         let user = self.user_id().await?;
         let (kind, field, id) = match target {
             BlockTarget::Track { id } => ("tracks", "trackId", id.0),
@@ -131,7 +133,8 @@ impl TidalClient {
             self.write(Method::DELETE, API_V1, &path, &[], None, None)
                 .await?;
         }
-        self.blocks.set(target, blocked);
+        self.for_account(since, || self.blocks.set(target, blocked))
+            .await;
         Ok(())
     }
 

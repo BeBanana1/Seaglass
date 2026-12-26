@@ -6,6 +6,7 @@
 //! without depending on the system's time.
 
 use std::collections::HashMap;
+use std::sync::atomic::Ordering;
 
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
@@ -59,18 +60,29 @@ impl Store {
         }
     }
 
+    /// To read before asking for a list, then passed to `put_snapshot`: changes when the copies
+    /// are cleared.
+    pub fn snapshot_generation(&self) -> u64 {
+        self.snapshot_generation.load(Ordering::SeqCst)
+    }
+
     /// Saves the copy (`size`: number of tracks, for `limit`), then prunes the group of
-    /// `limit` if given.
+    /// `limit` if given. Does nothing if the copies were cleared since `generation`: writes are
+    /// not awaited, and the list may be a former account's (#349).
     pub fn put_snapshot<T: Serialize>(
         &self,
         key: &str,
         value: &T,
         size: usize,
         limit: Option<SnapshotLimit>,
+        generation: u64,
     ) -> Result<()> {
         // Serialized before taking the lock: a long list is a few MB.
         let json = serde_json::to_string(value)?;
         let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
+        if self.snapshot_generation() != generation {
+            return Ok(());
+        }
         let tx = db.conn.transaction()?;
         tx.execute(
             &format!(
@@ -124,6 +136,8 @@ impl Store {
     /// Account change: the copies describe the former account's library.
     pub fn clear_snapshots(&self) -> Result<()> {
         let db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
+        // Under the lock, and even if the deletion fails: no older list is written from here on.
+        self.snapshot_generation.fetch_add(1, Ordering::SeqCst);
         db.conn.execute("DELETE FROM snapshots", [])?;
         Ok(())
     }
@@ -168,8 +182,8 @@ mod tests {
     fn round_trip_and_remove() {
         let store = Store::in_memory().unwrap();
         assert_eq!(store.get_snapshot::<Vec<u32>>("a").unwrap(), None);
-        store.put_snapshot("a", &vec![1u32, 2], 2, None).unwrap();
-        store.put_snapshot("a", &vec![3u32], 1, None).unwrap();
+        store.put_snapshot("a", &vec![1u32, 2], 2, None, 0).unwrap();
+        store.put_snapshot("a", &vec![3u32], 1, None, 0).unwrap();
         assert_eq!(store.get_snapshot::<Vec<u32>>("a").unwrap(), Some(vec![3]));
         store.remove_snapshot("a").unwrap();
         assert_eq!(store.get_snapshot::<Vec<u32>>("a").unwrap(), None);
@@ -178,9 +192,9 @@ mod tests {
     #[test]
     fn sizes_of_a_group_leave_the_copies_alone() {
         let store = Store::in_memory().unwrap();
-        store.put_snapshot("p:a", &"a", 3, None).unwrap();
-        store.put_snapshot("q:c", &"c", 9, None).unwrap();
-        store.put_snapshot("p:b", &"b", 0, None).unwrap();
+        store.put_snapshot("p:a", &"a", 3, None, 0).unwrap();
+        store.put_snapshot("q:c", &"c", 9, None, 0).unwrap();
+        store.put_snapshot("p:b", &"b", 0, None, 0).unwrap();
         let before = keys(&store);
         let sizes = store.snapshot_sizes("p:").unwrap();
         assert_eq!(sizes, HashMap::from([("p:a".into(), 3), ("p:b".into(), 0)]));
@@ -190,7 +204,7 @@ mod tests {
     #[test]
     fn unreadable_copy_is_dropped() {
         let store = Store::in_memory().unwrap();
-        store.put_snapshot("a", &"text", 1, None).unwrap();
+        store.put_snapshot("a", &"text", 1, None, 0).unwrap();
         assert_eq!(store.get_snapshot::<Vec<u32>>("a").unwrap(), None);
         assert!(keys(&store).is_empty());
     }
@@ -199,31 +213,50 @@ mod tests {
     fn pruned_by_count_keeping_recently_read() {
         let store = Store::in_memory().unwrap();
         for k in ["p:1", "p:2", "p:3"] {
-            store.put_snapshot(k, &0, 1, Some(LIMIT)).unwrap();
+            store.put_snapshot(k, &0, 1, Some(LIMIT), 0).unwrap();
         }
         // Once read, the oldest moves back to the front.
         store.get_snapshot::<i32>("p:1").unwrap();
-        store.put_snapshot("other", &0, 100, None).unwrap();
-        store.put_snapshot("p:4", &0, 1, Some(LIMIT)).unwrap();
+        store.put_snapshot("other", &0, 100, None, 0).unwrap();
+        store.put_snapshot("p:4", &0, 1, Some(LIMIT), 0).unwrap();
         assert_eq!(keys(&store), ["p:4", "other", "p:1", "p:3"]);
     }
 
     #[test]
     fn pruned_by_size_keeping_the_latest() {
         let store = Store::in_memory().unwrap();
-        store.put_snapshot("p:a", &0, 5, Some(LIMIT)).unwrap();
-        store.put_snapshot("p:b", &0, 5, Some(LIMIT)).unwrap();
-        store.put_snapshot("p:c", &0, 1, Some(LIMIT)).unwrap();
+        store.put_snapshot("p:a", &0, 5, Some(LIMIT), 0).unwrap();
+        store.put_snapshot("p:b", &0, 5, Some(LIMIT), 0).unwrap();
+        store.put_snapshot("p:c", &0, 1, Some(LIMIT), 0).unwrap();
         assert_eq!(keys(&store), ["p:c", "p:b"]);
-        store.put_snapshot("p:huge", &0, 50, Some(LIMIT)).unwrap();
+        store
+            .put_snapshot("p:huge", &0, 50, Some(LIMIT), 0)
+            .unwrap();
         assert_eq!(keys(&store), ["p:huge"]);
+    }
+
+    #[test]
+    fn a_list_asked_before_a_clear_is_not_written_after_it() {
+        let store = Store::in_memory().unwrap();
+        let before = store.snapshot_generation();
+        store.clear_snapshots().unwrap();
+        store
+            .put_snapshot("home", &"former", 1, None, before)
+            .unwrap();
+        assert_eq!(store.get_snapshot::<String>("home").unwrap(), None);
+        let now = store.snapshot_generation();
+        store.put_snapshot("home", &"new", 1, None, now).unwrap();
+        let kept: Option<String> = store.get_snapshot("home").unwrap();
+        assert_eq!(kept.as_deref(), Some("new"));
     }
 
     #[test]
     fn clear_forgets_everything() {
         let store = Store::in_memory().unwrap();
-        store.put_snapshot("p:a", &0, 1, Some(LIMIT)).unwrap();
-        store.put_snapshot("library:tracks", &0, 1, None).unwrap();
+        store.put_snapshot("p:a", &0, 1, Some(LIMIT), 0).unwrap();
+        store
+            .put_snapshot("library:tracks", &0, 1, None, 0)
+            .unwrap();
         store.clear_snapshots().unwrap();
         assert!(keys(&store).is_empty());
     }
