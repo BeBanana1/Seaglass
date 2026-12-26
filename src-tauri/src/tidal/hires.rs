@@ -64,6 +64,7 @@ impl TidalClient {
         if let Some(known) = self.hires.get(track.id) {
             return Ok(known);
         }
+        let since = self.account_mark();
         let isrc = match &track.isrc {
             Some(isrc) => isrc.clone(),
             // Track restored from an earlier version (no ISRC): it is asked for again.
@@ -72,7 +73,8 @@ impl TidalClient {
                 match raw.into_track().and_then(|t| t.isrc) {
                     Some(isrc) => isrc,
                     None => {
-                        self.hires.insert(track.id, None);
+                        self.for_account(since, || self.hires.insert(track.id, None))
+                            .await;
                         return Ok(None);
                     }
                 }
@@ -94,7 +96,8 @@ impl TidalClient {
             // Hi-res master published separately, under other ISRCs (gitea#55).
             None => self.twin_edition(track).await?,
         };
-        self.hires.insert(track.id, edition.clone());
+        self.for_account(since, || self.hires.insert(track.id, edition.clone()))
+            .await;
         Ok(edition)
     }
 }

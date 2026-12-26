@@ -124,11 +124,12 @@ impl TidalClient {
             return Ok(None);
         };
         let etag = raw.revision.clone();
-        self.availability.record(
-            raw.items
-                .iter()
-                .map(|f| (f.item.track_id(), f.item.streamable())),
-        );
+        self.for_account(since, || {
+            let entries = raw.items.iter();
+            self.availability
+                .record(entries.map(|f| (f.item.track_id(), f.item.streamable())));
+        })
+        .await;
         let mut list = map_list(raw, |items| {
             self.remember_entries(raw::favorite_entries(items))
         });

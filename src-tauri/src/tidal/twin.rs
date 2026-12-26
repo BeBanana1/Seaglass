@@ -139,6 +139,7 @@ impl TidalClient {
         if let Some(known) = self.hires.twins.artist(artist) {
             return Ok(known);
         }
+        let since = self.account_mark();
         let path = format!("artists/{artist}/albums");
         let singles = [("filter", "EPSANDSINGLES".to_owned())];
         let (albums, singles) = tokio::try_join!(
@@ -151,7 +152,10 @@ impl TidalClient {
             .map(AlbumSummary::from)
             .filter(|a| a.hires)
             .collect();
-        self.hires.twins.insert_artist(artist, hires.clone());
+        self.for_account(since, || {
+            self.hires.twins.insert_artist(artist, hires.clone());
+        })
+        .await;
         Ok(hires)
     }
 
@@ -165,6 +169,7 @@ impl TidalClient {
         if let Some(known) = self.hires.twins.album(album) {
             return Ok(known);
         }
+        let since = self.account_mark();
         let raw: Vec<RawTrack> = self
             .get_all(
                 &format!("albums/{album}/tracks"),
@@ -179,7 +184,10 @@ impl TidalClient {
             .filter_map(RawTrack::into_track)
             .filter(|t| t.hires)
             .collect();
-        self.hires.twins.insert_album(album, tracks.clone());
+        self.for_account(since, || {
+            self.hires.twins.insert_album(album, tracks.clone());
+        })
+        .await;
         Ok(tracks)
     }
 }

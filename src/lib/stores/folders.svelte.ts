@@ -74,7 +74,7 @@ export async function movePlaylists(uuids: string[], folderId: string | null): P
   try {
     await commands.moveToFolder(uuids, folderId);
   } catch (e) {
-    error(e);
+    if (asked === account) error(e);
     return false;
   }
   if (asked !== account) return false;
@@ -98,7 +98,7 @@ export async function createFolder(name: string, uuids: string[]): Promise<Playl
   try {
     created = await commands.createFolder(name, uuids);
   } catch (e) {
-    error(e);
+    if (asked === account) error(e);
     return null;
   }
   if (asked !== account) return null;
@@ -117,7 +117,7 @@ export async function renameFolder(id: string, name: string): Promise<boolean> {
   try {
     await commands.renameFolder(id, name);
   } catch (e) {
-    error(e);
+    if (asked === account) error(e);
     return false;
   }
   if (asked !== account) return false;
@@ -134,7 +134,7 @@ export async function deleteFolder(id: string): Promise<boolean> {
   try {
     await commands.deleteFolder(id);
   } catch (e) {
-    error(e);
+    if (asked === account) error(e);
     return false;
   }
   if (asked !== account) return false;

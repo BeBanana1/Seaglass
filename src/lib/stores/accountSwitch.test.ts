@@ -108,6 +108,19 @@ describe("folders", () => {
     // `[]` would pass for a list already read.
     expect(folders.items).toBeNull();
   });
+
+  it("say nothing of a write that failed because of the sign-out", async () => {
+    const [old, failed] = [pending<PlaylistFolder>(), "not signed in"];
+    mocks.createFolder.mockReturnValueOnce(old.promise).mockRejectedValueOnce(failed);
+    const late = createFolder("old", []);
+    clearFolders();
+    old.reject(failed);
+    expect(await late).toBeNull();
+    expect(toasts.items).toEqual([]);
+    // Still said to the account that asked.
+    expect(await createFolder("new", [])).toBeNull();
+    expect(toasts.items).toMatchObject([{ message: failed }]);
+  });
 });
 
 describe("library", () => {
