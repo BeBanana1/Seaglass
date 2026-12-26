@@ -18,6 +18,8 @@ pub mod filters;
 pub mod ipc;
 #[cfg(windows)]
 mod job;
+#[cfg(target_os = "macos")]
+mod lifeline;
 pub mod process;
 pub mod serve;
 

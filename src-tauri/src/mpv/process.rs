@@ -17,8 +17,12 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// Name of the mpv executable shipped by the installer, next to the app's.
 #[cfg(windows)]
 const BUNDLED_MPV: &str = "mpv.exe";
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 const BUNDLED_MPV: &str = "mpv";
+/// On macOS (#371), in a folder of its own with its libraries: next to the app's executable, in
+/// `Contents/MacOS`, macOS would take mpv for a second Seaglass.
+#[cfg(target_os = "macos")]
+const BUNDLED_MPV: &str = "../Helpers/mpv/mpv";
 
 /// Start of the pipe's or socket's name. macOS (#371) refuses a socket path over 103 bytes, and
 /// its per-user temporary folder (`/var/folders/…/T/`) already takes 49: a longer prefix would
@@ -63,8 +67,9 @@ pub fn new_pipe_name() -> String {
 /// to the `mpv` in `PATH` only exists in debug (gitea#261): in an installed build, Windows would
 /// also search the current folder, and an `mpv.exe` placed there would start instead of
 /// the installer's. On Linux (gitea#17), mpv comes from the system and `execvp` only searches
-/// `PATH`: the fallback also applies in release. On macOS (#371), it only helps an app started from
-/// a terminal: one opened from the Finder does not have Homebrew's folder in its `PATH`.
+/// `PATH`: the fallback also applies in release. On macOS (#371), mpv is bundled in the `.app`; the
+/// fallback is for a build started from a terminal, since an app opened from the Finder does not
+/// have Homebrew's folder in its `PATH`.
 fn executable() -> Result<PathBuf> {
     if let Some(path) = std::env::var_os("SEAGLASS_MPV_PATH") {
         return Ok(PathBuf::from(path));
@@ -137,6 +142,10 @@ pub fn spawn(
     {
         die_with_parent(&mut cmd);
         clean_appimage_env(&mut cmd);
+    }
+    #[cfg(target_os = "macos")]
+    if let Err(e) = super::lifeline::attach(&mut cmd) {
+        tracing::warn!("mpv could outlive a crash: {e}");
     }
     let child = cmd.spawn().map_err(MpvError::Spawn)?;
     #[cfg(windows)]
@@ -216,7 +225,7 @@ fn die_with_parent(cmd: &mut Command) {
 /// Tauri exits the process without running destructors: `kill_on_drop` is not enough,
 /// hence the explicit call to `kill` on `RunEvent::Exit` (and before an update is
 /// installed). On a crash, the Job Object (`job.rs`) stops mpv, or
-/// `PR_SET_PDEATHSIG` on Linux; nothing does on macOS yet (#371).
+/// `PR_SET_PDEATHSIG` on Linux, or the connection of `lifeline.rs` on macOS (#371).
 struct ActiveProcess {
     child: Child,
     #[cfg(not(windows))]
