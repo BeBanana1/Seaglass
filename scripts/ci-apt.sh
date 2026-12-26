@@ -76,8 +76,10 @@ case ${1:-} in
     shift
     rm -f "$result"
     : > "$log" # here, not only in the background: `wait` may come before that has started
+    # `--wait`: with job control (an interactive shell), `setsid` forks, and `$!` would be a process
+    # that ends at once instead of the one `wait` follows (#353).
     # shellcheck disable=SC2016,SC2086 # expanded by the inner bash; four words
-    setsid bash -c '
+    setsid --wait bash -c '
       rc=0
       sudo bash "$0" install "$@" || rc=$?
       echo "$rc $SECONDS" > '"$result"'

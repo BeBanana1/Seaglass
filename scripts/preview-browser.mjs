@@ -39,11 +39,22 @@ export const args = Object.fromEntries(
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** `close` of the browsers running. */
+const opened = new Set();
+let stopping = false;
+
+/** Closes every browser, and lets no other one start: the process is about to stop (#353). */
+export async function closeBrowsers() {
+  stopping = true;
+  await Promise.all([...opened].map((close) => close()));
+}
+
 /** Starts a headless browser with its own profile and connects to its page. DevTools port 0:
  *  the browser picks a free port and writes it to `DevToolsActivePort` in its profile, so
  *  several browsers can run at once (`--jobs`) next to any other one. Returns `send`, `evaluate`
  *  and `close`. */
 export async function openBrowser() {
+  if (stopping) throw new Error("stopping");
   const profile = mkdtempSync(join(tmpdir(), "seaglass-preview-"));
   const child = spawn(
     BROWSER,
@@ -65,7 +76,10 @@ export async function openBrowser() {
   // Edge can relaunch itself and leave at once (seen on Windows with `__COMPAT_LAYER` set): the
   // process spawned here is then not the browser, and killing it would leave the browser running.
   // `Browser.close` ends the real one, wherever it runs.
-  const close = async () => {
+  let closed = null;
+  const close = () => (closed ??= end().finally(() => opened.delete(close)));
+  opened.add(close);
+  const end = async () => {
     ws?.close();
     if (browserUrl) {
       try {
@@ -74,10 +88,10 @@ export async function openBrowser() {
           b.addEventListener("open", resolve);
           b.addEventListener("error", reject);
         });
-        const closed = new Promise((resolve) => b.addEventListener("close", resolve));
+        const gone = new Promise((resolve) => b.addEventListener("close", resolve));
         b.send(JSON.stringify({ id: 1, method: "Browser.close" }));
         // Unref'd: once the browser is gone, this timer must not keep Node running 5 s more.
-        await Promise.race([closed, new Promise((r) => setTimeout(r, 5000).unref())]);
+        await Promise.race([gone, new Promise((r) => setTimeout(r, 5000).unref())]);
       } catch {
         // Already gone.
       }
@@ -93,7 +107,7 @@ export async function openBrowser() {
   try {
     // Until the page target exists: DevTools can answer with an empty list first (seen in CI).
     let page;
-    for (let i = 0; i < 100 && !page && !spawnError; i++) {
+    for (let i = 0; i < 100 && !page && !spawnError && !stopping; i++) {
       try {
         // The port, then the browser's path: read once both lines are written.
         const active = readFileSync(join(profile, "DevToolsActivePort"), "utf8");
@@ -109,6 +123,7 @@ export async function openBrowser() {
       if (!page) await sleep(200);
     }
     if (!page) {
+      if (stopping) throw new Error("stopping");
       const why = spawnError ? `: ${spawnError.message}` : "";
       throw new Error(`the browser did not start (${BROWSER})${why}`);
     }

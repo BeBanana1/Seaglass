@@ -40,13 +40,14 @@ $utf8 = New-Object Text.UTF8Encoding $false
 function Read-Text([string]$path) { [IO.File]::ReadAllText((Join-Path $root $path), $utf8) }
 function Write-Text([string]$path, [string]$text) { [IO.File]::WriteAllText((Join-Path $root $path), $text, $utf8) }
 
-# Replaces exactly one match, or stops: a silent miss would leave two versions in the tree.
-function Set-One([string]$path, [string]$pattern, [string]$replacement) {
+# The text of a file with exactly one match replaced, or stops: a silent miss would leave two
+# versions in the tree.
+function Get-Replaced([string]$path, [string]$pattern, [string]$replacement) {
     $text = Read-Text $path
     $regex = New-Object Text.RegularExpressions.Regex $pattern
     $count = $regex.Matches($text).Count
     if ($count -ne 1) { Fail "${path}: $count matches for the version instead of 1" }
-    Write-Text $path $regex.Replace($text, $replacement, 1)
+    $regex.Replace($text, $replacement, 1)
 }
 
 if (-not $DryRun -and (git status --porcelain)) { Fail "there are uncommitted changes" }
@@ -94,6 +95,16 @@ if ($log -ceq $before) {
     exit 0
 }
 
+# Every new text before the first change, dry run included (#353): a file that does not match stops
+# here, without a branch or half of the files written.
+$texts = [ordered]@{ 'CHANGELOG.md' = $log }
+if (-not $pending) {
+    $number = [regex]::Escape($current)
+    $texts['VERSION'] = Get-Replaced 'VERSION' $number $next
+    $texts['src-tauri/Cargo.toml'] = Get-Replaced 'src-tauri/Cargo.toml' "(?m)^version = `"$number`"" "version = `"$next`""
+    $texts['src-tauri/Cargo.lock'] = Get-Replaced 'src-tauri/Cargo.lock' "(?m)(^name = `"seaglass`"\r?\nversion = )`"$number`"" "`$1`"$next`""
+}
+
 Step "$current -> $next, $($notes.Count) note(s)"
 Write-Host $title
 $entries | ForEach-Object { Write-Host $_ }
@@ -107,13 +118,7 @@ if (-not $NoCommit) {
     git switch --quiet -c $branch
     if ($LASTEXITCODE -ne 0) { Fail "could not create the branch $branch" }
 }
-Write-Text 'CHANGELOG.md' $log
-if (-not $pending) {
-    Write-Text 'VERSION' ((Read-Text 'VERSION') -replace [regex]::Escape($current), $next)
-    $number = [regex]::Escape($current)
-    Set-One 'src-tauri/Cargo.toml' "(?m)^version = `"$number`"" "version = `"$next`""
-    Set-One 'src-tauri/Cargo.lock' "(?m)(^name = `"seaglass`"\r?\nversion = )`"$number`"" "`$1`"$next`""
-}
+foreach ($path in $texts.Keys) { Write-Text $path $texts[$path] }
 foreach ($note in $notes) { Remove-Item -LiteralPath $note.path }
 
 if ($NoCommit) { Write-Host "`nFiles written, nothing committed." -ForegroundColor Green; exit 0 }
