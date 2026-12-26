@@ -24,6 +24,13 @@ export class GainDraft {
     this.filters = this.#unsaved = withGain(this.filters ?? saved, index, gain);
   }
 
+  /** Filters edited in the table, from those shown: they carry the gains still pending, which must
+   *  not be saved on top of them later. */
+  replace(filters: EqFilter[]): Promise<void> {
+    this.filters = this.#unsaved = filters;
+    return this.saveNow();
+  }
+
   /** The save can wait for another key press. */
   saveSoon() {
     clearTimeout(this.#timer);
@@ -36,8 +43,11 @@ export class GainDraft {
     const filters = this.#unsaved;
     if (!filters) return;
     this.#unsaved = null;
-    await this.save(filters);
-    // Moved again meanwhile: the draft is still ahead of the profile.
-    if (this.filters === filters) this.filters = null;
+    try {
+      await this.save(filters);
+    } finally {
+      // Moved again meanwhile: the draft is still ahead of the profile.
+      if (this.filters === filters) this.filters = null;
+    }
   }
 }

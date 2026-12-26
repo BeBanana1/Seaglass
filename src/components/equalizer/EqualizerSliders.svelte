@@ -1,6 +1,7 @@
 <script lang="ts">
   // Band sliders of an equalizer profile (#364): one vertical slider per filter, from bass to
   // treble, setting its gain. The gain goes to `draft` at every step, and is saved on release.
+  import { onMount } from "svelte";
   import type { EqFilter } from "../../lib/ipc";
   import { bandGain, bandLabel, byFrequency, sliderReach } from "../../lib/eqBands";
   import { gainLabel } from "../../lib/format";
@@ -24,7 +25,7 @@
   const bands = $derived(byFrequency(filters));
   // Never narrower again: the scale would change under a slider brought back below 12 dB.
   let widest = 0;
-  const reach = $derived((widest = Math.max(widest, sliderReach(saved))));
+  const reach = $derived((widest = Math.max(widest, sliderReach(filters))));
 
   /** Held by a finger or the mouse: saved on release; otherwise the keyboard, saved a bit later. */
   let held = false;
@@ -36,38 +37,54 @@
   }
 
   function reset(index: number) {
+    if (filters[index].gain === 0 && saved[index]?.gain === 0) return;
     draft.set(saved, index, 0);
     void draft.saveNow();
   }
 
   // Double tap: a slider keeps touches for itself, so a finger never sends `dblclick`.
   const DOUBLE_TAP_MS = 300;
-  let moved = false;
+  /** A finger drifts a little during a tap, enough to change the gain by one or two steps. */
+  const TAP_DRIFT_PX = 10;
+  let down: { id: number; x: number; y: number } | null = null;
   let tap: { index: number; at: number } | null = null;
 
-  function onPointerDown() {
+  function onPointerDown(e: PointerEvent) {
     held = true;
-    moved = false;
+    down = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  }
+
+  function onPointerCancel() {
+    held = false;
+    tap = null;
+    void draft.saveNow();
   }
 
   function onPointerUp(e: PointerEvent, index: number) {
     if (e.pointerType !== "touch") return;
-    const second = !moved && tap?.index === index && e.timeStamp - tap.at < DOUBLE_TAP_MS;
-    tap = moved || second ? null : { index, at: e.timeStamp };
+    const still =
+      down?.id === e.pointerId && Math.hypot(e.clientX - down.x, e.clientY - down.y) < TAP_DRIFT_PX;
+    const second = still && tap?.index === index && e.timeStamp - tap.at < DOUBLE_TAP_MS;
+    tap = still && !second ? { index, at: e.timeStamp } : null;
     if (second) reset(index);
   }
 
-  function onInput(index: number, gain: number) {
-    moved = true;
-    draft.set(saved, index, gain);
-  }
+  // WebKitGTK (Linux) keeps form controls horizontal whatever `writing-mode` says: the sliders
+  // are turned with a transform there. Not everywhere: Chromium would then refuse a finger, whose
+  // vertical move does not follow a horizontal slider.
+  let root: HTMLDivElement;
+  let turned = $state(false);
+  onMount(() => {
+    const input = root.querySelector("input");
+    turned = input !== null && getComputedStyle(input).writingMode === "horizontal-tb";
+  });
 
   const name = (f: EqFilter) => t.equalizer.band(f.kind, num(Math.round(f.freq)));
   /** Place of a gain on the slider, from 0 (bottom) to 1. */
   const place = (gain: number) => (gain + reach) / (2 * reach);
 </script>
 
-<div class="eq-sliders">
+<div class="eq-sliders" class:turned bind:this={root}>
   <div class="eq-scale" aria-hidden="true">
     <span>{bandGain(reach)}</span>
     <span>0</span>
@@ -101,10 +118,10 @@
             onpointerdown={onPointerDown}
             onpointerup={(e) => onPointerUp(e, index)}
             onkeydown={() => (held = false)}
-            oninput={(e) => onInput(index, e.currentTarget.valueAsNumber)}
+            oninput={(e) => draft.set(saved, index, e.currentTarget.valueAsNumber)}
             onchange={onChange}
             ondblclick={() => reset(index)}
-            onpointercancel={() => void draft.saveNow()}
+            onpointercancel={onPointerCancel}
             onblur={() => void draft.saveNow()}
           />
         </div>
@@ -180,6 +197,7 @@
   .eq-fader {
     position: relative;
     height: var(--eq-height);
+    container-type: size;
   }
 
   /* 0 dB, a single line across the bands. */
@@ -227,6 +245,14 @@
     touch-action: pan-x;
   }
 
+  .turned input {
+    inset: 50% auto auto 50%;
+    width: 100cqh;
+    height: 100cqw;
+    direction: ltr;
+    transform: translate(-50%, -50%) rotate(-90deg);
+  }
+
   input:disabled {
     cursor: default;
     opacity: 0.5;
@@ -239,6 +265,12 @@
     border: 1px solid var(--bg);
     border-radius: min(4px, var(--radius));
     background: linear-gradient(var(--bg), var(--bg)) center / 12px 2px no-repeat var(--text);
+  }
+
+  .turned input::-webkit-slider-thumb {
+    width: var(--eq-cap);
+    height: var(--eq-cap-width);
+    background-size: 2px 12px;
   }
 
   input:not(:disabled):hover::-webkit-slider-thumb,
@@ -260,7 +292,9 @@
     pointer-events: auto;
     border: solid transparent;
     border-width: calc((var(--eq-cap) - var(--eq-face)) / 2) 2px;
-    border-radius: 6px / 14px;
+    /* The corners of the cap itself, whatever the theme: those of the border around it added. */
+    border-radius: calc(2px + min(4px, var(--radius))) /
+      calc((var(--eq-cap) - var(--eq-face)) / 2 + min(4px, var(--radius)));
     background-clip: padding-box;
   }
 

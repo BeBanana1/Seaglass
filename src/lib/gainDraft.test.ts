@@ -46,6 +46,27 @@ describe("GainDraft", () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 
+  it("does not save a pending gain over filters edited in the table", async () => {
+    const save = vi.fn(async (_: EqFilter[]) => {});
+    const draft = new GainDraft(save);
+    draft.set(saved, 0, 2);
+    draft.saveSoon();
+    // Second filter removed, from the filters shown.
+    await draft.replace(draft.filters!.slice(0, 1));
+    await vi.advanceTimersByTimeAsync(KEYBOARD_DELAY_MS * 2);
+    expect(save.mock.calls.map(([filters]) => gains(filters))).toEqual([[2]]);
+    expect(draft.filters).toBeNull();
+  });
+
+  it("shows the profile again when a save throws", async () => {
+    const draft = new GainDraft(async () => {
+      throw new Error("refused");
+    });
+    draft.set(saved, 0, 2);
+    await expect(draft.saveNow()).rejects.toThrow("refused");
+    expect(draft.filters).toBeNull();
+  });
+
   it("keeps a gain set while the previous one is being saved", async () => {
     let done = () => {};
     const save = vi.fn((_: EqFilter[]) => new Promise<void>((resolve) => (done = resolve)));

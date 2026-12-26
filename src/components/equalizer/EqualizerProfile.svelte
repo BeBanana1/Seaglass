@@ -36,6 +36,11 @@
   const shown = $derived(draft.filters ? { ...profile, filters: draft.filters } : profile);
   onDestroy(() => void draft.saveNow());
 
+  function saveDetailed({ filters, ...rest }: Partial<EqProfile>) {
+    if (filters) void draft.replace(filters);
+    else void save(rest);
+  }
+
   function rename(e: Event) {
     const name = (e.currentTarget as HTMLInputElement).value.trim();
     if (name && name !== profile.name) save({ name });
@@ -74,7 +79,7 @@
   </div>
 
   {#if detailed}
-    <EqualizerFilters profile={shown} {disabled} onchange={save} />
+    <EqualizerFilters profile={shown} {disabled} onchange={saveDetailed} />
   {/if}
 </div>
 

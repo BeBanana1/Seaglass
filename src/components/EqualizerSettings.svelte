@@ -2,10 +2,10 @@
   // Settings › Playback › Equalizer (gitea#428): switch, chosen profile, AutoEQ import,
   // band sliders (#364), filter editing and response curve. The rules (bounds, parsing of the AutoEQ
   // file) are on the Rust side (`player::eq`, `player::autoeq`); here, display and input.
-  import { untrack } from "svelte";
   import type { EqProfile, EqSettings } from "../lib/ipc";
   import { defaultBands } from "../lib/eqBands";
   import { t } from "../lib/i18n.svelte";
+  import { SaveQueue } from "../lib/saveQueue";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import EqualizerImport from "./equalizer/EqualizerImport.svelte";
   import EqualizerProfile from "./equalizer/EqualizerProfile.svelte";
@@ -30,44 +30,34 @@
   /** Detailed settings unfolded; kept from one profile to the next. */
   let detailed = $state(false);
 
-  // Settings as last asked for, ahead of `settings` while a save is running. Every change starts
-  // from them: a gain saved as its slider is left would otherwise undo the change made meanwhile,
-  // such as another profile chosen.
-  let latest = untrack(() => settings);
-  let saving = 0;
-  $effect.pre(() => {
-    const received = settings;
-    if (!saving) latest = received;
-  });
+  // One save at a time, each change starting from the last one asked for (`queue.latest`): a gain
+  // saved as its slider is left never undoes the change made meanwhile, such as another profile.
+  const queue = new SaveQueue<EqSettings>(
+    (next) => onchange(next),
+    () => settings,
+  );
+  $effect.pre(() => queue.received(settings));
 
-  async function save(next: Partial<EqSettings>): Promise<void> {
-    latest = { ...latest, ...next };
-    saving++;
-    try {
-      await onchange(latest);
-    } finally {
-      // What was really saved: a refused change is dropped.
-      if (--saving === 0) latest = settings;
-    }
-  }
+  const save = (change: Partial<EqSettings>) => queue.save(change);
 
   /** Without a profile, turning the equalizer on starts from ten flat bands. */
   function toggle() {
-    if (active) save({ enabled: !latest.enabled });
-    else if (latest.profiles.length) save({ enabled: true, active: latest.profiles[0].id });
+    const { enabled, active: chosen, profiles } = queue.latest;
+    if (profiles.some((p) => p.id === chosen)) save({ enabled: !enabled });
+    else if (profiles.length) save({ enabled: true, active: profiles[0].id });
     else newProfile();
   }
 
   function nextId(): number {
-    return Math.max(0, ...latest.profiles.map((p) => p.id)) + 1;
+    return Math.max(0, ...queue.latest.profiles.map((p) => p.id)) + 1;
   }
 
   function addProfile(profile: EqProfile) {
-    if (latest.profiles.length >= MAX_PROFILES) {
+    if (queue.latest.profiles.length >= MAX_PROFILES) {
       pushToast({ level: "error", message: t.equalizer.maxProfiles(MAX_PROFILES) });
       return;
     }
-    save({ enabled: true, active: profile.id, profiles: [...latest.profiles, profile] });
+    save({ enabled: true, active: profile.id, profiles: [...queue.latest.profiles, profile] });
   }
 
   function newProfile() {
@@ -83,19 +73,18 @@
 
   function deleteProfile() {
     if (!active) return;
-    const profiles = latest.profiles.filter((p) => p.id !== active.id);
-    save({
-      profiles,
-      active: profiles[0]?.id ?? null,
-      enabled: latest.enabled && profiles.length > 0,
-    });
+    const { enabled, active: chosen, profiles: all } = queue.latest;
+    const profiles = all.filter((p) => p.id !== active.id);
+    // Another profile chosen meanwhile stays chosen.
+    const next = profiles.find((p) => p.id === chosen) ?? profiles[0];
+    save({ profiles, active: next?.id ?? null, enabled: enabled && profiles.length > 0 });
   }
 
   async function updateProfile(id: number, change: Partial<EqProfile>) {
     // Deleted meanwhile: nothing left to update.
-    if (!latest.profiles.some((p) => p.id === id)) return;
+    if (!queue.latest.profiles.some((p) => p.id === id)) return;
     await save({
-      profiles: latest.profiles.map((p) => (p.id === id ? { ...p, ...change } : p)),
+      profiles: queue.latest.profiles.map((p) => (p.id === id ? { ...p, ...change } : p)),
     });
   }
 </script>
