@@ -2,6 +2,7 @@
 //! can be locked then: read once, it used to leave scrobbling off for the whole session, and
 //! the listens made meanwhile were lost (#295).
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tokio::sync::watch;
@@ -22,6 +23,9 @@ const RETRIES: [Duration; 3] = [
 pub(super) struct Loading {
     /// Whether there is an account is not known yet.
     unknown: watch::Sender<bool>,
+    /// Every new attempt failed: no keyring on this system, or locked for good. There may still be
+    /// an account, but listens are no longer kept for it (#352): the queue would only grow.
+    given_up: AtomicBool,
 }
 
 impl Loading {
@@ -40,7 +44,7 @@ impl Loading {
 
     /// Whether a listen counted now is queued: an account is `connected`, or there may be one.
     pub(super) fn takes_listens(&self, connected: bool) -> bool {
-        connected || self.is_unknown()
+        connected || (self.is_unknown() && !self.given_up.load(Ordering::Relaxed))
     }
 
     /// The keyring answered: `saved` becomes the account, unless the user settled it meanwhile.
@@ -73,8 +77,9 @@ impl Loading {
     }
 
     /// Waits for the next time to read the keyring: the first of `delays`, then removed from
-    /// them, or a session installed before that, which leaves it for later. `false` if the user
-    /// settled it meanwhile.
+    /// them, or a session installed before that, which leaves it for later. Without any left, only a
+    /// session is waited for, and listens are no longer kept. `false` if the user settled it
+    /// meanwhile.
     async fn next_attempt(
         &self,
         delays: &mut &[Duration],
@@ -85,6 +90,9 @@ impl Loading {
             let _ = unknown.wait_for(|unknown| !unknown).await;
         };
         let next = delays.split_first();
+        if next.is_none() {
+            self.given_up.store(true, Ordering::Relaxed);
+        }
         let timer = async {
             match next {
                 Some((delay, _)) => tokio::time::sleep(*delay).await,
@@ -110,16 +118,27 @@ impl<B: Backend> Channel<B> {
         let mut delays = &RETRIES[..];
         loop {
             sign_ins.mark_unchanged();
-            match blocking(credentials::load::<B>).await {
-                Ok(saved) => {
-                    if self.loading.adopt(&self.account, saved)
-                        && let Err(e) = self.clear_queue().await
-                    {
-                        tracing::warn!("{}: listens without an account not removed: {e}", B::NAME);
-                    }
+            {
+                // Until the queue is emptied: an account connected meanwhile would lose its first
+                // listens (#352).
+                let _turn = self.changing.lock().await;
+                if !self.loading.is_unknown() {
                     return;
                 }
-                Err(e) => tracing::warn!("{}: unreadable account in the keyring: {e}", B::NAME),
+                match blocking(credentials::load::<B>).await {
+                    Ok(saved) => {
+                        if self.loading.adopt(&self.account, saved)
+                            && let Err(e) = self.clear_queue().await
+                        {
+                            tracing::warn!(
+                                "{}: listens without an account not removed: {e}",
+                                B::NAME
+                            );
+                        }
+                        return;
+                    }
+                    Err(e) => tracing::warn!("{}: unreadable account in the keyring: {e}", B::NAME),
+                }
             }
             if !self.loading.next_attempt(&mut delays, &mut sign_ins).await {
                 return;
@@ -180,6 +199,23 @@ mod tests {
             loading.settle();
         });
         assert!(!again);
+    }
+
+    #[tokio::test]
+    async fn listens_are_no_longer_kept_once_every_attempt_failed() {
+        let (loading, account) = loading();
+        let sender = watch::Sender::new(0);
+        let mut sign_ins = sender.subscribe();
+        let mut delays = &[Duration::ZERO][..];
+        assert!(loading.next_attempt(&mut delays, &mut sign_ins).await);
+        assert!(loading.takes_listens(false), "one attempt is under way");
+        sender.send_modify(|n| *n += 1);
+        assert!(loading.next_attempt(&mut delays, &mut sign_ins).await);
+        assert!(!loading.takes_listens(false));
+        // Still not known: a later sign-in may read the account, which then takes listens.
+        assert!(loading.is_unknown());
+        assert!(!loading.adopt(&account, Some(("s", "ann".into()))));
+        assert!(loading.takes_listens(account.borrow().is_some()));
     }
 
     #[test]

@@ -1,0 +1,2 @@
+- Linux: without a system keyring, listens no longer pile up for a ListenBrainz or Last.fm account that cannot be read (#352).
+- chore: scrobbling accounts are read, connected and removed one at a time, and the Windows taskbar buttons release COM with the window (#352).
