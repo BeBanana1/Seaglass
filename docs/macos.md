@@ -13,7 +13,7 @@ Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on i
 | Stopping mpv on a crash | mpv quits when the connection held by the app closes (`mpv/lifeline.rs`): neither Job Object nor `prctl` here | tried in the CI (`kill -9`) |
 | mpv IPC | Unix socket in the temporary folder, with a short name (see below) | tested in the CI |
 | Tokens | Keychain (`keyring`, `apple-native`) | written, not tried |
-| Sign-in | the app's window, as on Windows | not tried |
+| Sign-in | in a window of the app, with a link to the system browser under the button (`login_method`; the browser flow is Linux's, [`linux.md`](linux.md)): WebKit too, which TIDAL's bot check ended up blocking on Linux | not tried |
 | Media controls, notifications | none | step 3 |
 | Notification area icon (menu bar), Discord presence, launch at startup, global shortcuts | the same code as the other desktops, already active | not tried, to watch on the first run (steps 2 and 3) |
 | Language | `LANG`, which an app opened from the Finder does not have: English unless chosen in the settings | step 3 |

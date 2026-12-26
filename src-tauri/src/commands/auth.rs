@@ -47,12 +47,35 @@ async fn finish_login(
     Ok(session)
 }
 
-/// True if sign-in goes through the system browser rather than through a window of the
-/// app. Linux (gitea#17): TIDAL serves an anti-bot check to WebKitGTK and ends up blocking
-/// it; a mainstream browser (Firefox, Chrome…) gets through without difficulty.
+/// How to sign in on this system.
+#[derive(Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+#[allow(dead_code)] // One variant per system.
+pub enum LoginMethod {
+    /// Page shown by the app (`login`).
+    Window,
+    /// The same, with the system browser offered next to it. macOS (#371): WebKit too, never
+    /// tried with TIDAL's anti-bot check.
+    WindowOrBrowser,
+    /// System browser only. Linux (gitea#17): TIDAL serves an anti-bot check to WebKitGTK and ends
+    /// up blocking it; a mainstream browser (Firefox, Chrome…) gets through without difficulty.
+    Browser,
+}
+
 #[tauri::command]
-pub async fn login_in_browser() -> CmdResult<bool> {
-    Ok(cfg!(target_os = "linux"))
+pub async fn login_method() -> CmdResult<LoginMethod> {
+    #[cfg(target_os = "linux")]
+    let method = LoginMethod::Browser;
+    #[cfg(target_os = "macos")]
+    let method = LoginMethod::WindowOrBrowser;
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    let method = LoginMethod::Window;
+    Ok(method)
 }
 
 /// PKCE challenge of the browser sign-in in progress, between opening the page and the
