@@ -8,8 +8,8 @@
 
 mod glyphs;
 mod icons;
+mod slot;
 
-use std::cell::RefCell;
 use std::sync::{Mutex, OnceLock};
 
 use tauri::{AppHandle, Wry};
@@ -17,6 +17,7 @@ use tokio::sync::mpsc;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+    CoUninitialize,
 };
 use windows::Win32::UI::Shell::{
     DefSubclassProc, ITaskbarList3, RemoveWindowSubclass, SetWindowSubclass, THB_FLAGS, THB_ICON,
@@ -30,6 +31,7 @@ use windows::core::w;
 
 use self::glyphs::Glyph;
 use self::icons::{Icons, taskbar_is_light};
+use self::slot::Slot;
 use super::{NowPlaying, PlaybackStatus};
 use crate::i18n::{self, Lang, tr};
 use crate::player::{Cmd, PlayerState};
@@ -139,19 +141,39 @@ static PLAYER: OnceLock<mpsc::Sender<Cmd>> = OnceLock::new();
 static BUTTON_CREATED: OnceLock<u32> = OnceLock::new();
 
 thread_local! {
-    static BAR: RefCell<Option<Bar>> = const { RefCell::new(None) };
+    static BAR: Slot<Bar> = const { Slot::new() };
 }
 
-/// Access to the main thread's state; skipped if it is already borrowed (message received
-/// during a call to the taskbar) or missing (window destroyed).
+/// Access to the main thread's state; skipped if it is in use (message received during a call to
+/// the taskbar) or missing (window destroyed).
 fn with_bar(f: impl FnOnce(&mut Bar)) {
-    BAR.with(|bar| {
-        if let Ok(mut bar) = bar.try_borrow_mut()
-            && let Some(bar) = bar.as_mut()
-        {
-            f(bar);
+    BAR.with(|bar| bar.with(f));
+}
+
+/// COM on this thread, for as long as `Bar` uses it: every successful `CoInitializeEx`, even on a
+/// thread tao has already initialized, needs its `CoUninitialize` (#352).
+struct Com {
+    initialized: bool,
+}
+
+impl Com {
+    fn new() -> Self {
+        // SAFETY: Win32 COM initialization for the main UI thread.
+        let result = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        Self {
+            initialized: result.is_ok(),
         }
-    });
+    }
+}
+
+impl Drop for Com {
+    fn drop(&mut self) {
+        if self.initialized {
+            // SAFETY: pairs the successful `CoInitializeEx` of `new`, on the same thread: `Bar`
+            // never leaves its thread_local.
+            unsafe { CoUninitialize() };
+        }
+    }
 }
 
 /// Attaches the buttons to the window `hwnd` (raw handle value). To call on the main
@@ -167,9 +189,8 @@ pub fn start(
         // SAFETY: constant valid null-terminated UTF-16 message name.
         unsafe { RegisterWindowMessageW(w!("TaskbarButtonCreated")) }
     });
-    // Already initialized by tao (STA): harmless.
-    // SAFETY: Win32 COM initialization for the main UI thread.
-    let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    // Before `list`, which must be released first.
+    let com = Com::new();
     // SAFETY: standard TaskbarList CLSID creation for ITaskbarList3.
     let list: ITaskbarList3 = unsafe { CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER) }
         .map_err(|e| e.to_string())?;
@@ -182,18 +203,19 @@ pub fn start(
         let _ = ChangeWindowMessageFilterEx(hwnd, WM_COMMAND, MSGFLT_ALLOW, None);
     }
     BAR.with(|bar| {
-        *bar.borrow_mut() = Some(Bar {
+        bar.set(Bar {
             hwnd,
             list,
             added: false,
             view: ThumbView::from_player(&PlayerState::default(), i18n::current()),
             icons: None,
             retired: None,
+            _com: com,
         });
     });
     // SAFETY: subclasses `hwnd` on its owning UI thread with `subclass_proc`.
     if !unsafe { SetWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID, 0) }.as_bool() {
-        BAR.with(|bar| bar.borrow_mut().take());
+        BAR.with(Slot::clear);
         return Err("could not subclass the window".to_owned());
     }
     let app = app.clone();
@@ -235,11 +257,7 @@ unsafe extern "system" fn subclass_proc(
             // icons if the taskbar theme really changed.
             with_bar(Bar::refresh);
         } else if msg == WM_NCDESTROY {
-            BAR.with(|bar| {
-                if let Ok(mut bar) = bar.try_borrow_mut() {
-                    bar.take();
-                }
-            });
+            BAR.with(Slot::clear);
             // SAFETY: unsubclasses this same `subclass_proc` on window destruction.
             let _ = unsafe { RemoveWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID) };
         }
@@ -281,6 +299,8 @@ struct Bar {
     icons: Option<Icons>,
     /// Previous set, kept for one round: the taskbar may still show it.
     retired: Option<Icons>,
+    /// Last field: dropped once `list` is released.
+    _com: Com,
 }
 
 impl Bar {

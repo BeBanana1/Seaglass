@@ -74,6 +74,8 @@ pub(crate) struct Channel<B: Backend> {
     store: OnceLock<Arc<Store>>,
     app: OnceLock<AppHandle>,
     loading: loading::Loading,
+    /// Held by what reads or changes the account, with its queue (#352): one at a time.
+    changing: tokio::sync::Mutex<()>,
     _backend: PhantomData<B>,
 }
 
@@ -85,6 +87,7 @@ impl<B: Backend> Channel<B> {
             store: OnceLock::new(),
             app: OnceLock::new(),
             loading: Default::default(),
+            changing: Default::default(),
             _backend: PhantomData,
         }
     }
@@ -166,6 +169,7 @@ impl<B: Backend> Channel<B> {
     }
 
     pub async fn save_account(&self, secret: B::Secret, user: String) -> Result<(), String> {
+        let _turn = self.changing.lock().await;
         let known = self.account.borrow().as_ref().map(|a| a.user.clone());
         let unread = self.loading.is_unknown();
         let store = self.store.get().cloned();
@@ -201,6 +205,7 @@ impl<B: Backend> Channel<B> {
     /// Forgets the credentials and empties this service's queue so pending listens will not go
     /// to another account connected afterwards.
     pub async fn disconnect(&self) -> Result<(), String> {
+        let _turn = self.changing.lock().await;
         blocking(credentials::forget::<B>).await?;
         self.loading.settle();
         self.account.send_replace(None);
