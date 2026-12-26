@@ -311,13 +311,14 @@ impl Player {
         if added > 0 {
             self.on_queue_changed().await;
         }
-        if added < ids.len() {
+        let refused = ids.len().saturating_sub(added);
+        if refused > 0 {
+            let plural = if refused > 1 { "s" } else { "" };
             self.toast(
                 "error",
                 trf!(
-                    "File d'attente pleine : {MANUAL_MAX} titres au plus, {} non ajoutés",
-                    "Queue full: {MANUAL_MAX} tracks at most, {} not added",
-                    ids.len() - added
+                    "File d'attente pleine : {MANUAL_MAX} titres au plus, {refused} non ajouté{plural}",
+                    "Queue full: {MANUAL_MAX} tracks at most, {refused} not added"
                 ),
             );
         }

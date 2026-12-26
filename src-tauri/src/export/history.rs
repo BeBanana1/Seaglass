@@ -52,7 +52,7 @@ struct Read<'a> {
 #[derive(Debug, Default, PartialEq)]
 pub struct Found {
     /// The most recent plays, as many as the history keeps, oldest first, checked
-    /// (`PlayBatch::checked`), with their records.
+    /// (`SyncPlay::checked`), with their records.
     pub history: PlayBatch,
     /// Several times in the file.
     pub duplicates: usize,
@@ -92,7 +92,7 @@ pub fn files(history: &PlayBatch, now: Utc) -> Result<[File; 2], serde_json::Err
     ])
 }
 
-/// The history in `text`. `now_ms` and `is_uuid`: for the checks (`PlayBatch::checked`).
+/// The history in `text`. `now_ms` and `is_uuid`: for the checks (`SyncPlay::checked`).
 pub fn read(
     text: &str,
     now_ms: i64,
@@ -136,7 +136,7 @@ pub fn read(
         albums,
     };
     Ok(Found {
-        history: history.checked(now_ms, &is_uuid),
+        history: history.with_checked_records(),
         duplicates: found.duplicates,
         too_old: found.too_old,
         invalid,

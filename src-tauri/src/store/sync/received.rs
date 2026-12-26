@@ -48,13 +48,18 @@ impl PlayBatch {
     /// Invalid plays are dropped (`SyncPlay::checked`), and so are the records no play uses. Also
     /// for a history read from a file (#346), which can be larger than a batch.
     pub fn checked(self, now_ms: i64, is_uuid: impl Fn(&str) -> bool) -> Self {
-        let plays: Vec<SyncPlay> = self
+        let plays = self
             .plays
             .into_iter()
             .filter_map(|p| p.checked(now_ms, &is_uuid))
             .collect();
-        let wanted_tracks: HashSet<u64> = plays.iter().map(|p| p.track_id).collect();
-        let wanted_albums: HashSet<u64> = plays.iter().filter_map(|p| p.album_id).collect();
+        Self { plays, ..self }.with_checked_records()
+    }
+
+    /// The records only, for plays already checked one by one.
+    pub fn with_checked_records(self) -> Self {
+        let wanted_tracks: HashSet<u64> = self.plays.iter().map(|p| p.track_id).collect();
+        let wanted_albums: HashSet<u64> = self.plays.iter().filter_map(|p| p.album_id).collect();
         let tracks = self
             .tracks
             .into_iter()
@@ -72,7 +77,7 @@ impl PlayBatch {
             .map(sanitize_album)
             .collect();
         Self {
-            plays,
+            plays: self.plays,
             tracks,
             albums,
         }
