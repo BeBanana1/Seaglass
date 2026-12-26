@@ -150,9 +150,11 @@
     margin: 0 10px 12px;
   }
 
+  /* Narrows before the sort goes to the next row. */
   .filter {
-    flex: 0 1 280px;
+    flex: 1 1 160px;
     min-width: 160px;
+    max-width: 280px;
     padding: 6px 14px;
     border: 1px solid var(--border);
     border-radius: 999px;
@@ -243,6 +245,7 @@
   :global(:root[data-platform="android"]) .filter {
     flex: 1 1 0;
     min-width: 0;
+    max-width: none;
     height: 44px;
     padding: 0 14px 0 40px;
     font-size: 15px;

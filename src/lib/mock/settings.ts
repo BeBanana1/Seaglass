@@ -229,7 +229,7 @@ export const settingsHandlers: Handlers = {
   set_list_sort: ({ list, sort }) => {
     const id = list as string;
     const next = sort as TrackSort | null;
-    const newest = ["likedTracks", "libraryAlbums", "libraryArtists"].includes(id);
+    const newest = ["likedTracks", "libraryAlbums", "libraryArtists", "laterCards"].includes(id);
     const fallback = newest ? "added:true" : "position:false";
     ui.sorts = (ui.sorts ?? []).filter((s) => s.list !== id);
     if (next && `${next.key}:${next.descending}` !== fallback) {

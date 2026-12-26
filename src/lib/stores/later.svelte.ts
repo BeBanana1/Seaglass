@@ -1,6 +1,7 @@
 // "Save for later" (gitea#196), mirror of the ids held by the backend: used by the menus'
 // "Save for later" / "Remove from Save for later" entries.
 
+import type { LaterKind } from "../cardOrder";
 import { commands, events, type LikedIds, type LikeTarget } from "../ipc";
 import { library, loadLibrary } from "./library.svelte";
 import { pushToast, pushUndoToast } from "./toasts.svelte";
@@ -15,6 +16,9 @@ export const later = $state<{
   playlists: Set<string>;
   /** Writes in progress, by `kind:id` key. */
   pending: Set<string>;
+  /** Cards shown in the tab (#369), kept until the sign-out or the end of the app: Back from an
+   *  album finds the list as it was left. */
+  kind: LaterKind;
 }>({
   loaded: false,
   tracks: new Set(),
@@ -22,6 +26,7 @@ export const later = $state<{
   artists: new Set(),
   playlists: new Set(),
   pending: new Set(),
+  kind: "all",
 });
 
 /** Changes at each sign-out: what was asked before is the former account's (#349). */
@@ -79,6 +84,7 @@ export function clearLater() {
   account++;
   apply({ tracks: [], albums: [], artists: [], playlists: [], mixes: [] });
   later.loaded = false;
+  later.kind = "all";
 }
 
 /**

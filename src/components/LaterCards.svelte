@@ -1,12 +1,5 @@
 <!-- Library › Save for later, below the tracks (#369): the albums and playlists with the filter and
      sort bar of the other tabs, then the artists, which have no duration to be sorted by. -->
-<script module lang="ts">
-  import type { LaterKind } from "../lib/cardOrder";
-
-  // Kept until the app closes: Back from an album finds the list as it was left.
-  let wanted = $state<LaterKind>("all");
-</script>
-
 <script lang="ts">
   import type { MediaItem } from "../lib/ipc";
   import {
@@ -16,8 +9,10 @@
     laterKeys,
     laterKind,
     sortCards,
+    type LaterKind,
   } from "../lib/cardOrder";
   import type { TrackSort } from "../lib/trackOrder";
+  import { later } from "../lib/stores/later.svelte";
   import { listSearch } from "../lib/stores/listSearch.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { listSort, saveListSort } from "../lib/stores/ui.svelte";
@@ -25,15 +20,22 @@
   import CardGrid from "./CardGrid.svelte";
   import TrackTools from "./TrackTools.svelte";
 
-  /** Everything saved but the tracks, newest first. */
-  let { items }: { items: MediaItem[] } = $props();
+  let {
+    items,
+    belowTracks,
+  }: {
+    /** Everything saved but the tracks, newest first. */
+    items: MediaItem[];
+    /** The tracks are shown just above: some space between the two. */
+    belowTracks: boolean;
+  } = $props();
 
   const artists = $derived(items.filter((i) => i.kind === "artist"));
   const cards = $derived(items.filter((i) => i.kind !== "artist"));
 
   const KINDS: LaterKind[] = ["all", "album", "playlist"];
   const mixed = $derived(new Set(cards.map((c) => c.kind)).size > 1);
-  const kind = $derived(laterKind(cards, wanted));
+  const kind = $derived(laterKind(cards, later.kind));
   const listed = $derived(kind === "all" ? cards : cards.filter((c) => c.kind === kind));
 
   let query = $state("");
@@ -65,6 +67,7 @@
   );
 </script>
 
+{#if belowTracks}<div class="gap"></div>{/if}
 {#if cards.length > 0}
   <div class="later-head">
     <!-- Android: the title makes room for the results during a search, like the page's. -->
@@ -78,7 +81,7 @@
           <button
             class:active={id === kind}
             aria-pressed={id === kind}
-            onclick={() => (wanted = id)}
+            onclick={() => (later.kind = id)}
           >
             {names[id]}
           </button>
@@ -106,12 +109,16 @@
 {/if}
 
 <style>
+  .gap {
+    height: 28px;
+  }
+
   .later-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 10px 16px;
-    margin: 28px 0 12px;
+    margin: 0 0 12px;
   }
 
   h2 {
@@ -137,20 +144,14 @@
     background: var(--text);
   }
 
-  /* Beside the title and the kinds if it fits, otherwise on a row of its own: the filter narrows
-     before the sort leaves its side. */
+  /* Beside the title and the kinds if it fits, otherwise on a row of its own. */
   .tools {
     flex: 1 1 400px;
     min-width: 0;
   }
 
   .tools :global(.track-tools) {
-    flex-wrap: nowrap;
     margin-block: 0;
-  }
-
-  .tools :global(.count) {
-    white-space: nowrap;
   }
 
   .muted {

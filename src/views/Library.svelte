@@ -58,6 +58,8 @@
   const laterTracks = $derived<Track[]>(
     (library.later.items ?? []).flatMap((item) => (item.kind === "track" ? [item] : [])),
   );
+  // Hidden while the cards below them are searched (Android).
+  const showLaterTracks = $derived(laterTracks.length > 0 && !listSearch.active);
   const laterCards = $derived<MediaItem[]>(
     (library.later.items ?? []).flatMap((item) => (item.kind === "track" ? [] : [item])),
   );
@@ -217,12 +219,11 @@
 
 {#snippet content()}
   {#if tab === "later"}
-    <!-- Hidden while the cards below are searched (Android). -->
-    {#if laterTracks.length > 0 && !listSearch.active}
+    {#if showLaterTracks}
       {@render playButtons()}
       <TrackList tracks={laterTracks} source={{ kind: "later" }} />
     {/if}
-    <LaterCards items={laterCards} />
+    <LaterCards items={laterCards} belowTracks={showLaterTracks} />
   {:else if tab === "tracks"}
     {#if !listSearch.active}
       {@render playButtons()}

@@ -117,16 +117,18 @@ describe("sortCards", () => {
     delete (old as { duration?: number | null }).duration;
     const list = [
       old,
+      playlist("Empty", 0, 0),
       album("Long", "X", null, 5400),
       playlist("Endless", 300, 68_000),
       album("Unknown", "X"),
       album("Single", "X", null, 200),
     ];
+    const unknown = ["Old copy", "Empty", "Unknown"];
     const sort = (descending: boolean) => sortCards(list, { key: "duration", descending });
-    expect(titles(sort(false))).toEqual(["Single", "Long", "Endless", "Old copy", "Unknown"]);
-    expect(titles(sort(true))).toEqual(["Endless", "Long", "Single", "Old copy", "Unknown"]);
+    expect(titles(sort(false))).toEqual(["Single", "Long", "Endless", ...unknown]);
+    expect(titles(sort(true))).toEqual(["Endless", "Long", "Single", ...unknown]);
     const shown = cardDurations(sort(false));
-    expect(shown.slice(3)).toEqual(["", ""]);
+    expect(shown.slice(3)).toEqual(["", "", ""]);
     expect(shown.slice(0, 3).every((text) => text !== "")).toBe(true);
   });
 

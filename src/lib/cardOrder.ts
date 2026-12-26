@@ -72,17 +72,22 @@ export function filterCards(items: MediaItem[], query: string): MediaItem[] {
   return matches ? items.filter((item) => matches(haystack(item))) : items;
 }
 
+/** Seconds, `null` if unknown: 0 (empty playlist), or no field at all in an album copied to the
+ *  disk by an earlier version. */
+function duration(item: MediaItem): number | null {
+  return item.kind === "album" || item.kind === "playlist" ? item.duration || null : null;
+}
+
 /** Value compared for a sort by number or date; `null`: unknown. */
 function rank(item: MediaItem, key: "year" | "tracks" | "duration"): string | number | null {
+  if (key === "duration") return duration(item);
   if (key === "year") return item.kind === "album" ? item.releaseDate : null;
-  if (item.kind !== "album" && item.kind !== "playlist") return null;
-  // `?? null`: an album copied to the disk by an earlier version has no duration.
-  return (key === "tracks" ? item.numberOfTracks : item.duration) ?? null;
+  return item.kind === "album" || item.kind === "playlist" ? item.numberOfTracks : null;
 }
 
 /** Duration of each card, shown under it while they are sorted by it; empty if unknown. */
 export function cardDurations(items: MediaItem[]): string[] {
-  return items.map((item) => formatLongDuration(Number(rank(item, "duration"))) ?? "");
+  return items.map((item) => formatLongDuration(duration(item)) ?? "");
 }
 
 /** Stable sort; on a tie, the received order. Cards without the value stay at the end. */
