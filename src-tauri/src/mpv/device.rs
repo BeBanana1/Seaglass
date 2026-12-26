@@ -280,6 +280,26 @@ mod tests {
         assert!(pick(&json!([{"name": "auto"}]), &linux).is_empty());
     }
 
+    /// Names as mpv builds them (`<driver>/<CoreAudio UID>`), not read on a real Mac yet (#371).
+    #[test]
+    fn list_keeps_coreaudio_entries() {
+        let data = json!([
+            {"name": "auto", "description": "Autoselect device"},
+            {"name": "coreaudio", "description": "Default (coreaudio)"},
+            {"name": "coreaudio/BuiltInSpeakerDevice", "description": "MacBook Pro Speakers"},
+            {"name": "coreaudio/AppleUSBAudioEngine:Maker:DAC:1:1", "description": "USB DAC"},
+            {"name": "coreaudio_exclusive/BuiltInSpeakerDevice", "description": "MacBook Pro Speakers"},
+            {"name": "avfoundation/BuiltInSpeakerDevice", "description": "MacBook Pro Speakers"},
+        ]);
+        assert_eq!(
+            pick(&data, &["coreaudio/"]),
+            vec![
+                device("coreaudio/BuiltInSpeakerDevice", "MacBook Pro Speakers"),
+                device("coreaudio/AppleUSBAudioEngine:Maker:DAC:1:1", "USB DAC"),
+            ]
+        );
+    }
+
     #[test]
     fn choice_is_validated() {
         let ok: AudioDevice =

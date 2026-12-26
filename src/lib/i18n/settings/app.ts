@@ -102,7 +102,7 @@ export const fr = {
   autoUpdates: "Mises à jour automatiques",
   autoUpdatesHint: (server: string) => `Au démarrage puis toutes les 6 heures, sur ${server}.`,
   updatesManual:
-    "Mises à jour automatiques réservées à l'AppImage : télécharger les nouvelles versions sur la page de Seaglass.",
+    "Cette version de Seaglass ne se met pas à jour toute seule (sous Linux, seule l'AppImage le fait) : télécharger les nouvelles versions sur la page de Seaglass.",
   checking: "Vérification…",
   check: "Vérifier",
   checkFailed: (e: string) => `Vérification des mises à jour impossible : ${e}`,
@@ -319,7 +319,7 @@ export const en: typeof fr = {
   autoUpdates: "Automatic updates",
   autoUpdatesHint: (server: string) => `At startup, then every 6 hours, from ${server}.`,
   updatesManual:
-    "Automatic updates are only available in the AppImage: download new versions from the Seaglass page.",
+    "This build of Seaglass does not update itself (on Linux, only the AppImage does): download new versions from the Seaglass page.",
   checking: "Checking…",
   check: "Check",
   checkFailed: (e: string) => `Could not check for updates: ${e}`,

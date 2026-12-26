@@ -249,8 +249,8 @@ pub async fn check_for_updates(
 ) -> Result<Option<UpdateInfo>, String> {
     if !supported(&app) {
         return Err(tr(
-            "mises à jour automatiques indisponibles hors de l'AppImage",
-            "automatic updates are unavailable outside the AppImage",
+            "cette version de l'app ne se met pas à jour toute seule",
+            "this build of the app does not update itself",
         )
         .into());
     }

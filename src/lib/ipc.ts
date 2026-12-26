@@ -676,7 +676,7 @@ export const commands = {
   /** Returns the kept state. */
   setMiniPlayerOnTop: (onTop: boolean) => invoke<boolean>("set_mini_player_on_top", { onTop }),
   updateStatus: () => invoke<UpdateInfo | null>("update_status"),
-  /** False on Linux outside an AppImage: updates to do by hand (gitea#314). */
+  /** False on Linux outside an AppImage (gitea#314) and on macOS (#371): updates to do by hand. */
   updatesAvailable: () => invoke<boolean>("updates_available"),
   /** The installer closes the app then relaunches it (Linux: AppImage replaced, then relaunch). */
   installUpdate: () => invoke<void>("install_update"),
