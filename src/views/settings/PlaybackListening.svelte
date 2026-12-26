@@ -25,8 +25,8 @@
       s.savePlayback({ ...playback, normalization: mode });
   }
 
-  function setEqualizer(equalizer: EqSettings) {
-    if (playback) s.savePlayback({ ...playback, equalizer });
+  async function setEqualizer(equalizer: EqSettings) {
+    if (playback) await s.savePlayback({ ...playback, equalizer });
   }
 
   function toggleResumeOnLaunch() {

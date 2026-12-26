@@ -18,7 +18,7 @@ describe("eqCurve", () => {
     };
     expect(effectivePreamp(p)).toBe(-4);
     expect(effectivePreamp({ ...p, preamp: -6.2 })).toBe(-6.2);
-    expect(effectivePreamp({ ...p, filters: [] })).toBe(-0);
+    expect(effectivePreamp({ ...p, filters: [] })).toBe(0);
   });
 
   it("gives the peak's gain at its frequency and nothing far from it", () => {

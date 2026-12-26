@@ -8,7 +8,8 @@ export const fr = {
   enable: "Activer l'égaliseur",
   enableHint: "Désactivé, le signal reste intact.",
   profile: "Profil",
-  noProfile: "Aucun profil pour l'instant : importez un profil AutoEQ ou créez-en un.",
+  noProfile:
+    "Aucun profil pour l'instant : activez l'égaliseur pour partir de dix bandes, ou importez un profil AutoEQ.",
   importAction: "Importer depuis AutoEQ",
   importHint:
     "Collez le contenu d'un fichier « ParametricEQ.txt » d'AutoEQ (autoeq.app, ou le dossier de votre casque dans le dépôt AutoEq), ou choisissez ce fichier.",
@@ -27,7 +28,7 @@ export const fr = {
   preamp: "Préampli (dB)",
   preampAuto: "Automatique",
   preampAutoHint: (db: string) =>
-    `Automatique : ${db}, pour compenser le plus fort gain et ne pas écrêter.`,
+    `Préampli automatique : ${db}, pour compenser le plus fort gain et ne pas écrêter.`,
   filters: "Filtres",
   kinds: {
     peaking: "Pic",
@@ -41,6 +42,13 @@ export const fr = {
   addFilter: "Ajouter un filtre",
   removeFilter: "Retirer ce filtre",
   noFilter: "Aucun filtre : le profil ne change rien.",
+  bands: "Bandes de l'égaliseur",
+  /** Name of a slider. A shelf acts on a whole side of the spectrum: said; a peak goes without. */
+  band: (kind: EqFilterKind, hz: string): string =>
+    kind === "peaking" ? `${hz} Hz` : `${fr.kinds[kind]}, ${hz} Hz`,
+  bandHint: (band: string) => `${band} (double-clic : revenir à 0)`,
+  addBands: "Ajouter dix bandes",
+  detailed: "Réglages détaillés",
   curve: "Réponse de l'égaliseur, de 20 Hz à 20 kHz",
 };
 
@@ -50,7 +58,8 @@ export const en: typeof fr = {
   enable: "Enable the equalizer",
   enableHint: "When off, the signal is left untouched.",
   profile: "Profile",
-  noProfile: "No profile yet: import an AutoEQ profile or create one.",
+  noProfile:
+    "No profile yet: turn the equalizer on to start from ten bands, or import an AutoEQ profile.",
   importAction: "Import from AutoEQ",
   importHint:
     "Paste the contents of an AutoEQ “ParametricEQ.txt” file (autoeq.app, or your headphones' folder in the AutoEq repository), or choose that file.",
@@ -69,7 +78,7 @@ export const en: typeof fr = {
   preamp: "Preamp (dB)",
   preampAuto: "Automatic",
   preampAutoHint: (db: string) =>
-    `Automatic: ${db}, to offset the largest boost and avoid clipping.`,
+    `Automatic preamp: ${db}, to offset the largest boost and avoid clipping.`,
   filters: "Filters",
   kinds: {
     peaking: "Peak",
@@ -83,5 +92,11 @@ export const en: typeof fr = {
   addFilter: "Add a filter",
   removeFilter: "Remove this filter",
   noFilter: "No filter: the profile changes nothing.",
+  bands: "Equalizer bands",
+  band: (kind: EqFilterKind, hz: string): string =>
+    kind === "peaking" ? `${hz} Hz` : `${en.kinds[kind]}, ${hz} Hz`,
+  bandHint: (band: string) => `${band} (double-click: back to 0)`,
+  addBands: "Add ten bands",
+  detailed: "Detailed settings",
   curve: "Equalizer response, from 20 Hz to 20 kHz",
 };

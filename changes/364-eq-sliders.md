@@ -1,0 +1,1 @@
+- Equalizer: a slider for each band, from bass to treble. A new profile starts with ten bands; the filter table and the preamp are under "Detailed settings" (#364).

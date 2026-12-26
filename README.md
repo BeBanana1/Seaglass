@@ -31,7 +31,7 @@ Current version: see [`VERSION`](VERSION); what's new in [`CHANGELOG.md`](CHANGE
 - Gapless playback: the next track is preloaded 30 s before the end.
 - A lost connection reloads the track where it stopped (retried for about 30 s, then paused) instead of moving on with the rest missing.
 - **WASAPI exclusive mode** on Windows: the audio output is reserved for Seaglass, with no mixing or resampling.
-- **Parametric equalizer** (peaks, shelves, preamp), named profiles, AutoEQ profile import, response curve; on desktop, remembered for each audio output.
+- **Parametric equalizer** (a slider per band, or the detailed filters: peaks, shelves, preamp), named profiles, AutoEQ profile import, response curve; on desktop, remembered for each audio output.
 - Live signal path: format received, decoding, format sent to the output, how much of the track is already in memory.
 - Audio output selection (per-output settings on desktop), volume normalization, pause when headphones are unplugged.
 - Sleep timer, also at the end of an album, playlist or queue.
