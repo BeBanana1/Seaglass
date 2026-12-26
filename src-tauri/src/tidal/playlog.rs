@@ -23,7 +23,9 @@ pub const MAX_BATCH: usize = 10;
 const OS_NAME: &str = "Windows";
 #[cfg(target_os = "android")]
 const OS_NAME: &str = "Android";
-#[cfg(all(not(windows), not(target_os = "android")))]
+#[cfg(target_os = "macos")]
+const OS_NAME: &str = "macOS";
+#[cfg(not(any(windows, target_os = "android", target_os = "macos")))]
 const OS_NAME: &str = "Linux";
 
 /// Random (version 4) UUID, for a streaming session or an event.

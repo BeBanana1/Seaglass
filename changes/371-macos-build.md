@@ -1,0 +1,1 @@
+- chore: macOS: the code compiles and its tests run there, nothing to install yet (#371).

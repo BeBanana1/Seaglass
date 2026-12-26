@@ -221,6 +221,31 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test --all-targets
 
+  # macOS (#371): nobody on the project owns a Mac, so this is where that code is compiled and
+  # tested, on Apple silicon. No rust-cache, as in `android`: the repository's caches are at
+  # GitHub's 10 GB limit. Not a required check.
+  macos:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # As in `windows`: `tauri::generate_context!` only needs `dist/` to exist.
+      - name: Placeholder frontend
+        run: mkdir -p dist && echo '<!doctype html>' > dist/index.html
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: clippy
+
+      - name: Rust
+        working-directory: src-tauri
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo test --all-targets
+
   # The `#[cfg(target_os = "android")]` code (JNI bridge, Android Auto, APK updates) is compiled
   # by neither job above (#246): checked here for the phone's target, without linking.
   # `aws-lc-sys` compiles C for the target: the NDK's clang, from the runner image. Then the

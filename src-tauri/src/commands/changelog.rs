@@ -1,7 +1,7 @@
 //! Version log in the app (gitea#340): `CHANGELOG.md` embedded at build time, split into
 //! versions and filtered for the current platform. Log convention: an entry starting with
-//! `Android:`, `Windows:`, `Linux:` or `Desktop:` only concerns that platform; `chore:`
-//! entries are not shown.
+//! `Android:`, `Windows:`, `Linux:`, `macOS:` or `Desktop:` only concerns that platform;
+//! `chore:` entries are not shown.
 
 use serde::Serialize;
 
@@ -13,6 +13,7 @@ const CHANGELOG: &str = include_str!("../../../CHANGELOG.md");
 enum Platform {
     Windows,
     Linux,
+    MacOs,
     Android,
 }
 
@@ -20,6 +21,8 @@ const CURRENT: Platform = if cfg!(target_os = "android") {
     Platform::Android
 } else if cfg!(windows) {
     Platform::Windows
+} else if cfg!(target_os = "macos") {
+    Platform::MacOs
 } else {
     Platform::Linux
 };
@@ -43,11 +46,15 @@ fn entry_for(text: &str, platform: Platform) -> Option<&str> {
     if text.starts_with("chore:") {
         return None;
     }
-    let prefixes: [(&str, &[Platform]); 4] = [
+    let prefixes: [(&str, &[Platform]); 5] = [
         ("Android:", &[Platform::Android]),
         ("Windows:", &[Platform::Windows]),
         ("Linux:", &[Platform::Linux]),
-        ("Desktop:", &[Platform::Windows, Platform::Linux]),
+        ("macOS:", &[Platform::MacOs]),
+        (
+            "Desktop:",
+            &[Platform::Windows, Platform::Linux, Platform::MacOs],
+        ),
     ];
     for (prefix, targets) in prefixes {
         if let Some(rest) = text.strip_prefix(prefix) {
@@ -108,6 +115,18 @@ mod tests {
 
         let linux = parse(SAMPLE, Platform::Linux);
         assert_eq!(linux.len(), 1);
+    }
+
+    #[test]
+    fn macos_entries_stay_on_macos() {
+        let entry = "macOS: Keychain (#371)";
+        assert_eq!(entry_for(entry, Platform::MacOs), Some("Keychain (#371)"));
+        assert_eq!(entry_for(entry, Platform::Linux), None);
+        assert_eq!(
+            entry_for("Desktop: window", Platform::MacOs),
+            Some("window")
+        );
+        assert_eq!(entry_for("Linux: MPRIS", Platform::MacOs), None);
     }
 
     #[test]

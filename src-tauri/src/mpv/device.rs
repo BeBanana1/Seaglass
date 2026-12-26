@@ -14,19 +14,24 @@ use serde_json::Value;
 /// Value of `audio-device` for the system's default device.
 pub const AUTO: &str = "auto";
 /// Output drivers passed to `--ao`, in order of preference. On Linux (gitea#17), mpv takes the
-/// first one that opens: PipeWire, then PulseAudio (WSLg, older desktops), then ALSA.
+/// first one that opens: PipeWire, then PulseAudio (WSLg, older desktops), then ALSA. On macOS
+/// (#371), CoreAudio.
 #[cfg(windows)]
 pub const AO: &str = "wasapi";
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub const AO: &str = "coreaudio";
+#[cfg(not(any(windows, target_os = "macos")))]
 pub const AO: &str = "pipewire,pulse,alsa";
 /// Identifier prefixes (`<driver>/…`) of the drivers in [`AO`], in the same order.
 #[cfg(windows)]
 const PREFIXES: &[&str] = &["wasapi/"];
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+const PREFIXES: &[&str] = &["coreaudio/"];
+#[cfg(not(any(windows, target_os = "macos")))]
 const PREFIXES: &[&str] = &["pipewire/", "pulse/", "alsa/"];
 /// Prefixes accepted for a saved choice, on every platform: a choice from another
 /// platform stays valid, it is only missing from the list (fallback).
-const KNOWN_PREFIXES: &[&str] = &["wasapi/", "pipewire/", "pulse/", "alsa/"];
+const KNOWN_PREFIXES: &[&str] = &["wasapi/", "coreaudio/", "pipewire/", "pulse/", "alsa/"];
 /// Bounds of a choice received from the UI: a WASAPI identifier is about forty characters.
 const MAX_ID: usize = 200;
 const MAX_NAME: usize = 200;
@@ -284,6 +289,7 @@ mod tests {
             "pipewire/alsa_output.usb",
             "pulse/RDPSink",
             "alsa/hw:CARD=DAC,DEV=0",
+            "coreaudio/BuiltInSpeakerDevice",
         ] {
             assert!(serde_json::from_value::<AudioDevice>(json!({"id": id, "name": "x"})).is_ok());
         }

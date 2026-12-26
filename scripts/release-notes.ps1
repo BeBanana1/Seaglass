@@ -9,6 +9,7 @@
 # (src-tauri/src/commands/changelog.rs): `chore:` dropped, a platform prefix only kept where it
 # applies, and removed when it is the platform's own.
 #   windows, linux, android: the manifests of one platform
+#   (macOS has no manifest yet, #371: its entries only show on the GitHub release)
 #   desktop: latest.json, shared by Windows and Linux (keeps "Windows:" and "Linux:" visible)
 #   all: the GitHub release, which holds every platform (keeps every prefix)
 
@@ -17,6 +18,7 @@ $ReleaseNotesPrefixes = [ordered]@{
     'Android:' = @('android')
     'Windows:' = @('windows', 'desktop')
     'Linux:'   = @('linux', 'desktop')
+    'macOS:'   = @()
     'Desktop:' = @('windows', 'linux', 'desktop')
 }
 
