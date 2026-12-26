@@ -20,10 +20,21 @@ const SECRET: &str = "fedcba9876543210fedcba9876543210";
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 async fn start() -> SocketAddr {
+    start_with(|_| {}).await
+}
+
+async fn start_with(config: impl FnOnce(&mut Config)) -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    tokio::spawn(serve(listener, Config::new("https://jam.example/", KEY)));
+    let mut cfg = Config::new("https://jam.example/", KEY);
+    config(&mut cfg);
+    tokio::spawn(serve(listener, cfg));
     addr
+}
+
+/// Relay that waits for a PC's answer for `ms` only.
+async fn start_impatient(ms: u64) -> SocketAddr {
+    start_with(|cfg| cfg.device_timeout = Duration::from_millis(ms)).await
 }
 
 async fn hello(addr: SocketAddr, id: &str, secret: &str) -> (Socket, ToDevice) {
@@ -260,4 +271,139 @@ async fn pre_hello_upgrades_are_bounded() {
     let err = tokio_tungstenite::connect_async(req).await.unwrap_err();
     assert!(err.to_string().contains("503"), "{err}");
     drop(pending);
+}
+
+#[tokio::test]
+async fn a_message_cut_halfway_closes_the_tunnel() {
+    let addr = start_impatient(500).await;
+    let (mut socket, _) = hello(addr, ID, SECRET).await;
+    let phone = tokio::spawn(async move { post(addr, &format!("/d/{ID}"), "x").await });
+    assert!(matches!(
+        receive(&mut socket).await,
+        ToDevice::Request { .. }
+    ));
+    // Header of a `Text` of 1 MiB (masked with zeros), then all of it but the end.
+    let mut frame = vec![0x81, 0x80 | 127];
+    frame.extend_from_slice(&(1024u64 * 1024).to_be_bytes());
+    frame.extend_from_slice(&[0; 4]);
+    frame.resize(frame.len() + 1024 * 1024 - 1, b'a');
+    let MaybeTlsStream::Plain(tcp) = socket.get_mut() else {
+        panic!("plain connection expected");
+    };
+    tcp.write_all(&frame).await.unwrap();
+    // The phone gave up: the only way to free the half message is to close.
+    assert_eq!(phone.await.unwrap().0, 503);
+    assert!(closed(&mut socket).await, "the relay kept the half message");
+    // The PC comes back at once.
+    let (again, ready) = hello(addr, ID, SECRET).await;
+    assert!(matches!(ready, ToDevice::Ready { .. }));
+    echo(again);
+    assert_eq!(
+        post(addr, &format!("/d/{ID}"), "abc").await,
+        (200, "cba".into())
+    );
+}
+
+#[tokio::test]
+async fn control_frames_do_not_keep_a_silent_pc_connected() {
+    let addr = start_impatient(1000).await;
+    let (mut socket, _) = hello(addr, ID, SECRET).await;
+    // Calls overlap: at least one always waits, so only the PC's silence closes.
+    let phone = tokio::spawn(async move {
+        let mut calls = tokio::task::JoinSet::new();
+        for _ in 0..20 {
+            calls.spawn(async move { post(addr, &format!("/d/{ID}"), "x").await });
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+    });
+    let started = std::time::Instant::now();
+    while socket.send(Message::Pong(Default::default())).await.is_ok()
+        && started.elapsed() < Duration::from_secs(3)
+    {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let elapsed = started.elapsed();
+    phone.abort();
+    assert!(elapsed < Duration::from_secs(3), "still open: {elapsed:?}");
+}
+
+#[tokio::test]
+async fn piled_up_control_frames_are_bounded() {
+    let addr = start().await;
+    for (frames, answered) in [(60, true), (100, false)] {
+        let (mut socket, _) = hello(addr, ID, SECRET).await;
+        // Unread while nothing is awaited.
+        for _ in 0..frames {
+            socket
+                .feed(Message::Pong(Default::default()))
+                .await
+                .unwrap();
+        }
+        socket.flush().await.unwrap();
+        echo(socket);
+        let (status, _) = post(addr, &format!("/d/{ID}"), "abc").await;
+        assert_eq!(status == 200, answered, "{frames} frames: {status}");
+    }
+}
+
+#[tokio::test]
+async fn a_binary_message_closes_the_tunnel() {
+    let addr = start().await;
+    let (mut socket, _) = hello(addr, ID, SECRET).await;
+    let phone = tokio::spawn(async move { post(addr, &format!("/d/{ID}"), "x").await });
+    receive(&mut socket).await;
+    socket
+        .send(Message::Binary(vec![0; 9].into()))
+        .await
+        .unwrap();
+    assert!(closed(&mut socket).await);
+    // The call fails right away rather than at its timeout.
+    let ended = tokio::time::timeout(Duration::from_secs(5), phone).await;
+    assert_eq!(ended.unwrap().unwrap().0, 404);
+}
+
+#[tokio::test]
+async fn packets_that_json_would_lengthen_are_refused() {
+    let addr = start().await;
+    let (socket, _) = hello(addr, ID, SECRET).await;
+    echo(socket);
+    for body in ["\u{1}\u{1}", "a\"b", "a\\b"] {
+        assert_eq!(post(addr, &format!("/d/{ID}"), body).await.0, 400);
+    }
+    assert_eq!(post(addr, &format!("/d/{ID}"), "aZ9+/=").await.0, 200);
+}
+
+#[tokio::test]
+async fn few_tunnels_stay_open_after_a_large_call() {
+    let addr = start().await;
+    let large = "a".repeat(100_000);
+    let id = |i: usize| format!("{i:032x}");
+    let mut third = None;
+    for i in 0..3 {
+        let (mut socket, _) = hello(addr, &id(i), SECRET).await;
+        let (path, body) = (format!("/d/{}", id(i)), large.clone());
+        let phone = tokio::spawn(async move { post(addr, &path, &body).await.0 });
+        let ToDevice::Request { rid, .. } = receive(&mut socket).await else {
+            panic!("no request");
+        };
+        let reply = FromDevice::Response {
+            rid,
+            status: 200,
+            body: "ok".into(),
+        };
+        let text = serde_json::to_string(&reply).unwrap();
+        socket.send(Message::Text(text.into())).await.unwrap();
+        // Answered in any case.
+        assert_eq!(phone.await.unwrap(), 200);
+        if i < 2 {
+            echo(socket);
+        } else {
+            third = Some(socket);
+        }
+    }
+    assert!(closed(&mut third.unwrap()).await, "a third one was kept");
+    for i in 0..2 {
+        let answer = post(addr, &format!("/d/{}", id(i)), "abc").await;
+        assert_eq!(answer, (200, "cba".into()));
+    }
 }

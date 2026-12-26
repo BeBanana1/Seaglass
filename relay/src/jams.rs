@@ -18,7 +18,7 @@ pub const MAX_FAILURES: usize = 10;
 pub const FAILURE_WINDOW: Duration = Duration::from_secs(15 * 60);
 /// Most addresses tracked for a Jam's failed attempts.
 const MAX_FAILING_ADDRESSES: usize = 10_000;
-/// Host answer awaited for this long at most.
+/// Host answer awaited for this long at most, the wait for room in its queue included.
 pub const HOST_TIMEOUT: Duration = Duration::from_secs(15);
 /// Messages waiting for a host (guest requests).
 const HOST_QUEUE: usize = 64;
@@ -173,6 +173,7 @@ impl Jam {
         code: Option<String>,
         body: String,
     ) -> Result<Reply, ForwardError> {
+        let deadline = tokio::time::Instant::now() + HOST_TIMEOUT;
         let (host, rid, rx) = {
             let mut inner = self.lock();
             let host = inner.host.clone().ok_or(ForwardError::Offline)?;
@@ -204,10 +205,12 @@ impl Jam {
             code,
             body,
         };
-        host.send(request)
-            .await
-            .map_err(|_| ForwardError::Offline)?;
-        match tokio::time::timeout(HOST_TIMEOUT, rx).await {
+        match tokio::time::timeout_at(deadline, host.send(request)).await {
+            Ok(Ok(())) => {}
+            Ok(Err(_)) => return Err(ForwardError::Offline),
+            Err(_) => return Err(ForwardError::Busy),
+        }
+        match tokio::time::timeout_at(deadline, rx).await {
             Ok(Ok(reply)) => Ok(reply),
             Ok(Err(_)) => Err(ForwardError::Offline),
             Err(_) => Err(ForwardError::Busy),
@@ -314,9 +317,28 @@ impl Registry {
     /// does not prevent the resume (gitea#253): when the phone changes network, it comes
     /// back well before the relay has seen the old connection die (up to 80 s), and the
     /// secret proves it is the same host.
-    pub fn resume(&self, id: &str, secret: &str) -> Option<Arc<Jam>> {
-        let jam = self.get(id)?;
-        same(&jam.secret, secret).then_some(jam)
+    ///
+    /// `Ok(None)`: nothing to resume. From another address than the Jam's last one, that
+    /// address must have fewer than `max_per_address` Jams. The Jam counts for `host_ip`
+    /// as soon as this returns, under the registry's lock: two resumes cannot share a slot.
+    pub fn resume(
+        &self,
+        id: &str,
+        secret: &str,
+        host_ip: IpAddr,
+        max_per_address: usize,
+    ) -> Result<Option<Arc<Jam>>, CreateError> {
+        let jams = self.lock();
+        let Some(jam) = jams.get(id).filter(|jam| same(&jam.secret, secret)) else {
+            return Ok(None);
+        };
+        if jam.host_ip() != host_ip {
+            if jams.values().filter(|j| j.host_ip() == host_ip).count() >= max_per_address {
+                return Err(CreateError::TooManyForAddress);
+            }
+            jam.lock().host_ip = host_ip;
+        }
+        Ok(Some(Arc::clone(jam)))
     }
 
     /// New Jam, unless `max` are already open on the relay or `max_per_address`
@@ -384,11 +406,12 @@ mod tests {
             Some(CreateError::Full)
         );
         // Resume with the right secret only, whether or not a host is attached (gitea#253).
-        assert!(registry.resume(&jam.id, "faux").is_none());
-        assert!(registry.resume(&jam.id, jam.secret()).is_some());
+        let resumed = |secret: &str| registry.resume(&jam.id, secret, IP, 3).unwrap().is_some();
+        assert!(!resumed("faux"));
+        assert!(resumed(jam.secret()));
         let (_rx, generation) = jam.attach("AB23CD".into(), IP);
-        assert!(registry.resume(&jam.id, "faux").is_none());
-        assert!(registry.resume(&jam.id, jam.secret()).is_some());
+        assert!(!resumed("faux"));
+        assert!(resumed(jam.secret()));
         jam.detach(generation + 1);
         assert!(jam.host_online());
         jam.detach(generation);
@@ -451,6 +474,44 @@ mod tests {
             registry.create("E".into(), OTHER, 10, 2).err(),
             Some(CreateError::TooManyForAddress)
         );
+    }
+
+    #[test]
+    fn a_resume_from_another_address_counts_there() {
+        let registry = Registry::default();
+        let jams: Vec<_> = (0..3)
+            .map(|_| {
+                // Opened from one address, moved to the other: the first one stays free.
+                let jam = registry.create("A".into(), IP, 10, 2).unwrap();
+                (registry.resume(&jam.id, jam.secret(), OTHER, 2).err(), jam)
+            })
+            .collect();
+        assert_eq!(jams[0].0, None);
+        assert_eq!(jams[1].0, None);
+        assert_eq!(jams[2].0, Some(CreateError::TooManyForAddress));
+        // Refused, the Jam stays open for a later try, or from its own address.
+        let last = &jams[2].1;
+        assert!(registry.get(&last.id).is_some());
+        assert!(registry.resume(&last.id, last.secret(), IP, 2).is_ok());
+        // Already counted for its address: always resumed from there.
+        let first = &jams[0].1;
+        assert!(registry.resume(&first.id, first.secret(), OTHER, 2).is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_full_queue_does_not_outlast_the_timeout() {
+        let registry = Registry::default();
+        let jam = registry.create("AB23CD".into(), IP, 5, 3).unwrap();
+        // Connected, but takes nothing from its queue.
+        let (_rx, _) = jam.attach("AB23CD".into(), IP);
+        let call = || jam.forward(IP, "/api/join".into(), None, String::new());
+        let waiting = futures_util::future::join_all((0..HOST_QUEUE).map(|_| call())).await;
+        assert!(waiting.iter().all(|r| *r == Err(ForwardError::Busy)));
+        let started = tokio::time::Instant::now();
+        let ended = tokio::time::timeout(HOST_TIMEOUT * 2, call()).await;
+        assert_eq!(ended, Ok(Err(ForwardError::Busy)));
+        assert_eq!(started.elapsed(), HOST_TIMEOUT);
+        assert!(jam.lock().pending.is_empty());
     }
 
     #[test]

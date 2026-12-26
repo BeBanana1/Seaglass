@@ -27,10 +27,15 @@ async fn start(config: impl FnOnce(&mut Config)) -> SocketAddr {
 }
 
 async fn connect_host(addr: SocketAddr, key: &str) -> Result<Socket, String> {
+    connect_host_from(addr, key, "127.0.0.1").await
+}
+
+/// `ip` only counts with `trust_proxy`.
+async fn connect_host_from(addr: SocketAddr, key: &str, ip: &str) -> Result<Socket, String> {
     let mut request = format!("ws://{addr}/host").into_client_request().unwrap();
-    request
-        .headers_mut()
-        .insert("authorization", format!("Bearer {key}").parse().unwrap());
+    let headers = request.headers_mut();
+    headers.insert("authorization", format!("Bearer {key}").parse().unwrap());
+    headers.insert("x-forwarded-for", ip.parse().unwrap());
     tokio_tungstenite::connect_async(request)
         .await
         .map(|(socket, _)| socket)
@@ -344,4 +349,70 @@ async fn guests_are_rate_limited() {
         .0,
         429
     );
+}
+
+/// First answer to a host at `ip` saying `hello` with `code` and `resume`.
+async fn hello_from(
+    addr: SocketAddr,
+    ip: &str,
+    code: &str,
+    resume: Option<Resume>,
+) -> (Socket, ToHost) {
+    let mut socket = connect_host_from(addr, KEY, ip).await.unwrap();
+    let hello = FromHost::Hello {
+        code: code.into(),
+        resume,
+    };
+    send(&mut socket, &hello).await;
+    let answer = receive(&mut socket).await;
+    (socket, answer)
+}
+
+#[tokio::test]
+async fn resuming_from_elsewhere_does_not_escape_the_address_limit() {
+    let addr = start(|cfg| {
+        cfg.trust_proxy = true;
+        cfg.max_jams_per_address = 1;
+    })
+    .await;
+    let mut open = Vec::new();
+    for (i, allowed) in [true, false].into_iter().enumerate() {
+        let (socket, ready) = hello_from(addr, "192.0.2.1", CODE, None).await;
+        let ToHost::Ready { id, secret, .. } = ready else {
+            panic!("Jam {i}: {ready:?}");
+        };
+        open.push(socket);
+        let resume = Resume { id, secret };
+        let (socket, moved) = hello_from(addr, "192.0.2.2", CODE, Some(resume.clone())).await;
+        open.push(socket);
+        if allowed {
+            assert!(matches!(moved, ToHost::Ready { resumed: true, .. }));
+            continue;
+        }
+        assert_eq!(
+            moved,
+            ToHost::Error {
+                message: "too many Jams open from this address".into()
+            }
+        );
+        // The Jam is still there for its own address.
+        let (_socket, back) = hello_from(addr, "192.0.2.1", CODE, Some(resume)).await;
+        assert!(matches!(back, ToHost::Ready { resumed: true, .. }));
+    }
+}
+
+#[tokio::test]
+async fn an_invalid_code_opens_no_jam() {
+    let addr = start(|cfg| cfg.max_jams = 1).await;
+    for code in ["", "AB 23", &"A".repeat(200_000)] {
+        let (_socket, answer) = hello_from(addr, "192.0.2.1", code, None).await;
+        assert_eq!(
+            answer,
+            ToHost::Error {
+                message: "invalid code".into()
+            }
+        );
+    }
+    let (_socket, ready) = hello_from(addr, "192.0.2.1", CODE, None).await;
+    assert!(matches!(ready, ToHost::Ready { .. }));
 }
