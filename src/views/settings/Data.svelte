@@ -237,7 +237,9 @@
     cursor: default;
   }
 
-  .update-check.danger {
+  /* `:root`: comes before the `.update-check` overrides of the theme files, like the sign-out
+     button (About.svelte). */
+  :global(:root) .update-check.danger {
     border-color: var(--danger) !important;
     color: var(--danger);
   }

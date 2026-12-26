@@ -419,6 +419,13 @@
     background: none;
   }
 
+  /* No cover: the check mark has no background to hide the play button with (#348). Only one of
+     the two shows, the button when the keyboard is on it. */
+  .row.no-cover.selected .cover-play:not(:focus-visible),
+  .row.no-cover:has(:global(.cover-play:focus-visible)) .selected-mark {
+    opacity: 0;
+  }
+
   /* On the cover: dark veil and light bars, centered. */
   .cover :global(.now-bars) {
     position: absolute;

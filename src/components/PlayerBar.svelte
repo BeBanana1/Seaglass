@@ -37,13 +37,14 @@
       <div class="meta">
         <span class="title">{fullTitle(track)}</span>
         <span class="sub">
-          {#each track.artists as artist, i (artist.id)}
-            {#if i > 0},&nbsp;{/if}<button
-              class="link"
-              onclick={() => go({ name: "artist", id: artist.id })}
-            >
-              {artist.name}
-            </button>
+          <!-- Artists without a page have no id (0), sometimes several on one track (#348). -->
+          {#each track.artists as artist, i (`${i}-${artist.id}`)}
+            {#if i > 0},&nbsp;{/if}{#if artist.id > 0}<button
+                class="link"
+                onclick={() => go({ name: "artist", id: artist.id })}
+              >
+                {artist.name}
+              </button>{:else}<span>{artist.name}</span>{/if}
           {/each}
         </span>
       </div>
@@ -54,7 +55,7 @@
         onclick={() => open({ name: "blindTest" })}
         title={t.blindTest.inProgress}
       >
-        <Icon name="quiz" size={22} />
+        <Icon name="game" size={22} />
       </button>
       <div class="meta">
         <button class="title link" onclick={() => open({ name: "blindTest" })}>
