@@ -10,6 +10,8 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
+import androidx.lifecycle.Lifecycle
+import app.tauri.plugin.PluginManager
 import java.io.File
 import java.io.IOException
 
@@ -30,6 +32,9 @@ object ApkInstaller {
 
     /** Pending answer: called once, when the confirmation is shown or on failure. */
     private var pending: ((String?) -> Unit)? = null
+
+    /** Confirmation to show once the app is back on screen (`showWaiting`). */
+    private var waiting: Intent? = null
 
     /**
      * `done(null)` when the confirmation dialog is shown, `done(message)` otherwise.
@@ -112,6 +117,30 @@ object ApkInstaller {
         pending = null
     }
 
+    /**
+     * The app is on screen again: the confirmation that came meanwhile, if any. Since Android 10,
+     * the system silently drops an activity started from the background (#351).
+     */
+    fun showWaiting(context: Context) {
+        val confirm = waiting ?: return
+        waiting = null
+        show(context, confirm)
+    }
+
+    private fun show(context: Context, confirm: Intent) {
+        try {
+            context.startActivity(confirm)
+            answer(null)
+        } catch (e: Exception) {
+            Log.w(TAG, "cannot start install confirmation", e)
+            activeSessionId = PackageInstaller.SessionInfo.INVALID_ID
+            answer("install failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private fun onScreen(): Boolean =
+        PluginManager.activity?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true
+
     internal fun onStatus(ctx: Context, intent: Intent) {
         if (intent.action != ACTION) return
         val sessionId = intent.getIntExtra(
@@ -133,14 +162,7 @@ object ApkInstaller {
                     return
                 }
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                try {
-                    ctx.startActivity(confirm)
-                    answer(null)
-                } catch (e: Exception) {
-                    Log.w(TAG, "cannot start install confirmation", e)
-                    activeSessionId = PackageInstaller.SessionInfo.INVALID_ID
-                    answer("install failed: ${e.javaClass.simpleName}")
-                }
+                if (onScreen()) show(ctx, confirm) else waiting = confirm
             }
             // On success, Android replaces the process: nothing to do.
             PackageInstaller.STATUS_SUCCESS -> {
@@ -149,6 +171,7 @@ object ApkInstaller {
             }
             else -> {
                 activeSessionId = PackageInstaller.SessionInfo.INVALID_ID
+                waiting = null
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 Log.w(TAG, "install rejected ($status): $message")
                 if (pending != null) {

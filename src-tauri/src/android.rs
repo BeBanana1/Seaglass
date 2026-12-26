@@ -89,9 +89,10 @@ pub fn keep_alive(app: &AppHandle, event: &RunEvent) {
                 *lost = Some(Instant::now());
             }
             api.prevent_exit();
+            wake_after_rebuild_delay(app);
         }
         // Emitted after each batch of events, including those of the new activity (creation,
-        // resume): nothing to do as long as the window is not lost.
+        // resume) and the wakeup above: nothing to do as long as the window is not lost.
         RunEvent::MainEventsCleared => {
             let Ok(mut lost) = WINDOW_LOST.lock() else {
                 return;
@@ -119,6 +120,18 @@ pub fn keep_alive(app: &AppHandle, event: &RunEvent) {
         }
         _ => {}
     }
+}
+
+/// One batch of events once `REBUILD_DELAY` is over (#351): an app reopened sooner sends all of its
+/// own before that, too early to rebuild, and would stay blank until touched.
+fn wake_after_rebuild_delay(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(REBUILD_DELAY).await;
+        if let Err(e) = app.run_on_main_thread(|| {}) {
+            tracing::warn!("event loop not woken up after the activity's end: {e}");
+        }
+    });
 }
 
 /// Stores the `keyring` secrets (refresh token) in the Android Keystore, through the
