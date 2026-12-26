@@ -107,7 +107,7 @@ export async function openBrowser() {
   try {
     // Until the page target exists: DevTools can answer with an empty list first (seen in CI).
     let page;
-    for (let i = 0; i < 100 && !page && !spawnError; i++) {
+    for (let i = 0; i < 100 && !page && !spawnError && !stopping; i++) {
       try {
         // The port, then the browser's path: read once both lines are written.
         const active = readFileSync(join(profile, "DevToolsActivePort"), "utf8");
@@ -123,6 +123,7 @@ export async function openBrowser() {
       if (!page) await sleep(200);
     }
     if (!page) {
+      if (stopping) throw new Error("stopping");
       const why = spawnError ? `: ${spawnError.message}` : "";
       throw new Error(`the browser did not start (${BROWSER})${why}`);
     }
