@@ -3,6 +3,8 @@
 // line follows the position, derived from the track's start point (`startedAt`, host time,
 // corrected by the clock offset received with the lyrics) or from the paused position.
 
+/** Number of the latest request: what an older one brings, an error included, is ignored. */
+let lyricsAsked = 0;
 /** Track whose lyrics are shown (`null` panel closed), timestamped lines. */
 let lyricsTrack = null;
 let lyricsLines = [];
@@ -23,12 +25,14 @@ function openLyrics() {
 function closeLyrics() {
   $("lyrics").hidden = true;
   document.body.classList.remove("locked");
+  lyricsAsked++;
   lyricsTrack = null;
   lyricsLines = [];
   clearInterval(lyricsTimer);
 }
 
 async function loadLyrics() {
+  const asked = ++lyricsAsked;
   const now = lastState?.now;
   lyricsTrack = now?.id ?? null;
   lyricsLines = [];
@@ -45,13 +49,13 @@ async function loadLyrics() {
   try {
     res = await api("lyrics");
   } catch (e) {
-    if (lostAccess(e)) return;
+    if (lostAccess(e) || asked !== lyricsAsked) return;
     toast(message(e.kind));
     closeLyrics();
     return;
   }
   // Closed, or the track changed during the request: what follows takes care of it.
-  if ($("lyrics").hidden || res.trackId !== lyricsTrack) return;
+  if (asked !== lyricsAsked || res.trackId !== lyricsTrack) return;
   if (typeof res.now === "number") clockOffset = res.now - Date.now();
   const lyrics = res.lyrics;
   if (!lyrics) {

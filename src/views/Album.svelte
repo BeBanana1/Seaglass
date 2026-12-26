@@ -90,13 +90,13 @@
       later={{ kind: "album", id: album.id }}
     >
       {#snippet meta()}
-        {#each album.artists as artist, i (artist.id)}
-          {#if i > 0},&nbsp;{/if}<button
-            class="link"
-            onclick={() => go({ name: "artist", id: artist.id })}
-          >
-            {artist.name}
-          </button>
+        {#each album.artists as artist, i (`${i}-${artist.id}`)}
+          {#if i > 0},&nbsp;{/if}{#if artist.id > 0}<button
+              class="link"
+              onclick={() => go({ name: "artist", id: artist.id })}
+            >
+              {artist.name}
+            </button>{:else}<span>{artist.name}</span>{/if}
         {/each}
         <span class="details">{details.map((d) => ` · ${d}`).join("")}</span>
         {#if album.explicit}<span class="badge muted">E</span>{/if}

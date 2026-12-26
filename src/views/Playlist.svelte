@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { commands, type PlaylistPage, type TrackId } from "../lib/ipc";
   import { formatLongDuration, fullTitle, playlistSubtitle } from "../lib/format";
   import {
@@ -55,6 +55,11 @@
   let cleaning = $state(false);
   let moving = false;
 
+  /** Page closed: `uuid` keeps its last value, and nothing more may come out of it (#348). */
+  let closed = false;
+  onDestroy(() => (closed = true));
+  const left = (target: string) => closed || target !== uuid;
+
   $effect(() => {
     const target = uuid;
     page = null;
@@ -85,7 +90,7 @@
   // replaced if the playlist changed since.
   async function open(target: string) {
     const cached = await commands.cachedPlaylist(target).catch(() => null);
-    if (target !== uuid) return;
+    if (left(target)) return;
     if (cached && !page) page = cached;
     await load(target);
   }
@@ -96,12 +101,12 @@
         target,
         untrack(() => page?.revision ?? null),
       );
-      if (target !== uuid || !fresh) return;
+      if (left(target) || !fresh) return;
       page = fresh;
       // A playlist pinned then renamed: the sidebar picks up the new title.
       refreshPinTitle(target, fresh.playlist.title).catch(() => {});
     } catch (e) {
-      if (target !== uuid) return;
+      if (left(target)) return;
       // Kept copy already shown (offline, for example): it stays, the error goes out as a toast.
       if (page) pushToast({ level: "error", message: String(e) });
       else error = String(e);

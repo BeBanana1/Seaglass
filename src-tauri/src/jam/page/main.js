@@ -54,13 +54,16 @@ $("volume").addEventListener("change", sendVolume);
 $("skip").addEventListener("click", voteSkip);
 // Gesture cancelled (the browser takes the finger back to scroll): no `change`, yet the
 // slider must follow the pushed state again.
-for (const event of ["pointercancel", "blur"]) {
-  $("volume").addEventListener(event, () => {
-    if (!volumeDragging) return;
-    volumeDragging = false;
-    if (lastState) renderVolume(lastState.volume);
-  });
+function releaseVolume() {
+  if (!volumeDragging) return;
+  volumeDragging = false;
+  if (lastState) renderVolume(lastState.volume);
 }
+for (const event of ["pointercancel", "blur"]) {
+  $("volume").addEventListener(event, releaseVolume);
+}
+// Released on the starting value: no `change` either. After it when there is one.
+$("volume").addEventListener("pointerup", () => setTimeout(releaseVolume, 0));
 
 for (const [id, which] of [
   ["tab-tracks", "tracks"],

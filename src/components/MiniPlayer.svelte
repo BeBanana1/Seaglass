@@ -117,7 +117,7 @@
   <!-- Blind test (gitea#434): title hidden, a tap goes back to the game. -->
   <div class="mini-player panel">
     <button class="mini-open" onclick={() => open({ name: "blindTest" })}>
-      <span class="mini-cover blind"><Icon name="quiz" size={22} /></span>
+      <span class="mini-cover blind"><Icon name="game" size={22} /></span>
       <span class="mini-meta"><span class="mini-title">{t.blindTest.inProgress}</span></span>
     </button>
   </div>
