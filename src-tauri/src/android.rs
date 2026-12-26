@@ -66,6 +66,8 @@ static WINDOW_LOST: Mutex<Option<Instant>> = Mutex::new(None);
 /// tao reports the destruction before forgetting the activity: rebuilding right away
 /// would attach the window to the dying activity, whose WebView crashes and kills the app.
 const REBUILD_DELAY: Duration = Duration::from_secs(1);
+/// The only wakeup scheduled for it comes a little later: too early, it would be wasted.
+const WAKE_MARGIN: Duration = Duration::from_millis(50);
 
 /// Keeps the process alive without an activity, so that the music goes on (gitea#24).
 ///
@@ -127,7 +129,7 @@ pub fn keep_alive(app: &AppHandle, event: &RunEvent) {
 fn wake_after_rebuild_delay(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(REBUILD_DELAY).await;
+        tokio::time::sleep(REBUILD_DELAY + WAKE_MARGIN).await;
         if let Err(e) = app.run_on_main_thread(|| {}) {
             tracing::warn!("event loop not woken up after the activity's end: {e}");
         }

@@ -11,9 +11,11 @@ import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import app.tauri.plugin.PluginManager
 import java.io.File
 import java.io.IOException
+import java.lang.ref.WeakReference
 
 /**
  * Installing an update (gitea#24): the APK, already downloaded and verified by Rust (SHA-256
@@ -36,6 +38,9 @@ object ApkInstaller {
     /** Confirmation to show once the app is back on screen (`showWaiting`). */
     private var waiting: Intent? = null
 
+    /** The activity that asked for the install, or the last one back on screen since. */
+    private var latest = WeakReference<Activity>(null)
+
     /**
      * `done(null)` when the confirmation dialog is shown, `done(message)` otherwise.
      * Called on the main thread.
@@ -46,6 +51,7 @@ object ApkInstaller {
             done("install in progress")
             return
         }
+        latest = WeakReference(activity)
         val context = activity.applicationContext
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
@@ -121,10 +127,11 @@ object ApkInstaller {
      * The app is on screen again: the confirmation that came meanwhile, if any. Since Android 10,
      * the system silently drops an activity started from the background (#351).
      */
-    fun showWaiting(context: Context) {
+    fun showWaiting(activity: Activity) {
+        latest = WeakReference(activity)
         val confirm = waiting ?: return
         waiting = null
-        show(context, confirm)
+        show(activity, confirm)
     }
 
     private fun show(context: Context, confirm: Intent) {
@@ -138,8 +145,14 @@ object ApkInstaller {
         }
     }
 
+    /**
+     * `PluginManager` keeps the oldest activity alive, or none: the one on screen may be another. A
+     * wrong "no" would leave the install waiting until the user leaves the app and comes back.
+     */
     private fun onScreen(): Boolean =
-        PluginManager.activity?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true
+        listOf(PluginManager.activity, latest.get()).any {
+            (it as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true
+        }
 
     internal fun onStatus(ctx: Context, intent: Intent) {
         if (intent.action != ACTION) return
