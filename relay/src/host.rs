@@ -12,8 +12,8 @@ use futures_util::{SinkExt, StreamExt};
 
 use crate::jams::{CreateError, Jam, Reply};
 use crate::limits::same;
-use crate::protocol::{FromHost, ToHost};
-use crate::{MAX_HOST_MESSAGE, Relay};
+use crate::protocol::{FromHost, Resume, ToHost};
+use crate::{MAX_HOST_MESSAGE, READ_BUFFER, Relay};
 
 /// The host must say `hello` within this delay.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
@@ -47,7 +47,20 @@ pub async fn connect(
         .max_message_size(MAX_HOST_MESSAGE)
         // A frame is never larger than a message (default 16 MiB, #270).
         .max_frame_size(MAX_HOST_MESSAGE)
+        .read_buffer_size(READ_BUFFER)
         .on_upgrade(move |socket| session(socket, relay, ip, pre_hello))
+}
+
+/// Access code of a Jam: 1 to 32 ASCII letters and digits (6 in the app).
+fn is_code(code: &str) -> bool {
+    (1..=32).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+fn refusal(e: CreateError) -> &'static str {
+    match e {
+        CreateError::Full => "relay full",
+        CreateError::TooManyForAddress => "too many Jams open from this address",
+    }
 }
 
 async fn session(
@@ -65,37 +78,12 @@ async fn session(
     let Some(FromHost::Hello { code, resume }) = hello else {
         return;
     };
-    let resumed = resume
-        .as_ref()
-        .and_then(|r| relay.jams.resume(&r.id, &r.secret));
-    let is_resume = resumed.is_some();
-    let jam = match resumed {
-        Some(jam) => jam,
-        None => {
-            let created = if Relay::allow(&relay.creations, ip) {
-                relay
-                    .jams
-                    .create(
-                        code.clone(),
-                        ip,
-                        relay.config.max_jams,
-                        relay.config.max_jams_per_address,
-                    )
-                    .map_err(|e| match e {
-                        CreateError::Full => "relay full",
-                        CreateError::TooManyForAddress => "too many Jams open from this address",
-                    })
-            } else {
-                Err("too many Jams created from this address")
-            };
-            match created {
-                Ok(jam) => jam,
-                Err(message) => {
-                    let message = message.to_owned();
-                    let _ = send(&mut sink, &ToHost::Error { message }).await;
-                    return;
-                }
-            }
+    let (jam, is_resume) = match open(&relay, &code, resume, ip) {
+        Ok(opened) => opened,
+        Err(message) => {
+            let message = message.to_owned();
+            let _ = send(&mut sink, &ToHost::Error { message }).await;
+            return;
         }
     };
     let (mut outbox, generation) = jam.attach(code, ip);
@@ -116,6 +104,36 @@ async fn session(
     }
     jam.detach(generation);
     tracing::info!("Jam {}: host disconnected", short(&jam.id));
+}
+
+/// The Jam to resume (`true`), otherwise a new one. A resume refused by the per-address limit
+/// does not open a new Jam: the host tries again, and keeps its address and its QR code.
+fn open(
+    relay: &Relay,
+    code: &str,
+    resume: Option<Resume>,
+    ip: std::net::IpAddr,
+) -> Result<(Arc<Jam>, bool), &'static str> {
+    if !is_code(code) {
+        return Err("invalid code");
+    }
+    let per_address = relay.config.max_jams_per_address;
+    if let Some(Resume { id, secret }) = resume
+        && let Some(jam) = relay
+            .jams
+            .resume(&id, &secret, ip, per_address)
+            .map_err(refusal)?
+    {
+        return Ok((jam, true));
+    }
+    if !Relay::allow(&relay.creations, ip) {
+        return Err("too many Jams created from this address");
+    }
+    relay
+        .jams
+        .create(code.to_owned(), ip, relay.config.max_jams, per_address)
+        .map(|jam| (jam, false))
+        .map_err(refusal)
 }
 
 /// Relays both ways until the connection ends.
@@ -191,4 +209,18 @@ async fn send(
 /// Start of the identifier, for the logs (the full identifier gives access to the page).
 fn short(id: &str) -> &str {
     id.get(..6).unwrap_or(id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_code;
+
+    #[test]
+    fn codes_are_short_and_plain() {
+        assert!(is_code("AB23CD"));
+        assert!(is_code(&"A".repeat(32)));
+        for refused in ["", "AB 23", "AB-23", "é", &"A".repeat(33)] {
+            assert!(!is_code(refused), "{refused:?}");
+        }
+    }
 }

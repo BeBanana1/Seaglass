@@ -98,12 +98,13 @@ pub fn random_token() -> String {
     })
 }
 
-/// Constant-time comparison (host key, resume secret).
+/// Constant-time comparison (host key, resume secret). `black_box`: the optimizer must not
+/// see that the result is known at the first difference.
 pub fn same(a: &str, b: &str) -> bool {
     a.len() == b.len()
         && a.bytes()
             .zip(b.bytes())
-            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+            .fold(0u8, |acc, (x, y)| std::hint::black_box(acc | (x ^ y)))
             == 0
 }
 
@@ -184,6 +185,9 @@ mod tests {
         assert!(!code_matches("", ""));
         assert!(same("abc", "abc"));
         assert!(!same("abc", "abd"));
+        assert!(!same("abc", "bbc"));
+        assert!(!same("abc", "abcd"));
+        assert!(same("", ""));
         assert_eq!(random_token().len(), 32);
     }
 }

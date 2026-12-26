@@ -16,5 +16,10 @@ COPY --from=build /src/relay/target/release/seaglass-relay /usr/local/bin/seagla
 USER relay
 ENV RELAY_BIND=0.0.0.0:8080 \
     RELAY_TRUST_PROXY=1
+# Large buffers go back to the system as soon as they are freed. By default, glibc raises its
+# threshold with the sizes it sees and keeps them, in up to 8 arenas per core.
+ENV MALLOC_ARENA_MAX=2 \
+    MALLOC_MMAP_THRESHOLD_=131072 \
+    MALLOC_TRIM_THRESHOLD_=131072
 EXPOSE 8080
 CMD ["seaglass-relay"]

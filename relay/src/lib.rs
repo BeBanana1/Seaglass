@@ -74,9 +74,18 @@ pub(crate) const DEVICE_MAX_UPLOAD_KIB: usize = MAX_DEVICE_BODY / 1024;
 ///
 /// **Memory budget** (container: 128 MiB): uploads are held twice while forwarded (body,
 /// then the message to the PC), 2 × 16 MiB; a message read is held twice while parsed
-/// (frame, then the answer's body), 4 slots × 2 × 4 MiB; 20 Jams with 256 KiB host
-/// messages, about 10 MiB; the process itself, about 10 MiB. About 85 MiB in all.
+/// (frame, then the answer's body), 4 slots × 2 × 4 MiB; what idle connections keep, 2
+/// `KEPT_SLOTS` × (8 + 4 MiB) and 200 × 2 `KEPT_MESSAGE`, about 37 MiB; 20 Jams with 256 KiB
+/// host messages, about 10 MiB; the process itself, about 5 MiB. About 115 MiB in all.
 const DEVICE_READ_SLOTS: usize = 4;
+/// A WebSocket keeps the capacity of its largest message, in each direction, until it closes
+/// (tungstenite reuses its buffers). Past this length, the connection takes one of the
+/// `KEPT_SLOTS` and closes once idle; without one, it closes with the answer (`device::Kept`).
+const KEPT_MESSAGE: usize = 32 * 1024;
+const KEPT_SLOTS: usize = 2;
+/// Read buffer of a WebSocket, allocated with it (128 KiB by default: 28 MiB for 220 idle
+/// connections).
+const READ_BUFFER: usize = 16 * 1024;
 /// Concurrent WebSocket upgrades waiting for their initial `Hello` frame.
 const PRE_HELLO_SLOTS: usize = 8;
 /// WebSocket upgrades per address per minute.
@@ -115,6 +124,8 @@ pub struct Config {
     pub max_devices_per_address: usize,
     /// Phone calls per address and per minute.
     pub device_calls_per_minute: usize,
+    /// Longest wait for a PC's answer (shorter in the tests).
+    pub device_timeout: Duration,
 }
 
 impl Config {
@@ -133,6 +144,7 @@ impl Config {
             max_devices: 200,
             max_devices_per_address: 3,
             device_calls_per_minute: 120,
+            device_timeout: devices::DEVICE_TIMEOUT,
         }
     }
 }
@@ -149,11 +161,31 @@ pub(crate) struct Relay {
     device_uploads: Semaphore,
     /// PC connections that may be read now (`DEVICE_READ_SLOTS`).
     device_reads: Semaphore,
+    /// PC connections that may stay open after a large message (`KEPT_SLOTS`).
+    device_kept: Semaphore,
     /// Concurrent WebSocket connections awaiting `Hello`.
     pre_hello: Arc<Semaphore>,
 }
 
 impl Relay {
+    fn new(config: Config) -> Self {
+        let minute = Duration::from_secs(60);
+        let rate = |max, window| Mutex::new(Rate::new(max, window));
+        Self {
+            creations: rate(config.creations_per_hour, 60 * minute),
+            requests: rate(config.requests_per_minute, minute),
+            device_calls: rate(config.device_calls_per_minute, minute),
+            handshakes: rate(HANDSHAKES_PER_MINUTE, minute),
+            device_uploads: Semaphore::new(DEVICE_UPLOAD_BUDGET_KIB),
+            device_reads: Semaphore::new(DEVICE_READ_SLOTS),
+            device_kept: Semaphore::new(KEPT_SLOTS),
+            pre_hello: Arc::new(Semaphore::new(PRE_HELLO_SLOTS)),
+            jams: Registry::default(),
+            devices: Devices::default(),
+            config,
+        }
+    }
+
     /// Address counted by every limit and passed to the host: see `limits::network`.
     fn client_ip(&self, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
         let forwarded = self
@@ -227,27 +259,7 @@ fn into_text(bytes: Bytes) -> Option<String> {
 
 /// Serves the relay on `listener` until the process stops.
 pub async fn serve(listener: TcpListener, config: Config) -> std::io::Result<()> {
-    let relay = Arc::new(Relay {
-        creations: Mutex::new(Rate::new(
-            config.creations_per_hour,
-            Duration::from_secs(3600),
-        )),
-        requests: Mutex::new(Rate::new(
-            config.requests_per_minute,
-            Duration::from_secs(60),
-        )),
-        device_calls: Mutex::new(Rate::new(
-            config.device_calls_per_minute,
-            Duration::from_secs(60),
-        )),
-        handshakes: Mutex::new(Rate::new(HANDSHAKES_PER_MINUTE, Duration::from_secs(60))),
-        device_uploads: Semaphore::new(DEVICE_UPLOAD_BUDGET_KIB),
-        device_reads: Semaphore::new(DEVICE_READ_SLOTS),
-        pre_hello: Arc::new(Semaphore::new(PRE_HELLO_SLOTS)),
-        jams: Registry::default(),
-        devices: Devices::default(),
-        config,
-    });
+    let relay = Arc::new(Relay::new(config));
     tokio::spawn(sweeper(Arc::clone(&relay)));
     let app = Router::new()
         .route("/healthz", get(|| async { "ok" }))
@@ -326,18 +338,7 @@ mod tests {
     fn client_ip_uses_last_forwarded_for_header() {
         let mut cfg = Config::new("https://jam.example", "k");
         cfg.trust_proxy = true;
-        let relay = Relay {
-            config: cfg,
-            jams: Registry::default(),
-            devices: Devices::default(),
-            creations: Mutex::new(Rate::new(10, Duration::from_secs(60))),
-            requests: Mutex::new(Rate::new(10, Duration::from_secs(60))),
-            device_calls: Mutex::new(Rate::new(10, Duration::from_secs(60))),
-            handshakes: Mutex::new(Rate::new(10, Duration::from_secs(60))),
-            device_uploads: Semaphore::new(DEVICE_UPLOAD_BUDGET_KIB),
-            device_reads: Semaphore::new(DEVICE_READ_SLOTS),
-            pre_hello: Arc::new(Semaphore::new(PRE_HELLO_SLOTS)),
-        };
+        let relay = Relay::new(cfg);
         let mut h = HeaderMap::new();
         h.append("x-forwarded-for", "1.1.1.1".parse().unwrap());
         h.append("x-forwarded-for", "2.2.2.2, 3.3.3.3".parse().unwrap());

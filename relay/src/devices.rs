@@ -17,7 +17,7 @@ use crate::jams::{ForwardError, Reply};
 use crate::limits::same;
 use crate::protocol::ToDevice;
 
-/// Longest wait for the PC's answer (a history batch is about 1 MB).
+/// Longest wait for the PC's answer (a history batch is about 1 MB): `Config::device_timeout`.
 pub const DEVICE_TIMEOUT: Duration = Duration::from_secs(30);
 const QUEUE: usize = 16;
 const MAX_PENDING: usize = 16;
@@ -80,8 +80,15 @@ impl Device {
         !self.lock().pending.is_empty()
     }
 
-    /// Forwards a packet from the phone to the PC and waits for its answer.
-    pub async fn forward(&self, client: IpAddr, body: String) -> Result<Reply, ForwardError> {
+    /// Forwards a packet from the phone to the PC and waits for its answer, `timeout` in all:
+    /// the wait for room in the queue of a PC that reads slowly counts too.
+    pub async fn forward(
+        &self,
+        client: IpAddr,
+        body: String,
+        timeout: Duration,
+    ) -> Result<Reply, ForwardError> {
+        let deadline = tokio::time::Instant::now() + timeout;
         let (host, rid, rx) = {
             let mut inner = self.lock();
             if inner.pending.len() >= MAX_PENDING {
@@ -111,10 +118,12 @@ impl Device {
             client: client.to_string(),
             body,
         };
-        host.send(request)
-            .await
-            .map_err(|_| ForwardError::Offline)?;
-        match tokio::time::timeout(DEVICE_TIMEOUT, rx).await {
+        match tokio::time::timeout_at(deadline, host.send(request)).await {
+            Ok(Ok(())) => {}
+            Ok(Err(_)) => return Err(ForwardError::Offline),
+            Err(_) => return Err(ForwardError::Busy),
+        }
+        match tokio::time::timeout_at(deadline, rx).await {
             Ok(Ok(reply)) => Ok(reply),
             Ok(Err(_)) => Err(ForwardError::Offline),
             Err(_) => Err(ForwardError::Busy),
@@ -160,7 +169,8 @@ impl Devices {
 
     /// Attaches a PC's connection: returns the queue of its messages and its number. A
     /// connection of the same PC still attached (same secret) is replaced: it often comes
-    /// back before the relay has seen the old one die.
+    /// back before the relay has seen the old one die. The per-address limit also counts a PC
+    /// coming back from another address.
     pub fn attach(
         &self,
         id: &str,
@@ -182,13 +192,13 @@ impl Devices {
             Some(device) if !same(&device.secret, secret) => return Err(AttachError::Taken),
             previous => previous.cloned(),
         };
-        if previous.is_none() {
-            if devices.len() >= max {
-                return Err(AttachError::Full);
-            }
-            if devices.values().filter(|d| d.ip == ip).count() >= max_per_address {
-                return Err(AttachError::TooManyForAddress);
-            }
+        if previous.is_none() && devices.len() >= max {
+            return Err(AttachError::Full);
+        }
+        if previous.as_ref().is_none_or(|p| p.ip != ip)
+            && devices.values().filter(|d| d.ip == ip).count() >= max_per_address
+        {
+            return Err(AttachError::TooManyForAddress);
         }
         let (tx, rx) = mpsc::channel(QUEUE);
         let device = Arc::new(Device {
@@ -215,14 +225,15 @@ impl Devices {
     }
 
     /// Connection `generation` is closed: the tunnel disappears, unless a new connection
-    /// has already taken it back.
+    /// has already taken it back. Its pending requests fail right away.
     pub fn detach(&self, id: &str, generation: u64) {
         let mut devices = self.lock();
         if devices
             .get(id)
             .is_some_and(|d| d.lock().generation == generation)
+            && let Some(device) = devices.remove(id)
         {
-            devices.remove(id);
+            device.lock().pending.clear();
         }
     }
 }
@@ -281,6 +292,71 @@ mod tests {
         assert_eq!(devices.len(), 3);
     }
 
+    #[test]
+    fn a_device_changing_address_counts_there() {
+        let devices = Devices::default();
+        let id = |i: usize| format!("{i:032x}");
+        let mut keep = Vec::new();
+        for i in 0..2 {
+            keep.push(devices.attach(&id(i), SECRET, IP, 10, 2).unwrap());
+            keep.push(devices.attach(&id(i), SECRET, OTHER, 10, 2).unwrap());
+        }
+        // Both moved: the first address is free again, the second one is full.
+        keep.push(devices.attach(&id(2), SECRET, IP, 10, 2).unwrap());
+        assert_eq!(
+            devices.attach(&id(2), SECRET, OTHER, 10, 2).err(),
+            Some(AttachError::TooManyForAddress)
+        );
+        // Refused, it keeps its connection; from its own address, it always comes back.
+        assert!(devices.get(&id(2)).is_some());
+        assert!(devices.attach(&id(2), SECRET, IP, 10, 2).is_ok());
+        assert!(devices.attach(&id(0), SECRET, OTHER, 10, 2).is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_full_queue_does_not_outlast_the_timeout() {
+        let devices = Devices::default();
+        // Attached, but its connection takes nothing from the queue.
+        let (device, _rx, _) = devices.attach(ID, SECRET, IP, 10, 3).unwrap();
+        for _ in 0..QUEUE {
+            let call = device.forward(OTHER, "x".into(), Duration::from_millis(10));
+            assert_eq!(call.await, Err(ForwardError::Busy));
+        }
+        let started = tokio::time::Instant::now();
+        let call = device.forward(OTHER, "x".into(), DEVICE_TIMEOUT);
+        let ended = tokio::time::timeout(DEVICE_TIMEOUT * 2, call).await;
+        assert_eq!(ended, Ok(Err(ForwardError::Busy)));
+        assert_eq!(started.elapsed(), DEVICE_TIMEOUT);
+        assert!(!device.awaits_answer());
+    }
+
+    /// `device::run` creates the future, checks `awaits_answer`, and only then waits on it.
+    #[tokio::test]
+    async fn a_waiter_leaving_before_the_first_poll_is_noticed() {
+        let devices = Devices::default();
+        let (device, _rx, _) = devices.attach(ID, SECRET, IP, 10, 3).unwrap();
+        let mut call = Box::pin(device.forward(OTHER, "abc".into(), DEVICE_TIMEOUT));
+        assert!(futures_util::poll!(&mut call).is_pending());
+
+        let cleared = device.waiters_cleared().notified();
+        assert!(device.awaits_answer());
+        drop(call);
+        let woken = tokio::time::timeout(Duration::from_secs(1), cleared).await;
+        assert!(woken.is_ok(), "the last waiter left unnoticed");
+    }
+
+    #[tokio::test]
+    async fn a_closed_connection_fails_its_pending_requests() {
+        let devices = Devices::default();
+        let (device, mut rx, generation) = devices.attach(ID, SECRET, IP, 10, 3).unwrap();
+        let call =
+            tokio::spawn(async move { device.forward(OTHER, "x".into(), DEVICE_TIMEOUT).await });
+        assert!(rx.recv().await.is_some());
+        devices.detach(ID, generation);
+        let ended = tokio::time::timeout(Duration::from_secs(5), call).await;
+        assert_eq!(ended.unwrap().unwrap(), Err(ForwardError::Offline));
+    }
+
     #[tokio::test]
     async fn requests_reach_the_device_and_come_back() {
         let devices = Devices::default();
@@ -302,7 +378,10 @@ mod tests {
             }
         });
         assert!(!device.awaits_answer());
-        let reply = device.forward(OTHER, "x".into()).await.unwrap();
+        let reply = device
+            .forward(OTHER, "x".into(), DEVICE_TIMEOUT)
+            .await
+            .unwrap();
         assert_eq!(reply.body, "re:x");
         assert!(!device.awaits_answer());
     }
