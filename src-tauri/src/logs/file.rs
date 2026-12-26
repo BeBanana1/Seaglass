@@ -17,11 +17,57 @@ use tracing_subscriber::fmt::MakeWriter;
 pub const LOG_FILE: &str = "seaglass.log";
 pub const OLD_LOG_FILE: &str = "seaglass.old.log";
 const MAX_BYTES: u64 = 4 * 1024 * 1024;
+/// Written before trying again after a rotation that failed (an antivirus holding the old log, a
+/// read-only folder): trying at every line would slow the app down and lose them (#350).
+const RETRY_BYTES: u64 = 256 * 1024;
+/// A log that still cannot be rotated stops growing there.
+const GIVE_UP_BYTES: u64 = 4 * MAX_BYTES;
 
 struct Sink {
     dir: PathBuf,
     file: Option<File>,
     written: u64,
+    /// `written` from which to rotate.
+    rotate_at: u64,
+}
+
+impl Sink {
+    /// `rotate`, or the same file for a while longer if that fails.
+    fn rotate(&mut self) {
+        // Close the current handle first: Windows refuses renaming an open file.
+        self.file = None;
+        match rotate(&self.dir) {
+            Ok(file) => {
+                self.file = Some(file);
+                self.written = 0;
+                self.rotate_at = MAX_BYTES;
+            }
+            Err(_) => {
+                self.file = (self.written < GIVE_UP_BYTES)
+                    .then(|| {
+                        OpenOptions::new()
+                            .create(true)
+                            .append(true)
+                            .open(self.dir.join(LOG_FILE))
+                            .ok()
+                    })
+                    .flatten();
+                self.rotate_at = self.written + RETRY_BYTES;
+            }
+        }
+    }
+
+    fn write(&mut self, line: &str) {
+        if self.written >= self.rotate_at {
+            self.rotate();
+        }
+        // Counted even without a file: the next rotation opens it again.
+        self.written += line.len() as u64;
+        if let Some(file) = self.file.as_mut() {
+            // No buffer: with `panic = "abort"`, nothing written must stay in memory.
+            let _ = file.write_all(line.as_bytes());
+        }
+    }
 }
 
 static SINK: Mutex<Option<Sink>> = Mutex::new(None);
@@ -49,6 +95,7 @@ pub fn open(dir: &Path) -> io::Result<()> {
             dir: dir.to_owned(),
             file: Some(file),
             written: 0,
+            rotate_at: MAX_BYTES,
         });
     }
     Ok(())
@@ -105,32 +152,7 @@ fn write_line(buf: &[u8]) {
     let Some(sink) = guard.as_mut() else {
         return;
     };
-    if sink.written >= MAX_BYTES {
-        // Close the current handle first: Windows refuses renaming an open file.
-        sink.file = None;
-        match rotate(&sink.dir) {
-            Ok(file) => {
-                sink.file = Some(file);
-                sink.written = 0;
-            }
-            Err(_) => {
-                sink.file = OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(sink.dir.join(LOG_FILE))
-                    .ok();
-                return;
-            }
-        }
-    }
-    let Some(file) = sink.file.as_mut() else {
-        return;
-    };
-    let line = redact(&String::from_utf8_lossy(buf));
-    // No buffer: with `panic = "abort"`, nothing written must stay in memory.
-    if file.write_all(line.as_bytes()).is_ok() {
-        sink.written += line.len() as u64;
-    }
+    sink.write(&redact(&String::from_utf8_lossy(buf)));
 }
 
 impl<'a> MakeWriter<'a> for FileWriter {
@@ -429,6 +451,39 @@ mod tests {
             *sink = None;
         }
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// #350: no line is lost, and the rotation is not tried again at each of them.
+    #[test]
+    fn a_log_that_cannot_rotate_goes_on() {
+        let dir = std::env::temp_dir().join(format!("seaglass-rotate-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        // A folder with something in it cannot be replaced by the log.
+        let blocked = dir.join(OLD_LOG_FILE);
+        fs::create_dir_all(blocked.join("x")).unwrap();
+        let mut sink = Sink {
+            dir: dir.clone(),
+            file: Some(rotate(&dir).unwrap()),
+            written: MAX_BYTES,
+            rotate_at: MAX_BYTES,
+        };
+        sink.write("one\n");
+        assert_eq!(sink.rotate_at, MAX_BYTES + RETRY_BYTES);
+        sink.write("two\n");
+        let current = dir.join(LOG_FILE);
+        assert_eq!(fs::read_to_string(&current).unwrap(), "one\ntwo\n");
+
+        // Possible again: at the next try only.
+        fs::remove_dir_all(&blocked).unwrap();
+        sink.write("three\n");
+        assert!(!blocked.exists());
+        sink.written = sink.rotate_at;
+        sink.write("four\n");
+        assert_eq!(fs::read_to_string(&blocked).unwrap(), "one\ntwo\nthree\n");
+        assert_eq!(fs::read_to_string(&current).unwrap(), "four\n");
+        assert_eq!((sink.written, sink.rotate_at), (5, MAX_BYTES));
+        drop(sink);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

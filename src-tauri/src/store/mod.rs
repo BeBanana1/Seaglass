@@ -37,6 +37,8 @@ pub(crate) mod sync;
 
 pub use formats::{AudioTotals, PlayFormat};
 pub use moments::Moments;
+#[cfg(desktop)]
+pub use plays::MAX_PLAYS;
 pub use plays::Play;
 pub use recap::{CivilPeriod, Habits};
 pub use smart::SmartList;
@@ -46,9 +48,9 @@ pub use smart_rules::{
 };
 pub use snapshots::SnapshotLimit;
 pub use stats::{CountedTrack, Span, TopArtist};
-#[cfg(desktop)]
-pub use sync::Restored;
 pub use sync::{BATCH as SYNC_BATCH, Outgoing, PlayBatch, SyncState};
+#[cfg(desktop)]
+pub use sync::{Restored, SyncPlay};
 
 const SCHEMA: &str = "
     PRAGMA journal_mode = WAL;

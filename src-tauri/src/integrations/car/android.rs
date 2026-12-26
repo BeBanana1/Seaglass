@@ -115,13 +115,13 @@ async fn tracks_of(app: &tauri::AppHandle, pin: &Pin) -> Result<Vec<Track>, CarE
     Ok(tracks)
 }
 
-fn pins(app: &tauri::AppHandle) -> Result<Vec<Pin>, CarError> {
+async fn pins(app: &tauri::AppHandle) -> Result<Vec<Pin>, CarError> {
     use tauri::Manager;
 
     let state = app
         .try_state::<crate::AppState>()
         .ok_or_else(|| CarError::unknown(tr("Seaglass démarre…", "Seaglass is starting…")))?;
-    Ok(crate::commands::settings::load(&state).pins)
+    Ok(crate::commands::settings::read(&state).await.pins)
 }
 
 fn find(pins: Vec<Pin>, key: &str) -> Result<Pin, CarError> {
@@ -136,7 +136,7 @@ async fn children(app: &tauri::AppHandle, parent: &str) -> Result<Vec<Item>, Car
     match Node::parse(parent) {
         Some(Node::Root) => Ok(root_items()),
         Some(Node::Pins) => {
-            let list = pins(app)?;
+            let list = pins(app).await?;
             if list.is_empty() {
                 return Err(CarError::unknown(tr(
                     "Épinglez des playlists dans Seaglass",
@@ -146,7 +146,7 @@ async fn children(app: &tauri::AppHandle, parent: &str) -> Result<Vec<Item>, Car
             Ok(pin_items(&list))
         }
         Some(Node::Pin(key)) => {
-            let pin = find(pins(app)?, &key)?;
+            let pin = find(pins(app).await?, &key)?;
             let tracks = tracks_of(app, &pin).await?;
             remember_pin(&key, &tracks);
             Ok(track_items(&key, &tracks))
@@ -165,7 +165,7 @@ async fn play_id(app: &tauri::AppHandle, id: &str) -> Result<(), CarError> {
     ensure_signed_in(app).await?;
     let target = Target::parse(id)
         .ok_or_else(|| CarError::bad_value(tr("Élément introuvable", "Item not found")))?;
-    let pin = find(pins(app)?, target.key())?;
+    let pin = find(pins(app).await?, target.key())?;
     let cached = cached_pin(target.key()).and_then(|ids| play_args_ids(&target, &ids));
     let (ids, start, shuffle) = match cached {
         Some(args) => args,

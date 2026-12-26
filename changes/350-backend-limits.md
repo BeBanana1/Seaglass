@@ -1,0 +1,5 @@
+- A queue of more than 2,000 added tracks is no longer lost at the next launch, nor refused when playback moves to another device; the queue takes 10,000 added tracks and says so when it is full (#350).
+- Settings that cannot be read at launch are no longer replaced by the defaults at the next change (#350).
+- Playback handoff and history sync work again through the relay when the clocks of the phone and the computer are more than five minutes apart (#350).
+- Desktop: a very large listening history file is imported with much less memory, keeping its most recent plays (#350).
+- The app's log goes on when its file cannot be archived (#350).

@@ -102,11 +102,17 @@ function apply() {
   }
 }
 
+/** `ui.settings` could not be read and holds the defaults: saving them would replace every setting
+ *  (#350). */
+let unread = false;
+
 export async function initUi() {
   try {
     ui.settings = await commands.uiSettings();
-  } catch {
-    // Default values if the backend does not answer.
+  } catch (e) {
+    // Default values, until the first save reads them again.
+    unread = true;
+    console.warn("interface settings", e);
   }
   apply();
   reducedMotion?.addEventListener("change", applyMotion);
@@ -149,8 +155,9 @@ export function updateUiSettings(change: Partial<UiSettings>, reapply?: () => vo
   ui.settings = { ...before, ...change };
   reapply?.();
   return serializeUiSave(async () => {
-    const sent = { ...ui.settings };
     try {
+      await readAgain();
+      const sent = { ...ui.settings };
       await commands.setUiSettings(sent);
       for (const key of Object.keys(pendingBase) as (keyof UiSettings)[]) {
         if (latestGen[key] === gen) {
@@ -176,6 +183,37 @@ export function updateUiSettings(change: Partial<UiSettings>, reapply?: () => vo
       throw e;
     }
   });
+}
+
+/** `mine`, changed from the default `base`, on top of what was `saved`: an accent or a favorite theme
+ *  chosen meanwhile joins the others instead of replacing them. The defaults hold no entry that could
+ *  have been removed. */
+function rebase(base: unknown, mine: unknown, saved: unknown): unknown {
+  if (Array.isArray(mine) && Array.isArray(saved)) {
+    return [...saved, ...mine.filter((v) => !saved.includes(v))];
+  }
+  if (mine && saved && base && typeof mine === "object") {
+    const before = base as Record<string, unknown>;
+    const changed = Object.entries(mine).filter(([k, v]) => v !== before[k]);
+    return { ...saved, ...Object.fromEntries(changed) };
+  }
+  return mine;
+}
+
+/** Before a save that sends what the UI holds, the settings that could not be read at launch, under
+ *  the changes made since. Fails if they still cannot. */
+async function readAgain() {
+  if (!unread) return;
+  const read = await commands.uiSettings();
+  unread = false;
+  const changed = Object.keys(pendingBase) as (keyof UiSettings)[];
+  const kept = Object.fromEntries(
+    changed.map((key) => [key, rebase(pendingBase[key], ui.settings[key], read[key])]),
+  );
+  // What a refused save goes back to.
+  for (const key of changed) Object.assign(pendingBase, { [key]: read[key] });
+  ui.settings = { ...read, ...kept };
+  apply();
 }
 
 /** Interface animations (gitea#351), applied right away. */
@@ -305,6 +343,8 @@ export function isPinned(pin: Pin): boolean {
  *  instead of the second dropping the first (#291). `null`: nothing to save. */
 function savePins(change: (pins: Pin[]) => Pin[] | null): Promise<void> {
   return serializeUiSave(async () => {
+    // The whole list is sent. The home layout and the sorts are not: the backend changes its own.
+    await readAgain();
     const wanted = change(ui.settings.pins);
     if (!wanted) return;
     const pins = await commands.setPins(wanted);

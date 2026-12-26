@@ -308,12 +308,7 @@ pub struct Replay {
 }
 
 impl Replay {
-    /// True if the request dated `at`, with nonce `nonce`, is accepted (it is remembered).
-    pub fn accept(&mut self, nonce: NonceBytes, at: i64, now: i64) -> bool {
-        self.check(nonce, at, now).is_ok()
-    }
-
-    /// Like [`Self::accept`], saying why a request is refused.
+    /// Accepts the request dated `at`, with nonce `nonce`, which is remembered, or says why not.
     pub fn check(&mut self, nonce: NonceBytes, at: i64, now: i64) -> Result<(), Refused> {
         if at.abs_diff(now) > MAX_SKEW_MS as u64 {
             return Err(Refused::Stale);
@@ -495,7 +490,7 @@ mod tests {
     fn replays_and_old_requests_are_refused() {
         let mut replay = Replay::default();
         let now = 10_000_000;
-        assert!(replay.accept(test_nonce(1), now, now));
+        assert_eq!(replay.check(test_nonce(1), now, now), Ok(()));
         assert_eq!(
             replay.check(test_nonce(1), now, now + 1),
             Err(Refused::Seen)
@@ -504,14 +499,17 @@ mod tests {
             replay.check(test_nonce(4), now + MAX_SKEW_MS + 1, now),
             Err(Refused::Stale)
         );
-        assert!(replay.accept(test_nonce(2), now - MAX_SKEW_MS, now));
-        assert!(!replay.accept(test_nonce(3), now - MAX_SKEW_MS - 1, now));
+        assert_eq!(replay.check(test_nonce(2), now - MAX_SKEW_MS, now), Ok(()));
+        assert_eq!(
+            replay.check(test_nonce(3), now - MAX_SKEW_MS - 1, now),
+            Err(Refused::Stale)
+        );
         // Memory stays bounded.
         for i in 0..(MAX_SEEN as u32 + 10) {
             let mut nonce = test_nonce(0);
             nonce[..4].copy_from_slice(&i.to_le_bytes());
             nonce[11] = 9;
-            replay.accept(nonce, now, now);
+            assert_eq!(replay.check(nonce, now, now), Ok(()));
         }
         assert!(replay.seen.len() <= MAX_SEEN + 1);
     }

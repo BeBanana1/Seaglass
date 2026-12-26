@@ -98,6 +98,23 @@ fn enqueue_changes_the_preloaded_next_track() {
     assert_eq!(q.current(), Some(TrackId(0)));
 }
 
+/// #350: what is kept is what would play first, and a queue saved full is restored.
+#[test]
+fn enqueue_stops_at_the_limit() {
+    let max = MANUAL_MAX as u64;
+    let mut q = Queue::default();
+    q.set_context(ids(0..3), 0, None, &mut rng());
+    assert_eq!(q.enqueue(&ids(0..max - 1), false), MANUAL_MAX - 1);
+    assert_eq!(q.enqueue(&ids(20_000..20_003), true), 1);
+    assert_eq!(q.peek_next(), Some(TrackId(20_000)));
+    assert_eq!(q.enqueue(&ids(30_000..30_001), false), 0);
+    assert_eq!(q.enqueue(&ids(30_000..30_001), true), 0);
+    assert_eq!(q.manual().count(), MANUAL_MAX);
+    let saved = q.clone();
+    assert!(q.sanitize_restored());
+    assert_eq!(q, saved);
+}
+
 #[test]
 fn enqueue_nothing_is_a_no_op() {
     let mut q = Queue::default();

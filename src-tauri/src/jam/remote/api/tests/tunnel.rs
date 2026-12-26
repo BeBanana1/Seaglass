@@ -172,6 +172,12 @@ async fn the_phone_reaches_the_computer_through_the_relay() {
     away.check().await.unwrap();
     assert_eq!(away.take().await.unwrap(), sample(200));
 
+    // Clocks an hour apart (#350): the PC gives its time, sealed, and the phone follows it.
+    away.skew_clock(-3_600_000);
+    away.check().await.unwrap();
+    away.skew_clock(3_600_000);
+    assert_eq!(away.take().await.unwrap(), sample(200));
+
     let pc = Arc::clone(site.remote.history());
     for i in 0..1_500 {
         listen(&pc, i, 1_000 + i as i64);

@@ -18,8 +18,8 @@ use super::play_stats::blocking;
 use super::{AppState, CmdResult, err};
 use crate::content::filtered;
 use crate::store::Store;
-use crate::tidal::TidalClient;
 use crate::tidal::models::{FeedItem, MediaItem};
+use crate::tidal::{TidalClient, TidalError};
 
 const SEEN_KEY: &str = "feed_seen";
 const UNSEEN_EVENT: &str = "feed-unseen";
@@ -135,7 +135,9 @@ async fn load(
     store: Option<&Arc<Store>>,
     feed: &FeedState,
 ) -> CmdResult<(Vec<FeedItem>, usize)> {
-    let user = user_id(tidal).await.ok_or_else(|| err("no session"))?;
+    let user = user_id(tidal)
+        .await
+        .ok_or_else(|| err(TidalError::NotLoggedIn))?;
     let mut items = filtered(tidal.feed_with_releases(now_ms()).await.map_err(err)?);
     if let Some(store) = store {
         let saved = blocking(store, |s| s.get_setting::<SeenSet>(SEEN_KEY)).await;

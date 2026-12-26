@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
-use super::{Link, history, sealed};
+use super::{Link, sealed};
 use crate::i18n::{tr, trf};
 use crate::jam::remote::RelayRoute;
 
@@ -169,31 +169,55 @@ impl Link {
         Ok((status, body))
     }
 
-    /// Same call, encrypted, through the PC's tunnel on the relay.
+    /// Same call, encrypted, through the PC's tunnel on the relay. Sent again once with the PC's
+    /// time if the clocks are out of step (#350), like on the local network (`lan.rs`).
     async fn post_relay(
         &self,
         route: &RelayRoute,
         path: &str,
         body: Option<&[u8]>,
     ) -> Result<(u16, Vec<u8>), Unreachable> {
+        let mut answer = self.post_relay_once(route, path, body).await?;
+        if self.follow_clock(&answer) {
+            answer = self.post_relay_once(route, path, body).await?;
+        }
+        Ok((answer.status, answer.body.into_bytes()))
+    }
+
+    /// Client of the calls through the relay, kept like `lan_client` (#350).
+    fn relay_client() -> Result<&'static reqwest::Client, Unreachable> {
+        static CLIENT: OnceLock<Option<reqwest::Client>> = OnceLock::new();
+        CLIENT
+            .get_or_init(|| {
+                reqwest::Client::builder()
+                    .connect_timeout(RELAY_CONNECT_TIMEOUT)
+                    .timeout(RELAY_TIMEOUT)
+                    .redirect(reqwest::redirect::Policy::none())
+                    .https_only(!cfg!(test))
+                    .build()
+                    .ok()
+            })
+            .as_ref()
+            .ok_or(Unreachable)
+    }
+
+    async fn post_relay_once(
+        &self,
+        route: &RelayRoute,
+        path: &str,
+        body: Option<&[u8]>,
+    ) -> Result<sealed::Response, Unreachable> {
         let url = super::valid_relay_url(&route.url).ok_or(Unreachable)?;
         let key = sealed::TunnelKey::parse(&route.key).ok_or(Unreachable)?;
         let tunnel = url.path().rsplit('/').next().unwrap_or_default().to_owned();
         let request = sealed::Request {
-            at: history::now_ms(),
+            at: self.pc_now_ms(),
             path: format!("/{path}"),
             code: self.code.clone(),
             body: String::from_utf8_lossy(body.unwrap_or_default()).into_owned(),
         };
         let (packet, nonce) = sealed::seal_request(&key, &tunnel, &request);
-        let client = reqwest::Client::builder()
-            .connect_timeout(RELAY_CONNECT_TIMEOUT)
-            .timeout(RELAY_TIMEOUT)
-            .redirect(reqwest::redirect::Policy::none())
-            .https_only(!cfg!(test))
-            .build()
-            .map_err(|_| Unreachable)?;
-        let response = client
+        let response = Self::relay_client()?
             .post(url)
             .header("Content-Type", "text/plain")
             .body(packet)
@@ -209,16 +233,15 @@ impl Link {
             .and_then(|bytes| String::from_utf8(bytes).ok())
             .ok_or(Unreachable)?;
         match status {
-            200 => {
-                let answer =
-                    sealed::open_response(&key, &tunnel, &nonce, &text).ok_or_else(|| {
-                        tracing::warn!("Handoff: unreadable answer from the relay");
-                        Unreachable
-                    })?;
-                Ok((answer.status, answer.body.into_bytes()))
-            }
+            200 => sealed::open_response(&key, &tunnel, &nonce, &text).ok_or_else(|| {
+                tracing::warn!("Handoff: unreadable answer from the relay");
+                Unreachable
+            }),
             // Key refused by the PC ("New code"): same effect as a refused code.
-            403 => Ok((401, br#"{"error":"code"}"#.to_vec())),
+            403 => Ok(sealed::Response {
+                status: 401,
+                body: r#"{"error":"code"}"#.to_owned(),
+            }),
             _ => {
                 tracing::info!("Handoff: PC not on the relay ({status})");
                 Err(Unreachable)

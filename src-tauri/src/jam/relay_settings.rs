@@ -11,7 +11,7 @@
 //! settings backup (gitea#352). A change applies to the next Jam, and to the tunnel at its next
 //! opening.
 
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -263,8 +263,13 @@ pub struct RelayChange {
     pub key: Option<String>,
 }
 
+/// One change at a time (#350): each starts from the settings in place, and checking that the relay
+/// answers takes seconds. Otherwise the last one to end would bring back what the other changed.
+static CHANGING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// Validates, checks that a chosen relay answers, saves and applies.
-pub async fn update(store: Option<&Store>, change: RelayChange) -> Result<RelayView, String> {
+pub async fn update(store: Option<Arc<Store>>, change: RelayChange) -> Result<RelayView, String> {
+    let _turn = CHANGING.lock().await;
     let mut settings = current();
     settings.enabled = change.enabled;
     settings.url = match change.url.as_deref().map(str::trim) {
@@ -289,8 +294,10 @@ pub async fn update(store: Option<&Store>, change: RelayChange) -> Result<RelayV
         check_health(url).await?;
     }
     if let Some(store) = store {
-        store
-            .set_setting(KEY, &settings)
+        let saved = settings.clone();
+        tokio::task::spawn_blocking(move || store.set_setting(KEY, &saved))
+            .await
+            .map_err(|e| e.to_string())?
             .map_err(|e| e.to_string())?;
     }
     set(settings);
