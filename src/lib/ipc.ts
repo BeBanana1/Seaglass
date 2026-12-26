@@ -73,6 +73,7 @@ import type { PlaylistItem } from "./bindings/PlaylistItem";
 import type { PlaylistPage } from "./bindings/PlaylistPage";
 import type { PlaylistSummary } from "./bindings/PlaylistSummary";
 import type { ProjectPage } from "./bindings/ProjectPage";
+import type { UpdateRefusal } from "./bindings/UpdateRefusal";
 import type { QrScannerDownload } from "./bindings/QrScannerDownload";
 import type { QualityCap } from "./bindings/QualityCap";
 import type { QueuePart } from "./bindings/QueuePart";
@@ -218,6 +219,7 @@ export type { PlaylistItem } from "./bindings/PlaylistItem";
 export type { PlaylistPage } from "./bindings/PlaylistPage";
 export type { PlaylistSummary } from "./bindings/PlaylistSummary";
 export type { ProjectPage } from "./bindings/ProjectPage";
+export type { UpdateRefusal } from "./bindings/UpdateRefusal";
 export type { QrScannerDownload } from "./bindings/QrScannerDownload";
 export type { QualityCap } from "./bindings/QualityCap";
 export type { QueuePart } from "./bindings/QueuePart";
@@ -707,6 +709,9 @@ export const events = {
     listen<QueueView>("queue-state", (e) => cb(e.payload)),
   onUpdateReady: (cb: (u: UpdateInfo) => void): Promise<UnlistenFn> =>
     listen<UpdateInfo>("update-ready", (e) => cb(e.payload)),
+  /** Android: the system's own verification refused the update (#367). */
+  onUpdateRefused: (cb: (reason: UpdateRefusal) => void): Promise<UnlistenFn> =>
+    listen<UpdateRefusal>("update-refused", (e) => cb(e.payload)),
   /** Desktop: the installer download failed (error message, gitea#187). */
   onUpdateFailed: (cb: (message: string) => void): Promise<UnlistenFn> =>
     listen<string>("update-failed", (e) => cb(e.payload)),

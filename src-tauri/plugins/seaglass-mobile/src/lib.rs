@@ -79,6 +79,19 @@ struct ScanProgress {
     percent: Option<u8>,
 }
 
+#[cfg(target_os = "android")]
+#[derive(Serialize)]
+struct InstallArgs<'a> {
+    path: &'a str,
+    channel: &'a tauri::ipc::Channel,
+}
+
+#[cfg(target_os = "android")]
+#[derive(Deserialize)]
+struct InstallRefused {
+    reason: String,
+}
+
 #[derive(Deserialize)]
 struct ScanResult {
     /// Text read, or absent if the user backed out.
@@ -128,6 +141,26 @@ impl<R: Runtime> Native<R> {
     /// Cancels an in-flight scanner module download before the camera opens (#178).
     pub async fn cancel_qr_scan(&self) -> Result<(), String> {
         self.call("cancelQrScan", ()).await
+    }
+
+    /// Hands the update APK at `path` to Android, and returns once its confirmation dialog is
+    /// shown. `on_refused` gets the reason if Android's verification refuses the APK (#367),
+    /// possibly after this has returned: `ApkInstaller.refusal` on the Kotlin side.
+    pub async fn install_apk(
+        &self,
+        path: &str,
+        on_refused: impl Fn(&str) + Send + Sync + 'static,
+    ) -> Result<(), String> {
+        let channel = tauri::ipc::Channel::new(move |body| {
+            if let tauri::ipc::InvokeResponseBody::Json(json) = body
+                && let Ok(refused) = serde_json::from_str::<InstallRefused>(&json)
+            {
+                on_refused(&refused.reason);
+            }
+            Ok(())
+        });
+        let channel = &channel;
+        self.call("installApk", InstallArgs { path, channel }).await
     }
 
     /// Opens `url` in a full-screen WebView, without access to the app's IPC, and returns

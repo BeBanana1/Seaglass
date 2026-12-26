@@ -120,7 +120,12 @@ export const settingsHandlers: Handlers = {
   ui_settings: () => ui,
   // `?update=1`: simulates an update ready to install.
   update_status: () => (mockDownloaded ? mockUpdate() : null),
-  install_update: () => null,
+  // `?refused=unverified` (`offline`, `incomplete`, `blocked`): Android refuses it (#367).
+  install_update: () => {
+    const reason = params.get("refused");
+    if (reason) emit("update-refused", reason);
+    return null;
+  },
   // `?updates=manual`: Linux outside an AppImage, no automatic update (gitea#314).
   updates_available: () => params.get("updates") !== "manual",
   // Without `?update=1`, the app is "up to date". `?update=download`: as on desktop (gitea#187),

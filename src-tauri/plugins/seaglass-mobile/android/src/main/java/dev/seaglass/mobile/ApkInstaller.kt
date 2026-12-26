@@ -29,11 +29,23 @@ object ApkInstaller {
     /** Message recognized by Rust: Seaglass is not yet allowed to install apps. */
     const val NEEDS_PERMISSION = "install-permission"
 
+    /**
+     * Developer verification (#367): `PackageInstaller.EXTRA_DEVELOPER_VERIFICATION_FAILURE_REASON`
+     * and two of its values, spelled out because they only exist since API 36.1 and this module
+     * compiles against 36.
+     */
+    private const val VERIFICATION_REASON = "android.content.pm.extra.DEVELOPER_VERIFICATION_FAILURE_REASON"
+    private const val REASON_NETWORK_UNAVAILABLE = 1
+    private const val REASON_DEVELOPER_BLOCKED = 2
+
     @Volatile
     private var activeSessionId: Int = PackageInstaller.SessionInfo.INVALID_ID
 
     /** Pending answer: called once, when the confirmation is shown or on failure. */
     private var pending: ((String?) -> Unit)? = null
+
+    /** Told why Android's verification refused the APK, even after `pending` was called (#367). */
+    private var refused: ((String) -> Unit)? = null
 
     /** Confirmation to show once the app is back on screen (`showWaiting`). */
     private var waiting: Intent? = null
@@ -43,9 +55,11 @@ object ApkInstaller {
 
     /**
      * `done(null)` when the confirmation dialog is shown, `done(message)` otherwise.
+     * `onRefused` gets a reason (`refusal`) if Android's verification refuses the APK, before or
+     * after that dialog; `done(null)` is then called too if it was not yet.
      * Called on the main thread.
      */
-    fun install(activity: Activity, path: String, done: (String?) -> Unit) {
+    fun install(activity: Activity, path: String, onRefused: (String) -> Unit, done: (String?) -> Unit) {
         // One install at a time (#268): a second answer would replace the first one's.
         if (pending != null) {
             done("install in progress")
@@ -79,6 +93,7 @@ object ApkInstaller {
             return
         }
         pending = done
+        refused = onRefused
         // Copying a few tens of MB: off the main thread.
         Thread {
             val installer = context.packageManager.packageInstaller
@@ -154,6 +169,24 @@ object ApkInstaller {
             (it as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true
         }
 
+    /**
+     * Why Android's verification refused the APK (#367), as `apk_update::Refusal` reads it, or
+     * `null` for anything else, a cancellation included: all of them are `STATUS_FAILURE_ABORTED`.
+     */
+    private fun refusal(intent: Intent, message: String?): String? =
+        if (intent.hasExtra(VERIFICATION_REASON)) {
+            when (intent.getIntExtra(VERIFICATION_REASON, 0)) {
+                REASON_DEVELOPER_BLOCKED -> "unverified"
+                REASON_NETWORK_UNAVAILABLE -> "offline"
+                else -> "incomplete"
+            }
+        } else if (message?.startsWith("INSTALL_FAILED_VERIFICATION_FAILURE") == true) {
+            // Before API 36.1, no reason: a package verifier (Play Protect…) said no.
+            "blocked"
+        } else {
+            null
+        }
+
     internal fun onStatus(ctx: Context, intent: Intent) {
         if (intent.action != ACTION) return
         val sessionId = intent.getIntExtra(
@@ -187,7 +220,12 @@ object ApkInstaller {
                 waiting = null
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 Log.w(TAG, "install rejected ($status): $message")
-                if (pending != null) {
+                val reason = refusal(intent, message)
+                if (reason != null) {
+                    // Same status as a cancellation, but the user did not choose it: the UI explains.
+                    refused?.invoke(reason)
+                    answer(null)
+                } else if (pending != null) {
                     answer("install rejected ($status)")
                 } else if (status != PackageInstaller.STATUS_FAILURE_ABORTED) {
                     // After the confirmation: the UI already has its answer, so warn here.
