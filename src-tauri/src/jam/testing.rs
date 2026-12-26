@@ -115,6 +115,7 @@ pub fn album(id: u64) -> AlbumSummary {
         color: None,
         release_date: Some("2013-05-17".into()),
         number_of_tracks: Some(35),
+        duration: Some(4_464),
         album_type: Some("ALBUM".into()),
         explicit: false,
         ai: false,

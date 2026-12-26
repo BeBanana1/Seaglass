@@ -197,6 +197,7 @@ mod tests {
             color: None,
             release_date: Some(date.to_owned()),
             number_of_tracks: None,
+            duration: None,
             album_type: Some(kind.to_owned()),
             explicit: false,
             ai: false,

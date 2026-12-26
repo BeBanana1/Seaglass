@@ -15,6 +15,10 @@ color: string | null,
  */
 releaseDate: string | null, numberOfTracks: number | null, 
 /**
+ * Total duration in seconds (#369).
+ */
+duration: number | null, 
+/**
  * `ALBUM`, `EP` or `SINGLE`.
  */
 albumType: string | null, explicit: boolean, 

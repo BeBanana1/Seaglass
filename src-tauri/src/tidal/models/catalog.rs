@@ -25,6 +25,8 @@ pub struct AlbumSummary {
     /// `YYYY-MM-DD`.
     pub release_date: Option<String>,
     pub number_of_tracks: Option<u32>,
+    /// Total duration in seconds (#369).
+    pub duration: Option<u32>,
     /// `ALBUM`, `EP` or `SINGLE`.
     pub album_type: Option<String>,
     pub explicit: bool,

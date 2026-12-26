@@ -53,6 +53,7 @@ const PAGES = [
     playlist: "route=playlist",
     library: "route=library",
     "library-albums": "route=library&tab=albums",
+    "library-later": "route=library&tab=later",
     liked: "route=library&tab=tracks",
     search: "route=search",
     stats: "route=stats",
@@ -71,6 +72,7 @@ const PAGES = [
     album: "route=album",
     library: "route=library",
     "library-albums": "route=library&tab=albums",
+    "library-later": "route=library&tab=later",
     "settings-connections": "route=settings&tab=connections",
     nowplaying: "route=album&nowplaying=1",
   }).map(([view, query]) =>

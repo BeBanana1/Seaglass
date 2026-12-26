@@ -2,7 +2,13 @@
      each tab, which starts with an empty filter and its own remembered sort. -->
 <script lang="ts">
   import type { MediaItem } from "../lib/ipc";
-  import { CARD_LISTS, filterCards, sortCards, type CardTab } from "../lib/cardOrder";
+  import {
+    CARD_LISTS,
+    cardDurations,
+    filterCards,
+    sortCards,
+    type CardTab,
+  } from "../lib/cardOrder";
   import { matcher, normalize, type TrackSort } from "../lib/trackOrder";
   import { folders, rootPlaylists } from "../lib/stores/folders.svelte";
   import { library } from "../lib/stores/library.svelte";
@@ -73,7 +79,7 @@
   <p class="muted">{t.library.cards.noMatch(query.trim())}</p>
 {:else}
   <FolderCards items={shownFolders} {playlists} />
-  <CardGrid items={shown} />
+  <CardGrid items={shown} notes={sort.key === "duration" ? cardDurations(shown) : undefined} />
 {/if}
 
 <style>

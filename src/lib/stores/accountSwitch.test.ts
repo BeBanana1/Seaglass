@@ -68,6 +68,12 @@ describe("likes and Save for later", () => {
     expect([...later.albums]).toEqual([2]);
   });
 
+  it("shows every kind again to the next account", () => {
+    later.kind = "playlist";
+    clearLater();
+    expect(later.kind).toBe("all");
+  });
+
   it("say nothing of a read that failed because of the sign-out", async () => {
     const old = pending<LikedIds>();
     mocks.likes.mockReturnValueOnce(old.promise);

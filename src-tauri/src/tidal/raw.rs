@@ -297,6 +297,7 @@ impl From<RawAlbumFull> for AlbumSummary {
             color: hex_color(raw.vibrant_color),
             release_date: raw.release_date,
             number_of_tracks: raw.number_of_tracks,
+            duration: raw.duration,
             album_type: raw.kind,
             explicit: raw.explicit,
             ai: raw.ai.unwrap_or(false),
@@ -364,6 +365,19 @@ mod tests {
         assert_eq!(hex_color(Some("red;}body{".into())), None);
         assert_eq!(hex_color(Some("#4f95b".into())), None);
         assert_eq!(hex_color(None), None);
+    }
+
+    #[test]
+    fn album_duration_is_kept_and_optional_in_older_copies() {
+        let raw: RawAlbumFull =
+            serde_json::from_str(r#"{"id":1,"title":"a","artists":[],"duration":2580}"#).unwrap();
+        let album = AlbumSummary::from(raw);
+        assert_eq!(album.duration, Some(2_580));
+        // Library copy written before the field existed (#369).
+        let mut json = serde_json::to_value(&album).unwrap();
+        json.as_object_mut().unwrap().remove("duration");
+        let old: AlbumSummary = serde_json::from_value(json).unwrap();
+        assert_eq!(old.duration, None);
     }
 
     #[test]

@@ -1,0 +1,2 @@
+- Library: albums can be sorted by duration, which is then shown under each cover (#369).
+- Save for later: albums and playlists can be filtered and sorted (date added, title, duration, and artist or year for albums), with buttons to show only the albums or only the playlists; the artists have their own section (#369).

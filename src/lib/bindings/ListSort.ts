@@ -4,6 +4,6 @@ import type { SortKey } from "./SortKey";
 export type ListSort = { 
 /**
  * Playlist uuid (lowercase), or a tab of the library: `likedTracks`, `libraryAlbums`,
- * `libraryArtists`, `libraryPlaylists`.
+ * `libraryArtists`, `libraryPlaylists`, `laterCards`.
  */
 list: string, key: SortKey, descending: boolean, };

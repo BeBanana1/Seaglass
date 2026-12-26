@@ -99,10 +99,23 @@ function setLiked(target: LikeTarget, on: boolean) {
   }
   emit("likes", likedIds());
 }
-// "Save for later" (gitea#196): two tracks and a demo album, newest first.
+// "Save for later" (gitea#196): two tracks, then playlists, albums and an artist, newest first. Not
+// the artist nor the playlist of the preview pages, which show an empty bookmark.
 const laterItems: LaterItem[] = [
   ...fx.library.tracks.slice(0, 2).map((t) => ({ kind: "track" as const, ...t })),
+  ...fx.library.playlists
+    .filter((p) => p.uuid !== fx.playlist.playlist.uuid)
+    .slice(0, 2)
+    .map((p) => ({ kind: "playlist" as const, ...p })),
   { kind: "album" as const, ...fx.album.album },
+  ...(fx.library.artists as ArtistSummary[])
+    .filter((a) => a.id !== fx.artist.artist.id)
+    .slice(0, 1)
+    .map((a) => ({ kind: "artist" as const, ...a })),
+  ...(fx.library.albums as AlbumSummary[])
+    .filter((a) => a.id !== fx.album.album.id)
+    .slice(0, 4)
+    .map((a) => ({ kind: "album" as const, ...a })),
 ];
 
 function laterIds(): LikedIds {

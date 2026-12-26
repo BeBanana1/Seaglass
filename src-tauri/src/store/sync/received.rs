@@ -152,6 +152,7 @@ fn sanitize_album(a: AlbumSummary) -> AlbumSummary {
         color: sanitize_color(a.color),
         release_date: a.release_date.map(|d| cut(d, 32)),
         number_of_tracks: a.number_of_tracks,
+        duration: a.duration,
         album_type: a.album_type.map(|t| cut(t, 32)),
         explicit: a.explicit,
         ai: a.ai,

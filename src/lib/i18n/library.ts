@@ -34,7 +34,10 @@ export const fr = {
   later: {
     empty:
       "Rien de côté. « Enregistrer pour plus tard » dans le menu d'un titre, d'un album ou d'une playlist l'ajoute ici.",
-    others: "Albums, artistes et playlists",
+    cards: "Albums et playlists",
+    show: "Afficher",
+    all: "Tout",
+    filter: "Filtrer albums et playlists",
     saved: "Enregistré pour plus tard",
     removed: "Retiré de « Plus tard »",
     truncated: (shown: number) => `Les ${num(shown)} éléments les plus récents sont affichés.`,
@@ -209,7 +212,10 @@ export const en: typeof fr = {
   later: {
     empty:
       "Nothing saved. “Save for later” in the menu of a track, album or playlist puts it here.",
-    others: "Albums, artists and playlists",
+    cards: "Albums and playlists",
+    show: "Show",
+    all: "All",
+    filter: "Filter albums and playlists",
     saved: "Saved for later",
     removed: "Removed from Save for later",
     truncated: (shown: number) => `Showing the ${num(shown)} most recent items.`,

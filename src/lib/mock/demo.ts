@@ -182,6 +182,8 @@ const albumPages: AlbumPage[] = ALBUMS.map((def, a) => {
   const id = 1001 + a;
   const artist = ARTISTS[def.artist - 1];
   const cover = image(def.cover);
+  const trackIds = def.tracks.map((_, n) => id * 100 + n + 1);
+  const total = trackIds.reduce((sum, trackId) => sum + duration(trackId), 0);
   const album: AlbumSummary = {
     id,
     title: def.title,
@@ -191,6 +193,7 @@ const albumPages: AlbumPage[] = ALBUMS.map((def, a) => {
     color: def.color,
     releaseDate: def.date,
     numberOfTracks: def.tracks.length,
+    duration: total,
     albumType: def.type,
     explicit: (def.explicit ?? []).length > 0,
     ai: false,
@@ -198,7 +201,7 @@ const albumPages: AlbumPage[] = ALBUMS.map((def, a) => {
   };
   const tracks: Track[] = def.tracks.map((entry, n) => {
     const [title, version] = typeof entry === "string" ? [entry, null] : entry;
-    const trackId = id * 100 + n + 1;
+    const trackId = trackIds[n];
     return {
       id: trackId,
       title,
@@ -222,7 +225,7 @@ const albumPages: AlbumPage[] = ALBUMS.map((def, a) => {
   return {
     album,
     coverLargeUrl: cover,
-    duration: tracks.reduce((sum, t) => sum + t.duration, 0),
+    duration: total,
     copyright: `℗ ${def.date.slice(0, 4)} ${artist.name} (fictional, Seaglass demo)`,
     tracks,
   };

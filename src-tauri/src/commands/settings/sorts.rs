@@ -16,10 +16,12 @@ const LIKED_TRACKS: &str = "likedTracks";
 const ALBUMS: &str = "libraryAlbums";
 const ARTISTS: &str = "libraryArtists";
 const PLAYLISTS: &str = "libraryPlaylists";
+/// "Save for later": its albums and playlists, newest to oldest as well (#369).
+const LATER_CARDS: &str = "laterCards";
 
 /// Tab of the library; any other list is a playlist (uuid).
 fn is_library(list: &str) -> bool {
-    [LIKED_TRACKS, ALBUMS, ARTISTS, PLAYLISTS].contains(&list)
+    [LIKED_TRACKS, ALBUMS, ARTISTS, PLAYLISTS, LATER_CARDS].contains(&list)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -65,7 +67,7 @@ pub struct TrackSort {
 )]
 pub struct ListSort {
     /// Playlist uuid (lowercase), or a tab of the library: `likedTracks`, `libraryAlbums`,
-    /// `libraryArtists`, `libraryPlaylists`.
+    /// `libraryArtists`, `libraryPlaylists`, `laterCards`.
     pub list: String,
     #[serde(flatten)]
     pub sort: TrackSort,
@@ -80,7 +82,7 @@ pub enum SortError {
 /// Sort displayed when nothing is remembered: the API order, i.e. the most recent like first, or
 /// the playlist's own order.
 fn default_sort(list: &str) -> TrackSort {
-    if [LIKED_TRACKS, ALBUMS, ARTISTS].contains(&list) {
+    if [LIKED_TRACKS, ALBUMS, ARTISTS, LATER_CARDS].contains(&list) {
         TrackSort {
             key: SortKey::Added,
             descending: true,
@@ -212,12 +214,14 @@ mod tests {
         update(&mut sorts, ALBUMS, Some(by(SortKey::Year, true))).unwrap();
         update(&mut sorts, PLAYLISTS, Some(by(SortKey::Tracks, true))).unwrap();
         update(&mut sorts, ARTISTS, Some(by(SortKey::Title, false))).unwrap();
+        update(&mut sorts, LATER_CARDS, Some(by(SortKey::Duration, false))).unwrap();
         assert!(are_valid(&sorts));
         assert_eq!(normalize(sorts.clone()), sorts);
         // Each one's default is the order the service gives.
         update(&mut sorts, ALBUMS, Some(by(SortKey::Added, true))).unwrap();
         update(&mut sorts, ARTISTS, Some(by(SortKey::Added, true))).unwrap();
         update(&mut sorts, PLAYLISTS, Some(by(SortKey::Position, false))).unwrap();
+        update(&mut sorts, LATER_CARDS, Some(by(SortKey::Added, true))).unwrap();
         assert!(sorts.is_empty());
     }
 
