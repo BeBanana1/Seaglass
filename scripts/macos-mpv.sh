@@ -39,6 +39,8 @@ rm -rf "$dest"
 mkdir -p "$dest"
 cp "$from/mpv" "$dest/mpv"
 cp -R "$from/lib" "$dest/lib"
+# Left from mpv's own repository: `codesign` refuses a file that is not code in `Contents/Helpers`.
+find "$dest" -name .gitkeep -delete
 # Signed as the executable of mpv.app, whose Info.plist is not here: signed again, ad hoc too.
 codesign --force -s - "$dest/mpv"
 
@@ -52,4 +54,15 @@ case "$output" in
     "$version "*) ;;
     *) fail "version '${output%%$'\n'*}', $lock expects '$version'" ;;
 esac
+# Signed inside an empty app, as in the real one: a file `codesign` refuses shows here, not at the
+# end of a 7-minute build.
+try="$work/Try.app"
+mkdir -p "$try/Contents/MacOS" "$try/Contents/Helpers"
+cp "$dest/mpv" "$try/Contents/MacOS/try"
+cp -R "$dest" "$try/Contents/Helpers/mpv"
+/usr/libexec/PlistBuddy -c 'Add :CFBundleExecutable string try' \
+    -c 'Add :CFBundleIdentifier string dev.seaglass.try' "$try/Contents/Info.plist"
+codesign --force -s - "$try"
+codesign --verify --deep --strict "$try"
+
 echo "==> ${output%%$'\n'*}, $(du -sh "$dest" | cut -f1) in $dest"
