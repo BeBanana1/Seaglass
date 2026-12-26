@@ -49,6 +49,9 @@ pub fn op_args(op: &Op) -> Option<Value> {
         Op::CurrentFilters(filters) => {
             json!({"op": "currentGain", "gain": filters.gain, "eq": eq_args(filters)})
         }
+        Op::PreviewFilters(filters) => {
+            json!({"op": "previewGain", "gain": filters.gain, "eq": eq_args(filters)})
+        }
         Op::CacheSize(_) | Op::OutputDevice(_) | Op::Exclusive(_) => return None,
     })
 }
@@ -285,13 +288,17 @@ mod tests {
                 }],
             })),
         };
-        assert_eq!(
-            op_args(&Op::CurrentFilters(eq)),
-            Some(json!({"op": "currentGain", "gain": null, "eq": {
+        let args = |op| {
+            json!({"op": op, "gain": null, "eq": {
                 "preamp": -5.5,
                 "filters": [{"kind": "lowShelf", "freq": 105.0, "gain": 5.5, "q": 0.7}],
-            }}))
+            }})
+        };
+        assert_eq!(
+            op_args(&Op::CurrentFilters(eq.clone())),
+            Some(args("currentGain"))
         );
+        assert_eq!(op_args(&Op::PreviewFilters(eq)), Some(args("previewGain")));
         assert_eq!(
             op_args(&Op::Seek(42.0)),
             Some(json!({"op": "seek", "position": 42.0}))

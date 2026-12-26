@@ -5,19 +5,24 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
+use tokio::sync::{Mutex, mpsc};
 
+use super::chains::Chains;
 use super::device::INIT_FAILED;
 use super::events::{EndReason, MpvEvent, Property};
-use super::filters::{af_value, file_options};
+use super::filters::{af_value, chain, file_options};
 use super::process::ProcessGuard;
-use super::{COMMAND_TIMEOUT, CacheSize, MpvHandle};
-use crate::engine::{End, Engine, Event, Op};
-use crate::i18n::tr;
+use super::{COMMAND_TIMEOUT, CacheSize, MpvError, MpvHandle};
+use crate::engine::{End, Engine, Event, Filters, Op};
 
-pub struct MpvEngine {
+pub struct MpvEngine(Arc<Link>);
+
+/// mpv, shared by the actor's operations and the task that reads the events.
+struct Link {
     handle: MpvHandle,
     process: Arc<ProcessGuard>,
+    /// Held until mpv has answered: both sides change the same filters.
+    chains: Mutex<Chains>,
 }
 
 /// What it takes to start mpv: its dedicated config and the process guard (stopped when
@@ -82,8 +87,11 @@ impl MpvEngine {
                 return Err(e.to_string());
             }
         };
+        let link = Arc::new(Link::new(handle, Arc::clone(process)));
+        let watching = Arc::clone(&link);
         tokio::spawn(async move {
             while let Some(ev) = raw_rx.recv().await {
+                watching.follow(&ev).await;
                 if let Some(ev) = translate(ev)
                     && events.send(ev).await.is_err()
                 {
@@ -91,47 +99,153 @@ impl MpvEngine {
                 }
             }
         });
-        Ok(Self {
+        Ok(Self(link))
+    }
+}
+
+impl Link {
+    fn new(handle: MpvHandle, process: Arc<ProcessGuard>) -> Self {
+        Self {
             handle,
-            process: Arc::clone(process),
-        })
+            process,
+            chains: Mutex::default(),
+        }
     }
 
-    /// Sends the operation's commands in order, up to the first refused one. With no reply
-    /// within `limit`, mpv is frozen: it is stopped, and the pipe closing gives
-    /// `Event::Stopped`, so the actor restarts it (gitea#255). Without this timeout, the actor
-    /// would stay stuck on the command and nothing would answer anymore.
-    async fn apply_within(&self, op: Op, limit: Duration) -> Result<Option<i64>, String> {
+    /// Sends a command and waits for its reply. With none within `limit`, mpv is frozen: it is
+    /// stopped, and the pipe closing gives `Event::Stopped`, so the actor restarts it
+    /// (gitea#255). Without this timeout, the actor would stay stuck on the command and nothing
+    /// would answer anymore.
+    async fn send(&self, command: Value, limit: Duration) -> super::Result<Value> {
+        match tokio::time::timeout(limit, self.handle.command(command)).await {
+            Ok(reply) => reply,
+            Err(_) => {
+                tracing::error!("mpv has not answered for {limit:?}, stopping the process");
+                self.process.terminate();
+                Err(MpvError::Frozen)
+            }
+        }
+    }
+
+    /// Sends the operation's commands in order, up to the first refused one.
+    async fn apply(&self, op: Op, limit: Duration) -> super::Result<Option<i64>> {
+        let mut chains = self.chains.lock().await;
+        match &op {
+            Op::CurrentFilters(filters) | Op::PreviewFilters(filters) => {
+                self.set_filters(&mut chains, filters, limit).await?;
+                return Ok(None);
+            }
+            // mpv is about to rebuild its filters: not from the old gains.
+            Op::Seek(_) | Op::OutputDevice(_) | Op::Exclusive(_) => {
+                self.catch_up(&mut chains, limit).await;
+            }
+            _ => {}
+        }
+        chains.apply(&op);
         let is_play = matches!(op, Op::Play { .. });
         let mut entry_id = None;
         for (i, command) in commands(&op).into_iter().enumerate() {
-            match tokio::time::timeout(limit, self.handle.command(command)).await {
-                Ok(reply) => {
-                    let value = reply.map_err(|e| e.to_string())?;
-                    if is_play && i == 0 {
-                        entry_id = value.get("playlist_entry_id").and_then(Value::as_i64);
-                    }
-                }
-                Err(_) => {
-                    tracing::error!("mpv has not answered for {limit:?}, stopping the process");
-                    self.process.terminate();
-                    return Err(tr("mpv ne répond plus", "mpv is not responding").into());
-                }
-            };
+            let value = self.send(command, limit).await?;
+            if is_play && i == 0 {
+                entry_id = value.get("playlist_entry_id").and_then(Value::as_i64);
+            }
+        }
+        if is_play {
+            chains.opening(entry_id);
         }
         Ok(entry_id)
+    }
+
+    /// New filters for the file being played: the gains alone when that is all that changes,
+    /// without a click (#364), otherwise the whole chain.
+    async fn set_filters(
+        &self,
+        chains: &mut Chains,
+        filters: &Filters,
+        limit: Duration,
+    ) -> super::Result<()> {
+        let target = chain(filters);
+        // `follow` gives them to the file as soon as it starts.
+        if chains.is_opening() {
+            chains.heard(target);
+            return Ok(());
+        }
+        if let Some(commands) = chains.commands_to(&target) {
+            match self.send_all(commands, limit).await {
+                Ok(()) => {
+                    chains.heard(target);
+                    return Ok(());
+                }
+                // No running filter: file still loading, or already read to its end.
+                Err(MpvError::Command(e)) => tracing::debug!("gains not changed live: {e}"),
+                Err(e) => return Err(e),
+            }
+        }
+        self.send(set_af(&af_value(&target)), limit).await?;
+        chains.set(target);
+        Ok(())
+    }
+
+    async fn send_all(&self, commands: Vec<Value>, limit: Duration) -> super::Result<()> {
+        for command in commands {
+            self.send(command, limit).await?;
+        }
+        Ok(())
+    }
+
+    /// Gives the `af` option the gains changed since (`Chains`).
+    async fn catch_up(&self, chains: &mut Chains, limit: Duration) {
+        let Some(af) = chains.behind() else {
+            return;
+        };
+        match self.send(set_af(&af), limit).await {
+            Ok(_) => chains.caught_up(),
+            Err(e) => tracing::warn!("filters not updated: {e}"),
+        }
+    }
+
+    /// What an event says about the filters, before the actor hears of it.
+    async fn follow(&self, ev: &MpvEvent) {
+        match ev {
+            // Gains changed while the file was being opened: before its first sample.
+            MpvEvent::StartFile(entry) => {
+                let mut chains = self.chains.lock().await;
+                chains.started(*entry);
+                self.catch_up(&mut chains, COMMAND_TIMEOUT).await;
+            }
+            MpvEvent::Property(Property::PlaylistPos(Some(1))) => {
+                self.chains.lock().await.advanced();
+            }
+            MpvEvent::FiltersRebuilt => {
+                let mut chains = self.chains.lock().await;
+                self.catch_up(&mut chains, COMMAND_TIMEOUT).await;
+            }
+            _ => {}
+        }
     }
 }
 
 impl Engine for MpvEngine {
     async fn apply(&self, op: Op) -> Result<Option<i64>, String> {
-        self.apply_within(op, COMMAND_TIMEOUT).await
+        self.0
+            .apply(op, COMMAND_TIMEOUT)
+            .await
+            .map_err(|e| e.to_string())
     }
+}
+
+fn set(name: &str, value: Value) -> Value {
+    json!(["set_property", name, value])
+}
+
+/// Chain of the file being played. File-local option: reset at the end of the track, the
+/// preloaded one keeps its own.
+fn set_af(af: &str) -> Value {
+    set("file-local-options/af", json!(af))
 }
 
 /// mpv commands of an operation.
 pub fn commands(op: &Op) -> Vec<Value> {
-    let set = |name: &str, value: Value| json!(["set_property", name, value]);
     // Named arguments: positionally, mpv 0.38 inserted `index` before `options`, and
     // Ubuntu 24.04's mpv 0.37 refuses `… replace -1 start=…` (gitea#316). Both understand them.
     let load = |url: &str, mode: &str, options: Option<String>| {
@@ -168,9 +282,9 @@ pub fn commands(op: &Op) -> Vec<Value> {
             .into_iter()
             .map(Value::from)
             .collect(),
-        // File-local option: reset at the end of the track, the preloaded one keeps its own.
-        Op::CurrentFilters(filters) => {
-            vec![set("file-local-options/af", json!(af_value(filters)))]
+        // `Link::set_filters` only replaces the chain when changing gains is not enough.
+        Op::CurrentFilters(filters) | Op::PreviewFilters(filters) => {
+            vec![set_af(&af_value(&chain(filters)))]
         }
         Op::OutputDevice(id) => vec![set("audio-device", json!(id))],
         Op::Exclusive(on) => vec![set("audio-exclusive", json!(on))],
@@ -206,13 +320,13 @@ pub fn translate(ev: MpvEvent) -> Option<Event> {
         }),
         MpvEvent::Disconnected => Event::Stopped,
         MpvEvent::StartFile(id) => Event::Started(id),
+        MpvEvent::FiltersRebuilt => return None,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::Filters;
 
     fn gain(g: Option<f64>) -> Filters {
         Filters { gain: g, eq: None }
@@ -243,7 +357,7 @@ mod tests {
                 "name": "loadfile",
                 "url": "u",
                 "flags": "replace",
-                "options": "start=42,af=volume=volume=-6.50dB"
+                "options": "start=42,af=@vol:volume=volume=-6.50dB"
             })
         );
     }
@@ -260,7 +374,7 @@ mod tests {
                 "name": "loadfile",
                 "url": "u",
                 "flags": "append",
-                "options": "af=volume=volume=-3.00dB"
+                "options": "af=@vol:volume=volume=-3.00dB"
             })]
         );
         let plain = Op::Preload {
@@ -356,15 +470,12 @@ mod tests {
     /// Frozen mpv: the operation fails after the timeout instead of blocking the actor (gitea#255).
     #[tokio::test]
     async fn unresponsive_mpv_times_out() {
-        let engine = MpvEngine {
-            handle: MpvHandle::unresponsive(),
-            process: Arc::new(ProcessGuard::default()),
-        };
+        let link = Link::new(MpvHandle::unresponsive(), Arc::new(ProcessGuard::default()));
         let start = std::time::Instant::now();
-        let result = engine
-            .apply_within(Op::SetPaused(true), Duration::from_millis(50))
+        let result = link
+            .apply(Op::SetPaused(true), Duration::from_millis(50))
             .await;
-        assert!(result.is_err());
+        assert!(matches!(result, Err(MpvError::Frozen)));
         assert!(start.elapsed() < Duration::from_secs(2));
     }
 
@@ -478,6 +589,111 @@ mod tests {
         for p in [a, b] {
             let _ = std::fs::remove_file(p);
         }
+    }
+
+    /// Gains changed while a track plays (#364): its `af` option only gets them when mpv
+    /// rebuilds its filters, on a seek, a loop and an output opened again.
+    /// `cargo test live_gains_catch_up -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore = "starts a real mpv on the audio output"]
+    async fn live_gains_catch_up() {
+        use crate::mpv::filters::tests::hd600;
+        use crate::player::normalize::tests::quiet_wav;
+
+        let conf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("mpv/seaglass.conf");
+        let guard = Arc::new(ProcessGuard::default());
+        let (tx, mut events) = mpsc::channel(256);
+        let engine = MpvEngine::start(&conf, CacheSize::Mib32, Output::default(), &guard, tx)
+            .await
+            .unwrap();
+        tokio::spawn(async move { while events.recv().await.is_some() {} });
+        let file = quiet_wav("live-gains", 3, 440.0);
+        let filters = |gain: f64| {
+            let mut profile = (*hd600()).clone();
+            profile.filters[0].gain = gain;
+            Filters {
+                gain: None,
+                eq: Some(Arc::new(profile)),
+            }
+        };
+        let pause = |ms| tokio::time::sleep(Duration::from_millis(ms));
+        // Gain of the first band in the option.
+        let option = async || {
+            let af = engine.0.handle.command(json!(["get_property", "af"])).await;
+            let af = af.unwrap();
+            let bass = af.as_array().unwrap().iter().find(|f| f["name"] == "bass");
+            bass.unwrap()["params"]["g"].as_str().unwrap().to_owned()
+        };
+        for op in [
+            Op::Volume {
+                level: 30,
+                muted: false,
+            },
+            Op::Play {
+                url: file.to_string_lossy().into_owned(),
+                start: 0.0,
+                filters: filters(0.0),
+            },
+        ] {
+            engine.apply(op).await.unwrap();
+        }
+        pause(500).await;
+        for gain in [1.0, 2.0] {
+            engine
+                .apply(Op::PreviewFilters(filters(gain)))
+                .await
+                .unwrap();
+        }
+        engine
+            .apply(Op::CurrentFilters(filters(2.0)))
+            .await
+            .unwrap();
+        assert_eq!(option().await, "0.00", "changed live: the option is behind");
+        engine.apply(Op::Seek(2.0)).await.unwrap();
+        assert_eq!(option().await, "2.00", "before the seek");
+
+        engine.apply(Op::LoopCurrent(true)).await.unwrap();
+        pause(300).await;
+        engine
+            .apply(Op::PreviewFilters(filters(3.0)))
+            .await
+            .unwrap();
+        assert_eq!(option().await, "2.00");
+        pause(1500).await;
+        assert_eq!(option().await, "3.00", "after the loop");
+
+        engine
+            .apply(Op::PreviewFilters(filters(4.0)))
+            .await
+            .unwrap();
+        assert_eq!(option().await, "3.00");
+        // As when Windows changes the default device.
+        let reload = engine.0.handle.command(json!(["ao-reload"])).await;
+        reload.unwrap();
+        pause(500).await;
+        assert_eq!(option().await, "4.00", "after the output was opened again");
+
+        // Right after `Play`, before mpv has opened the file: for that file, not the one before.
+        for gain in [5.0, 6.0, 7.0] {
+            let url = file.to_string_lossy().into_owned();
+            engine
+                .apply(Op::Play {
+                    url,
+                    start: 0.0,
+                    filters: filters(0.0),
+                })
+                .await
+                .unwrap();
+            engine
+                .apply(Op::PreviewFilters(filters(gain)))
+                .await
+                .unwrap();
+            pause(400).await;
+            assert_eq!(option().await, format!("{gain:.2}"), "file being opened");
+        }
+
+        guard.kill();
+        let _ = std::fs::remove_file(file);
     }
 
     /// Removing the preloaded track just after mpv moved to it leaves it playing (#289):

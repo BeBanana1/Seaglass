@@ -329,6 +329,8 @@ export const playerHandlers: Handlers = {
     applyExclusive();
     emit("player-state", state);
   },
+  // Nothing is played here.
+  preview_eq_gains: () => {},
   // Simplified version of `player/autoeq.rs`: enough to try the import.
   parse_autoeq: ({ text }) => {
     const kinds: Record<string, EqFilterKind> = {

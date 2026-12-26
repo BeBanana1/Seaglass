@@ -65,6 +65,9 @@ pub enum Op {
     CacheSize(CacheSize),
     /// New filters for the current track only (normalization or equalizer changed).
     CurrentFilters(Filters),
+    /// Same, with gains that follow an equalizer slider (#364). `CurrentFilters` comes on
+    /// release: what would cut the sound can wait for it.
+    PreviewFilters(Filters),
     /// Output device identifier (`auto` = system default).
     OutputDevice(String),
     /// WASAPI exclusive mode (gitea#245): the engine reopens the output without interrupting the track.

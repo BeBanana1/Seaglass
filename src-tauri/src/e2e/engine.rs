@@ -175,6 +175,7 @@ fn apply(s: &mut State, op: Op) -> (Option<i64>, Vec<Event>) {
         | Op::Volume { .. }
         | Op::CacheSize(_)
         | Op::CurrentFilters(_)
+        | Op::PreviewFilters(_)
         | Op::OutputDevice(_)
         | Op::Exclusive(_) => (None, vec![]),
     }

@@ -640,6 +640,9 @@ export const commands = {
   qualityCap: () => invoke<QualityCap | null>("quality_cap"),
   /** gitea#428: parses an AutoEQ "ParametricEQ.txt"; profile with identifier 0, no name. */
   parseAutoeq: (text: string) => invoke<EqProfile>("parse_autoeq", { text }),
+  /** #364: gains of a profile's filters while a slider moves, heard and not saved. */
+  previewEqGains: (profile: number, gains: number[]) =>
+    invoke<void>("preview_eq_gains", { profile, gains }),
   /** Output devices known to mpv; the rest arrives through `audio-devices`. */
   audioDevices: () => invoke<AudioDevices>("audio_devices"),
   /** Platform of the app: chooses the layout (touch on Android). */

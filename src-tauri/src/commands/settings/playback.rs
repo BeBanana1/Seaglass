@@ -38,6 +38,19 @@ pub async fn set_playback_settings(
     state: State<'_, AppState>,
     settings: PlaybackSettings,
 ) -> CmdResult<()> {
+    let _pb_guard = PLAYBACK_SETTINGS_LOCK.lock().await;
+    let saved = save(&state, settings.clone()).await;
+    let cmd = match saved {
+        Ok(()) => Cmd::SetPlaybackSettings(settings),
+        // Gains already heard while their slider moved (#364).
+        Err(_) => Cmd::EndEqPreview,
+    };
+    let sent = state.player.send(cmd).await;
+    saved?;
+    sent.map_err(|_| crate::i18n::tr("lecteur arrêté", "player stopped").to_owned())
+}
+
+async fn save(state: &AppState, settings: PlaybackSettings) -> CmdResult<()> {
     let Some(store) = state.store.clone() else {
         return Err(tr(
             "base SQLite indisponible, réglage non enregistré",
@@ -45,17 +58,10 @@ pub async fn set_playback_settings(
         )
         .into());
     };
-    let _pb_guard = PLAYBACK_SETTINGS_LOCK.lock().await;
-    let to_save = settings.clone();
-    tokio::task::spawn_blocking(move || to_save.save(&store))
+    tokio::task::spawn_blocking(move || settings.save(&store))
         .await
         .map_err(err)?
-        .map_err(err)?;
-    state
-        .player
-        .send(Cmd::SetPlaybackSettings(settings))
-        .await
-        .map_err(|_| crate::i18n::tr("lecteur arrêté", "player stopped").to_owned())
+        .map_err(err)
 }
 
 /// Output devices known to mpv (gitea#79); the list then follows the `audio-devices` event

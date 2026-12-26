@@ -267,8 +267,8 @@ pub(crate) mod tests {
         use crate::mpv::CacheSize;
         use crate::mpv::engine::commands;
         use crate::mpv::events::{MpvEvent, Property};
-        use crate::mpv::filters::af_value;
         use crate::mpv::filters::tests::hd600;
+        use crate::mpv::filters::{af_value, chain};
         use serde_json::{Value, json};
         use std::time::Duration;
 
@@ -345,7 +345,7 @@ pub(crate) mod tests {
         cmd(json!([
             "set_property",
             "file-local-options/af",
-            af_value(&with_eq(-3.0))
+            af_value(&chain(&with_eq(-3.0)))
         ]))
         .await;
         let hot = af().await;

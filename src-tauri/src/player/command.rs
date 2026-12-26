@@ -65,6 +65,14 @@ pub enum Cmd {
     SetMuted(bool),
     /// Saved playback settings, applied live (mpv cache size, hi-res edition).
     SetPlaybackSettings(PlaybackSettings),
+    /// Gains of a profile's filters while a slider moves (#364), already checked: heard, not
+    /// saved. Ignored unless that profile is the one applied.
+    PreviewEqGains {
+        profile: u32,
+        gains: Vec<f64>,
+    },
+    /// The settings that were to keep those gains could not be saved: back to the saved ones.
+    EndEqPreview,
     /// Answer to the banner offering the hi-res edition of the current track (gitea#59).
     AnswerHiresOffer(bool),
     /// Sleep timer (gitea#85), already checked; `None` cancels it.

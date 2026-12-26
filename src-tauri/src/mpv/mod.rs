@@ -8,6 +8,7 @@
 #[cfg(any(target_os = "linux", test))]
 mod appimage_env;
 pub mod cache;
+pub mod chains;
 pub mod cpu;
 pub mod device;
 pub mod engine;
@@ -108,6 +109,9 @@ pub enum MpvError {
     Connect(std::io::Error),
     #[error("{}", tr("mpv s'est arrêté", "mpv stopped"))]
     Closed,
+    /// No answer within the time given: the process is stopped (gitea#255).
+    #[error("{}", tr("mpv ne répond plus", "mpv is not responding"))]
+    Frozen,
     #[error("{}", trf!("mpv a refusé la commande : {}", "mpv rejected the command: {}", .0))]
     Command(String),
     #[error("{}", trf!("serveur de manifestes : {}", "manifest server: {}", .0))]

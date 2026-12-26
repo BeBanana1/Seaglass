@@ -198,7 +198,7 @@ impl Player {
                 // preloaded afterwards.
                 let gain = self.normalizer.loaded(stream.gain);
                 self.state.normalization = gain;
-                let filters = self.filters(gain);
+                let filters = self.current_filters(gain);
                 let Some(entry_id) = self
                     .engine_op_reply(Op::Play {
                         url,
@@ -288,6 +288,7 @@ impl Player {
             self.state.track = Some(track);
             self.state.stream = Some(format);
             self.state.normalization = self.normalizer.advance();
+            self.preview_after_advance().await;
             self.state.time_pos = 0.0;
             self.maybe_offer_hires();
         } else if let Some(id) = advanced {

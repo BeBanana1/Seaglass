@@ -226,11 +226,14 @@ internal object Playback {
                 muted = args.muted == true
                 applyVolume()
             }
-            "currentGain" -> {
+            // `previewGain`: an equalizer slider is moving (#364), `currentGain` comes on release.
+            "currentGain", "previewGain" -> {
                 currentGain = args.gain
                 equalizer.profile = args.eq
-                // A flat profile changes nothing: offload stays possible (#276).
-                offload.update(p, args.eq?.takeUnless { it.isFlat() })
+                // A flat profile changes nothing: offload stays possible (#276). Under a moving
+                // slider it waits for the release: allowing it again reopens the output.
+                val active = args.eq?.takeUnless { it.isFlat() }
+                if (active != null || args.op == "currentGain") offload.update(p, active)
                 applyVolume()
             }
             else -> throw IllegalArgumentException("unknown operation: ${args.op}")
