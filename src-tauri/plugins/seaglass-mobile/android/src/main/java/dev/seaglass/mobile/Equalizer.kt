@@ -154,12 +154,14 @@ internal class Equalizer {
             return
         }
         val rate = rate.toDouble()
-        if (rate <= 0.0 || channels <= 0 || !spec.preamp.isFinite()) {
+        // The preamp in dB may be finite and its gain not (#351).
+        val gain = 10.0.pow(spec.preamp / 20.0)
+        if (rate <= 0.0 || channels <= 0 || !gain.isFinite()) {
             stages = emptyArray()
             preampLinear = 1.0
             return
         }
-        preampLinear = 10.0.pow(spec.preamp / 20.0)
+        preampLinear = gain
         // A 0 dB filter does nothing; non-finite, non-positive Q/freq, or >= Nyquist are ignored.
         stages = spec.filters
             .filter {

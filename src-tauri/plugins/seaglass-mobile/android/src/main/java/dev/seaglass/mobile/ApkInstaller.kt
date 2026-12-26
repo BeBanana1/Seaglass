@@ -10,8 +10,12 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import app.tauri.plugin.PluginManager
 import java.io.File
 import java.io.IOException
+import java.lang.ref.WeakReference
 
 /**
  * Installing an update (gitea#24): the APK, already downloaded and verified by Rust (SHA-256
@@ -31,6 +35,12 @@ object ApkInstaller {
     /** Pending answer: called once, when the confirmation is shown or on failure. */
     private var pending: ((String?) -> Unit)? = null
 
+    /** Confirmation to show once the app is back on screen (`showWaiting`). */
+    private var waiting: Intent? = null
+
+    /** The activity that asked for the install, or the last one back on screen since. */
+    private var latest = WeakReference<Activity>(null)
+
     /**
      * `done(null)` when the confirmation dialog is shown, `done(message)` otherwise.
      * Called on the main thread.
@@ -41,6 +51,7 @@ object ApkInstaller {
             done("install in progress")
             return
         }
+        latest = WeakReference(activity)
         val context = activity.applicationContext
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
@@ -112,6 +123,37 @@ object ApkInstaller {
         pending = null
     }
 
+    /**
+     * The app is on screen again: the confirmation that came meanwhile, if any. Since Android 10,
+     * the system silently drops an activity started from the background (#351).
+     */
+    fun showWaiting(activity: Activity) {
+        latest = WeakReference(activity)
+        val confirm = waiting ?: return
+        waiting = null
+        show(activity, confirm)
+    }
+
+    private fun show(context: Context, confirm: Intent) {
+        try {
+            context.startActivity(confirm)
+            answer(null)
+        } catch (e: Exception) {
+            Log.w(TAG, "cannot start install confirmation", e)
+            activeSessionId = PackageInstaller.SessionInfo.INVALID_ID
+            answer("install failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * `PluginManager` keeps the oldest activity alive, or none: the one on screen may be another. A
+     * wrong "no" would leave the install waiting until the user leaves the app and comes back.
+     */
+    private fun onScreen(): Boolean =
+        listOf(PluginManager.activity, latest.get()).any {
+            (it as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true
+        }
+
     internal fun onStatus(ctx: Context, intent: Intent) {
         if (intent.action != ACTION) return
         val sessionId = intent.getIntExtra(
@@ -133,14 +175,7 @@ object ApkInstaller {
                     return
                 }
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                try {
-                    ctx.startActivity(confirm)
-                    answer(null)
-                } catch (e: Exception) {
-                    Log.w(TAG, "cannot start install confirmation", e)
-                    activeSessionId = PackageInstaller.SessionInfo.INVALID_ID
-                    answer("install failed: ${e.javaClass.simpleName}")
-                }
+                if (onScreen()) show(ctx, confirm) else waiting = confirm
             }
             // On success, Android replaces the process: nothing to do.
             PackageInstaller.STATUS_SUCCESS -> {
@@ -149,6 +184,7 @@ object ApkInstaller {
             }
             else -> {
                 activeSessionId = PackageInstaller.SessionInfo.INVALID_ID
+                waiting = null
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 Log.w(TAG, "install rejected ($status): $message")
                 if (pending != null) {

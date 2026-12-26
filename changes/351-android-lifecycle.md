@@ -1,0 +1,3 @@
+- Android: reopening the app within a second of swiping it away no longer leaves a blank screen (#351).
+- Android: an update prepared while you are in another app now asks for its confirmation when you come back, instead of never (#351).
+- Android: scanning a QR code works again after the app was closed just as the scanner opened (#351).

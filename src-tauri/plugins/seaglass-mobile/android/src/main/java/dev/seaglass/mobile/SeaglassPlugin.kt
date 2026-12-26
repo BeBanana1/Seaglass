@@ -84,6 +84,10 @@ class SeaglassPlugin(private val first: Activity) : Plugin(first) {
         QrScanner.abandon(activity)
     }
 
+    override fun onResume(activity: AppCompatActivity) {
+        ApkInstaller.showWaiting(activity)
+    }
+
     /** Installs the update APK already verified by Rust (`apk_update.rs`). */
     @Command
     fun installApk(invoke: Invoke) {
@@ -108,6 +112,11 @@ class SeaglassPlugin(private val first: Activity) : Plugin(first) {
         val args = invoke.parseArgs(ChannelArgs::class.java)
         val activity = live() ?: return invoke.reject(NO_ACTIVITY)
         activity.runOnUiThread {
+            // Destroyed meanwhile (#351): nothing would end the scan, and no other could start.
+            if (activity.isFinishing || activity.isDestroyed) {
+                invoke.reject(NO_ACTIVITY)
+                return@runOnUiThread
+            }
             QrScanner.scan(
                 activity,
                 onProgress = { downloading, percent ->
