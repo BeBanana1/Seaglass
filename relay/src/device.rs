@@ -194,7 +194,8 @@ async fn run(
     let mut control_frames = 0u64;
     let mut kept = Kept::default();
     loop {
-        // Before the check: a waiter leaving in between still wakes this turn.
+        // Before the check: a waiter leaving in between still wakes this turn. No `enable()`: tokio
+        // guarantees `notify_waiters()` to a `Notified` that exists, even not polled yet.
         let cleared = device.waiters_cleared().notified();
         let waiting = device.awaits_answer();
         if slot.is_some() && !waiting {

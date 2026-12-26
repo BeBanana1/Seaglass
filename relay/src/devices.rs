@@ -330,6 +330,21 @@ mod tests {
         assert!(!device.awaits_answer());
     }
 
+    /// `device::run` creates the future, checks `awaits_answer`, and only then waits on it.
+    #[tokio::test]
+    async fn a_waiter_leaving_before_the_first_poll_is_noticed() {
+        let devices = Devices::default();
+        let (device, _rx, _) = devices.attach(ID, SECRET, IP, 10, 3).unwrap();
+        let mut call = Box::pin(device.forward(OTHER, "abc".into(), DEVICE_TIMEOUT));
+        assert!(futures_util::poll!(&mut call).is_pending());
+
+        let cleared = device.waiters_cleared().notified();
+        assert!(device.awaits_answer());
+        drop(call);
+        let woken = tokio::time::timeout(Duration::from_secs(1), cleared).await;
+        assert!(woken.is_ok(), "the last waiter left unnoticed");
+    }
+
     #[tokio::test]
     async fn a_closed_connection_fails_its_pending_requests() {
         let devices = Devices::default();
