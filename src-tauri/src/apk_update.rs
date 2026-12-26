@@ -156,6 +156,33 @@ pub fn evaluate(
     }))
 }
 
+/// Why Android's own verification refused the update (#367), sent to the UI as
+/// `update-refused`. Developer verification gives a reason since Android 16 QPR2 (API 36.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub enum UpdateRefusal {
+    /// The app's developer is not registered with Google.
+    Unverified,
+    /// The check needs a connection.
+    Offline,
+    /// The check did not complete (verifier unreachable or too slow).
+    Incomplete,
+    /// Refused by a package verifier that gives no reason (older Android, Play Protect).
+    Blocked,
+}
+
+impl UpdateRefusal {
+    /// Reason sent by `ApkInstaller.refusal` (Kotlin). An unknown one is a refusal all the same.
+    pub fn from_native(reason: &str) -> Self {
+        serde_json::from_value(reason.into()).unwrap_or(Self::Blocked)
+    }
+}
+
 /// Fingerprint in lowercase hexadecimal.
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
@@ -173,7 +200,7 @@ mod android {
     use tauri::{AppHandle, Emitter, Manager, State};
     use tokio::io::AsyncWriteExt;
 
-    use super::{Available, Manifest, UpdateInfo, evaluate, hex, manifest_url};
+    use super::{Available, Manifest, UpdateInfo, UpdateRefusal, evaluate, hex, manifest_url};
     use crate::i18n::tr;
 
     const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 3600);
@@ -299,7 +326,7 @@ mod android {
 
     /// Downloads the APK, checks size and SHA-256, then opens Android's install dialog.
     /// Ends when the dialog is shown; the installation replaces the
-    /// process.
+    /// process. `update-refused` follows if Android's verification says no (#367).
     #[tauri::command]
     pub async fn install_update(app: AppHandle) -> Result<(), String> {
         let state = app.state::<UpdateState>();
@@ -323,8 +350,12 @@ mod android {
             update.size
         );
         let apk = path.to_string_lossy().into_owned();
+        let ui = app.clone();
         let installed = tauri_plugin_seaglass_mobile::native(&app)
-            .call("installApk", serde_json::json!({ "path": apk }))
+            .install_apk(&apk, move |reason| {
+                tracing::warn!("update refused by Android's verification: {reason}");
+                let _ = ui.emit("update-refused", UpdateRefusal::from_native(reason));
+            })
             .await;
         installed.map_err(|e| {
             // The Kotlin side deletes the APK after copying it into the session; otherwise, here.
@@ -493,6 +524,19 @@ mod tests {
         }
         // A server folder keeps its own prefix.
         assert_eq!(download_prefix(BASE), format!("{BASE}/"));
+    }
+
+    #[test]
+    fn native_refusals_are_read() {
+        for (reason, expected) in [
+            ("unverified", UpdateRefusal::Unverified),
+            ("offline", UpdateRefusal::Offline),
+            ("incomplete", UpdateRefusal::Incomplete),
+            ("blocked", UpdateRefusal::Blocked),
+            ("something new", UpdateRefusal::Blocked),
+        ] {
+            assert_eq!(UpdateRefusal::from_native(reason), expected, "{reason}");
+        }
     }
 
     #[test]

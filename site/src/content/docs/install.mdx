@@ -53,6 +53,9 @@ audio player, mpv).
 
 Updates are offered by the app itself: no need to come back here.
 
+If Android refuses to install Seaglass because its developer is not verified, see
+[Android developer verification](#android-developer-verification).
+
 <Aside type="tip" title="Android Auto">
   Seaglass appears in the car once it has been opened on the phone. Since it is installed
   outside the Play Store, Android Auto only lists it after you turn on **Unknown sources**
@@ -124,6 +127,46 @@ Seaglass checks for a new version shortly after it starts, then every few hours.
 - **Android**: the app offers the new version and opens the system installer.
 
 What changed in each version is shown in **Settings › About**.
+
+## Android developer verification
+
+Google is introducing [developer verification](https://developer.android.com/developer-verification):
+certified Android devices (nearly all phones sold with the Play Store) running Android 8 or newer
+will refuse apps whose developer is not registered with Google. It starts with app stores and
+extends gradually, during 2027, to apps installed from a website, such as Seaglass. Google has not
+given a date for these.
+
+**As long as Android installs Seaglass, there is nothing to do.** If it refuses the app or one of
+its updates because the developer is not verified, Android has a setting to allow it
+([Google's instructions](https://support.google.com/android/answer/17588095)). It is done once for
+the whole phone, and includes a 24-hour wait:
+
+<Steps>
+
+1. Turn on **developer mode**: in the phone's settings, open **About phone** and tap **Build
+   number** 7 times (on Samsung: **About phone › Software information**).
+
+2. In **System › Developer options**, turn on **Allow apps from unverified developers** and follow
+   the instructions. Android asks whether someone is guiding you, and has you restart the phone.
+
+3. Wait **24 hours**, then come back to the same setting and confirm with your fingerprint, face or
+   PIN. Choose to allow these apps for 7 days or indefinitely: **updates are refused again once
+   the setting is off**.
+
+4. Install Seaglass, or its update, again. Android shows a warning: choose **Install anyway**.
+
+</Steps>
+
+The developer options can be turned off again afterwards. The names and places of these settings
+vary with the phone and its Android version.
+
+<Aside type="caution" title="It applies to every app">
+  This setting allows any app from an unverified developer, not only Seaglass. The wait is there to
+  protect people whom a scammer is rushing: if someone is on the phone telling you to change it,
+  hang up.
+</Aside>
+
+If Android only says that it could not check the app, connect to the internet and try again.
 
 ## Problems and questions
 

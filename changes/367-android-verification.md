@@ -1,0 +1,1 @@
+- Android: when Android refuses an update because it could not verify the app's developer, Seaglass now says why and links to a guide, instead of showing nothing (#367).

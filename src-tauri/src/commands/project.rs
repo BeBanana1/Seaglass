@@ -27,6 +27,8 @@ pub enum ProjectPage {
     NewIssue,
     /// README section on the TIDAL client identifier built into the app (#38).
     ClientId,
+    /// Installation guide, when Android refuses the app (#367).
+    AndroidVerification,
 }
 
 impl ProjectPage {
@@ -36,6 +38,9 @@ impl ProjectPage {
             Self::Repo => REPO.to_owned(),
             Self::NewIssue => format!("{REPO}/issues/new/choose"),
             Self::ClientId => format!("{REPO}#tidal-client-identifiers"),
+            Self::AndroidVerification => {
+                format!("{WEBSITE}/install/#android-developer-verification")
+            }
         }
     }
 }
@@ -66,6 +71,11 @@ mod tests {
         assert_eq!(
             page.url(),
             "https://github.com/BeBanana1/Seaglass#tidal-client-identifiers"
+        );
+        let page: ProjectPage = serde_json::from_str(r#""androidVerification""#).unwrap();
+        assert_eq!(
+            page.url(),
+            "https://seaglass.bebanana.ch/install/#android-developer-verification"
         );
         assert!(serde_json::from_str::<ProjectPage>(r#""https://evil""#).is_err());
     }

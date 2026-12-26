@@ -207,6 +207,17 @@ export const fr = {
     install: "Installer et redémarrer",
     later: "Plus tard",
     laterHint: "Elle s'installera à la fermeture de l'app",
+    guide: "Voir le guide",
+    refused: {
+      unverified:
+        "Android a refusé la mise à jour : le développeur de Seaglass n'est pas enregistré auprès de Google. Le guide explique comment l'autoriser.",
+      blocked:
+        "La vérification des applications d'Android a refusé la mise à jour. Le guide explique quoi faire.",
+      offline:
+        "Android a besoin d'une connexion pour vérifier la mise à jour. Vérifiez la vôtre, puis réessayez.",
+      incomplete:
+        "Android n'a pas pu terminer la vérification de la mise à jour. Réessayez dans un moment.",
+    },
   },
 };
 
@@ -408,5 +419,13 @@ export const en: typeof fr = {
     install: "Install and restart",
     later: "Later",
     laterHint: "It will install when you close the app",
+    guide: "Open the guide",
+    refused: {
+      unverified:
+        "Android refused the update: Seaglass's developer is not registered with Google. The guide explains how to allow it.",
+      blocked: "Android's app verification refused the update. The guide explains what to do.",
+      offline: "Android needs a connection to check the update. Check yours, then try again.",
+      incomplete: "Android could not finish checking the update. Try again in a moment.",
+    },
   },
 };

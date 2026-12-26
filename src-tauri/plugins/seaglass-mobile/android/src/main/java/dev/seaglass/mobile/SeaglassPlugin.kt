@@ -57,6 +57,7 @@ class ScreenArgs {
 @InvokeArg
 class InstallArgs {
     lateinit var path: String
+    lateinit var channel: Channel
 }
 
 /**
@@ -88,7 +89,9 @@ class SeaglassPlugin(private val first: Activity) : Plugin(first) {
         ApkInstaller.showWaiting(activity)
     }
 
-    /** Installs the update APK already verified by Rust (`apk_update.rs`). */
+    /** Installs the update APK already verified by Rust (`apk_update.rs`). If Android's
+     *  verification refuses it (#367), `{reason}` is sent on `args.channel`, possibly after the
+     *  command has answered. */
     @Command
     fun installApk(invoke: Invoke) {
         val args = invoke.parseArgs(InstallArgs::class.java)
@@ -98,7 +101,11 @@ class SeaglassPlugin(private val first: Activity) : Plugin(first) {
                 invoke.reject(NO_ACTIVITY)
                 return@onMain
             }
-            ApkInstaller.install(activity, args.path) { error ->
+            ApkInstaller.install(
+                activity,
+                args.path,
+                onRefused = { reason -> args.channel.send(JSObject().apply { put("reason", reason) }) },
+            ) { error ->
                 if (error == null) invoke.resolve() else invoke.reject(error)
             }
         }

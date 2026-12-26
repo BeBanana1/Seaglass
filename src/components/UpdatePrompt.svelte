@@ -2,9 +2,10 @@
   // Update downloaded and verified by the backend: we offer it, never impose it.
   // "Later" lets the backend install it when the app closes. On Android, nothing
   // is downloaded in advance (mobile data): "Download and install" does it, then
-  // Android shows its install dialog.
+  // Android shows its install dialog. If Android refuses the update (#367), this prompt,
+  // still open behind the dialog, says why.
   import { onMount } from "svelte";
-  import { commands, events, type UpdateInfo } from "../lib/ipc";
+  import { commands, events, type UpdateInfo, type UpdateRefusal } from "../lib/ipc";
   import { player } from "../lib/stores/player.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { num, t } from "../lib/i18n.svelte";
@@ -13,38 +14,59 @@
   let update = $state<UpdateInfo | null>(null);
   let dismissed = $state(false);
   let installing = $state(false);
+  let refusal = $state<UpdateRefusal | null>(null);
 
   onMount(() => {
-    let unlisten: (() => void) | undefined;
+    const unlisten: (() => void)[] = [];
     let mounted = true;
+    // Unmounted before the listener was in place (#271): removed as soon as it is.
+    const keep = (u: () => void) => void (mounted ? unlisten.push(u) : u());
     events
       .onUpdateReady((u) => {
         update = u;
         dismissed = false;
+        // Offered again, or a newer version: an earlier refusal no longer applies.
+        refusal = null;
       })
-      // Unmounted before the listener was in place (#271): removed as soon as it is.
-      .then((u) => (mounted ? (unlisten = u) : u()));
+      .then(keep);
+    events
+      .onUpdateRefused((reason) => {
+        refusal = reason;
+        dismissed = false;
+      })
+      .then(keep);
     commands.updateStatus().then((u) => (update ??= u));
     return () => {
       mounted = false;
-      unlisten?.();
+      unlisten.forEach((u) => u());
     };
   });
 
   const playing = $derived(player.playing);
   const mobile = $derived(platform.mobile);
+  /** Trying again is not enough: the phone's settings have to change first. */
+  const needsGuide = $derived(refusal === "unverified" || refusal === "blocked");
   const sizeMb = $derived(
     update?.size ? num(update.size / 1e6, { maximumFractionDigits: 0 }) : null,
   );
 
   async function install() {
     installing = true;
+    refusal = null;
     try {
       await commands.installUpdate();
       // Android: the system install dialog is open, the app will be replaced.
       if (mobile) installing = false;
     } catch (e) {
       installing = false;
+      pushToast({ level: "error", message: String(e) });
+    }
+  }
+
+  async function openGuide() {
+    try {
+      await commands.openProjectPage("androidVerification");
+    } catch (e) {
       pushToast({ level: "error", message: String(e) });
     }
   }
@@ -55,10 +77,17 @@
     <span class="label">{mobile ? t.settings.update.available : t.settings.update.ready}</span>
     <h3 id="update-title" class="display">Seaglass {update.version}</h3>
     <p class="sub">{t.settings.update.current(update.currentVersion)}</p>
-    {#if update.notes}<pre class="notes">{update.notes}</pre>{/if}
-    {#if playing}<p class="sub">{t.settings.update.playbackStops}</p>{/if}
+    {#if refusal}
+      <p class="refused" role="alert">{t.settings.update.refused[refusal]}</p>
+    {:else}
+      {#if update.notes}<pre class="notes">{update.notes}</pre>{/if}
+      {#if playing}<p class="sub">{t.settings.update.playbackStops}</p>{/if}
+    {/if}
     <div class="actions">
-      <button class="primary" onclick={install} disabled={installing}>
+      {#if needsGuide}
+        <button class="primary" onclick={openGuide}>{t.settings.update.guide}</button>
+      {/if}
+      <button class={needsGuide ? "later" : "primary"} onclick={install} disabled={installing}>
         {#if mobile}
           {installing ? t.settings.update.downloading : t.settings.update.download(sizeMb)}
         {:else}
@@ -123,8 +152,14 @@
     white-space: pre-wrap;
   }
 
+  .refused {
+    margin: 4px 0;
+    font-size: 13px;
+  }
+
   .actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: 8px;
   }

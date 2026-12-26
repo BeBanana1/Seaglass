@@ -107,6 +107,7 @@ import type { TrackId } from "./bindings/TrackId";
 import type { TrackInfo } from "./bindings/TrackInfo";
 import type { TrackSort } from "./bindings/TrackSort";
 import type { UiSettings } from "./bindings/UiSettings";
+import type { UpdateRefusal } from "./bindings/UpdateRefusal";
 import type { Volume } from "./bindings/Volume";
 
 export type { AlbumContributor } from "./bindings/AlbumContributor";
@@ -256,6 +257,7 @@ export type { TrackId } from "./bindings/TrackId";
 export type { TrackInfo } from "./bindings/TrackInfo";
 export type { TrackSort } from "./bindings/TrackSort";
 export type { UiSettings } from "./bindings/UiSettings";
+export type { UpdateRefusal } from "./bindings/UpdateRefusal";
 export type { Volume } from "./bindings/Volume";
 export type { BlindPhase } from "./bindings/BlindPhase";
 export type { CleanupProposal } from "./bindings/CleanupProposal";
@@ -707,6 +709,9 @@ export const events = {
     listen<QueueView>("queue-state", (e) => cb(e.payload)),
   onUpdateReady: (cb: (u: UpdateInfo) => void): Promise<UnlistenFn> =>
     listen<UpdateInfo>("update-ready", (e) => cb(e.payload)),
+  /** Android: the system's own verification refused the update (#367). */
+  onUpdateRefused: (cb: (reason: UpdateRefusal) => void): Promise<UnlistenFn> =>
+    listen<UpdateRefusal>("update-refused", (e) => cb(e.payload)),
   /** Desktop: the installer download failed (error message, gitea#187). */
   onUpdateFailed: (cb: (message: string) => void): Promise<UnlistenFn> =>
     listen<string>("update-failed", (e) => cb(e.payload)),
