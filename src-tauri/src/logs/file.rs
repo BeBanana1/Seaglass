@@ -3,7 +3,8 @@
 //!
 //! The previous launch becomes `seaglass.old.log` at startup; beyond
 //! `MAX_BYTES`, the current log goes there too (Android keeps the process for days).
-//! URL parameters are masked: a stream URL is signed.
+//! URL parameters are masked (a stream URL is signed), and so are the tunnel's identifier on the
+//! relay and the session's user name in paths (`redact`).
 
 use std::cell::Cell;
 use std::fs::{self, File, OpenOptions};
@@ -80,6 +81,22 @@ impl Write for FileWriter {
     }
 }
 
+/// Writes what it receives through `redact` (standard output): a log copied from the terminal
+/// ends up in the same reports as the file.
+pub struct Redacted<W: Write>(pub W);
+
+impl<W: Write> Write for Redacted<W> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.0
+            .write_all(redact(&String::from_utf8_lossy(buf)).as_bytes())?;
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
+}
+
 /// `tracing` writes each event in a single call: the whole line goes through `redact`.
 fn write_line(buf: &[u8]) {
     let Ok(mut guard) = SINK.lock() else {
@@ -126,8 +143,78 @@ impl<'a> MakeWriter<'a> for FileWriter {
 
 /// Masks URL credentials, query parameters, and fragments (`https://h/p?token=…` →
 /// `https://h/p?…`): stream URLs are signed, API/WebSocket URLs carry tokens or codes, and
-/// a `seaglass://link?host=…&code=…` link carries the PC's owner code (#270).
+/// a `seaglass://link?host=…&code=…` link carries the PC's owner code (#270). Also masks the
+/// tunnel's identifier (`/d/<id>`) and the user name in a path to a personal folder.
 pub fn redact(text: &str) -> String {
+    mask_homes(&mask_tunnels(&redact_urls(text)))
+}
+
+/// `/d/<32 to 64 hexadecimal characters>` → `/d/…`.
+fn mask_tunnels(text: &str) -> String {
+    let mut parts = text.split("/d/");
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        out.push_str("/d/");
+        let id = part.bytes().take_while(u8::is_ascii_hexdigit).count();
+        if (32..=64).contains(&id) {
+            out.push('…');
+            out.push_str(&part[id..]);
+        } else {
+            out.push_str(part);
+        }
+    }
+    out
+}
+
+/// `C:\Users\<name>\…` (`\\` in a debug format, or `/`), `/home/<name>/…` and `/Users/<name>/…`
+/// → `…` in place of the name. Only at the start of a path: `/v2/home/…` is an API address.
+fn mask_homes(text: &str) -> String {
+    let separator = |c: char| matches!(c, '/' | '\\');
+    // ASCII lowercase: same byte positions as `text`.
+    let lower = text.to_ascii_lowercase();
+    let mut out = String::with_capacity(text.len());
+    let mut done = 0;
+    for (at, folder) in lower
+        .match_indices("users")
+        .chain(lower.match_indices("home"))
+        .collect::<std::collections::BTreeMap<_, _>>()
+    {
+        let after = at + folder.len();
+        let before = lower[..at].trim_end_matches(separator);
+        let rooted = before.len() < at;
+        let drive = before
+            .strip_suffix(':')
+            .is_some_and(|b| b.ends_with(|c: char| c.is_ascii_alphabetic()));
+        let start = before.is_empty()
+            || before.ends_with(|c: char| {
+                c.is_whitespace() || matches!(c, '"' | '\'' | '(' | '=' | ':')
+            });
+        let name =
+            after + (text[after..].len() - text[after..].trim_start_matches(separator).len());
+        // A Windows name may hold spaces: up to the next separator, or what a name cannot hold.
+        let end = |c: char| {
+            separator(c)
+                || matches!(
+                    c,
+                    '"' | '\'' | '\n' | '\r' | '<' | '>' | '|' | ':' | '*' | '?'
+                )
+                || (!drive && (c.is_whitespace() || matches!(c, ')' | ',')))
+        };
+        if at < done || !rooted || !(drive || start) || name == after {
+            continue;
+        }
+        let stop = text[name..].find(end).map_or(text.len(), |n| name + n);
+        if stop > name {
+            out.push_str(&text[done..name]);
+            out.push('…');
+            done = stop;
+        }
+    }
+    out.push_str(&text[done..]);
+    out
+}
+
+fn redact_urls(text: &str) -> String {
     // Most lines hold no URL: skip the lowercase copies below.
     if !text.contains("://") {
         return text.to_owned();
@@ -209,6 +296,62 @@ mod tests {
             "link seaglass://link?… refused"
         );
         assert_eq!(redact("rien à masquer"), "rien à masquer");
+    }
+
+    #[test]
+    fn redact_hides_the_tunnel_identifier() {
+        let id = "0123456789abcdef0123456789abcdef";
+        assert_eq!(
+            redact(&format!("relay https://jam.example/sub/d/{id} (404)")),
+            "relay https://jam.example/sub/d/… (404)"
+        );
+        assert_eq!(redact(&format!("POST /d/{id}: busy")), "POST /d/…: busy");
+        assert_eq!(redact("/d/abc /d/ x/d/12"), "/d/abc /d/ x/d/12");
+    }
+
+    #[test]
+    fn redact_hides_the_user_name() {
+        for (text, masked) in [
+            (
+                r"open C:\Users\Jean Dupont\AppData\x.db failed",
+                r"open C:\Users\…\AppData\x.db failed",
+            ),
+            (
+                r#""C:\\Users\\jean\\mpv.exe""#,
+                r#""C:\\Users\\…\\mpv.exe""#,
+            ),
+            (
+                "c:/users/jean/a D:/Users/léa/b",
+                "c:/users/…/a D:/Users/…/b",
+            ),
+            (r"home is C:\Users\jean", r"home is C:\Users\…"),
+            ("/home/jean/.config (denied)", "/home/…/.config (denied)"),
+            ("path=/home/jean, retry", "path=/home/…, retry"),
+            ("\"/Users/jean/Library\"", "\"/Users/…/Library\""),
+            ("file:///home/jean/x", "file:///home/…/x"),
+        ] {
+            assert_eq!(redact(text), masked);
+        }
+        for kept in [
+            "https://api.example/v2/home/feed/static",
+            "GET /v2/home/pages/x",
+            "home page loaded / users online",
+            "3 users / 2 homes",
+            "/home/",
+        ] {
+            assert_eq!(redact(kept), kept);
+        }
+    }
+
+    #[test]
+    fn standard_output_is_redacted_too() {
+        let mut out = Redacted(Vec::new());
+        out.write_all(b"GET https://cdn/x.flac?sig=secret\n")
+            .unwrap();
+        assert_eq!(
+            String::from_utf8(out.0).unwrap(),
+            "GET https://cdn/x.flac?…\n"
+        );
     }
 
     /// Only test that touches the global log `SINK`.

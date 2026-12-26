@@ -84,7 +84,7 @@ Every option (`-PublishOnly`, `-Notes`, per-platform scripts): [`release.md`](re
 
 ## 6. Optional services
 
-- **Jam relay** (online Jam and playback handoff between the computer and the phone): a small Rust server in Docker behind Caddy. Generate a key (`openssl rand -hex 32`), put the same value in `relay/.env` and in the app's `.env` (`SEAGLASS_RELAY_KEY`), with `SEAGLASS_RELAY_BASE_URL` = the relay's public address. Deployment step by step: [`relay/README.md`](../relay/README.md). Users can also pick another relay, or none, in Settings › Connections › Relay.
+- **Jam relay** (online Jam and playback handoff between the computer and the phone): a small Rust server in Docker behind Caddy. Generate a key (`openssl rand -hex 32`), put the same value in `relay/.env` and in the app's `.env` (`SEAGLASS_RELAY_KEY`), with `SEAGLASS_RELAY_BASE_URL` = the relay's public address, the same as its `RELAY_PUBLIC_URL`: the app refuses a relay that gives another address than the one it was reached at. Deployment step by step: [`relay/README.md`](../relay/README.md). Users can also pick another relay, or none, in Settings › Connections › Relay.
 - **Discord presence**: create an application in the Discord Developer Portal and put its numeric Application ID in `DISCORD_CLIENT_ID`. Its name is what Discord shows ("Listening to …"). Details: [`system.md`](system.md), "Discord presence".
 - **Last.fm scrobbling**: each build needs its own Last.fm API account (`https://www.last.fm/api/account/create`), with its `LASTFM_API_KEY` and `LASTFM_API_SECRET` in `.env` (the API secret is embedded in the binary and can be extracted, which is standard for native Last.fm clients). Without both, the setting is hidden. Details: [`system.md`](system.md), "Last.fm".
 

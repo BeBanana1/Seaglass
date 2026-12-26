@@ -11,14 +11,14 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{SinkExt, Stream, StreamExt};
 use tokio::sync::{Semaphore, mpsc, watch};
 use tokio::time::Instant;
 use tokio_tungstenite::Connector;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
-use tokio_tungstenite::tungstenite::{Error as WsError, Message};
+use tokio_tungstenite::tungstenite::{Error as WsError, Message, Utf8Bytes};
 
 use super::api::{BACKEND_TIMEOUT, Backend, Core};
 use super::protocol::{FromHost, Resume, ToHost};
@@ -53,6 +53,52 @@ impl RelayConfig {
         match self.url.strip_suffix("/host") {
             Some(base) => format!("{base}/device"),
             None => format!("{}/device", self.url.trim_end_matches('/')),
+        }
+    }
+
+    /// True if `raw` is `path` on this very relay, and nothing more: an address given by the
+    /// relay is only shown (QR code) or passed on if it leads back to it. `RELAY_PUBLIC_URL`
+    /// is therefore the address set in the app.
+    pub fn serves(&self, raw: &str, path: &str) -> bool {
+        let (Ok(url), Ok(relay)) = (reqwest::Url::parse(raw), reqwest::Url::parse(&self.url))
+        else {
+            return false;
+        };
+        let scheme = match relay.scheme() {
+            "wss" => "https",
+            "ws" => "http",
+            _ => return false,
+        };
+        let base = relay.path().strip_suffix("/host").unwrap_or(relay.path());
+        url.scheme() == scheme
+            && url.host_str().is_some()
+            && url.host_str() == relay.host_str()
+            && url.port_or_known_default() == relay.port_or_known_default()
+            && url.path() == format!("{}{path}", base.trim_end_matches('/'))
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.query().is_none()
+            && url.fragment().is_none()
+    }
+}
+
+/// Identifier or secret drawn by the relay (32 hexadecimal characters today).
+fn is_token(s: &str) -> bool {
+    (32..=64).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// The relay's first `Text`, within `timeout` in all, whatever other frames come before it.
+/// `None` if it does not come: too late, connection closed or lost.
+pub(super) async fn first_text<S>(stream: &mut S, timeout: Duration) -> Option<Utf8Bytes>
+where
+    S: Stream<Item = Result<Message, WsError>> + Unpin,
+{
+    let deadline = Instant::now() + timeout;
+    loop {
+        match tokio::time::timeout_at(deadline, stream.next()).await {
+            Ok(Some(Ok(Message::Text(text)))) => return Some(text),
+            Ok(Some(Ok(Message::Close(_)) | Err(_)) | None) | Err(_) => return None,
+            Ok(Some(Ok(_))) => {}
         }
     }
 }
@@ -180,15 +226,10 @@ async fn session<B: Backend>(
         resume: resume.clone(),
     };
     send(&mut sink, &hello).await?;
-    let ready = loop {
-        let message = match tokio::time::timeout(READY_TIMEOUT, stream.next()).await {
-            Ok(Some(Ok(message))) => message,
-            _ => return Err(unreachable_relay()),
-        };
-        if let Message::Text(text) = message {
-            break serde_json::from_str::<ToHost>(&text).map_err(|_| unreachable_relay())?;
-        }
-    };
+    let ready = first_text(&mut stream, READY_TIMEOUT)
+        .await
+        .and_then(|text| serde_json::from_str::<ToHost>(&text).ok())
+        .ok_or_else(unreachable_relay)?;
     match ready {
         ToHost::Ready {
             id,
@@ -196,6 +237,17 @@ async fn session<B: Backend>(
             url,
             resumed,
         } => {
+            let expected =
+                is_token(&id) && is_token(&secret) && config.serves(&url, &format!("/j/{id}/"));
+            if !expected {
+                return Err(Failure::Fatal(
+                    tr(
+                        "le relais annonce une autre adresse que la sienne",
+                        "the relay gives an address other than its own",
+                    )
+                    .to_owned(),
+                ));
+            }
             *resume = Some(Resume { id, secret });
             tracing::info!("Online Jam {}", if resumed { "resumed" } else { "opened" });
             notify(RelayEvent::Ready { url, resumed });
@@ -352,6 +404,8 @@ mod tests {
 
     const CODE: &str = "AB23CD";
     const KEY: &str = "cle-de-test";
+    const ID: &str = "0123456789abcdef0123456789abcdef";
+    const SECRET: &str = "fedcba9876543210fedcba9876543210";
 
     type Relay = WebSocketStream<TcpStream>;
 
@@ -384,6 +438,16 @@ mod tests {
             if let Message::Text(text) = message {
                 return serde_json::from_str(&text).unwrap();
             }
+        }
+    }
+
+    /// `ready` of the test relay listening on `addr`.
+    fn ready(addr: std::net::SocketAddr, resumed: bool) -> ToHost {
+        ToHost::Ready {
+            id: ID.into(),
+            secret: SECRET.into(),
+            url: format!("http://{addr}/j/{ID}/"),
+            resumed,
         }
     }
 
@@ -420,7 +484,8 @@ mod tests {
     #[tokio::test]
     async fn answers_guests_pushes_state_and_resumes_after_a_cut() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let (events, task) = start(listener.local_addr().unwrap(), KEY);
+        let addr = listener.local_addr().unwrap();
+        let (events, task) = start(addr, KEY);
 
         let mut relay = accept(&listener).await.unwrap();
         assert_eq!(
@@ -430,13 +495,7 @@ mod tests {
                 resume: None
             }
         );
-        let ready = ToHost::Ready {
-            id: "j1".into(),
-            secret: "s1".into(),
-            url: "https://jam.example/j/j1/".into(),
-            resumed: false,
-        };
-        emit(&mut relay, &ready).await;
+        emit(&mut relay, &ready(addr, false)).await;
         let join = ToHost::Request {
             rid: 7,
             client: "10.0.0.5".into(),
@@ -469,21 +528,12 @@ mod tests {
             FromHost::Hello {
                 code: CODE.into(),
                 resume: Some(Resume {
-                    id: "j1".into(),
-                    secret: "s1".into()
+                    id: ID.into(),
+                    secret: SECRET.into()
                 })
             }
         );
-        emit(
-            &mut relay,
-            &ToHost::Ready {
-                id: "j1".into(),
-                secret: "s1".into(),
-                url: "https://jam.example/j/j1/".into(),
-                resumed: true,
-            },
-        )
-        .await;
+        emit(&mut relay, &ready(addr, true)).await;
         // Let the host process `ready`.
         receive(&mut relay).await;
         task.abort();
@@ -515,29 +565,100 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_address_outside_the_relay_stops_the_online_jam() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        for (id, url) in [
+            (ID, format!("https://other.example/j/{ID}/")),
+            ("j1", format!("http://{addr}/j/j1/")),
+        ] {
+            let (events, task) = start(addr, KEY);
+            let mut relay = accept(&listener).await.unwrap();
+            receive(&mut relay).await;
+            let ready = ToHost::Ready {
+                id: id.into(),
+                secret: SECRET.into(),
+                url,
+                resumed: false,
+            };
+            emit(&mut relay, &ready).await;
+            tokio::time::timeout(Duration::from_secs(5), task)
+                .await
+                .expect("the online Jam should have stopped")
+                .unwrap();
+            let events = events.lock().unwrap().clone();
+            assert!(matches!(events.last(), Some(RelayEvent::Failed { .. })));
+            assert!(!events.iter().any(|e| matches!(e, RelayEvent::Ready { .. })));
+        }
+    }
+
+    #[test]
+    fn only_its_own_addresses_are_served_by_a_relay() {
+        let config = |url: &str| RelayConfig {
+            url: url.into(),
+            key: "k".into(),
+        };
+        let sub = config("wss://jam.example/sub/host");
+        assert!(sub.serves("https://jam.example/sub/j/1/", "/j/1/"));
+        assert!(sub.serves("https://jam.example:443/sub/j/1/", "/j/1/"));
+        for refused in [
+            "http://jam.example/sub/j/1/",
+            "https://jam.example/j/1/",
+            "https://jam.example/sub/j/2/",
+            "https://jam.example/sub/j/1",
+            "https://jam.example:8443/sub/j/1/",
+            "https://jam.example.org/sub/j/1/",
+            "https://user@jam.example/sub/j/1/",
+            "https://jam.example/sub/j/1/?a=1",
+            "https://jam.example/sub/j/1/#code",
+            "javascript:alert(1)",
+            "",
+        ] {
+            assert!(!sub.serves(refused, "/j/1/"), "{refused}");
+        }
+        let local = config("ws://127.0.0.1:8080/host");
+        assert!(local.serves("http://127.0.0.1:8080/j/1/", "/j/1/"));
+        assert!(!local.serves("https://127.0.0.1:8080/j/1/", "/j/1/"));
+    }
+
+    #[tokio::test]
+    async fn other_frames_do_not_put_off_the_first_answer() {
+        let every = Duration::from_millis(20);
+        let pings = futures_util::stream::unfold((), |()| async move {
+            tokio::time::sleep(every).await;
+            Some((Ok(Message::Ping(Default::default())), ()))
+        });
+        let started = Instant::now();
+        let mut pings = Box::pin(pings);
+        assert_eq!(first_text(&mut pings, every * 10).await, None);
+        assert!(started.elapsed() < every * 50);
+
+        // A closed connection is reported at once.
+        let mut closed = futures_util::stream::iter([Ok(Message::Close(None))])
+            .chain(futures_util::stream::pending());
+        let answer = tokio::time::timeout(every * 10, first_text(&mut closed, every * 999));
+        assert_eq!(answer.await, Ok(None));
+
+        let frames = [
+            Message::Pong(Default::default()),
+            Message::Text("ok".into()),
+        ];
+        let mut ready = futures_util::stream::iter(frames.map(Ok));
+        let answer = first_text(&mut ready, every).await;
+        assert_eq!(answer.as_deref(), Some("ok"));
+    }
+
+    #[tokio::test]
     async fn player_change_wakes_relay_push_immediately() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let fake = Arc::new(Fake::default());
         let (tx, rx) = watch::channel(0u64);
-        let (_events, task) = start_with_changes(
-            listener.local_addr().unwrap(),
-            KEY,
-            Arc::clone(&fake),
-            Some(rx),
-        );
+        let addr = listener.local_addr().unwrap();
+        let (_events, task) = start_with_changes(addr, KEY, Arc::clone(&fake), Some(rx));
 
         let mut relay = accept(&listener).await.unwrap();
         let _ = receive(&mut relay).await;
-        emit(
-            &mut relay,
-            &ToHost::Ready {
-                id: "j1".into(),
-                secret: "s1".into(),
-                url: "https://jam.example/j/j1/".into(),
-                resumed: false,
-            },
-        )
-        .await;
+        emit(&mut relay, &ready(addr, false)).await;
         let FromHost::State { data } = receive(&mut relay).await else {
             panic!("initial state expected");
         };

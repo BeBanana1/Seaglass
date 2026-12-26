@@ -97,7 +97,12 @@ pub fn spawn(
     pipe_name: &str,
 ) -> Result<Child> {
     let exe = executable()?;
-    tracing::info!("mpv : {}", exe.display());
+    // The name only: the folder holds the session's user name.
+    tracing::info!(
+        "mpv: {} ({})",
+        exe.file_name().unwrap_or_default().to_string_lossy(),
+        if is_bundled() { "bundled" } else { "installed" }
+    );
     let mut cmd = Command::new(exe);
     cmd.arg("--no-config")
         .arg(format!("--include={}", conf.display()))

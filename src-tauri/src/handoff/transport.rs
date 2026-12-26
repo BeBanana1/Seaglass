@@ -158,7 +158,10 @@ impl Link {
                 .body(body);
         }
         let response = request.send().await.map_err(|e| {
-            tracing::info!("Handoff: PC unreachable on the local network ({e})");
+            tracing::info!(
+                "Handoff: PC unreachable on the local network ({})",
+                e.without_url()
+            );
             Unreachable
         })?;
         let status = response.status().as_u16();
@@ -197,7 +200,7 @@ impl Link {
             .send()
             .await
             .map_err(|e| {
-                tracing::info!("Handoff: relay unreachable ({e})");
+                tracing::info!("Handoff: relay unreachable ({})", e.without_url());
                 Unreachable
             })?;
         let status = response.status().as_u16();
