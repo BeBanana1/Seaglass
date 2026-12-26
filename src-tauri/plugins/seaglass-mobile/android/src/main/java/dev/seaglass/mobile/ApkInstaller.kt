@@ -126,7 +126,10 @@ object ApkInstaller {
                     activeSessionId = PackageInstaller.SessionInfo.INVALID_ID
                     runCatching { installer.abandonSession(sessionId) }
                 }
-                Playback.onMain { answer("install failed: ${e.javaClass.simpleName}") }
+                Playback.onMain {
+                    refused = null
+                    answer("install failed: ${e.javaClass.simpleName}")
+                }
             } finally {
                 file.delete()
             }
@@ -136,6 +139,12 @@ object ApkInstaller {
     private fun answer(message: String?) {
         pending?.invoke(message)
         pending = null
+    }
+
+    /** The session is over: nothing more is expected from Android, nor told to Rust. */
+    private fun endSession() {
+        activeSessionId = PackageInstaller.SessionInfo.INVALID_ID
+        refused = null
     }
 
     /**
@@ -155,7 +164,7 @@ object ApkInstaller {
             answer(null)
         } catch (e: Exception) {
             Log.w(TAG, "cannot start install confirmation", e)
-            activeSessionId = PackageInstaller.SessionInfo.INVALID_ID
+            endSession()
             answer("install failed: ${e.javaClass.simpleName}")
         }
     }
@@ -170,8 +179,8 @@ object ApkInstaller {
         }
 
     /**
-     * Why Android's verification refused the APK (#367), as `apk_update::Refusal` reads it, or
-     * `null` for anything else, a cancellation included: all of them are `STATUS_FAILURE_ABORTED`.
+     * Why Android's verification refused the APK (#367), as `apk_update::UpdateRefusal` reads
+     * it, or `null` for anything else, a cancellation included: all are `STATUS_FAILURE_ABORTED`.
      */
     private fun refusal(intent: Intent, message: String?): String? =
         if (intent.hasExtra(VERIFICATION_REASON)) {
@@ -180,11 +189,14 @@ object ApkInstaller {
                 REASON_NETWORK_UNAVAILABLE -> "offline"
                 else -> "incomplete"
             }
-        } else if (message?.startsWith("INSTALL_FAILED_VERIFICATION_FAILURE") == true) {
-            // Before API 36.1, no reason: a package verifier (Play Protect…) said no.
-            "blocked"
         } else {
-            null
+            // Before API 36.1, no reason: a package verifier (Play Protect…) said no, or nothing.
+            when {
+                message == null -> null
+                message.startsWith("INSTALL_FAILED_VERIFICATION_FAILURE") -> "blocked"
+                message.startsWith("INSTALL_FAILED_VERIFICATION_TIMEOUT") -> "incomplete"
+                else -> null
+            }
         }
 
     internal fun onStatus(ctx: Context, intent: Intent) {
@@ -203,7 +215,7 @@ object ApkInstaller {
                 @Suppress("DEPRECATION")
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                 if (confirm == null) {
-                    activeSessionId = PackageInstaller.SessionInfo.INVALID_ID
+                    endSession()
                     answer("install confirmation missing")
                     return
                 }
@@ -212,18 +224,19 @@ object ApkInstaller {
             }
             // On success, Android replaces the process: nothing to do.
             PackageInstaller.STATUS_SUCCESS -> {
-                activeSessionId = PackageInstaller.SessionInfo.INVALID_ID
+                endSession()
                 Log.i(TAG, "update installed")
             }
             else -> {
-                activeSessionId = PackageInstaller.SessionInfo.INVALID_ID
+                val onRefused = refused
+                endSession()
                 waiting = null
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 Log.w(TAG, "install rejected ($status): $message")
                 val reason = refusal(intent, message)
                 if (reason != null) {
                     // Same status as a cancellation, but the user did not choose it: the UI explains.
-                    refused?.invoke(reason)
+                    onRefused?.invoke(reason)
                     answer(null)
                 } else if (pending != null) {
                     answer("install rejected ($status)")

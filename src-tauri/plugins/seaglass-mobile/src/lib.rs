@@ -159,8 +159,11 @@ impl<R: Runtime> Native<R> {
             }
             Ok(())
         });
-        let channel = &channel;
-        self.call("installApk", InstallArgs { path, channel }).await
+        let args = InstallArgs {
+            path,
+            channel: &channel,
+        };
+        self.call("installApk", args).await
     }
 
     /// Opens `url` in a full-screen WebView, without access to the app's IPC, and returns

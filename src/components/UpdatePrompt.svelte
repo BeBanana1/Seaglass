@@ -25,6 +25,8 @@
       .onUpdateReady((u) => {
         update = u;
         dismissed = false;
+        // Offered again, or a newer version: an earlier refusal no longer applies.
+        refusal = null;
       })
       .then(keep);
     events

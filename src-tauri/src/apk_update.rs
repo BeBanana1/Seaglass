@@ -353,6 +353,7 @@ mod android {
         let ui = app.clone();
         let installed = tauri_plugin_seaglass_mobile::native(&app)
             .install_apk(&apk, move |reason| {
+                tracing::warn!("update refused by Android's verification: {reason}");
                 let _ = ui.emit("update-refused", UpdateRefusal::from_native(reason));
             })
             .await;

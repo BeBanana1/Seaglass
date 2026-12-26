@@ -169,6 +169,8 @@ export const settingsHandlers: Handlers = {
         website: "https://seaglass.bebanana.ch/",
         repo,
         newIssue: `${repo}/issues/new/choose`,
+        clientId: `${repo}#tidal-client-identifiers`,
+        androidVerification: "https://seaglass.bebanana.ch/install/#android-developer-verification",
       }[String(page)];
       if (url) window.open(url, "_blank", "noopener");
     } else console.info("open_project_page", page);
