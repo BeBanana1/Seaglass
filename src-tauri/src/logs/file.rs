@@ -182,10 +182,13 @@ fn mask_homes(text: &str) -> String {
         let after = at + folder.len();
         let before = lower[..at].trim_end_matches(separator);
         let rooted = before.len() < at;
+        // One letter: `error:/home/…` is no drive.
         let drive = before
             .strip_suffix(':')
-            .is_some_and(|b| b.ends_with(|c: char| c.is_ascii_alphabetic()));
+            .and_then(|b| b.strip_suffix(|c: char| c.is_ascii_alphabetic()))
+            .is_some_and(|b| after_color(b) || !b.ends_with(char::is_alphanumeric));
         let start = before.is_empty()
+            || after_color(before)
             || before.ends_with(|c: char| {
                 c.is_whitespace() || matches!(c, '"' | '\'' | '(' | '=' | ':')
             });
@@ -194,16 +197,22 @@ fn mask_homes(text: &str) -> String {
         // A Windows name may hold spaces: up to the next separator, or what a name cannot hold.
         let end = |c: char| {
             separator(c)
+                || c.is_control()
                 || matches!(
                     c,
-                    '"' | '\'' | '\n' | '\r' | '<' | '>' | '|' | ':' | '*' | '?'
+                    '"' | '\'' | '<' | '>' | '|' | ':' | '*' | '?' | ',' | ';'
                 )
-                || (!drive && (c.is_whitespace() || matches!(c, ')' | ',')))
+                || (!drive && (c.is_whitespace() || c == ')'))
         };
         if at < done || !rooted || !(drive || start) || name == after {
             continue;
         }
-        let stop = text[name..].find(end).map_or(text.len(), |n| name + n);
+        let mut stop = text[name..].find(end).map_or(text.len(), |n| name + n);
+        // No separator after it: the path ends with the name, what is in parentheses is not in it.
+        if !text[stop..].starts_with(separator) {
+            let path = &text[name..stop];
+            stop = name + path.find(" (").or(path.find(')')).unwrap_or(path.len());
+        }
         if stop > name {
             out.push_str(&text[done..name]);
             out.push('…');
@@ -212,6 +221,14 @@ fn mask_homes(text: &str) -> String {
     }
     out.push_str(&text[done..]);
     out
+}
+
+/// Ends with a color code (`\x1b[0m`), which the standard output has before each value.
+fn after_color(text: &str) -> bool {
+    text.strip_suffix('m').is_some_and(|t| {
+        t.trim_end_matches(|c: char| c.is_ascii_digit() || c == ';')
+            .ends_with("\x1b[")
+    })
 }
 
 fn redact_urls(text: &str) -> String {
@@ -225,7 +242,9 @@ fn redact_urls(text: &str) -> String {
         let (before, url) = rest.split_at(start);
         out.push_str(before);
         let end = url
-            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ')' | '>' | ']'))
+            .find(|c: char| {
+                c.is_whitespace() || c.is_control() || matches!(c, '"' | '\'' | ')' | '>' | ']')
+            })
             .unwrap_or(url.len());
         let (url, after) = url.split_at(end);
         let (scheme, remainder) = url.split_at(scheme_len);
@@ -327,6 +346,21 @@ mod tests {
             (r"home is C:\Users\jean", r"home is C:\Users\…"),
             ("/home/jean/.config (denied)", "/home/…/.config (denied)"),
             ("path=/home/jean, retry", "path=/home/…, retry"),
+            // Without a separator after the name, the rest of the line stays.
+            (r"open C:\Users\jean (denied)", r"open C:\Users\… (denied)"),
+            (
+                r"(in C:\Users\Jean Dupont) failed",
+                r"(in C:\Users\…) failed",
+            ),
+            (r"path=C:\Users\jean, retry", r"path=C:\Users\…, retry"),
+            (
+                r"C:\Users\Jean (Pro)\x.db failed",
+                r"C:\Users\…\x.db failed",
+            ),
+            (
+                "error:/home/jean is read-only",
+                "error:/home/… is read-only",
+            ),
             ("\"/Users/jean/Library\"", "\"/Users/…/Library\""),
             ("file:///home/jean/x", "file:///home/…/x"),
         ] {
@@ -340,6 +374,30 @@ mod tests {
             "/home/",
         ] {
             assert_eq!(redact(kept), kept);
+        }
+    }
+
+    #[test]
+    fn redact_knows_color_codes() {
+        for (text, masked) in [
+            (
+                "\x1b[2murl\x1b[0m\x1b[2m=\x1b[0mhttps://cdn/x?sig=1\x1b[0m done",
+                "\x1b[2murl\x1b[0m\x1b[2m=\x1b[0mhttps://cdn/x?…\x1b[0m done",
+            ),
+            (
+                "\x1b[1;31m/home/jean\x1b[0m denied",
+                "\x1b[1;31m/home/…\x1b[0m denied",
+            ),
+            (
+                "\x1b[0mC:\\Users\\Jean Dupont\\x.db",
+                "\x1b[0mC:\\Users\\…\\x.db",
+            ),
+            (
+                "\x1b[0mC:\\Users\\Jean Dupont\x1b[0m denied",
+                "\x1b[0mC:\\Users\\…\x1b[0m denied",
+            ),
+        ] {
+            assert_eq!(redact(text), masked);
         }
     }
 
