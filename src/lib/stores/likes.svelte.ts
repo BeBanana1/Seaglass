@@ -26,6 +26,9 @@ export const likes = $state<{
   pending: new Set(),
 });
 
+/** Changes at each sign-out: what was asked before is the former account's (#349). */
+let account = 0;
+
 function apply(ids: LikedIds) {
   likes.loaded = true;
   likes.tracks = new Set(ids.tracks);
@@ -68,14 +71,18 @@ export async function initLikes() {
 
 /** On sign-in: first load (one request, the whole library). */
 export async function loadLikes() {
+  const asked = account;
   try {
-    apply(await commands.likes());
+    const ids = await commands.likes();
+    if (asked === account) apply(ids);
   } catch (e) {
+    if (asked !== account) return;
     pushToast({ level: "error", message: t.common.likesError(String(e)) });
   }
 }
 
 export function clearLikes() {
+  account++;
   apply({ tracks: [], albums: [], artists: [], playlists: [], mixes: [] });
   likes.loaded = false;
 }

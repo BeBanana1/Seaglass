@@ -48,6 +48,7 @@ impl TidalClient {
         if let Some(known) = self.availability.get(id) {
             return Ok(Some(known));
         }
+        let since = self.account_mark();
         let available = match self.get::<RawTrack>(&format!("tracks/{id}"), &[]).await {
             Ok(raw) => {
                 let available = raw.streamable();
@@ -67,7 +68,9 @@ impl TidalClient {
                 return Ok(None);
             }
         };
-        self.availability.record([(id, available)]);
+        // Depends on the account's country.
+        self.for_account(since, || self.availability.record([(id, available)]))
+            .await;
         Ok(Some(available))
     }
 }

@@ -69,13 +69,14 @@ pub async fn playlist(
     check_playlist_uuid(&uuid)?;
     check_revision(revision.as_deref())?;
     let known = revision.as_deref();
+    let asked = snapshots::Asked::now(&state);
     let page = state
         .tidal
         .playlist_since(&uuid, known)
         .await
         .map_err(err)?;
     if let Some(page) = &page {
-        snapshots::save_playlist(&state, page);
+        snapshots::save_playlist(&state, page, asked);
     }
     Ok(filtered(page))
 }
@@ -159,10 +160,11 @@ pub async fn library_tracks(
     revision: Option<String>,
 ) -> CmdResult<Option<LibraryList<TrackEntry>>> {
     check_revision(revision.as_deref())?;
+    let asked = snapshots::Asked::now(&state);
     let read = state.tidal.favorite_tracks_since(revision.as_deref());
     let tracks = read.await.map_err(err)?;
     if let Some(tracks) = &tracks {
-        snapshots::save_library(&state, LibraryTab::Tracks, tracks);
+        snapshots::save_library(&state, LibraryTab::Tracks, tracks, asked);
     }
     // The full list updates the hearts (likes made on another device). Also when nothing changed:
     // this reads them if that failed at launch, otherwise they come from memory.
@@ -176,8 +178,9 @@ pub async fn library_albums(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> CmdResult<LibraryList<AlbumSummary>> {
+    let asked = snapshots::Asked::now(&state);
     let albums = state.tidal.favorite_albums().await.map_err(err)?;
-    snapshots::save_library(&state, LibraryTab::Albums, &albums);
+    snapshots::save_library(&state, LibraryTab::Albums, &albums, asked);
     super::collection::emit_likes(&app, &state).await;
     Ok(albums)
 }
@@ -187,8 +190,9 @@ pub async fn library_artists(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> CmdResult<LibraryList<ArtistSummary>> {
+    let asked = snapshots::Asked::now(&state);
     let artists = state.tidal.favorite_artists().await.map_err(err)?;
-    snapshots::save_library(&state, LibraryTab::Artists, &artists);
+    snapshots::save_library(&state, LibraryTab::Artists, &artists, asked);
     super::collection::emit_likes(&app, &state).await;
     Ok(artists)
 }
@@ -198,8 +202,9 @@ pub async fn library_playlists(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> CmdResult<LibraryList<PlaylistSummary>> {
+    let asked = snapshots::Asked::now(&state);
     let playlists = state.tidal.library_playlists().await.map_err(err)?;
-    snapshots::save_library(&state, LibraryTab::Playlists, &playlists);
+    snapshots::save_library(&state, LibraryTab::Playlists, &playlists, asked);
     super::collection::emit_likes(&app, &state).await;
     Ok(playlists)
 }
@@ -223,8 +228,9 @@ pub struct HomeFeed {
 /// is displayed without waiting for its following pages (~0.5 s each).
 #[tauri::command]
 pub async fn home(state: State<'_, AppState>) -> CmdResult<HomeFeed> {
+    let asked = snapshots::Asked::now(&state);
     let start = state.tidal.home_start().await.map_err(err)?;
-    super::snapshots::save_home(&state, &start).await;
+    snapshots::save_home(&state, &start, asked).await;
     Ok(HomeFeed {
         more: !start.complete,
         sections: laid_out(&state, start.rows).await,
@@ -235,8 +241,9 @@ pub async fn home(state: State<'_, AppState>) -> CmdResult<HomeFeed> {
 /// one of the pages failed.
 #[tauri::command]
 pub async fn home_rest(state: State<'_, AppState>) -> CmdResult<HomeFeed> {
+    let asked = snapshots::Asked::now(&state);
     let home = state.tidal.home_rest().await.map_err(err)?;
-    super::snapshots::save_home(&state, &home).await;
+    snapshots::save_home(&state, &home, asked).await;
     Ok(HomeFeed {
         more: !home.complete,
         sections: laid_out(&state, home.rows).await,

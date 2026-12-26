@@ -8,6 +8,7 @@ import {
   go,
   nav,
   replace,
+  resetNav,
   type Route,
 } from "./nav.svelte";
 
@@ -17,6 +18,17 @@ const artist: Route = { name: "artist", id: 2 };
 beforeEach(() => {
   nav.stack = [{ name: "home" }];
   nav.forward = [];
+});
+
+describe("sign-out (#349)", () => {
+  it("leaves nothing of the former account to go back or forward to", () => {
+    go(album);
+    go(artist);
+    back();
+    resetNav();
+    expect(current()).toEqual({ name: "home" });
+    expect(canGoBack() || canGoForward()).toBe(false);
+  });
 });
 
 describe("forward navigation (#222)", () => {

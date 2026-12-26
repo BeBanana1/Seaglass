@@ -141,9 +141,12 @@ impl TidalClient {
         let retrying = !self.restored.load(Ordering::SeqCst);
         let closed = self.close_session().await;
         let stored = refresh.clone();
+        // Stored last (#349): once it is, nothing can fail anymore. Otherwise the next launch
+        // would restore this account on the copies kept for the former one.
         let opened = async {
+            let session = self.read_session(&tokens.access).await?;
             auth::blocking(move || auth::store_refresh_token(&stored)).await?;
-            self.read_session(&tokens.access).await
+            Ok(session)
         };
         let session = match opened.await {
             Ok(session) => session,
@@ -190,6 +193,20 @@ impl TidalClient {
         if auth.is_none() && self.account_changes.load(Ordering::SeqCst) == closed {
             self.restored.store(false, Ordering::SeqCst);
         }
+    }
+
+    /// To read before a request whose answer fills a cache tied to the account: `for_account`
+    /// then tells whether someone signed in or out meanwhile.
+    pub(crate) fn account_mark(&self) -> u64 {
+        self.account_changes.load(Ordering::SeqCst)
+    }
+
+    /// Runs `write`, which fills caches tied to the account, unless someone signed in or out since
+    /// `since` (`account_mark`): the late answer of a former account stays out of the next one's
+    /// (#349). Sign-ins and sign-outs hold the write lock, so none comes in between.
+    pub(super) async fn for_account<T>(&self, since: u64, write: impl FnOnce() -> T) -> Option<T> {
+        let _auth = self.auth.read().await;
+        (self.account_mark() == since).then(write)
     }
 
     /// Caches tied to the account, cleared on sign-out and when the session is lost.
@@ -416,6 +433,35 @@ mod tests {
         client.resume(tokens(), "r".into(), since).await.unwrap();
         assert_eq!(client.user_id().await.unwrap(), 1);
         assert_eq!(client.credentials(None).await.unwrap().0, "a");
+    }
+
+    /// An answer to the former account's request does not fill the caches of the next (#349).
+    #[tokio::test]
+    async fn a_late_answer_stays_out_of_the_next_account() {
+        use crate::tidal::models::{LikeTarget, LikedIds, TrackId};
+
+        let client = TidalClient::with(ClientCredentials::none()).unwrap();
+        let since = client.account_mark();
+        let fill = || client.likes.load(LikedIds::default());
+        assert!(client.for_account(since, fill).await.is_some());
+        assert!(client.likes.get().is_some());
+
+        client.close_session().await;
+        assert!(client.for_account(since, fill).await.is_none());
+        assert_eq!(client.likes.get(), None);
+        let page = crate::tidal::playlist::tests::page("a", 1);
+        client.restore_playlist("a", page.clone(), since).await;
+        assert!(client.cached_playlist("a").is_none());
+
+        let since = client.account_mark();
+        client.restore_playlist("a", page, since).await;
+        assert!(client.cached_playlist("a").is_some());
+        client.for_account(since, fill).await;
+        let target = LikeTarget::Track { id: TrackId(1) };
+        client
+            .for_account(since, || client.likes.set(&target, true))
+            .await;
+        assert_eq!(client.likes.get().unwrap().tracks, [TrackId(1)]);
     }
 
     /// A sign-out that fails leaves the stored session to restore, unless another change followed

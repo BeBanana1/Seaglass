@@ -10,22 +10,30 @@ export const folders = $state<{ items: PlaylistFolder[] | null; loading: boolean
   loading: false,
 });
 
+/** Changes at each sign-out: what was asked before is the former account's (#349). */
+let account = 0;
+
 /** Loads the folders if they are not loaded yet (`force` to read them again). An error leaves
  * the list as it is: the playlists stay shown flat, with no message. */
 export async function loadFolders(force = false) {
   if (folders.loading || (folders.items && !force)) return;
+  const asked = account;
   folders.loading = true;
   try {
-    folders.items = await commands.playlistFolders();
+    const items = await commands.playlistFolders();
+    if (asked === account) folders.items = items;
   } catch (e) {
     console.warn("playlist folders unreadable", e);
   } finally {
-    folders.loading = false;
+    // The next account may be reading its own.
+    if (asked === account) folders.loading = false;
   }
 }
 
 export function clearFolders() {
+  account++;
   folders.items = null;
+  folders.loading = false;
 }
 
 /** Folder that holds this playlist, if any. */
@@ -62,12 +70,14 @@ function error(e: unknown) {
 
 /** Moves playlists into an existing folder, or out of their folder (`folderId` null). */
 export async function movePlaylists(uuids: string[], folderId: string | null): Promise<boolean> {
+  const asked = account;
   try {
     await commands.moveToFolder(uuids, folderId);
   } catch (e) {
-    error(e);
+    if (asked === account) error(e);
     return false;
   }
+  if (asked !== account) return false;
   const moved = new Set(uuids);
   folders.items = (folders.items ?? []).map((f) => ({
     ...f,
@@ -83,13 +93,15 @@ export async function movePlaylists(uuids: string[], folderId: string | null): P
 
 /** Creates a folder with these playlists; returns the folder, or `null` on failure. */
 export async function createFolder(name: string, uuids: string[]): Promise<PlaylistFolder | null> {
+  const asked = account;
   let created: PlaylistFolder;
   try {
     created = await commands.createFolder(name, uuids);
   } catch (e) {
-    error(e);
+    if (asked === account) error(e);
     return null;
   }
+  if (asked !== account) return null;
   const moved = new Set(uuids);
   const others = (folders.items ?? []).map((f) => ({
     ...f,
@@ -101,12 +113,14 @@ export async function createFolder(name: string, uuids: string[]): Promise<Playl
 }
 
 export async function renameFolder(id: string, name: string): Promise<boolean> {
+  const asked = account;
   try {
     await commands.renameFolder(id, name);
   } catch (e) {
-    error(e);
+    if (asked === account) error(e);
     return false;
   }
+  if (asked !== account) return false;
   const clean = name.trim();
   folders.items = sortByName(
     (folders.items ?? []).map((f) => (f.id === id ? { ...f, name: clean } : f)),
@@ -116,12 +130,14 @@ export async function renameFolder(id: string, name: string): Promise<boolean> {
 
 export async function deleteFolder(id: string): Promise<boolean> {
   const folder = folderById(id);
+  const asked = account;
   try {
     await commands.deleteFolder(id);
   } catch (e) {
-    error(e);
+    if (asked === account) error(e);
     return false;
   }
+  if (asked !== account) return false;
   folders.items = (folders.items ?? []).filter((f) => f.id !== id);
   if (folder) pushToast({ level: "info", message: t.library.folders.deleted(folder.name) });
   return true;

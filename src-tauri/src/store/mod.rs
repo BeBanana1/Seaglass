@@ -13,6 +13,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Mutex;
+use std::sync::atomic::AtomicU64;
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -106,6 +107,8 @@ pub struct Store {
     /// the connection's: reading a setting again never waits for a queue save. Only
     /// changed under the `db` lock, to keep to the order of the writes.
     settings: Mutex<HashMap<String, Option<String>>>,
+    /// Times the copies of the lists were cleared (`snapshots`). Only changed under the `db` lock.
+    snapshot_generation: AtomicU64,
 }
 
 impl Store {
@@ -136,6 +139,7 @@ impl Store {
         Ok(Self {
             db: Mutex::new(Db { conn, saved }),
             settings: Mutex::default(),
+            snapshot_generation: AtomicU64::new(0),
         })
     }
 

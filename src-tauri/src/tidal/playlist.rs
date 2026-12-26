@@ -49,13 +49,15 @@ impl TidalClient {
     }
 
     /// Copy read back from disk at the next launch (gitea#181): kept as a page that was read,
-    /// so that ETag revalidation reuses its tracks if they did not change.
-    pub fn restore_playlist(&self, uuid: &str, page: PlaylistPage) {
+    /// so that ETag revalidation reuses its tracks if they did not change. `since`:
+    /// `account_mark` before the copy was read.
+    pub async fn restore_playlist(&self, uuid: &str, page: PlaylistPage, since: u64) {
         if page.revision.is_none() {
             return;
         }
         self.cache.insert_all(page.tracks.iter().map(|e| &e.track));
-        self.playlists.put(uuid, page);
+        self.for_account(since, || self.playlists.put(uuid, page))
+            .await;
     }
 
     /// `None` if the playlist did not change since `known` (its `revision` already shown),
@@ -65,6 +67,7 @@ impl TidalClient {
         uuid: &str,
         known: Option<&str>,
     ) -> Result<Option<PlaylistPage>> {
+        let since = self.account_mark();
         let cached = self.playlists.get(uuid);
         if known.is_none() && cached.is_none() {
             // Nothing to revalidate: header and tracks in parallel.
@@ -73,7 +76,7 @@ impl TidalClient {
                 self.playlist_head(uuid),
                 self.get_all::<RawTrack>(&tracks_path, &[], PAGE_SIZE, MAX_TRACKS),
             )?;
-            return Ok(Some(self.keep(uuid, head, etag, tracks).await));
+            return Ok(Some(self.keep(uuid, head, etag, tracks, since).await));
         }
         let (head, etag) = self.playlist_head(uuid).await?;
         if etag.is_some() && etag.as_deref() == known {
@@ -83,7 +86,8 @@ impl TidalClient {
         if let Some(mut page) = cached.filter(|c| c.revision.is_some() && c.revision == etag) {
             // Same tracks; the header read again is taken over and written back (track count, image).
             page.playlist = head.into_summary(user);
-            self.playlists.put(uuid, page.clone());
+            self.for_account(since, || self.playlists.put(uuid, page.clone()))
+                .await;
             self.cache.insert_all(page.tracks.iter().map(|e| &e.track));
             return Ok(Some(page));
         }
@@ -91,7 +95,7 @@ impl TidalClient {
         let tracks = self
             .get_all::<RawTrack>(&tracks_path, &[], PAGE_SIZE, MAX_TRACKS)
             .await?;
-        Ok(Some(self.keep(uuid, head, etag, tracks).await))
+        Ok(Some(self.keep(uuid, head, etag, tracks, since).await))
     }
 
     /// Tracks of a playlist in order, for the library export (gitea#330): the kept copy if it is
@@ -124,6 +128,7 @@ impl TidalClient {
         head: RawPlaylist,
         etag: Option<String>,
         tracks: Vec<RawTrack>,
+        since: u64,
     ) -> PlaylistPage {
         let user = self.user_id().await.ok();
         let page = PlaylistPage {
@@ -133,7 +138,8 @@ impl TidalClient {
         };
         // Without an ETag, nothing would tell whether the copy is still right.
         if page.revision.is_some() {
-            self.playlists.put(uuid, page.clone());
+            self.for_account(since, || self.playlists.put(uuid, page.clone()))
+                .await;
         } else {
             self.playlists.remove(uuid);
         }
@@ -197,11 +203,11 @@ fn trim(entries: &mut Vec<(String, PlaylistPage)>) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::tidal::models::{AlbumRef, PlaylistSummary, Track, TrackEntry, TrackId};
 
-    fn page(uuid: &str, tracks: usize) -> PlaylistPage {
+    pub(crate) fn page(uuid: &str, tracks: usize) -> PlaylistPage {
         let track = Track {
             id: TrackId(1),
             title: "t".into(),

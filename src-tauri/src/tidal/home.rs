@@ -65,22 +65,28 @@ impl TidalClient {
 
     /// First page alone: `home_rest` must be called unless it is `complete`.
     pub async fn home_start(&self) -> Result<HomeRead> {
+        let since = self.account_mark();
         let user = self.user_id().await?;
         let locale = crate::i18n::tidal_locale();
         let raw = self.home_page(locale, None).await?;
         let (mut rows, link) = home_rows(raw.items, user);
-        self.first_page_rewind(&mut rows, link.as_ref());
+        self.first_page_rewind(&mut rows, link.as_ref(), since)
+            .await;
         let cursor = next_cursor(raw.page, &[]);
         let complete = cursor.is_none();
-        if let Ok(mut first) = self.home.0.lock() {
-            *first = cursor.map(|cursor| FirstPage {
-                user,
-                locale,
-                rows: rows.clone(),
-                rewind: link,
-                cursor,
-            });
-        }
+        let first = cursor.map(|cursor| FirstPage {
+            user,
+            locale,
+            rows: rows.clone(),
+            rewind: link,
+            cursor,
+        });
+        self.for_account(since, || {
+            if let Ok(mut kept) = self.home.0.lock() {
+                *kept = first;
+            }
+        })
+        .await;
         Ok(HomeRead {
             rows,
             complete,
@@ -93,6 +99,7 @@ impl TidalClient {
     /// longer matches the account or language), then the following ones. A later page that
     /// fails is logged: home keeps the previous ones.
     pub async fn home_rest(&self) -> Result<HomeRead> {
+        let since = self.account_mark();
         let user = self.user_id().await?;
         let locale = crate::i18n::tidal_locale();
         let first = self.home.0.lock().ok().and_then(|mut f| f.take());
@@ -101,7 +108,8 @@ impl TidalClient {
             _ => {
                 let raw = self.home_page(locale, None).await?;
                 let (mut rows, link) = home_rows(raw.items, user);
-                self.first_page_rewind(&mut rows, link.as_ref());
+                self.first_page_rewind(&mut rows, link.as_ref(), since)
+                    .await;
                 (rows, link, next_cursor(raw.page, &[]))
             }
         };
@@ -134,8 +142,9 @@ impl TidalClient {
 
     /// Rewind (#129) of the first page, which holds the Shortcuts row: remembers the
     /// personal link (forgotten when the feed no longer has it) and updates the rows.
-    fn first_page_rewind(&self, rows: &mut [HomeRow], link: Option<&RewindLink>) {
-        self.rewind.set(link.map(|l| l.url.clone()));
+    async fn first_page_rewind(&self, rows: &mut [HomeRow], link: Option<&RewindLink>, since: u64) {
+        self.for_account(since, || self.rewind.set(link.map(|l| l.url.clone())))
+            .await;
         rewind::apply(rows, link);
     }
 

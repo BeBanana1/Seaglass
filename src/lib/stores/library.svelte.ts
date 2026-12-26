@@ -96,6 +96,8 @@ export async function loadLibrary(tab: LibraryTab, force = false) {
     slot.stale = false;
   } catch (e) {
     slot.stale = true;
+    // Signed out meanwhile (`clearLibrary`): nobody waits for this list anymore.
+    if (library[tab] !== slot) return;
     if (slot.items) pushToast({ level: "error", message: String(e) });
     else slot.error = String(e);
   } finally {

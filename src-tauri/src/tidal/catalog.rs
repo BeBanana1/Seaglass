@@ -116,6 +116,7 @@ impl TidalClient {
         &self,
         known: Option<&str>,
     ) -> Result<Option<LibraryList<TrackEntry>>> {
+        let since = self.account_mark();
         let now = revision::now_secs();
         let known = known.and_then(|r| revision::usable(r, now));
         let read = self.favorites_since("tracks", known).await?;
@@ -123,11 +124,12 @@ impl TidalClient {
             return Ok(None);
         };
         let etag = raw.revision.clone();
-        self.availability.record(
-            raw.items
-                .iter()
-                .map(|f| (f.item.track_id(), f.item.streamable())),
-        );
+        self.for_account(since, || {
+            let entries = raw.items.iter();
+            self.availability
+                .record(entries.map(|f| (f.item.track_id(), f.item.streamable())));
+        })
+        .await;
         let mut list = map_list(raw, |items| {
             self.remember_entries(raw::favorite_entries(items))
         });
@@ -135,37 +137,43 @@ impl TidalClient {
         // Full list: it is authoritative for the hearts (likes made on another device).
         if !list.truncated {
             let ids = list.items.iter().map(|e| e.track.id).collect();
-            self.likes.replace(LikedKind::Tracks(ids));
+            self.for_account(since, || self.likes.replace(LikedKind::Tracks(ids)))
+                .await;
         }
         Ok(Some(list))
     }
 
     pub async fn favorite_albums(&self) -> Result<LibraryList<AlbumSummary>> {
+        let since = self.account_mark();
         let raw: LibraryList<RawFavorite<RawAlbumFull>> = self.favorites("albums").await?;
         let list: LibraryList<AlbumSummary> = map_list(raw, |items| {
             items.into_iter().map(|f| f.item.into()).collect()
         });
         if !list.truncated {
             let ids = list.items.iter().map(|a| a.id).collect();
-            self.likes.replace(LikedKind::Albums(ids));
+            self.for_account(since, || self.likes.replace(LikedKind::Albums(ids)))
+                .await;
         }
         Ok(list)
     }
 
     pub async fn favorite_artists(&self) -> Result<LibraryList<ArtistSummary>> {
+        let since = self.account_mark();
         let raw: LibraryList<RawFavorite<RawArtistFull>> = self.favorites("artists").await?;
         let list: LibraryList<ArtistSummary> = map_list(raw, |items| {
             items.into_iter().map(|f| f.item.into()).collect()
         });
         if !list.truncated {
             let ids = list.items.iter().map(|a| a.id).collect();
-            self.likes.replace(LikedKind::Artists(ids));
+            self.for_account(since, || self.likes.replace(LikedKind::Artists(ids)))
+                .await;
         }
         Ok(list)
     }
 
     /// Playlists created by the user and followed playlists.
     pub async fn library_playlists(&self) -> Result<LibraryList<PlaylistSummary>> {
+        let since = self.account_mark();
         let user = self.user_id().await?;
         let raw: LibraryList<RawPlaylistEntry> = self
             .get_list(
@@ -184,9 +192,9 @@ impl TidalClient {
         // Only other people's playlists can be followed; yours have no button.
         if !list.truncated {
             let followed = list.items.iter().filter(|p| !p.mine);
-            self.likes.replace(LikedKind::Playlists(
-                followed.map(|p| p.uuid.clone()).collect(),
-            ));
+            let uuids = followed.map(|p| p.uuid.clone()).collect();
+            self.for_account(since, || self.likes.replace(LikedKind::Playlists(uuids)))
+                .await;
         }
         Ok(list)
     }

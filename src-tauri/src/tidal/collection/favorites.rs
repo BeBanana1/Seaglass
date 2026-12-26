@@ -17,6 +17,7 @@ impl TidalClient {
         if let Some(ids) = self.likes.get() {
             return Ok(ids);
         }
+        let since = self.account_mark();
         let user = self.user_id().await?;
         let path = format!("users/{user}/favorites/ids");
         let (raw, mixes) = tokio::try_join!(
@@ -25,13 +26,14 @@ impl TidalClient {
         )?;
         let mut ids = raw.into_ids();
         ids.mixes = mixes;
-        self.likes.load(ids);
+        self.for_account(since, || self.likes.load(ids)).await;
         Ok(self.likes.get().unwrap_or_default())
     }
 
     /// Adds to the favorites or removes: POST `users/{id}/favorites/<type>` (form `trackIds`,
     /// `albumIds`, `artistIds` or `uuids`), DELETE `…/<type>/<id>`.
     pub async fn set_liked(&self, target: &LikeTarget, liked: bool) -> Result<()> {
+        let since = self.account_mark();
         let user = self.user_id().await?;
         let (kind, field, id) = match target {
             LikeTarget::Track { id } => ("tracks", "trackIds", id.to_string()),
@@ -50,13 +52,15 @@ impl TidalClient {
             self.write(Method::DELETE, API_V1, &path, &[], None, None)
                 .await?;
         }
-        self.likes.set(target, liked);
+        self.for_account(since, || self.likes.set(target, liked))
+            .await;
         Ok(())
     }
 
     /// Mixes (gitea#204): PUT v2 `favorites/mixes/add?mixIds=…` or `…/remove?mixIds=…`, parameters
     /// in the query, with no body. Removing a mix that is not there also answers 200.
     async fn set_mix_liked(&self, id: &str, liked: bool) -> Result<()> {
+        let since = self.account_mark();
         let (path, query) = if liked {
             (
                 "favorites/mixes/add",
@@ -70,8 +74,9 @@ impl TidalClient {
         };
         self.write(Method::PUT, API_V2, path, &query, None, None)
             .await?;
-        self.likes
-            .set(&LikeTarget::Mix { id: id.to_owned() }, liked);
+        let target = LikeTarget::Mix { id: id.to_owned() };
+        self.for_account(since, || self.likes.set(&target, liked))
+            .await;
         Ok(())
     }
 }
