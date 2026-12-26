@@ -78,6 +78,10 @@ keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 # tauri-plugin-opener and tauri-plugin-single-instance: no extra crate to compile.
 zbus = "5"
 
+# macOS (#371): tokens in the Keychain. Without a backend, `keyring` only has an in-memory store.
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
 [target.'cfg(windows)'.dependencies]
 # Same version as the one pulled in by Tauri: nothing extra to compile.
 windows = { version = "0.62", features = [

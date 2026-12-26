@@ -116,20 +116,20 @@ impl UpdateState {
 }
 
 /// True if the app can update itself: Windows (NSIS installer), Linux
-/// launched from an AppImage.
+/// launched from an AppImage. Not macOS yet (#371): the manifest has no version for it.
 pub fn supported(app: &AppHandle) -> bool {
     #[cfg(target_os = "linux")]
     return app.env().appimage.is_some();
     #[cfg(not(target_os = "linux"))]
     {
         let _ = app;
-        true
+        cfg!(windows)
     }
 }
 
 pub fn spawn(app: AppHandle, mpv: Arc<ProcessGuard>) {
     if !supported(&app) {
-        tracing::info!("automatic updates disabled: app launched outside an AppImage");
+        tracing::info!("automatic updates disabled: macOS, or app launched outside an AppImage");
         return;
     }
     if cfg!(debug_assertions) && std::env::var(ENDPOINT_ENV).is_err() {
@@ -249,8 +249,8 @@ pub async fn check_for_updates(
 ) -> Result<Option<UpdateInfo>, String> {
     if !supported(&app) {
         return Err(tr(
-            "mises à jour automatiques indisponibles hors de l'AppImage",
-            "automatic updates are unavailable outside the AppImage",
+            "cette version de l'app ne se met pas à jour toute seule",
+            "this build of the app does not update itself",
         )
         .into());
     }

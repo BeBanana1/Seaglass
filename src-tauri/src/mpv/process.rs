@@ -20,6 +20,14 @@ const BUNDLED_MPV: &str = "mpv.exe";
 #[cfg(not(windows))]
 const BUNDLED_MPV: &str = "mpv";
 
+/// Start of the pipe's or socket's name. macOS (#371) refuses a socket path over 103 bytes, and
+/// its per-user temporary folder (`/var/folders/…/T/`) already takes 49: a longer prefix would
+/// not fit next to the process id and the random part.
+#[cfg(not(target_os = "macos"))]
+const PIPE_PREFIX: &str = "seaglass-mpv-";
+#[cfg(target_os = "macos")]
+const PIPE_PREFIX: &str = "sg-";
+
 static PIPE_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// `<pid>-<seq>-<128 random bits>`, generated per spawn so a restarted mpv never collides
@@ -36,7 +44,7 @@ fn new_pipe_id() -> String {
 /// Fresh IPC pipe path for one mpv launch, shared by `spawn` and `ipc::connect`.
 #[cfg(windows)]
 pub fn new_pipe_name() -> String {
-    format!(r"\\.\pipe\seaglass-mpv-{}", new_pipe_id())
+    format!(r"\\.\pipe\{PIPE_PREFIX}{}", new_pipe_id())
 }
 
 /// Outside Windows, mpv expects the path of a Unix socket, preferably in `XDG_RUNTIME_DIR`.
@@ -46,7 +54,7 @@ pub fn new_pipe_name() -> String {
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);
-    dir.join(format!("seaglass-mpv-{}.sock", new_pipe_id()))
+    dir.join(format!("{PIPE_PREFIX}{}.sock", new_pipe_id()))
         .to_string_lossy()
         .into_owned()
 }
@@ -55,7 +63,8 @@ pub fn new_pipe_name() -> String {
 /// to the `mpv` in `PATH` only exists in debug (gitea#261): in an installed build, Windows would
 /// also search the current folder, and an `mpv.exe` placed there would start instead of
 /// the installer's. On Linux (gitea#17), mpv comes from the system and `execvp` only searches
-/// `PATH`: the fallback also applies in release.
+/// `PATH`: the fallback also applies in release. On macOS (#371), it only helps an app started from
+/// a terminal: one opened from the Finder does not have Homebrew's folder in its `PATH`.
 fn executable() -> Result<PathBuf> {
     if let Some(path) = std::env::var_os("SEAGLASS_MPV_PATH") {
         return Ok(PathBuf::from(path));
@@ -207,7 +216,7 @@ fn die_with_parent(cmd: &mut Command) {
 /// Tauri exits the process without running destructors: `kill_on_drop` is not enough,
 /// hence the explicit call to `kill` on `RunEvent::Exit` (and before an update is
 /// installed). On a crash, the Job Object (`job.rs`) stops mpv, or
-/// `PR_SET_PDEATHSIG` on Linux.
+/// `PR_SET_PDEATHSIG` on Linux; nothing does on macOS yet (#371).
 struct ActiveProcess {
     child: Child,
     #[cfg(not(windows))]
@@ -325,7 +334,17 @@ mod tests {
         let b = new_pipe_name();
         assert_ne!(a, b);
         let pid = std::process::id().to_string();
-        let suffix = a.split(&format!("seaglass-mpv-{pid}-")).nth(1).unwrap();
+        let suffix = a.split(&format!("{PIPE_PREFIX}{pid}-")).nth(1).unwrap();
         assert!(suffix.len() >= 34, "{a}");
+    }
+
+    /// The system accepts the path: too long, mpv could not create its socket (#371).
+    #[cfg(not(windows))]
+    #[test]
+    fn socket_path_is_short_enough() {
+        let path = new_pipe_name();
+        let socket = std::os::unix::net::UnixListener::bind(&path);
+        let _ = std::fs::remove_file(&path);
+        assert!(socket.is_ok(), "{path} ({} bytes): {socket:?}", path.len());
     }
 }

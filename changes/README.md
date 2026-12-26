@@ -13,8 +13,8 @@ one line per entry, each starting with `- `, written like the entries of
 ```
 
 - Users read these lines in the app and on the download page: say what changes for them.
-- A prefix limits an entry to one platform: `Android:`, `Windows:`, `Linux:` or `Desktop:`
-  (Windows and Linux). Without a prefix, it applies to all.
+- A prefix limits an entry to one platform: `Android:`, `Windows:`, `Linux:`, `macOS:` or
+  `Desktop:` (Windows, Linux and macOS). Without a prefix, it applies to all.
 - Nothing visible for users (refactoring, tests in `src-tauri/`)? Write a `- chore: …` entry: it
   goes to the log, but is never shown.
 - No file needed for documentation, CI, scripts, the website or the relay.

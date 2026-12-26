@@ -10,8 +10,8 @@ Up to 0.5.106, an issue number `#n` is one of the former Gitea tracker; from 0.5
 one of GitHub.
 
 This log is also shown in the app (Settings › About, gitea#340). An entry specific to
-a platform starts with `Android:`, `Windows:`, `Linux:` or `Desktop:` (Windows and
-Linux) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
+a platform starts with `Android:`, `Windows:`, `Linux:`, `macOS:` or `Desktop:` (Windows,
+Linux and macOS) and is only shown there; without a prefix, it applies to all. `chore:` entries are not
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`; up to 0.5.238, the
 versions without it are intermediate ones, included in the next published version.
 
