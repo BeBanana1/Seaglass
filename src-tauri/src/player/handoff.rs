@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::actor::Player;
 use super::queue::Queue;
-use crate::store::sanitize_track;
+use crate::store::sync::sanitize_track;
 use crate::tidal::models::Track;
 
 /// Upcoming context tracks whose metadata travels (the UI shows 50).
