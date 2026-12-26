@@ -57,7 +57,7 @@ pub async fn set_relay_settings(
     state: State<'_, AppState>,
     change: RelayChange,
 ) -> CmdResult<RelayView> {
-    relay_settings::update(state.store.as_deref(), change).await
+    relay_settings::update(state.store.clone(), change).await
 }
 
 /// Starts the Jam (or returns the one that is running): address and code to give to the guests.

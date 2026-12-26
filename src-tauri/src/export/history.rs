@@ -2,21 +2,28 @@
 //! back, and a CSV for spreadsheets. Same content as a batch of the history sync (gitea#430),
 //! whole, so the same checks and the same merge apply to a file read back.
 
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{HashMap, HashSet};
+use std::fmt;
 
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, Deserializer as _, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::value::RawValue;
 use thiserror::Error;
 
 use super::{File, csv, iso_ms, names};
-use crate::store::PlayBatch;
-use crate::tidal::models::Track;
+use crate::store::{MAX_PLAYS, PlayBatch, SyncPlay};
+use crate::tidal::models::{AlbumSummary, Track};
 use crate::utc::Utc;
 
 /// Version of the `listening-history.json` format, to raise if older versions of the app would
 /// misread it.
 const FORMAT: u32 = 1;
+/// Largest file read (#350), like the page before it sends one. A full history is 23 MB
+/// (`docs/player.md`).
+const MAX_FILE: usize = 200 * 1024 * 1024;
+/// Most plays kept.
+const KEPT: usize = MAX_PLAYS as usize;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,16 +35,31 @@ struct Written<'a> {
     history: &'a PlayBatch,
 }
 
-/// The lists stay raw: a play this version cannot read (a source added since) is left out, not
-/// the whole file.
+/// The lists stay text, read one item at a time (`each`): a play this version cannot read (a source
+/// added since) is left out, not the whole file, and nothing is held but what is kept.
 #[derive(Deserialize)]
-struct Read {
+struct Read<'a> {
     format: u32,
-    plays: Vec<Value>,
-    #[serde(default)]
-    tracks: Vec<Value>,
-    #[serde(default)]
-    albums: Vec<Value>,
+    #[serde(borrow)]
+    plays: &'a RawValue,
+    #[serde(borrow, default)]
+    tracks: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    albums: Option<&'a RawValue>,
+}
+
+/// What a file holds.
+#[derive(Debug, Default, PartialEq)]
+pub struct Found {
+    /// The most recent plays, as many as the history keeps, oldest first, checked
+    /// (`PlayBatch::checked`), with their records.
+    pub history: PlayBatch,
+    /// Several times in the file.
+    pub duplicates: usize,
+    /// Older than all those of `history`, which is full.
+    pub too_old: usize,
+    /// Unreadable, or with an impossible date or duration.
+    pub invalid: usize,
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -46,6 +68,8 @@ pub enum HistoryFileError {
     Unknown,
     #[error("format {0}, newer than this version")]
     Newer(u32),
+    #[error("too large")]
+    TooLarge,
 }
 
 /// The two files, for plays already in the wanted order.
@@ -68,35 +92,129 @@ pub fn files(history: &PlayBatch, now: Utc) -> Result<[File; 2], serde_json::Err
     ])
 }
 
-/// The history in `text`, and how many of its plays could not be read. Not checked yet
-/// (`PlayBatch::checked`).
-pub fn read(text: &str) -> Result<(PlayBatch, usize), HistoryFileError> {
-    // A file saved again by an editor may start with a byte order mark.
-    let text = text.trim_start_matches(super::BOM);
-    let file: Read = serde_json::from_str(text).map_err(|e| {
+/// The history in `text`. `now_ms` and `is_uuid`: for the checks (`PlayBatch::checked`).
+pub fn read(
+    text: &str,
+    now_ms: i64,
+    is_uuid: impl Fn(&str) -> bool,
+) -> Result<Found, HistoryFileError> {
+    if text.len() > MAX_FILE {
+        return Err(HistoryFileError::TooLarge);
+    }
+    let unknown = |e: serde_json::Error| {
         tracing::info!("listening history file not read: {e}");
         HistoryFileError::Unknown
-    })?;
+    };
+    // A file saved again by an editor may start with a byte order mark.
+    let text = text.trim_start_matches(super::BOM);
+    let file: Read = serde_json::from_str(text).map_err(unknown)?;
     match file.format {
         0 => return Err(HistoryFileError::Unknown),
         1..=FORMAT => {}
         newer => return Err(HistoryFileError::Newer(newer)),
     }
-    let total = file.plays.len();
+    let mut found = Newest::default();
+    let mut invalid = 0;
+    each(file.plays, |play: Option<SyncPlay>| {
+        match play.and_then(|p| p.checked(now_ms, &is_uuid)) {
+            Some(play) => found.add(play),
+            None => invalid += 1,
+        }
+    })
+    .map_err(unknown)?;
+    found.cut();
+    let mut plays = found.plays;
+    plays.reverse();
+
+    let track_ids = plays.iter().map(|p| p.track_id).collect();
+    let album_ids = plays.iter().filter_map(|p| p.album_id).collect();
+    let tracks = records(file.tracks, track_ids, |t: &Track| t.id.0).map_err(unknown)?;
+    let albums = records(file.albums, album_ids, |a: &AlbumSummary| a.id).map_err(unknown)?;
     let history = PlayBatch {
-        plays: readable(file.plays),
-        tracks: readable(file.tracks),
-        albums: readable(file.albums),
+        plays,
+        tracks,
+        albums,
     };
-    let unreadable = total - history.plays.len();
-    Ok((history, unreadable))
+    Ok(Found {
+        history: history.checked(now_ms, &is_uuid),
+        duplicates: found.duplicates,
+        too_old: found.too_old,
+        invalid,
+    })
 }
 
-fn readable<T: DeserializeOwned>(values: Vec<Value>) -> Vec<T> {
-    values
-        .into_iter()
-        .filter_map(|v| serde_json::from_value(v).ok())
-        .collect()
+/// The `KEPT` most recent of the plays added, once each.
+#[derive(Default)]
+struct Newest {
+    plays: Vec<SyncPlay>,
+    duplicates: usize,
+    too_old: usize,
+}
+
+impl Newest {
+    fn add(&mut self, play: SyncPlay) {
+        self.plays.push(play);
+        if self.plays.len() >= 2 * KEPT {
+            self.cut();
+        }
+    }
+
+    /// Most recent first. A play is its track and its date, like in the store.
+    fn cut(&mut self) {
+        let all = self.plays.len();
+        self.plays
+            .sort_by_key(|p| (Reverse(p.played_at), p.track_id));
+        self.plays.dedup_by_key(|p| (p.played_at, p.track_id));
+        let distinct = self.plays.len();
+        self.plays.truncate(KEPT);
+        self.duplicates += all - distinct;
+        self.too_old += distinct - self.plays.len();
+    }
+}
+
+/// The records of `wanted` in a list, the first one of each.
+fn records<T: DeserializeOwned>(
+    list: Option<&RawValue>,
+    mut wanted: HashSet<u64>,
+    id: impl Fn(&T) -> u64,
+) -> serde_json::Result<Vec<T>> {
+    let mut found = Vec::new();
+    if let Some(list) = list {
+        each(list, |record: Option<T>| {
+            if let Some(record) = record.filter(|r| wanted.remove(&id(r))) {
+                found.push(record);
+            }
+        })?;
+    }
+    Ok(found)
+}
+
+/// Gives each item of a list to `take`, `None` if it is not a readable `T`. Fails if `list` is not
+/// a list.
+fn each<T: DeserializeOwned>(
+    list: &RawValue,
+    take: impl FnMut(Option<T>),
+) -> serde_json::Result<()> {
+    struct Items<F>(F);
+
+    impl<'de, F: FnMut(&'de RawValue)> Visitor<'de> for Items<F> {
+        type Value = ();
+
+        fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+            f.write_str("a list")
+        }
+
+        fn visit_seq<A: SeqAccess<'de>>(mut self, mut items: A) -> Result<(), A::Error> {
+            while let Some(item) = items.next_element()? {
+                (self.0)(item);
+            }
+            Ok(())
+        }
+    }
+
+    let mut take = take;
+    let items = Items(|item: &RawValue| take(serde_json::from_str(item.get()).ok()));
+    serde_json::Deserializer::from_str(list.get()).deserialize_seq(items)
 }
 
 fn plays_csv(history: &PlayBatch) -> String {
@@ -146,7 +264,8 @@ mod tests {
     use super::*;
     use crate::commands::settings::pins::is_uuid;
     use crate::store::{Play, PlayFormat, Store};
-    use crate::tidal::models::{AlbumRef, AlbumSummary, ArtistRef, TrackId};
+    use crate::tidal::models::{AlbumRef, ArtistRef, TrackId};
+    use serde_json::Value;
 
     const NOW: i64 = 1_793_276_645_123;
 
@@ -222,10 +341,13 @@ mod tests {
 
     /// What the import command does with a file.
     fn import(store: &Store, text: &str) -> usize {
-        let (history, unreadable) = read(text).unwrap();
-        assert_eq!(unreadable, 0);
-        let restored = store.restore_plays(history.checked(NOW, is_uuid)).unwrap();
-        restored.added
+        let found = read(text, NOW, is_uuid).unwrap();
+        assert_eq!(found.invalid, 0);
+        store.restore_plays(found.history).unwrap().added
+    }
+
+    fn refused(text: &str) -> HistoryFileError {
+        read(text, NOW, is_uuid).unwrap_err()
     }
 
     #[test]
@@ -264,26 +386,53 @@ mod tests {
         let [json, _] = written(&store);
         let mut doc: Value = serde_json::from_str(&json.content).unwrap();
         doc["plays"][0]["source"] = serde_json::json!({ "kind": "hologram" });
-        let (history, unreadable) = read(&doc.to_string()).unwrap();
-        assert_eq!((history.plays.len(), unreadable), (1, 1));
+        let found = read(&doc.to_string(), NOW, is_uuid).unwrap();
+        assert_eq!((found.history.plays.len(), found.invalid), (1, 1));
+        // Nor a record without its play.
+        assert_eq!(found.history.tracks.len(), 1);
+    }
+
+    /// #350: whatever the file holds, no more than a full history is kept, the most recent plays.
+    #[test]
+    fn only_the_most_recent_plays_of_a_file_are_kept() {
+        let device = "00000000-0000-4000-8000-000000000000";
+        let line = |track: usize, at: usize| {
+            format!(r#"{{"device":"{device}","trackId":{track},"playedAt":{at}}}"#)
+        };
+        // Oldest first, more than one cut, then one again and an impossible date.
+        let count = 2 * KEPT + 10;
+        let mut plays: Vec<String> = (0..count).map(|at| line(1, at)).collect();
+        plays.push(line(1, count - 1));
+        plays.push(line(2, usize::MAX / 4));
+        let text = format!(r#"{{ "plays": [{}], "format": 1 }}"#, plays.join(","));
+        let found = read(&text, NOW, is_uuid).unwrap();
+        let kept: Vec<i64> = found.history.plays.iter().map(|p| p.played_at).collect();
+        assert_eq!(kept.len(), KEPT);
+        assert_eq!(kept.first(), Some(&((count - KEPT) as i64)));
+        assert_eq!(kept.last(), Some(&(count as i64 - 1)));
+        assert_eq!(
+            (found.duplicates, found.too_old, found.invalid),
+            (1, count - KEPT, 1)
+        );
     }
 
     #[test]
     fn another_file_is_refused() {
-        assert_eq!(read("").unwrap_err(), HistoryFileError::Unknown);
+        assert_eq!(refused(""), HistoryFileError::Unknown);
+        assert_eq!(refused("played_at,tidal_id"), HistoryFileError::Unknown);
         assert_eq!(
-            read("played_at,tidal_id").unwrap_err(),
+            refused(r#"{ "format": 1, "plays": {} }"#),
             HistoryFileError::Unknown
         );
         // The library export next to it.
         let library = r#"{ "format": 1, "app": "Seaglass", "likedTracks": { "items": [] } }"#;
-        assert_eq!(read(library).unwrap_err(), HistoryFileError::Unknown);
+        assert_eq!(refused(library), HistoryFileError::Unknown);
         assert_eq!(
-            read(r#"{ "format": 0, "plays": [] }"#).unwrap_err(),
+            refused(r#"{ "format": 0, "plays": [] }"#),
             HistoryFileError::Unknown
         );
         assert_eq!(
-            read(r#"{ "format": 2, "plays": [] }"#).unwrap_err(),
+            refused(r#"{ "format": 2, "plays": [] }"#),
             HistoryFileError::Newer(2)
         );
     }
@@ -291,7 +440,7 @@ mod tests {
     #[test]
     fn a_file_saved_again_with_a_mark_is_read() {
         let text = "\u{feff}{ \"format\": 1, \"plays\": [] }";
-        assert_eq!(read(text).unwrap(), (PlayBatch::default(), 0));
+        assert_eq!(read(text, NOW, is_uuid).unwrap(), Found::default());
     }
 
     #[test]

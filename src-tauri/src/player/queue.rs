@@ -18,6 +18,8 @@ use crate::tidal::models::TrackId;
 use entry::{Entry, Origin};
 
 const HISTORY_MAX: usize = 500;
+/// Most tracks in the manual queue: as many as one command can add (`commands/player.rs`).
+pub const MANUAL_MAX: usize = 10_000;
 /// Recent history tracks kept out of an automatic radio (gitea#78).
 const RADIO_RECENT: usize = 100;
 
@@ -134,18 +136,23 @@ impl Queue {
     }
 
     /// "Play next".
+    #[cfg(test)]
     pub fn play_next(&mut self, id: TrackId) {
         self.enqueue(&[id], true);
     }
 
     /// "Add to queue".
+    #[cfg(test)]
     pub fn add_to_queue(&mut self, id: TrackId) {
         self.enqueue(&[id], false);
     }
 
     /// Adds several tracks to the manual queue keeping their order (album, playlist): at
-    /// the head with `next` ("Play next"), otherwise at the end ("Add to queue").
-    pub fn enqueue(&mut self, ids: &[TrackId], next: bool) {
+    /// the head with `next` ("Play next"), otherwise at the end ("Add to queue"). Stops at
+    /// `MANUAL_MAX` (#350); returns how many were added.
+    pub fn enqueue(&mut self, ids: &[TrackId], next: bool) -> usize {
+        let room = MANUAL_MAX.saturating_sub(self.manual.len());
+        let ids = &ids[..ids.len().min(room)];
         if next {
             // `push_front` track by track would reverse the order: start from the last one.
             for &id in ids.iter().rev() {
@@ -155,6 +162,7 @@ impl Queue {
             self.manual
                 .extend(ids.iter().map(|&id| Entry::new(id, Origin::Manual)));
         }
+        ids.len()
     }
 
     pub fn remove_manual(&mut self, index: usize) -> bool {

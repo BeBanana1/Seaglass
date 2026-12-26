@@ -25,11 +25,14 @@ pub async fn linked_computer(state: State<'_, AppState>) -> CmdResult<Option<Lin
     let Some(link) = handoff::load().await? else {
         return Ok(None);
     };
-    let synced_at = state
-        .store
-        .as_ref()
-        .and_then(|s| s.sync_state().ok())
-        .and_then(|s| s.synced_at);
+    let synced_at = match state.store.clone() {
+        Some(store) => tokio::task::spawn_blocking(move || store.sync_state())
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .and_then(|s| s.synced_at),
+        None => None,
+    };
     Ok(Some(LinkInfo {
         synced_at,
         ..link.info()

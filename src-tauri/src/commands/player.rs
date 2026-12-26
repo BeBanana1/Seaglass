@@ -15,6 +15,8 @@ use crate::tidal::models::TrackId;
 const MAX_CONTEXT_LEN: usize = 10_000;
 // Playing or shuffling a whole library category must stay accepted (gitea#91).
 const _: () = assert!(crate::tidal::LIBRARY_MAX <= MAX_CONTEXT_LEN);
+// So must adding one to an empty queue (#350).
+const _: () = assert!(MAX_CONTEXT_LEN <= crate::player::queue::MANUAL_MAX);
 
 /// Plays `track_ids` as the context (album, playlist, search results) from `start_index`.
 /// `shuffle`: `true` turns shuffle on and starts on a random track, `false` turns it off

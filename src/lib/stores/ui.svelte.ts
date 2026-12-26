@@ -102,11 +102,17 @@ function apply() {
   }
 }
 
+/** `ui.settings` could not be read and holds the defaults: saving them would replace every setting
+ *  (#350). */
+let unread = false;
+
 export async function initUi() {
   try {
     ui.settings = await commands.uiSettings();
-  } catch {
-    // Default values if the backend does not answer.
+  } catch (e) {
+    // Default values, until the first save reads them again.
+    unread = true;
+    console.warn("interface settings", e);
   }
   apply();
   reducedMotion?.addEventListener("change", applyMotion);
@@ -149,8 +155,9 @@ export function updateUiSettings(change: Partial<UiSettings>, reapply?: () => vo
   ui.settings = { ...before, ...change };
   reapply?.();
   return serializeUiSave(async () => {
-    const sent = { ...ui.settings };
     try {
+      await readAgain();
+      const sent = { ...ui.settings };
       await commands.setUiSettings(sent);
       for (const key of Object.keys(pendingBase) as (keyof UiSettings)[]) {
         if (latestGen[key] === gen) {
@@ -176,6 +183,20 @@ export function updateUiSettings(change: Partial<UiSettings>, reapply?: () => vo
       throw e;
     }
   });
+}
+
+/** Before a save, the settings that could not be read at launch, under the changes made since. Fails
+ *  if they still cannot. */
+async function readAgain() {
+  if (!unread) return;
+  const read = await commands.uiSettings();
+  unread = false;
+  const changed = Object.keys(pendingBase) as (keyof UiSettings)[];
+  const kept = Object.fromEntries(changed.map((key) => [key, ui.settings[key]]));
+  // What a refused save goes back to.
+  for (const key of changed) Object.assign(pendingBase, { [key]: read[key] });
+  ui.settings = { ...read, ...kept };
+  apply();
 }
 
 /** Interface animations (gitea#351), applied right away. */

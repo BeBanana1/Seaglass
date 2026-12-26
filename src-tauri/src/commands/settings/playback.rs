@@ -13,8 +13,10 @@ pub async fn playback_settings(state: State<'_, AppState>) -> CmdResult<Playback
     let Some(store) = state.store.clone() else {
         return Ok(PlaybackSettings::default());
     };
-    tokio::task::spawn_blocking(move || PlaybackSettings::load(Some(&store)))
+    // The page saves back what it reads here: an unreadable database is not the defaults (#350).
+    tokio::task::spawn_blocking(move || PlaybackSettings::try_load(&store))
         .await
+        .map_err(err)?
         .map_err(err)
 }
 
@@ -25,12 +27,7 @@ pub async fn playback_settings(state: State<'_, AppState>) -> CmdResult<Playback
 pub async fn quality_cap(
     state: State<'_, AppState>,
 ) -> CmdResult<Option<crate::player::QualityCap>> {
-    let settings = match state.store.clone() {
-        Some(store) => tokio::task::spawn_blocking(move || PlaybackSettings::load(Some(&store)))
-            .await
-            .map_err(err)?,
-        None => PlaybackSettings::default(),
-    };
+    let settings = PlaybackSettings::read(state.store.clone()).await;
     Ok(crate::player::current_cap(&settings).await)
 }
 

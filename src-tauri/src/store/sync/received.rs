@@ -15,6 +15,26 @@ const MAX_URL_CHARS: usize = 500;
 /// A play dated more than a day in the future is refused (a broken clock).
 const FUTURE_MS: i64 = 24 * 3600 * 1000;
 
+impl SyncPlay {
+    /// `None` if the device, the date or the duration is impossible; names cut, the source cleaned.
+    pub fn checked(self, now_ms: i64, is_uuid: impl Fn(&str) -> bool) -> Option<Self> {
+        let valid = is_uuid(&self.device)
+            && (0..=now_ms + FUTURE_MS).contains(&self.played_at)
+            && self
+                .duration
+                .is_none_or(|d| (0..=7 * 24 * 3600).contains(&d))
+            && self.track_id <= i64::MAX as u64
+            && self.album_id.is_none_or(|id| id <= i64::MAX as u64)
+            && self.artist_id.is_none_or(|id| id <= i64::MAX as u64);
+        valid.then(|| Self {
+            artist: self.artist.map(|a| cut(a, MAX_ARTIST_CHARS)),
+            source: self.source.and_then(|s| s.sanitize(&is_uuid)),
+            format: self.format.and_then(PlayFormat::sanitize),
+            ..self
+        })
+    }
+}
+
 impl PlayBatch {
     /// A batch received from another device, checked: `None` if it is too large.
     pub fn received(self, now_ms: i64, is_uuid: impl Fn(&str) -> bool) -> Option<Self> {
@@ -25,26 +45,13 @@ impl PlayBatch {
         Some(self.checked(now_ms, is_uuid))
     }
 
-    /// Invalid plays (device, date, duration) are dropped, names cut, the source cleaned. Also
-    /// for a history read from a file (#346), which has no size limit.
+    /// Invalid plays are dropped (`SyncPlay::checked`), and so are the records no play uses. Also
+    /// for a history read from a file (#346), which can be larger than a batch.
     pub fn checked(self, now_ms: i64, is_uuid: impl Fn(&str) -> bool) -> Self {
         let plays: Vec<SyncPlay> = self
             .plays
             .into_iter()
-            .filter(|p| {
-                is_uuid(&p.device)
-                    && (0..=now_ms + FUTURE_MS).contains(&p.played_at)
-                    && p.duration.is_none_or(|d| (0..=7 * 24 * 3600).contains(&d))
-                    && p.track_id <= i64::MAX as u64
-                    && p.album_id.is_none_or(|id| id <= i64::MAX as u64)
-                    && p.artist_id.is_none_or(|id| id <= i64::MAX as u64)
-            })
-            .map(|p| SyncPlay {
-                artist: p.artist.map(|a| cut(a, MAX_ARTIST_CHARS)),
-                source: p.source.and_then(|s| s.sanitize(&is_uuid)),
-                format: p.format.and_then(PlayFormat::sanitize),
-                ..p
-            })
+            .filter_map(|p| p.checked(now_ms, &is_uuid))
             .collect();
         let wanted_tracks: HashSet<u64> = plays.iter().map(|p| p.track_id).collect();
         let wanted_albums: HashSet<u64> = plays.iter().filter_map(|p| p.album_id).collect();

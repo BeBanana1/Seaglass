@@ -23,7 +23,7 @@ use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 
 use super::RemoteSite;
 use super::api::{Owner, Remote};
-use crate::handoff::sealed::{self, Replay, TunnelKey};
+use crate::handoff::sealed::{self, Refused, Replay, TunnelKey};
 use crate::jam::protocol::{FromDevice, ToDevice};
 use crate::jam::relay::RelayConfig;
 use crate::tls;
@@ -122,14 +122,20 @@ async fn answer<R: Remote>(
         // Wrong key (phone linked before a "New code") or damaged packet.
         return (403, r#"{"error":"key"}"#.to_owned());
     };
-    let fresh = replay
+    let now = now_ms();
+    let verdict = replay
         .lock()
-        .map(|mut r| r.accept(nonce, request.at, now_ms()))
-        .unwrap_or(false);
-    let response = if !fresh {
+        .map_err(|_| Refused::Seen)
+        .and_then(|mut r| r.check(nonce, request.at, now));
+    let response = if let Err(refused) = verdict {
         sealed::Response {
             status: 409,
-            body: r#"{"error":"replay"}"#.to_owned(),
+            body: match refused {
+                // Like on the local network (`api/lan.rs`): the phone tries again with this
+                // computer's time. Sealed for its request, so the relay cannot forge it (#350).
+                Refused::Stale => serde_json::json!({ "error": "clock", "now": now }).to_string(),
+                Refused::Seen => r#"{"error":"replay"}"#.to_owned(),
+            },
         }
     } else if !allowed(&request.path) {
         sealed::Response {

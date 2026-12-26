@@ -179,24 +179,26 @@ impl Store {
     /// Adds the received plays missing here; returns how many. Plays that came from `own` (this
     /// device) are ignored: if one is missing, it was deleted here.
     pub fn merge_plays(&self, batch: &PlayBatch, own: &str) -> Result<usize> {
-        let (added, _) = self.insert_plays(
+        self.insert_plays(
             batch.plays.iter().filter(|p| p.device != own),
             batch.tracks.iter(),
             batch.albums.iter(),
             own,
-        )?;
-        Ok(added)
+            true,
+        )
+        .map(|(added, _)| added)
     }
 
-    /// Adds the plays missing here, with their records, which do not replace those from here.
-    /// Beyond the limit, the oldest plays then go, maybe some of these. Returns how many were added
-    /// and their ids, which no other play shares: they are added in one transaction.
+    /// Adds the plays missing here, with their records, which do not replace those from here. With
+    /// `pruned`, the oldest plays beyond the limit then go, maybe some of these. Returns how many
+    /// were added and their ids, which no other play shares: they are added in one transaction.
     fn insert_plays<'a>(
         &self,
         plays: impl Iterator<Item = &'a SyncPlay>,
         tracks: impl Iterator<Item = &'a Track>,
         albums: impl Iterator<Item = &'a AlbumSummary>,
         own: &str,
+        pruned: bool,
     ) -> Result<(usize, RangeInclusive<i64>)> {
         let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
         let tx = db.conn.transaction()?;
@@ -255,7 +257,9 @@ impl Store {
             for album in albums {
                 insert_album.execute(params![album.id as i64, serde_json::to_string(album)?])?;
             }
-            prune(&tx)?;
+            if pruned {
+                prune(&tx)?;
+            }
         }
         tx.commit()?;
         // None added: an empty range.

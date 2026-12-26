@@ -204,10 +204,6 @@ impl UiSettings {
 
 /// Saved settings; a field that cannot be read (another version's value) takes its default
 /// (`Store::load_fields`).
-pub(crate) fn load(state: &AppState) -> UiSettings {
-    load_from(state.store.as_deref())
-}
-
 pub(crate) fn load_from(store: Option<&Store>) -> UiSettings {
     let Some(store) = store else {
         return UiSettings::default();
@@ -224,8 +220,8 @@ fn try_load(store: &Store) -> crate::store::Result<UiSettings> {
     Ok(settings)
 }
 
-/// `load`, off the async workers: a read may wait on SQLite's lock (#269).
-pub(super) async fn read(state: &AppState) -> UiSettings {
+/// `load_from`, off the async workers: a read may wait on SQLite's lock (#269).
+pub(crate) async fn read(state: &AppState) -> UiSettings {
     let store = state.store.clone();
     tokio::task::spawn_blocking(move || load_from(store.as_deref()))
         .await
@@ -266,7 +262,12 @@ async fn save(state: &AppState, settings: &UiSettings) -> CmdResult<()> {
 
 #[tauri::command]
 pub async fn ui_settings(state: State<'_, AppState>) -> CmdResult<UiSettings> {
-    Ok(read(&state).await)
+    // A database that cannot be read is an error: the page would show the defaults, and its next
+    // save would replace every setting with them (#350).
+    match &state.store {
+        Some(_) => read_to_change(&state).await,
+        None => Ok(UiSettings::default()),
+    }
 }
 
 /// Deserializing `settings` validates the theme: an unknown value is refused.

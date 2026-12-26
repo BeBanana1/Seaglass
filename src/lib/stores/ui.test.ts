@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Pin, UiSettings } from "../ipc";
 
 // Interface settings saves (#271): one at a time, in order, and a refused one only undoes
 // its own fields.
 const mocks = vi.hoisted(() => ({
+  uiSettings: vi.fn(),
   setUiSettings: vi.fn(),
   setPins: vi.fn(),
   setHomeLayout: vi.fn(),
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../ipc", () => ({ commands: mocks }));
 
 const {
+  initUi,
   ui,
   updateUiSettings,
   togglePin,
@@ -34,6 +36,38 @@ beforeEach(() => {
   mocks.setPins.mockReset();
   mocks.setPins.mockResolvedValue([]);
   ui.settings = { ...ui.settings, zoom: 100, discord: false, pins: [] };
+});
+
+describe("settings that could not be read at launch (#350)", () => {
+  // `apply` writes the theme on the page.
+  beforeEach(() => {
+    const root = { dataset: {}, style: { setProperty() {}, removeProperty() {} } };
+    vi.stubGlobal("document", { documentElement: root });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("are read again before a save, never replaced by the defaults", async () => {
+    const saved = { ...ui.settings, zoom: 125, easterEggs: false };
+    mocks.uiSettings.mockRejectedValueOnce("locked");
+    await initUi();
+    expect(ui.settings.zoom).toBe(100);
+
+    // Still unreadable: nothing is saved, the change is undone.
+    mocks.uiSettings.mockRejectedValueOnce("locked");
+    await expect(updateUiSettings({ discord: true })).rejects.toBe("locked");
+    expect(mocks.setUiSettings).not.toHaveBeenCalled();
+    expect(ui.settings.discord).toBe(false);
+
+    mocks.uiSettings.mockResolvedValueOnce(saved);
+    await updateUiSettings({ discord: true });
+    expect(sent(0)).toEqual({ ...saved, discord: true });
+    expect(ui.settings).toEqual({ ...saved, discord: true });
+
+    // Read once: the next save goes straight on.
+    await updateUiSettings({ zoom: 90 });
+    expect(mocks.uiSettings).toHaveBeenCalledTimes(3);
+    expect(sent(1)).toEqual({ ...saved, discord: true, zoom: 90 });
+  });
 });
 
 describe("updateUiSettings", () => {

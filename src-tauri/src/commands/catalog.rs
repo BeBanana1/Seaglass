@@ -259,7 +259,7 @@ pub async fn cached_home(state: State<'_, AppState>) -> CmdResult<Option<Vec<Hom
 
 async fn laid_out(state: &AppState, rows: Vec<HomeRow>) -> Vec<HomeSection> {
     let rows = with_local_row(state, rows).await;
-    settings::load(state).home.arrange(rows)
+    settings::read(state).await.home.arrange(rows)
 }
 
 /// "Listened in Seaglass" (gitea#202) at the head of the feed: the saved layout then applies
@@ -284,7 +284,8 @@ pub async fn lyrics(state: State<'_, AppState>, track_id: TrackId) -> CmdResult<
 #[tauri::command]
 pub async fn track_info(state: State<'_, AppState>, track_id: TrackId) -> CmdResult<TrackInfo> {
     let mut info = state.tidal.track_info(track_id).await.map_err(err)?;
-    let upgrade = PlaybackSettings::load(state.store.as_deref()).hires_upgrade;
+    let settings = PlaybackSettings::read(state.store.clone()).await;
+    let upgrade = settings.hires_upgrade;
     if let Some(edition) = info.hires_edition.as_mut() {
         edition.played = upgrade == HiresUpgrade::Auto
             && edition

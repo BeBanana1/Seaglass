@@ -233,7 +233,7 @@ pub async fn import_play_history(
 }
 
 fn import(store: &Store, text: &str) -> CmdResult<HistoryImport> {
-    let (history, unreadable) = export::history::read(text).map_err(|e| match e {
+    let found = export::history::read(text, now_ms(), is_uuid).map_err(|e| match e {
         HistoryFileError::Unknown => tr(
             "Ce fichier n'est pas un historique d'écoute de Seaglass : choisissez « listening-history.json » dans le dossier d'un export",
             "This file is not a Seaglass listening history: choose “listening-history.json” in the folder of an export",
@@ -242,17 +242,19 @@ fn import(store: &Store, text: &str) -> CmdResult<HistoryImport> {
             "Cet historique vient d'une version plus récente de Seaglass : mettez l'app à jour",
             "This history comes from a newer version of Seaglass: update the app",
         ),
+        HistoryFileError::TooLarge => tr(
+            "Fichier trop volumineux pour un historique d'écoute",
+            "File too large for a listening history",
+        ),
     })?;
-    let read = history.plays.len();
-    let history = history.checked(now_ms(), is_uuid);
-    let valid = history.plays.len();
-    let Restored { added, too_old } = store.restore_plays(history).map_err(err)?;
+    let valid = found.history.plays.len();
+    let Restored { added, too_old } = store.restore_plays(found.history).map_err(err)?;
     tracing::info!("listening history imported: {added} added out of {valid}, {too_old} too old");
     Ok(HistoryImport {
         added,
-        known: valid - added - too_old,
-        too_old,
-        invalid: unreadable + read - valid,
+        known: valid - added - too_old + found.duplicates,
+        too_old: too_old + found.too_old,
+        invalid: found.invalid,
     })
 }
 

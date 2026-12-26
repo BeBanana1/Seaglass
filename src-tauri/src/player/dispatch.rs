@@ -6,8 +6,10 @@ use rand::Rng;
 use super::actor::{Cmd, Opening, Player};
 use super::blind;
 use super::quality::QualityPolicy;
-use super::queue::Repeat;
+use super::queue::{MANUAL_MAX, Repeat};
 use crate::engine::Event;
+use crate::i18n::trf;
+use crate::tidal::models::TrackId;
 
 impl Player {
     pub(super) async fn handle_cmd(&mut self, cmd: Cmd) {
@@ -38,18 +40,13 @@ impl Player {
                 }
             }
             Cmd::PlayNext(id) => {
-                self.main_queue_mut().play_next(id);
-                self.on_queue_changed().await;
+                self.enqueue(&[id], true).await;
             }
             Cmd::AddToQueue(id) => {
-                self.main_queue_mut().add_to_queue(id);
-                self.on_queue_changed().await;
+                self.enqueue(&[id], false).await;
             }
             Cmd::Enqueue { ids, next } => {
-                if !ids.is_empty() {
-                    self.main_queue_mut().enqueue(&ids, next);
-                    self.on_queue_changed().await;
-                }
+                self.enqueue(&ids, next).await;
             }
             Cmd::RemoveFromQueue(index) => {
                 let before = self.main_queue().clone();
@@ -306,6 +303,24 @@ impl Player {
         self.state.paused = paused;
         self.persist_position = true;
         self.log_paused(paused);
+    }
+
+    /// Adds to the manual queue, saying so if it was too full to take everything (#350).
+    async fn enqueue(&mut self, ids: &[TrackId], next: bool) {
+        let added = self.main_queue_mut().enqueue(ids, next);
+        if added > 0 {
+            self.on_queue_changed().await;
+        }
+        if added < ids.len() {
+            self.toast(
+                "error",
+                trf!(
+                    "File d'attente pleine : {MANUAL_MAX} titres au plus, {} non ajoutés",
+                    "Queue full: {MANUAL_MAX} tracks at most, {} not added",
+                    ids.len() - added
+                ),
+            );
+        }
     }
 
     /// Puts back the queue kept before a clear or a removal (gitea#349), if the current track is

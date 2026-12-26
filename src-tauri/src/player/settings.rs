@@ -1,6 +1,8 @@
 //! Playback settings, stored apart from the UI settings (`playback.settings` key of the
 //! `kv` table): the player reads them before launching mpv.
 
+use std::sync::Arc;
+
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -162,6 +164,13 @@ impl PlaybackSettings {
             tracing::warn!("playback settings not read, using defaults: {e}");
             Self::default()
         })
+    }
+
+    /// `load`, off the async workers: a read may wait on SQLite's lock (#350).
+    pub async fn read(store: Option<Arc<Store>>) -> Self {
+        tokio::task::spawn_blocking(move || Self::load(store.as_deref()))
+            .await
+            .unwrap_or_default()
     }
 
     /// Saved settings, before saving them again: a database that cannot be read is an error, not

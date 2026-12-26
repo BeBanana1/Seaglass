@@ -122,7 +122,10 @@ fn readable(
                     kept.pop();
                 }
             }
-            lost.push(path.to_owned());
+            lost.push(match path {
+                "" => "some items".to_owned(),
+                path => path.to_owned(),
+            });
             Some(Value::Array(kept))
         }
         Value::Object(map) if reads(&Value::Object(Map::new())) => {

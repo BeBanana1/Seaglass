@@ -4,6 +4,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use super::{BATCH, PLAY_COLUMNS, PlayBatch, SyncPlay, read_play, records};
+use crate::store::plays::prune;
 use crate::store::{Result, Store, StoreError, formats};
 
 /// What became of the plays given to `Store::restore_plays`; the others were already here.
@@ -32,13 +33,14 @@ impl Store {
 
     /// Adds the plays of an export missing here, those played on this device included. By batches:
     /// the player can write between two of them, and an import cut short can simply be done again.
+    /// Pruned once, at the end (#350): `history` is itself at most a full one (`export::history`).
     pub fn restore_plays(&self, history: PlayBatch) -> Result<Restored> {
         let own = self.device_id()?;
         let tracks: HashMap<u64, _> = history.tracks.iter().map(|t| (t.id.0, t)).collect();
         let albums: HashMap<u64, _> = history.albums.iter().map(|a| (a.id, a)).collect();
         let mut batches = Vec::new();
         for plays in history.plays.chunks(BATCH) {
-            // Only the records of these plays: pruning removes those that no play uses yet.
+            // Only the records of these plays: another write may prune those no play uses yet.
             let track_ids: BTreeSet<u64> = plays.iter().map(|p| p.track_id).collect();
             let album_ids: BTreeSet<u64> = plays.iter().filter_map(|p| p.album_id).collect();
             batches.push(self.insert_plays(
@@ -46,10 +48,14 @@ impl Store {
                 track_ids.iter().filter_map(|id| tracks.get(id).copied()),
                 album_ids.iter().filter_map(|id| albums.get(id).copied()),
                 &own,
+                false,
             )?);
         }
-        // Counted at the end: each batch can push out plays of the previous ones.
-        let db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
+        let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
+        let tx = db.conn.transaction()?;
+        prune(&tx)?;
+        tx.commit()?;
+        // Counted once pruned: some of these plays may be gone already.
         let mut still_here = db
             .conn
             .prepare("SELECT COUNT(*) FROM plays WHERE id BETWEEN ?1 AND ?2")?;

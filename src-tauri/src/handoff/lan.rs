@@ -99,6 +99,34 @@ impl Link {
             .map(|mut peers| f(peers.entry(self.base.clone()).or_default()))
     }
 
+    /// The PC's time as far as this link knows, to date a request with.
+    pub(super) fn pc_now_ms(&self) -> i64 {
+        let offset = self.peer(|p| p.offset_ms).unwrap_or(0);
+        history::now_ms().saturating_add(offset)
+    }
+
+    /// Whether this answer refuses the request for its date: the PC's time is then followed, and
+    /// the request worth sending again once. Only for a **sealed** answer (#270): in clear, anyone
+    /// on the way could give the phone a forged clock.
+    pub(super) fn follow_clock(&self, answer: &sealed::Response) -> bool {
+        if answer.status != 409 {
+            return false;
+        }
+        let Ok(refusal) = serde_json::from_str::<ClockRefusal>(&answer.body) else {
+            return false;
+        };
+        if refusal.error != "clock" {
+            return false;
+        }
+        let offset = refusal.now.saturating_sub(history::now_ms());
+        tracing::info!(
+            "Handoff: the computer's clock is {} s away, following it",
+            offset / 1000
+        );
+        self.peer(|p| p.offset_ms = offset);
+        true
+    }
+
     /// Call on the local network, sealed unless the PC predates it: (status, body) of the
     /// PC's answer as in plain HTTP.
     pub(super) async fn post_lan(
@@ -212,9 +240,8 @@ impl Link {
         let key = lan_key(&self.code).await.ok_or(Unreachable)?;
         let body = String::from_utf8_lossy(body.unwrap_or_default()).into_owned();
         for retry in [false, true] {
-            let offset = self.peer(|p| p.offset_ms).unwrap_or(0);
             let request = sealed::Request {
-                at: history::now_ms().saturating_add(offset),
+                at: self.pc_now_ms(),
                 path: format!("/{path}"),
                 code: self.code.clone(),
                 body: body.clone(),
@@ -241,16 +268,8 @@ impl Link {
                 tracing::warn!("Handoff: unreadable sealed answer from the computer");
                 Unreachable
             })?;
-            match serde_json::from_str::<ClockRefusal>(&answer.body) {
-                Ok(refusal) if answer.status == 409 && refusal.error == "clock" && !retry => {
-                    let offset = refusal.now.saturating_sub(history::now_ms());
-                    tracing::info!(
-                        "Handoff: the computer's clock is {} s away, following it",
-                        offset / 1000
-                    );
-                    self.peer(|p| p.offset_ms = offset);
-                }
-                _ => return Ok((answer.status, answer.body.into_bytes())),
+            if retry || !self.follow_clock(&answer) {
+                return Ok((answer.status, answer.body.into_bytes()));
             }
         }
         Err(Unreachable)

@@ -101,7 +101,9 @@ pub fn request(app: &tauri::AppHandle, key: String) {
 
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let pins = super::settings::load(&app.state::<crate::AppState>()).pins;
+        let pins = super::settings::read(&app.state::<crate::AppState>())
+            .await
+            .pins;
         let Some(pin) = find(&pins, &key) else {
             tracing::warn!("shortcut of a missing pin");
             return;

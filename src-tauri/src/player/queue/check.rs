@@ -3,18 +3,17 @@
 
 use std::collections::HashSet;
 
-use super::{HISTORY_MAX, Queue};
+use super::{HISTORY_MAX, MANUAL_MAX, Queue};
 
 /// Most context tracks accepted (a 10,000-track playlist goes through).
 const MAX_CONTEXT: usize = 20_000;
-/// Most manual-queue tracks accepted.
-const MAX_MANUAL: usize = 2_000;
 
 impl Queue {
-    /// Checks structural invariants (`context` / `order` permutation, `pos`, `history` cap,
-    /// `manual` cap) on a queue restored from SQLite so corrupt JSON cannot panic on indexing.
+    /// Checks structural invariants (`context` / `order` permutation, `pos`) on a queue restored
+    /// from SQLite so corrupt JSON cannot panic on indexing. A manual queue or a history that is
+    /// too long is only cut down: losing the whole queue for it would be worse (#350).
     pub fn sanitize_restored(&mut self) -> bool {
-        if self.context.len() > MAX_CONTEXT || self.manual.len() > MAX_MANUAL {
+        if self.context.len() > MAX_CONTEXT {
             return false;
         }
         if self.order.len() != self.context.len() {
@@ -35,11 +34,12 @@ impl Queue {
             let extra = self.history.len() - HISTORY_MAX;
             self.history.drain(..extra);
         }
+        self.manual.truncate(MANUAL_MAX);
         true
     }
 
-    /// The queue if it is consistent and has a current track, otherwise `None`. The history
-    /// is cut down to its usual size and the "Played from" source cleaned (`is_uuid` comes
+    /// The queue if it is consistent and has a current track, otherwise `None`. The history and the
+    /// manual queue are cut down to their usual size and the "Played from" source cleaned (`is_uuid` comes
     /// from the commands, which validate the input).
     pub fn received(mut self, is_uuid: impl Fn(&str) -> bool) -> Option<Self> {
         self.current?;
@@ -135,6 +135,17 @@ mod tests {
             q.history.last().map(|e| e.id),
             Some(TrackId(HISTORY_MAX as u64 + 9))
         );
+    }
+
+    #[test]
+    fn an_oversized_manual_queue_is_cut_down() {
+        let mut q = playing();
+        q.manual = (0..MANUAL_MAX as u64 + 3)
+            .map(|i| super::super::Entry::new(TrackId(i), super::super::Origin::Manual))
+            .collect();
+        let q = q.received(any_uuid).unwrap();
+        assert_eq!(q.manual.len(), MANUAL_MAX);
+        assert_eq!(q.manual.front().map(|e| e.id), Some(TrackId(0)));
     }
 
     #[test]
