@@ -1,1 +1,0 @@
-- chore: a pull request brings its release note as a file in `changes/`; the version number and publication date are set when the release is prepared (#340).

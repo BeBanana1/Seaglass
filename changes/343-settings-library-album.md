@@ -1,5 +1,0 @@
-- Settings: the long Application tab becomes four, Connections, System, Data and About; About opens straight on it (#343).
-- Library: albums, artists and playlists can be filtered and sorted (date added, title, artist, year, number of tracks), and each tab remembers its sort; a filter also finds the playlists filed in a folder (#343).
-- Lists: choosing a sort starts in its natural direction, titles from A to Z and the latest first (#343).
-- Album page: the artist and the HI-RES badge are no longer repeated on every track, only shown where they differ; no more empty space before the titles (#343).
-- The blind test button has a game icon and its name instead of a question mark (#343).

@@ -1,3 +1,0 @@
-- An album or the player bar no longer breaks when several artists of a track have no page on the service; their names are plain text there too (#348).
-- Closing a playlist before it has loaded no longer shows its error on another page (#348).
-- Jam: on the guest page, the volume slider follows the host again after a gesture that changed nothing, and lyrics no longer close when the track changes quickly (#348).

@@ -1,2 +1,0 @@
-- Signing in with another account no longer shows anything of the previous one: last page visited, home, library, favorites, folders or feed (#349).
-- The feed is only marked as read once it was actually displayed (#349).
