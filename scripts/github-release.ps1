@@ -27,8 +27,8 @@
   The manifests attached are copies (`release/github/`) whose addresses point to the
   release's own attachments (#141): builds compiled with the GitHub address
   (`https://github.com/<owner>/<repo>/releases/latest/download`) read them there, and so does
-  `publish-site.ps1` for the download page (windows.json, android.json, linux.json, macos.json, #232). So that
-  `latest/download/` never serves a half-uploaded release, a new release is created without
+  `publish-site.ps1` for the download page (windows.json, android.json, linux.json, macos.json,
+  #232). So that `latest/download/` never serves a half-uploaded release, a new release is created without
   being "Latest", the packages go up before the manifests, every manifest address is checked
   against the attachments, and only then the release becomes "Latest" (unless a higher `v*`
   tag exists: a rerun for an older version never moves it back). A platform missing from the
@@ -40,7 +40,8 @@
   Settings:
     SEAGLASS_GITHUB_TOKEN  token of the account that owns the release (fine-grained,
                            "Contents: Read and write" on the repository, and "Actions: Read and
-                           write" for release-macos.ps1; environment or .env, never embedded in the app by build.rs); otherwise the
+                           write" for release-macos.ps1; environment or .env, never embedded in
+                           the app by build.rs); otherwise the
                            generic Credential Manager entry "seaglass-github-token"
                            (cmdkey /generic:seaglass-github-token /user:seaglass /pass)
     SEAGLASS_GITHUB_REPO   repository `owner/name` (required; environment or .env)

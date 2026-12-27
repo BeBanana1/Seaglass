@@ -23,7 +23,8 @@
   out once (GitHub short of Macs).
 
   Keys, passwords and environment variables: those of release.ps1, release-android.ps1,
-  release-linux.ps1, release-macos.ps1 and github-release.ps1. Each step runs in its own PowerShell process;
+  release-linux.ps1, release-macos.ps1 and github-release.ps1. Each step runs in its own
+  PowerShell process;
   the first one that fails stops everything.
 
 .EXAMPLE

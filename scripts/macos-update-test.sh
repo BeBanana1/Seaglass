@@ -104,10 +104,11 @@ with timeout of 60 seconds
         set frontmost to true
         repeat with element in (entire contents of window 1)
             try
-                if role of element is "AXButton" and ¬
-                    (name of element is "Install and restart" or description of element is "Install and restart") then
-                    click element
-                    return "clicked"
+                if role of element is "AXButton" then
+                    if {name of element, description of element} contains "Install and restart" then
+                        click element
+                        return "clicked"
+                    end if
                 end if
             end try
         end repeat
