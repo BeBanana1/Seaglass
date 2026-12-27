@@ -118,6 +118,9 @@ jobs:
       # bundled into what ships, and the e2e package has its own lockfile. The website's is
       # audited by the `site` job, which is not required: an Astro advisory does not block
       # an app PR.
+      # RUSTSEC-2026-0724 (`zbus` before 6.9, Linux only): a malformed D-Bus message can cut the
+      # app off from the session bus, which only the user's own programs can reach. No fix to
+      # take yet: the Tauri plugins require `zbus` 5. When to remove it: docs/audits.md.
       # Before the wait below: it needs no system library.
       - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
         with:
@@ -126,7 +129,7 @@ jobs:
         run: |
           pnpm audit --ignore-registry-errors
           pnpm --dir e2e audit --ignore-registry-errors
-          cargo audit --file src-tauri/Cargo.lock
+          cargo audit --file src-tauri/Cargo.lock --ignore RUSTSEC-2026-0724
 
       # Gives up by itself after 10 min (scripts/ci-apt.sh); the limit here is only a safety net.
       - name: System libraries (wait)

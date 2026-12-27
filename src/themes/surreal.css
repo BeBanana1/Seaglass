@@ -284,7 +284,7 @@
 
 :root[data-theme="surreal"] .context-menu-item:hover,
 :root[data-theme="surreal"] .context-menu-item:focus {
-  background: color-mix(in oklch, var(--album) 18%, #fffaf4);
+  background: color-mix(in oklch, var(--album) 18%, oklch(0.9873 0.0096 var(--no-hue)));
 }
 
 /* Hearts and "Add to a playlist" (gitea#4): pill entries. */
@@ -316,5 +316,5 @@
 
 :root[data-theme="surreal"] .info-tag {
   border: none;
-  background: color-mix(in oklch, var(--album) 18%, #fffaf4);
+  background: color-mix(in oklch, var(--album) 18%, oklch(0.9873 0.0096 var(--no-hue)));
 }

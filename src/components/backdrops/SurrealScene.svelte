@@ -97,13 +97,13 @@
     inset: 0;
     overflow: hidden;
     pointer-events: none;
-    --sky-top: color-mix(in oklch, var(--album) 38%, #fbeee6);
+    --sky-top: color-mix(in oklch, var(--album) 38%, oklch(0.9572 0.0177 var(--no-hue)));
     --sky-low: color-mix(in oklch, var(--album) 12%, #fde3d2);
     --sun: color-mix(in oklch, var(--album) 30%, #f7a985);
     --hill-1: color-mix(in oklch, var(--album) 34%, #efc9c0);
     --hill-2: color-mix(in oklch, var(--album) 24%, #e9b7ab);
     --hill-3: color-mix(in oklch, var(--album) 16%, #f6d8c8);
-    --accent-soft: color-mix(in oklch, var(--album) 60%, #fffaf2);
+    --accent-soft: color-mix(in oklch, var(--album) 60%, oklch(0.9868 0.0118 var(--no-hue)));
   }
 
   svg {
