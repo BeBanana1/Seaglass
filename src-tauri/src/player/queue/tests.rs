@@ -435,6 +435,107 @@ fn jump_to_upcoming_drops_a_recalled_track_the_cursor_leads_to() {
     assert_eq!(played, vec![60, 1, 2, 3]);
 }
 
+/// #382: repeat All makes the cursor lead to every track of the list, those behind it included.
+#[test]
+fn repeat_all_drops_the_recalled_tracks_behind_the_cursor() {
+    // Behind it because shuffle was turned on.
+    let mut q = Queue::default();
+    q.set_context(ids(0..3), 0, None, &mut rng());
+    q.add_to_queue(TrackId(50));
+    q.advance();
+    q.advance(); // current: 1
+    q.set_shuffle(true, &mut rng());
+    q.previous();
+    q.previous();
+    assert_eq!(manual_ids(&q), vec![50, 1]);
+    q.set_repeat(Repeat::All);
+    assert_eq!(manual_ids(&q), vec![50]);
+
+    // Behind it because of a jump in the list.
+    let mut q = Queue::default();
+    q.set_context(ids(0..4), 0, None, &mut rng());
+    q.add_to_queue(TrackId(50));
+    q.advance();
+    q.advance(); // current: 1
+    q.previous();
+    q.jump_to(QueuePart::Upcoming, 0, TrackId(2));
+    assert_eq!(manual_ids(&q), vec![1]);
+    q.set_repeat(Repeat::All);
+    assert_eq!(q.play_order(5), [2, 3, 0, 1, 2].map(TrackId));
+}
+
+/// #382: same with a manual track playing, except for the track under the cursor, which Next
+/// returns to.
+#[test]
+fn recalled_tracks_are_dropped_while_a_manual_one_plays() {
+    let mut q = Queue::default();
+    q.set_context(ids(0..4), 0, None, &mut rng());
+    for queued in [50, 60] {
+        q.add_to_queue(TrackId(queued));
+        q.advance();
+        q.advance();
+    }
+    assert_eq!(q.current(), Some(TrackId(2))); // history: 0, 50, 1, 60
+    q.set_shuffle(true, &mut rng()); // 2 comes first
+    for id in [60, 1, 50] {
+        assert_eq!(q.previous(), Some(TrackId(id)));
+    }
+    assert_eq!(manual_ids(&q), vec![1, 60, 2]);
+
+    let mut unshuffled = q.clone();
+    unshuffled.set_shuffle(false, &mut rng());
+    assert_eq!(drain(&mut unshuffled), vec![1, 60, 2, 3]);
+
+    q.set_repeat(Repeat::All);
+    assert_eq!(manual_ids(&q), vec![1, 60]);
+    let played = Vec::from_iter((0..5).filter_map(|_| q.advance()).map(|t| t.0));
+    assert_eq!(played[..2], [1, 60]);
+    let mut rest = played[2..].to_vec();
+    rest.sort_unstable();
+    assert_eq!(rest, vec![0, 2, 3]);
+}
+
+/// #382: whatever is done to the queue, a recalled track is never also further on in the list,
+/// and the track under the cursor stays recalled as long as a track from elsewhere plays.
+#[test]
+fn a_recalled_track_is_never_also_ahead_in_the_list() {
+    for seed in 0..300 {
+        let mut rng = StdRng::seed_from_u64(seed);
+        let mut q = Queue::default();
+        q.set_context(ids(0..6), 0, None, &mut rng);
+        for step in 0..60 {
+            let back_from = q.current.filter(|c| c.in_context());
+            let op = rng.random_range(0..12);
+            match op {
+                0..=3 => drop(q.advance()),
+                4..=7 => drop(q.previous()),
+                8 => drop(q.enqueue(&[TrackId(100 + step)], rng.random_bool(0.5))),
+                9 => q.set_shuffle(!q.shuffle(), &mut rng),
+                10 => q.set_repeat([Repeat::Off, Repeat::All, Repeat::One][step as usize % 3]),
+                _ => {
+                    let upcoming = q.upcoming_context(100);
+                    if !upcoming.is_empty() {
+                        let i = rng.random_range(0..upcoming.len());
+                        q.jump_to(QueuePart::Upcoming, i, upcoming[i]);
+                    }
+                }
+            }
+            let on_cursor = q.current.is_some_and(Entry::in_context);
+            let next_returns_to = q.context_at_cursor().filter(|_| !on_cursor);
+            let ahead = q.upcoming_context(100);
+            for e in q.manual.iter().filter(|e| e.in_context()) {
+                assert!(
+                    Some(e.id) == next_returns_to || !ahead.contains(&e.id),
+                    "seed {seed}, step {step}, operation {op}: {q:?}"
+                );
+            }
+            if let (4..=7, false, Some(left)) = (op, on_cursor, back_from) {
+                assert_eq!(q.peek_next(), Some(left.id), "seed {seed}, step {step}");
+            }
+        }
+    }
+}
+
 #[test]
 fn previous_after_clear_then_new_list_plays_the_list() {
     let mut q = Queue::default();

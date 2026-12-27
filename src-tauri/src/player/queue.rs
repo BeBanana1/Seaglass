@@ -132,8 +132,10 @@ impl Queue {
         self.drop_recalled_ahead();
     }
 
+    /// Repeat All leads the cursor to every track of the context, those behind it included.
     pub fn set_repeat(&mut self, repeat: Repeat) {
         self.repeat = repeat;
+        self.drop_recalled_ahead();
     }
 
     /// "Play next".
@@ -383,18 +385,22 @@ impl Queue {
         Some(entry.id)
     }
 
-    /// With the cursor on the current track, removes from the manual queue the context tracks
-    /// recalled by Previous that the rest of the context holds: they would play twice (#382).
-    /// Those the cursor does not lead to stay, so that Next still returns to them.
+    /// Removes from the manual queue the context tracks recalled by Previous that the rest of the
+    /// context holds: they would play twice (#382). To call whenever the cursor, the play order or
+    /// the repeat mode changes.
+    ///
+    /// Those the cursor does not lead to stay, so that Next still returns to them. So does the one
+    /// under the cursor while the current track comes from elsewhere: Next only reaches what
+    /// follows it.
     fn drop_recalled_ahead(&mut self) {
-        if !self.current.is_some_and(Entry::in_context) {
+        if !self.manual.iter().any(|e| e.in_context()) {
             return;
         }
-        if self.manual.iter().any(|e| e.in_context()) {
-            let ahead = self.upcoming_context(usize::MAX);
-            self.manual
-                .retain(|e| !e.in_context() || !ahead.contains(&e.id));
-        }
+        let on_cursor = self.current.is_some_and(Entry::in_context);
+        let returned_to = self.context_at_cursor().filter(|_| !on_cursor);
+        let ahead = self.upcoming_context(usize::MAX);
+        self.manual
+            .retain(|e| !e.in_context() || Some(e.id) == returned_to || !ahead.contains(&e.id));
     }
 
     pub fn manual(&self) -> impl Iterator<Item = TrackId> + '_ {
