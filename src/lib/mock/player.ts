@@ -2,6 +2,7 @@
 
 import { blindTestMock } from "./blindTest";
 import { allTracks, emit, fx, params, radioPage, type Handlers } from "./core";
+import { MAX_SUGGESTION_INTERVAL, MIN_SUGGESTION_INTERVAL } from "../shuffle";
 import type {
   AudioDevices,
   EqFilter,
@@ -347,11 +348,19 @@ export const playerHandlers: Handlers = {
     playback.lowBatteryQuality && playback.wifiQuality !== "low"
       ? { quality: "low", chosen: playback.wifiQuality, reason: "powerSave", battery: 61 }
       : null,
-  // Same validation as the backend: only the offered sizes are accepted.
+  // Same validation as the backend.
   set_playback_settings: ({ settings }) => {
     const next = settings as PlaybackSettings;
     if (![32, 64, 128, 256].includes(next.cacheSize)) {
       throw new Error(`taille de cache non prise en charge : ${next.cacheSize} Mio`);
+    }
+    const every = next.suggestionInterval;
+    if (
+      !Number.isInteger(every) ||
+      every < MIN_SUGGESTION_INTERVAL ||
+      every > MAX_SUGGESTION_INTERVAL
+    ) {
+      throw new Error(`intervalle de suggestion hors limites : ${every}`);
     }
     playback = JSON.parse(JSON.stringify(next));
     state.outputDevice = outputDevice();
@@ -463,6 +472,7 @@ export const playerHandlers: Handlers = {
     manual.splice(0, manual.length, ...queueUndo.manual);
     ({ context, index, radioSeed, playSource, suggestion } = queueUndo);
     queueUndo = null;
+    state.shuffleSuggestions = mockSuggestions();
     state.hasNext = true;
     emit("player-state", state);
     emit("queue-state", queueView());
@@ -476,6 +486,7 @@ export const playerHandlers: Handlers = {
     playSource = null;
     context = context.slice(index, index + 1);
     index = 0;
+    state.shuffleSuggestions = mockSuggestions();
     state.hasNext = false;
     emit("player-state", state);
     emit("queue-state", queueView());

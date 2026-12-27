@@ -96,7 +96,7 @@ impl Player {
         }
     }
 
-    /// The queue or the setting changed: the request on its way is of no use anymore, and the
+    /// The queue changed, or none is due anymore: the request on its way is of no use, and the
     /// current track may ask again.
     pub(super) fn cancel_suggestion_request(&mut self) {
         self.suggestions.req += 1;
@@ -123,7 +123,8 @@ impl Player {
                 return;
             }
         };
-        if self.takes_suggestion() && self.queue.suggest(seed, &tracks, &mut self.rng) {
+        let every = self.suggestions.every.tracks();
+        if self.takes_suggestion() && self.queue.suggest(every, seed, &tracks, &mut self.rng) {
             tracing::info!("suggestion placed after {seed}");
             // The user did not touch the queue: what they just removed can still be put back.
             let undo = self.undo_queue.take();
@@ -152,10 +153,12 @@ impl Player {
         }
     }
 
-    /// Setting changed: a shorter interval can make one due during the current track.
+    /// Setting changed: a shorter interval can make one due during the current track. As long as
+    /// one still is, the request on its way goes on: going through several numbers in a row does
+    /// not send one each time.
     pub(super) fn set_suggestion_interval(&mut self, every: SuggestionInterval) {
-        if every != self.suggestions.every {
-            self.suggestions.every = every;
+        self.suggestions.every = every;
+        if self.suggestions.asked.is_some() && !self.queue.wants_suggestion(every.tracks()) {
             self.cancel_suggestion_request();
         }
     }

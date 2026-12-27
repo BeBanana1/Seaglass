@@ -51,8 +51,10 @@ impl Suggestions {
         self.since = self.since.saturating_sub(1);
     }
 
-    /// Previous went back to a suggestion: the tracks heard after it no longer count.
+    /// Previous went back to a suggestion: the tracks heard after it no longer count, and the one
+    /// that was to follow them would come right after it.
     pub(super) fn back_to_one(&mut self) {
+        self.pending = None;
         self.since = 0;
     }
 
@@ -106,15 +108,11 @@ impl Queue {
     /// A suggestion is due right after the current track, one coming after `every` tracks of the
     /// list.
     pub fn wants_suggestion(&self, every: u32) -> bool {
-        self.suggestions.since >= every && self.has_room_for_suggestion()
-    }
-
-    /// A suggestion can play right after the current track.
-    fn has_room_for_suggestion(&self) -> bool {
         self.shuffle
             && self.suggests
             && self.repeat != Repeat::One
             && self.suggestions.pending.is_none()
+            && self.suggestions.since >= every
             && self.takes_suggestions()
             && self.manual.is_empty()
             && self.current.is_some_and(Entry::in_context)
@@ -122,10 +120,16 @@ impl Queue {
     }
 
     /// Puts one of `tracks`, asked for during `seed` (the current track), right after it. Refused
-    /// if the queue changed during the request, or if every track is already in the list, recently
-    /// heard or already suggested.
-    pub fn suggest(&mut self, seed: TrackId, tracks: &[TrackId], rng: &mut impl Rng) -> bool {
-        if self.current() != Some(seed) || !self.has_room_for_suggestion() {
+    /// if none is due anymore (`wants_suggestion`), or if every track is already in the list,
+    /// recently heard or already suggested.
+    pub fn suggest(
+        &mut self,
+        every: u32,
+        seed: TrackId,
+        tracks: &[TrackId],
+        rng: &mut impl Rng,
+    ) -> bool {
+        if self.current() != Some(seed) || !self.wants_suggestion(every) {
             return false;
         }
         let known = self.not_to_suggest();
@@ -249,7 +253,7 @@ mod tests {
     fn pending() -> (Queue, Vec<u64>) {
         let (mut q, order) = due();
         let seed = q.current().unwrap();
-        assert!(q.suggest(seed, &ids(100..101), &mut rng()));
+        assert!(q.suggest(EVERY, seed, &ids(100..101), &mut rng()));
         (q, order)
     }
 
@@ -290,10 +294,16 @@ mod tests {
     fn only_new_tracks_are_suggested() {
         let (mut q, _) = due();
         let seed = q.current().unwrap();
-        assert!(!q.suggest(seed, &ids(0..8), &mut rng()), "in the list");
-        assert!(!q.suggest(seed, &[], &mut rng()));
-        assert!(!q.suggest(TrackId(99), &ids(100..101), &mut rng()), "stale");
-        assert!(q.suggest(seed, &ids(0..101), &mut rng()));
+        assert!(
+            !q.suggest(EVERY, seed, &ids(0..8), &mut rng()),
+            "in the list"
+        );
+        assert!(!q.suggest(EVERY, seed, &[], &mut rng()));
+        assert!(
+            !q.suggest(EVERY, TrackId(99), &ids(100..101), &mut rng()),
+            "stale"
+        );
+        assert!(q.suggest(EVERY, seed, &ids(0..101), &mut rng()));
         assert!(q.suggestion().unwrap().0 >= 8);
     }
 
@@ -306,8 +316,8 @@ mod tests {
         }
         let seed = q.current().unwrap();
         assert!(q.wants_suggestion(EVERY));
-        assert!(!q.suggest(seed, &ids(100..101), &mut rng()));
-        assert!(q.suggest(seed, &ids(100..102), &mut rng()));
+        assert!(!q.suggest(EVERY, seed, &ids(100..101), &mut rng()));
+        assert!(q.suggest(EVERY, seed, &ids(100..102), &mut rng()));
         assert_eq!(q.suggestion(), Some(TrackId(101)));
     }
 
@@ -320,7 +330,7 @@ mod tests {
         q.advance();
         q.advance();
         let seed = q.current().unwrap();
-        assert!(!q.suggest(seed, &ids(100..101), &mut rng()));
+        assert!(!q.suggest(EVERY, seed, &ids(100..101), &mut rng()));
     }
 
     #[test]
@@ -329,7 +339,7 @@ mod tests {
         for n in 0..200 {
             let (mut q, _) = due();
             let seed = q.current().unwrap();
-            assert!(q.suggest(seed, &ids(100..200), &mut StdRng::seed_from_u64(n)));
+            assert!(q.suggest(EVERY, seed, &ids(100..200), &mut StdRng::seed_from_u64(n)));
             drawn.insert(q.suggestion().unwrap());
         }
         assert_eq!(drawn, ids(100..110).into_iter().collect());
@@ -439,7 +449,7 @@ mod tests {
         }
         let seed = q.current().unwrap();
         assert_eq!(seed, TrackId(order[7]));
-        assert!(q.suggest(seed, &ids(100..101), &mut rng()));
+        assert!(q.suggest(EVERY, seed, &ids(100..101), &mut rng()));
         q.advance();
         assert_eq!(q.advance(), Some(TrackId(order[0])));
         assert_eq!(q.previous(), Some(TrackId(100)));
@@ -515,7 +525,7 @@ mod tests {
             q.advance();
         }
         let seed = q.current().unwrap();
-        assert!(q.suggest(seed, &ids(100..101), &mut rng()));
+        assert!(q.suggest(EVERY, seed, &ids(100..101), &mut rng()));
         q.set_repeat(Repeat::Off);
         assert_eq!(q.suggestion(), None);
         assert!(q.at_end());
@@ -615,7 +625,7 @@ mod tests {
         }
         let seed = q.current().unwrap();
         q.suggestions.since = EVERY;
-        assert!(q.suggest(seed, &ids(101..102), &mut rng()));
+        assert!(q.suggest(EVERY, seed, &ids(101..102), &mut rng()));
         q.pos = last;
         assert!(!q.at_end());
         q.drop_suggestion();
@@ -675,11 +685,69 @@ mod tests {
     fn it_comes_as_often_as_asked() {
         let mut q = shuffled(None);
         for heard in 1..6 {
-            for every in [2, 3, 5, 10] {
+            for every in [1, 2, 3, 5, 10] {
                 assert_eq!(q.wants_suggestion(every), heard >= every, "{heard}/{every}");
             }
             q.advance();
         }
+    }
+
+    #[test]
+    fn it_can_come_after_each_track() {
+        let mut q = shuffled(None);
+        let order = [vec![q.current().unwrap().0], upcoming(&q)].concat();
+        for (n, id) in order[..3].iter().enumerate() {
+            let seed = TrackId(*id);
+            assert_eq!(q.current(), Some(seed));
+            let one = [TrackId(100 + n as u64)];
+            assert!(q.suggest(1, seed, &one, &mut rng()));
+            assert_eq!(q.advance(), Some(one[0]));
+            assert!(!q.wants_suggestion(1), "never two in a row");
+            q.advance();
+        }
+    }
+
+    #[test]
+    fn previous_to_a_suggestion_does_not_bring_two_in_a_row() {
+        for tracks_between in 1..3 {
+            let (mut q, order) = pending();
+            q.advance();
+            let left: Vec<u64> = (0..tracks_between)
+                .map(|_| q.advance().unwrap().0)
+                .collect();
+            assert_eq!(left, order[3..3 + left.len()]);
+            let seed = q.current().unwrap();
+            assert!(q.suggest(tracks_between, seed, &ids(101..102), &mut rng()));
+            for _ in 0..tracks_between {
+                q.previous();
+            }
+            assert!(q.suggestion_playing());
+            assert_eq!(q.suggestion(), None);
+            assert_eq!(drain(&mut q), order[3..]);
+        }
+    }
+
+    /// The interval was made longer during the request.
+    #[test]
+    fn one_no_longer_due_is_refused() {
+        let (mut q, _) = due();
+        let seed = q.current().unwrap();
+        assert!(!q.suggest(EVERY + 1, seed, &ids(100..101), &mut rng()));
+        assert!(q.suggest(EVERY, seed, &ids(100..101), &mut rng()));
+    }
+
+    /// Automatic radio: its tracks are suggestions already, whatever list they follow.
+    #[test]
+    fn a_radio_after_the_list_takes_none() {
+        let mut q = Queue::default();
+        q.set_suggests(true);
+        q.set_shuffle(true, &mut rng());
+        q.set_context(ids(0..1), 0, None, &mut rng());
+        assert!(q.takes_suggestions());
+        assert!(q.extend_with_radio(TrackId(0), &ids(20..28)));
+        assert!(!q.takes_suggestions());
+        q.advance();
+        assert!(!q.wants_suggestion(1));
     }
 
     /// A device on an older version must still take the queue over (gitea#414).
@@ -730,7 +798,7 @@ mod tests {
         q.remove_suggestion(TrackId(100));
         q.suggestions.since = EVERY;
         let seed = q.current().unwrap();
-        assert!(q.suggest(seed, &ids(1000..1001), &mut rng()));
+        assert!(q.suggest(EVERY, seed, &ids(1000..1001), &mut rng()));
         assert_eq!(q.suggestions.given.len(), HISTORY_MAX);
         assert_eq!(q.suggestions.given.last(), Some(&TrackId(1000)));
     }

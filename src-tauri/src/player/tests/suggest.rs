@@ -4,7 +4,6 @@ use tokio::sync::oneshot;
 
 use super::*;
 use crate::player::queue::{Repeat, ShuffleMode};
-use crate::player::settings::SuggestionInterval;
 use crate::player::sleep::SleepRequest;
 use crate::player::source::PlaySource;
 
@@ -268,9 +267,9 @@ async fn without_them_neither_a_request_nor_undo_brings_one() {
     assert_eq!(rig.player.queue.suggestion(), None);
 }
 
-fn every(suggestion_interval: SuggestionInterval) -> Cmd {
+fn every(tracks: u32) -> Cmd {
     Cmd::SetPlaybackSettings(PlaybackSettings {
-        suggestion_interval,
+        suggestion_interval: tracks.try_into().unwrap(),
         ..PlaybackSettings::default()
     })
 }
@@ -278,19 +277,22 @@ fn every(suggestion_interval: SuggestionInterval) -> Cmd {
 #[tokio::test]
 async fn the_interval_applies_to_the_list_that_plays() {
     let mut rig = due(ShuffleMode::Suggestions).await;
-    rig.cmd(every(SuggestionInterval::Five)).await;
+    rig.cmd(every(5)).await;
     rig.at(HEARD).await;
     assert!(nothing_asked(&rig), "third track of five");
-    rig.cmd(every(SuggestionInterval::Two)).await;
+    rig.cmd(every(2)).await;
     rig.at(HEARD + 1.0).await;
     assert!(!nothing_asked(&rig));
-    // Another setting saved: the request goes on.
+    // Another setting saved, or one still due: the request goes on.
     let request = rig.player.suggestions.req;
-    rig.cmd(every(SuggestionInterval::Two)).await;
-    assert_eq!(rig.player.suggestions.req, request);
+    for tracks in [2, 1, 3] {
+        rig.cmd(every(tracks)).await;
+        assert_eq!(rig.player.suggestions.req, request);
+        assert!(!nothing_asked(&rig));
+    }
     // No longer due when the answer comes.
     let seed = rig.player.queue.current().unwrap();
-    rig.cmd(every(SuggestionInterval::Ten)).await;
+    rig.cmd(every(10)).await;
     assert!(nothing_asked(&rig));
     answer(&mut rig, request, seed, Ok(&[20])).await;
     assert_eq!(rig.player.queue.suggestion(), None);

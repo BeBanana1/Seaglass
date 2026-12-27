@@ -108,11 +108,11 @@ export const fr = {
   },
 
   shuffleSuggestions: "Suggestions en lecture aléatoire",
+  suggestionInterval: "Titres entre deux suggestions",
   shuffleSuggestionsHint:
     "Un deuxième appui sur le bouton de lecture aléatoire du lecteur ajoute des titres proches " +
-    "qui ne sont pas dans la liste. La liste n'est pas modifiée. Les mixes et les radios n'en ont " +
-    "pas.",
-  suggestionInterval: "Titres de la liste entre deux suggestions",
+    "qui ne sont pas dans la liste, sans la modifier. Les mixes, les radios et les listes plus " +
+    "courtes que ce nombre n'en ont pas.",
 
   queueEnd: "Fin de la file",
   autoRadio: "Continuer avec une radio",
@@ -236,10 +236,10 @@ export const en: typeof fr = {
   },
 
   shuffleSuggestions: "Suggestions while shuffling",
+  suggestionInterval: "Tracks between two suggestions",
   shuffleSuggestionsHint:
     "Press the player's shuffle button a second time to add similar tracks that are not in the " +
-    "list. The list itself is not changed. Mixes and radios have none.",
-  suggestionInterval: "Tracks of the list between two suggestions",
+    "list, without changing it. Mixes, radios and lists shorter than this number have none.",
 
   queueEnd: "End of queue",
   autoRadio: "Continue with a radio",

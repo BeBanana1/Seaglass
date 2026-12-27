@@ -591,13 +591,14 @@ fn a_recalled_track_is_never_also_ahead_in_the_list() {
         let mut q = Queue::default();
         q.set_shuffle(rng.random_bool(0.5), &mut rng);
         q.set_suggests(true);
+        let every = 1 + seed as u32 % 3;
         // Every other time, a list that holds the same tracks twice (#384).
         let list = [ids(0..6), [0, 1, 0, 2, 1, 3].map(TrackId).to_vec()];
         q.set_context(list[seed as usize % 2].clone(), 0, None, &mut rng);
         for step in 0..60 {
             let back_from = q.current.filter(|c| c.in_context());
             // A suggestion is seldom expected (#379): often answered when it is.
-            let op = if q.wants_suggestion(3) && rng.random_bool(0.5) {
+            let op = if q.wants_suggestion(every) && rng.random_bool(0.5) {
                 12
             } else {
                 rng.random_range(0..12)
@@ -611,7 +612,7 @@ fn a_recalled_track_is_never_also_ahead_in_the_list() {
                 12 => {
                     if let Some(seed) = q.current() {
                         let one = [TrackId(200 + step)];
-                        suggested += u32::from(q.suggest(seed, &one, &mut rng));
+                        suggested += u32::from(q.suggest(every, seed, &one, &mut rng));
                     }
                 }
                 _ => {

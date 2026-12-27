@@ -65,31 +65,29 @@ pub struct PlaybackSettings {
     pub low_battery_quality: bool,
 }
 
-/// A suggestion comes after this many tracks of the list. Only a few values are offered: any other
-/// is refused on deserialization.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// A suggestion comes after this many tracks of the list: from one after each track to 50, beyond
+/// which few lists would ever get one. Any other number is refused on deserialization.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u32", into = "u32")]
 #[cfg_attr(
     test,
     derive(ts_rs::TS),
-    ts(export, export_to = "../../src/lib/bindings/", type = "2 | 3 | 5 | 10")
+    ts(export, export_to = "../../src/lib/bindings/", type = "number")
 )]
-pub enum SuggestionInterval {
-    Two,
-    #[default]
-    Three,
-    Five,
-    Ten,
-}
+pub struct SuggestionInterval(u32);
 
 impl SuggestionInterval {
+    const MIN: u32 = 1;
+    const MAX: u32 = 50;
+
     pub fn tracks(self) -> u32 {
-        match self {
-            Self::Two => 2,
-            Self::Three => 3,
-            Self::Five => 5,
-            Self::Ten => 10,
-        }
+        self.0
+    }
+}
+
+impl Default for SuggestionInterval {
+    fn default() -> Self {
+        Self(3)
     }
 }
 
@@ -97,10 +95,15 @@ impl TryFrom<u32> for SuggestionInterval {
     type Error = String;
 
     fn try_from(tracks: u32) -> Result<Self, Self::Error> {
-        [Self::Two, Self::Three, Self::Five, Self::Ten]
-            .into_iter()
-            .find(|i| i.tracks() == tracks)
-            .ok_or_else(|| format!("unsupported suggestion interval: {tracks} (2, 3, 5 or 10)"))
+        if (Self::MIN..=Self::MAX).contains(&tracks) {
+            Ok(Self(tracks))
+        } else {
+            Err(format!(
+                "suggestion interval out of bounds: {tracks} ({} to {})",
+                Self::MIN,
+                Self::MAX
+            ))
+        }
     }
 }
 
@@ -274,13 +277,13 @@ mod tests {
     }
 
     #[test]
-    fn only_the_offered_suggestion_intervals_are_accepted() {
-        for tracks in [2, 3, 5, 10] {
+    fn suggestion_intervals_are_bounded() {
+        for tracks in [1, 3, 7, 50] {
             let json = format!(r#"{{"suggestionInterval":{tracks}}}"#);
             let s: PlaybackSettings = serde_json::from_str(&json).unwrap();
             assert_eq!(s.suggestion_interval.tracks(), tracks);
         }
-        for bad in ["0", "1", "4", "-3", "null", "\"3\""] {
+        for bad in ["0", "51", "-3", "2.5", "null", "\"3\""] {
             let json = format!(r#"{{"suggestionInterval":{bad}}}"#);
             assert!(
                 serde_json::from_str::<PlaybackSettings>(&json).is_err(),

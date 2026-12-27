@@ -11,3 +11,7 @@ export function nextShuffle(s: Shuffle): ShuffleMode {
   if (!s.shuffle) return "on";
   return s.shuffleSuggestions === false ? "suggestions" : "off";
 }
+
+/** Tracks of the list between two suggestions: as `SuggestionInterval` on the Rust side. */
+export const MIN_SUGGESTION_INTERVAL = 1;
+export const MAX_SUGGESTION_INTERVAL = 50;

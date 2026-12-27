@@ -1,12 +1,14 @@
 <!-- Settings › Playback, second part: normalization, equalizer, shuffle, end of the queue,
      content filter, blocked items, startup. -->
 <script lang="ts">
-  import type { EqSettings, Normalization, SuggestionInterval } from "../../lib/ipc";
+  import type { EqSettings, Normalization } from "../../lib/ipc";
   import { setContentFilter, ui } from "../../lib/stores/ui.svelte";
   import { t } from "../../lib/i18n.svelte";
   import { platform } from "../../lib/platform.svelte";
+  import { MAX_SUGGESTION_INTERVAL, MIN_SUGGESTION_INTERVAL } from "../../lib/shuffle";
   import EqualizerSettings from "../../components/EqualizerSettings.svelte";
   import BlockedList from "../../components/BlockedList.svelte";
+  import NumberStepper from "../../components/NumberStepper.svelte";
   import { fail, type SettingsState } from "./state.svelte";
 
   let { s }: { s: SettingsState } = $props();
@@ -14,7 +16,6 @@
   const desktop = $derived(!platform.mobile);
 
   const NORMALIZATION_MODES: Normalization[] = ["off", "track", "album"];
-  const SUGGESTION_INTERVALS: SuggestionInterval[] = [2, 3, 5, 10];
 
   const playback = $derived(s.playback);
   const normalization = $derived(playback?.normalization ?? null);
@@ -38,9 +39,8 @@
     if (playback) s.savePlayback({ ...playback, autoRadio: !playback.autoRadio });
   }
 
-  function setSuggestionInterval(suggestionInterval: SuggestionInterval) {
-    if (playback && suggestionInterval !== playback.suggestionInterval)
-      s.savePlayback({ ...playback, suggestionInterval });
+  async function setSuggestionInterval(suggestionInterval: number) {
+    if (playback) await s.savePlayback({ ...playback, suggestionInterval });
   }
 
   async function toggleHideExplicit() {
@@ -102,29 +102,22 @@
 {/if}
 <!-- Suggestions mixed into a shuffled list (#379): how often (#394), the player's shuffle button
      turns them on. -->
-<div class="group">
-  <h2>{t.settings.shuffleSuggestions}</h2>
-  <p class="hint">{t.settings.shuffleSuggestionsHint}</p>
-  <p class="hint">{t.settings.suggestionInterval}</p>
-  <div
-    class="cache-sizes suggestion-intervals"
-    role="radiogroup"
-    aria-label={t.settings.suggestionInterval}
-  >
-    {#each SUGGESTION_INTERVALS as tracks (tracks)}
-      <button
-        class="cache-size"
-        class:selected={playback?.suggestionInterval === tracks}
-        role="radio"
-        aria-checked={playback?.suggestionInterval === tracks}
-        disabled={playback === null}
-        onclick={() => setSuggestionInterval(tracks)}
-      >
-        {tracks}
-      </button>
-    {/each}
+{#if playback}
+  <div class="group">
+    <h2>{t.settings.shuffleSuggestions}</h2>
+    <p class="hint">{t.settings.shuffleSuggestionsHint}</p>
+    <div class="setting-row">
+      <span class="setting-label">{t.settings.suggestionInterval}</span>
+      <NumberStepper
+        value={playback.suggestionInterval}
+        min={MIN_SUGGESTION_INTERVAL}
+        max={MAX_SUGGESTION_INTERVAL}
+        label={t.settings.suggestionInterval}
+        onchange={setSuggestionInterval}
+      />
+    </div>
   </div>
-</div>
+{/if}
 <div class="group">
   <h2>{t.settings.queueEnd}</h2>
   <label class="setting-row">
@@ -248,11 +241,6 @@
     font-family: var(--font-mono);
     font-size: 13px;
     color: var(--text-muted);
-  }
-
-  /* Plain numbers, side by side on a phone too. */
-  .suggestion-intervals .cache-size {
-    min-width: 56px;
   }
 
   .cache-size:hover:not(:disabled) {
