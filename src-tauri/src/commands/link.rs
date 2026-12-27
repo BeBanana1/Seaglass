@@ -6,7 +6,7 @@
 
 use std::sync::Mutex;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::catalog::{is_mix_id, is_uuid};
@@ -19,8 +19,8 @@ use crate::tidal::models::TrackId;
 /// A longer pasted text is not a link.
 const MAX_TEXT_LEN: usize = 2_000;
 
-/// Page to open for a link.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+/// Page to open for a link. Read back from a macOS notification.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[cfg_attr(
     test,

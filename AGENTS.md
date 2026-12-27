@@ -25,7 +25,7 @@ This file holds the instructions for any coding agent. It only keeps what matter
 | Audio | mpv driven over JSON IPC (named pipe on Windows, Unix socket on Linux and macOS; Tauri sidecar in Windows release builds); Media3 on Android |
 | Storage | SQLite (`rusqlite`) for the queue, settings and metadata cache |
 | Secrets | `keyring` (Windows Credential Manager, Linux Secret Service via `sync-secret-service`, macOS Keychain via `apple-native`) and Android Keystore |
-| Integrations | Windows SMTC (`windows` crate), MPRIS on Linux (`zbus` 5, already pulled in by the plugins, gitea#312), notification area icon (`tauri`, `tray-icon` feature), Discord presence (hand-written IPC, gitea#215), ListenBrainz (gitea#431) and Last.fm (`md-5`, #154) scrobbling |
+| Integrations | Windows SMTC (`windows` crate), MPRIS on Linux (`zbus` 5, already pulled in by the plugins, gitea#312), Now Playing and notifications on macOS (`objc2-media-player` and `objc2-user-notifications`, with `objc2`, `objc2-foundation` and `block2`, already pulled in by Tauri, #371), notification area icon (`tauri`, `tray-icon` feature), Discord presence (hand-written IPC, gitea#215), ListenBrainz (gitea#431) and Last.fm (`md-5`, #154) scrobbling |
 | Type generation | `ts-rs` (dev-dependency only: TypeScript types for the UI from the Rust ones, #44) |
 | End-to-end tests | WebDriver for WebView2 (`msedgedriver`, fetched to match the runtime, attached to the app), `webdriverio` in its own package `e2e/`, `e2e` Cargo feature (fake TIDAL server and engine, #111) |
 | Website | Astro + Starlight in `site/` (own package, not shipped in the app, #18) |
@@ -88,7 +88,7 @@ seaglass/
       ├─ tls.rs              # TLS config of the app's WebSockets (Jam relay, tunnel, Pushkin)
       ├─ handoff/            # playback handoff and in-app remote control with the linked computer (gitea#414, #176, #192): transport.rs, credentials.rs, sealed.rs, lan.rs (sealed calls on the local network), history.rs, remote/
       ├─ foreign/            # links from other services: Jam (gitea#229, links.rs, meta.rs, matching.rs), playlist import (gitea#328, playlists.rs, import.rs)
-      └─ integrations/       # mod.rs (NowPlaying, Observers), smtc.rs, mpris/ (Linux), tray.rs, menu_bar.rs (macOS, #371), thumbbar/, notify/, hotkeys.rs, media_session.rs, car/ (Android Auto, #204), page_visibility.rs, discord/ (Discord presence), scrobble/ (ListenBrainz gitea#431, Last.fm #154)
+      └─ integrations/       # mod.rs (NowPlaying, Observers), smtc.rs, mpris/ (Linux), tray.rs, menu_bar.rs and media_center/ (macOS, #371), thumbbar/, notify/, hotkeys.rs, media_session.rs, car/ (Android Auto, #204), page_visibility.rs, discord/ (Discord presence), scrobble/ (ListenBrainz gitea#431, Last.fm #154)
 ```
 
 ## Player architecture

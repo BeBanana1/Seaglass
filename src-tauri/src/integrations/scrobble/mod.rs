@@ -7,7 +7,7 @@ pub mod lastfm;
 pub mod listenbrainz;
 mod runner;
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::time::Duration;
 
 use tauri::AppHandle;
@@ -15,8 +15,6 @@ use tokio::sync::watch;
 
 use crate::store::Store;
 use crate::tidal::models::Track;
-
-const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// A failed submission, and what to do about it.
 #[derive(Debug, PartialEq, Eq)]
@@ -30,20 +28,6 @@ pub(crate) enum SendError {
     Rejected,
     /// Build API credentials invalid or suspended: stop sending without blaming the user.
     Stopped,
-}
-
-pub(crate) fn http_client() -> Result<reqwest::Client, String> {
-    static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
-    CLIENT
-        .get_or_init(|| {
-            reqwest::Client::builder()
-                .https_only(true)
-                .timeout(HTTP_TIMEOUT)
-                .user_agent(concat!("Seaglass/", env!("CARGO_PKG_VERSION")))
-                .build()
-                .map_err(|e| e.to_string())
-        })
-        .clone()
 }
 
 pub fn start(app: AppHandle, store: Option<Arc<Store>>, sign_ins: watch::Receiver<u64>) {

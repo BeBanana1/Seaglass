@@ -111,7 +111,25 @@ fn system() -> Lang {
     }
 }
 
-#[cfg(not(any(windows, target_os = "android")))]
+/// macOS (#371): an app started from the Finder has no `LANG`. The system's list starts with the
+/// language chosen for the app in System Settings, if any.
+#[cfg(target_os = "macos")]
+fn system() -> Lang {
+    let codes = objc2_foundation::NSLocale::preferredLanguages().to_vec();
+    from_list(codes.iter().map(|code| code.to_string()))
+}
+
+/// First language of the list we have, as macOS chooses the one of its own panels in the app: German
+/// then French gives French.
+#[cfg(any(target_os = "macos", test))]
+fn from_list(codes: impl IntoIterator<Item = String>) -> Lang {
+    codes
+        .into_iter()
+        .find_map(|code| known(&code))
+        .unwrap_or(Lang::En)
+}
+
+#[cfg(not(any(windows, target_os = "android", target_os = "macos")))]
 fn system() -> Lang {
     let var = ["LC_ALL", "LC_MESSAGES", "LANG"]
         .iter()
@@ -121,13 +139,21 @@ fn system() -> Lang {
 }
 
 /// `fr`, `fr_CH.UTF-8`, `fr-FR`… → French; everything else → English.
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg_attr(any(windows, target_os = "macos"), allow(dead_code))]
 fn from_code(code: &str) -> Lang {
+    known(code).unwrap_or(Lang::En)
+}
+
+/// `None` for a language the app does not have.
+#[cfg_attr(windows, allow(dead_code))]
+fn known(code: &str) -> Option<Lang> {
     let primary = code.split(['_', '-', '.', '@']).next().unwrap_or_default();
     if primary.eq_ignore_ascii_case("fr") {
-        Lang::Fr
+        Some(Lang::Fr)
+    } else if primary.eq_ignore_ascii_case("en") {
+        Some(Lang::En)
     } else {
-        Lang::En
+        None
     }
 }
 
@@ -157,6 +183,16 @@ mod tests {
         for en in ["", "en", "en_US.UTF-8", "de", "fra", "C"] {
             assert_eq!(from_code(en), Lang::En, "{en}");
         }
+    }
+
+    #[test]
+    fn first_known_language_of_the_list() {
+        let lang = |codes: &[&str]| from_list(codes.iter().map(|code| code.to_string()));
+        assert_eq!(lang(&["de-CH", "fr-CH", "en-US"]), Lang::Fr);
+        assert_eq!(lang(&["de-CH", "en-US", "fr-CH"]), Lang::En);
+        assert_eq!(lang(&["fr-CH", "en-US"]), Lang::Fr);
+        assert_eq!(lang(&["de-CH", "it-CH"]), Lang::En);
+        assert_eq!(lang(&[]), Lang::En);
     }
 
     #[test]

@@ -518,8 +518,8 @@ fn platform_builder(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
 }
 
 /// SMTC (media keys, Windows panel) and thumbnail buttons, wired to the main window, MPRIS
-/// on Linux, and the notification area icon; media session on Android. A failure is logged
-/// without stopping the app from starting.
+/// on Linux, media keys and "Now Playing" on macOS, and the notification area icon; media session
+/// on Android. A failure is logged without stopping the app from starting.
 fn attach_integrations(app: &tauri::App, player: &tokio::sync::mpsc::Sender<player::Cmd>) {
     let mut observers = integrations::Observers::default();
     #[cfg(desktop)]
@@ -566,8 +566,14 @@ fn attach_integrations(app: &tauri::App, player: &tokio::sync::mpsc::Sender<play
             player.clone(),
         ));
     }
-    #[cfg(not(any(windows, target_os = "linux", target_os = "android")))]
-    let _ = app;
+    #[cfg(target_os = "macos")]
+    {
+        observers.media_center = Some(integrations::media_center::start(
+            app.handle().clone(),
+            player,
+        ));
+        integrations::notify::listen(app.handle());
+    }
     if player
         .try_send(player::Cmd::AttachObservers(Box::new(observers)))
         .is_err()

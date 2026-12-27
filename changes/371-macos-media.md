@@ -1,0 +1,1 @@
+- macOS: media keys, what is playing in Control Center and on the lock screen, notifications of new releases, and the system's language (#371).

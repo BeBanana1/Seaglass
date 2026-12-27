@@ -15,9 +15,9 @@ use tauri::AppHandle;
 use tokio::sync::watch;
 
 use super::SendError;
-use super::http_client;
 use super::runner::{Backend, Channel};
 use crate::i18n::tr;
+use crate::integrations::http_client;
 use crate::store::Store;
 use crate::tidal::models::Track;
 use api::Token;

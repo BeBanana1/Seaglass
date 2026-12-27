@@ -2,6 +2,6 @@
 import type { TrackId } from "./TrackId";
 
 /**
- * Page to open for a link.
+ * Page to open for a link. Read back from a macOS notification.
  */
 export type LinkTarget = { "kind": "album", id: number, track: TrackId | null, } | { "kind": "artist", id: number, } | { "kind": "playlist", uuid: string, } | { "kind": "mix", id: string, } | { "kind": "import", link: string, } | { "kind": "feed" };

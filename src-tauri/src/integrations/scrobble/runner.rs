@@ -120,7 +120,7 @@ impl<B: Backend> Channel<B> {
         };
         let track = track.clone();
         tauri::async_runtime::spawn(async move {
-            let Ok(client) = super::http_client() else {
+            let Ok(client) = crate::integrations::http_client() else {
                 return;
             };
             match B::send_now_playing(&client, &secret, &track).await {
@@ -277,7 +277,7 @@ impl<B: Backend> Channel<B> {
     }
 
     async fn run(&self, store: Arc<Store>) {
-        let client = match super::http_client() {
+        let client = match crate::integrations::http_client() {
             Ok(c) => c,
             Err(e) => {
                 tracing::warn!("{}: HTTP client unavailable: {e}", B::NAME);
