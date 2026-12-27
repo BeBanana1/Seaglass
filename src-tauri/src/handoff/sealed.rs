@@ -11,10 +11,11 @@
 //!
 //! The same AEAD protects the phone's calls to its PC **on the local network** (#220), with a
 //! key derived from the owner code ([`LanKey`]) and its own label: there, the packet goes as
-//! raw bytes.
+//! raw bytes. So does the question a phone broadcasts to find its PC again (#388), under two
+//! more labels.
 
 use std::collections::{HashMap, VecDeque};
-
+use std::net::SocketAddrV4;
 use std::num::NonZeroU32;
 
 use aws_lc_rs::aead::{Aad, CHACHA20_POLY1305, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
@@ -291,6 +292,64 @@ pub fn open_lan_response(key: &LanKey, request: &NonceBytes, packet: &[u8]) -> O
     serde_json::from_slice(&plain).ok()
 }
 
+/// Bytes of a question or an answer about where the PC is (#388), always the same: an answer
+/// is never larger than its question, so the PC cannot be used to flood someone else.
+pub const FIND_LEN: usize = NONCE_LEN + FIND_PLAIN + 16;
+/// The longest content is `{"address":"255.255.255.255:65535"}`, 35 bytes.
+const FIND_PLAIN: usize = 48;
+
+const FIND_AAD: &[u8] = b"seaglass-lan-v1 find";
+
+fn found_aad(question: &NonceBytes) -> Vec<u8> {
+    let mut aad = b"seaglass-lan-v1 found ".to_vec();
+    aad.extend_from_slice(question);
+    aad
+}
+
+/// Question of a phone looking for its PC (#388), broadcast: never the owner code.
+#[derive(Serialize, Deserialize)]
+struct Find {
+    /// Milliseconds since the Unix epoch, against replays.
+    at: i64,
+}
+
+/// The PC's answer to a phone looking for it (#388).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Found {
+    /// Where its remote control answers.
+    Address(SocketAddrV4),
+    /// Question dated too far away: the PC's time, to ask again with.
+    Clock(i64),
+}
+
+/// `content` as JSON, padded with spaces (which JSON ignores) to [`FIND_PLAIN`].
+fn padded(content: &impl Serialize) -> Vec<u8> {
+    let mut plain = serde_json::to_vec(content).unwrap_or_default();
+    plain.resize(plain.len().max(FIND_PLAIN), b' ');
+    plain
+}
+
+pub fn seal_find(key: &LanKey, at: i64) -> (Vec<u8>, NonceBytes) {
+    key.key.seal_raw(FIND_AAD, &padded(&Find { at }))
+}
+
+/// Date and nonce of the question; `None` if it is for another PC (or was modified).
+pub fn open_find(key: &LanKey, packet: &[u8]) -> Option<(i64, NonceBytes)> {
+    let (plain, nonce) = key.key.open_raw(FIND_AAD, packet.to_vec())?;
+    let find: Find = serde_json::from_slice(&plain).ok()?;
+    Some((find.at, nonce))
+}
+
+pub fn seal_found(key: &LanKey, question: &NonceBytes, found: &Found) -> Vec<u8> {
+    key.key.seal_raw(&found_aad(question), &padded(found)).0
+}
+
+pub fn open_found(key: &LanKey, question: &NonceBytes, packet: &[u8]) -> Option<Found> {
+    let (plain, _) = key.key.open_raw(&found_aad(question), packet.to_vec())?;
+    serde_json::from_slice(&plain).ok()
+}
+
 /// Why [`Replay`] refuses a request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refused {
@@ -383,6 +442,31 @@ mod tests {
         };
         let sealed = seal_response(&key, TUNNEL, &nonce, &response);
         assert_eq!(open_response(&key, TUNNEL, &nonce, &sealed), Some(response));
+    }
+
+    #[test]
+    fn a_search_only_opens_with_the_code_and_for_its_question() {
+        let key = LanKey::derive("AB23CDEF45GH").unwrap();
+        let other = LanKey::derive("ZZ23CDEF45GH").unwrap();
+        let (question, nonce) = seal_find(&key, 1_000);
+        assert_eq!(open_find(&key, &question), Some((1_000, nonce)));
+        assert_eq!(open_find(&other, &question), None);
+        // Neither a sealed call nor the other way round, though the key is the same.
+        assert!(open_lan_request(&key, &question).is_none());
+
+        for found in [
+            Found::Address("255.255.255.255:65535".parse().unwrap()),
+            Found::Address("10.0.0.2:80".parse().unwrap()),
+            Found::Clock(i64::MAX),
+        ] {
+            let answer = seal_found(&key, &nonce, &found);
+            assert_eq!(open_found(&key, &nonce, &answer), Some(found));
+            // Not larger than the question, whatever it says.
+            assert_eq!((answer.len(), question.len()), (FIND_LEN, FIND_LEN));
+            assert_eq!(open_found(&other, &nonce, &answer), None);
+            let (_, later) = seal_find(&key, 1_000);
+            assert_eq!(open_found(&key, &later, &answer), None);
+        }
     }
 
     #[test]

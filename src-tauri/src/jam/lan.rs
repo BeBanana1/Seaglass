@@ -44,10 +44,19 @@ fn choose(routed: Option<IpAddr>, candidates: &[Candidate]) -> Option<IpAddr> {
 
 /// Source address of the default route (UDP `connect`: nothing is sent).
 fn routed_ip() -> Option<IpAddr> {
+    let ip = ip_towards(Ipv4Addr::new(192, 0, 2, 1))?;
+    (!ip.is_loopback()).then_some(IpAddr::V4(ip))
+}
+
+/// The PC's own address on the way to `peer` (#388): with a VPN or several adapters, the one
+/// a device of the local network can reach. Same UDP `connect`, nothing is sent.
+pub(super) fn ip_towards(peer: Ipv4Addr) -> Option<Ipv4Addr> {
     let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
-    socket.connect((Ipv4Addr::new(192, 0, 2, 1), 9)).ok()?;
-    let ip = socket.local_addr().ok()?.ip();
-    (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
+    socket.connect((peer, 9)).ok()?;
+    match socket.local_addr().ok()?.ip() {
+        IpAddr::V4(ip) if !ip.is_unspecified() => Some(ip),
+        _ => None,
+    }
 }
 
 /// Private address (RFC 1918), excluding 169.254 link-local (adapter without DHCP).

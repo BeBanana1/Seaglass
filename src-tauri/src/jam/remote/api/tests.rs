@@ -496,6 +496,7 @@ async fn remote_page_preview() {
     let _ = tokio::time::timeout(Duration::from_secs(30 * 60), serve_site(listener, site)).await;
 }
 
+mod find;
 mod handoff;
 mod history;
 mod lan;

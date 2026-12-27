@@ -19,12 +19,12 @@
 //! The browser remote page (#62) seals its calls the same way (#227, `page/crypto/`).
 
 use std::collections::VecDeque;
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddrV4};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use super::{Owner, Remote};
-use crate::handoff::sealed::{self, LanKey, Refused, Replay};
+use crate::handoff::sealed::{self, Found, LanKey, MAX_SKEW_MS, NonceBytes, Refused, Replay};
 use crate::jam::clock::now_ms;
 use crate::jam::http::Response;
 use crate::jam::server::SEALED_PATH;
@@ -35,6 +35,8 @@ pub const PROTOCOL: &str = sealed::LAN_PROTOCOL;
 pub const TOKEN_TTL: Duration = Duration::from_secs(60);
 /// Tokens waiting at most: a phone asks for one per reconnection.
 const MAX_TOKENS: usize = 16;
+/// Questions of [`Finds`] remembered at most: a phone sends three per search.
+const MAX_FINDS: usize = 1_024;
 
 /// The LAN key of the current code, its replay memory and the stream tokens.
 #[derive(Default)]
@@ -42,6 +44,7 @@ pub struct Lan {
     /// (code, key): derived again when the code changes ("New code").
     key: Mutex<Option<(String, LanKey)>>,
     replay: Mutex<Replay>,
+    finds: Mutex<Finds>,
     tokens: Mutex<Tokens>,
 }
 
@@ -75,6 +78,29 @@ impl Tokens {
     }
 }
 
+/// Questions of the phones looking for this PC (#388), oldest first: each is answered once,
+/// even refused for its date. [`Replay`] forgets those, since a request that old is refused
+/// anyway; here the refusal is itself an answer, which a recorded question must not get again.
+/// Only the holders of the code can add one.
+#[derive(Default)]
+struct Finds(VecDeque<NonceBytes>);
+
+impl Finds {
+    fn check(&mut self, nonce: NonceBytes, at: i64, now: i64) -> Result<(), Refused> {
+        if self.0.contains(&nonce) {
+            return Err(Refused::Seen);
+        }
+        while self.0.len() >= MAX_FINDS {
+            self.0.pop_front();
+        }
+        self.0.push_back(nonce);
+        if at.abs_diff(now) > MAX_SKEW_MS.unsigned_abs() {
+            return Err(Refused::Stale);
+        }
+        Ok(())
+    }
+}
+
 impl Lan {
     /// The key cached for `code`, if it is that code's.
     fn cached(&self, code: &str) -> Option<LanKey> {
@@ -98,6 +124,9 @@ impl Lan {
         }
         if let Ok(mut replay) = self.replay.lock() {
             *replay = Replay::default();
+        }
+        if let Ok(mut finds) = self.finds.lock() {
+            *finds = Finds::default();
         }
         if let Ok(mut tokens) = self.tokens.lock() {
             tokens.0.clear();
@@ -237,6 +266,22 @@ impl Owner {
         )
     }
 
+    /// Answer to a phone looking for this PC (#388), which answers it at `here`. `None`, so
+    /// silence, for a packet that does not open: it is not counted as a failed attempt, since
+    /// a phone linked to another PC of the same network looks for it in the same way.
+    pub async fn find(&self, packet: &[u8], here: SocketAddrV4) -> Option<Vec<u8>> {
+        let key = self.lan_key().await?;
+        let (at, nonce) = sealed::open_find(&key, packet)?;
+        let now = now_ms();
+        let verdict = self.lan.finds.lock().ok()?.check(nonce, at, now);
+        let found = match verdict {
+            Ok(()) => Found::Address(here),
+            Err(Refused::Stale) => Found::Clock(now),
+            Err(Refused::Seen) => return None,
+        };
+        Some(sealed::seal_found(&key, &nonce, &found))
+    }
+
     /// `api/events/token`, behind the code: a single-use token for `GET /api/events`.
     pub(super) fn stream_token(&self) -> Response {
         match self.lan.tokens.lock() {
@@ -294,5 +339,27 @@ mod tests {
         }
         assert_eq!(tokens.0.len(), MAX_TOKENS);
         assert!(!tokens.take(&first, now));
+    }
+
+    #[test]
+    fn questions_are_answered_once_whatever_their_date() {
+        let nonce = |n: usize| -> NonceBytes { std::array::from_fn(|i| (n >> (i % 4 * 8)) as u8) };
+        let mut finds = Finds::default();
+        let now = 1_700_000_000_000;
+        assert_eq!(finds.check(nonce(0), now, now), Ok(()));
+        assert_eq!(finds.check(nonce(0), now, now), Err(Refused::Seen));
+        // Replayed once out of date: still silence, not the PC's time.
+        let later = now + 3 * MAX_SKEW_MS;
+        assert_eq!(finds.check(nonce(0), now, later), Err(Refused::Seen));
+        // A phone out of time gets it, once per question.
+        for skewed in [now - MAX_SKEW_MS - 1, now + MAX_SKEW_MS + 1] {
+            let nonce = nonce(usize::from(skewed > now) + 1);
+            assert_eq!(finds.check(nonce, skewed, now), Err(Refused::Stale));
+            assert_eq!(finds.check(nonce, skewed, now), Err(Refused::Seen));
+        }
+        for n in 0..MAX_FINDS {
+            let _ = finds.check(nonce(n + 10), now, now);
+        }
+        assert_eq!(finds.0.len(), MAX_FINDS);
     }
 }
