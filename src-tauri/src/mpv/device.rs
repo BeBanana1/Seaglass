@@ -418,7 +418,7 @@ mod tests {
         let conf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("mpv/seaglass.conf");
         let bogus = "wasapi/{00000000-0000-0000-0000-000000000000}";
         let pipe = crate::mpv::process::new_pipe_name();
-        let mut child =
+        let mut mpv =
             crate::mpv::process::spawn(&conf, CacheSize::Mib32, Some(bogus), false, &pipe).unwrap();
         let (events_tx, mut events) = tokio::sync::mpsc::channel(256);
         let handle = crate::mpv::ipc::connect(events_tx, &pipe).await.unwrap();
@@ -508,7 +508,7 @@ mod tests {
             .unwrap();
         assert_eq!(ao, json!("wasapi"));
 
-        let _ = child.start_kill();
+        let _ = mpv.child.start_kill();
         let _ = std::fs::remove_file(&wav);
     }
 }

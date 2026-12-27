@@ -43,7 +43,7 @@ goes through the user's browser, like `tidalapi`'s PKCE flow:
    the exchange or of the keyring, followed by a new attempt, only showed "open the sign-in
    page first" and hid the real error (seen in WSL).
 
-The choice comes from Rust (`login_in_browser`, true on Linux); the screen is
+The choice comes from Rust (`login_method`, `Browser` on Linux); the screen is
 `views/Login.svelte`. Preview: `?loggedout&browserLogin=1`.
 
 ## Building and testing in WSL

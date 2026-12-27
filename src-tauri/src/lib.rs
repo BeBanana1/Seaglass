@@ -170,7 +170,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::auth::auth_status,
             commands::auth::login,
-            commands::auth::login_in_browser,
+            commands::auth::login_method,
             #[cfg(desktop)]
             commands::auth::browser_login_start,
             #[cfg(desktop)]

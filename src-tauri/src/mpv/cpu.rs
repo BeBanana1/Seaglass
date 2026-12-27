@@ -15,7 +15,8 @@ pub fn lacks_avx2() -> bool {
     !unsafe { IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE) }.as_bool()
 }
 
-/// Outside Windows, no mpv is bundled: nothing to explain.
+/// Outside Windows, no bundled mpv has that requirement: none on Linux, the Apple silicon one on
+/// macOS.
 #[cfg(not(windows))]
 pub fn lacks_avx2() -> bool {
     false

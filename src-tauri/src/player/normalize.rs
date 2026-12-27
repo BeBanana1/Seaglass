@@ -274,7 +274,7 @@ pub(crate) mod tests {
 
         let conf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("mpv/seaglass.conf");
         let pipe = crate::mpv::process::new_pipe_name();
-        let mut child =
+        let mut mpv =
             crate::mpv::process::spawn(&conf, CacheSize::Mib32, None, false, &pipe).unwrap();
         let (events_tx, mut events) = tokio::sync::mpsc::channel(256);
         let handle = crate::mpv::ipc::connect(events_tx, &pipe).await.unwrap();
@@ -377,7 +377,7 @@ pub(crate) mod tests {
             "without an option, no more filter: the live change did not spill over"
         );
 
-        let _ = child.start_kill();
+        let _ = mpv.child.start_kill();
         for p in [a, b, c] {
             let _ = std::fs::remove_file(p);
         }

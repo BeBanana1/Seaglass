@@ -9,7 +9,10 @@ licences libres compatibles.
 - Binaire Windows utilisé : builds communautaires « mpv-winbuild »
   (https://github.com/zhongfly/mpv-winbuild), qui publient leurs scripts de
   compilation et les versions exactes de chaque dépendance.
+- Binaire macOS utilisé : version officielle du projet mpv pour Apple silicon
+  (https://github.com/mpv-player/mpv/releases).
 - Texte de la GPL : voir Seaglass-GPL-3.0.txt (GPL v3) et
   https://www.gnu.org/licenses/old-licenses/gpl-2.0.html (GPL v2).
 
 La version exacte de mpv livrée s'affiche avec : mpv.exe --version
+(macOS : Seaglass.app/Contents/Helpers/mpv/mpv --version)

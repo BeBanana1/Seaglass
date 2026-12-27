@@ -44,7 +44,7 @@ seaglass/
 ├─ CHANGELOG.md              # version log
 ├─ changes/                  # release notes of the next version, one file per PR (changes/README.md)
 ├─ docs/                     # implementation notes per area (see "Documentation")
-├─ .github/                  # CI (workflows/ci.yml, workflows/visual.yml, workflows/codeql.yml, dependabot.yml), issue and PR templates
+├─ .github/                  # CI (workflows/ci.yml, workflows/visual.yml, workflows/macos-app.yml, workflows/codeql.yml, dependabot.yml), issue and PR templates
 ├─ scripts/                  # release, Android/Linux/site publishing, screenshots, CI helpers
 ├─ spike/                    # phase 0: throwaway Python scripts
 ├─ relay/                    # Jam relay (gitea#25): separate crate, Docker behind Caddy
@@ -132,7 +132,7 @@ Implementation notes, read on demand: verified endpoints, measurements, pitfalls
 | [`docs/themes.md`](docs/themes.md) | tokens, backgrounds, accent color, cascade, notes on each theme, overridden classes | `src/themes/`, `app.css`, `components/backdrops/`, and before renaming a component class |
 | [`docs/system.md`](docs/system.md) | SMTC, MPRIS, Discord presence, global shortcuts, notification area, launch at startup, logs and crash reports, desktop performance measurements | `integrations/` (desktop), `logs/` |
 | [`docs/linux.md`](docs/linux.md) | what differs on Linux (audio output, stopping mpv, exclusive mode), building and testing in WSL | desktop `cfg(not(windows))` code, a Linux package |
-| [`docs/macos.md`](docs/macos.md) | macOS port in progress (#371): what differs, what is left, working without a Mac | `cfg(target_os = "macos")` code, the `macos` CI job |
+| [`docs/macos.md`](docs/macos.md) | macOS port in progress (#371): what differs, the bundled mpv, the app built by the CI, working without a Mac | `cfg(target_os = "macos")` code, the `macos` CI job, `macos-app.yml`, `scripts/macos-*.sh` |
 | [`docs/android.md`](docs/android.md) | Android app status, Media3 engine, media session, native bridge, secrets, touch layout, APK distribution, building and testing on the S21 | `media3.rs`, `android.rs`, `plugins/seaglass-mobile/`, `gen/android/`, `data-platform="android"` styles |
 | [`docs/jam.md`](docs/jam.md) | local and online Jam, guest API, safeguards, relay, links from other services, remote control | `jam/`, `foreign/`, `relay/` |
 | [`docs/release.md`](docs/release.md) | NSIS installer, bundled mpv, updates, signing, release scripts, release on the forge, CI | `scripts/`, `updater.rs`, `tauri*.conf.json`, `.github/` |

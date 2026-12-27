@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { commands, type SessionInfo } from "../lib/ipc";
+  import { commands, type LoginMethod, type SessionInfo } from "../lib/ipc";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
 
@@ -12,14 +12,15 @@
 
   let pending = $state(false);
   let error = $state<string | null>(null);
-  // Linux (gitea#17): sign-in in the system browser, then the return address pasted here.
-  let inBrowser = $state(false);
+  // Linux (gitea#17): sign-in in the system browser, then the return address pasted here. macOS
+  // (#371): a window of the app, or the browser if TIDAL refuses it there.
+  let method = $state<LoginMethod>("window");
   let loginUrl = $state<string | null>(null);
   let copied = $state(false);
   let redirect = $state("");
 
-  commands.loginInBrowser().then(
-    (v) => (inBrowser = v),
+  commands.loginMethod().then(
+    (v) => (method = v),
     () => {},
   );
 
@@ -42,6 +43,12 @@
       loginUrl = await commands.browserLoginStart();
       copied = false;
     });
+
+  function backToWindow() {
+    loginUrl = null;
+    redirect = "";
+    error = null;
+  }
 
   // Fallback when no browser opens: the address can be copied into any of them.
   async function copyLoginUrl(input: HTMLInputElement) {
@@ -71,10 +78,15 @@
 <section>
   <h1>{t.views.login.welcome}</h1>
   <p>{t.views.login.intro}</p>
-  {#if !inBrowser}
+  {#if method !== "browser" && loginUrl === null}
     <button class="primary" onclick={login} disabled={pending}>
       {pending ? t.views.login.pending : t.views.login.signIn}
     </button>
+    {#if method === "windowOrBrowser"}
+      <button class="link" onclick={openBrowser} disabled={pending}>
+        {t.views.login.signInBrowser}
+      </button>
+    {/if}
   {:else if loginUrl === null}
     <button class="primary" onclick={openBrowser} disabled={pending}>
       {t.views.login.signInBrowser}
@@ -116,6 +128,11 @@
     <button class="link" onclick={openBrowser} disabled={pending}>
       {t.views.login.reopenBrowser}
     </button>
+    {#if method === "windowOrBrowser"}
+      <button class="link" onclick={backToWindow} disabled={pending}>
+        {t.views.login.signInWindow}
+      </button>
+    {/if}
   {/if}
   {#if error}
     <p class="error">{error}</p>

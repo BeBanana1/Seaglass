@@ -1,0 +1,7 @@
+# mpv bundled in the macOS app (#371): official build of the mpv project for Apple silicon, from its
+# GitHub release. `scripts/macos-mpv.sh` refuses any other file. To change version: the asset's
+# `digest` (`gh api repos/mpv-player/mpv/releases/tags/v<version>`). The script also
+# says if `minimumSystemVersion` in `tauri.macos.conf.json` is too old for it.
+version=mpv v0.42.0
+url=https://github.com/mpv-player/mpv/releases/download/v0.42.0/mpv-v0.42.0-macos-15-arm.zip
+sha256=be1b8d2445e6880860869c080b8710dee189721f1fa4689840db6a2c10d7be69

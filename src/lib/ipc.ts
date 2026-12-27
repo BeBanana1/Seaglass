@@ -57,6 +57,7 @@ import type { ListOp } from "./bindings/ListOp";
 import type { ListOpsResult } from "./bindings/ListOpsResult";
 import type { ListSort } from "./bindings/ListSort";
 import type { ListenBrainzStatus } from "./bindings/ListenBrainzStatus";
+import type { LoginMethod } from "./bindings/LoginMethod";
 import type { Lyrics } from "./bindings/Lyrics";
 import type { MixPage } from "./bindings/MixPage";
 import type { MixSummary } from "./bindings/MixSummary";
@@ -194,6 +195,7 @@ export type { ListOp } from "./bindings/ListOp";
 export type { ListOpsResult } from "./bindings/ListOpsResult";
 export type { ListSort } from "./bindings/ListSort";
 export type { ListenBrainzStatus } from "./bindings/ListenBrainzStatus";
+export type { LoginMethod } from "./bindings/LoginMethod";
 export type { LyricLine } from "./bindings/LyricLine";
 export type { Lyrics } from "./bindings/Lyrics";
 export type { LyricsText } from "./bindings/LyricsText";
@@ -300,8 +302,8 @@ export interface Toast {
 export const commands = {
   authStatus: () => invoke<SessionInfo | null>("auth_status"),
   login: () => invoke<SessionInfo>("login"),
-  /** True if sign-in goes through the system browser (Linux, gitea#17). */
-  loginInBrowser: () => invoke<boolean>("login_in_browser"),
+  /** In a window of the app, in the system browser (Linux, gitea#17), or either (macOS, #371). */
+  loginMethod: () => invoke<LoginMethod>("login_method"),
   /** Opens the sign-in page in the system browser and returns its address. */
   browserLoginStart: () => invoke<string>("browser_login_start"),
   /** Address of the page TIDAL redirected to after sign-in. */

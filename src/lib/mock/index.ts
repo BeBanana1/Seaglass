@@ -96,8 +96,10 @@ const handlers: Handlers = {
   ...settingsHandlers,
   auth_status: () => (params.has("loggedout") ? null : { userId: 1, countryCode: "CH" }),
   login: () => ({ userId: 1, countryCode: "CH" }),
-  // `?browserLogin=1`: sign-in through the system browser, as on Linux.
-  login_in_browser: () => params.get("browserLogin") === "1",
+  // `?browserLogin=1`: sign-in through the system browser, as on Linux; `either`: in a window or
+  // in the browser, as on macOS.
+  login_method: () =>
+    ({ "1": "browser", either: "windowOrBrowser" })[params.get("browserLogin") ?? ""] ?? "window",
   browser_login_start: () => "https://login.tidal.com/authorize?response_type=code&client_id=demo",
   browser_login_finish: () => ({ userId: 1, countryCode: "CH" }),
   logout: () => null,

@@ -1,0 +1,100 @@
+# The macOS app (#371, docs/macos.md): built with the bundled mpv, then tried on the runner by
+# scripts/macos-smoke.sh, since nobody on the project owns a Mac.
+# - On a PR that touches how it is built or how mpv is started: only a check, with the screenshot
+#   and the log attached to the run. The app has no TIDAL client id, so it is not kept.
+# - By hand (Actions › macOS app › Run workflow): the app for the testers, attached to the run. Needs
+#   the repository secrets `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`, the values of the
+#   maintainer's `.env`, which every published build holds too.
+# Not a release: ad hoc signature, no update, no version tag.
+name: macOS app
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/macos-app.yml"
+      - "scripts/macos-*.sh"
+      - "scripts/mpv-macos.lock"
+      - "src-tauri/tauri.conf.json"
+      - "src-tauri/tauri.macos.conf.json"
+      - "src-tauri/mpv/**"
+      - "src-tauri/src/mpv/process.rs"
+      - "src-tauri/src/mpv/lifeline.rs"
+
+# A PR's code must not be able to write to the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  PNPM_VERSION: "12.16.1"
+
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # First: a missing secret shows before the build. Never on a PR, whose code could print them.
+      - name: TIDAL client
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          TIDAL_CLIENT_ID: ${{ secrets.TIDAL_CLIENT_ID }}
+          TIDAL_CLIENT_SECRET: ${{ secrets.TIDAL_CLIENT_SECRET }}
+        run: |
+          if [ -z "$TIDAL_CLIENT_ID" ] || [ -z "$TIDAL_CLIENT_SECRET" ]; then
+            echo "::error::secret TIDAL_CLIENT_ID or TIDAL_CLIENT_SECRET missing: nobody could sign in, or stay signed in (docs/macos.md)"
+            exit 1
+          fi
+          printf 'TIDAL_CLIENT_ID=%s\nTIDAL_CLIENT_SECRET=%s\n' \
+            "$TIDAL_CLIENT_ID" "$TIDAL_CLIENT_SECRET" > .env
+
+      - name: mpv
+        run: bash scripts/macos-mpv.sh
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      # No rust-cache, as in ci.yml's `macos` job: the repository's caches are at their limit.
+      - name: Build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm tauri build
+
+      - name: Try it
+        timeout-minutes: 5
+        run: bash scripts/macos-smoke.sh src-tauri/target/release/bundle/macos/Seaglass.app smoke
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: smoke
+          path: smoke/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # `ditto`: a plain zip loses the permissions and the links of the app.
+      - name: Archive
+        id: archive
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          zip="Seaglass_$(tr -d '[:space:]' < VERSION)_${GITHUB_SHA::8}_macos-arm64.zip"
+          ditto -c -k --keepParent src-tauri/target/release/bundle/macos/Seaglass.app "$zip"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        with:
+          path: ${{ steps.archive.outputs.zip }}
+          archive: false
+          retention-days: 30

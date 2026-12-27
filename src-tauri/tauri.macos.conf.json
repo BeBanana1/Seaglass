@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["app"],
+    "createUpdaterArtifacts": false,
+    "macOS": {
+      "files": {
+        "Helpers/mpv": "binaries/macos/mpv"
+      },
+      "minimumSystemVersion": "15.8.1",
+      "signingIdentity": "-",
+      "hardenedRuntime": false
+    }
+  }
+}

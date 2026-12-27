@@ -182,7 +182,7 @@ mod tests {
 
         let conf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("mpv/seaglass.conf");
         let pipe = crate::mpv::process::new_pipe_name();
-        let mut child =
+        let mut mpv =
             crate::mpv::process::spawn(&conf, CacheSize::Mib32, None, false, &pipe).unwrap();
         let (events_tx, mut events_rx) = tokio::sync::mpsc::channel(256);
         tokio::spawn(async move { while events_rx.recv().await.is_some() {} });
@@ -230,7 +230,7 @@ mod tests {
         println!("128 MiB, live: {after} bytes ahead");
         assert!(after > 64 * MIB, "{after}");
 
-        let _ = child.start_kill();
+        let _ = mpv.child.start_kill();
         let _ = std::fs::remove_file(&path);
     }
 }

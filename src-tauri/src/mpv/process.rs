@@ -17,8 +17,12 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// Name of the mpv executable shipped by the installer, next to the app's.
 #[cfg(windows)]
 const BUNDLED_MPV: &str = "mpv.exe";
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 const BUNDLED_MPV: &str = "mpv";
+/// On macOS (#371), in a folder of its own with its libraries: next to the app's executable, in
+/// `Contents/MacOS`, macOS would take mpv for a second Seaglass.
+#[cfg(target_os = "macos")]
+const BUNDLED_MPV: &str = "../Helpers/mpv/mpv";
 
 /// Start of the pipe's or socket's name. macOS (#371) refuses a socket path over 103 bytes, and
 /// its per-user temporary folder (`/var/folders/…/T/`) already takes 49: a longer prefix would
@@ -63,8 +67,9 @@ pub fn new_pipe_name() -> String {
 /// to the `mpv` in `PATH` only exists in debug (gitea#261): in an installed build, Windows would
 /// also search the current folder, and an `mpv.exe` placed there would start instead of
 /// the installer's. On Linux (gitea#17), mpv comes from the system and `execvp` only searches
-/// `PATH`: the fallback also applies in release. On macOS (#371), it only helps an app started from
-/// a terminal: one opened from the Finder does not have Homebrew's folder in its `PATH`.
+/// `PATH`: the fallback also applies in release. On macOS (#371), mpv is bundled in the `.app`; the
+/// fallback is for a build started from a terminal, since an app opened from the Finder does not
+/// have Homebrew's folder in its `PATH`.
 fn executable() -> Result<PathBuf> {
     if let Some(path) = std::env::var_os("SEAGLASS_MPV_PATH") {
         return Ok(PathBuf::from(path));
@@ -84,7 +89,8 @@ fn bundled() -> Option<PathBuf> {
         .filter(|bundled| bundled.is_file())
 }
 
-/// True if `spawn` starts the installer's mpv (x86-64-v3 build, see `cpu.rs`).
+/// True if `spawn` starts the mpv installed with the app: the installer's on Windows (x86-64-v3
+/// build, see `cpu.rs`), the one inside the `.app` on macOS.
 pub fn is_bundled() -> bool {
     std::env::var_os("SEAGLASS_MPV_PATH").is_none() && bundled().is_some()
 }
@@ -104,7 +110,7 @@ pub fn spawn(
     audio_device: Option<&str>,
     exclusive: bool,
     pipe_name: &str,
-) -> Result<Child> {
+) -> Result<ActiveProcess> {
     let exe = executable()?;
     // The name only: the folder holds the session's user name.
     tracing::info!(
@@ -138,12 +144,22 @@ pub fn spawn(
         die_with_parent(&mut cmd);
         clean_appimage_env(&mut cmd);
     }
+    #[cfg(target_os = "macos")]
+    let lifeline = super::lifeline::Lifeline::attach(&mut cmd)
+        .inspect_err(|e| tracing::warn!("mpv could outlive a crash: {e}"))
+        .ok();
     let child = cmd.spawn().map_err(MpvError::Spawn)?;
     #[cfg(windows)]
     if let Some(handle) = child.raw_handle() {
         super::job::adopt(handle);
     }
-    Ok(child)
+    Ok(ActiveProcess {
+        child,
+        #[cfg(not(windows))]
+        socket: Some(pipe_name.to_owned()),
+        #[cfg(target_os = "macos")]
+        _lifeline: lifeline,
+    })
 }
 
 /// Started from the AppImage (`APPDIR` set), the app would pass the AppImage's library
@@ -216,11 +232,13 @@ fn die_with_parent(cmd: &mut Command) {
 /// Tauri exits the process without running destructors: `kill_on_drop` is not enough,
 /// hence the explicit call to `kill` on `RunEvent::Exit` (and before an update is
 /// installed). On a crash, the Job Object (`job.rs`) stops mpv, or
-/// `PR_SET_PDEATHSIG` on Linux; nothing does on macOS yet (#371).
-struct ActiveProcess {
-    child: Child,
+/// `PR_SET_PDEATHSIG` on Linux, or the connection of `lifeline.rs` on macOS (#371).
+pub struct ActiveProcess {
+    pub child: Child,
     #[cfg(not(windows))]
     socket: Option<String>,
+    #[cfg(target_os = "macos")]
+    _lifeline: Option<super::lifeline::Lifeline>,
 }
 
 #[derive(Default)]
@@ -231,14 +249,7 @@ pub struct ProcessGuard {
 }
 
 impl ProcessGuard {
-    pub fn set(&self, child: Child, pipe: String) -> bool {
-        let mut next = ActiveProcess {
-            child,
-            #[cfg(not(windows))]
-            socket: Some(pipe),
-        };
-        #[cfg(windows)]
-        let _ = pipe;
+    pub fn set(&self, mut next: ActiveProcess) -> bool {
         let Ok(mut slot) = self.child.lock() else {
             let _ = next.child.start_kill();
             #[cfg(not(windows))]
@@ -324,7 +335,13 @@ mod tests {
             .kill_on_drop(true)
             .spawn()
             .unwrap();
-        assert!(!guard.set(child, new_pipe_name()));
+        assert!(!guard.set(ActiveProcess {
+            child,
+            #[cfg(not(windows))]
+            socket: Some(new_pipe_name()),
+            #[cfg(target_os = "macos")]
+            _lifeline: None,
+        }));
         assert!(guard.child.lock().unwrap().is_none());
     }
 
