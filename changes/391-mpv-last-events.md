@@ -1,0 +1,1 @@
+- chore: Desktop: the last events mpv sends before it stops are no longer lost, which also made a test fail at random (#391).
