@@ -35,6 +35,7 @@ impl Queue {
             self.history.drain(..extra);
         }
         self.manual.truncate(MANUAL_MAX);
+        self.suggestions.sanitize();
         true
     }
 

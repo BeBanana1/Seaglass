@@ -310,6 +310,335 @@ fn titles_recalled_by_previous_return_with_next_then_drop_with_new_context() {
     assert_eq!(drain(&mut q), vec![50, 21, 22]);
 }
 
+/// #384: the list holds the same track twice, Previous took the first one for the other.
+#[test]
+fn previous_returns_to_the_right_one_of_two_identical_tracks() {
+    let list = || [1, 2, 1, 3, 4].map(TrackId).to_vec();
+    let mut q = Queue::default();
+    q.set_context(list(), 0, None, &mut rng());
+    (0..3).for_each(|_| assert!(q.advance().is_some()));
+    assert_eq!(q.current(), Some(TrackId(3)));
+    assert_eq!(q.previous(), Some(TrackId(1)));
+    assert_eq!(drain(&mut q), vec![3, 4]);
+
+    // From any track, whatever the play order, even once it changed.
+    for shuffle in [false, true] {
+        let mut q = Queue::default();
+        q.set_shuffle(shuffle, &mut rng());
+        q.set_context(list(), 0, None, &mut rng());
+        let played = Vec::from_iter(q.play_order(10).iter().map(|t| t.0));
+        drain(&mut q);
+        for step in (0..played.len() - 1).rev() {
+            assert_eq!(q.previous(), Some(TrackId(played[step])));
+            assert_eq!(drain(&mut q.clone()), played[step + 1..]);
+        }
+    }
+    let mut q = Queue::default();
+    q.set_context(list(), 2, None, &mut rng());
+    q.advance(); // history: the second 1; current: 3
+    q.set_shuffle(true, &mut rng());
+    q.set_shuffle(false, &mut rng());
+    assert_eq!(q.previous(), Some(TrackId(1)));
+    assert_eq!(drain(&mut q), vec![3, 4]);
+}
+
+/// #384: a track of the previous list was taken for the one of the new list, and everything
+/// before it was skipped.
+#[test]
+fn previous_into_a_replaced_list_that_shares_a_track_skips_nothing() {
+    let mut q = Queue::default();
+    q.set_context(ids(0..3), 0, None, &mut rng());
+    let new = [5, 6, 0, 7].map(TrackId).to_vec();
+    q.set_context(new, 0, Some(PlaySource::LikedTracks), &mut rng());
+    assert_eq!(q.previous(), Some(TrackId(0)));
+    assert_eq!(q.source(), None);
+    assert_eq!(drain(&mut q), vec![5, 6, 0, 7]);
+
+    // The same list, started again further back.
+    let mut q = Queue::default();
+    q.set_context(ids(0..5), 3, None, &mut rng());
+    q.set_context(ids(0..5), 1, None, &mut rng());
+    assert_eq!(q.previous(), Some(TrackId(3)));
+    assert_eq!(drain(&mut q), vec![1, 2, 3, 4]);
+}
+
+/// #384: a radio may hold a track heard long ago (`RADIO_RECENT`).
+#[test]
+fn previous_past_the_start_of_a_radio_skips_nothing() {
+    let mut q = Queue::default();
+    q.set_context(ids(0..150), 0, None, &mut rng());
+    drain(&mut q);
+    assert!(q.extend_with_radio(TrackId(149), &[3, 200, 201].map(TrackId)));
+    while q.current() != Some(TrackId(3)) {
+        assert!(q.previous().is_some());
+    }
+    let next: Vec<u64> = (4..150).chain([3, 200, 201]).collect();
+    assert_eq!(drain(&mut q), next);
+}
+
+/// #384: a track recalled while the cursor is on another one with the same id does not take
+/// its place in the list.
+#[test]
+fn recalled_track_is_not_taken_for_an_identical_one() {
+    let mut q = Queue::default();
+    q.set_context([1, 2, 1].map(TrackId).to_vec(), 2, None, &mut rng());
+    q.set_repeat(Repeat::All);
+    q.add_to_queue(TrackId(50));
+    q.advance();
+    assert_eq!(q.advance(), Some(TrackId(1))); // the first one, back at the start
+    q.set_repeat(Repeat::Off);
+    q.previous();
+    assert_eq!(q.previous(), Some(TrackId(1))); // the last one
+    assert_eq!(drain(&mut q), vec![50, 1]);
+    q.add_to_queue(TrackId(60));
+    q.advance();
+    assert_eq!(q.previous(), Some(TrackId(1)));
+    assert_eq!(drain(&mut q), vec![60]);
+}
+
+/// #382: going back past a track of the manual queue, then forward again, played the track of
+/// the list that follows it twice.
+#[test]
+fn previous_across_a_manual_track_does_not_repeat_the_next_one() {
+    let mut q = Queue::default();
+    q.set_context(ids(0..3), 0, None, &mut rng());
+    q.add_to_queue(TrackId(50));
+    assert_eq!(q.advance(), Some(TrackId(50)));
+    assert_eq!(q.advance(), Some(TrackId(1)));
+    assert_eq!(q.previous(), Some(TrackId(50)));
+    assert_eq!(q.previous(), Some(TrackId(0)));
+    assert_eq!(drain(&mut q), vec![50, 1, 2]);
+}
+
+/// #382: Previous then Next across several manual tracks in a row goes over the same tracks and
+/// ends in the same state, however far back.
+#[test]
+fn previous_then_next_walks_the_same_tracks_across_manual_ones() {
+    for shuffle in [false, true] {
+        for repeat in [Repeat::Off, Repeat::All] {
+            let mut q = Queue::default();
+            q.set_shuffle(shuffle, &mut rng());
+            q.set_repeat(repeat);
+            q.set_context(ids(0..4), 0, None, &mut rng());
+            if repeat == Repeat::All {
+                // From the last track: the list goes back to its start after the manual ones.
+                (0..3).for_each(|_| assert!(q.advance().is_some()));
+                assert!(q.at_end());
+            }
+            let mut played = Vec::from_iter(q.current());
+            q.enqueue(&ids(50..53), false);
+            played.extend((0..5).filter_map(|_| q.advance()));
+            assert_eq!(played.len(), 6);
+            assert_eq!(played[1..4], ids(50..53));
+
+            let end = q.clone();
+            for left in (0..played.len() - 1).rev() {
+                for step in (left..played.len() - 1).rev() {
+                    assert_eq!(q.previous(), Some(played[step]));
+                    assert_eq!(q.play_order(played.len() - step), played[step..]);
+                }
+                for &id in &played[left + 1..] {
+                    assert_eq!(q.advance(), Some(id));
+                }
+                assert_eq!(q, end, "shuffle {shuffle}, {repeat:?}, back to {left}");
+            }
+        }
+    }
+}
+
+/// #382: manual tracks between several tracks of the list come before it once back at its start
+/// (the manual queue has priority), but nothing plays twice, nothing is lost, and the queue
+/// shows what will play.
+#[test]
+fn previous_across_scattered_manual_tracks_repeats_and_loses_nothing() {
+    for shuffle in [false, true] {
+        let mut q = Queue::default();
+        q.set_shuffle(shuffle, &mut rng());
+        let mut played = Vec::from_iter(q.set_context(ids(0..4), 0, None, &mut rng()));
+        for queued in [ids(50..52), ids(60..61), vec![], ids(70..71)] {
+            q.enqueue(&queued, false);
+            played.extend((0..=queued.len()).filter_map(|_| q.advance()));
+        }
+        assert_eq!(played.len(), 8);
+        for step in (0..played.len() - 1).rev() {
+            assert_eq!(q.previous(), Some(played[step]));
+            let shown = q.play_order(100);
+            let next: Vec<TrackId> = shown[1..].to_vec();
+            assert_eq!(
+                drain(&mut q.clone()),
+                Vec::from_iter(next.iter().map(|t| t.0))
+            );
+            let sorted = |tracks: &[TrackId]| {
+                let mut ids = Vec::from_iter(tracks.iter().map(|t| t.0));
+                ids.sort_unstable();
+                ids
+            };
+            assert_eq!(sorted(&shown), sorted(&played[step..]));
+        }
+    }
+}
+
+/// #382: a recalled track is only dropped when the cursor leads to it.
+#[test]
+fn recalled_track_behind_the_cursor_stays_until_shuffle_moves_it_ahead() {
+    let mut q = Queue::default();
+    q.set_context(ids(0..3), 0, None, &mut rng());
+    q.add_to_queue(TrackId(50));
+    q.advance();
+    q.advance(); // history: 0, 50; current: 1
+    q.set_shuffle(true, &mut rng()); // 1 comes first
+    q.previous();
+    assert_eq!(q.previous(), Some(TrackId(0)));
+    assert_eq!(manual_ids(&q), vec![50, 1]);
+
+    let played = drain(&mut q.clone());
+    assert_eq!(played[..2], [50, 1]);
+    assert!(!played[2..].contains(&1));
+
+    // Back in the original order, 1 follows 0 again.
+    q.set_shuffle(false, &mut rng());
+    assert_eq!(drain(&mut q), vec![50, 1, 2]);
+}
+
+/// #382: with repeat All, the cursor leads to every track of the list.
+#[test]
+fn jump_to_upcoming_drops_a_recalled_track_the_cursor_leads_to() {
+    let mut q = Queue::default();
+    q.set_context(ids(0..4), 0, None, &mut rng());
+    q.set_repeat(Repeat::All);
+    q.add_to_queue(TrackId(50));
+    q.advance();
+    q.advance(); // current: 1
+    q.add_to_queue(TrackId(60));
+    assert_eq!(q.previous(), Some(TrackId(50)));
+    assert_eq!(manual_ids(&q), vec![1, 60]);
+    // Next: 2, 3, 0, 1.
+    assert_eq!(
+        q.jump_to(QueuePart::Upcoming, 2, TrackId(0)),
+        Some(TrackId(0))
+    );
+    let played: Vec<u64> = (0..4).filter_map(|_| q.advance()).map(|t| t.0).collect();
+    assert_eq!(played, vec![60, 1, 2, 3]);
+}
+
+/// #382: repeat All makes the cursor lead to every track of the list, those behind it included.
+#[test]
+fn repeat_all_drops_the_recalled_tracks_behind_the_cursor() {
+    // Behind it because shuffle was turned on.
+    let mut q = Queue::default();
+    q.set_context(ids(0..3), 0, None, &mut rng());
+    q.add_to_queue(TrackId(50));
+    q.advance();
+    q.advance(); // current: 1
+    q.set_shuffle(true, &mut rng());
+    q.previous();
+    q.previous();
+    assert_eq!(manual_ids(&q), vec![50, 1]);
+    q.set_repeat(Repeat::All);
+    assert_eq!(manual_ids(&q), vec![50]);
+
+    // Behind it because of a jump in the list.
+    let mut q = Queue::default();
+    q.set_context(ids(0..4), 0, None, &mut rng());
+    q.add_to_queue(TrackId(50));
+    q.advance();
+    q.advance(); // current: 1
+    q.previous();
+    q.jump_to(QueuePart::Upcoming, 0, TrackId(2));
+    assert_eq!(manual_ids(&q), vec![1]);
+    q.set_repeat(Repeat::All);
+    assert_eq!(q.play_order(5), [2, 3, 0, 1, 2].map(TrackId));
+}
+
+/// #382: same with a manual track playing, except for the track under the cursor, which Next
+/// returns to.
+#[test]
+fn recalled_tracks_are_dropped_while_a_manual_one_plays() {
+    let mut q = Queue::default();
+    q.set_context(ids(0..4), 0, None, &mut rng());
+    for queued in [50, 60] {
+        q.add_to_queue(TrackId(queued));
+        q.advance();
+        q.advance();
+    }
+    assert_eq!(q.current(), Some(TrackId(2))); // history: 0, 50, 1, 60
+    q.set_shuffle(true, &mut rng()); // 2 comes first
+    for id in [60, 1, 50] {
+        assert_eq!(q.previous(), Some(TrackId(id)));
+    }
+    assert_eq!(manual_ids(&q), vec![1, 60, 2]);
+
+    let mut unshuffled = q.clone();
+    unshuffled.set_shuffle(false, &mut rng());
+    assert_eq!(drain(&mut unshuffled), vec![1, 60, 2, 3]);
+
+    q.set_repeat(Repeat::All);
+    assert_eq!(manual_ids(&q), vec![1, 60]);
+    let played = Vec::from_iter((0..5).filter_map(|_| q.advance()).map(|t| t.0));
+    assert_eq!(played[..2], [1, 60]);
+    let mut rest = played[2..].to_vec();
+    rest.sort_unstable();
+    assert_eq!(rest, vec![0, 2, 3]);
+}
+
+/// #382: whatever is done to the queue, a recalled track is never also further on in the list,
+/// and the track under the cursor stays recalled as long as a track from elsewhere plays.
+#[test]
+fn a_recalled_track_is_never_also_ahead_in_the_list() {
+    let mut suggested = 0;
+    for seed in 0..300 {
+        let mut rng = StdRng::seed_from_u64(seed);
+        let mut q = Queue::default();
+        q.set_shuffle(rng.random_bool(0.5), &mut rng);
+        // Every other time, a list that holds the same tracks twice (#384).
+        let list = [ids(0..6), [0, 1, 0, 2, 1, 3].map(TrackId).to_vec()];
+        q.set_context(list[seed as usize % 2].clone(), 0, None, &mut rng);
+        for step in 0..60 {
+            let back_from = q.current.filter(|c| c.in_context());
+            // A suggestion is seldom expected (#379): often answered when it is.
+            let op = if q.wants_suggestion() && rng.random_bool(0.5) {
+                12
+            } else {
+                rng.random_range(0..12)
+            };
+            match op {
+                0..=3 => drop(q.advance()),
+                4..=7 => drop(q.previous()),
+                8 => drop(q.enqueue(&[TrackId(100 + step)], rng.random_bool(0.5))),
+                9 => q.set_shuffle(!q.shuffle(), &mut rng),
+                10 => q.set_repeat([Repeat::Off, Repeat::All, Repeat::One][step as usize % 3]),
+                12 => {
+                    if let Some(seed) = q.current() {
+                        let one = [TrackId(200 + step)];
+                        suggested += u32::from(q.suggest(seed, &one, &mut rng));
+                    }
+                }
+                _ => {
+                    let upcoming = q.upcoming_context(100);
+                    if !upcoming.is_empty() {
+                        let i = rng.random_range(0..upcoming.len());
+                        q.jump_to(QueuePart::Upcoming, i, upcoming[i]);
+                    }
+                }
+            }
+            let on_cursor = q.current.is_some_and(Entry::in_context);
+            let next_returns_to = q.order.get(q.pos).copied().filter(|_| !on_cursor);
+            for e in q.manual.iter().filter(|e| e.in_context()) {
+                assert!(
+                    e.index == next_returns_to || !q.upcoming().any(|i| e.index == Some(i)),
+                    "seed {seed}, step {step}, operation {op}: {q:?}"
+                );
+            }
+            // Back on a suggestion, the user's tracks come before the one left (#379).
+            let on_suggestion = q.suggestion_playing() && q.manual().next().is_some();
+            if let (4..=7, false, false, Some(left)) = (op, on_cursor, on_suggestion, back_from) {
+                assert_eq!(q.peek_next(), Some(left.id), "seed {seed}, step {step}");
+            }
+        }
+    }
+    assert!(suggested > 100, "only {suggested} suggestions");
+}
+
 #[test]
 fn previous_after_clear_then_new_list_plays_the_list() {
     let mut q = Queue::default();
@@ -334,6 +663,36 @@ fn reads_queue_saved_before_origin() {
     assert_eq!(q.manual().map(|t| t.0).collect::<Vec<_>>(), vec![50, 60]);
     q.set_context(ids(10..12), 0, None, &mut rng());
     assert_eq!(q.manual().map(|t| t.0).collect::<Vec<_>>(), vec![50, 60]);
+}
+
+/// #384: a queue saved before has no index, the first track with the same id is taken. The other
+/// way, an older version only knows these origins, and ignores the fields it does not know.
+#[test]
+fn context_index_is_optional_in_a_saved_queue() {
+    let mut q = Queue::default();
+    q.set_context([1, 2, 1, 3].map(TrackId).to_vec(), 2, None, &mut rng());
+    q.add_to_queue(TrackId(50));
+    q.advance();
+    q.add_to_queue(TrackId(60));
+    let mut json = serde_json::to_value(&q).unwrap();
+    assert_eq!(
+        json["history"],
+        serde_json::json!([{"id": 1, "origin": "context", "index": 2}])
+    );
+    assert_eq!(
+        json["current"],
+        serde_json::json!({"id": 50, "origin": "manual"})
+    );
+    json["history"][0]["from_a_later_version"] = true.into();
+    let mut back: Queue = serde_json::from_value(json.clone()).unwrap();
+    assert_eq!(back, q);
+    assert_eq!(back.previous(), Some(TrackId(1)));
+    assert_eq!(drain(&mut back), vec![50, 60, 3]);
+
+    json["history"][0].as_object_mut().unwrap().remove("index");
+    let mut old: Queue = serde_json::from_value(json).unwrap();
+    assert_eq!(old.previous(), Some(TrackId(1)));
+    assert_eq!(drain(&mut old), vec![50, 60, 2, 1, 3]);
 }
 
 #[test]

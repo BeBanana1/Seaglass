@@ -126,7 +126,7 @@ Implementation notes, read on demand: verified endpoints, measurements, pitfalls
 
 | File | Content | Read before touching |
 |---|---|---|
-| [`docs/player.md`](docs/player.md) | mpv (options, cache, normalization, output device, AVX2), manifests and pipe, queue and persistence, queue commands, volume, sleep timer, automatic radio, listening history, hi-res edition | `player/`, `mpv/`, `engine.rs`, `store/` |
+| [`docs/player.md`](docs/player.md) | mpv (options, cache, normalization, output device, AVX2), manifests and pipe, queue and persistence, queue commands, volume, sleep timer, automatic radio, suggestions while shuffling, listening history, hi-res edition | `player/`, `mpv/`, `engine.rs`, `store/` |
 | [`docs/tidal.md`](docs/tidal.md) | spike results, sign-in and DRM guard, catalog endpoints, feed, mixes, lyrics, library writes, "Save for later", track info and credits, backend performance | `tidal/`, `commands/catalog.rs`, `commands/collection.rs` |
 | [`docs/interface.md`](docs/interface.md) | navigation, settings, shortcuts, preview without Tauri (URL parameters), CSP, pages and lists, context menu, pasted links, list performance, language | `src/` outside themes, `commands/settings/`, `i18n.rs` |
 | [`docs/themes.md`](docs/themes.md) | tokens, backgrounds, accent color, cascade, notes on each theme, overridden classes | `src/themes/`, `app.css`, `components/backdrops/`, and before renaming a component class |

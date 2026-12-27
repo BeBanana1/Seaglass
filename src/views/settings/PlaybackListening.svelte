@@ -1,5 +1,5 @@
-<!-- Settings › Playback, second part: normalization, equalizer, end of the queue, content
-     filter, blocked items, startup. -->
+<!-- Settings › Playback, second part: normalization, equalizer, shuffle, end of the queue,
+     content filter, blocked items, startup. -->
 <script lang="ts">
   import type { EqSettings, Normalization } from "../../lib/ipc";
   import { setContentFilter, ui } from "../../lib/stores/ui.svelte";
@@ -35,6 +35,10 @@
 
   function toggleAutoRadio() {
     if (playback) s.savePlayback({ ...playback, autoRadio: !playback.autoRadio });
+  }
+
+  function toggleShuffleSuggestions() {
+    if (playback) s.savePlayback({ ...playback, shuffleSuggestions: !playback.shuffleSuggestions });
   }
 
   async function toggleHideExplicit() {
@@ -94,6 +98,27 @@
     <EqualizerSettings settings={playback.equalizer} onchange={setEqualizer} />
   </div>
 {/if}
+<!-- Suggestions mixed into a shuffled list (#379). -->
+<div class="group">
+  <h2>{t.settings.shuffle}</h2>
+  <label class="setting-row">
+    <span class="text">
+      <span class="setting-label">{t.settings.shuffleSuggestions}</span>
+      <span class="hint">{t.settings.shuffleSuggestionsHint}</span>
+    </span>
+    <button
+      class="setting-switch"
+      class:on={playback?.shuffleSuggestions === true}
+      role="switch"
+      aria-checked={playback?.shuffleSuggestions === true}
+      aria-label={t.settings.shuffleSuggestions}
+      disabled={playback === null}
+      onclick={toggleShuffleSuggestions}
+    >
+      <span class="knob"></span>
+    </button>
+  </label>
+</div>
 <div class="group">
   <h2>{t.settings.queueEnd}</h2>
   <label class="setting-row">

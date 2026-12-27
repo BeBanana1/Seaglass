@@ -566,6 +566,8 @@ export const commands = {
   enqueueTracks: (trackIds: TrackId[], next: boolean) =>
     invoke<void>("enqueue_tracks", { trackIds, next }),
   removeFromQueue: (index: number) => invoke<void>("remove_from_queue", { index }),
+  /** Removes the pending suggestion (`QueueView.suggestedNext`, #379), if it is still this track. */
+  removeSuggestion: (trackId: TrackId) => invoke<void>("remove_suggestion", { trackId }),
   /** Moves the entry `from` of the manual queue so that it ends at index `to`. */
   moveInQueue: (from: number, to: number) => invoke<void>("move_in_queue", { from, to }),
   clearQueue: () => invoke<void>("clear_queue"),

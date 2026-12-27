@@ -6,11 +6,19 @@
 
   let {
     tracks,
+    suggestedAt,
     onPlay,
   }: {
     tracks: Track[];
+    /** Index of the suggestion mixed into the shuffle (#379), -1 without one. */
+    suggestedAt: number;
     onPlay: (index: number, track: Track) => void;
   } = $props();
+
+  function subtitle(track: Track, index: number): string {
+    const artists = track.artists.map((a) => a.name).join(", ");
+    return index === suggestedAt ? `${t.player.suggestion} · ${artists}` : artists;
+  }
 </script>
 
 <div class="next">
@@ -30,7 +38,7 @@
               alt=""
             />{/if}
           <span class="t">{fullTitle(next)}</span>
-          <span class="a">{next.artists.map((a) => a.name).join(", ")}</span>
+          <span class="a">{subtitle(next, i)}</span>
         </button>
       </li>
     {/each}

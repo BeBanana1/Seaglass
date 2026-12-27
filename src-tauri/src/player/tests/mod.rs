@@ -16,6 +16,7 @@ mod persist;
 mod playback;
 mod radio;
 mod recover;
+mod suggest;
 mod takeover;
 
 use std::collections::VecDeque;

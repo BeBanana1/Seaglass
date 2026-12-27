@@ -28,6 +28,7 @@ pub mod settings;
 pub mod sleep;
 pub mod source;
 pub mod state;
+mod suggest;
 mod takeover;
 #[cfg(all(test, desktop))]
 pub(crate) mod tests;

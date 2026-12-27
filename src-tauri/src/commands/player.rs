@@ -124,6 +124,12 @@ pub async fn remove_from_queue(state: State<'_, AppState>, index: usize) -> CmdR
     send_cmd(&state, Cmd::RemoveFromQueue(index)).await
 }
 
+/// Removes the pending suggestion from the queue (#379), if it is still `track_id`.
+#[tauri::command]
+pub async fn remove_suggestion(state: State<'_, AppState>, track_id: u64) -> CmdResult<()> {
+    send_cmd(&state, Cmd::RemoveSuggestion(TrackId(track_id))).await
+}
+
 /// Moves entry `from` of the manual queue to index `to` (drag and drop, Move up /
 /// Move down). An index outside the queue is ignored by the actor.
 #[tauri::command]

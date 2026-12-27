@@ -94,14 +94,21 @@ impl Player {
     /// The user's queue, the one set aside during a blind test (gitea#434).
     pub(super) fn queue_view(&self) -> QueueView {
         let queue = self.main_queue();
+        let upcoming = self
+            .tidal
+            .cache
+            .get_many(queue.upcoming_context(UPCOMING_LIMIT));
+        // A track missing from the cache is left out: the mark must not move to the next one.
+        let suggested_next = queue
+            .suggestion()
+            .is_some_and(|id| upcoming.first().is_some_and(|t| t.id == id));
         QueueView {
             manual: self.tidal.cache.get_many(queue.manual()),
-            upcoming: self
-                .tidal
-                .cache
-                .get_many(queue.upcoming_context(UPCOMING_LIMIT)),
+            upcoming,
             radio: queue.radio().and_then(|id| self.tidal.cache.get(id)),
             source: self.play_source(),
+            suggested_now: queue.suggestion_playing(),
+            suggested_next,
         }
     }
 

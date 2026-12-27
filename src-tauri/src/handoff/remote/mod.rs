@@ -264,9 +264,9 @@ impl RemoteControlState {
         };
         if let Err(err) = link.post_remote_lan(path, body).await {
             if err.is_fatal() {
-                set_error(&self.inner, app, generation, &err, true);
+                set_error(&self.inner, app, generation, &err, true).await;
             }
-            return Err(err.message());
+            return Err(err.message().await);
         }
         Ok(())
     }

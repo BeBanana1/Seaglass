@@ -176,6 +176,9 @@ pub async fn sync_now(app: &AppHandle, force: bool) -> Result<Option<i64>, Strin
     let Some(mut link) = super::load().await? else {
         return Ok(None);
     };
+    if force {
+        super::local_network::ask(app).await;
+    }
     // Link from before gitea#430 or PC without a tunnel until now: ask for the relay route (local
     // network only; without an answer, the next sync will try again).
     if link.relay().is_none()

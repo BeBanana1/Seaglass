@@ -35,6 +35,8 @@ pub enum Cmd {
     RemoveFromQueue(usize),
     /// Removes entries from the manual queue by id (Jam guests, gitea#223).
     RemoveFromQueueIds(Vec<TrackId>),
+    /// Removes the pending suggestion (#379); ignored if it is no longer this track.
+    RemoveSuggestion(TrackId),
     /// Moves an entry of the manual queue (`from` ends up at index `to`).
     MoveInQueue {
         from: usize,
@@ -122,6 +124,12 @@ pub enum Cmd {
     },
     /// Radio of track `seed`, asked for when the queue runs out (gitea#78).
     RadioResolved {
+        request: u64,
+        seed: TrackId,
+        result: Result<Vec<TrackId>, String>,
+    },
+    /// Tracks close to `seed`, to suggest one of them during a shuffle (#379).
+    SuggestionsResolved {
         request: u64,
         seed: TrackId,
         result: Result<Vec<TrackId>, String>,

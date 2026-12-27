@@ -1,0 +1,3 @@
+- Android: on Android 17, linking and controlling the computer works again: the app now asks for access to the local network, which Android blocks by default, instead of saying that the computer is unreachable (#385).
+- Android: when the linked computer cannot be reached, the message also says to check its address and its firewall (#385).
+- Desktop: the address and QR code of the remote follow the computer's network, instead of staying those of the launch (#385).
