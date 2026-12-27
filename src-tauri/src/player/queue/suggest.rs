@@ -15,7 +15,7 @@ use crate::tidal::models::TrackId;
 
 /// A suggestion comes after this many tracks of the list.
 const EVERY: u32 = 3;
-/// Drawn among the first tracks of the radio: close to the seed, without always being the same.
+/// Drawn among the first tracks offered: the closest ones, without always being the same.
 const AMONG: usize = 10;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -76,10 +76,31 @@ impl Queue {
         self.current.is_some_and(Entry::suggested)
     }
 
+    /// The shuffle comes with suggestions, now or the next time it is on.
+    pub fn suggests(&self) -> bool {
+        !self.plain_shuffle
+    }
+
+    /// Chooses the shuffle with or without suggestions. Without, the pending one goes away:
+    /// returns `true` if there was one.
+    pub fn set_suggests(&mut self, on: bool) -> bool {
+        self.plain_shuffle = !on;
+        !on && self.drop_suggestion()
+    }
+
+    /// Playlist the list comes from: TIDAL has suggestions for it as a whole.
+    pub fn playlist(&self) -> Option<&str> {
+        match &self.source {
+            Some(PlaySource::Playlist { uuid, .. }) => Some(uuid),
+            _ => None,
+        }
+    }
+
     /// A suggestion is due right after the current track. Mixes and radios get none: they are
     /// suggestions already.
     pub fn wants_suggestion(&self) -> bool {
         self.shuffle
+            && self.suggests()
             && self.repeat != Repeat::One
             && self.suggestions.pending.is_none()
             && self.suggestions.since >= EVERY
@@ -93,8 +114,7 @@ impl Queue {
             && self.next_pos().is_some()
     }
 
-    /// Puts one of `tracks` (the radio of `seed`, the current track) right after the current
-    /// track. Refused if the queue changed during the request, or if every track is already in
+    /// Puts one of `tracks`, asked for during `seed` (the current track), right after it. Refused if the queue changed during the request, or if every track is already in
     /// the list, recently heard or already suggested.
     pub fn suggest(&mut self, seed: TrackId, tracks: &[TrackId], rng: &mut impl Rng) -> bool {
         if self.current() != Some(seed) || !self.wants_suggestion() {
@@ -161,9 +181,10 @@ impl Queue {
 
     /// Previous leaves the suggestion `id`: it can be pending again. Otherwise it is recalled
     /// through the manual queue like any other track: when the user's tracks would now play before
-    /// it, or when no suggestion is expected here (shuffle or setting turned off, other list).
+    /// it, or when no suggestion is expected here (shuffle or suggestions turned off, other list).
     pub(super) fn takes_back(&self, id: TrackId) -> bool {
         self.shuffle
+            && self.suggests()
             && self.manual.is_empty()
             && self.suggestions.pending.is_none()
             && self.suggestions.given.contains(&id)
@@ -596,6 +617,55 @@ mod tests {
 
     /// A device on an older version must still take the queue over (gitea#414).
     #[test]
+    fn the_shuffle_can_go_without_them() {
+        let (mut q, order) = pending();
+        assert!(q.set_suggests(false), "the pending one goes away");
+        assert_eq!(q.suggestion(), None);
+        assert_eq!(upcoming(&q), order[3..]);
+        for _ in 0..3 {
+            q.advance();
+            assert!(!q.wants_suggestion());
+        }
+        // The choice outlives the list and the shuffle itself.
+        q.set_shuffle(false, &mut rng());
+        q.set_context(ids(20..28), 0, None, &mut rng());
+        q.set_shuffle(true, &mut rng());
+        assert!(!q.suggests());
+        q.advance();
+        q.advance();
+        assert!(!q.wants_suggestion());
+        // Chosen again, one is due right away.
+        assert!(!q.set_suggests(true));
+        assert!(q.wants_suggestion());
+    }
+
+    /// Previous from a suggestion once they are off: a recalled track like any other.
+    #[test]
+    fn without_them_previous_makes_none_pending() {
+        let (mut q, _) = pending();
+        q.advance();
+        q.set_suggests(false);
+        q.previous();
+        assert_eq!(q.suggestion(), None);
+        assert_eq!(q.advance(), Some(TrackId(100)));
+    }
+
+    #[test]
+    fn only_a_playlist_has_its_own_suggestions() {
+        let playlist = PlaySource::Playlist {
+            uuid: "abc".into(),
+            title: "Road".into(),
+        };
+        assert_eq!(shuffled(Some(playlist)).playlist(), Some("abc"));
+        let album = PlaySource::Album {
+            id: 1,
+            title: "Blue".into(),
+        };
+        assert_eq!(shuffled(Some(album)).playlist(), None);
+        assert_eq!(shuffled(None).playlist(), None);
+    }
+
+    #[test]
     fn older_versions_can_read_the_queue() {
         let (mut q, _) = pending();
         q.advance();
@@ -616,10 +686,12 @@ mod tests {
         // And the other way: a queue saved before suggestions.
         let mut old = playing;
         old.as_object_mut().unwrap().remove("suggestions");
+        old.as_object_mut().unwrap().remove("plain_shuffle");
         old["current"].as_object_mut().unwrap().remove("suggested");
         let back: Queue = serde_json::from_value(old).unwrap();
         assert!(!back.suggestion_playing());
         assert_eq!(back.suggestion(), None);
+        assert!(back.suggests());
     }
 
     #[test]

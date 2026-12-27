@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { resolveIcon, type IconName, type IconWeight } from "../lib/icons";
+  import { isSolidOnly, resolveIcon, type IconName, type IconWeight } from "../lib/icons";
   import { ui } from "../lib/stores/ui.svelte";
   import { iconFamilyOf } from "../lib/themes";
 
@@ -14,10 +14,10 @@
   }: { name: IconName; size?: number; filled?: boolean } = $props();
 
   const family = $derived(iconFamilyOf(ui.settings.theme));
-  // `play` and `pause` stay solid (`fill`) across all themes; `back` stays open in the theme
-  // weight.
+  // `play`, `pause` and `sparkle` stay solid (`fill`) across all themes; `back` stays open in the
+  // theme weight.
   const weight = $derived<IconWeight>(
-    name === "play" || name === "pause" || (filled && name !== "back") ? "fill" : family,
+    isSolidOnly(name) || (filled && name !== "back") ? "fill" : family,
   );
   const layers = $derived(resolveIcon(weight, name, family));
 </script>

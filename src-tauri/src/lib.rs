@@ -297,6 +297,7 @@ pub fn run() {
             commands::player::toggle_pause,
             commands::player::seek,
             commands::player::set_shuffle,
+            commands::player::set_shuffle_mode,
             commands::player::set_repeat,
             commands::player::set_volume,
             commands::player::set_muted,

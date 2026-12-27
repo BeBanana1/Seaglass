@@ -111,7 +111,8 @@ export const fr = {
   shuffleSuggestions: "Suggestions en lecture aléatoire",
   shuffleSuggestionsHint:
     "Tous les 3 titres, jouer un titre proche qui n'est pas dans la liste. " +
-    "La liste n'est pas modifiée. Sans effet sur les mixes et les radios.",
+    "La liste n'est pas modifiée. Le bouton de lecture aléatoire du lecteur permet ensuite de " +
+    "choisir avec ou sans suggestions. Sans effet sur les mixes et les radios.",
 
   queueEnd: "Fin de la file",
   autoRadio: "Continuer avec une radio",
@@ -238,7 +239,8 @@ export const en: typeof fr = {
   shuffleSuggestions: "Suggestions while shuffling",
   shuffleSuggestionsHint:
     "After every 3 tracks, play a similar one that is not in the list. " +
-    "The list itself is not changed. No effect on mixes and radios.",
+    "The list itself is not changed. The player's shuffle button then lets you shuffle with or " +
+    "without suggestions. No effect on mixes and radios.",
 
   queueEnd: "End of queue",
   autoRadio: "Continue with a radio",
