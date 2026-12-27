@@ -360,3 +360,29 @@ async fn turned_on_in_the_settings_they_come_with_the_shuffle() {
     rig.cmd(Cmd::SetPlaybackSettings(on)).await;
     assert_eq!(button(&rig), (true, Some(true)));
 }
+
+/// "Undo" puts back what was removed, not the shuffle chosen before the setting was turned on again.
+#[tokio::test]
+async fn undo_keeps_the_suggestions_just_turned_on() {
+    let mut rig = due(true).await;
+    rig.cmd(Cmd::SetShuffleMode(ShuffleMode::On)).await;
+    rig.cmd(Cmd::Enqueue {
+        ids: vec![TrackId(30)],
+        next: false,
+    })
+    .await;
+    rig.cmd(Cmd::RemoveFromQueue(0)).await;
+    for enabled in [false, true] {
+        rig.cmd(Cmd::SetPlaybackSettings(PlaybackSettings {
+            shuffle_suggestions: enabled,
+            ..PlaybackSettings::default()
+        }))
+        .await;
+    }
+
+    let (tx, rx) = oneshot::channel();
+    rig.cmd(Cmd::RestoreQueue(tx)).await;
+    assert!(rx.await.unwrap());
+    assert_eq!(rig.player.queue.manual().collect::<Vec<_>>(), [TrackId(30)]);
+    assert_eq!(button(&rig), (true, Some(true)));
+}

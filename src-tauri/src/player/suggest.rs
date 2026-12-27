@@ -8,9 +8,9 @@ use std::collections::HashSet;
 use super::actor::{Cmd, Player};
 use super::queue::ShuffleMode;
 use super::sleep::SleepState;
-use crate::tidal;
 use crate::tidal::cache::TrackCache;
 use crate::tidal::models::{RadioSeed, Track, TrackId};
+use crate::tidal::{self, TidalError};
 
 /// Nothing is asked for before this position: tracks skipped one after the other cost no request.
 const ASK_FROM: f64 = 5.0;
@@ -158,6 +158,9 @@ impl Player {
         if enabled {
             if !was {
                 self.main_queue_mut().set_suggests(true);
+                if let Some(before) = &mut self.undo_queue {
+                    before.set_suggests(true);
+                }
                 self.persist_queue = true;
             }
             return;
@@ -173,7 +176,7 @@ impl Player {
 }
 
 /// The tracks that go with the playlist, otherwise the radio: when TIDAL has none, when they were
-/// all heard or suggested already, or on an error.
+/// all heard or suggested already, or when it refuses them.
 async fn first_with_tracks(
     for_playlist: impl Future<Output = tidal::Result<Vec<TrackId>>>,
     radio: impl Future<Output = tidal::Result<Vec<TrackId>>>,
@@ -181,9 +184,23 @@ async fn first_with_tracks(
     match for_playlist.await {
         Ok(tracks) if !tracks.is_empty() => return Ok(tracks),
         Ok(_) => {}
+        Err(e) if radio_would_fail(&e) => return Err(e),
         Err(e) => tracing::warn!("no suggestions for the playlist, radio instead: {e}"),
     }
     radio.await
+}
+
+/// The error is not about the playlist: no network, no session, or too many requests already.
+fn radio_would_fail(e: &TidalError) -> bool {
+    e.is_network()
+        || matches!(
+            e,
+            TidalError::NotLoggedIn
+                | TidalError::Api {
+                    status: 401 | 429,
+                    ..
+                }
+        )
 }
 
 /// Tracks of `offered` that are neither excluded nor another edition of an excluded track (same
@@ -234,6 +251,13 @@ mod tests {
         );
     }
 
+    fn api(status: u16) -> TidalError {
+        TidalError::Api {
+            status,
+            message: String::new(),
+        }
+    }
+
     #[tokio::test]
     async fn the_radio_is_only_asked_when_the_playlist_gives_nothing() {
         let ids = |ids: &[u64]| ids.iter().copied().map(TrackId).collect::<Vec<_>>();
@@ -250,10 +274,21 @@ mod tests {
         assert_eq!(given.unwrap(), ids(&[2]));
         assert!(asked.take());
 
-        let refused = async { Err(tidal::TidalError::Decode("refused".into())) };
-        assert_eq!(
-            first_with_tracks(refused, radio()).await.unwrap(),
-            ids(&[2])
-        );
+        // An answer about this playlist only.
+        for e in [TidalError::Decode("refused".into()), api(404), api(500)] {
+            let given = first_with_tracks(async { Err(e) }, radio()).await;
+            assert_eq!(given.unwrap(), ids(&[2]));
+            assert!(asked.take());
+        }
+        // The radio would fail as well: it is left alone.
+        let offline = TidalError::AuthUnavailable {
+            status: 503,
+            message: String::new(),
+        };
+        for e in [offline, TidalError::NotLoggedIn, api(401), api(429)] {
+            let given = first_with_tracks(async { Err(e) }, radio()).await;
+            assert!(given.is_err());
+            assert!(!asked.get());
+        }
     }
 }

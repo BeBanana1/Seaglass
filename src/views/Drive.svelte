@@ -129,7 +129,6 @@
       class:on={shuffle}
       onclick={toggleShuffle}
       disabled={isRemote && !rv}
-      aria-pressed={shuffle}
       aria-label={suggestions
         ? t.player.shuffleSuggestions
         : shuffle
