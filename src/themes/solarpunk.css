@@ -71,7 +71,7 @@
   color: var(--text);
   background: linear-gradient(
     160deg,
-    color-mix(in oklch, var(--tint) 22%, #fbf8ea),
+    color-mix(in oklch, var(--tint) 22%, oklch(0.9777 0.0187 var(--no-hue))),
     color-mix(in oklch, var(--tint) 10%, #e9f0d6)
   );
   box-shadow: var(--shadow-cover);

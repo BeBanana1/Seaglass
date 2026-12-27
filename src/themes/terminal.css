@@ -17,7 +17,7 @@
   z-index: 1000;
   pointer-events: none;
   background:
-    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.16) 0 1px, transparent 1px 3px),
+    linear-gradient(0deg, rgb(0 0 0 / 0.16) 1px, transparent 0) 0 100% / 100% 3px,
     radial-gradient(ellipse at center, transparent 62%, rgb(0 0 0 / 0.45));
 }
 
@@ -113,12 +113,12 @@
 :root[data-theme="terminal"] :is(.progress .track, .volume .track) {
   height: 8px;
   border-radius: 0;
-  background: repeating-linear-gradient(90deg, var(--border) 0 6px, transparent 6px 9px);
+  background: linear-gradient(90deg, var(--border) 6px, transparent 0) 0 0 / 9px 100%;
 }
 
 :root[data-theme="terminal"] :is(.progress .fill, .volume .fill) {
   border-radius: 0;
-  background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 9px);
+  background: linear-gradient(90deg, var(--accent) 6px, transparent 0) 0 0 / 9px 100%;
   box-shadow: none;
 }
 

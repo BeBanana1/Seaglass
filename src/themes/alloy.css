@@ -44,7 +44,7 @@
 /* Time: amber pixel lights. */
 :root:is([data-theme="alloy"], [data-theme="alloy-dark"]) footer .progress .time,
 :root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .now-playing .progress .time {
-  font-family: Bahnschrift, var(--font-mono);
+  font-family: Bahnschrift, "DIN Alternate", var(--font-mono);
   font-weight: 700;
   font-size: 15px;
   letter-spacing: 0.06em;

@@ -197,22 +197,23 @@
 
   :global([data-theme="studio"]) .track {
     border-radius: 0;
-    background: repeating-linear-gradient(90deg, var(--border) 0 2px, transparent 2px 4px);
+    background: linear-gradient(90deg, var(--border) 2px, transparent 0) 0 0 / 4px 100%;
   }
 
   :global([data-theme="studio"]) .cached {
     border-radius: 0;
-    background: repeating-linear-gradient(
-      90deg,
-      color-mix(in oklab, var(--text) 35%, transparent) 0 2px,
-      transparent 2px 4px
-    );
+    background: linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--text) 35%, transparent) 2px,
+        transparent 0
+      )
+      0 0 / 4px 100%;
   }
 
   :global([data-theme="studio"]) .fill {
     border-radius: 0;
     box-shadow: none;
-    background: repeating-linear-gradient(90deg, var(--accent) 0 2px, transparent 2px 4px);
+    background: linear-gradient(90deg, var(--accent) 2px, transparent 0) 0 0 / 4px 100%;
   }
 
   :global([data-theme="atelier"]) .track {

@@ -1,0 +1,53 @@
+# The themes in macOS's own WebKit, with Apple's fonts (#371, docs/themes.md, "Other engines"):
+# pictures of three views of each theme, attached to the run. To look at, nothing is compared. By hand
+# (Actions › macOS themes › Run workflow): Apple silicon machines are scarce, so not on every PR
+# that touches a theme.
+name: macOS themes
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/macos-themes.yml"
+      - "scripts/macos-themes.swift"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-themes-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PNPM_VERSION: "12.16.1"
+
+jobs:
+  themes:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm vite build --mode demo --outDir "$RUNNER_TEMP/demo"
+      - name: Capture
+        timeout-minutes: 8
+        run: |
+          mkdir -p themes
+          swift scripts/macos-themes.swift "$RUNNER_TEMP/demo" themes \
+            $(grep -oE '"[a-z-]+"' src/lib/bindings/Theme.ts | tr -d '"')
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: themes
+          path: themes/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -123,7 +123,7 @@
   transform: translateX(-50%);
   width: 28px;
   height: 2px;
-  background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 8px);
+  background: linear-gradient(90deg, var(--accent) 6px, transparent 0) 0 0 / 8px 100%;
 }
 
 /* Controls: yellow play button with cut corners. */
@@ -145,7 +145,7 @@
 :root[data-theme="cyberpunk"] .progress .track,
 :root[data-theme="cyberpunk"] .volume .track {
   border-radius: 0;
-  background: repeating-linear-gradient(90deg, rgb(0 229 255 / 0.25) 0 6px, transparent 6px 8px);
+  background: linear-gradient(90deg, rgb(0 229 255 / 0.25) 6px, transparent 0) 0 0 / 8px 100%;
 }
 
 :root[data-theme="cyberpunk"] .progress .fill,
