@@ -18,6 +18,7 @@
 //! sealed, the link keeps it in the credential store (#226): never plain HTTP with it again.
 
 pub mod history;
+pub mod local_network;
 pub mod remote;
 pub mod sealed;
 

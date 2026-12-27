@@ -92,7 +92,11 @@ pub struct History {
 }
 
 struct Running {
-    status: RemoteStatus,
+    features: Features,
+    code: String,
+    /// Port served. The address in front of it is read again for each status (#385).
+    port: u16,
+    pairing_until: Option<i64>,
     owner: Arc<Owner>,
     task: JoinHandle<()>,
     site: Arc<RemoteSite<AppRemote>>,
@@ -126,11 +130,20 @@ impl Running {
         }
     }
 
-    /// Status for the UI, with whether a relay is set up right now.
+    /// Status for the UI, with the PC's address and whether a relay is set up right now. The
+    /// server starts with the app, maybe before the network is up, and the PC's address may change
+    /// afterwards: the one read at the start would send the phone nowhere (#385).
     fn view(&self) -> RemoteStatus {
+        let (url, lan) = address(lan_ip(), self.port);
         RemoteStatus {
+            remote: self.features.remote,
+            handoff: self.features.handoff,
+            qr_svg: qr_svg(&format!("{url}#{}", self.code)),
+            url,
+            code: self.code.clone(),
+            lan,
+            pairing_until: self.pairing_until,
             relay: crate::jam::relay::RelayConfig::current().is_some(),
-            ..self.status.clone()
         }
     }
 
@@ -139,7 +152,7 @@ impl Running {
     fn replace_tunnel(&mut self, tunnel: Option<TunnelSettings>) {
         if tunnel != self.tunnel {
             self.tunnel = tunnel;
-            let handoff = self.status.handoff;
+            let handoff = self.features.handoff;
             self.sync_tunnel(false);
             self.sync_tunnel(handoff);
         }
@@ -189,7 +202,7 @@ impl RemoteState {
         if let Some(status) = self.set_features(features) {
             return Ok(Some(status));
         }
-        let (listener, url, lan) = listen().await?;
+        let (listener, port) = listen().await?;
         let owner = Arc::new(Owner::new(code.clone()));
         owner.set_features(features.remote, features.handoff);
         owner.set_watch_active(changes.is_some());
@@ -203,16 +216,6 @@ impl RemoteState {
             changes,
         });
         let task = tokio::spawn(serve_site(listener, Arc::clone(&site)));
-        let status = RemoteStatus {
-            remote: features.remote,
-            handoff: features.handoff,
-            qr_svg: qr_svg(&format!("{url}#{code}")),
-            url,
-            code,
-            lan,
-            pairing_until: None,
-            relay: false,
-        };
         let mut slot = self
             .0
             .lock()
@@ -224,7 +227,10 @@ impl RemoteState {
         }
         tracing::info!("Remote control started");
         let mut running = Running {
-            status,
+            features,
+            code,
+            port,
+            pairing_until: None,
             owner,
             task,
             site,
@@ -244,8 +250,7 @@ impl RemoteState {
         running
             .owner
             .set_features(features.remote, features.handoff);
-        running.status.remote = features.remote;
-        running.status.handoff = features.handoff;
+        running.features = features;
         running.sync_tunnel(features.handoff);
         running.owner.refresh.notify_one();
         Some(running.view())
@@ -258,8 +263,7 @@ impl RemoteState {
         let running = slot.as_mut()?;
         running.owner.set_code(code.clone());
         running.replace_tunnel(tunnel);
-        running.status.qr_svg = qr_svg(&format!("{}#{code}", running.status.url));
-        running.status.code = code;
+        running.code = code;
         Some(running.view())
     }
 
@@ -272,7 +276,7 @@ impl RemoteState {
         running.replace_tunnel(tunnel);
         running.owner.open_pairing(PAIRING_WINDOW);
         let length = i64::try_from(PAIRING_WINDOW.as_millis()).unwrap_or(i64::MAX);
-        running.status.pairing_until = Some(crate::jam::clock::now_ms() + length);
+        running.pairing_until = Some(crate::jam::clock::now_ms() + length);
         Some(running.view())
     }
 
@@ -300,8 +304,8 @@ impl Features {
     }
 }
 
-/// Opens the remote control's port: listener, address to open, local address found.
-async fn listen() -> Result<(TcpListener, String, bool), String> {
+/// Opens the remote control's port, on every interface: listener and port.
+async fn listen() -> Result<(TcpListener, u16), String> {
     let failed = |e: std::io::Error| {
         trf!(
             "télécommande impossible à démarrer : {}",
@@ -316,12 +320,13 @@ async fn listen() -> Result<(TcpListener, String, bool), String> {
             .map_err(failed)?,
     };
     let port = listener.local_addr().map_err(failed)?.port();
-    let ip = lan_ip();
-    let url = format!(
-        "http://{}:{port}/",
-        ip.unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST))
-    );
-    Ok((listener, url, ip.is_some()))
+    Ok((listener, port))
+}
+
+/// Address to open on the phone, and whether it is on the local network (`127.0.0.1` otherwise).
+fn address(ip: Option<IpAddr>, port: u16) -> (String, bool) {
+    let host = ip.unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST));
+    (format!("http://{host}:{port}/"), ip.is_some())
 }
 
 /// Remote control page and API, plugged into the shared server.
@@ -419,6 +424,20 @@ mod tests {
         assert!(is_code(&code));
         assert!(!is_code("AB23CD"));
         assert!(!is_code("AB23CD0O1IAB"));
+    }
+
+    #[test]
+    fn the_address_follows_the_network() {
+        let lan = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 105));
+        assert_eq!(
+            address(Some(lan), PORT),
+            ("http://192.168.1.105:47801/".to_owned(), true)
+        );
+        // Started before the network was up: only this computer, until the next status.
+        assert_eq!(
+            address(None, PORT),
+            ("http://127.0.0.1:47801/".to_owned(), false)
+        );
     }
     // No test of `to_cmd`: dropping a `Cmd` in a test pulls in the notification area code,
     // and the Windows test binary no longer starts (`docs/android.md`).
