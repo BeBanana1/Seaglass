@@ -46,14 +46,14 @@
   .stripes {
     position: absolute;
     inset: 0;
-    background: repeating-linear-gradient(
-      90deg,
-      transparent 0 34px,
-      rgb(231 185 191 / 0.55) 34px 58px,
-      rgb(78 20 36 / 0.1) 58px 59px,
-      transparent 59px 60px
-    );
-    background-position: center;
+    background: linear-gradient(
+        90deg,
+        transparent 34px,
+        rgb(231 185 191 / 0.55) 34px 58px,
+        rgb(78 20 36 / 0.1) 58px 59px,
+        transparent 59px
+      )
+      0 0 / 60px 100%;
   }
 
   /* Wainscoting: burgundy band, mustard frieze above it. */
@@ -66,7 +66,7 @@
     background:
       linear-gradient(var(--gh-mustard), var(--gh-mustard)) top / 100% 6px no-repeat,
       linear-gradient(rgb(251 241 239 / 0.7), rgb(251 241 239 / 0.7)) 0 10px / 100% 2px no-repeat,
-      repeating-linear-gradient(90deg, #6a1d31 0 70px, #5a1829 70px 72px);
+      linear-gradient(90deg, #6a1d31 70px, #5a1829 0) 0 0 / 72px 100%;
     opacity: 0.85;
   }
 

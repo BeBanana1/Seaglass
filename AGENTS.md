@@ -44,7 +44,7 @@ seaglass/
 ├─ CHANGELOG.md              # version log
 ├─ changes/                  # release notes of the next version, one file per PR (changes/README.md)
 ├─ docs/                     # implementation notes per area (see "Documentation")
-├─ .github/                  # CI (workflows/ci.yml, workflows/visual.yml, workflows/macos-app.yml, workflows/codeql.yml, dependabot.yml), issue and PR templates
+├─ .github/                  # CI (workflows/ci.yml, workflows/visual.yml, workflows/macos-app.yml, workflows/macos-themes.yml, workflows/codeql.yml, dependabot.yml), issue and PR templates
 ├─ scripts/                  # release, Android/Linux/site publishing, screenshots, CI helpers
 ├─ spike/                    # phase 0: throwaway Python scripts
 ├─ relay/                    # Jam relay (gitea#25): separate crate, Docker behind Caddy

@@ -87,7 +87,7 @@
   .scan {
     position: absolute;
     inset: 0;
-    background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.22) 0 1px, transparent 1px 3px);
+    background: linear-gradient(0deg, rgb(0 0 0 / 0.22) 1px, transparent 0) 0 100% / 100% 3px;
   }
 
   .grain {
