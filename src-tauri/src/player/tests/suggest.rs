@@ -3,6 +3,7 @@
 use tokio::sync::oneshot;
 
 use super::*;
+use crate::player::queue::Repeat;
 use crate::player::sleep::SleepRequest;
 
 /// Well before the preload, late enough for a request.
@@ -29,12 +30,17 @@ async fn due(enabled: bool) -> Rig {
 
 /// The answer to the request arrives.
 async fn arrives(rig: &mut Rig, result: Result<&[u64], ()>) {
+    let wanted = rig.player.suggestions.req;
     let cmd = rig
-        .sent(|cmd| matches!(cmd, Cmd::SuggestionsResolved { .. }))
+        .sent(|cmd| matches!(cmd, Cmd::SuggestionsResolved { request, .. } if *request == wanted))
         .await;
     let Cmd::SuggestionsResolved { request, seed, .. } = cmd else {
         unreachable!()
     };
+    answer(rig, request, seed, result).await;
+}
+
+async fn answer(rig: &mut Rig, request: u64, seed: TrackId, result: Result<&[u64], ()>) {
     rig.cmd(Cmd::SuggestionsResolved {
         request,
         seed,
@@ -146,9 +152,59 @@ async fn a_late_answer_leaves_the_preloaded_track_alone() {
 async fn an_answer_for_another_track_is_ignored() {
     let mut rig = due(true).await;
     rig.at(HEARD).await;
+    let (request, seed) = (rig.player.suggestions.req, rig.player.queue.current());
     rig.cmd(Cmd::Next).await;
-    arrives(&mut rig, Ok(&[20])).await;
+    assert!(nothing_asked(&rig), "the request is aborted");
+    answer(&mut rig, request, seed.unwrap(), Ok(&[20])).await;
     assert_eq!(rig.player.queue.suggestion(), None);
+}
+
+/// The same track asks again the next time a suggestion is due after it.
+#[tokio::test]
+async fn a_list_that_repeats_keeps_its_pace() {
+    let mut rig = Rig::with(|s| s.shuffle_suggestions = true);
+    rig.cmd(Cmd::PlayTracks {
+        ids: (1..=3).map(TrackId).collect(),
+        start: 0,
+        shuffle: Some(true),
+        source: None,
+    })
+    .await;
+    rig.cmd(Cmd::SetRepeat(Repeat::All)).await;
+    for suggested in [20, 21, 22] {
+        for _ in 0..2 {
+            rig.cmd(Cmd::Next).await;
+        }
+        rig.resolve().await;
+        rig.opened().await;
+        rig.at(HEARD).await;
+        arrives(&mut rig, Ok(&[suggested])).await;
+        assert_eq!(rig.player.queue.suggestion(), Some(TrackId(suggested)));
+        // The suggestion, then the first track again.
+        rig.cmd(Cmd::Next).await;
+        rig.cmd(Cmd::Next).await;
+    }
+}
+
+#[tokio::test]
+async fn it_leaves_undo_alone() {
+    let mut rig = due(true).await;
+    rig.cmd(Cmd::Enqueue {
+        ids: vec![TrackId(30)],
+        next: false,
+    })
+    .await;
+    rig.at(HEARD).await;
+    assert!(nothing_asked(&rig), "the user's queue comes first");
+    rig.cmd(Cmd::RemoveFromQueue(0)).await;
+    rig.at(HEARD + 1.0).await;
+    arrives(&mut rig, Ok(&[20])).await;
+    assert_eq!(rig.player.queue.suggestion(), Some(TrackId(20)));
+
+    let (tx, rx) = oneshot::channel();
+    rig.cmd(Cmd::RestoreQueue(tx)).await;
+    assert!(rx.await.unwrap());
+    assert_eq!(rig.player.queue.manual().collect::<Vec<_>>(), [TrackId(30)]);
 }
 
 #[tokio::test]
@@ -191,6 +247,25 @@ async fn turned_off_it_goes_away() {
     assert_eq!(rig.player.queue.suggestion(), None);
     assert_eq!(queue(&rig)["suggestedNext"], false);
     rig.at(HEARD + 1.0).await;
+    assert_eq!(rig.player.queue.suggestion(), None);
+}
+
+#[tokio::test]
+async fn turned_off_neither_a_request_nor_undo_brings_one() {
+    let mut rig = due(true).await;
+    rig.at(HEARD).await;
+    assert!(!nothing_asked(&rig));
+    rig.cmd(Cmd::SetPlaybackSettings(PlaybackSettings::default()))
+        .await;
+    assert!(nothing_asked(&rig), "the request is aborted");
+
+    let mut rig = suggested().await;
+    rig.cmd(Cmd::RemoveSuggestion(TrackId(20))).await;
+    rig.cmd(Cmd::SetPlaybackSettings(PlaybackSettings::default()))
+        .await;
+    let (tx, rx) = oneshot::channel();
+    rig.cmd(Cmd::RestoreQueue(tx)).await;
+    rx.await.unwrap();
     assert_eq!(rig.player.queue.suggestion(), None);
 }
 

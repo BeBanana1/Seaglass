@@ -141,6 +141,7 @@ impl Queue {
 
     pub fn set_repeat(&mut self, repeat: Repeat) {
         self.repeat = repeat;
+        self.drop_suggestion_past_the_end();
     }
 
     /// "Play next".
@@ -281,6 +282,7 @@ impl Queue {
         self.pos = 0;
         self.radio = Some(seed);
         self.source = None;
+        self.suggestions = Suggestions::new_list();
         if let Some(cur) = &mut self.current {
             cur.origin = Origin::Context;
         }
@@ -389,8 +391,8 @@ impl Queue {
     /// A context track moves the cursor back, so that Next returns to the track left.
     /// Otherwise, the track left is put back at the head of the manual queue: in its place if
     /// it came from the queue, recalled (discarded by a new context) if from elsewhere (gitea#166).
-    /// A suggestion left is pending again, and one gone back to leaves the cursor just before
-    /// the track left: neither goes through the manual queue (#379).
+    /// A suggestion left is pending again when it can be (`takes_back`), and one gone back to
+    /// leaves the cursor just before the track left, not in the manual queue (#379).
     pub fn previous(&mut self) -> Option<TrackId> {
         let mut entry = self.history.pop()?;
         if entry.in_context() {
@@ -404,7 +406,7 @@ impl Queue {
             self.suggestions.back_to_one();
         }
         if let Some(cur) = self.current {
-            if cur.suggested() {
+            if cur.suggested() && self.takes_back(cur.id) {
                 self.suggestions.pending = Some(cur.id);
             } else if cur.in_context() && entry.in_context() {
                 // Between two context tracks, the cursor is enough to return to the track left.

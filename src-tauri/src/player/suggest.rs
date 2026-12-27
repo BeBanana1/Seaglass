@@ -6,6 +6,7 @@ use std::collections::HashSet;
 
 use super::actor::{Cmd, Player};
 use super::sleep::SleepState;
+use crate::tidal::cache::TrackCache;
 use crate::tidal::models::{RadioSeed, Track, TrackId};
 
 /// Nothing is asked for before this position: tracks skipped one after the other cost no request.
@@ -15,8 +16,9 @@ const ASK_FROM: f64 = 5.0;
 pub(super) struct ShuffleSuggestions {
     pub(super) enabled: bool,
     /// Counter against stale responses.
-    req: u64,
-    /// Track whose radio was already requested: a single request per track, even on failure.
+    pub(super) req: u64,
+    /// Track whose radio was already requested: a single request as long as the queue does not
+    /// change, even on failure.
     pub(super) asked: Option<TrackId>,
 }
 
@@ -58,7 +60,7 @@ impl Player {
         self.suggestions.asked = Some(seed);
         self.suggestions.req += 1;
         let (tidal, tx, request) = (self.tidal.clone(), self.tx.clone(), self.suggestions.req);
-        let listed = self.queue.referenced_ids();
+        let excluded = self.queue.not_to_suggest();
         let handle = tauri::async_runtime::spawn(async move {
             let result = tidal
                 .radio(RadioSeed::Track, seed.0)
@@ -66,7 +68,7 @@ impl Player {
                 .map(|page| {
                     // The content filter (gitea#368) also applies to suggestions.
                     let offered = crate::content::filtered(page.tracks);
-                    new_recordings(offered, &tidal.cache.get_many(listed))
+                    new_recordings(offered, excluded, &tidal.cache)
                 })
                 .map_err(|e| e.to_string());
             let _ = tx
@@ -79,6 +81,16 @@ impl Player {
         });
         if let Some(prev) = self.suggestion_task.replace(handle) {
             prev.abort();
+        }
+    }
+
+    /// The queue changed or the setting is off: the request on its way is of no use anymore, and
+    /// the current track may ask again.
+    pub(super) fn cancel_suggestion_request(&mut self) {
+        self.suggestions.req += 1;
+        self.suggestions.asked = None;
+        if let Some(h) = self.suggestion_task.take() {
+            h.abort();
         }
     }
 
@@ -101,25 +113,40 @@ impl Player {
         };
         if self.takes_suggestion() && self.queue.suggest(seed, &tracks, &mut self.rng) {
             tracing::info!("suggestion placed after {seed}");
+            // The user did not touch the queue: what they just removed can still be put back.
+            let undo = self.undo_queue.take();
             self.mark_queue_dirty();
+            self.undo_queue = undo;
         }
     }
 
-    /// Setting changed: turned off, the pending suggestion goes away.
+    /// Setting changed: turned off, the pending suggestion goes away, for "Undo" too.
     pub(super) async fn set_shuffle_suggestions(&mut self, enabled: bool) {
         self.suggestions.enabled = enabled;
-        if !enabled && self.main_queue_mut().drop_suggestion() {
+        if enabled {
+            return;
+        }
+        self.cancel_suggestion_request();
+        if let Some(before) = &mut self.undo_queue {
+            before.forget_suggestions();
+        }
+        if self.main_queue_mut().forget_suggestions() {
             self.on_queue_changed().await;
         }
     }
 }
 
-/// Tracks of `offered` that are not another edition of a recording of the queue (same ISRC): the
-/// queue itself only knows identifiers.
-fn new_recordings(offered: Vec<Track>, queued: &[Track]) -> Vec<TrackId> {
-    let known: HashSet<&str> = queued.iter().filter_map(|t| t.isrc.as_deref()).collect();
+/// Tracks of `offered` that are not another edition of an excluded track (same ISRC): the queue
+/// itself only knows identifiers.
+fn new_recordings(
+    offered: Vec<Track>,
+    excluded: HashSet<TrackId>,
+    cache: &TrackCache,
+) -> Vec<TrackId> {
+    let isrcs: HashSet<&str> = offered.iter().filter_map(|t| t.isrc.as_deref()).collect();
+    let known = cache.isrcs_among(excluded, &isrcs);
     offered
-        .into_iter()
+        .iter()
         .filter(|t| t.isrc.as_deref().is_none_or(|isrc| !known.contains(isrc)))
         .map(|t| t.id)
         .collect()
@@ -136,12 +163,22 @@ mod tests {
             isrc: isrc.map(str::to_owned),
             ..track(id)
         };
-        let queued = [with_isrc(1, Some("A")), with_isrc(2, None)];
+        let cache = TrackCache::default();
+        cache.insert_all(&[
+            with_isrc(1, Some("A")),
+            with_isrc(2, None),
+            with_isrc(3, Some("B")),
+        ]);
+        // 3 is known, but not excluded.
+        let excluded = HashSet::from([1, 2].map(TrackId));
         let offered = vec![
             with_isrc(11, Some("A")),
             with_isrc(12, Some("B")),
             with_isrc(13, None),
         ];
-        assert_eq!(new_recordings(offered, &queued), [TrackId(12), TrackId(13)]);
+        assert_eq!(
+            new_recordings(offered, excluded, &cache),
+            [TrackId(12), TrackId(13)]
+        );
     }
 }

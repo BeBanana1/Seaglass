@@ -87,9 +87,12 @@ function offerFormat(album: string): StreamFormat {
   };
 }
 
+/** The track that plays when the preview opens. */
+const firstTrack = suggestedNow ? suggestedTrack : (context[index] ?? null);
+
 export const state: PlayerState = {
   // `?idle=1`: nothing playing (empty "Now playing" view, gitea#399).
-  track: params.has("idle") ? null : suggestedNow ? suggestedTrack : (context[index] ?? null),
+  track: params.has("idle") ? null : firstTrack,
   stream: {
     quality: "HI_RES_LOSSLESS",
     codec: "flac",
@@ -110,8 +113,8 @@ export const state: PlayerState = {
   buffering: false,
   idle: params.has("idle"),
   timePos: 48,
-  duration: context[index]?.duration ?? 0,
-  cached: mockCached(48, context[index]?.duration ?? 0),
+  duration: firstTrack?.duration ?? 0,
+  cached: mockCached(48, firstTrack?.duration ?? 0),
   nextReady: params.has("nextready"),
   shuffle: suggestedTrack !== null,
   repeat: "off",
@@ -131,7 +134,7 @@ export const state: PlayerState = {
   sleep: mockSleep(params.get("sleep")),
   // `?ended=1`: queue ended ("The End" card of the Séance theme, gitea#399). Soundtrack: true for
   // the Interstellar album of the fixtures, like the backend's list.
-  soundtrack: context[index]?.album.id === 156749593,
+  soundtrack: firstTrack?.album.id === 156749593,
   ended: params.has("ended"),
   blindTest: false,
   /** `?mpv=cpu`, `?mpv=stopped` or `?mpv=missing`: "mpv is not running" banner (gitea#92, gitea#261). */
@@ -344,6 +347,10 @@ export const playerHandlers: Handlers = {
       throw new Error(`taille de cache non prise en charge : ${next.cacheSize} Mio`);
     }
     playback = JSON.parse(JSON.stringify(next));
+    if (!next.shuffleSuggestions && suggestion) {
+      suggestion = null;
+      emit("queue-state", queueView());
+    }
     state.outputDevice = outputDevice();
     state.normalization = mockGain();
     state.equalizer = mockEqualizer();

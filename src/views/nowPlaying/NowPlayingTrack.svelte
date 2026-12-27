@@ -21,11 +21,13 @@
   let {
     track,
     upNext,
+    suggestedAt,
     showUpNext,
     onPlayUpNext,
   }: {
     track: Track;
     upNext: Track[];
+    suggestedAt: number;
     showUpNext: boolean;
     onPlayUpNext: (index: number, track: Track) => void;
   } = $props();
@@ -119,7 +121,7 @@
     {/if}
 
     {#if showUpNext && upNext.length > 0}
-      <UpNextList tracks={upNext} onPlay={onPlayUpNext} />
+      <UpNextList tracks={upNext} {suggestedAt} onPlay={onPlayUpNext} />
     {/if}
   </div>
 </div>

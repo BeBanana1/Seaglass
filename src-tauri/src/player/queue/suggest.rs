@@ -58,7 +58,7 @@ impl Suggestions {
         self.since = 0;
     }
 
-    /// Bounds what comes from the disk or from another device.
+    /// Bounds the list, also when it comes from the disk or from another device.
     pub(super) fn sanitize(&mut self) {
         let extra = self.given.len().saturating_sub(HISTORY_MAX);
         self.given.drain(..extra);
@@ -100,14 +100,7 @@ impl Queue {
         if self.current() != Some(seed) || !self.wants_suggestion() {
             return false;
         }
-        let recent = self.history.iter().rev().take(RADIO_RECENT).map(|e| e.id);
-        let known: HashSet<TrackId> = self
-            .context
-            .iter()
-            .chain(&self.suggestions.given)
-            .copied()
-            .chain(recent)
-            .collect();
+        let known = self.not_to_suggest();
         let fresh: Vec<TrackId> = tracks
             .iter()
             .copied()
@@ -120,7 +113,20 @@ impl Queue {
         let id = fresh[rng.random_range(0..fresh.len())];
         self.suggestions.pending = Some(id);
         self.suggestions.given.push(id);
+        self.suggestions.sanitize();
         true
+    }
+
+    /// Tracks of the list, recently heard or already suggested. The player also leaves out their
+    /// other editions, which only the cache can tell.
+    pub fn not_to_suggest(&self) -> HashSet<TrackId> {
+        let recent = self.history.iter().rev().take(RADIO_RECENT).map(|e| e.id);
+        self.context
+            .iter()
+            .chain(&self.suggestions.given)
+            .copied()
+            .chain(recent)
+            .collect()
     }
 
     /// The user removes the pending suggestion, if it is still `id`: the next one comes after as
@@ -129,14 +135,38 @@ impl Queue {
         self.suggestions.pending == Some(id) && self.drop_suggestion()
     }
 
-    /// Forgets the pending suggestion (setting turned off). Returns `false` if there was none.
-    pub fn drop_suggestion(&mut self) -> bool {
+    fn drop_suggestion(&mut self) -> bool {
         let dropped = self.suggestions.pending.is_some();
         if dropped {
             self.suggestions.pending = None;
             self.suggestions.since = 0;
         }
         dropped
+    }
+
+    /// Setting turned off. Returns `false` if nothing was pending.
+    pub fn forget_suggestions(&mut self) -> bool {
+        let dropped = self.drop_suggestion();
+        self.suggestions = Suggestions::new_list();
+        dropped
+    }
+
+    /// A suggestion comes between two tracks of the list, not after the last one (repeat All
+    /// turned off).
+    pub(super) fn drop_suggestion_past_the_end(&mut self) {
+        if self.next_pos().is_none() {
+            self.suggestions.pending = None;
+        }
+    }
+
+    /// Previous leaves the suggestion `id`: it can be pending again. Otherwise it is recalled
+    /// through the manual queue like any other track: when the user's tracks would now play before
+    /// it, or when no suggestion is expected here (shuffle or setting turned off, other list).
+    pub(super) fn takes_back(&self, id: TrackId) -> bool {
+        self.shuffle
+            && self.manual.is_empty()
+            && self.suggestions.pending.is_none()
+            && self.suggestions.given.contains(&id)
     }
 
     /// Moves to the pending suggestion, if there is one.
@@ -400,6 +430,74 @@ mod tests {
         assert_eq!(drain(&mut q), [&[order[3]], &rest[..]].concat());
     }
 
+    /// Next returns to the suggestion left, even with tracks of the user's waiting.
+    #[test]
+    fn previous_then_next_returns_to_it_before_the_users_queue() {
+        let (mut q, order) = pending();
+        q.advance();
+        q.add_to_queue(TrackId(50));
+        assert_eq!(q.previous(), Some(TrackId(order[2])));
+        assert_eq!(drain(&mut q)[..3], [100, 50, order[3]]);
+    }
+
+    /// Once left, it does not become a suggestion of a list or of a mode it was not made for:
+    /// it is recalled like any other track.
+    #[test]
+    fn previous_does_not_suggest_it_elsewhere() {
+        let mix = PlaySource::Mix {
+            id: "a".into(),
+            title: "Mix".into(),
+        };
+        let left = |change: &dyn Fn(&mut Queue)| {
+            let (mut q, _) = pending();
+            q.advance();
+            change(&mut q);
+            while q.suggestion_playing() || !q.history.iter().all(|e| !e.suggested()) {
+                assert!(q.previous().is_some());
+            }
+            assert_eq!(q.suggestion(), None);
+            assert_eq!(q.advance(), Some(TrackId(100)), "Next returns to it");
+            q
+        };
+        left(&|q| q.set_shuffle(false, &mut rng()));
+        left(&|q| assert!(!q.forget_suggestions()));
+        left(&|q| assert!(q.clear_upcoming()));
+        left(&|q| {
+            q.set_context(ids(20..25), 0, Some(mix.clone()), &mut rng());
+        });
+        let mut q = left(&|q| {
+            q.set_context(ids(20..25), 0, None, &mut rng());
+        });
+        assert_eq!(q.advance(), Some(TrackId(20)), "then the track left");
+
+        // And a new list discards it.
+        let (mut q, _) = pending();
+        q.advance();
+        q.set_shuffle(false, &mut rng());
+        q.previous();
+        q.set_context(ids(20..22), 0, None, &mut rng());
+        assert_eq!(drain(&mut q), [21]);
+    }
+
+    #[test]
+    fn it_does_not_play_after_the_end_of_the_list() {
+        let (mut q, order) = due();
+        q.set_repeat(Repeat::All);
+        while q.current() != Some(TrackId(order[7])) {
+            q.advance();
+        }
+        let seed = q.current().unwrap();
+        assert!(q.suggest(seed, &ids(100..101), &mut rng()));
+        q.set_repeat(Repeat::Off);
+        assert_eq!(q.suggestion(), None);
+        assert!(q.at_end());
+
+        let (mut q, _) = pending();
+        q.set_repeat(Repeat::All);
+        q.set_repeat(Repeat::Off);
+        assert_eq!(q.suggestion(), Some(TrackId(100)), "tracks still follow");
+    }
+
     #[test]
     fn previous_takes_back_the_count() {
         let mut q = shuffled(None);
@@ -513,5 +611,12 @@ mod tests {
         assert!(q.sanitize_restored());
         assert_eq!(q.suggestions.given.len(), HISTORY_MAX);
         assert_eq!(q.suggestions.given[0], TrackId(5));
+        // So is a long session.
+        q.remove_suggestion(TrackId(100));
+        q.suggestions.since = EVERY;
+        let seed = q.current().unwrap();
+        assert!(q.suggest(seed, &ids(1000..1001), &mut rng()));
+        assert_eq!(q.suggestions.given.len(), HISTORY_MAX);
+        assert_eq!(q.suggestions.given.last(), Some(&TrackId(1000)));
     }
 }

@@ -375,6 +375,7 @@ impl Player {
         self.pin_queue_tracks();
         // Queue changed: a radio may be asked for again.
         self.radio.asked = None;
+        self.cancel_suggestion_request();
     }
 
     /// Shields the queue's tracks from eviction from the bounded cache (gitea#90): `queue_view`
