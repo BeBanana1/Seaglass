@@ -1,7 +1,7 @@
 ---
 // Download cards (gitea#517). Static: /download.js (public/) fills each platform from
-// /downloads.json, the manifests of the latest release (windows.json, android.json, linux.json)
-// written by scripts/publish-site.ps1 when the site is built (#232); a platform missing there
+// /downloads.json, the manifests of the latest release (windows.json, android.json, linux.json,
+// macos.json) written by scripts/publish-site.ps1 when the site is built (#232); a platform missing there
 // keeps its card hidden. The script also puts the visitor's system first and marks it (#48). The steps live in the installation guide, not here. External script:
 // the server's CSP forbids inline code.
 ---
@@ -44,6 +44,19 @@
     <p>
       64-bit (x86-64): Ubuntu 22.04, Debian 12, Fedora 36 or newer. Needs <strong>mpv</strong> and
       a desktop keyring: see the <a href="/install/">installation guide</a>.
+    </p>
+  </section>
+
+  <section class="sg-platform" id="macos" aria-labelledby="macos-title" hidden>
+    <div class="sg-platform-head">
+      <h2 id="macos-title">macOS</h2>
+      <span class="sg-badge" hidden>Your system</span>
+    </div>
+    <a class="sg-button" id="macos-link" href="#">Download for Mac</a>
+    <p class="sg-meta" id="macos-meta"></p>
+    <p>
+      Mac with an Apple chip (M1 or newer), macOS 15.8.1 or newer. Not for Intel Macs. macOS refuses
+      to open it the first time: see the <a href="/install/">installation guide</a>.
     </p>
   </section>
 </div>

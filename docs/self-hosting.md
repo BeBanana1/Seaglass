@@ -4,11 +4,11 @@ How to build, sign and distribute your own Seaglass, with your own update folder
 
 This guide is the path from start to finish. Each step links to the file that documents it in detail, which stays the reference: if the two disagree, trust the linked file (and open an issue).
 
-The release scripts are PowerShell and run on **Windows**; the Linux AppImage is built in WSL from the same PC.
+The release scripts are PowerShell and run on **Windows**; the Linux AppImage is built in WSL from the same PC, and the macOS app, optional, by your repository's GitHub Actions.
 
 ## 1. Prerequisites
 
-- **Build tools**: "Requirements (development)" in the [README](../README.md) for Windows (Rust, Visual Studio Build Tools, Node.js, pnpm, mpv). Android: SDK, NDK and JDK, see [`android.md`](android.md). Linux: a WSL distribution matching the oldest glibc you support (Ubuntu 22.04 by default), see [`linux.md`](linux.md), "Release".
+- **Build tools**: "Requirements (development)" in the [README](../README.md) for Windows (Rust, Visual Studio Build Tools, Node.js, pnpm, mpv). Android: SDK, NDK and JDK, see [`android.md`](android.md). Linux: a WSL distribution matching the oldest glibc you support (Ubuntu 22.04 by default), see [`linux.md`](linux.md), "Release". macOS: no Mac needed, but a GitHub repository with Actions and a few secrets, see [`macos.md`](macos.md), "Releases".
 - **mpv for the installer**: the Windows release bundles the mpv found in `PATH` (or `SEAGLASS_MPV_PATH`) only if it matches [`scripts/mpv.lock`](../scripts/mpv.lock): [`release.md`](release.md), "Bundled mpv".
 - **TIDAL client identifiers**: "TIDAL client identifiers" in the [README](../README.md). Read what they imply before distributing a build: they are TIDAL's, not this project's, and they end up inside your binary.
 
@@ -19,7 +19,7 @@ Start by checking that a development build works (`pnpm install`, `pnpm tauri de
 Copy [`.env.example`](../.env.example) to `.env` at the root (gitignored). It has two kinds of values:
 
 - **Built into the app** by `src-tauri/build.rs`: `TIDAL_CLIENT_ID` / `TIDAL_CLIENT_SECRET`, `SEAGLASS_UPDATE_BASE_URL`, `SEAGLASS_UPDATER_PUBKEY`, `SEAGLASS_RELAY_BASE_URL` / `SEAGLASS_RELAY_KEY`, `DISCORD_CLIENT_ID`, `LASTFM_API_KEY` / `LASTFM_API_SECRET`. Changing one means a new build: installed copies keep what they were built with.
-- **Read by the release scripts only**, never built in: `SEAGLASS_RELEASE_DEST` / `SEAGLASS_RELEASE_DEST_URL`, `SEAGLASS_SITE_DEST` and `SEAGLASS_GITHUB_*` (read from the environment or `.env` via `Get-ReleaseSetting`), plus `SEAGLASS_SIGNING_KEY` and the Android key settings (read from the environment only, listed at the bottom of `.env.example`).
+- **Read by the release scripts only**, never built in: `SEAGLASS_RELEASE_DEST` / `SEAGLASS_RELEASE_DEST_URL`, `SEAGLASS_SITE_DEST`, `SEAGLASS_MACOS_RELEASE` and `SEAGLASS_GITHUB_*` (read from the environment or `.env` via `Get-ReleaseSetting`), plus `SEAGLASS_SIGNING_KEY` and the Android key settings (read from the environment only, listed at the bottom of `.env.example`).
 
 An empty value turns the feature off: no update address = no update offered, no relay = local Jam only, no Discord identifier = setting hidden, no Last.fm credentials = setting hidden.
 
@@ -27,7 +27,7 @@ An empty value turns the feature off: no update address = no update offered, no 
 
 Two keys, both **outside the repository**, both to **back up**: an installed copy only accepts updates signed by the key it was built with. Losing a key means every user has to uninstall and reinstall by hand.
 
-- **Updater key** (Windows installer and Linux AppImage):
+- **Updater key** (Windows installer, Linux AppImage and macOS app):
 
   ```powershell
   pnpm tauri signer generate -w $HOME\.tauri\seaglass.key
@@ -44,7 +44,7 @@ The simplest is your **GitHub releases** (second bullet): no server at all. Othe
 - **Or your GitHub releases** (#141): `SEAGLASS_UPDATE_BASE_URL=https://github.com/<owner>/<repo>/releases/latest/download`, the same repository as `SEAGLASS_GITHUB_REPO` (the scripts check it). `scripts/github-release.ps1` attaches manifests pointing to the release's own files and only marks it "Latest" once they are all up, so the apps download from GitHub. Leave `SEAGLASS_RELEASE_DEST` unset and nothing goes to a server (#232): the GitHub release is the publication, and a failure to create it stops the script. Set it only to also keep a copy on a server (for copies built with that server's address); its public address then goes in `SEAGLASS_RELEASE_DEST_URL`. Publish with `release-all.ps1`: a platform missing from the latest release has no manifest there.
 - `SEAGLASS_RELEASE_DEST` (required with a server folder, optional with GitHub): where the scripts copy to, the same folder seen from your PC: a local or UNC path, or an scp target (`user@host:/srv/updates/seaglass` or an `~/.ssh/config` alias). A deploy user with only write access to that folder is enough.
 
-With a server folder, the scripts upload, for each version: `<version>/` with the installer, the APK, the AppImage and their signatures, then the manifests `android.json`, `linux.json`, `windows.json` and, last, `latest.json` (the desktop updater's manifest). A client never sees a manifest before the file it points to.
+With a server folder, the scripts upload, for each version: `<version>/` with the installer, the APK, the AppImage, the macOS files and their signatures, then the manifests `android.json`, `linux.json`, `macos.json`, `windows.json` and, last, `latest.json` (the desktop updater's manifest). A client never sees a manifest before the file it points to.
 
 Minimal Caddy block (any static HTTPS server works):
 
@@ -60,7 +60,7 @@ updates.example.org {
 
 `no-cache` on the manifests makes clients see a new version at once. The author's full configuration, with security headers and the website on the same domain: [`release.md`](release.md), "Caddy block".
 
-**Website** (optional): `scripts/publish-site.ps1` publishes `site/` to `SEAGLASS_SITE_DEST`: [`release.md`](release.md), "Website". When it builds the site, it reads the manifests `windows.json`, `android.json` and `linux.json` at `SEAGLASS_UPDATE_BASE_URL` (your latest GitHub release, or your server folder) and writes them into the download page (#232), so the page shows the release that was latest at that moment: `release-all.ps1 -Publish` republishes the site after each release when `SEAGLASS_SITE_DEST` is set. It also builds the app demo served at `/try/` from your latest `v*` tag; that folder needs its own CSP (same section).
+**Website** (optional): `scripts/publish-site.ps1` publishes `site/` to `SEAGLASS_SITE_DEST`: [`release.md`](release.md), "Website". When it builds the site, it reads the manifests `windows.json`, `android.json`, `linux.json` and `macos.json` at `SEAGLASS_UPDATE_BASE_URL` (your latest GitHub release, or your server folder) and writes them into the download page (#232), so the page shows the release that was latest at that moment: `release-all.ps1 -Publish` republishes the site after each release when `SEAGLASS_SITE_DEST` is set. It also builds the app demo served at `/try/` from your latest `v*` tag; that folder needs its own CSP (same section).
 
 ## 5. Releasing
 
@@ -71,14 +71,14 @@ updates.example.org {
    pnpm release:all
    ```
 
-   Windows installer, APK, then AppImage in WSL (`-SkipLinux` to leave it out). A failed build publishes nothing.
+   Windows installer, APK, then AppImage in WSL (`-SkipLinux` to leave it out). With `SEAGLASS_MACOS_RELEASE=1`, the macOS app too, built by GitHub (`-SkipMacos`). A failed build publishes nothing.
 3. Publish:
 
    ```powershell
    pnpm release:all -Publish
    ```
 
-   Uploads to `SEAGLASS_RELEASE_DEST` if it is set (Windows last, since its `latest.json` also announces the AppImage), sets and pushes the `v<version>` tag, then creates a GitHub release with the same files. For that release: `SEAGLASS_GITHUB_REPO` (`owner/name`) and a fine-grained token of that repository with "Contents: Read and write" (`SEAGLASS_GITHUB_TOKEN` or the Credential Manager entry `seaglass-github-token`). Without a server folder, that release is the publication and its failure stops the script; with one, the updates are already online and a failed GitHub release is only a warning. `release:all` has no `-SkipGitHubRelease`: to publish to a folder only, build with `pnpm release:all` (no `-Publish`), then run the per-platform scripts with `-PublishOnly -SkipGitHubRelease` on that same commit (Android, Linux, then Windows last) and `scripts/publish-site.ps1` if `SEAGLASS_SITE_DEST` is set.
+   Uploads to `SEAGLASS_RELEASE_DEST` if it is set (Windows last, since its `latest.json` also announces the AppImage), sets and pushes the `v<version>` tag, then creates a GitHub release with the same files. For that release: `SEAGLASS_GITHUB_REPO` (`owner/name`) and a fine-grained token of that repository with "Contents: Read and write" (`SEAGLASS_GITHUB_TOKEN` or the Credential Manager entry `seaglass-github-token`). Without a server folder, that release is the publication and its failure stops the script; with one, the updates are already online and a failed GitHub release is only a warning. `release:all` has no `-SkipGitHubRelease`: to publish to a folder only, build with `pnpm release:all` (no `-Publish`), then run the per-platform scripts with `-PublishOnly -SkipGitHubRelease` on that same commit (Android, Linux, macOS, then Windows last) and `scripts/publish-site.ps1` if `SEAGLASS_SITE_DEST` is set.
 
 Every option (`-PublishOnly`, `-Notes`, per-platform scripts): [`release.md`](release.md), "Full release" and "GitHub release".
 

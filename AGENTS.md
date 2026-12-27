@@ -29,7 +29,7 @@ This file holds the instructions for any coding agent. It only keeps what matter
 | Type generation | `ts-rs` (dev-dependency only: TypeScript types for the UI from the Rust ones, #44) |
 | End-to-end tests | WebDriver for WebView2 (`msedgedriver`, fetched to match the runtime, attached to the app), `webdriverio` in its own package `e2e/`, `e2e` Cargo feature (fake TIDAL server and engine, #111) |
 | Website | Astro + Starlight in `site/` (own package, not shipped in the app, #18) |
-| Updates | `tauri-plugin-updater` (signed NSIS installer and Linux AppImage, `latest.json` manifest) and Android APK updates (`apk_update.rs`, `android.json`, GitHub releases #141) |
+| Updates | `tauri-plugin-updater` (signed NSIS installer, Linux AppImage and macOS app, `latest.json` manifest) and Android APK updates (`apk_update.rs`, `android.json`, GitHub releases #141) |
 | System | `tauri-plugin-autostart` (launch at startup, driven from Rust only), `tauri-plugin-single-instance` (single instance, gitea#83), `tauri-plugin-opener` (links in the browser, from Rust only, gitea#188), `tauri-plugin-global-shortcut` (global shortcuts, from Rust only, gitea#413), `qrcode` without its default features (Jam QR code as SVG, gitea#25), `tokio-tungstenite` (connection to the Jam relay, gitea#25; with `rustls`, `rustls-platform-verifier` and `futures-util` as direct dependencies, already compiled by `reqwest`), `aws-lc-rs` (ChaCha20-Poly1305 end-to-end encryption for handoff/history tunnel, gitea#430), `jni` + `ndk-context` + `tauri-plugin-seaglass-mobile` (Android native bridge) |
 
 Ask before adding a dependency that is not in this list. Asking is not avoiding: when a maintained, standard package does exactly the job, propose it rather than hand-writing and maintaining a local equivalent (a generation script, a copied file, a reimplementation). Weigh and state in the proposal: maintenance and popularity, GPL-compatible license, transitive dependencies and install scripts, build-time only vs shipped, cost in compile time and bundle / APK size. Prefer a dev-only or build-time dependency over a runtime one; for Rust, check whether a crate already compiled by the stack covers it first.
@@ -132,7 +132,7 @@ Implementation notes, read on demand: verified endpoints, measurements, pitfalls
 | [`docs/themes.md`](docs/themes.md) | tokens, backgrounds, accent color, cascade, notes on each theme, overridden classes | `src/themes/`, `app.css`, `components/backdrops/`, and before renaming a component class |
 | [`docs/system.md`](docs/system.md) | SMTC, MPRIS, Discord presence, global shortcuts, notification area, launch at startup, logs and crash reports, desktop performance measurements | `integrations/` (desktop), `logs/` |
 | [`docs/linux.md`](docs/linux.md) | what differs on Linux (audio output, stopping mpv, exclusive mode), building and testing in WSL | desktop `cfg(not(windows))` code, a Linux package |
-| [`docs/macos.md`](docs/macos.md) | macOS port in progress (#371): what differs, the bundled mpv, the app built by the CI, working without a Mac | `cfg(target_os = "macos")` code, the `macos` CI job, `macos-app.yml`, `scripts/macos-*.sh` |
+| [`docs/macos.md`](docs/macos.md) | macOS port in progress (#371): what differs, the bundled mpv, updates, releases, the app built by the CI, working without a Mac | `cfg(target_os = "macos")` code, the `macos` CI job, `macos-app.yml`, `scripts/macos-*.sh`, `scripts/release-macos.ps1` |
 | [`docs/android.md`](docs/android.md) | Android app status, Media3 engine, media session, native bridge, secrets, touch layout, APK distribution, building and testing on the S21 | `media3.rs`, `android.rs`, `plugins/seaglass-mobile/`, `gen/android/`, `data-platform="android"` styles |
 | [`docs/jam.md`](docs/jam.md) | local and online Jam, guest API, safeguards, relay, links from other services, remote control | `jam/`, `foreign/`, `relay/` |
 | [`docs/release.md`](docs/release.md) | NSIS installer, bundled mpv, updates, signing, release scripts, release on the forge, CI | `scripts/`, `updater.rs`, `tauri*.conf.json`, `.github/` |
@@ -166,7 +166,7 @@ pnpm --dir e2e build; pnpm --dir e2e test          # end-to-end smoke tests, Win
 pnpm --dir site dev                               # website (build: `build`, then `preview` under the server's CSP)
 pnpm release                                      # signed installer in release/ (see docs/release.md)
 pnpm release:prepare                              # version number + CHANGELOG.md section from changes/, on a branch
-pnpm release:all -Publish                         # Windows + Android + Linux (WSL), tag, GitHub release
+pnpm release:all -Publish                         # Windows + Android + Linux (WSL) + macOS (GitHub, docs/macos.md), tag, GitHub release
 ```
 
 ## Conventions

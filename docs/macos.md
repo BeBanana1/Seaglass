@@ -1,6 +1,6 @@
 # macOS (#371)
 
-Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on its runner and can hand it to testers (see "The app built by the CI"). **No release yet**, and nothing tried by hand on a Mac: nobody on the project owns one. The steps left are in #371, the reasons behind the plan in #362.
+Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on its runner and can hand it to testers (see "The app built by the CI"). The release scripts know how to publish it, with updates (see "Releases"), but **it is not released yet**: nothing was tried by hand on a Mac, nobody on the project owns one. The steps left are in #371, the reasons behind the plan in #362.
 
 ## What differs from the other desktops
 
@@ -23,7 +23,7 @@ Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on i
 | Notifications | `integrations/notify/center.rs` | written, not tried |
 | Language | the first of the system's list we have (`NSLocale::preferredLanguages`: German then French gives French, as for macOS's own panels), or the one chosen for the app in System Settings: an app opened from the Finder has no `LANG` | tried in the CI |
 | App Nap | held off during playback | tested in the CI, effect not measured |
-| Updates | off (`updater::supported`): `latest.json` has no macOS version | step 5 |
+| Updates | the plugin replaces the `.app`, then the app restarts (see "Updates") | tried in the CI |
 
 ## Keys, menus and window
 
@@ -53,14 +53,40 @@ Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on i
 - **Why `Contents/Helpers/mpv/`** (`bundle.macOS.files`) and not Tauri's `externalBin`: that one goes to `Contents/MacOS`, where a process belongs to the app's bundle. mpv creates an `NSApplication`, so it could show a second Seaglass icon in the Dock. From there, macOS sees it as a `UIElement`, without an icon (checked by the smoke test).
 - **Stopping it on a crash**: mpv's `--input-ipc-client=fd://0` quits the player when that connection closes (documented, `quit_on_close` in mpv's `input/ipc-unix.c`). Its standard input is one end of a socket pair and the kernel closes the app's end however the app ends. A frozen mpv would stay, unlike with a Job Object. The code is the same on Linux, where its tests run too (`cargo test live_lifeline -- --ignored` with a real mpv).
 
+## Updates
+
+- **What the plugin does**: it takes the new `.app` out of a signed `.app.tar.gz` and swaps it with the installed one, at once on APFS. Where the folder belongs to an administrator, macOS asks for their password. It does not start the app again: `install_update` does, as on Linux.
+- **Not from everywhere** (`updater::replaceable_app`): an app opened from the disk image, or from where the browser put it (macOS then runs a read-only copy, "App Translocation"), cannot be replaced. Nothing is checked there, and Settings › About says to put the app in Applications. Both are recognized by their path: there is nothing in the standard library to ask whether a volume is read-only.
+- **No new permission to open**: the plugin writes the files itself, without the quarantine mark a browser leaves, so macOS does not refuse the new version as it does the first one (checked in the CI).
+- **The archive is made by macOS's `tar` with `COPYFILE_DISABLE=1`** (`scripts/macos-archive.sh`): otherwise it adds `._` files, which the plugin would write in the app, whose signature allows no extra file. The script unpacks it again and checks the signature. Tauri can make it (`createUpdaterArtifacts`), but then wants the updater's private key, which stays on the PC.
+
+## Releases
+
+Only a Mac can build the app, and the updater's key does not leave the maintainer's PC. So `scripts/release-macos.ps1` has GitHub build it (`macos-app.yml`), then downloads the files, checks them, signs the update and publishes. `release:all` calls it twice: first to start the build, so that the Mac works while the PC builds the rest, then last to collect it.
+
+**To turn it on**, once:
+
+1. Repository secrets (Settings › Secrets and variables › Actions), same values as in `.env`: `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`, plus those `.env` has among `SEAGLASS_RELAY_BASE_URL`, `SEAGLASS_RELAY_KEY`, `DISCORD_CLIENT_ID`, `LASTFM_API_KEY` and `LASTFM_API_SECRET`. The script refuses a build that lacks one of them: the app would silently miss a service. The update address and the public key are not secrets, the script sends them.
+2. The token of the releases (`SEAGLASS_GITHUB_TOKEN`) needs "Actions: Read and write" on top of "Contents".
+3. `SEAGLASS_MACOS_RELEASE=1` in `.env`. Without it, `release:all` leaves macOS out and `latest.json` does not carry the `macOS:` entries; `-SkipMacos` leaves it out once.
+
+**What is trusted**: a run started by this script, of this repository's workflow, on the very commit being released (`build.json`, checked with the version, the update address, the public key and the SHA-256 of the files). The PC signs what GitHub's machine built, which is more trust in GitHub than for the other platforms: whoever could change that build would have their app signed. The workflow's actions are pinned by commit and mpv by its SHA-256, and a release reads no cache.
+
+**When GitHub has no Mac**, the script asks again, 3 times (each try takes GitHub about 15 minutes to give up), then fails before anything is published. A run already there for the commit is taken as is: `powershell -File scripts/release-macos.ps1 -StartOnly` right after merging the version saves the wait. `-Rebuild` asks for a new one, after changing a secret.
+
+**Files**: `Seaglass_<version>_aarch64.dmg` for people, `Seaglass_<version>_aarch64.app.tar.gz` and its `.sig` for the updater (`darwin-aarch64` in `latest.json`), `macos.json` for the download page, whose macOS card shows only once a release has it.
+
+Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key: build, no Mac then one, refusals (secret missing, other address, key that does not match, failed build), publication, `release:all` with and without macOS. Not with GitHub itself: that takes the secrets above.
+
 ## The app built by the CI
 
 `.github/workflows/macos-app.yml`, no cache, not a required check:
 
-- **On a pull request** that touches how the app is built, how mpv is started or what only macOS runs: build, then `scripts/macos-smoke.sh` (signature, launch through LaunchServices as from the Finder, bundled mpv answering, no Dock icon of its own, menus, ⌘, and ⌘W pressed through System Events, window shown again as from the Dock, also from full screen, ⌘H then a second launch, `kill -9` of the app, new launch with French as the language). The run keeps screenshots and the log (`smoke`), not the app: it has no TIDAL client id.
-- **For a tester**: Actions › macOS app › Run workflow. The run then also holds `Seaglass_<version>_<commit>_macos-arm64.zip`, kept 30 days; downloading it takes a GitHub account. It needs the repository secrets `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET` (same values as in `.env`), otherwise it fails at once. They are only read by this manual run, never on a pull request.
+- **On a pull request** that touches how the app is built, how mpv is started or what only macOS runs: build, then `scripts/macos-smoke.sh` (signature, launch through LaunchServices as from the Finder, bundled mpv answering, no Dock icon of its own, menus, ⌘, and ⌘W pressed through System Events, window shown again as from the Dock, also from full screen, ⌘H then a second launch, `kill -9` of the app, new launch with French as the language) and `scripts/macos-update-test.sh` (two newer versions served by the runner and signed by a key made for the run: one installed on ⌘Q, the other by "Install and restart"). The run keeps screenshots and the logs (`smoke`), not the app: it has no TIDAL client id, and takes updates over plain HTTP (`dangerousInsecureTransportProtocol`, in that build only).
+- **For a tester**: Actions › macOS app › Run workflow, both fields left empty. The run then also holds `Seaglass_<version>_<commit>_aarch64.dmg`, kept 30 days; downloading it takes a GitHub account. It does not update itself. It needs the repository secrets `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET` (same values as in `.env`), otherwise it fails at once; the others of "Releases" are optional here. They are only read by manual runs, never on a pull request.
+- **For a release**: started by `release-macos.ps1` (see "Releases").
 
-**Opening it**: ad hoc signature, not notarized, so macOS refuses the first launch. The tester unzips it, moves it to Applications, opens it once, then allows it in System Settings › Privacy & Security › Open Anyway ([Apple's page](https://support.apple.com/en-au/102445)).
+**Opening it**: ad hoc signature, not notarized, so macOS refuses the first launch. The tester opens the disk image, drags Seaglass to Applications, opens it there once, then allows it in System Settings › Privacy & Security › Open Anyway ([Apple's page](https://support.apple.com/en-au/102445)).
 
 **A macOS job that never starts** is GitHub short of Apple silicon machines, not our files (seen several times on 2026-12-26). It gets a machine within seconds, after a few minutes (5 seen), or not at all: it then fails after 15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts". Run it again: Re-run failed jobs. GitHub's notice is about all arm64 machines; whether `macos-15` or the Intel ones wait less was not measured here.
 

@@ -101,7 +101,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-          cache: pnpm
+          # Not for a release, built from nothing that another run left.
+          cache: ${{ !inputs.updater_pubkey && 'pnpm' || '' }}
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
       - name: Packages
