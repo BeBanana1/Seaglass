@@ -40,6 +40,10 @@ exclusive: boolean,
  */
 autoRadio: boolean, 
 /**
+ * Shuffle: play a suggested track after every few tracks of the list (#379). Off by default.
+ */
+shuffleSuggestions: boolean, 
+/**
  * Desktop: pause when the output device in use disappears (headset unplugged, gitea#348). On
  * by default.
  */

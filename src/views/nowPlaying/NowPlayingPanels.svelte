@@ -12,12 +12,14 @@
     lyricsOpen,
     queueOpen,
     upNext,
+    suggestedAt,
     onPlayUpNext,
     onOpenQueue,
   }: {
     lyricsOpen: boolean;
     queueOpen: boolean;
     upNext: Track[];
+    suggestedAt: number;
     onPlayUpNext: (index: number, track: Track) => void;
     onOpenQueue: () => void;
   } = $props();
@@ -38,7 +40,13 @@
         </div>
         <div role="list">
           {#each upNext.slice(0, 3) as next, i (`${i}-${next.id}`)}
-            <TrackRow track={next} compact actions={false} onPlay={() => onPlayUpNext(i, next)} />
+            <TrackRow
+              track={next}
+              compact
+              actions={false}
+              note={i === suggestedAt ? t.player.suggestion : undefined}
+              onPlay={() => onPlayUpNext(i, next)}
+            />
           {/each}
         </div>
       </section>

@@ -8,7 +8,7 @@ export type QueueView = {
  */
 manual: Array<Track>, 
 /**
- * Next tracks of the context.
+ * Pending suggestion (`suggested_next`), then the next tracks of the context.
  */
 upcoming: Array<Track>, 
 /**
@@ -18,4 +18,12 @@ radio: Track | null,
 /**
  * Where the current track comes from ("Playing from", gitea#124), if it comes from the context.
  */
-source: PlaySource | null, };
+source: PlaySource | null, 
+/**
+ * The current track was suggested during the shuffle (#379): it is not in the list.
+ */
+suggestedNow: boolean, 
+/**
+ * So is the first track of `upcoming`.
+ */
+suggestedNext: boolean, };

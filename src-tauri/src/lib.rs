@@ -285,6 +285,7 @@ pub fn run() {
             commands::player::add_to_queue,
             commands::player::enqueue_tracks,
             commands::player::remove_from_queue,
+            commands::player::remove_suggestion,
             commands::player::move_in_queue,
             commands::player::clear_queue,
             commands::player::restore_queue,

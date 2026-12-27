@@ -585,21 +585,34 @@ fn recalled_tracks_are_dropped_while_a_manual_one_plays() {
 /// and the track under the cursor stays recalled as long as a track from elsewhere plays.
 #[test]
 fn a_recalled_track_is_never_also_ahead_in_the_list() {
+    let mut suggested = 0;
     for seed in 0..300 {
         let mut rng = StdRng::seed_from_u64(seed);
         let mut q = Queue::default();
+        q.set_shuffle(rng.random_bool(0.5), &mut rng);
         // Every other time, a list that holds the same tracks twice (#384).
         let list = [ids(0..6), [0, 1, 0, 2, 1, 3].map(TrackId).to_vec()];
         q.set_context(list[seed as usize % 2].clone(), 0, None, &mut rng);
         for step in 0..60 {
             let back_from = q.current.filter(|c| c.in_context());
-            let op = rng.random_range(0..12);
+            // A suggestion is seldom expected (#379): often answered when it is.
+            let op = if q.wants_suggestion() && rng.random_bool(0.5) {
+                12
+            } else {
+                rng.random_range(0..12)
+            };
             match op {
                 0..=3 => drop(q.advance()),
                 4..=7 => drop(q.previous()),
                 8 => drop(q.enqueue(&[TrackId(100 + step)], rng.random_bool(0.5))),
                 9 => q.set_shuffle(!q.shuffle(), &mut rng),
                 10 => q.set_repeat([Repeat::Off, Repeat::All, Repeat::One][step as usize % 3]),
+                12 => {
+                    if let Some(seed) = q.current() {
+                        let one = [TrackId(200 + step)];
+                        suggested += u32::from(q.suggest(seed, &one, &mut rng));
+                    }
+                }
                 _ => {
                     let upcoming = q.upcoming_context(100);
                     if !upcoming.is_empty() {
@@ -616,11 +629,14 @@ fn a_recalled_track_is_never_also_ahead_in_the_list() {
                     "seed {seed}, step {step}, operation {op}: {q:?}"
                 );
             }
-            if let (4..=7, false, Some(left)) = (op, on_cursor, back_from) {
+            // Back on a suggestion, the user's tracks come before the one left (#379).
+            let on_suggestion = q.suggestion_playing() && q.manual().next().is_some();
+            if let (4..=7, false, false, Some(left)) = (op, on_cursor, on_suggestion, back_from) {
                 assert_eq!(q.peek_next(), Some(left.id), "seed {seed}, step {step}");
             }
         }
     }
+    assert!(suggested > 100, "only {suggested} suggestions");
 }
 
 #[test]

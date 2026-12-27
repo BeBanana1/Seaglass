@@ -45,6 +45,8 @@ pub struct PlaybackSettings {
     pub exclusive: bool,
     /// End of queue: carry on with the last track's radio (gitea#78). Off by default.
     pub auto_radio: bool,
+    /// Shuffle: play a suggested track after every few tracks of the list (#379). Off by default.
+    pub shuffle_suggestions: bool,
     /// Desktop: pause when the output device in use disappears (headset unplugged, gitea#348). On
     /// by default.
     pub pause_on_unplug: bool,
@@ -73,6 +75,7 @@ impl Default for PlaybackSettings {
             audio_device: None,
             exclusive: false,
             auto_radio: false,
+            shuffle_suggestions: false,
             pause_on_unplug: true,
             resume_on_launch: false,
             device_profiles: false,
@@ -213,9 +216,10 @@ mod tests {
         assert!(serde_json::from_str::<PlaybackSettings>(r#"{"cacheSize":100}"#).is_err());
         assert_eq!(
             serde_json::to_string(&PlaybackSettings::default()).unwrap(),
-            r#"{"cacheSize":64,"hiresUpgrade":"auto","normalization":"off","equalizer":{"enabled":false,"active":null,"profiles":[]},"audioDevice":null,"exclusive":false,"autoRadio":false,"pauseOnUnplug":true,"resumeOnLaunch":false,"deviceProfiles":false,"wifiQuality":"lossless","cellularQuality":"lossless","lowBatteryQuality":false}"#
+            r#"{"cacheSize":64,"hiresUpgrade":"auto","normalization":"off","equalizer":{"enabled":false,"active":null,"profiles":[]},"audioDevice":null,"exclusive":false,"autoRadio":false,"shuffleSuggestions":false,"pauseOnUnplug":true,"resumeOnLaunch":false,"deviceProfiles":false,"wifiQuality":"lossless","cellularQuality":"lossless","lowBatteryQuality":false}"#
         );
         assert!(!s.auto_radio, "automatic radio off by default");
+        assert!(!s.shuffle_suggestions, "suggestions off by default (#379)");
         assert!(!s.exclusive, "exclusive mode off by default");
         assert!(s.pause_on_unplug, "pause on unplug by default (gitea#348)");
         assert!(

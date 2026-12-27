@@ -97,6 +97,7 @@ export const fr = {
   reorderHint: "Glisser pour réorganiser, ou Alt+↑ / Alt+↓",
   upNext: "Ensuite",
   radioFrom: (title: string) => `Radio de ${title}`,
+  suggestion: "Suggestion",
   queueEmpty: "La file est vide.",
 
   lyricsNothing: "Rien en lecture.",
@@ -197,6 +198,7 @@ export const en: typeof fr = {
   reorderHint: "Drag to reorder, or Alt+↑ / Alt+↓",
   upNext: "Up next",
   radioFrom: (title: string) => `${title} radio`,
+  suggestion: "Suggestion",
   queueEmpty: "The queue is empty.",
 
   lyricsNothing: "Nothing playing.",

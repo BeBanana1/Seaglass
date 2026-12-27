@@ -4,6 +4,7 @@
 //!   `order`: play order (indices into `context`); `pos`: cursor in `order`.
 //! - `manual`: manual queue, takes priority over the context; Previous also puts back at
 //!   its head the track left when the cursor cannot bring it back (see `Entry`).
+//! - `suggestions`: tracks from outside the context mixed into a shuffle (`queue/suggest.rs`).
 //! - `history`: previous tracks, independent of shuffle.
 //! - `Repeat::One` is handled by mpv (`loop-file=inf`): the queue ignores it.
 
@@ -16,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use super::source::PlaySource;
 use crate::tidal::models::TrackId;
 use entry::{Entry, Origin};
+use suggest::Suggestions;
 
 const HISTORY_MAX: usize = 500;
 /// Most tracks in the manual queue: as many as one command can add (`commands/player.rs`).
@@ -48,7 +50,8 @@ pub enum Repeat {
 pub enum QueuePart {
     /// `QueueView::manual`: the manual queue.
     Manual,
-    /// `QueueView::upcoming`: the rest of the context (`upcoming_context`).
+    /// `QueueView::upcoming`: the pending suggestion, then the rest of the context
+    /// (`upcoming_context`).
     Upcoming,
 }
 
@@ -68,6 +71,9 @@ pub struct Queue {
     /// Where the context comes from (gitea#124); cleared with it.
     #[serde(default)]
     source: Option<PlaySource>,
+    /// Suggested tracks mixed into the shuffle (#379); start again with a new context.
+    #[serde(default)]
+    suggestions: Suggestions,
 }
 
 impl Queue {
@@ -101,6 +107,7 @@ impl Queue {
         self.detach_history();
         self.radio = None;
         self.source = source;
+        self.suggestions = Suggestions::new_list();
         self.order = (0..tracks.len()).collect();
         self.context = tracks;
         if self.shuffle {
@@ -121,6 +128,7 @@ impl Queue {
             return;
         }
         self.shuffle = on;
+        self.suggestions.restart();
         let Some(&head) = self.order.get(self.pos) else {
             return;
         };
@@ -136,6 +144,7 @@ impl Queue {
     /// Repeat All leads the cursor to every track of the context, those behind it included.
     pub fn set_repeat(&mut self, repeat: Repeat) {
         self.repeat = repeat;
+        self.drop_suggestion_past_the_end();
         self.drop_recalled_ahead();
     }
 
@@ -212,8 +221,11 @@ impl Queue {
         self.pos = 0;
         self.radio = None;
         self.source = None;
+        self.suggestions = Suggestions::default();
         self.detach_history();
-        if let Some(cur) = &mut self.current {
+        if let Some(cur) = &mut self.current
+            && !cur.suggested()
+        {
             cur.detach();
         }
         true
@@ -275,6 +287,7 @@ impl Queue {
         self.pos = 0;
         self.radio = Some(seed);
         self.source = None;
+        self.suggestions = Suggestions::new_list();
         self.detach_history();
         self.current = Some(Entry::from_context(seed, 0));
         true
@@ -285,13 +298,17 @@ impl Queue {
         self.manual
             .front()
             .map(|e| e.id)
+            .or(self.suggestions.pending)
             .or_else(|| self.next_pos().map(|p| self.context[self.order[p]]))
     }
 
     /// Nothing left to play after the current track without looping (repeat All) or radio:
-    /// empty manual queue and cursor on the last track of the play order (sleep timer, gitea#436).
+    /// empty manual queue, no suggestion and cursor on the last track of the play order (sleep
+    /// timer, gitea#436).
     pub fn at_end(&self) -> bool {
-        self.manual.is_empty() && self.pos + 1 >= self.order.len()
+        self.manual.is_empty()
+            && self.suggestions.pending.is_none()
+            && self.pos + 1 >= self.order.len()
     }
 
     /// Moves to the next track; `None` at the end of the queue (the state stays unchanged).
@@ -304,12 +321,19 @@ impl Queue {
             if entry.in_context() && !at_cursor.is_some_and(|i| self.is_track(entry, i)) {
                 entry.detach();
             }
+            if entry.in_context() {
+                self.suggestions.track_started();
+            }
             self.current = Some(entry);
             return Some(entry.id);
+        }
+        if let Some(id) = self.play_suggestion() {
+            return Some(id);
         }
         let p = self.next_pos()?;
         self.push_history();
         self.pos = p;
+        self.suggestions.track_started();
         let index = self.order[p];
         let id = self.context[index];
         self.current = Some(Entry::from_context(id, index));
@@ -322,7 +346,8 @@ impl Queue {
     /// - Manual queue: the tracks before it are removed, those after it stay.
     /// - Rest of the context: the cursor jumps to it, in the current play order (repeat
     ///   All included); the manual queue is kept and comes right after it, except a recalled
-    ///   track that the cursor now leads to.
+    ///   track that the cursor now leads to. The pending suggestion is its first track: it is
+    ///   played, or skipped to reach another one.
     ///
     /// Skipped tracks do not go into the history; the track left does.
     pub fn jump_to(&mut self, part: QueuePart, index: usize, id: TrackId) -> Option<TrackId> {
@@ -335,12 +360,23 @@ impl Queue {
                 self.advance()
             }
             QueuePart::Upcoming => {
-                let p = self.upcoming_pos(index)?;
+                let suggestion = self.suggestions.pending;
+                if index == 0 && suggestion.is_some() {
+                    return suggestion
+                        .filter(|&s| s == id)
+                        .and_then(|_| self.play_suggestion());
+                }
+                let p = self.upcoming_pos(index - usize::from(suggestion.is_some()))?;
                 if self.context[self.order[p]] != id {
                     return None;
                 }
                 self.push_history();
                 self.pos = p;
+                if suggestion.is_some() {
+                    self.suggestions.restart();
+                } else {
+                    self.suggestions.track_started();
+                }
                 self.current = Some(Entry::from_context(id, self.order[p]));
                 self.drop_recalled_ahead();
                 Some(id)
@@ -348,7 +384,7 @@ impl Queue {
         }
     }
 
-    /// Position in `order` of the track `offset` of `upcoming_context`.
+    /// Position in `order` of the track `offset` of `upcoming_context`, suggestion left aside.
     fn upcoming_pos(&self, offset: usize) -> Option<usize> {
         let len = self.order.len();
         let p = self.pos.checked_add(1)?.checked_add(offset)?;
@@ -366,6 +402,8 @@ impl Queue {
     /// A context track moves the cursor back, so that Next returns to the track left.
     /// Otherwise, the track left is put back at the head of the manual queue: in its place if
     /// it came from the queue, recalled (discarded by a new context) if from elsewhere (gitea#166).
+    /// A suggestion left is pending again when it can be (`takes_back`), and one gone back to
+    /// leaves the cursor just before the track left, not in the manual queue (#379).
     /// A track recalled that way leaves the manual queue once the cursor leads to it again.
     pub fn previous(&mut self) -> Option<TrackId> {
         let mut entry = self.history.pop()?;
@@ -376,10 +414,21 @@ impl Queue {
                 None => entry.detach(),
             }
         }
+        if entry.suggested() {
+            self.suggestions.back_to_one();
+        } else if self.current.is_some_and(Entry::in_context) {
+            self.suggestions.track_undone();
+        }
         if let Some(cur) = self.current {
-            // Between two context tracks, the cursor is enough to return to the track left.
-            let cursor_returns = cur.in_context() && entry.in_context();
-            if !cursor_returns {
+            if cur.suggested() && self.takes_back(cur.id) {
+                self.suggestions.pending = Some(cur.id);
+            } else if let Some(before) = self
+                .pos_before()
+                .filter(|_| cur.in_context() && entry.suggested())
+            {
+                self.pos = before;
+            } else if !(cur.in_context() && entry.in_context()) {
+                // Between two context tracks, the cursor is enough to return to the track left.
                 self.manual.push_front(cur);
             }
         }
@@ -414,15 +463,18 @@ impl Queue {
         self.manual.iter().map(|e| e.id)
     }
 
-    /// Next tracks of the context (after the cursor, then the start if repeat All).
+    /// What follows the manual queue: the pending suggestion, then the next tracks of the
+    /// context (after the cursor, then the start if repeat All).
     pub fn upcoming_context(&self, limit: usize) -> Vec<TrackId> {
-        self.upcoming()
+        let suggestion = self.suggestions.pending.into_iter();
+        suggestion
+            .chain(self.upcoming().map(|i| self.context[i]))
             .take(limit)
-            .map(|i| self.context[i])
             .collect()
     }
 
-    /// Indices in `context` of the tracks the cursor leads to, in play order.
+    /// Indices in `context` of the tracks the cursor leads to, in play order; the pending
+    /// suggestion has none.
     fn upcoming(&self) -> impl Iterator<Item = usize> + '_ {
         let wrapped = if self.repeat == Repeat::All {
             self.pos + 1
@@ -449,6 +501,7 @@ impl Queue {
         ids.extend(self.manual.iter().map(|e| e.id));
         ids.extend(self.history.iter().map(|e| e.id));
         ids.extend(self.current.map(|e| e.id));
+        ids.extend(self.suggestions.pending);
         ids.sort_unstable_by_key(|id| id.0);
         ids.dedup();
         ids
@@ -480,6 +533,15 @@ impl Queue {
         }
     }
 
+    /// Position from which Next leads to the cursor.
+    fn pos_before(&self) -> Option<usize> {
+        self.pos.checked_sub(1).or_else(|| {
+            (self.repeat == Repeat::All)
+                .then(|| self.order.len().checked_sub(1))
+                .flatten()
+        })
+    }
+
     fn shuffle_around(&mut self, head: usize, rng: &mut impl Rng) {
         let mut rest: Vec<usize> = (0..self.context.len()).filter(|&i| i != head).collect();
         // `SliceRandom::shuffle` is a Fisher-Yates.
@@ -500,5 +562,6 @@ impl Queue {
 
 mod check;
 mod entry;
+mod suggest;
 #[cfg(test)]
 mod tests;

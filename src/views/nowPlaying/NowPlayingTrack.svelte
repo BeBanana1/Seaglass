@@ -21,11 +21,13 @@
   let {
     track,
     upNext,
+    suggestedAt,
     showUpNext,
     onPlayUpNext,
   }: {
     track: Track;
     upNext: Track[];
+    suggestedAt: number;
     showUpNext: boolean;
     onPlayUpNext: (index: number, track: Track) => void;
   } = $props();
@@ -99,6 +101,11 @@
           {from.label}
         </button>
       </div>
+    {:else if !isRemote && queue.view.suggestedNow}
+      <!-- Suggested during the shuffle (#379): it comes from no page. -->
+      <div class="played-from">
+        <span class="played-from-label">{t.views.nowPlaying.suggested}</span>
+      </div>
     {/if}
     <NowPlayingActions {track} />
 
@@ -114,7 +121,7 @@
     {/if}
 
     {#if showUpNext && upNext.length > 0}
-      <UpNextList tracks={upNext} onPlay={onPlayUpNext} />
+      <UpNextList tracks={upNext} {suggestedAt} onPlay={onPlayUpNext} />
     {/if}
   </div>
 </div>
