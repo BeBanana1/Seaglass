@@ -160,6 +160,7 @@ async fn io_task<S>(
     let mut latest_pos: Option<MpvEvent> = None;
     let mut latest_cache: Option<MpvEvent> = None;
     let mut next_id: u64 = 1;
+    let mut write_closed = false;
 
     loop {
         let has_outbound_event =
@@ -171,12 +172,14 @@ async fn io_task<S>(
                 next_id += 1;
                 let mut line = json!({ "command": req.command, "request_id": id }).to_string();
                 line.push('\n');
-                if writer.write_all(line.as_bytes()).await.is_ok() {
-                    pending.insert(id, req.reply);
-                } else {
+                // Nothing more is written after a refused write.
+                write_closed = write_closed || writer.write_all(line.as_bytes()).await.is_err();
+                if write_closed {
                     // mpv is gone, but what it said before is still in the pipe: the loop goes
                     // on to its end, which comes right after (#391).
                     let _ = req.reply.send(Err(MpvError::Closed));
+                } else {
+                    pending.insert(id, req.reply);
                 }
             }
             line = lines.next_line() => {
@@ -385,24 +388,27 @@ mod tests {
     }
 
     /// A command refused because mpv has just stopped does not lose what mpv said before
-    /// (#391). Several rounds: `select!` takes the command first one time out of three.
+    /// (#391). Several rounds: `select!` takes the command first two times out of three (its
+    /// start is drawn among the three branches, and the disabled one falls through to it).
     #[tokio::test]
     async fn a_refused_command_does_not_lose_the_last_events() {
         for _ in 0..50 {
             let (client_pipe, mut server_pipe) = tokio::io::duplex(4096);
             let (events_tx, mut events_rx) = mpsc::channel(8);
             let (tx, rx) = mpsc::channel(8);
-            tokio::spawn(io_task(client_pipe, rx, events_tx));
+            let task = tokio::spawn(io_task(client_pipe, rx, events_tx));
+            let handle = MpvHandle { tx };
             server_pipe
                 .write_all(b"{\"event\": \"file-loaded\"}\n")
                 .await
                 .unwrap();
             drop(server_pipe);
 
-            let reply = MpvHandle { tx }.command(json!(["stop"])).await;
+            let reply = handle.command(json!(["stop"])).await;
             assert!(matches!(reply, Err(MpvError::Closed)));
             assert_eq!(events_rx.recv().await, Some(MpvEvent::FileLoaded));
             assert_eq!(events_rx.recv().await, Some(MpvEvent::Disconnected));
+            task.await.unwrap();
         }
     }
 
