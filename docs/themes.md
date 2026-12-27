@@ -47,6 +47,8 @@ The themes were drawn on Chromium. All 25 were compared in WebKitGTK 2.52 and in
 - **Thin stripes over a long distance**: WebKitGTK draws a `repeating-linear-gradient` of a few pixels with too little precision (scanlines of Terminal and Acidwave as 25 px bands, uneven ticks in progress bars). A small gradient repeated by its `background-size` is right everywhere. In Chromium it is the same to the pixel at 100 %; at 125 %, the edge of some ticks is softer by half a pixel.
 - **Fonts**: macOS has neither Bahnschrift, Cascadia nor Consolas. `"DIN Alternate"`, `"DIN Condensed"` and `ui-monospace, Menlo`, which every Mac has, come after the Windows names in the lists of `app.css`.
 
+Left as is: under the veil of a dialog, WebKitGTK darkens the panels that have a `--panel-blur` twice (0.52 instead of 0.6 in Surrealism): their blur samples a background that is already veiled. The dialog itself is right.
+
 `.github/workflows/macos-themes.yml` (by hand) takes pictures of every theme on a real Mac and prints the font each one gets.
 
 ## Theme-specific easter eggs (gitea#399)

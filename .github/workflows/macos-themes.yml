@@ -1,5 +1,5 @@
 # The themes in macOS's own WebKit, with Apple's fonts (#371, docs/themes.md, "Other engines"):
-# pictures of two views of each theme, attached to the run. To look at, nothing is compared. By hand
+# pictures of three views of each theme, attached to the run. To look at, nothing is compared. By hand
 # (Actions › macOS themes › Run workflow): Apple silicon machines are scarce, so not on every PR
 # that touches a theme.
 name: macOS themes

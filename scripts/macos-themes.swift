@@ -10,7 +10,10 @@ import WebKit
 let demo = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let out = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
 let themes = Array(CommandLine.arguments.dropFirst(3))
-let views = ["album": "route=album", "nowplaying": "route=album&nowplaying=1"]
+let views = [
+    "album": "route=album", "dialog": "route=album&palette=1",
+    "nowplaying": "route=album&nowplaying=1",
+]
 
 /// Serves the build under a scheme of its own, as Tauri does.
 final class Files: NSObject, WKURLSchemeHandler {
