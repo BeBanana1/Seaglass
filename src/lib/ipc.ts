@@ -27,6 +27,7 @@ import type { CustomSmartListInput } from "./bindings/CustomSmartListInput";
 import type { EqProfile } from "./bindings/EqProfile";
 import type { FeedItem } from "./bindings/FeedItem";
 import type { GlobalAction } from "./bindings/GlobalAction";
+import type { MenuAction } from "./bindings/MenuAction";
 import type { GlobalShortcutsStatus } from "./bindings/GlobalShortcutsStatus";
 import type { GuestTrack } from "./bindings/GuestTrack";
 import type { HomeFeed } from "./bindings/HomeFeed";
@@ -158,6 +159,7 @@ export type { EqProfile } from "./bindings/EqProfile";
 export type { EqSettings } from "./bindings/EqSettings";
 export type { FeedItem } from "./bindings/FeedItem";
 export type { GlobalAction } from "./bindings/GlobalAction";
+export type { MenuAction } from "./bindings/MenuAction";
 export type { GlobalShortcuts } from "./bindings/GlobalShortcuts";
 export type { GlobalShortcutsStatus } from "./bindings/GlobalShortcutsStatus";
 export type { GuestTrack } from "./bindings/GuestTrack";
@@ -276,7 +278,7 @@ export const PLAY_HISTORY_KEY = "SEAGLASS_RECENT";
 
 /** Platform of the app, decided at compile time on the Rust side. Hand-written: its Rust
  *  variants are `cfg`-gated, so a desktop `cargo test` would only generate `"desktop"`. */
-export type Platform = "desktop" | "android";
+export type Platform = "desktop" | "macos" | "android";
 
 /** Hand-written: two Rust structs share this shape, updater::UpdateInfo (desktop) and
  *  pk_update::UpdateInfo (Android, with size), each compiled on its platform only. */
@@ -750,6 +752,9 @@ export const events = {
   /** Global shortcut run by the UI (gitea#413): "Like" only. */
   onGlobalShortcut: (cb: (action: GlobalAction) => void): Promise<UnlistenFn> =>
     listen<GlobalAction>("global-shortcut", (e) => cb(e.payload)),
+  /** Item of the macOS menu bar that the page runs (#371). */
+  onMenuAction: (cb: (action: MenuAction) => void): Promise<UnlistenFn> =>
+    listen<MenuAction>("menu-action", (e) => cb(e.payload)),
   onFullscreen: (cb: (fullscreen: boolean) => void): Promise<UnlistenFn> =>
     listen<boolean>("fullscreen", (e) => cb(e.payload)),
   /** TIDAL refused the refresh midway: sign-in needed again (gitea#259). */

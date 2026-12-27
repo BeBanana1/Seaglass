@@ -3,6 +3,7 @@
   "bundle": {
     "targets": ["app"],
     "createUpdaterArtifacts": false,
+    "category": "Music",
     "macOS": {
       "files": {
         "Helpers/mpv": "binaries/macos/mpv"

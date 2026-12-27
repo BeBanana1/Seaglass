@@ -3,6 +3,7 @@
 // `global-hotkey` on the Rust side; the key is `KeyboardEvent.code`, independent of the layout.
 
 import type { GlobalAction } from "./ipc";
+import { platform } from "./platform.svelte";
 
 /** Order of the actions in Settings. */
 export const GLOBAL_ACTIONS: GlobalAction[] = [
@@ -26,7 +27,7 @@ export type Capture =
   | { kind: "keys"; keys: string }
   /** Only modifiers so far: wait for the key. */
   | { kind: "pending" }
-  /** No Ctrl, Alt or Windows: the key would be used to type elsewhere. */
+  /** No Ctrl, Alt or Windows (⌘ on macOS): the key would be used to type elsewhere. */
   | { kind: "needsModifier" }
   | { kind: "unsupported" };
 
@@ -75,17 +76,21 @@ const KEY_LABELS: Record<string, string> = {
   Slash: "/",
 };
 
-/** Displayed text: `Ctrl+Alt+KeyL` → `Ctrl + Alt + L`, `Ctrl+Alt+ArrowUp` → `Ctrl + Alt + ↑`.
+/** macOS writes its modifiers as symbols, in this order: ⌃⌥⇧⌘, the one `capture` keeps. */
+const MAC_MODIFIERS: Record<string, string> = { Ctrl: "⌃", Alt: "⌥", Shift: "⇧", Super: "⌘" };
+
+/** Displayed text: `Ctrl+Alt+KeyL` → `Ctrl + Alt + L`, or `⌃⌥L` on macOS.
  *  `space`: name of the space bar in the current language. */
-export function displayKeys(keys: string, space = "Space"): string {
+export function displayKeys(keys: string, space = "Space", mac = platform.mac): string {
   return keys
     .split("+")
     .map((part) => {
+      if (mac && MAC_MODIFIERS[part]) return MAC_MODIFIERS[part];
       if (part === "Space") return space;
       if (KEY_LABELS[part]) return KEY_LABELS[part];
       return part.replace(/^Key|^Digit/, "").replace(/^Numpad/, "Num ");
     })
-    .join(" + ");
+    .join(mac ? "" : " + ");
 }
 
 /** Proposed combinations, the same as `GlobalShortcuts::default` on the Rust side. */

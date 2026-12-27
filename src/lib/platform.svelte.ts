@@ -1,18 +1,22 @@
 // App platform, read once at startup (decided on the Rust side). On Android, the UI
-// switches to a touch layout and hides the desktop settings; `data-platform` on
-// `<html>` is used by the styles.
+// switches to a touch layout and hides the desktop settings; on macOS, a desktop too, the keys
+// and some strings change (`shortcuts.ts`, `i18n/mac.ts`). `data-platform` on `<html>` is used
+// by the styles.
 
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { commands, type Platform } from "./ipc";
 
-export const platform = $state<{ name: Platform; mobile: boolean }>({
+export const platform = $state<{ name: Platform; mobile: boolean; mac: boolean }>({
   name: "desktop",
   mobile: false,
+  mac: false,
 });
 
-/** Fallback without IPC: Android's WebView always announces "Android" in its user-agent. */
+/** Fallback without IPC: Android's WebView always announces "Android" in its user-agent, and
+ *  the one of macOS "Macintosh". */
 export function guessPlatform(userAgent: string): Platform {
-  return /\bAndroid\b/.test(userAgent) ? "android" : "desktop";
+  if (/\bAndroid\b/.test(userAgent)) return "android";
+  return /\bMacintosh\b/.test(userAgent) ? "macos" : "desktop";
 }
 
 /** On Android, wry sends each IPC message with the URL it last saw in `onPageStarted`
@@ -52,6 +56,7 @@ export async function askPlatform(
 export async function initPlatform() {
   platform.name = await askPlatform(commands.platform, guessPlatform(navigator.userAgent));
   platform.mobile = platform.name === "android";
+  platform.mac = platform.name === "macos";
   document.documentElement.dataset.platform = platform.name;
 }
 

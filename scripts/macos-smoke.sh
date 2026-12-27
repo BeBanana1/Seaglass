@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Tries the macOS app built by `.github/workflows/macos-app.yml` (#371), since nobody on the project
 # owns a Mac: signature, launch as from the Finder, bundled mpv started and
-# answering, and stopped when the app is killed.
-# Usage: bash scripts/macos-smoke.sh <Seaglass.app> <folder for the screenshot and the log>
+# answering, menus, keyboard and window as a person would use them, mpv stopped when the app is
+# killed.
+# Usage: bash scripts/macos-smoke.sh <Seaglass.app> <folder for the screenshots and the log>
 set -euo pipefail
 
 # Physical path: the one `pgrep` sees.
@@ -20,6 +21,14 @@ problem() { echo "::error::$*"; problems=$((problems + 1)); }
 pid_of() { pgrep -o -f "$1" || true; }
 app_pid() { pid_of "^$app/Contents/MacOS/$name"; }
 mpv_pid() { pid_of "^$app/Contents/.*Helpers/mpv/mpv "; }
+# Someone at the keyboard: System Events, which GitHub's machines let `osascript` drive.
+ui() {
+    osascript -e "with timeout of 20 seconds" \
+        -e "tell application \"System Events\" to tell (first process whose unix id is $main) to $1" \
+        -e "end timeout" || echo "refused"
+}
+shot() { screencapture -x "$out/$1.png" || echo "::warning::no screenshot"; }
+expect() { [ "$2" = "$3" ] || problem "$1: '$2' instead of '$3'"; }
 
 finish() {
     status=$?
@@ -64,7 +73,59 @@ kind=$(lsappinfo list | grep "pid = $mpv " || true)
 echo "mpv: ${kind:-not an app for LaunchServices}"
 case "$kind" in *'type="Foreground"'*) problem "mpv has its own Dock icon" ;; esac
 
-screencapture -x "$out/seaglass.png" || echo "::warning::no screenshot"
+shot 1-launch
+
+echo "==> menus"
+menus=$(ui 'get name of menu bar items of menu bar 1')
+echo "$menus"
+case "$menus" in *Seaglass*Controls*Window*) ;; *) problem "our menus are not in the menu bar" ;; esac
+for menu in Seaglass View Window; do
+    echo "$menu: $(ui "get name of menu items of menu 1 of menu bar item \"$menu\" of menu bar 1")"
+done
+
+echo "==> settings (cmd ,)"
+ui 'set frontmost to true'
+ui 'keystroke "," using command down'
+sleep 3
+shot 2-settings
+
+echo "==> window closed (cmd W), then shown again from the Dock"
+expect "windows before" "$(ui 'count windows')" 1
+ui 'keystroke "w" using command down'
+sleep 2
+[ "$(app_pid)" = "$main" ] || fail "closing the window quit the app"
+expect "windows once closed" "$(ui 'count windows')" 0
+# What a click on the Dock icon of a running app sends.
+open "$app"
+sleep 3
+expect "windows after the Dock" "$(ui 'count windows')" 1
+
+echo "==> app hidden (cmd H), then Seaglass started again"
+ui 'keystroke "h" using command down'
+sleep 2
+expect "app shown once hidden" "$(ui 'get visible')" false
+# Not through LaunchServices, which would show the app itself: the second process hands over to the
+# first one and ends, as the menu bar icon or a global shortcut ask for the window.
+TIDAL_CLIENT_ID=smoke-test "$app/Contents/MacOS/$name" &
+second=$!
+sleep 4
+if kill "$second" 2>/dev/null; then problem "the second launch did not hand over"; fi
+expect "app shown after the second launch" "$(ui 'get visible')" true
+expect "windows after the second launch" "$(ui 'count windows')" 1
+
+echo "==> same thing in full screen"
+ui 'keystroke "f" using {control down, command down}'
+sleep 4
+shot 3-fullscreen
+ui 'keystroke "w" using command down'
+sleep 4
+shot 4-fullscreen-closed
+expect "app shown once closed" "$(ui 'get visible')" false
+open "$app"
+sleep 4
+shot 5-fullscreen-again
+expect "app shown after the Dock" "$(ui 'get visible')" true
+[ "$(app_pid)" = "$main" ] || fail "the app stopped"
 
 echo "==> crash"
 kill -9 "$main"

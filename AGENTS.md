@@ -88,7 +88,7 @@ seaglass/
       ├─ tls.rs              # TLS config of the app's WebSockets (Jam relay, tunnel, Pushkin)
       ├─ handoff/            # playback handoff and in-app remote control with the linked computer (gitea#414, #176, #192): transport.rs, credentials.rs, sealed.rs, lan.rs (sealed calls on the local network), history.rs, remote/
       ├─ foreign/            # links from other services: Jam (gitea#229, links.rs, meta.rs, matching.rs), playlist import (gitea#328, playlists.rs, import.rs)
-      └─ integrations/       # mod.rs (NowPlaying, Observers), smtc.rs, mpris/ (Linux), tray.rs, thumbbar/, notify/, hotkeys.rs, media_session.rs, car/ (Android Auto, #204), page_visibility.rs, discord/ (Discord presence), scrobble/ (ListenBrainz gitea#431, Last.fm #154)
+      └─ integrations/       # mod.rs (NowPlaying, Observers), smtc.rs, mpris/ (Linux), tray.rs, menu_bar.rs (macOS, #371), thumbbar/, notify/, hotkeys.rs, media_session.rs, car/ (Android Auto, #204), page_visibility.rs, discord/ (Discord presence), scrobble/ (ListenBrainz gitea#431, Last.fm #154)
 ```
 
 ## Player architecture

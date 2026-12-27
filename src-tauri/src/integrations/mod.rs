@@ -16,6 +16,9 @@ pub mod discord;
 pub mod hotkeys;
 #[cfg(any(target_os = "android", test))]
 pub mod media_session;
+#[cfg(desktop)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub mod menu_bar;
 #[cfg(any(target_os = "linux", test))]
 pub mod mpris;
 pub mod notify;

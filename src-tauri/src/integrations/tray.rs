@@ -5,6 +5,9 @@
 //!
 //! "Close the window" setting: with `tray`, closing the main window hides it instead of quitting,
 //! only if the icon exists (otherwise the app would become unreachable).
+//!
+//! macOS (#371): in the menu bar, any click opens the menu and the icon is a silhouette, as for its
+//! other icons; the Dock shows the window again, so hiding it does not depend on this icon.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -22,6 +25,11 @@ use crate::player::{Cmd, PlayerState};
 
 /// Argument added to the `Run` key of the launch at startup: the app starts hidden.
 pub const MINIMIZED_ARG: &str = "--minimized";
+
+/// `icons/app-icon-monochrome.svg` without its margins, at twice the 18 points of the menu bar. Only
+/// its opacity counts: macOS draws it in black or white to suit the wallpaper.
+#[cfg(any(target_os = "macos", test))]
+const MENU_BAR_ICON: tauri::image::Image<'static> = tauri::include_image!("icons/menu-bar.png");
 
 static CLOSE_TO_TRAY: AtomicBool = AtomicBool::new(false);
 static TRAY_READY: AtomicBool = AtomicBool::new(false);
@@ -74,7 +82,8 @@ pub fn set_close_to_tray(enabled: bool) {
 
 /// Should closing the main window hide it rather than quit?
 pub fn hide_on_close() -> bool {
-    CLOSE_TO_TRAY.load(Ordering::Relaxed) && TRAY_READY.load(Ordering::Relaxed)
+    CLOSE_TO_TRAY.load(Ordering::Relaxed)
+        && (cfg!(target_os = "macos") || TRAY_READY.load(Ordering::Relaxed))
 }
 
 /// Started by the `Run` key with `--minimized`, and the icon exists: the window stays hidden.
@@ -97,8 +106,20 @@ pub fn show_main(app: &AppHandle) {
     reveal_main(app);
 }
 
+/// macOS: a hidden app (⌘H, or closed from full screen) shows none of its windows, whatever they are
+/// told. To call before showing one. Nothing to do elsewhere.
+pub fn unhide_app(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    if let Err(e) = app.show() {
+        tracing::warn!("app not shown: {e}");
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
 /// Shows, restores and brings the main window to the foreground, without touching the mini player.
 pub fn reveal_main(app: &AppHandle) {
+    unhide_app(app);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -266,7 +287,7 @@ pub fn create(app: &AppHandle, player: mpsc::Sender<Cmd>) -> tauri::Result<TrayH
     let mut builder = TrayIconBuilder::with_id("main")
         .tooltip(&v.tooltip)
         .menu(&menu)
-        .show_menu_on_left_click(false)
+        .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(move |app, event| {
             let cmd = match event.id().as_ref() {
                 "play-pause" => Cmd::TogglePause,
@@ -282,6 +303,9 @@ pub fn create(app: &AppHandle, player: mpsc::Sender<Cmd>) -> tauri::Result<TrayH
             }
         })
         .on_tray_icon_event(|tray, event| {
+            if cfg!(target_os = "macos") {
+                return;
+            }
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
@@ -291,6 +315,11 @@ pub fn create(app: &AppHandle, player: mpsc::Sender<Cmd>) -> tauri::Result<TrayH
                 toggle_main(tray.app_handle());
             }
         });
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.icon(MENU_BAR_ICON).icon_as_template(true);
+    }
+    #[cfg(not(target_os = "macos"))]
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     }
@@ -399,6 +428,15 @@ mod tests {
 
         s.paused = true;
         assert_eq!(TrayView::from_player(&s).play_pause, "Lecture");
+    }
+
+    #[test]
+    fn menu_bar_icon_is_a_silhouette() {
+        let icon = MENU_BAR_ICON;
+        assert_eq!((icon.width(), icon.height()), (36, 36));
+        let pixels = icon.rgba().as_chunks::<4>().0;
+        assert!(pixels.iter().all(|[r, g, b, _]| (*r, *g, *b) == (0, 0, 0)));
+        assert!(pixels.iter().any(|[.., a]| *a == 0) && pixels.iter().any(|[.., a]| *a == 255));
     }
 
     #[test]

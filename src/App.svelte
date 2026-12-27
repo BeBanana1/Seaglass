@@ -19,6 +19,7 @@
   import { initLanguage, t } from "./lib/i18n.svelte";
   import { openTrackInfo } from "./lib/stores/trackInfo.svelte";
   import { platform } from "./lib/platform.svelte";
+  import { shortcutLabel } from "./lib/shortcuts";
   import { initWindow } from "./lib/stores/window.svelte";
   import { initBackButton } from "./lib/backButton";
   import { back, canGoBack, current, go, openSettings } from "./lib/stores/nav.svelte";
@@ -33,6 +34,7 @@
     onKeydown,
     onMouseSideButton,
     onPaste,
+    runMenuAction,
   } from "./app/windowEvents";
   import Login from "./views/Login.svelte";
   import Home from "./views/Home.svelte";
@@ -125,6 +127,8 @@
       void events.onGlobalShortcut((action) => {
         if (action === "like") runAction("play.like");
       });
+      // Menu bar of macOS (#371).
+      void events.onMenuAction((action) => runMenuAction(shell, action));
     }
     listenOutside(shell);
     if ((import.meta.env.DEV || __DEMO__) && !("__TAURI_INTERNALS__" in window)) {
@@ -267,7 +271,7 @@
             class="search-hint"
             onclick={() => (platform.mobile ? runAction("go.search") : togglePalette())}
           >
-            {t.common.searchHint} <kbd>Ctrl K</kbd>
+            {t.common.searchHint} <kbd>{platform.mac ? shortcutLabel("palette") : "Ctrl K"}</kbd>
           </button>
         {/if}
         <button onclick={() => openSettings()} title={t.common.settingsHint}>

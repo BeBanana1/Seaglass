@@ -14,10 +14,26 @@ Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on i
 | mpv IPC | Unix socket in the temporary folder, with a short name (see below) | tested in the CI |
 | Tokens | Keychain (`keyring`, `apple-native`) | written, not tried |
 | Sign-in | in a window of the app, with a link to the system browser under the button (`login_method`; the browser flow is Linux's, [`linux.md`](linux.md)): WebKit too, which TIDAL's bot check ended up blocking on Linux | not tried |
-| Media controls, notifications | none | step 3 |
-| Notification area icon (menu bar), Discord presence, launch at startup, global shortcuts | the same code as the other desktops, already active | the menu bar icon shows in the CI; the rest not tried (step 3) |
-| Language | `LANG`, which an app opened from the Finder does not have: English unless chosen in the settings | step 3 |
+| Keys | ⌘ instead of Ctrl, a few changed (see "Keys, menus and window") | tested without a Mac; two of them pressed in the CI |
+| Menu bar | our own menus, in the app's language (`integrations/menu_bar.rs`) | tried in the CI |
+| Closing the window | hides it, the music goes on; ⌘Q quits, the Dock icon shows it again | tried in the CI |
+| Icon in the menu bar (the notification area elsewhere) | a silhouette, and any click opens its menu (`integrations/tray.rs`) | shows in the CI |
+| Discord presence, launch at startup, global shortcuts | the same code as the other desktops, already active; Discord's socket is in `$TMPDIR`, which `discord/ipc.rs` already looks at | not tried |
+| Media keys and Now Playing, notifications | none | step 3, second part |
+| Language | `LANG`, which an app opened from the Finder does not have: English unless chosen in the settings | step 3, second part |
+| App Nap | not held off: macOS may slow the app down while its window is hidden, since the sound comes from mpv, another process | step 3, second part |
 | Updates | off (`updater::supported`): `latest.json` has no macOS version | step 5 |
+
+## Keys, menus and window
+
+- **`platform` answers `macos`** (`commands/settings/system.rs`), hence `platform.mac` and `data-platform="macos"`. It stays a desktop: only `platform.mobile` changes the layout.
+- **Keys** (`src/lib/shortcuts.ts`, tested): one place recognizes them and gives their text, for every system. Not just ⌘ for Ctrl: ⌘M minimizes a window (mini player: ⇧⌘M, as in Apple's player), ⌥← moves by a word (back and forward: ⌘← and ⌘→, outside text fields only), F11 shows the desktop (full screen: ⌃⌘F, from the system's menu item).
+- **Strings** (`src/lib/i18n/mac.ts`): what macOS says differently is laid over the shared dictionaries, so components do not ask for the system. `mac.test.ts` fails when a shared string names Ctrl, Alt, F11, Windows, the notification area, the AppImage or a path with backslashes without a macOS version.
+- **Menus** (`integrations/menu_bar.rs`): Tauri's default ones are in English, whatever the app's language, without Settings. Built after the language is known, and again when it changes. An item's identifier is what it does, as JSON: Tauri sends every menu's events to every handler, the notification area icon's included. The module is compiled on every desktop, so that Windows and Linux type-check it.
+- **The page sees a key before the menus**: WebKit hands ⌘ combinations to the page, then to the menu bar if nobody called `preventDefault`. A shortcut in both runs once, in the page; the menu's serves when the window is closed.
+- **Closing the window**: `CloseAction` is `tray` by default here, and does not need the menu bar icon since the Dock shows the window again (`RunEvent::Reopen`). In full screen the whole app is hidden instead (`AppHandle::hide`): the window alone would leave its empty space on screen. A hidden app (⌘H too) shows no window, whatever they are told: `tray::unhide_app` comes first wherever one is shown (menu bar icon, global shortcut, second launch, mini player).
+- **Quit** is our own item: the system's one ends the app without `ExitRequested`, where the mini player's position is saved. Quit in the Dock's menu still goes that way: the queue is saved and mpv stopped (`RunEvent::Exit`), only that position is lost.
+- **Preview**: `?platform=macos`.
 
 ## The bundled mpv
 
@@ -30,7 +46,7 @@ Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on i
 
 `.github/workflows/macos-app.yml`, no cache, not a required check:
 
-- **On a pull request** that touches how the app is built or how mpv is started: build, then `scripts/macos-smoke.sh` (signature, launch through LaunchServices as from the Finder, bundled mpv answering, no Dock icon of its own, `kill -9` of the app). The run keeps a screenshot and the log (`smoke`), not the app: it has no TIDAL client id.
+- **On a pull request** that touches how the app is built, how mpv is started or its menus: build, then `scripts/macos-smoke.sh` (signature, launch through LaunchServices as from the Finder, bundled mpv answering, no Dock icon of its own, menus, ⌘, and ⌘W pressed through System Events, window shown again as from the Dock, also from full screen, ⌘H then a second launch, `kill -9` of the app). The run keeps screenshots and the log (`smoke`), not the app: it has no TIDAL client id.
 - **For a tester**: Actions › macOS app › Run workflow. The run then also holds `Seaglass_<version>_<commit>_macos-arm64.zip`, kept 30 days; downloading it takes a GitHub account. It needs the repository secrets `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET` (same values as in `.env`), otherwise it fails at once. They are only read by this manual run, never on a pull request.
 
 **Opening it**: ad hoc signature, not notarized, so macOS refuses the first launch. The tester unzips it, moves it to Applications, opens it once, then allows it in System Settings › Privacy & Security › Open Anyway ([Apple's page](https://support.apple.com/en-au/102445)).
