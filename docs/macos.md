@@ -55,7 +55,7 @@ Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on i
 
 ## Updates
 
-- **What the plugin does**: it takes the new `.app` out of a signed `.app.tar.gz` and swaps it with the installed one, at once on APFS. Where the folder belongs to an administrator, macOS asks for their password. It does not start the app again: `install_update` does, as on Linux.
+- **What the plugin does**: it takes the new `.app` out of a signed `.app.tar.gz` and swaps it with the installed one, at once on APFS. Where the folder belongs to an administrator, macOS asks for their password; refusing it gives the same error as a folder that cannot be written (`PermissionDenied`, read in the plugin's 2.14.1 source), so the app's own message shows (`install_error`). It does not start the app again: `install_update` does, as on Linux.
 - **Not from everywhere** (`updater::replaceable_app`): an app opened from the disk image, or from where the browser put it (macOS then runs a read-only copy, "App Translocation"), cannot be replaced. Nothing is checked there, and Settings › About says to put the app in Applications. Both are recognized by their path: there is nothing in the standard library to ask whether a volume is read-only.
 - **No new permission to open**: the plugin writes the files itself, without the quarantine mark a browser leaves, so macOS does not refuse the new version as it does the first one (checked in the CI).
 - **The archive is made by macOS's `tar` with `COPYFILE_DISABLE=1`** (`scripts/macos-archive.sh`): otherwise it adds `._` files, which the plugin would write in the app, whose signature allows no extra file. The script unpacks it again and checks the signature. Tauri can make it (`createUpdaterArtifacts`), but then wants the updater's private key, which stays on the PC.
@@ -68,15 +68,17 @@ Only a Mac can build the app, and the updater's key does not leave the maintaine
 
 1. Repository secrets (Settings › Secrets and variables › Actions), same values as in `.env`: `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`, plus those `.env` has among `SEAGLASS_RELAY_BASE_URL`, `SEAGLASS_RELAY_KEY`, `DISCORD_CLIENT_ID`, `LASTFM_API_KEY` and `LASTFM_API_SECRET`. The script refuses a build that lacks one of them: the app would silently miss a service. The update address and the public key are not secrets, the script sends them.
 2. The token of the releases (`SEAGLASS_GITHUB_TOKEN`) needs "Actions: Read and write" on top of "Contents".
-3. `SEAGLASS_MACOS_RELEASE=1` in `.env`. Without it, `release:all` leaves macOS out and `latest.json` does not carry the `macOS:` entries; `-SkipMacos` leaves it out once.
+3. `SEAGLASS_MACOS_RELEASE=1` in `.env`. Without it, `release:all` leaves macOS out and `latest.json` does not carry the `macOS:` entries; `-SkipMacos` leaves it out once, entries included.
 
 **What is trusted**: a run started by this script, of this repository's workflow, on the very commit being released (`build.json`, checked with the version, the update address, the public key and the SHA-256 of the files). The PC signs what GitHub's machine built, which is more trust in GitHub than for the other platforms: whoever could change that build would have their app signed. The workflow's actions are pinned by commit and mpv by its SHA-256, and a release reads no cache.
 
-**When GitHub has no Mac**, the script asks again, 3 times (each try takes GitHub about 15 minutes to give up), then fails before anything is published. A run already there for the commit is taken as is: `powershell -File scripts/release-macos.ps1 -StartOnly` right after merging the version saves the wait. `-Rebuild` asks for a new one, after changing a secret.
+**When GitHub has no Mac**, the script asks again, 3 times (each try takes GitHub about 15 minutes to give up), then fails before anything is published. Such a run is a `failure` whose job is `cancelled`, without a runner or a step; a run someone cancelled is `cancelled` itself, and is not asked again. The last run started for the commit is taken as is: `powershell -File scripts/release-macos.ps1 -StartOnly` right after merging the version saves the wait. If it failed for another reason, the script stops and says so; `-StartOnly` (hence `release:all` run again) and `-Rebuild` (after changing a secret too) start a new one.
+
+**Files left by a build that failed, or of another commit** are never published: the update is signed and its key checked before anything goes to `release/<version>/`, and `github-release.ps1` leaves out macOS files that were not built on the tag's commit.
 
 **Files**: `Seaglass_<version>_aarch64.dmg` for people, `Seaglass_<version>_aarch64.app.tar.gz` and its `.sig` for the updater (`darwin-aarch64` in `latest.json`), `macos.json` for the download page, whose macOS card shows only once a release has it.
 
-Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key: build, no Mac then one, refusals (secret missing, other address, key that does not match, failed build), publication, `release:all` with and without macOS. Not with GitHub itself: that takes the secrets above.
+Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key: build, no Mac then one, GitHub still describing the previous attempt after a rerun, run cancelled by someone, build that fails while the PC builds the rest, refusals (secret missing, other address, key that does not match: nothing left in `release/<version>/`), files of another commit, publication, `release:all` with macOS, without it and with `-SkipMacos`. Not with GitHub itself: that takes the secrets above.
 
 ## The app built by the CI
 
@@ -86,7 +88,7 @@ Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key
 - **For a tester**: Actions › macOS app › Run workflow, both fields left empty. The run then also holds `Seaglass_<version>_<commit>_aarch64.dmg`, kept 30 days; downloading it takes a GitHub account. It does not update itself. It needs the repository secrets `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET` (same values as in `.env`), otherwise it fails at once; the others of "Releases" are optional here. They are only read by manual runs, never on a pull request.
 - **For a release**: started by `release-macos.ps1` (see "Releases").
 
-**Opening it**: ad hoc signature, not notarized, so macOS refuses the first launch. The tester opens the disk image, drags Seaglass to Applications, opens it there once, then allows it in System Settings › Privacy & Security › Open Anyway ([Apple's page](https://support.apple.com/en-au/102445)).
+**Opening it**: ad hoc signature, not notarized, so macOS refuses the first launch. The tester opens the disk image, drags Seaglass to Applications, opens it there once, then allows it in System Settings › Privacy & Security › Open Anyway ([Apple's page](https://support.apple.com/en-us/102445)).
 
 **A macOS job that never starts** is GitHub short of Apple silicon machines, not our files (seen several times on 2026-12-26). It gets a machine within seconds, after a few minutes (5 seen), or not at all: it then fails after 15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts". Run it again: Re-run failed jobs. GitHub's notice is about all arm64 machines; whether `macos-15` or the Intel ones wait less was not measured here.
 
@@ -96,6 +98,7 @@ Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key
 - **The Keychain knows an app by its signature**: an ad hoc one changes with every build, so macOS may ask for the session password again after an update. To check with a tester.
 - **A socket path is limited to 103 bytes** (104 with its final zero; 108 on Linux). The temporary folder, `/var/folders/<2>/<30>/T/`, takes 49, and `seaglass-mpv-<pid>-<seq>-<32 hex>.sock` 58 more: mpv could not have created it. Hence `sg-` as `PIPE_PREFIX` on macOS, checked by `socket_path_is_short_enough`, which opens a real socket. That makes 97 bytes with a 5-digit pid, so 6 to spare: a longer `TMPDIR` or `XDG_RUNTIME_DIR` would not fit. If it ever happens, writing the random part in base64url (22 characters instead of 32) frees 10 without losing entropy.
 - **`not(windows)` often meant Linux**: the operating system reported to TIDAL's play log, the platform of the version log, the credential store named in errors. New code says `target_os = "linux"` when it means Linux.
+- **The page is invisible to System Events at first**: WebKit turns accessibility on when something first asks for it (`enableAccessibilityIfNecessary` in its `WebViewImpl.mm`), and gives an empty page until its web process has answered. A script that looks for a button of the page asks again until it is there (`scripts/macos-update-test.sh`).
 
 ## Working on it without a Mac
 

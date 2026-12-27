@@ -14,10 +14,13 @@ base=$SEAGLASS_UPDATE_BASE_URL
 app=/Applications/Seaglass.app
 name=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$built/Contents/Info.plist")
 log="$HOME/Library/Logs/dev.seaglass.app/seaglass.log"
+
+fail() { echo "::error::$*"; exit 1; }
+# Before anything else: `finish` deletes it.
+[ ! -e "$app" ] || fail "$app is already there"
 work=$(mktemp -d)
 mkdir "$work/served"
 
-fail() { echo "::error::$*"; exit 1; }
 app_pid() { pgrep -o -f "^$app/Contents/MacOS/$name" || true; }
 installed() { /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist"; }
 # until_true <seconds> <command>: true as soon as the command is.
@@ -34,9 +37,11 @@ finish() {
     status=$?
     screencapture -x "$out/7-update.png" || true
     cp "$log" "$out/seaglass-update.log" 2>/dev/null || true
-    [ "$status" -eq 0 ] || cat "$log" 2>/dev/null || true
+    # The previous launch's too: the update is installed by it.
+    [ "$status" -eq 0 ] || cat "${log%.log}.old.log" "$log" 2>/dev/null || true
     pkill -9 -f "^$app/Contents/" || true
     [ -z "$server" ] || kill "$server" || true
+    rm -rf "$app" "$work" || true
     exit "$status"
 }
 trap finish EXIT
@@ -76,7 +81,6 @@ check_installed() {
     echo "version $1 installed"
 }
 
-[ ! -e "$app" ] || fail "$app is already there"
 ditto "$built" "$app"
 python3 -m http.server --bind 127.0.0.1 --directory "$work/served" "${base##*:}" 2> "$out/server.log" &
 server=$!
@@ -97,31 +101,54 @@ main=$(app_pid)
 sleep 2
 screencapture -x "$out/8-update-offered.png" || true
 echo "==> Install and restart"
-# The page's button, as a screen reader finds it.
-clicked=$(osascript <<SCRIPT
-with timeout of 60 seconds
+# The page's button, as a screen reader finds it. Prints "clicked", or the buttons it saw.
+click_install() {
+    osascript 2>&1 <<SCRIPT || true
+set seenButtons to {}
+with timeout of 30 seconds
     tell application "System Events" to tell (first process whose unix id is $main)
         set frontmost to true
-        repeat with element in (entire contents of window 1)
+        set allElements to entire contents of window 1
+        repeat with oneElement in allElements
+            set itsLabel to ""
             try
-                if role of element is "AXButton" then
-                    if {name of element, description of element} contains "Install and restart" then
-                        click element
-                        return "clicked"
-                    end if
+                if role of oneElement is "AXButton" then
+                    set itsName to name of oneElement
+                    set itsDescription to description of oneElement
+                    set itsLabel to (itsName as text) & "/" & (itsDescription as text)
+                    set end of seenButtons to itsLabel
                 end if
             end try
+            if itsLabel contains "Install and restart" then
+                click oneElement
+                return "clicked"
+            end if
         end repeat
+        set total to count of allElements
     end tell
 end timeout
-return "not found"
+set AppleScript's text item delimiters to ", "
+return "not among the buttons of " & total & " elements: " & (seenButtons as text)
 SCRIPT
-) || true
-[ "$clicked" = clicked ] || fail "button to install the update: ${clicked:-refused}"
+}
+# WebKit describes its page only once something has asked for it: the first answer has the window's
+# own buttons, nothing of the page.
+clicked=
+deadline=$((SECONDS + 60))
+while [ "$SECONDS" -lt "$deadline" ]; do
+    clicked=$(click_install)
+    [ "$clicked" != clicked ] || break
+    # Gone before it could answer the click.
+    if ! kill -0 "$main" 2>/dev/null; then clicked=clicked; break; fi
+    echo "$clicked"
+    sleep 1
+done
+[ "$clicked" = clicked ] || fail "button to install the update: $clicked"
 restarted() { [ -n "$(app_pid)" ] && [ "$(app_pid)" != "$main" ]; }
 until_true 40 restarted || fail "the app did not start again"
 check_installed 99.0.0
+mpv_running() { pgrep -f "^$app/Contents/.*Helpers/mpv/mpv " > /dev/null; }
+until_true 30 mpv_running || fail "the updated app did not start mpv"
 sleep 5
 [ -n "$(app_pid)" ] || fail "the app stopped after its update"
-pgrep -f "^$app/Contents/.*Helpers/mpv/mpv " > /dev/null || fail "the updated app did not start mpv"
 echo "started again as process $(app_pid)"

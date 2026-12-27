@@ -80,33 +80,39 @@ $buildArgs = if ($Notes) { @('-Notes', $Notes) } else { @() }
 $withMacos = (Test-MacosRelease) -and -not $SkipMacos
 
 # --- 2. Builds --------------------------------------------------------------------------
-# GitHub's Mac first: it works while this PC builds the rest.
-if ($withMacos) {
-    Step "macOS ${version}: starting the build on GitHub"
-    powershell @ps $macos -StartOnly
-    if ($LASTEXITCODE -ne 0) { Fail "macOS build not started, nothing was published (or rerun with -SkipMacos)" }
-}
-Step "Windows ${version}: build"
-powershell @ps $windows @buildArgs
-if ($LASTEXITCODE -ne 0) { Fail "Windows build failed, nothing was published" }
-Step "Android ${version}: build"
-powershell @ps $android @buildArgs
-if ($LASTEXITCODE -ne 0) { Fail "Android build failed, nothing was published" }
-if ($SkipLinux) {
-    Write-Host "`nLinux left out (-SkipLinux)" -ForegroundColor Yellow
-} else {
-    Step "Linux ${version}: build"
-    powershell @ps $linux @buildArgs
-    if ($LASTEXITCODE -ne 0) { Fail "Linux build failed, nothing was published (or rerun with -SkipLinux)" }
-}
-if ($withMacos) {
-    Step "macOS ${version}: waiting for GitHub, then signature"
-    powershell @ps $macos @buildArgs
-    if ($LASTEXITCODE -ne 0) { Fail "macOS build failed, nothing was published (or rerun with -SkipMacos)" }
-} else {
-    $why = if ($SkipMacos) { '-SkipMacos' } else { 'SEAGLASS_MACOS_RELEASE is not 1' }
-    Write-Host "`nmacOS left out ($why)" -ForegroundColor Yellow
-}
+# The builds write the notes of the desktop updates: they name macOS's changes only if this run
+# includes it, -SkipMacos too (release-notes.ps1). Put back afterwards: the console may be kept.
+$macosSetting = $env:SEAGLASS_MACOS_RELEASE
+$env:SEAGLASS_MACOS_RELEASE = if ($withMacos) { '1' } else { '0' }
+try {
+    # GitHub's Mac first: it works while this PC builds the rest.
+    if ($withMacos) {
+        Step "macOS ${version}: starting the build on GitHub"
+        powershell @ps $macos -StartOnly
+        if ($LASTEXITCODE -ne 0) { Fail "macOS build not started, nothing was published (or rerun with -SkipMacos)" }
+    }
+    Step "Windows ${version}: build"
+    powershell @ps $windows @buildArgs
+    if ($LASTEXITCODE -ne 0) { Fail "Windows build failed, nothing was published" }
+    Step "Android ${version}: build"
+    powershell @ps $android @buildArgs
+    if ($LASTEXITCODE -ne 0) { Fail "Android build failed, nothing was published" }
+    if ($SkipLinux) {
+        Write-Host "`nLinux left out (-SkipLinux)" -ForegroundColor Yellow
+    } else {
+        Step "Linux ${version}: build"
+        powershell @ps $linux @buildArgs
+        if ($LASTEXITCODE -ne 0) { Fail "Linux build failed, nothing was published (or rerun with -SkipLinux)" }
+    }
+    if ($withMacos) {
+        Step "macOS ${version}: waiting for GitHub, then signature"
+        powershell @ps $macos @buildArgs
+        if ($LASTEXITCODE -ne 0) { Fail "macOS build failed, nothing was published (or rerun with -SkipMacos)" }
+    } else {
+        $why = if ($SkipMacos) { '-SkipMacos' } else { 'SEAGLASS_MACOS_RELEASE is not 1' }
+        Write-Host "`nmacOS left out ($why)" -ForegroundColor Yellow
+    }
+} finally { $env:SEAGLASS_MACOS_RELEASE = $macosSetting }
 $names = @('Windows', 'Android') + @(if (-not $SkipLinux) { 'Linux' }) + @(if ($withMacos) { 'macOS' })
 $platforms = ($names[0..($names.Count - 2)] -join ', ') + " and $($names[-1])"
 

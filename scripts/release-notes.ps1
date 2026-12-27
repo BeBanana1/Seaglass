@@ -10,7 +10,8 @@
 # applies, and removed when it is the platform's own.
 #   windows, linux, macos, android: the manifests of one platform
 #   desktop: latest.json, shared by Windows, Linux and macOS (keeps their prefixes visible);
-#     "macOS:" entries only once releases include it (Test-MacosRelease, #371)
+#     "macOS:" entries only when the release includes it (-WithMacos, by default the setting
+#     SEAGLASS_MACOS_RELEASE, #371)
 #   all: the GitHub release, which holds every platform (keeps every prefix)
 
 # Platforms that keep an entry with this prefix.
@@ -23,13 +24,13 @@ $ReleaseNotesPrefixes = [ordered]@{
 }
 
 # The entry as shown on $platform, or $null when it is not for it.
-function Select-ReleaseNotesEntry([string]$text, [string]$platform) {
+function Select-ReleaseNotesEntry([string]$text, [string]$platform, [bool]$withMacos) {
     if ($text.StartsWith('chore:', [StringComparison]::Ordinal)) { return $null }
     if ($platform -eq 'all') { return $text }
     foreach ($prefix in $ReleaseNotesPrefixes.Keys) {
         if (-not $text.StartsWith($prefix, [StringComparison]::Ordinal)) { continue }
         if ($ReleaseNotesPrefixes[$prefix] -notcontains $platform) { return $null }
-        if ($prefix -eq 'macOS:' -and $platform -eq 'desktop' -and -not (Test-MacosRelease)) { return $null }
+        if ($prefix -eq 'macOS:' -and $platform -eq 'desktop' -and -not $withMacos) { return $null }
         if ($platform -eq 'desktop' -and $prefix -ne 'Desktop:') { return $text }
         # "Desktop: the bars..." becomes "The bars..."
         $rest = $text.Substring($prefix.Length).TrimStart()
@@ -87,7 +88,11 @@ function Assert-ReleasePrepared([string]$version) {
 
 # "- entry" lines of the versions after the previous tag up to $version, for $platform. Throws if
 # CHANGELOG.md has no section for $version: a release without its log entry is a mistake.
-function Get-ReleaseNotes([string]$version, [ValidateSet('windows', 'linux', 'macos', 'android', 'desktop', 'all')][string]$platform) {
+function Get-ReleaseNotes(
+    [string]$version,
+    [ValidateSet('windows', 'linux', 'macos', 'android', 'desktop', 'all')][string]$platform,
+    [bool]$WithMacos = (Test-MacosRelease)
+) {
     $target = [version]$version
     $previous = Get-PreviousReleaseVersion $target
     $path = Join-Path (Split-Path -Parent $PSScriptRoot) 'CHANGELOG.md'
@@ -108,7 +113,7 @@ function Get-ReleaseNotes([string]$version, [ValidateSet('windows', 'linux', 'ma
             continue
         }
         if (-not $inRange -or -not $line.StartsWith('- ', [StringComparison]::Ordinal)) { continue }
-        $kept = Select-ReleaseNotesEntry $line.Substring(2) $platform
+        $kept = Select-ReleaseNotesEntry $line.Substring(2) $platform $WithMacos
         if ($kept) { $entries.Add("- $kept") }
     }
     if (-not $found) { throw "CHANGELOG.md has no '## $version' section: add the version's entry first" }

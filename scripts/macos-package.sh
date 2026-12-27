@@ -21,8 +21,8 @@ bash scripts/macos-archive.sh "$bundles/macos/Seaglass.app" "$out/$archive"
 echo "==> disk image"
 cp "$bundles/dmg/$dmg" "$out/$dmg"
 mount=$(mktemp -d)
+trap 'hdiutil detach -quiet "$mount" || true; rmdir "$mount" || true' EXIT
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$out/$dmg"
-trap 'hdiutil detach -quiet "$mount" || true' EXIT
 ls -l "$mount"
 codesign --verify --deep --strict "$mount/Seaglass.app" || fail "signature refused in the disk image"
 [ -L "$mount/Applications" ] || fail "no shortcut to Applications in the disk image"

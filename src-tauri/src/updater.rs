@@ -333,7 +333,7 @@ pub fn install_update(app: AppHandle, state: State<'_, UpdateState>) -> Result<(
 
 /// Message of an installation failure. Linux: an AppImage stored in a folder without
 /// write permission (`/opt`, read-only USB stick…) cannot be replaced. macOS: the plugin asks for
-/// an administrator's password there, which the user can refuse.
+/// an administrator's password there; it answers `PermissionDenied` too when the user refuses.
 fn install_error(app: &AppHandle, e: tauri_plugin_updater::Error) -> String {
     #[cfg(target_os = "linux")]
     if let tauri_plugin_updater::Error::Io(io) = &e

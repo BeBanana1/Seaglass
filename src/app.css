@@ -38,9 +38,12 @@
 :root {
   --album: #4f95b0;
   --player-height: 88px;
+  /* For the near-greys of `oklch` mixes: the other color's hue is kept (docs/themes.md, "Other
+     engines"). Through a variable, because the CSS minifier turns a bare `none` into 0, red. */
+  --no-hue: none;
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, Menlo, monospace;
   --danger: #f08a7e;
   --ok: #7ad6a4;
   --warn: #f2c46d;
@@ -208,7 +211,7 @@
   --shell-gap: 8px;
   --display-weight: 700;
   --display-tracking: 0.01em;
-  --display-family: Bahnschrift, "Segoe UI Variable Display", sans-serif;
+  --display-family: Bahnschrift, "DIN Condensed", "Segoe UI Variable Display", sans-serif;
   --label-transform: uppercase;
   --label-tracking: 0.12em;
   --meta-family: var(--font-mono);
@@ -217,11 +220,11 @@
 /* --- Surrealism: dreamlike vector landscape (see themes/surreal.css) --------------- */
 :root[data-theme="surreal"] {
   color-scheme: light;
-  --bg: color-mix(in oklch, var(--album) 16%, #f7efe5);
+  --bg: color-mix(in oklch, var(--album) 16%, oklch(0.9556 0.0159 var(--no-hue)));
   --surface: rgb(255 250 244 / 0.62);
-  --dialog-bg: color-mix(in oklch, var(--album) 8%, #fffaf4);
+  --dialog-bg: color-mix(in oklch, var(--album) 8%, oklch(0.9873 0.0096 var(--no-hue)));
   --bg-raised: rgb(255 255 255 / 0.6);
-  --bg-hover: color-mix(in oklch, var(--album) 14%, #fffaf4);
+  --bg-hover: color-mix(in oklch, var(--album) 14%, oklch(0.9873 0.0096 var(--no-hue)));
   --border: rgb(70 45 60 / 0.12);
   --text: #2c2232;
   --text-muted: #635668;
@@ -263,9 +266,9 @@
   --sol-gold: #d99a1e;
   --bg: color-mix(in oklch, var(--album) 8%, #f2eed8);
   --surface: rgb(251 249 236 / 0.74);
-  --dialog-bg: color-mix(in oklch, var(--album) 5%, #fbf8ea);
+  --dialog-bg: color-mix(in oklch, var(--album) 5%, oklch(0.9777 0.0187 var(--no-hue)));
   --bg-raised: rgb(255 255 246 / 0.66);
-  --bg-hover: color-mix(in oklch, var(--accent) 12%, #fbf8ea);
+  --bg-hover: color-mix(in oklch, var(--accent) 12%, oklch(0.9777 0.0187 var(--no-hue)));
   --border: rgb(36 72 44 / 0.16);
   --text: #15301d;
   --text-muted: #4c6250;
@@ -342,7 +345,8 @@
   --display-weight: 700;
   --display-tracking: 0.02em;
   --display-family:
-    "Bahnschrift SemiCondensed", Bahnschrift, "Segoe UI Variable Display", sans-serif;
+    "Bahnschrift SemiCondensed", Bahnschrift, "DIN Alternate", "Segoe UI Variable Display",
+    sans-serif;
   --label-transform: uppercase;
   --label-tracking: 0.14em;
   --meta-family: var(--font-mono);
@@ -384,7 +388,7 @@
   color-scheme: light;
   --nm-light: rgb(255 255 255 / 0.9);
   --nm-dark: rgb(150 162 184 / 0.55);
-  --bg: color-mix(in oklch, var(--album) 5%, #e3e7ed);
+  --bg: color-mix(in oklch, var(--album) 5%, oklch(0.9266 0.0092 var(--no-hue)));
   --bg-raised: color-mix(in srgb, var(--bg) 70%, white);
   --bg-hover: color-mix(in srgb, var(--bg) 92%, #8090a8);
   --border: rgb(45 52 66 / 0.1);
@@ -402,7 +406,7 @@
   color-scheme: dark;
   --nm-light: rgb(255 255 255 / 0.06);
   --nm-dark: rgb(0 0 0 / 0.5);
-  --bg: color-mix(in oklch, var(--album) 5%, #24272e);
+  --bg: color-mix(in oklch, var(--album) 5%, oklch(0.2727 0.0137 var(--no-hue)));
   --bg-raised: color-mix(in srgb, var(--bg) 88%, white);
   --bg-hover: color-mix(in srgb, var(--bg) 80%, black);
   --border: rgb(255 255 255 / 0.07);
@@ -548,7 +552,7 @@
   --shell-gap: 12px;
   --display-weight: 700;
   --display-tracking: -0.02em;
-  --display-family: Bahnschrift, "Segoe UI Variable Display", sans-serif;
+  --display-family: Bahnschrift, "DIN Alternate", "Segoe UI Variable Display", sans-serif;
   --label-transform: uppercase;
   --label-tracking: 0.1em;
 }
@@ -595,10 +599,10 @@
   --shell-gap: 10px;
   --display-weight: 500;
   --display-tracking: -0.01em;
-  --display-family: Bahnschrift, "Segoe UI Variable Display", sans-serif;
+  --display-family: Bahnschrift, "DIN Condensed", "Segoe UI Variable Display", sans-serif;
   --label-transform: uppercase;
   --label-tracking: 0.12em;
-  --meta-family: Bahnschrift, var(--font-ui);
+  --meta-family: Bahnschrift, "DIN Alternate", var(--font-ui);
 }
 
 /* --- Alloy: neo-retro aluminum bodywork (see themes/alloy.css) --------------------- */
@@ -626,18 +630,18 @@
   --dialog-blur: none;
   --dialog-surface: var(--dialog-bg);
   --shell-gap: 10px;
-  --display-family: Bahnschrift, "Segoe UI Variable Display", sans-serif;
+  --display-family: Bahnschrift, "DIN Alternate", "Segoe UI Variable Display", sans-serif;
   --display-weight: 600;
   --display-tracking: 0.01em;
   --label-transform: uppercase;
   --label-tracking: 0.14em;
-  --meta-family: Bahnschrift, var(--font-ui);
+  --meta-family: Bahnschrift, "DIN Alternate", var(--font-ui);
   --focus-ring: 2px solid var(--al-led);
 }
 
 :root[data-theme="alloy"] {
   color-scheme: light;
-  --al-metal: color-mix(in oklch, var(--album) 5%, #d3d8dd);
+  --al-metal: color-mix(in oklch, var(--album) 5%, oklch(0.8798 0.0088 var(--no-hue)));
   --al-hi: rgb(255 255 255 / 0.75);
   --al-lo: rgb(20 24 30 / 0.22);
   --al-led: color-mix(in oklch, var(--accent) 35%, #ffc23d);
@@ -667,7 +671,7 @@
 
 :root[data-theme="alloy-dark"] {
   color-scheme: dark;
-  --al-metal: color-mix(in oklch, var(--album) 5%, #23272c);
+  --al-metal: color-mix(in oklch, var(--album) 5%, oklch(0.2708 0.0109 var(--no-hue)));
   --al-hi: rgb(255 255 255 / 0.07);
   --al-lo: rgb(0 0 0 / 0.55);
   --al-led: color-mix(in oklch, var(--accent) 70%, #ffc23d);
@@ -1013,7 +1017,8 @@
   --control-bg: rgb(243 214 162 / 0.06);
   --focus-ring: 2px solid var(--ob-yellow);
   --shell-gap: 8px;
-  --display-family: "Bahnschrift SemiBold Condensed", "Bahnschrift", "Arial Narrow", sans-serif;
+  --display-family:
+    "Bahnschrift SemiBold Condensed", "Bahnschrift", "DIN Condensed", "Arial Narrow", sans-serif;
   --display-weight: 600;
   --display-tracking: 0.06em;
   --label-transform: uppercase;
