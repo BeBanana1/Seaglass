@@ -75,6 +75,63 @@ async fn the_link_leaves_an_address_taken_by_another_pc() {
     assert!(other_site.remote.commands.lock().unwrap().is_empty());
 }
 
+/// Its old address went to somebody who does not know sealed calls: an older Seaglass, a router's
+/// page. A pinned link leaves it on the probe's answer, without sending it anything.
+#[tokio::test]
+async fn the_link_leaves_an_address_without_sealed_calls() {
+    let (addr, site) = start_with(true, true).await;
+    let (other, seen) = super::lan::older_pc().await;
+    let old = link(other).relinking(Some(&format!("http://{other}/")));
+    old.search_at(finder_of(&site.owner, addr.port()).await);
+    next(&old).await.unwrap();
+    assert_eq!(old.here().info().host, addr.to_string());
+    assert_eq!(*seen.lock().unwrap(), ["GET /api/sealed HTTP/1.1"]);
+}
+
+/// Same, with a PC already reached since launch: its address is not probed again, so the sealed
+/// call itself gets that answer. The link has no pin, like one read before its PC was updated:
+/// it must not fall back to plain HTTP either.
+#[tokio::test]
+async fn a_pc_reached_since_launch_is_looked_for_too() {
+    let older = RemoteError::Other(Link::not_sealed_message());
+    for (status, refusal) in [
+        ("404 Not Found", older),
+        ("405 Method Not Allowed", RemoteError::Unreachable),
+    ] {
+        // One socket for the PC then for the other device, so that nobody takes the port between.
+        let socket = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let same = socket.try_clone().unwrap();
+        for socket in [&socket, &same] {
+            // Not shared by the copies on Windows.
+            socket.set_nonblocking(true).unwrap();
+        }
+        let old = link(socket.local_addr().unwrap());
+        let pc = Arc::new(RemoteSite {
+            owner: Arc::new(Owner::new(CODE.into())),
+            remote: FakeRemote::default(),
+            changes: None,
+        });
+        let listener = TcpListener::from_std(socket).unwrap();
+        let server = tokio::spawn(serve_site(listener, pc));
+        next(&old).await.unwrap();
+        server.abort();
+        let _ = server.await;
+
+        let seen = super::lan::someone_on(TcpListener::from_std(same).unwrap(), status);
+        assert_eq!(next(&old).await, Err(refusal.clone()), "{status}");
+        assert_eq!(next(&old).await, Err(refusal), "{status}");
+        let (addr, site) = start_with(true, true).await;
+        old.search_at(finder_of(&site.owner, addr.port()).await);
+        next(&old).await.unwrap();
+        assert_eq!(old.here().info().host, addr.to_string());
+        assert_eq!(
+            *seen.lock().unwrap(),
+            ["POST /api/sealed HTTP/1.1"; 3],
+            "never the code in clear"
+        );
+    }
+}
+
 /// Linking with an old address (a QR code kept from before): the link made is the right one.
 #[tokio::test]
 async fn a_new_link_is_made_at_the_address_found() {
@@ -84,6 +141,31 @@ async fn a_new_link_is_made_at_the_address_found() {
     let made = typed.check_new().await.unwrap();
     assert_eq!(made.info().host, addr.to_string());
     assert_eq!(made.pin_to_keep(), Some(format!("http://{addr}/")));
+}
+
+/// The PC was off, then started: linking it again does not wait for the pause between two
+/// searches, nor does a link with another code.
+#[tokio::test]
+async fn a_new_link_searches_right_after_a_vain_search() {
+    let (addr, site) = start_with(true, true).await;
+    let old = link(left_address().await);
+    let silent = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let SocketAddr::V4(nobody) = silent.local_addr().unwrap() else {
+        panic!("IPv4 only");
+    };
+    old.search_at(nobody);
+    assert!(old.find().await.is_none());
+
+    // Started: a call of the same link still waits, a link with a new code does not.
+    old.search_at(finder_of(&site.owner, addr.port()).await);
+    assert!(old.find().await.is_none());
+    let recoded = Link::parse(&format!("http://{}/#ZZ23CDEF45GH", old.info().host)).unwrap();
+    site.owner.set_code("ZZ23CDEF45GH".into());
+    assert!(recoded.find().await.is_some());
+
+    site.owner.set_code(CODE.into());
+    let made = old.check_new().await.unwrap();
+    assert_eq!(made.info().host, addr.to_string());
 }
 
 /// A phone an hour behind: the PC gives its time, and the question is asked again.
@@ -154,6 +236,16 @@ async fn the_pc_is_silent_for_anyone_else() {
     socket.send_to(&question, finder).await.unwrap();
     let again = tokio::time::timeout(Duration::from_millis(300), socket.recv_from(&mut buf)).await;
     assert!(again.is_err(), "a replayed question gets no answer");
+
+    // Nor does one too old: the PC's time once, for a phone out of time, then nothing.
+    let (old, nonce) = sealed::seal_find(&key, now - 3_600_000);
+    socket.send_to(&old, finder).await.unwrap();
+    let (len, _) = socket.recv_from(&mut buf).await.unwrap();
+    let found = sealed::open_found(&key, &nonce, &buf[..len]).unwrap();
+    assert!(matches!(found, Found::Clock(_)), "{found:?}");
+    socket.send_to(&old, finder).await.unwrap();
+    let again = tokio::time::timeout(Duration::from_millis(300), socket.recv_from(&mut buf)).await;
+    assert!(again.is_err(), "nor a replayed old one");
 
     // Nobody was counted as an intruder: other phones look for their own PC this way.
     assert!(

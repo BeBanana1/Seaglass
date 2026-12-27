@@ -189,7 +189,7 @@ impl Link {
         if let Ok(mut peers) = PEERS.lock() {
             peers.remove(&self.base);
         }
-        self.forget_move();
+        self.forget_search();
         self.check().await?;
         Ok(self.here())
     }
@@ -309,9 +309,22 @@ impl Link {
                 })?;
             let status = response.status().as_u16();
             let bytes = read_capped(response, MAX_ANSWER).await.ok_or(Unreachable)?;
-            if status != 200 {
-                // A plain `409 clock` is not followed (#270): only the PC can seal one.
-                return Ok((status, bytes));
+            match status {
+                200 => {}
+                // What a PC refuses in clear (`Owner::sealed`). A plain `409 clock` is not
+                // followed (#270): only the PC can seal one.
+                400 | 401 | 409 | 429 | 502 => return Ok((status, bytes)),
+                // Never the PC, whose 404s are sealed (#388): read as the same answers to the
+                // probe of `lan_mode`. What is known of the PC is kept: asked again, a link
+                // without the pin would take the 404 for an older PC and send it the code.
+                404 => {
+                    tracing::warn!("Handoff: sealed calls unknown at the computer's address");
+                    return Ok((NOT_SEALED, NOT_SEALED_BODY.to_vec()));
+                }
+                _ => {
+                    tracing::info!("Handoff: unexpected answer to a sealed call ({status})");
+                    return Err(Unreachable);
+                }
             }
             let answer = sealed::open_lan_response(&key, &nonce, &bytes).ok_or_else(|| {
                 tracing::warn!("Handoff: unreadable sealed answer from the computer");

@@ -39,9 +39,11 @@ type Known = (String, String);
 /// Where the PCs found again are now.
 static MOVED: LazyLock<Mutex<HashMap<Known, String>>> = LazyLock::new(Mutex::default);
 
-/// One search at a time; the addresses searched for in vain, and when.
-static SEARCHES: LazyLock<tokio::sync::Mutex<HashMap<String, Instant>>> =
-    LazyLock::new(Default::default);
+/// One search at a time.
+static SEARCHING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// The links whose PC was searched for in vain, and when.
+static IN_VAIN: LazyLock<Mutex<HashMap<Known, Instant>>> = LazyLock::new(Mutex::default);
 
 /// Address of a home network (RFC 1918): what a router gives, and changes. Neither public nor a
 /// VPN of the Tailscale kind (100.64/10), where a link must not leave an address that also
@@ -50,10 +52,13 @@ pub(crate) fn is_home(ip: Ipv4Addr) -> bool {
     ip.is_private() || (cfg!(test) && ip.is_loopback())
 }
 
-/// "Unlink": nothing is followed anymore.
+/// "Unlink": nothing is followed anymore, and the next link may search right away.
 pub(super) fn forget_all() {
     if let Ok(mut moved) = MOVED.lock() {
         moved.clear();
+    }
+    if let Ok(mut in_vain) = IN_VAIN.lock() {
+        in_vain.clear();
     }
 }
 
@@ -98,11 +103,24 @@ impl Link {
         }
     }
 
-    /// The address given by the user is the one to try, whatever was found before.
-    pub(super) fn forget_move(&self) {
+    /// The address given by the user is the one to try, whatever was found before, or not: the
+    /// PC may have just been started.
+    pub(super) fn forget_search(&self) {
         if let Ok(mut moved) = MOVED.lock() {
             moved.remove(&self.known());
         }
+        if let Ok(mut in_vain) = IN_VAIN.lock() {
+            in_vain.remove(&self.known());
+        }
+    }
+
+    /// Whether this PC was searched for in vain less than [`PAUSE`] ago.
+    fn just_searched(&self) -> bool {
+        IN_VAIN.lock().is_ok_and(|in_vain| {
+            in_vain
+                .get(&self.known())
+                .is_some_and(|at| at.elapsed() < PAUSE)
+        })
     }
 
     /// Looks for the PC on the local network after a call that did not reach it: the link at its
@@ -113,23 +131,21 @@ impl Link {
         if targets.is_empty() || local_network::missing().await {
             return None;
         }
-        let mut in_vain = SEARCHES.lock().await;
+        let _alone = SEARCHING.lock().await;
         // Found by another call while this one was waiting.
         let here = self.here();
         if here.base != self.base {
             return Some(here);
         }
-        if in_vain
-            .get(&self.base)
-            .is_some_and(|at| at.elapsed() < PAUSE)
-        {
+        if self.just_searched() {
             return None;
         }
         let Some(found) = self.search(&targets).await else {
-            in_vain.insert(self.base.clone(), Instant::now());
+            if let Ok(mut in_vain) = IN_VAIN.lock() {
+                in_vain.insert(self.known(), Instant::now());
+            }
             return None;
         };
-        in_vain.remove(&self.base);
         if let Ok(mut moved) = MOVED.lock() {
             follow(&mut moved, self.known(), &found.base);
         }
