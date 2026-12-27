@@ -80,7 +80,7 @@ Guests add tracks to the queue from their phone, with no app or account: they sc
 ### System integration
 
 - **Windows**: media keys and media flyout (SMTC), taskbar thumbnail playback buttons, notification area icon, launch at sign-in, Discord presence.
-- **macOS** (Apple silicon): media keys and Now Playing, menus and ⌘ shortcuts, music that goes on with the window closed, notifications, Discord presence.
+- **macOS** (Apple silicon): media keys and Now Playing, menus and ⌘ shortcuts, music that goes on with the window closed.
 - **Linux**: media controls through MPRIS (media keys, desktop applet, `playerctl`, KDE Connect), desktop notifications, Discord presence.
 - **Desktop**: optional global keyboard shortcuts, always-on-top mini player, **remote control** from a phone's browser on the same Wi-Fi.
 - **Android**: media notification and session (headphones, car stereo, watch), Android Auto (controls, pins browsable from the car screen), remote control of the linked computer from the app, home screen widget, pins as app icon shortcuts, full-screen driving mode with large tiles.
