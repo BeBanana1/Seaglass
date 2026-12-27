@@ -107,12 +107,12 @@ export const fr = {
     off: { label: "Désactivé", note: "Le titre est toujours lu depuis l'édition affichée." },
   },
 
-  shuffle: "Lecture aléatoire",
   shuffleSuggestions: "Suggestions en lecture aléatoire",
   shuffleSuggestionsHint:
-    "Tous les 3 titres, jouer un titre proche qui n'est pas dans la liste. " +
-    "La liste n'est pas modifiée. Le bouton de lecture aléatoire du lecteur permet ensuite de " +
-    "choisir avec ou sans suggestions. Sans effet sur les mixes et les radios.",
+    "Un deuxième appui sur le bouton de lecture aléatoire du lecteur ajoute des titres proches " +
+    "qui ne sont pas dans la liste. La liste n'est pas modifiée. Les mixes et les radios n'en ont " +
+    "pas.",
+  suggestionInterval: "Titres de la liste entre deux suggestions",
 
   queueEnd: "Fin de la file",
   autoRadio: "Continuer avec une radio",
@@ -235,12 +235,11 @@ export const en: typeof fr = {
     off: { label: "Off", note: "The track always plays from the edition shown." },
   },
 
-  shuffle: "Shuffle",
   shuffleSuggestions: "Suggestions while shuffling",
   shuffleSuggestionsHint:
-    "After every 3 tracks, play a similar one that is not in the list. " +
-    "The list itself is not changed. The player's shuffle button then lets you shuffle with or " +
-    "without suggestions. No effect on mixes and radios.",
+    "Press the player's shuffle button a second time to add similar tracks that are not in the " +
+    "list. The list itself is not changed. Mixes and radios have none.",
+  suggestionInterval: "Tracks of the list between two suggestions",
 
   queueEnd: "End of queue",
   autoRadio: "Continue with a radio",

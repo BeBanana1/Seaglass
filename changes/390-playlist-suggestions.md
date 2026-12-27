@@ -1,1 +1,0 @@
-- Suggestions while shuffling: in a playlist, they are chosen to go with the whole playlist. Once they are on in the settings, the player's shuffle button has a third position, to shuffle with or without them (#390).

@@ -1,4 +1,4 @@
-//! Suggestions mixed into a shuffled list (#379, `PlaybackSettings::shuffle_suggestions`): asks
+//! Suggestions mixed into a shuffled list (#379), chosen on the shuffle button (#390): asks
 //! TIDAL for tracks when one is due, those that go with the whole playlist (#390) or the radio of
 //! the current track. When it is, which track is kept and what becomes of it is up to the queue
 //! (`queue/suggest.rs`).
@@ -7,6 +7,7 @@ use std::collections::HashSet;
 
 use super::actor::{Cmd, Player};
 use super::queue::ShuffleMode;
+use super::settings::SuggestionInterval;
 use super::sleep::SleepState;
 use crate::tidal::cache::TrackCache;
 use crate::tidal::models::{RadioSeed, Track, TrackId};
@@ -17,7 +18,7 @@ const ASK_FROM: f64 = 5.0;
 
 #[derive(Debug, Default)]
 pub(super) struct ShuffleSuggestions {
-    pub(super) enabled: bool,
+    pub(super) every: SuggestionInterval,
     /// Counter against stale responses.
     pub(super) req: u64,
     /// Track during which suggestions were already requested: a single request as long as the queue does not
@@ -26,9 +27,9 @@ pub(super) struct ShuffleSuggestions {
 }
 
 impl ShuffleSuggestions {
-    pub(super) fn new(enabled: bool) -> Self {
+    pub(super) fn new(every: SuggestionInterval) -> Self {
         Self {
-            enabled,
+            every,
             ..Self::default()
         }
     }
@@ -39,8 +40,7 @@ impl Player {
     /// way to the engine, it stays: a suggestion waits for the track after it rather than
     /// putting the gapless transition at risk.
     fn takes_suggestion(&self) -> bool {
-        self.suggestions.enabled
-            && self.blind.is_none()
+        self.blind.is_none()
             && !self.next.is_loaded()
             && !self.preloading
             // The user chose where it stops: nothing is added before that.
@@ -57,7 +57,8 @@ impl Player {
         let Some(seed) = self.queue.current() else {
             return;
         };
-        if self.suggestions.asked == Some(seed) || !self.queue.wants_suggestion() {
+        let every = self.suggestions.every.tracks();
+        if self.suggestions.asked == Some(seed) || !self.queue.wants_suggestion(every) {
             return;
         }
         self.suggestions.asked = Some(seed);
@@ -95,8 +96,8 @@ impl Player {
         }
     }
 
-    /// The queue changed or the setting is off: the request on its way is of no use anymore, and
-    /// the current track may ask again.
+    /// The queue or the setting changed: the request on its way is of no use anymore, and the
+    /// current track may ask again.
     pub(super) fn cancel_suggestion_request(&mut self) {
         self.suggestions.req += 1;
         self.suggestions.asked = None;
@@ -131,15 +132,15 @@ impl Player {
         }
     }
 
-    /// Shuffle button of the player (#390). With the setting off, there is only one shuffle and the
-    /// queue remembers nothing.
+    /// Shuffle button of the player (#390). On a mix or a radio, which take no suggestions, the
+    /// choice made before stays for the next list.
     pub(super) async fn set_shuffle_mode(&mut self, mode: ShuffleMode) {
         let on = mode != ShuffleMode::Off;
-        let chooses = on && self.suggestions.enabled;
         let queue = match &mut self.blind {
             Some(b) => &mut b.saved,
             None => &mut self.queue,
         };
+        let chooses = on && queue.takes_suggestions();
         let reordered = on != queue.shuffle();
         queue.set_shuffle(on, &mut self.rng);
         let dropped = chooses && queue.set_suggests(mode == ShuffleMode::Suggestions);
@@ -151,26 +152,11 @@ impl Player {
         }
     }
 
-    /// Setting changed. Turned on, the shuffle comes with suggestions, whatever the player's button
-    /// was on before. Turned off, the pending suggestion goes away, for "Undo" too.
-    pub(super) async fn set_shuffle_suggestions(&mut self, enabled: bool) {
-        let was = std::mem::replace(&mut self.suggestions.enabled, enabled);
-        if enabled {
-            if !was {
-                self.main_queue_mut().set_suggests(true);
-                if let Some(before) = &mut self.undo_queue {
-                    before.set_suggests(true);
-                }
-                self.persist_queue = true;
-            }
-            return;
-        }
-        self.cancel_suggestion_request();
-        if let Some(before) = &mut self.undo_queue {
-            before.forget_suggestions();
-        }
-        if self.main_queue_mut().forget_suggestions() {
-            self.on_queue_changed().await;
+    /// Setting changed: a shorter interval can make one due during the current track.
+    pub(super) fn set_suggestion_interval(&mut self, every: SuggestionInterval) {
+        if every != self.suggestions.every {
+            self.suggestions.every = every;
+            self.cancel_suggestion_request();
         }
     }
 }

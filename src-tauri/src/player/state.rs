@@ -48,8 +48,8 @@ pub struct PlayerState {
     /// The next track is preloaded in the engine (2-entry window).
     pub next_ready: bool,
     pub shuffle: bool,
-    /// The shuffle comes with suggestions, now or the next time it is on (#390); `None` when they
-    /// are off in the settings: the shuffle button then has two positions.
+    /// The shuffle comes with suggestions, now or the next time it is on (#390); `None` on a mix or
+    /// a radio, which take none: the shuffle button then has two positions.
     pub shuffle_suggestions: Option<bool>,
     pub repeat: Repeat,
     pub has_previous: bool,

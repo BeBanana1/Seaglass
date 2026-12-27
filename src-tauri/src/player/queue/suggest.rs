@@ -13,8 +13,6 @@ use super::entry::{Entry, Origin};
 use super::{HISTORY_MAX, PlaySource, Queue, RADIO_RECENT, Repeat};
 use crate::tidal::models::TrackId;
 
-/// A suggestion comes after this many tracks of the list.
-const EVERY: u32 = 3;
 /// Drawn among the first tracks offered: the closest ones, without always being the same.
 const AMONG: usize = 10;
 
@@ -78,13 +76,22 @@ impl Queue {
 
     /// The shuffle comes with suggestions, now or the next time it is on.
     pub fn suggests(&self) -> bool {
-        !self.plain_shuffle
+        self.suggests
+    }
+
+    /// Mixes and radios take none: they are suggestions already.
+    pub fn takes_suggestions(&self) -> bool {
+        self.radio.is_none()
+            && !matches!(
+                self.source,
+                Some(PlaySource::Mix { .. } | PlaySource::Radio { .. })
+            )
     }
 
     /// Chooses the shuffle with or without suggestions. Without, the pending one goes away:
     /// returns `true` if there was one.
     pub fn set_suggests(&mut self, on: bool) -> bool {
-        self.plain_shuffle = !on;
+        self.suggests = on;
         !on && self.drop_suggestion()
     }
 
@@ -96,28 +103,29 @@ impl Queue {
         }
     }
 
-    /// A suggestion is due right after the current track. Mixes and radios get none: they are
-    /// suggestions already.
-    pub fn wants_suggestion(&self) -> bool {
+    /// A suggestion is due right after the current track, one coming after `every` tracks of the
+    /// list.
+    pub fn wants_suggestion(&self, every: u32) -> bool {
+        self.suggestions.since >= every && self.has_room_for_suggestion()
+    }
+
+    /// A suggestion can play right after the current track.
+    fn has_room_for_suggestion(&self) -> bool {
         self.shuffle
-            && self.suggests()
+            && self.suggests
             && self.repeat != Repeat::One
             && self.suggestions.pending.is_none()
-            && self.suggestions.since >= EVERY
-            && self.radio.is_none()
-            && !matches!(
-                self.source,
-                Some(PlaySource::Mix { .. } | PlaySource::Radio { .. })
-            )
+            && self.takes_suggestions()
             && self.manual.is_empty()
             && self.current.is_some_and(Entry::in_context)
             && self.next_pos().is_some()
     }
 
-    /// Puts one of `tracks`, asked for during `seed` (the current track), right after it. Refused if the queue changed during the request, or if every track is already in
-    /// the list, recently heard or already suggested.
+    /// Puts one of `tracks`, asked for during `seed` (the current track), right after it. Refused
+    /// if the queue changed during the request, or if every track is already in the list, recently
+    /// heard or already suggested.
     pub fn suggest(&mut self, seed: TrackId, tracks: &[TrackId], rng: &mut impl Rng) -> bool {
-        if self.current() != Some(seed) || !self.wants_suggestion() {
+        if self.current() != Some(seed) || !self.has_room_for_suggestion() {
             return false;
         }
         let known = self.not_to_suggest();
@@ -164,13 +172,6 @@ impl Queue {
         dropped
     }
 
-    /// Setting turned off. Returns `false` if nothing was pending.
-    pub fn forget_suggestions(&mut self) -> bool {
-        let dropped = self.drop_suggestion();
-        self.suggestions = Suggestions::new_list();
-        dropped
-    }
-
     /// A suggestion comes between two tracks of the list, not after the last one (repeat All
     /// turned off).
     pub(super) fn drop_suggestion_past_the_end(&mut self) {
@@ -184,7 +185,7 @@ impl Queue {
     /// it, or when no suggestion is expected here (shuffle or suggestions turned off, other list).
     pub(super) fn takes_back(&self, id: TrackId) -> bool {
         self.shuffle
-            && self.suggests()
+            && self.suggests
             && self.manual.is_empty()
             && self.suggestions.pending.is_none()
             && self.suggestions.given.contains(&id)
@@ -204,6 +205,8 @@ impl Queue {
 mod tests {
     use rand::SeedableRng;
     use rand::rngs::StdRng;
+
+    const EVERY: u32 = 3;
 
     use super::*;
     use crate::player::queue::QueuePart;
@@ -227,6 +230,7 @@ mod tests {
 
     fn shuffled(source: Option<PlaySource>) -> Queue {
         let mut q = Queue::default();
+        q.set_suggests(true);
         q.set_shuffle(true, &mut rng());
         q.set_context(ids(0..8), 0, source, &mut rng());
         q
@@ -252,21 +256,21 @@ mod tests {
     #[test]
     fn one_is_due_after_three_tracks_of_the_list() {
         let mut q = shuffled(None);
-        assert!(!q.wants_suggestion());
+        assert!(!q.wants_suggestion(EVERY));
         q.advance();
-        assert!(!q.wants_suggestion());
+        assert!(!q.wants_suggestion(EVERY));
         q.advance();
-        assert!(q.wants_suggestion());
+        assert!(q.wants_suggestion(EVERY));
         // No answer: it stays due.
         q.advance();
-        assert!(q.wants_suggestion());
+        assert!(q.wants_suggestion(EVERY));
     }
 
     #[test]
     fn it_plays_next_then_the_list_goes_on() {
         let (mut q, order) = pending();
         assert_eq!(q.suggestion(), Some(TrackId(100)));
-        assert!(!q.wants_suggestion());
+        assert!(!q.wants_suggestion(EVERY));
         assert_eq!(q.peek_next(), Some(TrackId(100)));
         assert_eq!(q.advance(), Some(TrackId(100)));
         assert!(q.suggestion_playing());
@@ -274,11 +278,11 @@ mod tests {
         // It comes from nowhere the UI can link to.
         assert_eq!(q.source(), None);
         for &id in &order[3..6] {
-            assert!(!q.wants_suggestion());
+            assert!(!q.wants_suggestion(EVERY));
             assert_eq!(q.advance(), Some(TrackId(id)));
             assert!(!q.suggestion_playing());
         }
-        assert!(q.wants_suggestion());
+        assert!(q.wants_suggestion(EVERY));
         assert_eq!(drain(&mut q), order[6..]);
     }
 
@@ -301,7 +305,7 @@ mod tests {
             q.advance();
         }
         let seed = q.current().unwrap();
-        assert!(q.wants_suggestion());
+        assert!(q.wants_suggestion(EVERY));
         assert!(!q.suggest(seed, &ids(100..101), &mut rng()));
         assert!(q.suggest(seed, &ids(100..102), &mut rng()));
         assert_eq!(q.suggestion(), Some(TrackId(101)));
@@ -335,16 +339,16 @@ mod tests {
     fn no_suggestion_where_it_makes_no_sense() {
         let (mut q, _) = due();
         q.set_repeat(Repeat::One);
-        assert!(!q.wants_suggestion());
+        assert!(!q.wants_suggestion(EVERY));
         q.set_repeat(Repeat::Off);
         q.add_to_queue(TrackId(50));
-        assert!(!q.wants_suggestion(), "the user's queue comes first");
+        assert!(!q.wants_suggestion(EVERY), "the user's queue comes first");
         q.remove_manual(0);
-        assert!(q.wants_suggestion());
+        assert!(q.wants_suggestion(EVERY));
         drain(&mut q);
-        assert!(!q.wants_suggestion(), "nothing follows");
+        assert!(!q.wants_suggestion(EVERY), "nothing follows");
         q.set_repeat(Repeat::All);
-        assert!(q.wants_suggestion());
+        assert!(q.wants_suggestion(EVERY));
 
         for source in [
             PlaySource::Mix {
@@ -360,14 +364,17 @@ mod tests {
             let mut q = shuffled(Some(source));
             q.advance();
             q.advance();
-            assert!(!q.wants_suggestion());
+            assert!(!q.wants_suggestion(EVERY));
+            assert!(!q.takes_suggestions());
         }
 
         let mut q = Queue::default();
+        q.set_suggests(true);
         q.set_context(ids(0..8), 0, None, &mut rng());
+        assert!(q.takes_suggestions());
         q.advance();
         q.advance();
-        assert!(!q.wants_suggestion(), "not shuffled");
+        assert!(!q.wants_suggestion(EVERY), "not shuffled");
     }
 
     #[test]
@@ -399,7 +406,7 @@ mod tests {
         assert_eq!(q.jump_to(QueuePart::Upcoming, 2, id), Some(id));
         assert_eq!(q.suggestion(), None);
         assert_eq!(upcoming(&q), order[5..]);
-        assert!(!q.wants_suggestion());
+        assert!(!q.wants_suggestion(EVERY));
     }
 
     #[test]
@@ -481,7 +488,7 @@ mod tests {
             q
         };
         left(&|q| q.set_shuffle(false, &mut rng()));
-        left(&|q| assert!(!q.forget_suggestions()));
+        left(&|q| assert!(!q.set_suggests(false)));
         left(&|q| assert!(q.clear_upcoming()));
         left(&|q| {
             q.set_context(ids(20..25), 0, Some(mix.clone()), &mut rng());
@@ -525,19 +532,19 @@ mod tests {
         q.advance();
         q.previous();
         q.advance();
-        assert!(!q.wants_suggestion(), "two tracks heard");
+        assert!(!q.wants_suggestion(EVERY), "two tracks heard");
 
         let (mut q, _) = pending();
         for _ in 0..4 {
             q.advance();
         }
-        assert!(q.wants_suggestion());
+        assert!(q.wants_suggestion(EVERY));
         for _ in 0..3 {
             q.previous();
         }
         assert!(q.suggestion_playing());
         q.advance();
-        assert!(!q.wants_suggestion(), "one track since the suggestion");
+        assert!(!q.wants_suggestion(EVERY), "one track since the suggestion");
     }
 
     /// Going back then forward counts every track once, also across the user's own tracks.
@@ -552,7 +559,7 @@ mod tests {
         assert_eq!(q.suggestions.since, 1, "the track left is no longer heard");
         q.advance();
         assert_eq!(q.suggestions.since, 2);
-        assert!(!q.wants_suggestion());
+        assert!(!q.wants_suggestion(EVERY));
         q.previous();
         q.previous();
         assert_eq!(q.suggestions.since, 1, "back on the first track");
@@ -574,7 +581,7 @@ mod tests {
         let (mut q, _) = pending();
         q.set_context(ids(20..25), 0, None, &mut rng());
         assert_eq!(q.suggestion(), None);
-        assert!(!q.wants_suggestion());
+        assert!(!q.wants_suggestion(EVERY));
 
         let (mut q, _) = pending();
         assert!(q.clear_upcoming());
@@ -589,12 +596,12 @@ mod tests {
         assert!(q.remove_suggestion(TrackId(100)));
         assert!(!q.remove_suggestion(TrackId(100)));
         assert_eq!(q.peek_next(), Some(TrackId(order[3])));
-        assert!(!q.wants_suggestion());
+        assert!(!q.wants_suggestion(EVERY));
         q.advance();
         q.advance();
-        assert!(!q.wants_suggestion());
+        assert!(!q.wants_suggestion(EVERY));
         q.advance();
-        assert!(q.wants_suggestion());
+        assert!(q.wants_suggestion(EVERY));
     }
 
     /// The end-of-queue sleep timer waits for it (gitea#436).
@@ -615,7 +622,6 @@ mod tests {
         assert!(q.at_end());
     }
 
-    /// A device on an older version must still take the queue over (gitea#414).
     #[test]
     fn the_shuffle_can_go_without_them() {
         let (mut q, order) = pending();
@@ -624,7 +630,7 @@ mod tests {
         assert_eq!(upcoming(&q), order[3..]);
         for _ in 0..3 {
             q.advance();
-            assert!(!q.wants_suggestion());
+            assert!(!q.wants_suggestion(EVERY));
         }
         // The choice outlives the list and the shuffle itself.
         q.set_shuffle(false, &mut rng());
@@ -633,10 +639,10 @@ mod tests {
         assert!(!q.suggests());
         q.advance();
         q.advance();
-        assert!(!q.wants_suggestion());
+        assert!(!q.wants_suggestion(EVERY));
         // Chosen again, one is due right away.
         assert!(!q.set_suggests(true));
-        assert!(q.wants_suggestion());
+        assert!(q.wants_suggestion(EVERY));
     }
 
     /// Previous from a suggestion once they are off: a recalled track like any other.
@@ -666,6 +672,18 @@ mod tests {
     }
 
     #[test]
+    fn it_comes_as_often_as_asked() {
+        let mut q = shuffled(None);
+        for heard in 1..6 {
+            for every in [2, 3, 5, 10] {
+                assert_eq!(q.wants_suggestion(every), heard >= every, "{heard}/{every}");
+            }
+            q.advance();
+        }
+    }
+
+    /// A device on an older version must still take the queue over (gitea#414).
+    #[test]
     fn older_versions_can_read_the_queue() {
         let (mut q, _) = pending();
         q.advance();
@@ -686,12 +704,12 @@ mod tests {
         // And the other way: a queue saved before suggestions.
         let mut old = playing;
         old.as_object_mut().unwrap().remove("suggestions");
-        old.as_object_mut().unwrap().remove("plain_shuffle");
+        old.as_object_mut().unwrap().remove("suggests");
         old["current"].as_object_mut().unwrap().remove("suggested");
         let back: Queue = serde_json::from_value(old).unwrap();
         assert!(!back.suggestion_playing());
         assert_eq!(back.suggestion(), None);
-        assert!(back.suggests());
+        assert!(!back.suggests(), "a plain shuffle until chosen otherwise");
     }
 
     #[test]

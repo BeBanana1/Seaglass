@@ -130,7 +130,7 @@ impl Player {
         let playing = self.blind.is_some();
         let queue = self.main_queue();
         let (shuffle, repeat) = (queue.shuffle(), queue.repeat());
-        let suggests = self.suggestions.enabled.then(|| queue.suggests());
+        let suggests = queue.takes_suggestions().then(|| queue.suggests());
         let s = &mut self.state;
         s.shuffle = shuffle;
         s.shuffle_suggestions = suggests;

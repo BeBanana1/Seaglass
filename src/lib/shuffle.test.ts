@@ -2,17 +2,17 @@ import { describe, expect, it } from "vitest";
 import { nextShuffle, suggesting } from "./shuffle";
 
 describe("shuffle button", () => {
-  it("has two positions without suggestions in the settings", () => {
-    expect(nextShuffle({ shuffle: false, shuffleSuggestions: null })).toBe("on");
-    expect(nextShuffle({ shuffle: true, shuffleSuggestions: null })).toBe("off");
-  });
-
-  it("goes through a third one with them", () => {
+  it("goes through its three positions", () => {
+    expect(nextShuffle({ shuffle: false, shuffleSuggestions: false })).toBe("on");
     expect(nextShuffle({ shuffle: true, shuffleSuggestions: false })).toBe("suggestions");
     expect(nextShuffle({ shuffle: true, shuffleSuggestions: true })).toBe("off");
-    // Off, whatever the shuffle was last.
+    // The same way when the shuffle last had suggestions.
     expect(nextShuffle({ shuffle: false, shuffleSuggestions: true })).toBe("on");
-    expect(nextShuffle({ shuffle: false, shuffleSuggestions: false })).toBe("on");
+  });
+
+  it("has two on a mix or a radio", () => {
+    expect(nextShuffle({ shuffle: false, shuffleSuggestions: null })).toBe("on");
+    expect(nextShuffle({ shuffle: true, shuffleSuggestions: null })).toBe("off");
   });
 
   it("only shows suggestions while shuffling", () => {

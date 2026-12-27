@@ -48,8 +48,8 @@ cached: number,
  */
 nextReady: boolean, shuffle: boolean, 
 /**
- * The shuffle comes with suggestions, now or the next time it is on (#390); `None` when they
- * are off in the settings: the shuffle button then has two positions.
+ * The shuffle comes with suggestions, now or the next time it is on (#390); `None` on a mix or
+ * a radio, which take none: the shuffle button then has two positions.
  */
 shuffleSuggestions: boolean | null, repeat: Repeat, hasPrevious: boolean, hasNext: boolean, 
 /**

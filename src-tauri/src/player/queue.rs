@@ -39,7 +39,7 @@ pub enum Repeat {
     One,
 }
 
-/// Positions of the shuffle button when suggestions are on in the settings (#390).
+/// Positions of the shuffle button (#390).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(
@@ -80,10 +80,10 @@ pub struct Queue {
     current: Option<Entry>,
     repeat: Repeat,
     shuffle: bool,
-    /// The shuffle was last chosen without suggestions, from the player (#390). Kept while
-    /// shuffle is off: turned on from elsewhere, it comes back the same.
+    /// The shuffle was last chosen with suggestions, from the player (#390). Kept while shuffle
+    /// is off: turned on from elsewhere, it comes back the same.
     #[serde(default)]
-    plain_shuffle: bool,
+    suggests: bool,
     /// Track whose radio extends the exhausted queue (gitea#78); cleared by a new context.
     #[serde(default)]
     radio: Option<TrackId>,

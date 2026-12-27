@@ -1,7 +1,7 @@
 <!-- Settings › Playback, second part: normalization, equalizer, shuffle, end of the queue,
      content filter, blocked items, startup. -->
 <script lang="ts">
-  import type { EqSettings, Normalization } from "../../lib/ipc";
+  import type { EqSettings, Normalization, SuggestionInterval } from "../../lib/ipc";
   import { setContentFilter, ui } from "../../lib/stores/ui.svelte";
   import { t } from "../../lib/i18n.svelte";
   import { platform } from "../../lib/platform.svelte";
@@ -14,6 +14,7 @@
   const desktop = $derived(!platform.mobile);
 
   const NORMALIZATION_MODES: Normalization[] = ["off", "track", "album"];
+  const SUGGESTION_INTERVALS: SuggestionInterval[] = [2, 3, 5, 10];
 
   const playback = $derived(s.playback);
   const normalization = $derived(playback?.normalization ?? null);
@@ -37,8 +38,9 @@
     if (playback) s.savePlayback({ ...playback, autoRadio: !playback.autoRadio });
   }
 
-  function toggleShuffleSuggestions() {
-    if (playback) s.savePlayback({ ...playback, shuffleSuggestions: !playback.shuffleSuggestions });
+  function setSuggestionInterval(suggestionInterval: SuggestionInterval) {
+    if (playback && suggestionInterval !== playback.suggestionInterval)
+      s.savePlayback({ ...playback, suggestionInterval });
   }
 
   async function toggleHideExplicit() {
@@ -98,26 +100,30 @@
     <EqualizerSettings settings={playback.equalizer} onchange={setEqualizer} />
   </div>
 {/if}
-<!-- Suggestions mixed into a shuffled list (#379). -->
+<!-- Suggestions mixed into a shuffled list (#379): how often (#394), the player's shuffle button
+     turns them on. -->
 <div class="group">
-  <h2>{t.settings.shuffle}</h2>
-  <label class="setting-row">
-    <span class="text">
-      <span class="setting-label">{t.settings.shuffleSuggestions}</span>
-      <span class="hint">{t.settings.shuffleSuggestionsHint}</span>
-    </span>
-    <button
-      class="setting-switch"
-      class:on={playback?.shuffleSuggestions === true}
-      role="switch"
-      aria-checked={playback?.shuffleSuggestions === true}
-      aria-label={t.settings.shuffleSuggestions}
-      disabled={playback === null}
-      onclick={toggleShuffleSuggestions}
-    >
-      <span class="knob"></span>
-    </button>
-  </label>
+  <h2>{t.settings.shuffleSuggestions}</h2>
+  <p class="hint">{t.settings.shuffleSuggestionsHint}</p>
+  <p class="hint">{t.settings.suggestionInterval}</p>
+  <div
+    class="cache-sizes suggestion-intervals"
+    role="radiogroup"
+    aria-label={t.settings.suggestionInterval}
+  >
+    {#each SUGGESTION_INTERVALS as tracks (tracks)}
+      <button
+        class="cache-size"
+        class:selected={playback?.suggestionInterval === tracks}
+        role="radio"
+        aria-checked={playback?.suggestionInterval === tracks}
+        disabled={playback === null}
+        onclick={() => setSuggestionInterval(tracks)}
+      >
+        {tracks}
+      </button>
+    {/each}
+  </div>
 </div>
 <div class="group">
   <h2>{t.settings.queueEnd}</h2>
@@ -242,6 +248,11 @@
     font-family: var(--font-mono);
     font-size: 13px;
     color: var(--text-muted);
+  }
+
+  /* Plain numbers, side by side on a phone too. */
+  .suggestion-intervals .cache-size {
+    min-width: 56px;
   }
 
   .cache-size:hover:not(:disabled) {

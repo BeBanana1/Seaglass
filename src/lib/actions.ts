@@ -264,7 +264,7 @@ export const ACTIONS: Action[] = [
     group: "playback",
     label: () => (suggesting(player.state) ? a().suggestionsOff : a().suggestionsOn),
     keywords: ["shuffle", "melanger", "suggestions", "smart"],
-    // Off in the settings: not offered (#390).
+    // A mix or a radio takes none (#394).
     available: () => session() && player.state.shuffleSuggestions !== null,
     run: () => commands.setShuffleMode(suggesting(player.state) ? "on" : "suggestions"),
   },
