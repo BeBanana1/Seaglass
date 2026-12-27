@@ -217,10 +217,12 @@ impl<R: Runtime> Native<R> {
 }
 
 /// Does the app have Android 17's local network permission (#385)? Never asks for it, and needs
-/// no activity. Blocking, never from the main thread.
+/// no activity.
 #[cfg(target_os = "android")]
-pub fn local_network_granted() -> Result<bool, String> {
-    direct::call_blocking::<Permission>("localNetwork", serde_json::json!({})).map(|p| p.granted)
+pub async fn local_network_granted() -> Result<bool, String> {
+    direct::call::<Permission>("localNetwork", serde_json::json!({}))
+        .await
+        .map(|p| p.granted)
 }
 
 /// Shortcut: the app's native bridge.

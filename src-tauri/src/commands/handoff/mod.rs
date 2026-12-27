@@ -133,8 +133,5 @@ pub async fn remote_control_action(
 /// statistics). Date of the last successful sync, `null` without a linked computer.
 #[tauri::command]
 pub async fn sync_history(app: AppHandle, force: bool) -> CmdResult<Option<i64>> {
-    if force {
-        handoff::local_network::ask(&app).await;
-    }
     handoff::history::sync_now(&app, force).await
 }
