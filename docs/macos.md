@@ -96,6 +96,7 @@ Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key
 - **The Keychain knows an app by its signature**: an ad hoc one changes with every build, so macOS may ask for the session password again after an update. To check with a tester.
 - **A socket path is limited to 103 bytes** (104 with its final zero; 108 on Linux). The temporary folder, `/var/folders/<2>/<30>/T/`, takes 49, and `seaglass-mpv-<pid>-<seq>-<32 hex>.sock` 58 more: mpv could not have created it. Hence `sg-` as `PIPE_PREFIX` on macOS, checked by `socket_path_is_short_enough`, which opens a real socket. That makes 97 bytes with a 5-digit pid, so 6 to spare: a longer `TMPDIR` or `XDG_RUNTIME_DIR` would not fit. If it ever happens, writing the random part in base64url (22 characters instead of 32) frees 10 without losing entropy.
 - **`not(windows)` often meant Linux**: the operating system reported to TIDAL's play log, the platform of the version log, the credential store named in errors. New code says `target_os = "linux"` when it means Linux.
+- **The page is invisible to System Events at first**: WebKit turns accessibility on when something first asks for it (`enableAccessibilityIfNecessary` in its `WebViewImpl.mm`), and gives an empty page until its web process has answered. A script that looks for a button of the page asks again until it is there (`scripts/macos-update-test.sh`).
 
 ## Working on it without a Mac
 
