@@ -129,6 +129,7 @@ impl Queue {
             self.order = (0..self.context.len()).collect();
             self.pos = head;
         }
+        self.drop_recalled_ahead();
     }
 
     pub fn set_repeat(&mut self, repeat: Repeat) {
@@ -315,7 +316,8 @@ impl Queue {
     ///
     /// - Manual queue: the tracks before it are removed, those after it stay.
     /// - Rest of the context: the cursor jumps to it, in the current play order (repeat
-    ///   All included); the manual queue is kept and comes right after it.
+    ///   All included); the manual queue is kept and comes right after it, except a recalled
+    ///   track that the cursor now leads to.
     ///
     /// Skipped tracks do not go into the history; the track left does.
     pub fn jump_to(&mut self, part: QueuePart, index: usize, id: TrackId) -> Option<TrackId> {
@@ -335,6 +337,7 @@ impl Queue {
                 self.push_history();
                 self.pos = p;
                 self.current = Some(Entry::new(id, Origin::Context));
+                self.drop_recalled_ahead();
                 Some(id)
             }
         }
@@ -358,6 +361,7 @@ impl Queue {
     /// A context track moves the cursor back, so that Next returns to the track left.
     /// Otherwise, the track left is put back at the head of the manual queue: in its place if
     /// it came from the queue, recalled (discarded by a new context) if from elsewhere (gitea#166).
+    /// A track recalled that way leaves the manual queue once the cursor leads to it again.
     pub fn previous(&mut self) -> Option<TrackId> {
         let mut entry = self.history.pop()?;
         if entry.in_context() {
@@ -375,7 +379,22 @@ impl Queue {
             }
         }
         self.current = Some(entry);
+        self.drop_recalled_ahead();
         Some(entry.id)
+    }
+
+    /// With the cursor on the current track, removes from the manual queue the context tracks
+    /// recalled by Previous that the rest of the context holds: they would play twice (#382).
+    /// Those the cursor does not lead to stay, so that Next still returns to them.
+    fn drop_recalled_ahead(&mut self) {
+        if !self.current.is_some_and(Entry::in_context) {
+            return;
+        }
+        if self.manual.iter().any(|e| e.in_context()) {
+            let ahead = self.upcoming_context(usize::MAX);
+            self.manual
+                .retain(|e| !e.in_context() || !ahead.contains(&e.id));
+        }
     }
 
     pub fn manual(&self) -> impl Iterator<Item = TrackId> + '_ {
