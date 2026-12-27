@@ -5,7 +5,7 @@ use tokio::sync::oneshot;
 use super::blind::BlindCmd;
 use super::handoff::Handoff;
 use super::output::AudioDevices;
-use super::queue::{QueuePart, Repeat};
+use super::queue::{QueuePart, Repeat, ShuffleMode};
 use super::settings::PlaybackSettings;
 use super::sleep::SleepRequest;
 use super::source::PlaySource;
@@ -58,6 +58,8 @@ pub enum Cmd {
     TogglePause,
     Seek(f64),
     SetShuffle(bool),
+    /// Shuffle button of the player, which also chooses the suggestions (#390).
+    SetShuffleMode(ShuffleMode),
     SetRepeat(Repeat),
     /// Level 0–100, already checked by the command.
     SetVolume(u8),

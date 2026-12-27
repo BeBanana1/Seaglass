@@ -117,6 +117,7 @@ export const state: PlayerState = {
   cached: mockCached(48, firstTrack?.duration ?? 0),
   nextReady: params.has("nextready"),
   shuffle: suggestedTrack !== null,
+  shuffleSuggestions: suggestedTrack !== null ? true : null,
   repeat: "off",
   hasPrevious: true,
   hasNext: true,
@@ -351,6 +352,8 @@ export const playerHandlers: Handlers = {
       suggestion = null;
       emit("queue-state", queueView());
     }
+    // As in `player/suggest.rs`: turned on, the shuffle comes with them.
+    state.shuffleSuggestions = next.shuffleSuggestions ? (state.shuffleSuggestions ?? true) : null;
     state.outputDevice = outputDevice();
     state.normalization = mockGain();
     state.equalizer = mockEqualizer();
@@ -515,6 +518,14 @@ export const playerHandlers: Handlers = {
   set_shuffle: ({ enabled }) => {
     state.shuffle = Boolean(enabled);
     suggestion = null;
+    emit("queue-state", queueView());
+    emit("player-state", state);
+  },
+  set_shuffle_mode: ({ mode }) => {
+    state.shuffle = mode !== "off";
+    if (state.shuffle && state.shuffleSuggestions !== null)
+      state.shuffleSuggestions = mode === "suggestions";
+    if (mode !== "suggestions") suggestion = null;
     emit("queue-state", queueView());
     emit("player-state", state);
   },

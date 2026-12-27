@@ -12,6 +12,7 @@ import type {
   IconName,
   IconWeight,
   RawIconMap,
+  SolidOnlyIcon,
 } from "./types";
 
 export type { IconFamily, IconLayer, IconName, IconWeight } from "./types";
@@ -21,6 +22,13 @@ const sets: Record<IconFamily, RawIconMap> = {
   regular: regularIcons,
   bold: boldIcons,
 };
+
+const SOLID_ONLY: readonly string[] = ["play", "pause", "sparkle"] satisfies SolidOnlyIcon[];
+
+/** Drawn solid (`fill`) whatever the theme. */
+export function isSolidOnly(name: IconName): name is SolidOnlyIcon {
+  return SOLID_ONLY.includes(name);
+}
 
 const cache = new Map<string, IconLayer[]>();
 
@@ -43,7 +51,7 @@ export function resolveIcon(
 ): IconLayer[] {
   let effectiveWeight: IconWeight;
   let raw: string;
-  if (name === "play" || name === "pause") {
+  if (isSolidOnly(name)) {
     effectiveWeight = "fill";
     raw = fillIcons[name]!;
   } else if (weight === "fill") {
@@ -68,5 +76,5 @@ export function resolveIcon(
   return layers;
 }
 
-export const ICON_NAMES = [...Object.keys(regularIcons), "play", "pause"] as IconName[];
+export const ICON_NAMES = [...Object.keys(regularIcons), ...SOLID_ONLY] as IconName[];
 export const ICON_WEIGHTS: IconWeight[] = ["light", "regular", "bold", "fill"];

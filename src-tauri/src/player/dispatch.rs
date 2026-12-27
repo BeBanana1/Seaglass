@@ -119,6 +119,7 @@ impl Player {
                 queue.set_shuffle(on, &mut self.rng);
                 self.on_queue_changed().await;
             }
+            Cmd::SetShuffleMode(mode) => self.set_shuffle_mode(mode).await,
             Cmd::SetRepeat(repeat) => {
                 self.main_queue_mut().set_repeat(repeat);
                 self.apply_loop_file().await;

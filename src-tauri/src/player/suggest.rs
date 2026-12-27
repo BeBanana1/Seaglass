@@ -1,11 +1,14 @@
 //! Suggestions mixed into a shuffled list (#379, `PlaybackSettings::shuffle_suggestions`): asks
-//! TIDAL for the radio of the current track when one is due. When it is, which track is kept
-//! and what becomes of it is up to the queue (`queue/suggest.rs`).
+//! TIDAL for tracks when one is due, those that go with the whole playlist (#390) or the radio of
+//! the current track. When it is, which track is kept and what becomes of it is up to the queue
+//! (`queue/suggest.rs`).
 
 use std::collections::HashSet;
 
 use super::actor::{Cmd, Player};
+use super::queue::ShuffleMode;
 use super::sleep::SleepState;
+use crate::tidal;
 use crate::tidal::cache::TrackCache;
 use crate::tidal::models::{RadioSeed, Track, TrackId};
 
@@ -17,7 +20,7 @@ pub(super) struct ShuffleSuggestions {
     pub(super) enabled: bool,
     /// Counter against stale responses.
     pub(super) req: u64,
-    /// Track whose radio was already requested: a single request as long as the queue does not
+    /// Track during which suggestions were already requested: a single request as long as the queue does not
     /// change, even on failure.
     pub(super) asked: Option<TrackId>,
 }
@@ -61,15 +64,23 @@ impl Player {
         self.suggestions.req += 1;
         let (tidal, tx, request) = (self.tidal.clone(), self.tx.clone(), self.suggestions.req);
         let excluded = self.queue.not_to_suggest();
+        let playlist = self.queue.playlist().map(str::to_owned);
         let handle = tauri::async_runtime::spawn(async move {
-            let result = tidal
-                .radio(RadioSeed::Track, seed.0)
+            // The content filter (gitea#368) also applies to suggestions.
+            let new =
+                |tracks| new_recordings(crate::content::filtered(tracks), &excluded, &tidal.cache);
+            let for_playlist = async {
+                match &playlist {
+                    Some(uuid) => tidal.playlist_recommendations(uuid).await.map(new),
+                    None => Ok(Vec::new()),
+                }
+            };
+            let radio = async {
+                let page = tidal.radio(RadioSeed::Track, seed.0).await?;
+                Ok(new(page.tracks))
+            };
+            let result = first_with_tracks(for_playlist, radio)
                 .await
-                .map(|page| {
-                    // The content filter (gitea#368) also applies to suggestions.
-                    let offered = crate::content::filtered(page.tracks);
-                    new_recordings(offered, excluded, &tidal.cache)
-                })
                 .map_err(|e| e.to_string());
             let _ = tx
                 .send(Cmd::SuggestionsResolved {
@@ -120,10 +131,35 @@ impl Player {
         }
     }
 
-    /// Setting changed: turned off, the pending suggestion goes away, for "Undo" too.
+    /// Shuffle button of the player (#390). With the setting off, there is only one shuffle and the
+    /// queue remembers nothing.
+    pub(super) async fn set_shuffle_mode(&mut self, mode: ShuffleMode) {
+        let on = mode != ShuffleMode::Off;
+        let chooses = on && self.suggestions.enabled;
+        let queue = match &mut self.blind {
+            Some(b) => &mut b.saved,
+            None => &mut self.queue,
+        };
+        let reordered = on != queue.shuffle();
+        queue.set_shuffle(on, &mut self.rng);
+        let dropped = chooses && queue.set_suggests(mode == ShuffleMode::Suggestions);
+        if reordered || dropped {
+            self.on_queue_changed().await;
+        } else {
+            // What plays next is the same: a track already loaded stays.
+            self.mark_queue_dirty();
+        }
+    }
+
+    /// Setting changed. Turned on, the shuffle comes with suggestions, whatever the player's button
+    /// was on before. Turned off, the pending suggestion goes away, for "Undo" too.
     pub(super) async fn set_shuffle_suggestions(&mut self, enabled: bool) {
-        self.suggestions.enabled = enabled;
+        let was = std::mem::replace(&mut self.suggestions.enabled, enabled);
         if enabled {
+            if !was {
+                self.main_queue_mut().set_suggests(true);
+                self.persist_queue = true;
+            }
             return;
         }
         self.cancel_suggestion_request();
@@ -136,17 +172,32 @@ impl Player {
     }
 }
 
-/// Tracks of `offered` that are not another edition of an excluded track (same ISRC): the queue
-/// itself only knows identifiers.
+/// The tracks that go with the playlist, otherwise the radio: when TIDAL has none, when they were
+/// all heard or suggested already, or on an error.
+async fn first_with_tracks(
+    for_playlist: impl Future<Output = tidal::Result<Vec<TrackId>>>,
+    radio: impl Future<Output = tidal::Result<Vec<TrackId>>>,
+) -> tidal::Result<Vec<TrackId>> {
+    match for_playlist.await {
+        Ok(tracks) if !tracks.is_empty() => return Ok(tracks),
+        Ok(_) => {}
+        Err(e) => tracing::warn!("no suggestions for the playlist, radio instead: {e}"),
+    }
+    radio.await
+}
+
+/// Tracks of `offered` that are neither excluded nor another edition of an excluded track (same
+/// ISRC, which the queue does not know).
 fn new_recordings(
     offered: Vec<Track>,
-    excluded: HashSet<TrackId>,
+    excluded: &HashSet<TrackId>,
     cache: &TrackCache,
 ) -> Vec<TrackId> {
     let isrcs: HashSet<&str> = offered.iter().filter_map(|t| t.isrc.as_deref()).collect();
-    let known = cache.isrcs_among(excluded, &isrcs);
+    let known = cache.isrcs_among(excluded.iter().copied(), &isrcs);
     offered
         .iter()
+        .filter(|t| !excluded.contains(&t.id))
         .filter(|t| t.isrc.as_deref().is_none_or(|isrc| !known.contains(isrc)))
         .map(|t| t.id)
         .collect()
@@ -172,13 +223,37 @@ mod tests {
         // 3 is known, but not excluded.
         let excluded = HashSet::from([1, 2].map(TrackId));
         let offered = vec![
+            with_isrc(2, None),
             with_isrc(11, Some("A")),
             with_isrc(12, Some("B")),
             with_isrc(13, None),
         ];
         assert_eq!(
-            new_recordings(offered, excluded, &cache),
+            new_recordings(offered, &excluded, &cache),
             [TrackId(12), TrackId(13)]
+        );
+    }
+
+    #[tokio::test]
+    async fn the_radio_is_only_asked_when_the_playlist_gives_nothing() {
+        let ids = |ids: &[u64]| ids.iter().copied().map(TrackId).collect::<Vec<_>>();
+        let asked = std::cell::Cell::new(false);
+        let radio = || async {
+            asked.set(true);
+            Ok(ids(&[2]))
+        };
+        let given = first_with_tracks(async { Ok(ids(&[1])) }, radio()).await;
+        assert_eq!(given.unwrap(), ids(&[1]));
+        assert!(!asked.get());
+
+        let given = first_with_tracks(async { Ok(vec![]) }, radio()).await;
+        assert_eq!(given.unwrap(), ids(&[2]));
+        assert!(asked.take());
+
+        let refused = async { Err(tidal::TidalError::Decode("refused".into())) };
+        assert_eq!(
+            first_with_tracks(refused, radio()).await.unwrap(),
+            ids(&[2])
         );
     }
 }

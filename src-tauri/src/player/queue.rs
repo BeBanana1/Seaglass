@@ -39,6 +39,21 @@ pub enum Repeat {
     One,
 }
 
+/// Positions of the shuffle button when suggestions are on in the settings (#390).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub enum ShuffleMode {
+    Off,
+    On,
+    /// Shuffle, with suggested tracks mixed in (#379).
+    Suggestions,
+}
+
 /// Part of the queue shown by the UI (`QueueView`), for "Play from the queue" (gitea#167).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -65,6 +80,10 @@ pub struct Queue {
     current: Option<Entry>,
     repeat: Repeat,
     shuffle: bool,
+    /// The shuffle was last chosen without suggestions, from the player (#390). Kept while
+    /// shuffle is off: turned on from elsewhere, it comes back the same.
+    #[serde(default)]
+    plain_shuffle: bool,
     /// Track whose radio extends the exhausted queue (gitea#78); cleared by a new context.
     #[serde(default)]
     radio: Option<TrackId>,

@@ -3,7 +3,7 @@
 use tokio::sync::oneshot;
 
 use super::*;
-use crate::player::queue::Repeat;
+use crate::player::queue::{Repeat, ShuffleMode};
 use crate::player::sleep::SleepRequest;
 
 /// Well before the preload, late enough for a request.
@@ -278,4 +278,85 @@ async fn turning_shuffle_off_removes_it_from_the_engine() {
     rig.cmd(Cmd::SetShuffle(false)).await;
     assert_eq!(rig.ops(), [Op::RemoveNext]);
     assert_eq!(rig.player.queue.suggestion(), None);
+}
+
+/// Position of the shuffle button, as the UI gets it.
+fn button(rig: &Rig) -> (bool, Option<bool>) {
+    (
+        rig.player.state.shuffle,
+        rig.player.state.shuffle_suggestions,
+    )
+}
+
+#[tokio::test]
+async fn the_button_goes_through_its_three_positions() {
+    let mut rig = suggested().await;
+    assert_eq!(button(&rig), (true, Some(true)));
+
+    rig.cmd(Cmd::SetShuffleMode(ShuffleMode::Off)).await;
+    assert_eq!(button(&rig), (false, Some(true)));
+    assert_eq!(rig.player.queue.suggestion(), None);
+
+    rig.cmd(Cmd::SetShuffleMode(ShuffleMode::On)).await;
+    assert_eq!(button(&rig), (true, Some(false)));
+    // Turned off then on from the system: still without suggestions.
+    rig.cmd(Cmd::SetShuffle(false)).await;
+    rig.cmd(Cmd::SetShuffle(true)).await;
+    assert_eq!(button(&rig), (true, Some(false)));
+
+    rig.cmd(Cmd::SetShuffleMode(ShuffleMode::Suggestions)).await;
+    assert_eq!(button(&rig), (true, Some(true)));
+}
+
+#[tokio::test]
+async fn choosing_suggestions_leaves_the_loaded_track_alone() {
+    let mut rig = due(true).await;
+    rig.cmd(Cmd::SetShuffleMode(ShuffleMode::On)).await;
+    rig.at(HEARD).await;
+    assert!(nothing_asked(&rig));
+    rig.at(NEAR_END).await;
+    let next = rig.resolve_next().await;
+    rig.forget();
+    rig.cmd(Cmd::SetShuffleMode(ShuffleMode::Suggestions)).await;
+    assert_eq!(rig.ops(), []);
+    rig.event(Event::Advanced).await;
+    assert_eq!(rig.shown(), Some(next));
+}
+
+#[tokio::test]
+async fn a_shuffle_without_suggestions_takes_the_loaded_one_away() {
+    let mut rig = suggested().await;
+    rig.at(NEAR_END).await;
+    rig.resolve_next().await;
+    rig.forget();
+    rig.cmd(Cmd::SetShuffleMode(ShuffleMode::On)).await;
+    assert_eq!(rig.ops(), [Op::RemoveNext]);
+    assert_eq!(queue(&rig)["suggestedNext"], false);
+}
+
+#[tokio::test]
+async fn off_in_the_settings_the_button_has_two_positions() {
+    let mut rig = due(false).await;
+    assert_eq!(button(&rig), (true, None));
+    rig.cmd(Cmd::SetShuffleMode(ShuffleMode::Off)).await;
+    rig.cmd(Cmd::SetShuffleMode(ShuffleMode::On)).await;
+    assert_eq!(button(&rig), (true, None));
+    assert!(rig.player.queue.suggests(), "nothing was chosen");
+}
+
+/// Turned on in the settings, they are heard without looking for the player's button.
+#[tokio::test]
+async fn turned_on_in_the_settings_they_come_with_the_shuffle() {
+    let mut rig = due(true).await;
+    rig.cmd(Cmd::SetShuffleMode(ShuffleMode::On)).await;
+    let on = PlaybackSettings {
+        shuffle_suggestions: true,
+        ..PlaybackSettings::default()
+    };
+    rig.cmd(Cmd::SetPlaybackSettings(on.clone())).await;
+    assert_eq!(button(&rig), (true, Some(false)), "another setting saved");
+    rig.cmd(Cmd::SetPlaybackSettings(PlaybackSettings::default()))
+        .await;
+    rig.cmd(Cmd::SetPlaybackSettings(on)).await;
+    assert_eq!(button(&rig), (true, Some(true)));
 }

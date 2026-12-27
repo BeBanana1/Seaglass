@@ -1,10 +1,12 @@
-//! Mixes and radios.
+//! Mixes, radios and tracks that go with a playlist.
 //!
 //! Endpoints checked (2026-10-30): `pages/mix?mixId=` (mix header),
 //! `mixes/{id}/items` (paged `{ item, type: "track" }`), v2 `favorites/mixes` (cursor-paged),
 //! `tracks/{id}/radio` and `artists/{id}/radio` (pages of tracks). The same mix comes in
 //! three shapes depending on the endpoint: see `RawMix`.
-//! Blocked tracks and artists are removed from mixes and radios (gitea#334, `blocks.rs`).
+//! `playlists/{uuid}/recommendations/items` (2026-12-27, #390): 100 tracks, shaped like the items
+//! of a mix.
+//! Blocked tracks and artists are removed from all of them (gitea#334, `blocks.rs`).
 
 use std::collections::HashMap;
 
@@ -12,7 +14,7 @@ use serde::Deserialize;
 
 use super::api::{API_V2, TidalClient};
 use super::likes::LikedKind;
-use super::models::{MixPage, MixSummary, RadioPage, RadioSeed, TrackId};
+use super::models::{MixPage, MixSummary, RadioPage, RadioSeed, Track, TrackId};
 use super::raw::{self, RawArtistFull, RawPage, RawTrack, image_url};
 use super::{Result, TidalError};
 
@@ -24,6 +26,8 @@ const FAVORITE_MIXES_PAGE: u32 = 50;
 const FAVORITE_MIXES_MAX: usize = 500;
 /// The API returns at most 100 radio tracks (96 seen for a track, 100 for an artist).
 const RADIO_SIZE: u32 = 100;
+/// All there is for a playlist, in one page.
+const RECOMMENDED: u32 = 100;
 
 impl TidalClient {
     /// Header and tracks of a mix (two requests in parallel).
@@ -99,6 +103,16 @@ impl TidalClient {
             }
         }
         Ok(out)
+    }
+
+    /// Tracks TIDAL recommends for a whole playlist, best first. None of them is in it.
+    pub async fn playlist_recommendations(&self, uuid: &str) -> Result<Vec<Track>> {
+        let path = format!("playlists/{uuid}/recommendations/items");
+        let page: RawPage<RawMixItem> = self
+            .get(&path, &[("limit", RECOMMENDED.to_string())])
+            .await?;
+        let tracks = self.remember(raw::tracks(track_items(page.items)));
+        Ok(self.without_blocked(tracks).await)
     }
 
     /// Radio of a track or an artist, with what is needed to show its starting point.
@@ -241,7 +255,7 @@ impl RawMixPage {
     }
 }
 
-/// Item of `mixes/{id}/items`: only `track`s are kept (a mix can contain videos).
+/// Item of `mixes/{id}/items` and of a playlist's recommendations: only `track`s are kept (a mix can contain videos).
 #[derive(Deserialize)]
 struct RawMixItem {
     #[serde(rename = "type")]

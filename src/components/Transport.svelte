@@ -2,6 +2,7 @@
   import { commands, type Repeat } from "../lib/ipc";
   import { player } from "../lib/stores/player.svelte";
   import { remoteControl, sendRemote } from "../lib/stores/remoteControl.svelte";
+  import { nextShuffle, suggesting } from "../lib/shuffle";
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
   import { eggs } from "../lib/eggs/eggs.svelte";
@@ -25,12 +26,16 @@
       : s.loading || s.buffering,
   );
   const shuffle = $derived(isRemote ? !!rv?.shuffle : s.shuffle);
+  /** The remote control only knows on and off. */
+  const suggestions = $derived(!isRemote && suggesting(s));
   const repeat = $derived(isRemote ? (rv?.repeat ?? "off") : s.repeat);
   const hasNext = $derived(isRemote ? !!rv?.hasNext : s.hasNext);
   const size = $derived(large ? 24 : 18);
 
   const toggleShuffle = () =>
-    isRemote ? sendRemote({ kind: "shuffle", enabled: !shuffle }) : commands.setShuffle(!s.shuffle);
+    isRemote
+      ? sendRemote({ kind: "shuffle", enabled: !shuffle })
+      : commands.setShuffleMode(nextShuffle(s));
   const prev = () => (isRemote ? sendRemote({ kind: "previous" }) : commands.previous());
   const togglePlay = () =>
     isRemote
@@ -49,9 +54,16 @@
     class:on={shuffle}
     onclick={toggleShuffle}
     disabled={isRemote && !rv}
-    title={shuffle ? t.player.shuffleOn : t.player.shuffleOff}
+    title={suggestions
+      ? t.player.shuffleSuggestions
+      : shuffle
+        ? t.player.shuffleOn
+        : t.player.shuffleOff}
   >
     <Icon name="shuffle" size={size - 2} />
+    {#if suggestions}<span class="suggestions">
+        <Icon name="sparkle" size={large ? 13 : 10} />
+      </span>{/if}
   </button>
   <button onclick={prev} disabled={!hasTrack} title={t.player.previous}>
     <Icon name="previous" {size} />
@@ -172,6 +184,14 @@
     right: -5px;
     font-size: 9px;
     font-weight: 800;
+  }
+
+  /* Same place as the "1" of Repeat One. */
+  .suggestions {
+    position: absolute;
+    top: -4px;
+    right: -6px;
+    display: grid;
   }
 
   .play {

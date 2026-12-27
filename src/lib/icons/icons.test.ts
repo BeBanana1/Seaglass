@@ -28,7 +28,7 @@ describe("icons", () => {
     ] as const) {
       expect(resolveIcon("fill", name)).not.toEqual(resolveIcon("regular", name));
     }
-    for (const solid of ["play", "pause"] as const) {
+    for (const solid of ["play", "pause", "sparkle"] as const) {
       expect(resolveIcon("light", solid)).toEqual(resolveIcon("fill", solid));
     }
   });
