@@ -45,8 +45,8 @@ pub struct PlaybackSettings {
     pub exclusive: bool,
     /// End of queue: carry on with the last track's radio (gitea#78). Off by default.
     pub auto_radio: bool,
-    /// Shuffle: play a suggested track after every few tracks of the list (#379). Off by default.
-    pub shuffle_suggestions: bool,
+    /// Shuffle with suggestions (#379): how often one plays (#394).
+    pub suggestion_interval: SuggestionInterval,
     /// Desktop: pause when the output device in use disappears (headset unplugged, gitea#348). On
     /// by default.
     pub pause_on_unplug: bool,
@@ -65,6 +65,54 @@ pub struct PlaybackSettings {
     pub low_battery_quality: bool,
 }
 
+/// A suggestion comes after this many tracks of the list: from one after each track to 50, beyond
+/// which few lists would ever get one. Any other number is refused on deserialization.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "u32", into = "u32")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/", type = "number")
+)]
+pub struct SuggestionInterval(u32);
+
+impl SuggestionInterval {
+    const MIN: u32 = 1;
+    const MAX: u32 = 50;
+
+    pub fn tracks(self) -> u32 {
+        self.0
+    }
+}
+
+impl Default for SuggestionInterval {
+    fn default() -> Self {
+        Self(3)
+    }
+}
+
+impl TryFrom<u32> for SuggestionInterval {
+    type Error = String;
+
+    fn try_from(tracks: u32) -> Result<Self, Self::Error> {
+        if (Self::MIN..=Self::MAX).contains(&tracks) {
+            Ok(Self(tracks))
+        } else {
+            Err(format!(
+                "suggestion interval out of bounds: {tracks} ({} to {})",
+                Self::MIN,
+                Self::MAX
+            ))
+        }
+    }
+}
+
+impl From<SuggestionInterval> for u32 {
+    fn from(interval: SuggestionInterval) -> Self {
+        interval.tracks()
+    }
+}
+
 impl Default for PlaybackSettings {
     fn default() -> Self {
         Self {
@@ -75,7 +123,7 @@ impl Default for PlaybackSettings {
             audio_device: None,
             exclusive: false,
             auto_radio: false,
-            shuffle_suggestions: false,
+            suggestion_interval: SuggestionInterval::default(),
             pause_on_unplug: true,
             resume_on_launch: false,
             device_profiles: false,
@@ -216,10 +264,9 @@ mod tests {
         assert!(serde_json::from_str::<PlaybackSettings>(r#"{"cacheSize":100}"#).is_err());
         assert_eq!(
             serde_json::to_string(&PlaybackSettings::default()).unwrap(),
-            r#"{"cacheSize":64,"hiresUpgrade":"auto","normalization":"off","equalizer":{"enabled":false,"active":null,"profiles":[]},"audioDevice":null,"exclusive":false,"autoRadio":false,"shuffleSuggestions":false,"pauseOnUnplug":true,"resumeOnLaunch":false,"deviceProfiles":false,"wifiQuality":"lossless","cellularQuality":"lossless","lowBatteryQuality":false}"#
+            r#"{"cacheSize":64,"hiresUpgrade":"auto","normalization":"off","equalizer":{"enabled":false,"active":null,"profiles":[]},"audioDevice":null,"exclusive":false,"autoRadio":false,"suggestionInterval":3,"pauseOnUnplug":true,"resumeOnLaunch":false,"deviceProfiles":false,"wifiQuality":"lossless","cellularQuality":"lossless","lowBatteryQuality":false}"#
         );
         assert!(!s.auto_radio, "automatic radio off by default");
-        assert!(!s.shuffle_suggestions, "suggestions off by default (#379)");
         assert!(!s.exclusive, "exclusive mode off by default");
         assert!(s.pause_on_unplug, "pause on unplug by default (gitea#348)");
         assert!(
@@ -227,6 +274,22 @@ mod tests {
             "no resume at launch by default (gitea#353)"
         );
         assert!(!s.device_profiles, "global settings by default (gitea#416)");
+    }
+
+    #[test]
+    fn suggestion_intervals_are_bounded() {
+        for tracks in [1, 3, 7, 50] {
+            let json = format!(r#"{{"suggestionInterval":{tracks}}}"#);
+            let s: PlaybackSettings = serde_json::from_str(&json).unwrap();
+            assert_eq!(s.suggestion_interval.tracks(), tracks);
+        }
+        for bad in ["0", "51", "-3", "2.5", "null", "\"3\""] {
+            let json = format!(r#"{{"suggestionInterval":{bad}}}"#);
+            assert!(
+                serde_json::from_str::<PlaybackSettings>(&json).is_err(),
+                "{bad}"
+            );
+        }
     }
 
     #[test]

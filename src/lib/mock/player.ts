@@ -2,6 +2,7 @@
 
 import { blindTestMock } from "./blindTest";
 import { allTracks, emit, fx, params, radioPage, type Handlers } from "./core";
+import { MAX_SUGGESTION_INTERVAL, MIN_SUGGESTION_INTERVAL } from "../shuffle";
 import type {
   AudioDevices,
   EqFilter,
@@ -39,6 +40,12 @@ let suggestedNow = suggestionParam === "now" && suggestedTrack !== null;
 let playSource: PlaySource | null = radioSeed
   ? null
   : { kind: "album", id: fx.album.album.id, title: fx.album.album.title };
+/** Shuffle button (#390), as in `player/suggest.rs`: the choice stays on a mix or a radio, which
+ *  take no suggestions. */
+let suggests = suggestedTrack !== null;
+const takesSuggestions = () =>
+  !radioSeed && playSource?.kind !== "mix" && playSource?.kind !== "radio";
+const mockSuggestions = () => (takesSuggestions() ? suggests : null);
 /** `?manual=1`: a few tracks in the manual queue, to reorder them (gitea#80). */
 export const manual: Track[] = params.has("manual") ? fx.playlist.tracks.slice(0, 4) : [];
 /** The queue before the last clear or removal (gitea#349), like `Player::undo_queue`. */
@@ -117,7 +124,7 @@ export const state: PlayerState = {
   cached: mockCached(48, firstTrack?.duration ?? 0),
   nextReady: params.has("nextready"),
   shuffle: suggestedTrack !== null,
-  shuffleSuggestions: suggestedTrack !== null ? true : null,
+  shuffleSuggestions: mockSuggestions(),
   repeat: "off",
   hasPrevious: true,
   hasNext: true,
@@ -177,7 +184,7 @@ export let playback: PlaybackSettings = {
   hiresUpgrade: hiresOfferParam ? "ask" : "auto",
   audioDevice: deviceParam ? DAC : null,
   autoRadio: radioSeed !== null,
-  shuffleSuggestions: suggestedTrack !== null,
+  suggestionInterval: 3,
   pauseOnUnplug: true,
   resumeOnLaunch: false,
   deviceProfiles: params.has("profiles"),
@@ -341,19 +348,21 @@ export const playerHandlers: Handlers = {
     playback.lowBatteryQuality && playback.wifiQuality !== "low"
       ? { quality: "low", chosen: playback.wifiQuality, reason: "powerSave", battery: 61 }
       : null,
-  // Same validation as the backend: only the offered sizes are accepted.
+  // Same validation as the backend.
   set_playback_settings: ({ settings }) => {
     const next = settings as PlaybackSettings;
     if (![32, 64, 128, 256].includes(next.cacheSize)) {
       throw new Error(`taille de cache non prise en charge : ${next.cacheSize} Mio`);
     }
-    playback = JSON.parse(JSON.stringify(next));
-    if (!next.shuffleSuggestions && suggestion) {
-      suggestion = null;
-      emit("queue-state", queueView());
+    const every = next.suggestionInterval;
+    if (
+      !Number.isInteger(every) ||
+      every < MIN_SUGGESTION_INTERVAL ||
+      every > MAX_SUGGESTION_INTERVAL
+    ) {
+      throw new Error(`intervalle de suggestion hors limites : ${every}`);
     }
-    // As in `player/suggest.rs`: turned on, the shuffle comes with them.
-    state.shuffleSuggestions = next.shuffleSuggestions ? (state.shuffleSuggestions ?? true) : null;
+    playback = JSON.parse(JSON.stringify(next));
     state.outputDevice = outputDevice();
     state.normalization = mockGain();
     state.equalizer = mockEqualizer();
@@ -404,6 +413,7 @@ export const playerHandlers: Handlers = {
     index = shuffle ? Math.floor(Math.random() * context.length) : Number(startIndex);
     // `null` keeps the mode, `false` ("Play") turns it off (gitea#526).
     if (typeof shuffle === "boolean") state.shuffle = shuffle;
+    state.shuffleSuggestions = mockSuggestions();
     setCurrent(context[index]);
   },
   play_next: ({ trackId }) => {
@@ -462,6 +472,7 @@ export const playerHandlers: Handlers = {
     manual.splice(0, manual.length, ...queueUndo.manual);
     ({ context, index, radioSeed, playSource, suggestion } = queueUndo);
     queueUndo = null;
+    state.shuffleSuggestions = mockSuggestions();
     state.hasNext = true;
     emit("player-state", state);
     emit("queue-state", queueView());
@@ -475,6 +486,7 @@ export const playerHandlers: Handlers = {
     playSource = null;
     context = context.slice(index, index + 1);
     index = 0;
+    state.shuffleSuggestions = mockSuggestions();
     state.hasNext = false;
     emit("player-state", state);
     emit("queue-state", queueView());
@@ -523,8 +535,8 @@ export const playerHandlers: Handlers = {
   },
   set_shuffle_mode: ({ mode }) => {
     state.shuffle = mode !== "off";
-    if (state.shuffle && state.shuffleSuggestions !== null)
-      state.shuffleSuggestions = mode === "suggestions";
+    if (state.shuffle && takesSuggestions()) suggests = mode === "suggestions";
+    state.shuffleSuggestions = mockSuggestions();
     if (mode !== "suggestions") suggestion = null;
     emit("queue-state", queueView());
     emit("player-state", state);

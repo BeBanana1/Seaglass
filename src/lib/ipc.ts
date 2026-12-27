@@ -242,6 +242,7 @@ export type { RemoteStatus } from "./bindings/RemoteStatus";
 export type { RemoteView } from "./bindings/RemoteView";
 export type { Repeat } from "./bindings/Repeat";
 export type { ShuffleMode } from "./bindings/ShuffleMode";
+export type { SuggestionInterval } from "./bindings/SuggestionInterval";
 export type { ScanComputerResult } from "./bindings/ScanComputerResult";
 export type { SearchResults } from "./bindings/SearchResults";
 export type { SessionInfo } from "./bindings/SessionInfo";

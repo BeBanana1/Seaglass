@@ -302,7 +302,7 @@ impl Player {
             profiles: Profiles::new(settings.device_profiles, stored_profiles),
             sleep_deadline: None,
             radio: AutoRadio::new(settings.auto_radio),
-            suggestions: ShuffleSuggestions::new(settings.shuffle_suggestions),
+            suggestions: ShuffleSuggestions::new(settings.suggestion_interval),
             queue_dirty: true,
             persist_queue: false,
             persist_position: false,
