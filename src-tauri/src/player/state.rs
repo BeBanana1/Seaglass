@@ -172,12 +172,16 @@ impl PlayerState {
 pub struct QueueView {
     /// Manual queue ("Play next" / "Add to queue").
     pub manual: Vec<Track>,
-    /// Next tracks of the context.
+    /// Pending suggestion (`suggested_next`), then the next tracks of the context.
     pub upcoming: Vec<Track>,
     /// Starting track when the context is a radio that extends the queue (gitea#78).
     pub radio: Option<Track>,
     /// Where the current track comes from ("Playing from", gitea#124), if it comes from the context.
     pub source: Option<PlaySource>,
+    /// The current track was suggested during the shuffle (#379): it is not in the list.
+    pub suggested_now: bool,
+    /// So is the first track of `upcoming`.
+    pub suggested_next: bool,
 }
 
 #[cfg(test)]

@@ -27,6 +27,14 @@ if (params.has("autoradio") && context[index]) {
   context = [radioSeed, ...radioPage.tracks.filter((t) => t.id !== radioSeed?.id)];
   index = 0;
 }
+/** `?suggestion=next` or `?suggestion=now`: a track suggested during the shuffle comes next, or
+ *  plays (#379). */
+const suggestionParam = params.get("suggestion");
+const suggestedTrack = suggestionParam
+  ? (radioPage.tracks.find((t) => !context.some((c) => c.id === t.id)) ?? null)
+  : null;
+let suggestion: Track | null = suggestionParam === "next" ? suggestedTrack : null;
+let suggestedNow = suggestionParam === "now" && suggestedTrack !== null;
 /** "Playing from" (gitea#124): the demo album, except on the seed track of a radio. */
 let playSource: PlaySource | null = radioSeed
   ? null
@@ -40,6 +48,7 @@ let queueUndo: {
   index: number;
   radioSeed: Track | null;
   playSource: PlaySource | null;
+  suggestion: Track | null;
 } | null = null;
 /** `?volume=60` or `?volume=muted`: audio chain no longer bit-perfect. */
 const volumeParam = params.get("volume");
@@ -80,7 +89,7 @@ function offerFormat(album: string): StreamFormat {
 
 export const state: PlayerState = {
   // `?idle=1`: nothing playing (empty "Now playing" view, gitea#399).
-  track: params.has("idle") ? null : (context[index] ?? null),
+  track: params.has("idle") ? null : suggestedNow ? suggestedTrack : (context[index] ?? null),
   stream: {
     quality: "HI_RES_LOSSLESS",
     codec: "flac",
@@ -104,7 +113,7 @@ export const state: PlayerState = {
   duration: context[index]?.duration ?? 0,
   cached: mockCached(48, context[index]?.duration ?? 0),
   nextReady: params.has("nextready"),
-  shuffle: false,
+  shuffle: suggestedTrack !== null,
   repeat: "off",
   hasPrevious: true,
   hasNext: true,
@@ -164,6 +173,7 @@ export let playback: PlaybackSettings = {
   hiresUpgrade: hiresOfferParam ? "ask" : "auto",
   audioDevice: deviceParam ? DAC : null,
   autoRadio: radioSeed !== null,
+  shuffleSuggestions: suggestedTrack !== null,
   pauseOnUnplug: true,
   resumeOnLaunch: false,
   deviceProfiles: params.has("profiles"),
@@ -216,14 +226,24 @@ export const blind = blindTestMock({ state, track: (id) => allTracks.get(id), em
 function queueView(): QueueView {
   return {
     manual: [...manual],
-    upcoming: context.slice(index + 1, index + 51),
+    upcoming: [...(suggestion ? [suggestion] : []), ...context.slice(index + 1, index + 51)],
     radio: radioSeed,
-    source: playSource,
+    source: suggestedNow ? null : playSource,
+    suggestedNow,
+    suggestedNext: suggestion !== null,
   };
 }
 
-function setCurrent(track: Track | undefined) {
+/** The pending suggestion plays. */
+function playSuggestion() {
+  const track = suggestion;
+  suggestion = null;
+  setCurrent(track ?? undefined, true);
+}
+
+function setCurrent(track: Track | undefined, suggested = false) {
   if (!track) return;
+  suggestedNow = suggested;
   Object.assign(state, {
     track,
     timePos: 0,
@@ -294,6 +314,7 @@ function demoTrackEnd() {
     state.timePos = 0;
     emit("player-state", state);
   } else if (manual.length) setCurrent(manual.shift());
+  else if (suggestion) playSuggestion();
   else if (index + 1 < context.length) setCurrent(context[++index]);
   else if (state.repeat === "all") setCurrent(context[(index = 0)]);
   else {
@@ -368,6 +389,7 @@ export const playerHandlers: Handlers = {
   play_tracks: ({ trackIds, startIndex, shuffle, source }) => {
     context = (trackIds as number[]).map((id) => allTracks.get(id)).filter((t): t is Track => !!t);
     radioSeed = null;
+    suggestion = null;
     playSource = source ? (JSON.parse(JSON.stringify(source)) as PlaySource) : null;
     index = shuffle ? Math.floor(Math.random() * context.length) : Number(startIndex);
     // `null` keeps the mode, `false` ("Play") turns it off (gitea#526).
@@ -391,8 +413,14 @@ export const playerHandlers: Handlers = {
     emit("queue-state", queueView());
   },
   remove_from_queue: ({ index: i }) => {
-    queueUndo = { manual: [...manual], context, index, radioSeed, playSource };
+    queueUndo = { manual: [...manual], context, index, radioSeed, playSource, suggestion };
     manual.splice(Number(i), 1);
+    emit("queue-state", queueView());
+  },
+  remove_suggestion: ({ trackId }) => {
+    if (suggestion?.id !== Number(trackId)) return;
+    queueUndo = { manual: [...manual], context, index, radioSeed, playSource, suggestion };
+    suggestion = null;
     emit("queue-state", queueView());
   },
   move_in_queue: ({ from, to }) => {
@@ -422,7 +450,7 @@ export const playerHandlers: Handlers = {
   restore_queue: () => {
     if (!queueUndo) return false;
     manual.splice(0, manual.length, ...queueUndo.manual);
-    ({ context, index, radioSeed, playSource } = queueUndo);
+    ({ context, index, radioSeed, playSource, suggestion } = queueUndo);
     queueUndo = null;
     state.hasNext = true;
     emit("player-state", state);
@@ -430,9 +458,10 @@ export const playerHandlers: Handlers = {
     return true;
   },
   clear_queue: () => {
-    queueUndo = { manual: [...manual], context, index, radioSeed, playSource };
+    queueUndo = { manual: [...manual], context, index, radioSeed, playSource, suggestion };
     manual.length = 0;
     radioSeed = null;
+    suggestion = null;
     playSource = null;
     context = context.slice(index, index + 1);
     index = 0;
@@ -447,12 +476,19 @@ export const playerHandlers: Handlers = {
       manual.splice(0, at);
       return setCurrent(manual.shift());
     }
-    if (context[index + 1 + at]?.id !== Number(trackId)) return;
-    index += 1 + at;
+    if (suggestion && at === 0) {
+      if (suggestion.id === Number(trackId)) playSuggestion();
+      return;
+    }
+    const next = index + 1 + at - (suggestion ? 1 : 0);
+    if (context[next]?.id !== Number(trackId)) return;
+    suggestion = null;
+    index = next;
     setCurrent(context[index]);
   },
   next: () => {
     if (manual.length) return setCurrent(manual.shift());
+    if (suggestion) return playSuggestion();
     if (index + 1 < context.length) setCurrent(context[++index]);
   },
   previous: () => {
@@ -471,6 +507,8 @@ export const playerHandlers: Handlers = {
   },
   set_shuffle: ({ enabled }) => {
     state.shuffle = Boolean(enabled);
+    suggestion = null;
+    emit("queue-state", queueView());
     emit("player-state", state);
   },
   set_repeat: ({ mode }) => {

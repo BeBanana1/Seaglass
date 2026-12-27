@@ -99,6 +99,11 @@
           {from.label}
         </button>
       </div>
+    {:else if !isRemote && queue.view.suggestedNow}
+      <!-- Suggested during the shuffle (#379): it comes from no page. -->
+      <div class="played-from">
+        <span class="played-from-label">{t.views.nowPlaying.suggested}</span>
+      </div>
     {/if}
     <NowPlayingActions {track} />
 

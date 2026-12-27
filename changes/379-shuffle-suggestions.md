@@ -1,0 +1,1 @@
+- Suggestions while shuffling: after every 3 tracks of a shuffled album, playlist or liked tracks, Seaglass can play a similar one that is not in the list. They are marked in the queue, where you can remove them, and your playlist is never changed. Off by default, in Settings › Playback › Shuffle (#379).

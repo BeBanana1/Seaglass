@@ -72,6 +72,16 @@
     }
   }
 
+  /** Suggestion mixed into the shuffle (#379): undone like any other removal. */
+  async function removeSuggestion(track: Track) {
+    try {
+      await commands.removeSuggestion(track.id);
+      pushUndoToast(t.player.removedFromQueue, undo);
+    } catch (e) {
+      pushToast({ level: "error", message: String(e) });
+    }
+  }
+
   const currentTrack = $derived(isRemote ? remoteControl.currentTrack : player.currentTrack);
 
   /** Plays a track of the queue (gitea#167): those before it are skipped. */
@@ -152,7 +162,13 @@
   {#if current && currentTrack}
     <h3>{t.player.nowPlaying}</h3>
     <div role="list">
-      <TrackRow track={currentTrack} active compact actions={false} />
+      <TrackRow
+        track={currentTrack}
+        active
+        compact
+        actions={false}
+        note={!isRemote && queue.view.suggestedNow ? t.player.suggestion : undefined}
+      />
     </div>
   {/if}
 
@@ -217,7 +233,15 @@
     {/if}
     <div role="list">
       {#each upcomingTracks as track, i (`${i}-${track.id}`)}
-        <TrackRow {track} compact actions={false} onPlay={() => play("upcoming", i, track)} />
+        {@const suggested = !isRemote && i === 0 && queue.view.suggestedNext}
+        <TrackRow
+          {track}
+          compact
+          actions={suggested}
+          note={suggested ? t.player.suggestion : undefined}
+          onPlay={() => play("upcoming", i, track)}
+          onRemove={suggested ? () => removeSuggestion(track) : undefined}
+        />
       {/each}
       <!-- gitea#399: on February 29th, a fake "hidden track" closes the queue, like on a disc.
            Neither clickable, nor read by screen readers. -->
