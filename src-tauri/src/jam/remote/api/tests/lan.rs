@@ -223,7 +223,7 @@ async fn the_phone_seals_its_calls_and_follows_the_pc_clock() {
 
 /// A PC from before #220 (or someone on the network answering for it): 404 to everything
 /// but `POST /api/join` with the code in clear. Returns the request lines it saw.
-async fn older_pc() -> (SocketAddr, Arc<Mutex<Vec<String>>>) {
+pub(super) async fn older_pc() -> (SocketAddr, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let seen = Arc::new(Mutex::new(Vec::<String>::new()));

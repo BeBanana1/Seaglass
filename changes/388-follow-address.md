@@ -1,0 +1,1 @@
+- When your router gives the linked computer another address, the phone finds it again on the local network, instead of saying "computer unreachable" until you link it again. Seaglass must be up to date on both (#388).

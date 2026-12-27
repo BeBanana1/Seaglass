@@ -19,12 +19,12 @@
 //! The browser remote page (#62) seals its calls the same way (#227, `page/crypto/`).
 
 use std::collections::VecDeque;
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddrV4};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use super::{Owner, Remote};
-use crate::handoff::sealed::{self, LanKey, Refused, Replay};
+use crate::handoff::sealed::{self, Found, LanKey, Refused, Replay};
 use crate::jam::clock::now_ms;
 use crate::jam::http::Response;
 use crate::jam::server::SEALED_PATH;
@@ -42,6 +42,8 @@ pub struct Lan {
     /// (code, key): derived again when the code changes ("New code").
     key: Mutex<Option<(String, LanKey)>>,
     replay: Mutex<Replay>,
+    /// Same, for the phones looking for this PC (#388).
+    finds: Mutex<Replay>,
     tokens: Mutex<Tokens>,
 }
 
@@ -98,6 +100,9 @@ impl Lan {
         }
         if let Ok(mut replay) = self.replay.lock() {
             *replay = Replay::default();
+        }
+        if let Ok(mut finds) = self.finds.lock() {
+            *finds = Replay::default();
         }
         if let Ok(mut tokens) = self.tokens.lock() {
             tokens.0.clear();
@@ -235,6 +240,22 @@ impl Owner {
             "application/octet-stream",
             sealed::seal_lan_response(&key, &nonce, &answer),
         )
+    }
+
+    /// Answer to a phone looking for this PC (#388), which answers it at `here`. `None`, so
+    /// silence, for a packet that does not open: it is not counted as a failed attempt, since
+    /// a phone linked to another PC of the same network looks for it in the same way.
+    pub async fn find(&self, packet: &[u8], here: SocketAddrV4) -> Option<Vec<u8>> {
+        let key = self.lan_key().await?;
+        let (at, nonce) = sealed::open_find(&key, packet)?;
+        let now = now_ms();
+        let verdict = self.lan.finds.lock().ok()?.check(nonce, at, now);
+        let found = match verdict {
+            Ok(()) => Found::Address(here),
+            Err(Refused::Stale) => Found::Clock(now),
+            Err(Refused::Seen) => return None,
+        };
+        Some(sealed::seal_found(&key, &nonce, &found))
     }
 
     /// `api/events/token`, behind the code: a single-use token for `GET /api/events`.

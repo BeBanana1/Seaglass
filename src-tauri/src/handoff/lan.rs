@@ -13,6 +13,9 @@
 //! the same PC again keeps it ([`Link::relinking`]); only "Unlink" forgets it, after which
 //! linking asks the PC afresh. A refusal for clocks out of step gives the
 //! PC's time: the phone retries once with the offset.
+//!
+//! A call that finds nobody at the known address, or something else than the PC, looks for it on
+//! the network (#388, `find.rs`) and is made again if it was elsewhere.
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
@@ -58,7 +61,7 @@ static KEY: Mutex<Option<(String, LanKey)>> = Mutex::new(None);
 
 /// The key of `code`. PBKDF2 takes about 0.1 s on a phone: on a blocking thread, and never
 /// under the lock.
-async fn lan_key(code: &str) -> Option<LanKey> {
+pub(super) async fn lan_key(code: &str) -> Option<LanKey> {
     if let Some(key) = cached_key(code) {
         return Some(key);
     }
@@ -123,13 +126,50 @@ impl Link {
             "Handoff: the computer's clock is {} s away, following it",
             offset / 1000
         );
-        self.peer(|p| p.offset_ms = offset);
+        self.set_clock_offset(offset);
         true
     }
 
-    /// Call on the local network, sealed unless the PC predates it: (status, body) of the
-    /// PC's answer as in plain HTTP.
+    pub(super) fn set_clock_offset(&self, ms: i64) {
+        self.peer(|p| p.offset_ms = ms);
+    }
+
+    /// The PC of `from`, found here (#388): its clock is known already.
+    pub(super) fn copy_clock(&self, from: &Self) {
+        if let Some(offset) = from.peer(|p| p.offset_ms) {
+            self.set_clock_offset(offset);
+        }
+    }
+
+    /// The PC has answered a sealed call at this address.
+    pub(super) fn set_sealed(&self) {
+        self.peer(|p| p.mode = Some(Mode::Sealed));
+    }
+
+    /// Call on the local network, wherever the PC is now: (status, body) of its answer as in
+    /// plain HTTP.
+    ///
+    /// Nobody there, a wrong code or plain HTTP refused: that address may be another device's
+    /// by now, so the PC is looked for (#388). The call is only made again if it was elsewhere:
+    /// it may have been served here, its answer lost.
     pub(super) async fn post_lan(
+        &self,
+        path: &str,
+        body: Option<Vec<u8>>,
+    ) -> Result<(u16, Vec<u8>), Unreachable> {
+        let link = self.here();
+        let answer = link.post_known(path, body.clone()).await;
+        if !matches!(answer, Err(Unreachable) | Ok((401 | NOT_SEALED, _))) {
+            return answer;
+        }
+        match link.find().await {
+            Some(found) => found.post_known(path, body).await,
+            None => answer,
+        }
+    }
+
+    /// Call at the address of this link, sealed unless the PC predates it.
+    async fn post_known(
         &self,
         path: &str,
         body: Option<Vec<u8>>,
@@ -143,12 +183,15 @@ impl Link {
 
     /// Checks a link being made: the PC is asked afresh whether it takes sealed calls (a 404
     /// is still refused if the link is pinned, [`Self::relinking`]), and `credentials::save`
-    /// keeps its answer.
-    pub async fn check_new(&self) -> Result<(), String> {
+    /// keeps its answer. Returns the link to keep: at another address if the PC was found there
+    /// (#388), with an old QR code for example.
+    pub async fn check_new(&self) -> Result<Self, String> {
         if let Ok(mut peers) = PEERS.lock() {
             peers.remove(&self.base);
         }
-        self.check().await
+        self.forget_move();
+        self.check().await?;
+        Ok(self.here())
     }
 
     /// Link being made (typed, pasted, scanned), pinned if `pinned_base`, the stored pin, is
@@ -235,7 +278,7 @@ impl Link {
         Mode::Refused
     }
 
-    async fn post_sealed(
+    pub(super) async fn post_sealed(
         &self,
         path: &str,
         body: Option<&[u8]>,
@@ -284,12 +327,13 @@ impl Link {
     /// URL of the PC's state stream (`GET /api/events`): a single-use token asked through a
     /// sealed call, or the code itself for a PC from before #220. Never log this URL.
     pub(crate) async fn events_url(&self) -> Result<String, RemoteError> {
-        match self
+        let link = self.here();
+        match link
             .lan_mode()
             .await
             .map_err(|_| RemoteError::Unreachable)?
         {
-            Mode::Plain => Ok(format!("{}api/events?code={}", self.base, self.code)),
+            Mode::Plain => Ok(format!("{}api/events?code={}", link.base, link.code)),
             Mode::Refused => Err(RemoteError::Other(refused(NOT_SEALED, NOT_SEALED_BODY))),
             Mode::Sealed => {
                 let body = self.post_remote_lan("api/events/token", None).await?;
@@ -298,7 +342,8 @@ impl Link {
                     .map(|t| t.token)
                     .filter(|t| t.len() == 32 && t.bytes().all(|b| b.is_ascii_hexdigit()))
                     .ok_or(RemoteError::Unreachable)?;
-                Ok(format!("{}api/events?token={token}", self.base))
+                // The call for the token may have found the PC elsewhere.
+                Ok(format!("{}api/events?token={token}", self.here().base))
             }
         }
     }

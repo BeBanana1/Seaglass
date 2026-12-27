@@ -16,7 +16,9 @@
 //! On the local network too, the calls are sealed with a key derived from the code (#220,
 //! `lan.rs`), so a listener on a shared Wi-Fi never reads the code. Once the PC has answered
 //! sealed, the link keeps it in the credential store (#226): never plain HTTP with it again.
+//! When the router gives the PC another address, the phone looks for it (#388, `find.rs`).
 
+pub(crate) mod find;
 pub mod history;
 pub mod local_network;
 pub mod remote;
