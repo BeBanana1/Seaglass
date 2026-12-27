@@ -22,7 +22,7 @@ export default defineConfig({
     starlight({
       title: "Seaglass",
       description:
-        "Lossless music streaming client for Windows, Android and Linux, with bit-perfect playback.",
+        "Lossless music streaming client for Windows, macOS, Linux and Android, with bit-perfect playback.",
       defaultLocale: "root",
       locales: { root: { label: "English", lang: "en" } },
       logo: { src: "./src/assets/seaglass.svg", alt: "Seaglass" },
