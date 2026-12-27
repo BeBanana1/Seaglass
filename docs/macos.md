@@ -19,9 +19,10 @@ Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on i
 | Closing the window | hides it, the music goes on; ⌘Q quits, the Dock icon shows it again | tried in the CI |
 | Icon in the menu bar (the notification area elsewhere) | a silhouette, and any click opens its menu (`integrations/tray.rs`) | shows in the CI |
 | Discord presence, launch at startup, global shortcuts | the same code as the other desktops, already active; Discord's socket is in `$TMPDIR`, which `discord/ipc.rs` already looks at | not tried |
-| Media keys and Now Playing, notifications | none | step 3, second part |
-| Language | `LANG`, which an app opened from the Finder does not have: English unless chosen in the settings | step 3, second part |
-| App Nap | not held off: macOS may slow the app down while its window is hidden, since the sound comes from mpv, another process | step 3, second part |
+| Media keys and Now Playing | `integrations/media_center/` (see "Now Playing, notifications, language") | tested in the CI, no key pressed |
+| Notifications | `integrations/notify/center.rs` | written, not tried |
+| Language | the system's list (`NSLocale::preferredLanguages`), or the one chosen for the app in System Settings: an app opened from the Finder has no `LANG` | tried in the CI |
+| App Nap | held off during playback | tested in the CI, effect not measured |
 | Updates | off (`updater::supported`): `latest.json` has no macOS version | step 5 |
 
 ## Keys, menus and window
@@ -35,6 +36,16 @@ Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on i
 - **Quit** is our own item: the system's one ends the app without `ExitRequested`, where the mini player's position is saved. Quit in the Dock's menu still goes that way: the queue is saved and mpv stopped (`RunEvent::Exit`), only that position is lost.
 - **Preview**: `?platform=macos`.
 
+## Now Playing, notifications, language
+
+- **Crates**: `objc2-media-player` and `objc2-user-notifications`, with only the classes used turned on. Their default features would compile more of them (AVFoundation, CoreLocation…). `souvlaki`, which covers SMTC, MPRIS and macOS at once, was ruled out: older Objective-C crates than Tauri's, and media keys only.
+- **What is sent** (`media_center/mod.rs`, tested everywhere): macOS moves the position on by itself, so it is only told of a change or of a jump of more than 1.5 s. `apple.rs` runs on the main thread, where its objects stay (`thread_local`).
+- **`setPlaybackState` is required**: iOS deduces it from the audio session, which macOS does not have.
+- **Cover**: the text goes out at once, the image when it is received, dropped if the track changed meanwhile. `NSImage` is called by name (`class!`) rather than through `objc2-app-kit`, for a single class.
+- **mpv would do it too**: it takes the media keys and publishes itself by default. `input-media-keys=no` and `media-controls=no` in `mpv/seaglass.conf`.
+- **App Nap** slows down an app that is hidden and silent, and the sound comes from another process: the next track could load late. An `NSProcessInfo` activity is held during playback, without keeping the Mac awake: the audio output already does.
+- **Notifications**: macOS asks the user the first time, when the setting is turned on, then remembers. If they refuse, the setting stays on and the log says why nothing shows. The page to open is the notification's identifier (JSON of `LinkTarget`), so that a click works after the app was closed too. **`UNUserNotificationCenter` stops a process that is not in a bundle**: with `tauri dev`, `available` keeps away from it and nothing shows.
+
 ## The bundled mpv
 
 - **Where it comes from**: the mpv project's own release for Apple silicon, pinned by its SHA-256 in `scripts/mpv-macos.lock`. `scripts/macos-mpv.sh` checks it, takes the executable and its `lib/` out of `mpv.app` and signs the executable again (its signature covered `mpv.app`'s `Info.plist`). It also signs an empty app around them: `codesign` refuses any file that is not code in `Contents/Helpers`, and mpv's `lib/` holds a `.gitkeep`. Not Homebrew's: its libraries are at fixed paths, outside the app.
@@ -46,7 +57,7 @@ Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on i
 
 `.github/workflows/macos-app.yml`, no cache, not a required check:
 
-- **On a pull request** that touches how the app is built, how mpv is started or its menus: build, then `scripts/macos-smoke.sh` (signature, launch through LaunchServices as from the Finder, bundled mpv answering, no Dock icon of its own, menus, ⌘, and ⌘W pressed through System Events, window shown again as from the Dock, also from full screen, `kill -9` of the app). The run keeps screenshots and the log (`smoke`), not the app: it has no TIDAL client id.
+- **On a pull request** that touches how the app is built, how mpv is started or what only macOS runs: build, then `scripts/macos-smoke.sh` (signature, launch through LaunchServices as from the Finder, bundled mpv answering, no Dock icon of its own, menus, ⌘, and ⌘W pressed through System Events, window shown again as from the Dock, also from full screen, `kill -9` of the app, new launch with French as the language). The run keeps screenshots and the log (`smoke`), not the app: it has no TIDAL client id.
 - **For a tester**: Actions › macOS app › Run workflow. The run then also holds `Seaglass_<version>_<commit>_macos-arm64.zip`, kept 30 days; downloading it takes a GitHub account. It needs the repository secrets `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET` (same values as in `.env`), otherwise it fails at once. They are only read by this manual run, never on a pull request.
 
 **Opening it**: ad hoc signature, not notarized, so macOS refuses the first launch. The tester unzips it, moves it to Applications, opens it once, then allows it in System Settings › Privacy & Security › Open Anyway ([Apple's page](https://support.apple.com/en-au/102445)).
@@ -63,3 +74,5 @@ Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on i
 ## Working on it without a Mac
 
 The `macos` job of `ci.yml` (clippy, tests) and `macos-app.yml` (the app) are the only compilers: `aws-lc-sys` and SQLite compile C for the target, which needs Apple's SDK. Push to the pull request and read the job's log.
+
+Code that only calls Apple's frameworks can be type-checked before that, on Linux or in WSL, which spares a wait for a Mac: a scratch crate with the real files, a few stubs for the rest of the app, `objc2` and `block2` with their `gnustep-2-1` feature, and copies of the framework crates (`[patch.crates-io]`) without their `#[link(… kind = "framework")]` lines. `cargo clippy --all-targets` then checks the types, tests included, in seconds. It neither links nor runs anything.

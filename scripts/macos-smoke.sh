@@ -2,7 +2,7 @@
 # Tries the macOS app built by `.github/workflows/macos-app.yml` (#371), since nobody on the project
 # owns a Mac: signature, launch as from the Finder, bundled mpv started and
 # answering, menus, keyboard and window as a person would use them, mpv stopped when the app is
-# killed.
+# killed, then started again on a Mac in French.
 # Usage: bash scripts/macos-smoke.sh <Seaglass.app> <folder for the screenshots and the log>
 set -euo pipefail
 
@@ -122,5 +122,24 @@ for _ in $(seq 10); do
 done
 [ -z "$(mpv_pid)" ] || fail "mpv outlives a crash of the app"
 echo "mpv stopped with the app"
+
+echo "==> on a Mac in French"
+# As the system passes an app the language chosen for it. `LANG` stays unset, as from the Finder.
+open -n --env TIDAL_CLIENT_ID=smoke-test "$app" --args -AppleLanguages "(fr)"
+for _ in $(seq 60); do
+    [ -n "$(mpv_pid)" ] && break
+    sleep 1
+done
+main=$(app_pid)
+[ -n "$main" ] || fail "the app does not start again after a crash"
+sleep 5
+menus=$(ui 'get name of menu bar items of menu bar 1')
+echo "$menus"
+case "$menus" in *Commandes*) ;; *) problem "the menus are not in French" ;; esac
+shot 6-french
+
+# Outside a bundle, the app does without notifications (`integrations/notify/center.rs`). This one is
+# in a bundle.
+if grep -q 'not in an app bundle' "$log"; then problem "the app does not see its own bundle"; fi
 
 [ "$problems" -eq 0 ] || fail "$problems problem(s) above"

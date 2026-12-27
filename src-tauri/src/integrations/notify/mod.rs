@@ -5,9 +5,12 @@
 //! - Windows: WinRT toast (`toast.rs`), under the app's AUMID, which the NSIS installer sets on the
 //!   Start menu shortcut. The click arrives as long as the app runs (`Activated`).
 //! - Linux: `org.freedesktop.Notifications` over D-Bus (`dbus.rs`), `default` action.
+//! - macOS: `UNUserNotificationCenter` (`center.rs`); macOS asks the user for the permission.
 //! - Android: "New releases" channel (`ReleaseNotifications.kt`); the click goes through
 //!   `ShareActivity`, like a shared link.
 
+#[cfg(target_os = "macos")]
+mod center;
 #[cfg(target_os = "linux")]
 mod dbus;
 #[cfg(windows)]
@@ -43,9 +46,11 @@ pub async fn show(app: &AppHandle, notice: Notice) {
         let _ = app;
         android(notice).await
     };
-    #[cfg(not(any(windows, target_os = "linux", target_os = "android")))]
+    // Failures are known later, and logged there.
+    #[cfg(target_os = "macos")]
     let result: Result<(), String> = {
-        let _ = (app, notice);
+        let _ = app;
+        center::show(notice);
         Ok(())
     };
     if let Err(e) = result {
@@ -53,8 +58,14 @@ pub async fn show(app: &AppHandle, notice: Notice) {
     }
 }
 
+/// macOS: receives the clicks on the notifications, from `setup`.
+#[cfg(target_os = "macos")]
+pub fn listen(app: &AppHandle) {
+    center::listen(app);
+}
+
 /// Click on a desktop notification: window in the foreground, page opened by the UI.
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(desktop)]
 fn clicked(app: &AppHandle, target: LinkTarget) {
     super::tray::show_main(app);
     crate::commands::link::open(app, target);
@@ -77,8 +88,8 @@ async fn android(notice: Notice) -> Result<(), String> {
         .map(|_| ())
 }
 
-/// Asks for the permission to show notifications (Android 13+), when the setting is turned on;
-/// elsewhere, nothing to ask.
+/// Asks for the permission to show notifications (Android 13+, macOS), when the setting is turned
+/// on; elsewhere, nothing to ask.
 pub fn request_permission(app: &AppHandle) {
     #[cfg(target_os = "android")]
     {
@@ -93,6 +104,8 @@ pub fn request_permission(app: &AppHandle) {
             }
         });
     }
+    #[cfg(target_os = "macos")]
+    center::authorize(|| {});
     #[cfg(not(target_os = "android"))]
     let _ = app;
 }

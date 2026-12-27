@@ -111,7 +111,16 @@ fn system() -> Lang {
     }
 }
 
-#[cfg(not(any(windows, target_os = "android")))]
+/// macOS (#371): an app started from the Finder has no `LANG`. First language of the system's list,
+/// or the one chosen for the app in System Settings.
+#[cfg(target_os = "macos")]
+fn system() -> Lang {
+    objc2_foundation::NSLocale::preferredLanguages()
+        .firstObject()
+        .map_or(Lang::En, |code| from_code(&code.to_string()))
+}
+
+#[cfg(not(any(windows, target_os = "android", target_os = "macos")))]
 fn system() -> Lang {
     let var = ["LC_ALL", "LC_MESSAGES", "LANG"]
         .iter()

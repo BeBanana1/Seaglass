@@ -1,19 +1,14 @@
 //! System integrations: they receive a summary of the player's state (`NowPlaying`) and send their
 //! actions (media keys…) back to the actor as `Cmd`s.
 
-// Outside Windows, Linux and Android (macOS…), no integration consumes `NowPlaying`: without this,
-// clippy `-D warnings` would fail on dead code.
-#![cfg_attr(
-    not(any(windows, target_os = "linux", target_os = "android")),
-    allow(dead_code)
-)]
-
 #[cfg(any(target_os = "android", test))]
 pub mod car;
 #[cfg(desktop)]
 pub mod discord;
 #[cfg(desktop)]
 pub mod hotkeys;
+#[cfg(any(target_os = "macos", test))]
+pub mod media_center;
 #[cfg(any(target_os = "android", test))]
 pub mod media_session;
 #[cfg(desktop)]
@@ -85,6 +80,8 @@ pub struct Observers {
     pub thumbbar: Option<thumbbar::ThumbBarHandle>,
     #[cfg(target_os = "linux")]
     pub mpris: Option<mpris::MprisHandle>,
+    #[cfg(target_os = "macos")]
+    pub media_center: Option<media_center::MediaCenterHandle>,
     #[cfg(desktop)]
     pub tray: Option<tray::TrayHandle>,
     #[cfg(desktop)]
@@ -112,6 +109,10 @@ impl Observers {
             let l = self.mpris.is_some();
             #[cfg(not(target_os = "linux"))]
             let l = false;
+            #[cfg(target_os = "macos")]
+            let m = self.media_center.is_some();
+            #[cfg(not(target_os = "macos"))]
+            let m = false;
             #[cfg(desktop)]
             let d = self.discord.is_some();
             #[cfg(not(desktop))]
@@ -120,7 +121,7 @@ impl Observers {
             let a = self.media_session.is_some();
             #[cfg(not(target_os = "android"))]
             let a = false;
-            w || l || d || a
+            w || l || m || d || a
         };
         if !needs_now_playing {
             return;
@@ -133,6 +134,10 @@ impl Observers {
         #[cfg(target_os = "linux")]
         if let Some(mpris) = &self.mpris {
             mpris.update(now_playing.clone());
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(center) = &self.media_center {
+            center.update(&now_playing);
         }
         #[cfg(desktop)]
         if let Some(discord) = &self.discord {

@@ -81,6 +81,43 @@ zbus = "5"
 # macOS (#371): tokens in the Keychain. Without a backend, `keyring` only has an in-memory store.
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3", features = ["apple-native"] }
+# Apple's frameworks (#371). `objc2`, `block2` and `objc2-foundation`: the versions pulled in by
+# Tauri. The other two bring no other crate: only the classes used are enabled.
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSArray",
+    "NSData",
+    "NSDictionary",
+    "NSError",
+    "NSGeometry",
+    "NSLocale",
+    "NSObject",
+    "NSProcessInfo",
+    "NSString",
+    "NSValue",
+    "objc2-core-foundation",
+] }
+objc2-media-player = { version = "0.3", default-features = false, features = [
+    "std",
+    "block2",
+    "MPMediaItem",
+    "MPNowPlayingInfoCenter",
+    "MPRemoteCommand",
+    "MPRemoteCommandCenter",
+    "MPRemoteCommandEvent",
+] }
+objc2-user-notifications = { version = "0.3", default-features = false, features = [
+    "std",
+    "block2",
+    "UNNotification",
+    "UNNotificationContent",
+    "UNNotificationRequest",
+    "UNNotificationResponse",
+    "UNNotificationTrigger",
+    "UNUserNotificationCenter",
+] }
 
 [target.'cfg(windows)'.dependencies]
 # Same version as the one pulled in by Tauri: nothing extra to compile.

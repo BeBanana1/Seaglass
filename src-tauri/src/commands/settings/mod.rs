@@ -304,7 +304,7 @@ async fn store_and_apply(
 ) -> CmdResult<()> {
     save(state, settings).await?;
     set_language_now(app, state, settings.language.resolve()).await;
-    // New release notifications turned on: Android 13+ asks for the permission.
+    // New release notifications turned on: Android 13+ and macOS ask for the permission.
     if settings.release_notifications && !crate::commands::feed_alerts::enabled() {
         crate::integrations::notify::request_permission(app);
     }

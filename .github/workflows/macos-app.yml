@@ -1,7 +1,7 @@
 # The macOS app (#371, docs/macos.md): built with the bundled mpv, then tried on the runner by
 # scripts/macos-smoke.sh, since nobody on the project owns a Mac.
-# - On a PR that touches how it is built, how mpv is started or its menus: only a check, with the
-#   screenshots and the log attached to the run. The app has no TIDAL client id, so it is not kept.
+# - On a PR that touches how it is built, how mpv is started or what only macOS runs: only a check,
+#   with the screenshots and the log attached to the run. The app has no TIDAL client id, so it is not kept.
 # - By hand (Actions › macOS app › Run workflow): the app for the testers, attached to the run. Needs
 #   the repository secrets `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`, the values of the
 #   maintainer's `.env`, which every published build holds too.
@@ -21,7 +21,10 @@ on:
       - "src-tauri/src/mpv/process.rs"
       - "src-tauri/src/mpv/lifeline.rs"
       - "src-tauri/Info.plist"
+      - "src-tauri/src/i18n.rs"
+      - "src-tauri/src/integrations/media_center/**"
       - "src-tauri/src/integrations/menu_bar.rs"
+      - "src-tauri/src/integrations/notify/center.rs"
       - "src-tauri/src/integrations/tray.rs"
 
 # A PR's code must not be able to write to the repository.
