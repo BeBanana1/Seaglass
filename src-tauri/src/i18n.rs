@@ -139,7 +139,7 @@ fn system() -> Lang {
 }
 
 /// `fr`, `fr_CH.UTF-8`, `fr-FR`… → French; everything else → English.
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg_attr(any(windows, target_os = "macos"), allow(dead_code))]
 fn from_code(code: &str) -> Lang {
     known(code).unwrap_or(Lang::En)
 }
