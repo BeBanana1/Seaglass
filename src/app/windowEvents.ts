@@ -39,9 +39,10 @@ export function onFocusChange(shell: Shell, e: FocusEvent) {
 export function onKeydown(shell: Shell, e: KeyboardEvent) {
   const target = e.target instanceof Element ? e.target : null;
   const typing = target?.closest("input, textarea, [contenteditable]") != null;
+  const shortcut = pressed(e);
   // Window full screen (gitea#131), separate from "Now playing"; Esc leaves it first, like a
   // video, then closes the view on the second press.
-  if (e.key === "F11" && !platform.mobile) {
+  if (shortcut === "fullscreen" && !platform.mobile) {
     e.preventDefault();
     runAction("window.fullscreen");
     return;
@@ -53,7 +54,6 @@ export function onKeydown(shell: Shell, e: KeyboardEvent) {
     else if (!menu.open && !picker.request && !trackInfo.track) selection.clear();
     return;
   }
-  const shortcut = pressed(e);
   // Interface size (gitea#337), as in a browser; Android has its own setting.
   if (
     !platform.mobile &&
