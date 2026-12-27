@@ -15,6 +15,9 @@
 //! the current executable as its target and replace the bare binary with an AppImage: updates
 //! are disabled there (`supported`).
 //!
+//! macOS (#371): the plugin swaps the whole `.app` for the one in a signed `.app.tar.gz`, then the
+//! app restarts itself. Where it cannot (`replaceable_app`), Settings says to move the app.
+//!
 //! Address (gitea#452): `latest.json` of the compiled folder (`servers::update_base`), absent from
 //! `tauri.conf.json`. Public key (gitea#489): compiled too (`servers::updater_pubkey`,
 //! passed to the plugin in `lib.rs`). Without an address or a key, nothing is checked. The periodic
@@ -116,20 +119,48 @@ impl UpdateState {
 }
 
 /// True if the app can update itself: Windows (NSIS installer), Linux
-/// launched from an AppImage. Not macOS yet (#371): the manifest has no version for it.
+/// launched from an AppImage, macOS from an app that can be replaced.
 pub fn supported(app: &AppHandle) -> bool {
     #[cfg(target_os = "linux")]
     return app.env().appimage.is_some();
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
     {
         let _ = app;
-        cfg!(windows)
+        std::env::current_exe().is_ok_and(|exe| replaceable_app(&exe))
     }
+    #[cfg(windows)]
+    {
+        let _ = app;
+        true
+    }
+}
+
+/// macOS (#371): true if `exe` belongs to an app the plugin can replace. Not outside a `.app`
+/// (`tauri dev`): the plugin would replace the build folder. Not in the two places macOS mounts
+/// read-only: the disk image, where the app is at the root of a volume, and the copy it runs when
+/// the app is opened from where the browser put it ("App Translocation").
+#[cfg(any(target_os = "macos", test))]
+fn replaceable_app(exe: &std::path::Path) -> bool {
+    let bundle = exe
+        .parent()
+        .filter(|dir| dir.ends_with("Contents/MacOS"))
+        .and_then(|dir| dir.parent()?.parent())
+        .filter(|app| app.extension().is_some_and(|e| e == "app"));
+    let Some(bundle) = bundle else {
+        return false;
+    };
+    let folder = bundle.parent();
+    let at_volume_root =
+        folder.and_then(|dir| dir.parent()) == Some(std::path::Path::new("/Volumes"));
+    !at_volume_root && !bundle.iter().any(|part| part == "AppTranslocation")
 }
 
 pub fn spawn(app: AppHandle, mpv: Arc<ProcessGuard>) {
     if !supported(&app) {
-        tracing::info!("automatic updates disabled: macOS, or app launched outside an AppImage");
+        tracing::info!(
+            "automatic updates disabled: launched outside an AppImage (Linux), or from a place \
+             where the app cannot be replaced (macOS)"
+        );
         return;
     }
     if cfg!(debug_assertions) && std::env::var(ENDPOINT_ENV).is_err() {
@@ -279,8 +310,8 @@ pub fn update_status(state: State<'_, UpdateState>) -> Option<UpdateInfo> {
     state.info()
 }
 
-/// Installs right away. Windows: the installer closes the app then restarts it. Linux:
-/// the AppImage is replaced, then the app restarts (queue saved and mpv stopped by
+/// Installs right away. Windows: the installer closes the app then restarts it. Linux and macOS:
+/// the AppImage or the `.app` is replaced, then the app restarts (queue saved and mpv stopped by
 /// `RunEvent::Exit`, as on close).
 #[tauri::command]
 pub fn install_update(app: AppHandle, state: State<'_, UpdateState>) -> Result<(), String> {
@@ -295,13 +326,14 @@ pub fn install_update(app: AppHandle, state: State<'_, UpdateState>) -> Result<(
         }
         return Err(message);
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(not(windows))]
     app.request_restart();
     Ok(())
 }
 
 /// Message of an installation failure. Linux: an AppImage stored in a folder without
-/// write permission (`/opt`, read-only USB stick…) cannot be replaced.
+/// write permission (`/opt`, read-only USB stick…) cannot be replaced. macOS: the plugin asks for
+/// an administrator's password there, which the user can refuse.
 fn install_error(app: &AppHandle, e: tauri_plugin_updater::Error) -> String {
     #[cfg(target_os = "linux")]
     if let tauri_plugin_updater::Error::Io(io) = &e
@@ -320,6 +352,54 @@ fn install_error(app: &AppHandle, e: tauri_plugin_updater::Error) -> String {
             dir
         );
     }
+    #[cfg(target_os = "macos")]
+    if let tauri_plugin_updater::Error::Io(io) = &e
+        && matches!(
+            io.kind(),
+            std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::ReadOnlyFilesystem
+        )
+    {
+        tracing::warn!("installing the update: {io}");
+        return tr(
+            "macOS n'a pas laissé remplacer Seaglass. Placer l'app dans le dossier Applications, ou télécharger la nouvelle version à la main",
+            "macOS did not let Seaglass be replaced. Put the app in the Applications folder, or download the new version manually",
+        )
+        .into();
+    }
     let _ = app;
     e.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::replaceable_app;
+
+    #[test]
+    fn a_mac_app_is_replaced_only_where_it_can_be() {
+        let replaceable = |app: &str| replaceable_app(Path::new(app));
+        assert!(replaceable(
+            "/Applications/Seaglass.app/Contents/MacOS/seaglass"
+        ));
+        assert!(replaceable(
+            "/Users/me/Applications/Seaglass.app/Contents/MacOS/seaglass"
+        ));
+        // On another disk, but not at its root.
+        assert!(replaceable(
+            "/Volumes/Disk/Apps/Seaglass.app/Contents/MacOS/seaglass"
+        ));
+        // Opened from the disk image.
+        assert!(!replaceable(
+            "/Volumes/Seaglass/Seaglass.app/Contents/MacOS/seaglass"
+        ));
+        // Opened from the downloads folder.
+        assert!(!replaceable(
+            "/private/var/folders/ab/cd/T/AppTranslocation/0A1B/d/Seaglass.app/Contents/MacOS/seaglass"
+        ));
+        // `tauri dev`.
+        assert!(!replaceable(
+            "/src/seaglass/src-tauri/target/debug/seaglass"
+        ));
+    }
 }

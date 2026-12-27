@@ -1,5 +1,6 @@
-# Password of the updater signing key, shared by release.ps1 (Windows installer) and
-# release-linux.ps1 (AppImage, gitea#314): both are signed with the same key.
+# Password of the updater signing key, shared by release.ps1 (Windows installer),
+# release-linux.ps1 (AppImage, gitea#314) and release-macos.ps1 (update archive, #371): all are
+# signed with the same key.
 # Load with ". (Join-Path $PSScriptRoot 'signing-key.ps1')"; uses the script's Fail.
 
 # Password of the key (gitea#87): TAURI_SIGNING_PRIVATE_KEY_PASSWORD (session), otherwise the

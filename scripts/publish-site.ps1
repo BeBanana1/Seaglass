@@ -6,7 +6,7 @@
   Astro, then moves the inline code out of the pages for the server's CSP), then copies
   site/dist/ to SEAGLASS_SITE_DEST. The download page reads /downloads.json, written here
   (#232) from the manifests of the latest release (`<SEAGLASS_UPDATE_BASE_URL>/<platform>.json`
-  for windows, android and linux: the GitHub release's attachments, or a server folder), so
+  for windows, android, linux and macos: the GitHub release's attachments, or a server folder), so
   visitors make no request to GitHub. A platform without its manifest gets no card; none at
   all stops the publication. `release-all.ps1 -Publish` runs this script after the release.
   The app demo (/try/, #28) is built after the site, into site/dist/try/: the app's own
@@ -75,14 +75,14 @@ function Build-Demo($ref, $out) {
 
 # The download page's data (#232): each platform's manifest of the latest release, read from
 # the address built into the app (for GitHub, `releases/latest/download/` redirects to the
-# release marked Latest), written to $path as { windows, android, linux }. A missing manifest
+# release marked Latest), written to $path as { windows, android, linux, macos }. A missing manifest
 # (404) leaves its platform out. Returns the platforms written.
 function Write-Downloads($path) {
     $base = Get-ReleaseSetting 'SEAGLASS_UPDATE_BASE_URL'
     if (-not $base) { Fail "SEAGLASS_UPDATE_BASE_URL is not set (environment or .env): the download page reads its manifests there" }
     $base = $base.TrimEnd('/')
     $downloads = [ordered]@{}
-    foreach ($id in 'windows', 'android', 'linux') {
+    foreach ($id in 'windows', 'android', 'linux', 'macos') {
         $url = "$base/$id.json"
         # To a file: GitHub serves attachments as application/octet-stream, which
         # Invoke-WebRequest would hand back as bytes.

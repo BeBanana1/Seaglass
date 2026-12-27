@@ -1,5 +1,5 @@
-# Desktop updater manifest (release/latest.json), written by release.ps1 and
-# release-linux.ps1 (gitea#314): a single function, so that one does not erase the other.
+# Desktop updater manifest (release/latest.json), written by release.ps1, release-linux.ps1
+# (gitea#314) and release-macos.ps1 (#371): a single function, so that one does not erase the others.
 # Load after build-stamp.ps1; uses the script's $root and Fail.
 #
 # The manifest only describes the given version, with one entry per platform whose build is
@@ -7,10 +7,12 @@
 # an entry of an older version, which the updater would install.
 #   windows-x86_64 : release/<version>/Seaglass_<version>_x64-setup.exe(.sig)
 #   linux-x86_64   : release/<version>/Seaglass_<version>_amd64.AppImage(.sig)
+#   darwin-aarch64 : release/<version>/Seaglass_<version>_aarch64.app.tar.gz(.sig)
 
 $UpdaterPlatforms = [ordered]@{
     'windows-x86_64' = @{ stamp = 'windows'; file = { param($v) "Seaglass_${v}_x64-setup.exe" } }
     'linux-x86_64'   = @{ stamp = 'linux'; file = { param($v) "Seaglass_${v}_amd64.AppImage" } }
+    'darwin-aarch64' = @{ stamp = 'macos'; file = { param($v) "Seaglass_${v}_aarch64.app.tar.gz" } }
 }
 
 # True if the last build of the platform is of this version and of this tree state.
