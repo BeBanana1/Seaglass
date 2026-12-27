@@ -1,0 +1,1 @@
+- Queue: going back with Previous past a track added to the queue, then forward again, no longer plays the following track twice (#382).

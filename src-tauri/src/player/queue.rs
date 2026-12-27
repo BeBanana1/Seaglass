@@ -129,10 +129,13 @@ impl Queue {
             self.order = (0..self.context.len()).collect();
             self.pos = head;
         }
+        self.drop_recalled_ahead();
     }
 
+    /// Repeat All leads the cursor to every track of the context, those behind it included.
     pub fn set_repeat(&mut self, repeat: Repeat) {
         self.repeat = repeat;
+        self.drop_recalled_ahead();
     }
 
     /// "Play next".
@@ -315,7 +318,8 @@ impl Queue {
     ///
     /// - Manual queue: the tracks before it are removed, those after it stay.
     /// - Rest of the context: the cursor jumps to it, in the current play order (repeat
-    ///   All included); the manual queue is kept and comes right after it.
+    ///   All included); the manual queue is kept and comes right after it, except a recalled
+    ///   track that the cursor now leads to.
     ///
     /// Skipped tracks do not go into the history; the track left does.
     pub fn jump_to(&mut self, part: QueuePart, index: usize, id: TrackId) -> Option<TrackId> {
@@ -335,6 +339,7 @@ impl Queue {
                 self.push_history();
                 self.pos = p;
                 self.current = Some(Entry::new(id, Origin::Context));
+                self.drop_recalled_ahead();
                 Some(id)
             }
         }
@@ -358,6 +363,7 @@ impl Queue {
     /// A context track moves the cursor back, so that Next returns to the track left.
     /// Otherwise, the track left is put back at the head of the manual queue: in its place if
     /// it came from the queue, recalled (discarded by a new context) if from elsewhere (gitea#166).
+    /// A track recalled that way leaves the manual queue once the cursor leads to it again.
     pub fn previous(&mut self) -> Option<TrackId> {
         let mut entry = self.history.pop()?;
         if entry.in_context() {
@@ -375,7 +381,26 @@ impl Queue {
             }
         }
         self.current = Some(entry);
+        self.drop_recalled_ahead();
         Some(entry.id)
+    }
+
+    /// Removes from the manual queue the context tracks recalled by Previous that the rest of the
+    /// context holds: they would play twice (#382). To call whenever the cursor, the play order or
+    /// the repeat mode changes.
+    ///
+    /// Those the cursor does not lead to stay, so that Next still returns to them. So does the one
+    /// under the cursor while the current track comes from elsewhere: Next only reaches what
+    /// follows it.
+    fn drop_recalled_ahead(&mut self) {
+        if !self.manual.iter().any(|e| e.in_context()) {
+            return;
+        }
+        let on_cursor = self.current.is_some_and(Entry::in_context);
+        let returned_to = self.context_at_cursor().filter(|_| !on_cursor);
+        let ahead = self.upcoming_context(usize::MAX);
+        self.manual
+            .retain(|e| !e.in_context() || Some(e.id) == returned_to || !ahead.contains(&e.id));
     }
 
     pub fn manual(&self) -> impl Iterator<Item = TrackId> + '_ {
