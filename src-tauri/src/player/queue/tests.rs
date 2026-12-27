@@ -310,6 +310,92 @@ fn titles_recalled_by_previous_return_with_next_then_drop_with_new_context() {
     assert_eq!(drain(&mut q), vec![50, 21, 22]);
 }
 
+/// #384: the list holds the same track twice, Previous took the first one for the other.
+#[test]
+fn previous_returns_to_the_right_one_of_two_identical_tracks() {
+    let list = || [1, 2, 1, 3, 4].map(TrackId).to_vec();
+    let mut q = Queue::default();
+    q.set_context(list(), 0, None, &mut rng());
+    (0..3).for_each(|_| assert!(q.advance().is_some()));
+    assert_eq!(q.current(), Some(TrackId(3)));
+    assert_eq!(q.previous(), Some(TrackId(1)));
+    assert_eq!(drain(&mut q), vec![3, 4]);
+
+    // From any track, whatever the play order, even once it changed.
+    for shuffle in [false, true] {
+        let mut q = Queue::default();
+        q.set_shuffle(shuffle, &mut rng());
+        q.set_context(list(), 0, None, &mut rng());
+        let played = Vec::from_iter(q.play_order(10).iter().map(|t| t.0));
+        drain(&mut q);
+        for step in (0..played.len() - 1).rev() {
+            assert_eq!(q.previous(), Some(TrackId(played[step])));
+            assert_eq!(drain(&mut q.clone()), played[step + 1..]);
+        }
+    }
+    let mut q = Queue::default();
+    q.set_context(list(), 2, None, &mut rng());
+    q.advance(); // history: the second 1; current: 3
+    q.set_shuffle(true, &mut rng());
+    q.set_shuffle(false, &mut rng());
+    assert_eq!(q.previous(), Some(TrackId(1)));
+    assert_eq!(drain(&mut q), vec![3, 4]);
+}
+
+/// #384: a track of the previous list was taken for the one of the new list, and everything
+/// before it was skipped.
+#[test]
+fn previous_into_a_replaced_list_that_shares_a_track_skips_nothing() {
+    let mut q = Queue::default();
+    q.set_context(ids(0..3), 0, None, &mut rng());
+    let new = [5, 6, 0, 7].map(TrackId).to_vec();
+    q.set_context(new, 0, Some(PlaySource::LikedTracks), &mut rng());
+    assert_eq!(q.previous(), Some(TrackId(0)));
+    assert_eq!(q.source(), None);
+    assert_eq!(drain(&mut q), vec![5, 6, 0, 7]);
+
+    // The same list, started again further back.
+    let mut q = Queue::default();
+    q.set_context(ids(0..5), 3, None, &mut rng());
+    q.set_context(ids(0..5), 1, None, &mut rng());
+    assert_eq!(q.previous(), Some(TrackId(3)));
+    assert_eq!(drain(&mut q), vec![1, 2, 3, 4]);
+}
+
+/// #384: a radio may hold a track heard long ago (`RADIO_RECENT`).
+#[test]
+fn previous_past_the_start_of_a_radio_skips_nothing() {
+    let mut q = Queue::default();
+    q.set_context(ids(0..150), 0, None, &mut rng());
+    drain(&mut q);
+    assert!(q.extend_with_radio(TrackId(149), &[3, 200, 201].map(TrackId)));
+    while q.current() != Some(TrackId(3)) {
+        assert!(q.previous().is_some());
+    }
+    let next: Vec<u64> = (4..150).chain([3, 200, 201]).collect();
+    assert_eq!(drain(&mut q), next);
+}
+
+/// #384: a track recalled while the cursor is on another one with the same id does not take
+/// its place in the list.
+#[test]
+fn recalled_track_is_not_taken_for_an_identical_one() {
+    let mut q = Queue::default();
+    q.set_context([1, 2, 1].map(TrackId).to_vec(), 2, None, &mut rng());
+    q.set_repeat(Repeat::All);
+    q.add_to_queue(TrackId(50));
+    q.advance();
+    assert_eq!(q.advance(), Some(TrackId(1))); // the first one, back at the start
+    q.set_repeat(Repeat::Off);
+    q.previous();
+    assert_eq!(q.previous(), Some(TrackId(1))); // the last one
+    assert_eq!(drain(&mut q), vec![50, 1]);
+    q.add_to_queue(TrackId(60));
+    q.advance();
+    assert_eq!(q.previous(), Some(TrackId(1)));
+    assert_eq!(drain(&mut q), vec![60]);
+}
+
 /// #382: going back past a track of the manual queue, then forward again, played the track of
 /// the list that follows it twice.
 #[test]
@@ -502,7 +588,9 @@ fn a_recalled_track_is_never_also_ahead_in_the_list() {
     for seed in 0..300 {
         let mut rng = StdRng::seed_from_u64(seed);
         let mut q = Queue::default();
-        q.set_context(ids(0..6), 0, None, &mut rng);
+        // Every other time, a list that holds the same tracks twice (#384).
+        let list = [ids(0..6), [0, 1, 0, 2, 1, 3].map(TrackId).to_vec()];
+        q.set_context(list[seed as usize % 2].clone(), 0, None, &mut rng);
         for step in 0..60 {
             let back_from = q.current.filter(|c| c.in_context());
             let op = rng.random_range(0..12);
@@ -521,11 +609,10 @@ fn a_recalled_track_is_never_also_ahead_in_the_list() {
                 }
             }
             let on_cursor = q.current.is_some_and(Entry::in_context);
-            let next_returns_to = q.context_at_cursor().filter(|_| !on_cursor);
-            let ahead = q.upcoming_context(100);
+            let next_returns_to = q.order.get(q.pos).copied().filter(|_| !on_cursor);
             for e in q.manual.iter().filter(|e| e.in_context()) {
                 assert!(
-                    Some(e.id) == next_returns_to || !ahead.contains(&e.id),
+                    e.index == next_returns_to || !q.upcoming().any(|i| e.index == Some(i)),
                     "seed {seed}, step {step}, operation {op}: {q:?}"
                 );
             }
@@ -560,6 +647,36 @@ fn reads_queue_saved_before_origin() {
     assert_eq!(q.manual().map(|t| t.0).collect::<Vec<_>>(), vec![50, 60]);
     q.set_context(ids(10..12), 0, None, &mut rng());
     assert_eq!(q.manual().map(|t| t.0).collect::<Vec<_>>(), vec![50, 60]);
+}
+
+/// #384: a queue saved before has no index, the first track with the same id is taken. The other
+/// way, an older version only knows these origins, and ignores the fields it does not know.
+#[test]
+fn context_index_is_optional_in_a_saved_queue() {
+    let mut q = Queue::default();
+    q.set_context([1, 2, 1, 3].map(TrackId).to_vec(), 2, None, &mut rng());
+    q.add_to_queue(TrackId(50));
+    q.advance();
+    q.add_to_queue(TrackId(60));
+    let mut json = serde_json::to_value(&q).unwrap();
+    assert_eq!(
+        json["history"],
+        serde_json::json!([{"id": 1, "origin": "context", "index": 2}])
+    );
+    assert_eq!(
+        json["current"],
+        serde_json::json!({"id": 50, "origin": "manual"})
+    );
+    json["history"][0]["from_a_later_version"] = true.into();
+    let mut back: Queue = serde_json::from_value(json.clone()).unwrap();
+    assert_eq!(back, q);
+    assert_eq!(back.previous(), Some(TrackId(1)));
+    assert_eq!(drain(&mut back), vec![50, 60, 3]);
+
+    json["history"][0].as_object_mut().unwrap().remove("index");
+    let mut old: Queue = serde_json::from_value(json).unwrap();
+    assert_eq!(old.previous(), Some(TrackId(1)));
+    assert_eq!(drain(&mut old), vec![50, 60, 2, 1, 3]);
 }
 
 #[test]
