@@ -11,6 +11,7 @@ import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
 import androidx.appcompat.app.AppCompatActivity
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -83,6 +84,7 @@ class SeaglassPlugin(private val first: Activity) : Plugin(first) {
     override fun onDestroy(activity: AppCompatActivity) {
         login?.takeIf { it.first === activity }?.second?.invoke()
         QrScanner.abandon(activity)
+        LocalNetwork.abandon(activity)
     }
 
     override fun onResume(activity: AppCompatActivity) {
@@ -170,6 +172,23 @@ class SeaglassPlugin(private val first: Activity) : Plugin(first) {
         activity.runOnUiThread {
             ReleaseNotifications.requestPermission(activity)
             invoke.resolve()
+        }
+    }
+
+    /** The user links or uses the computer (#385): Android 17's local network permission, asked
+     *  for if it is missing. `{granted}`. */
+    @Command
+    fun requestLocalNetwork(invoke: Invoke) {
+        val activity = live() as? ComponentActivity ?: return invoke.reject(NO_ACTIVITY)
+        activity.runOnUiThread {
+            // Destroyed meanwhile: no prompt would ever answer.
+            if (activity.isFinishing || activity.isDestroyed) {
+                invoke.reject(NO_ACTIVITY)
+                return@runOnUiThread
+            }
+            LocalNetwork.request(activity) { granted ->
+                invoke.resolve(JSObject().apply { put("granted", granted) })
+            }
         }
     }
 

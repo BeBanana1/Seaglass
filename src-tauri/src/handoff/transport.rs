@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
-use super::{Link, sealed};
+use super::{Link, local_network, sealed};
 use crate::i18n::{tr, trf};
 use crate::jam::remote::RelayRoute;
 
@@ -90,7 +90,9 @@ impl Link {
                 answer => (answer, true),
             },
         };
-        let (status, body) = answer.map_err(|_| unreachable_pc())?;
+        let Ok((status, body)) = answer else {
+            return Err(not_reached().await);
+        };
         if status == 200 {
             return Ok((body, via_lan));
         }
@@ -280,11 +282,12 @@ impl RemoteError {
         matches!(self, Self::RemoteDisabled | Self::CodeRefused)
     }
 
-    pub fn message(&self) -> String {
+    pub async fn message(&self) -> String {
         match self {
+            Self::Unreachable if local_network::missing().await => local_network::refused(),
             Self::Unreachable => tr(
-                "ordinateur injoignable sur le réseau local : vérifiez que le téléphone et l'ordinateur sont sur le même Wi-Fi avec Seaglass ouvert",
-                "computer unreachable on the local network: check that the phone and computer are on the same Wi-Fi with Seaglass open",
+                "ordinateur injoignable sur le réseau local : vérifiez que le téléphone et l'ordinateur sont sur le même Wi-Fi avec Seaglass ouvert, que l'adresse est toujours celle de Réglages › Connexions › Télécommande sur l'ordinateur, et que son pare-feu autorise Seaglass",
+                "computer unreachable on the local network: check that the phone and computer are on the same Wi-Fi with Seaglass open, that the address is still the one in Settings › Connections › Remote on the computer, and that its firewall allows Seaglass",
             )
             .to_owned(),
             Self::RemoteDisabled => tr(
@@ -314,10 +317,19 @@ struct ErrorBody {
     error: String,
 }
 
+/// Message for a call that got no answer: Android may be the one blocking it (#385).
+pub(super) async fn not_reached() -> String {
+    if local_network::missing().await {
+        local_network::refused()
+    } else {
+        unreachable_pc()
+    }
+}
+
 pub(super) fn unreachable_pc() -> String {
     tr(
-        "ordinateur injoignable : il doit être allumé avec Seaglass ouvert (et sur le même réseau tant qu'il n'y a pas été joint une fois)",
-        "computer unreachable: it must be on with Seaglass open (and on the same network until it has been reached there once)",
+        "ordinateur injoignable : il doit être allumé avec Seaglass ouvert et autorisé par son pare-feu (et sur le même réseau tant qu'il n'y a pas été joint une fois)",
+        "computer unreachable: it must be on with Seaglass open and allowed by its firewall (and on the same network until it has been reached there once)",
     )
     .to_owned()
 }

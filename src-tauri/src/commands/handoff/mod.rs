@@ -57,7 +57,9 @@ pub async fn handoff_pull(
     state: State<'_, AppState>,
     remote: State<'_, RemoteControlState>,
 ) -> CmdResult<()> {
-    handoff::pull(&linked().await?, &state.player).await?;
+    let link = linked().await?;
+    handoff::local_network::ask(&app).await;
+    handoff::pull(&link, &state.player).await?;
     remote.select_phone(&app);
     handoff::history::spawn(&app, None);
     Ok(())
@@ -71,6 +73,7 @@ pub async fn handoff_push(
     remote: State<'_, RemoteControlState>,
 ) -> CmdResult<()> {
     let link = linked().await?;
+    handoff::local_network::ask(&app).await;
     let via_lan = handoff::push(&link, &state.player).await?;
     if via_lan && let Ok(view) = link.fetch_remote_view_lan().await {
         remote.select_computer(&app, link, Some(view));
@@ -98,6 +101,7 @@ pub async fn set_playback_target(
         PlaybackTarget::Phone => Ok(remote.select_phone(&app)),
         PlaybackTarget::Computer => {
             let link = linked().await?;
+            handoff::local_network::ask(&app).await;
             Ok(remote.select_computer(&app, link, None))
         }
     }
