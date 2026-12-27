@@ -14,10 +14,13 @@ base=$SEAGLASS_UPDATE_BASE_URL
 app=/Applications/Seaglass.app
 name=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$built/Contents/Info.plist")
 log="$HOME/Library/Logs/dev.seaglass.app/seaglass.log"
+
+fail() { echo "::error::$*"; exit 1; }
+# Before anything else: `finish` deletes it.
+[ ! -e "$app" ] || fail "$app is already there"
 work=$(mktemp -d)
 mkdir "$work/served"
 
-fail() { echo "::error::$*"; exit 1; }
 app_pid() { pgrep -o -f "^$app/Contents/MacOS/$name" || true; }
 installed() { /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist"; }
 # until_true <seconds> <command>: true as soon as the command is.
@@ -38,6 +41,7 @@ finish() {
     [ "$status" -eq 0 ] || cat "${log%.log}.old.log" "$log" 2>/dev/null || true
     pkill -9 -f "^$app/Contents/" || true
     [ -z "$server" ] || kill "$server" || true
+    rm -rf "$app" "$work" || true
     exit "$status"
 }
 trap finish EXIT
@@ -77,7 +81,6 @@ check_installed() {
     echo "version $1 installed"
 }
 
-[ ! -e "$app" ] || fail "$app is already there"
 ditto "$built" "$app"
 python3 -m http.server --bind 127.0.0.1 --directory "$work/served" "${base##*:}" 2> "$out/server.log" &
 server=$!

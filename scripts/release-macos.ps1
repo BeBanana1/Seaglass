@@ -6,11 +6,11 @@
   Only a Mac can build the app: GitHub does it (`.github/workflows/macos-app.yml`, started by
   this script), and the updater's key stays on this PC.
   1. Checks the git tree, the version and that this commit is on GitHub.
-  2. Starts the workflow on this commit, or takes the run already started for it, and waits. A run
-     for which GitHub found no Mac is started again, up to 3 times.
+  2. Starts the workflow on this commit, or takes the last run started for it, and waits. A run
+     for which GitHub found no Mac is started again, up to 3 times; any other failure stops here.
   3. Downloads its files and refuses them unless they are of this commit and this version, with
      this update address, this public key and every service set in this PC's `.env`.
-  4. Signs the update archive (same key as Windows and Linux, `signing-key.ps1`) and puts the
+  4. Signs the update archive (same key as Windows and Linux, `signing-key.ps1`), then puts the
      files to publish in `release/`:
        release/macos.json                                     read by the download page
        release/<version>/Seaglass_<version>_aarch64.dmg
@@ -21,7 +21,8 @@
      release-linux.ps1 does.
 
   -StartOnly stops once the workflow is started: release-all.ps1 does it first, so that the Mac
-  works while the PC builds the other platforms.
+  works while the PC builds the other platforms. If the last run of this commit failed, it starts
+  a new one.
   -Rebuild starts a new run even if this commit has one (after changing a repository secret).
   -PublishOnly skips steps 2 to 4 and publishes the last build, if it was made on this commit.
 
@@ -130,8 +131,10 @@ function Start-ReleaseRun {
     Fail "the run started on GitHub cannot be found: did '$branch' move? See https://github.com/$repo/actions/workflows/$workflow"
 }
 
-# True if the run ended because GitHub found no Mac for it: no step of its job was ever run.
+# True if the run ended because GitHub found no Mac for it: no step of its job was ever run. The run
+# has then failed, its job alone is "cancelled"; a run cancelled by someone is left alone.
 function Test-NoRunner($run) {
+    if ($run.conclusion -ne 'failure') { return $false }
     $jobs = Get-GitHubJson "repos/$repo/actions/runs/$($run.id)/jobs"
     if (-not $jobs -or -not $jobs.jobs) { return $false }
     -not @($jobs.jobs | Where-Object { $_.runner_name -or $_.steps })
@@ -142,11 +145,16 @@ function Wait-ReleaseRun($run) {
     $deadline = (Get-Date).AddMinutes(120)
     $retries = 0
     $shown = ''
+    # Attempt waited for: GitHub can go on describing the previous one for a while after a rerun.
+    $attempt = $run.run_attempt
     while ($true) {
-        if ($run.status -eq 'completed') {
+        if ($run.run_attempt -lt $attempt) {
+            # Not the new attempt yet.
+        } elseif ($run.status -eq 'completed') {
             if ($run.conclusion -eq 'success') { return $run }
             if ($retries -ge 3 -or -not (Test-NoRunner $run)) {
-                Fail "the macOS build ended with '$($run.conclusion)': $($run.html_url)"
+                Fail ("the macOS build ended with '$($run.conclusion)': $($run.html_url)`n" +
+                    "    For a new one: powershell -File scripts/release-macos.ps1 -Rebuild")
             }
             $retries++
             Write-Host "    GitHub found no Mac, asking again ($retries of 3)" -ForegroundColor Yellow
@@ -156,6 +164,7 @@ function Wait-ReleaseRun($run) {
             $code = $LASTEXITCODE
             $ErrorActionPreference = $previousPreference
             if ($code -ne 0) { Fail "could not start the run again: $($run.html_url)" }
+            $attempt = $run.run_attempt + 1
         } elseif ($run.status -ne $shown) {
             $shown = $run.status
             Write-Host "    $(Get-Date -Format 'HH:mm') $shown"
@@ -206,7 +215,12 @@ if (-not $PublishOnly) {
         Write-Host "    as $(Use-GitHubToken)"
         $run = $null
         if (-not $Rebuild) {
-            $run = @(Get-ReleaseRuns | Where-Object { $_.status -ne 'completed' -or $_.conclusion -eq 'success' })[0]
+            # The last one, even failed: Wait-ReleaseRun says why, rather than a new run hiding it.
+            $run = @(Get-ReleaseRuns)[0]
+            if ($StartOnly -and $run -and $run.status -eq 'completed' -and $run.conclusion -ne 'success') {
+                Write-Host "    the last run ended with '$($run.conclusion)': $($run.html_url)"
+                $run = $null
+            }
         }
         if ($run) {
             Write-Host "    run already there ($($run.status)): $($run.html_url)"
@@ -251,31 +265,36 @@ if (-not $PublishOnly) {
     Write-Host "    built on $($head.Substring(0, 8)), $version"
 
     # --- 4. Signature and files to publish --------------------------------------------------
+    # Signed where it was downloaded: github-release.ps1 attaches whatever is in release\<version>\.
     Step "signature of the update"
-    New-Item -ItemType Directory -Force $out | Out-Null
-    Remove-Item $dmgOut, $archiveOut, $sigOut -ErrorAction SilentlyContinue
-    Move-Item (Join-Path $download $dmgName), (Join-Path $download $archiveName) $out
+    $dmg = Join-Path $download $dmgName
+    $archive = Join-Path $download $archiveName
+    $sig = "$archive.sig"
     $signArgs = @('tauri', 'signer', 'sign', '--app-version', $version)
     # An empty variable is a missing one under PowerShell 5.1: Tauri would ask for the password.
     if (-not $keyPassword) { $signArgs += '--password=' }
     $env:TAURI_SIGNING_PRIVATE_KEY = (Get-Content $keyPath -Raw).Trim()
     $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $keyPassword
     try {
-        pnpm @signArgs $archiveOut | Out-Null
+        pnpm @signArgs $archive | Out-Null
         $signExit = $LASTEXITCODE
     } finally {
         Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY, Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue
         $keyPassword = $null
     }
-    if ($signExit -ne 0 -or -not (Test-Path $sigOut)) { Fail "the update could not be signed" }
+    if ($signExit -ne 0 -or -not (Test-Path $sig)) { Fail "the update could not be signed" }
     # `tauri build` compares the two keys for the other platforms, `signer sign` does not.
-    if ((Get-MinisignKeyId (Get-Content $sigOut -Raw)) -ne (Get-MinisignKeyId $env:SEAGLASS_UPDATER_PUBKEY)) {
+    if ((Get-MinisignKeyId (Get-Content $sig -Raw)) -ne (Get-MinisignKeyId $env:SEAGLASS_UPDATER_PUBKEY)) {
         Fail "the private key does not go with the public key built into the app: no update would be accepted"
     }
+    New-Item -ItemType Directory -Force $out | Out-Null
+    Remove-Item $dmgOut, $archiveOut, $sigOut -ErrorAction SilentlyContinue
+    Move-Item $dmg, $archive, $sig $out
 
     Step "manifest"
     # From CHANGELOG.md (#49): macos.json gets macOS's entries, latest.json (shared) the desktop ones.
-    $desktopNotes = if ($Notes) { $Notes } else { Get-ReleaseNotes $version 'desktop' }
+    # The latter with macOS's, whatever the setting: latest.json now announces it.
+    $desktopNotes = if ($Notes) { $Notes } else { Get-ReleaseNotes $version 'desktop' -WithMacos $true }
     if (-not $Notes) { $Notes = Get-ReleaseNotes $version 'macos' }
     $item = Get-Item $dmgOut
     $manifest = [ordered]@{

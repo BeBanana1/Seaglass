@@ -6,7 +6,9 @@
   Called by `release.ps1`, `release-android.ps1`, `release-linux.ps1` or `release-macos.ps1`
   with -Publish, or by `release-all.ps1` once the tag is pushed, or alone if that step failed.
   Nothing is rebuilt: the attachments are the files of the build, taken from `release/` (those
-  that exist; at least the installer, the APK, the AppImage or the macOS disk image):
+  that exist; at least the installer, the APK, the AppImage or the macOS disk image). Those of
+  macOS are left out if they were built on another commit than the tag's: a release made without
+  macOS (`-SkipMacos`) can find older ones there.
     release/<version>/Seaglass_<version>_x64-setup.exe
     release/<version>/Seaglass_<version>_x64-setup.exe.sig   (if it exists)
     release/latest.json                       (only if it describes this version)
@@ -69,6 +71,7 @@ $tag = "v$Version"
 # No default value (gitea#489).
 . (Join-Path $PSScriptRoot 'release-env.ps1')
 . (Join-Path $PSScriptRoot 'github-token.ps1')
+. (Join-Path $PSScriptRoot 'build-stamp.ps1')
 $repo = Get-ReleaseSetting 'SEAGLASS_GITHUB_REPO'
 if (-not $repo) { Fail "SEAGLASS_GITHUB_REPO is required (environment or .env)" }
 
@@ -86,6 +89,15 @@ function Read-Manifest([string]$name) {
         return $null
     }
     @{ name = $name; manifest = $manifest; notes = $manifest.notes }
+}
+
+# False if the platform's files of $Version come from another commit than the tag's, or from a build
+# that did not finish. The stamp only tells of the last build: the files of an older version pass.
+function Test-BuiltFromTag([string]$platform) {
+    $path = Get-BuildStampPath $platform
+    if (-not (Test-Path $path)) { return $false }
+    $stamp = Get-Content $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    $stamp.version -ne $Version -or $stamp.commit -eq (git rev-parse -q --verify "$tag^{commit}")
 }
 
 $packages = @()
@@ -123,7 +135,9 @@ if (Test-Path $appImage) {
     }
 }
 $dmg = Join-Path $root "release\$Version\Seaglass_${Version}_aarch64.dmg"
-if (Test-Path $dmg) {
+if ((Test-Path $dmg) -and -not (Test-BuiltFromTag 'macos')) {
+    Write-Host "    macOS files not built from $tag`: not attached" -ForegroundColor Yellow
+} elseif (Test-Path $dmg) {
     $packages += $dmg
     $update = Join-Path $root "release\$Version\Seaglass_${Version}_aarch64.app.tar.gz"
     $packages += @($update, "$update.sig" | Where-Object { Test-Path $_ })
