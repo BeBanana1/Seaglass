@@ -54,11 +54,14 @@ describe("CSS that WebKit draws like Chromium (#371)", () => {
   it("mixes near-greys in oklch without their hue", () => {
     // Chromium ignores the hue of a color under a chroma of about 0.02, WebKit does not.
     const found = offenders((text) =>
-      calls(text, "color-mix(in oklch,").filter(({ call }) =>
-        (call.match(/#[0-9a-f]{6}\b/gi) ?? []).some((hex) => {
-          const c = chroma(hex);
-          return c > 0.001 && c < 0.025;
-        }),
+      // Prettier may put `in oklch` on a line of its own; it may name how the hue turns.
+      calls(text, "color-mix(").filter(
+        ({ call }) =>
+          /^color-mix\( ?in oklch\b/.test(call) &&
+          (call.match(/#[0-9a-f]{6}\b/gi) ?? []).some((hex) => {
+            const c = chroma(hex);
+            return c > 0.001 && c < 0.025;
+          }),
       ),
     );
     expect(found).toEqual([]);
@@ -73,9 +76,12 @@ describe("CSS that WebKit draws like Chromium (#371)", () => {
   it("repeats thin stripes with a tile, not with a long gradient", () => {
     const found = offenders((text) =>
       calls(text, "repeating-linear-gradient(").filter(({ call }) => {
-        const straight = /\((?:0|90|180|270)deg,/.test(call);
+        // No direction at all: `to bottom`. A slanted one is an angle, or two sides (`to top left`).
+        const slanted = /\( ?(?:(?!(?:0|90|180|270)deg)-?[\d.]+(?:deg|turn|rad)|to \w+ \w+),/.test(
+          call,
+        );
         const lengths = [...call.matchAll(/([\d.]+)px/g)].map((m) => Number(m[1]));
-        return straight && Math.max(...lengths) < 10;
+        return !slanted && lengths.length > 0 && Math.max(...lengths) < 10;
       }),
     ).filter((o) => !o.startsWith("/src/components/ThemePreview.svelte")); // A few stripes only.
     expect(found).toEqual([]);

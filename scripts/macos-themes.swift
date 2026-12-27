@@ -11,8 +11,8 @@ let demo = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let out = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
 let themes = Array(CommandLine.arguments.dropFirst(3))
 let views = [
-    "album": "route=album", "dialog": "route=album&palette=1",
-    "nowplaying": "route=album&nowplaying=1",
+    ("album", "route=album"), ("dialog", "route=album&palette=1"),
+    ("nowplaying", "route=album&nowplaying=1"),
 ]
 
 /// Serves the build under a scheme of its own, as Tauri does.
@@ -38,7 +38,7 @@ final class Files: NSObject, WKURLSchemeHandler {
 }
 
 /// Entrance animations at their end, looping ones on their first frame (as `preview-browser.mjs`).
-/// Returns the font lists of the titles and of the numbers.
+/// Returns the font lists of the titles, of the technical information and of the numbers.
 let still = """
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const loops = (a) => a.effect?.getTiming().iterations === Infinity;
@@ -54,16 +54,19 @@ let still = """
     document.querySelector(".demo-banner")?.remove();
     await sleep(200);
     const css = getComputedStyle(document.documentElement);
-    return ["--display-family", "--font-mono"].map((n) => css.getPropertyValue(n)).join("|");
+    return ["--display-family", "--meta-family", "--font-mono"].map((n) => css.getPropertyValue(n)).join("|");
     """
+
+enum Fonts {
+    static let installed = Set(NSFontManager.shared.availableFontFamilies)
+}
 
 /// First family of a CSS list that this Mac has, or a generic one.
 func font(_ list: Substring) -> String {
-    let installed = Set(NSFontManager.shared.availableFontFamilies)
     let names = list.split(separator: ",").map {
         $0.trimmingCharacters(in: CharacterSet(charactersIn: "\"' \n"))
     }
-    return names.first { installed.contains($0) || !$0.contains(" ") && $0 == $0.lowercased() }
+    return names.first { Fonts.installed.contains($0) || !$0.contains(" ") && $0 == $0.lowercased() }
         ?? "none"
 }
 

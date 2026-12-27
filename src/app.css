@@ -602,7 +602,7 @@
   --display-family: Bahnschrift, "DIN Condensed", "Segoe UI Variable Display", sans-serif;
   --label-transform: uppercase;
   --label-tracking: 0.12em;
-  --meta-family: Bahnschrift, var(--font-ui);
+  --meta-family: Bahnschrift, "DIN Alternate", var(--font-ui);
 }
 
 /* --- Alloy: neo-retro aluminum bodywork (see themes/alloy.css) --------------------- */
@@ -635,7 +635,7 @@
   --display-tracking: 0.01em;
   --label-transform: uppercase;
   --label-tracking: 0.14em;
-  --meta-family: Bahnschrift, var(--font-ui);
+  --meta-family: Bahnschrift, "DIN Alternate", var(--font-ui);
   --focus-ring: 2px solid var(--al-led);
 }
 
