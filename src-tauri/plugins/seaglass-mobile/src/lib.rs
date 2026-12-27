@@ -92,6 +92,12 @@ struct InstallRefused {
     reason: String,
 }
 
+#[cfg(target_os = "android")]
+#[derive(Deserialize)]
+struct Permission {
+    granted: bool,
+}
+
 #[derive(Deserialize)]
 struct ScanResult {
     /// Text read, or absent if the user backed out.
@@ -141,6 +147,18 @@ impl<R: Runtime> Native<R> {
     /// Cancels an in-flight scanner module download before the camera opens (#178).
     pub async fn cancel_qr_scan(&self) -> Result<(), String> {
         self.call("cancelQrScan", ()).await
+    }
+
+    /// Android 17's local network permission (#385): asks for it if it is missing, and returns
+    /// whether the app has it. Always `true` before Android 17. Whether it is granted, without
+    /// asking: [`local_network_granted`].
+    pub async fn request_local_network(&self) -> Result<bool, String> {
+        require_activity()?;
+        self.0
+            .run_mobile_plugin_async::<Permission>("requestLocalNetwork", ())
+            .await
+            .map(|p| p.granted)
+            .map_err(|e| e.to_string())
     }
 
     /// Hands the update APK at `path` to Android, and returns once its confirmation dialog is
@@ -196,6 +214,15 @@ impl<R: Runtime> Native<R> {
             .map(|_| ())
             .map_err(|e| e.to_string())
     }
+}
+
+/// Does the app have Android 17's local network permission (#385)? Never asks for it, and needs
+/// no activity.
+#[cfg(target_os = "android")]
+pub async fn local_network_granted() -> Result<bool, String> {
+    direct::call::<Permission>("localNetwork", serde_json::json!({}))
+        .await
+        .map(|p| p.granted)
 }
 
 /// Shortcut: the app's native bridge.
