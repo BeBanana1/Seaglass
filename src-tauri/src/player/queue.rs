@@ -98,6 +98,7 @@ impl Queue {
     ) -> Option<TrackId> {
         let id = *tracks.get(start)?;
         self.push_history();
+        self.detach_history();
         self.radio = None;
         self.source = source;
         self.order = (0..tracks.len()).collect();
@@ -109,7 +110,7 @@ impl Queue {
         }
         // The tracks recalled by Previous belonged to the previous navigation.
         self.manual.retain(|e| e.queued_by_user());
-        self.current = Some(Entry::new(id, Origin::Context));
+        self.current = Some(Entry::from_context(id, start));
         Some(id)
     }
 
@@ -208,8 +209,9 @@ impl Queue {
         self.pos = 0;
         self.radio = None;
         self.source = None;
+        self.detach_history();
         if let Some(cur) = &mut self.current {
-            cur.origin = Origin::Detached;
+            cur.detach();
         }
         true
     }
@@ -270,9 +272,8 @@ impl Queue {
         self.pos = 0;
         self.radio = Some(seed);
         self.source = None;
-        if let Some(cur) = &mut self.current {
-            cur.origin = Origin::Context;
-        }
+        self.detach_history();
+        self.current = Some(Entry::from_context(seed, 0));
         true
     }
 
@@ -296,8 +297,9 @@ impl Queue {
             self.push_history();
             // Context track recalled by Previous: the cursor did not move and still points
             // to it, unless the context changed since.
-            if entry.in_context() && self.context_at_cursor() != Some(entry.id) {
-                entry.origin = Origin::Detached;
+            let at_cursor = self.order.get(self.pos).copied();
+            if entry.in_context() && !at_cursor.is_some_and(|i| self.is_track(entry, i)) {
+                entry.detach();
             }
             self.current = Some(entry);
             return Some(entry.id);
@@ -305,8 +307,9 @@ impl Queue {
         let p = self.next_pos()?;
         self.push_history();
         self.pos = p;
-        let id = self.context[self.order[p]];
-        self.current = Some(Entry::new(id, Origin::Context));
+        let index = self.order[p];
+        let id = self.context[index];
+        self.current = Some(Entry::from_context(id, index));
         Some(id)
     }
 
@@ -334,7 +337,7 @@ impl Queue {
                 }
                 self.push_history();
                 self.pos = p;
-                self.current = Some(Entry::new(id, Origin::Context));
+                self.current = Some(Entry::from_context(id, self.order[p]));
                 Some(id)
             }
         }
@@ -361,10 +364,10 @@ impl Queue {
     pub fn previous(&mut self) -> Option<TrackId> {
         let mut entry = self.history.pop()?;
         if entry.in_context() {
-            match self.order.iter().position(|&i| self.context[i] == entry.id) {
+            match self.order.iter().position(|&i| self.is_track(entry, i)) {
                 Some(p) => self.pos = p,
-                // Context replaced since: the track is replayed without moving the cursor.
-                None => entry.origin = Origin::Detached,
+                // Not in the context (queue saved before #384): replayed without moving the cursor.
+                None => entry.detach(),
             }
         }
         if let Some(cur) = self.current {
@@ -417,8 +420,18 @@ impl Queue {
         ids
     }
 
-    fn context_at_cursor(&self) -> Option<TrackId> {
-        self.order.get(self.pos).map(|&i| self.context[i])
+    /// `entry`, a context track, is the one at `index` in `context`. Without its own index (queue
+    /// saved before #384), any track with the same id matches.
+    fn is_track(&self, entry: Entry, index: usize) -> bool {
+        self.context[index] == entry.id && entry.index.is_none_or(|i| i == index)
+    }
+
+    /// The context is replaced or emptied: its tracks in the history no longer belong to the new
+    /// one, even those it holds too (#384). Previous replays them without moving the cursor.
+    fn detach_history(&mut self) {
+        for entry in self.history.iter_mut().filter(|e| e.in_context()) {
+            entry.detach();
+        }
     }
 
     fn next_pos(&self) -> Option<usize> {
