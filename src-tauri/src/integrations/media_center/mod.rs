@@ -43,6 +43,15 @@ impl View {
             State::Paused | State::Stopped => self.position,
         }
     }
+
+    /// Same, as given to macOS: not past the end of the track, when its duration is known.
+    fn shown_position(&self, elapsed: f64) -> f64 {
+        let position = self.position_after(elapsed).max(0.0);
+        match &self.media {
+            Some(media) if media.duration > 0.0 => position.min(media.duration),
+            _ => position,
+        }
+    }
 }
 
 /// Last view sent, and when.
@@ -189,6 +198,16 @@ mod tests {
         assert!(!tracker.next(&np, start).unwrap().has_next);
         np.media.as_mut().unwrap().track_id = 2;
         assert!(tracker.next(&np, start).is_some());
+    }
+
+    #[test]
+    fn position_stays_within_the_track() {
+        let start = Instant::now();
+        let mut view = Tracker::default().next(&playing(270.0), start).unwrap();
+        assert_eq!(view.shown_position(4.0), 274.0);
+        assert_eq!(view.shown_position(10.0), 276.0);
+        view.media.as_mut().unwrap().duration = 0.0;
+        assert_eq!(view.shown_position(10.0), 280.0);
     }
 
     #[test]

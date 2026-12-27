@@ -28,7 +28,7 @@ use tauri::AppHandle;
 use tokio::sync::mpsc;
 
 use super::{State, View};
-use crate::integrations::scrobble;
+use crate::integrations::http_client;
 use crate::player::Cmd;
 
 thread_local! {
@@ -123,7 +123,7 @@ async fn download(url: &str) -> Result<Vec<u8>, String> {
         let answer = http.get(url).send().await?.error_for_status()?;
         answer.bytes().await
     };
-    let image = get(scrobble::http_client()?).await;
+    let image = get(http_client()?).await;
     Ok(image.map_err(|e| e.to_string())?.to_vec())
 }
 
@@ -169,7 +169,7 @@ impl Session {
                 );
                 info.insert(
                     MPNowPlayingInfoPropertyElapsedPlaybackTime,
-                    &*NSNumber::new_f64(view.position_after(at.elapsed().as_secs_f64())),
+                    &*NSNumber::new_f64(view.shown_position(at.elapsed().as_secs_f64())),
                 );
                 let rate = if view.state == State::Playing {
                     1.0
@@ -222,14 +222,15 @@ impl Session {
 fn artwork(image: &[u8]) -> Option<Retained<MPMediaItemArtwork>> {
     let data = NSData::with_bytes(image);
     // `NSImage` by name: `objc2-app-kit` would be one more dependency for a single class.
-    // SAFETY: documented signatures. The block owns the image it hands out, and `NSImage` can be
-    // read from any thread.
+    // SAFETY: documented signatures. `NSImage` can be read from any thread, and each call of the block
+    // hands out a reference of its own (autoreleased, as Objective-C expects): macOS may still be
+    // reading the image when the next cover replaces this one.
     unsafe {
         let image: Allocated<AnyObject> = msg_send![class!(NSImage), alloc];
         let image: Option<Retained<AnyObject>> = msg_send![image, initWithData: &*data];
         let image = image?;
         let size: NSSize = msg_send![&*image, size];
-        let handler = RcBlock::new(move |_: NSSize| NonNull::from(&*image));
+        let handler = RcBlock::new(move |_: NSSize| Retained::autorelease_return(image.clone()));
         Some(msg_send![
             MPMediaItemArtwork::alloc(),
             initWithBoundsSize: size,

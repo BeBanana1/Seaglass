@@ -29,9 +29,29 @@ pub mod thumbbar;
 #[cfg(desktop)]
 pub mod tray;
 
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use crate::player::{PlayerState, Repeat};
+
+const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// For the services other than TIDAL (scrobbling) and the covers macOS shows.
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn http_client() -> Result<reqwest::Client, String> {
+    static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            reqwest::Client::builder()
+                .https_only(true)
+                .timeout(HTTP_TIMEOUT)
+                .user_agent(concat!("Seaglass/", env!("CARGO_PKG_VERSION")))
+                .build()
+                .map_err(|e| e.to_string())
+        })
+        .clone()
+}
 
 /// A tap on the Android notification asks for "Now playing" (gitea#163). Kept until the UI takes it:
 /// reopened after a swipe from the recents, the WebView does not exist yet when the request

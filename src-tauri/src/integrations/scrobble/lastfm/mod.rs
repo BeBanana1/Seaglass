@@ -15,9 +15,10 @@ use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::watch;
 
+use super::SendError;
 use super::runner::{Backend, Channel};
-use super::{SendError, http_client};
 use crate::i18n::tr;
+use crate::integrations::http_client;
 use crate::store::Store;
 use crate::tidal::models::Track;
 use api::{AuthError, Credentials, SessionKey};

@@ -87,8 +87,9 @@ fn available() -> bool {
         .unwrap_or(false)
 }
 
-fn identifier(target: &LinkTarget) -> String {
-    serde_json::to_string(target).unwrap_or_default()
+/// Never empty: macOS stops the process on an empty identifier.
+fn identifier(target: &LinkTarget) -> Option<String> {
+    serde_json::to_string(target).ok()
 }
 
 fn target(identifier: &str) -> Option<LinkTarget> {
@@ -125,13 +126,17 @@ pub fn authorize(then: impl Fn() + Send + 'static) {
 }
 
 pub fn show(notice: Notice) {
+    let Some(id) = identifier(&notice.target) else {
+        tracing::warn!("notification not shown: its page has no identifier");
+        return;
+    };
     authorize(move || {
         // No sound: it would play over the music.
         let content = UNMutableNotificationContent::new();
         content.setTitle(&NSString::from_str(&notice.title));
         content.setBody(&NSString::from_str(&notice.body));
         let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
-            &NSString::from_str(&identifier(&notice.target)),
+            &NSString::from_str(&id),
             &content,
             None,
         );
@@ -166,7 +171,7 @@ mod tests {
                 track: None,
             },
         ] {
-            assert_eq!(target(&identifier(&page)), Some(page));
+            assert_eq!(target(&identifier(&page).unwrap()), Some(page));
         }
         assert_eq!(target("something else"), None);
     }
