@@ -160,6 +160,7 @@ async fn io_task<S>(
     let mut latest_pos: Option<MpvEvent> = None;
     let mut latest_cache: Option<MpvEvent> = None;
     let mut next_id: u64 = 1;
+    let mut write_closed = false;
 
     loop {
         let has_outbound_event =
@@ -171,11 +172,15 @@ async fn io_task<S>(
                 next_id += 1;
                 let mut line = json!({ "command": req.command, "request_id": id }).to_string();
                 line.push('\n');
-                if writer.write_all(line.as_bytes()).await.is_err() {
+                // Nothing more is written after a refused write.
+                write_closed = write_closed || writer.write_all(line.as_bytes()).await.is_err();
+                if write_closed {
+                    // mpv is gone, but what it said before is still in the pipe: the loop goes
+                    // on to its end, which comes right after (#391).
                     let _ = req.reply.send(Err(MpvError::Closed));
-                    break;
+                } else {
+                    pending.insert(id, req.reply);
                 }
-                pending.insert(id, req.reply);
             }
             line = lines.next_line() => {
                 let Ok(Some(line)) = line else { break };
@@ -204,10 +209,24 @@ async fn io_task<S>(
             }
         }
     }
+    // Commands now fail at once. The reader of the events sends some too: waiting for a reply
+    // nobody will give, it would not make room in the channel for the events below.
+    drop(requests);
     for (_, reply) in pending.drain() {
         let _ = reply.send(Err(MpvError::Closed));
     }
-    let _ = events_tx.send(MpvEvent::Disconnected).await;
+    // What mpv said before it stopped, in the same order as above: `select!` may have read the
+    // end of the pipe before sending any of it (#391).
+    let last = pending_events
+        .into_iter()
+        .chain(latest_pos)
+        .chain(latest_cache)
+        .chain([MpvEvent::Disconnected]);
+    for ev in last {
+        if events_tx.send(ev).await.is_err() {
+            break;
+        }
+    }
 }
 
 fn reply_result(mut msg: Value) -> Result<Value> {
@@ -324,5 +343,106 @@ mod tests {
             stale < switch,
             "stale position after the track change: {events:?}"
         );
+    }
+
+    /// The pipe closes while the channel is full: what was read before goes out first, in
+    /// order (#391).
+    #[tokio::test]
+    async fn the_last_events_go_out_before_disconnected() {
+        let (client_pipe, mut server_pipe) = tokio::io::duplex(4096);
+        let (events_tx, mut events_rx) = mpsc::channel(1);
+        let (_tx, rx) = mpsc::channel(8);
+        let task = tokio::spawn(io_task(client_pipe, rx, events_tx));
+
+        let lines = [
+            json!({"event": "property-change", "id": 1, "name": "playlist-pos", "data": 0}),
+            json!({"event": "property-change", "id": 2, "name": "time-pos", "data": 205.0}),
+            json!({"event": "property-change", "id": 1, "name": "playlist-pos", "data": 1}),
+            json!({"event": "property-change", "id": 2, "name": "time-pos", "data": 0.5}),
+            json!({"event": "property-change", "id": 11, "name": "demuxer-cache-time", "data": 9.0}),
+        ];
+        for line in lines {
+            server_pipe
+                .write_all(format!("{line}\n").as_bytes())
+                .await
+                .unwrap();
+        }
+        drop(server_pipe);
+
+        let mut events = Vec::new();
+        while let Some(ev) = events_rx.recv().await {
+            events.push(ev);
+        }
+        assert_eq!(
+            events,
+            [
+                MpvEvent::Property(Property::PlaylistPos(Some(0))),
+                MpvEvent::Property(Property::TimePos(Some(205.0))),
+                MpvEvent::Property(Property::PlaylistPos(Some(1))),
+                MpvEvent::Property(Property::TimePos(Some(0.5))),
+                MpvEvent::Property(Property::DemuxerCacheTime(Some(9.0))),
+                MpvEvent::Disconnected,
+            ]
+        );
+        task.await.unwrap();
+    }
+
+    /// A command refused because mpv has just stopped does not lose what mpv said before
+    /// (#391). Several rounds: `select!` takes the command first two times out of three (its
+    /// start is drawn among the three branches, and the disabled one falls through to it).
+    #[tokio::test]
+    async fn a_refused_command_does_not_lose_the_last_events() {
+        for _ in 0..50 {
+            let (client_pipe, mut server_pipe) = tokio::io::duplex(4096);
+            let (events_tx, mut events_rx) = mpsc::channel(8);
+            let (tx, rx) = mpsc::channel(8);
+            let task = tokio::spawn(io_task(client_pipe, rx, events_tx));
+            let handle = MpvHandle { tx };
+            server_pipe
+                .write_all(b"{\"event\": \"file-loaded\"}\n")
+                .await
+                .unwrap();
+            drop(server_pipe);
+
+            let reply = handle.command(json!(["stop"])).await;
+            assert!(matches!(reply, Err(MpvError::Closed)));
+            assert_eq!(events_rx.recv().await, Some(MpvEvent::FileLoaded));
+            assert_eq!(events_rx.recv().await, Some(MpvEvent::Disconnected));
+            task.await.unwrap();
+        }
+    }
+
+    /// The last events wait for room in a channel nobody reads: commands fail at once all the
+    /// same, and the task ends with the reader (#391).
+    #[tokio::test]
+    async fn a_full_channel_holds_neither_commands_nor_the_end() {
+        let (client_pipe, mut server_pipe) = tokio::io::duplex(4096);
+        let (events_tx, events_rx) = mpsc::channel(1);
+        let (tx, rx) = mpsc::channel(8);
+        let task = tokio::spawn(io_task(client_pipe, rx, events_tx));
+        let handle = MpvHandle { tx };
+
+        for _ in 0..3 {
+            server_pipe
+                .write_all(b"{\"event\": \"file-loaded\"}\n")
+                .await
+                .unwrap();
+        }
+        drop(server_pipe);
+
+        let limit = Duration::from_secs(2);
+        // The first one is taken by the loop, the second comes after its end.
+        for _ in 0..2 {
+            let reply = tokio::time::timeout(limit, handle.command(json!(["stop"])))
+                .await
+                .expect("command held by the full channel");
+            assert!(matches!(reply, Err(MpvError::Closed)));
+        }
+        assert!(!task.is_finished());
+        drop(events_rx);
+        tokio::time::timeout(limit, task)
+            .await
+            .expect("task held by the full channel")
+            .unwrap();
     }
 }
