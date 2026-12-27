@@ -55,4 +55,10 @@ describe("displayKeys", () => {
     expect(displayKeys("Super+Digit5")).toBe("Win + 5");
     expect(displayKeys("Ctrl+Alt+Space", "Espace")).toBe("Ctrl + Alt + Espace");
   });
+
+  it("uses the symbols of macOS there", () => {
+    expect(displayKeys("Ctrl+Alt+KeyL", "Space", true)).toBe("⌃⌥L");
+    expect(displayKeys("Shift+Super+ArrowUp", "Space", true)).toBe("⇧⌘↑");
+    expect(displayKeys("Ctrl+Alt+Space", "Espace", true)).toBe("⌃⌥Espace");
+  });
 });

@@ -2,7 +2,8 @@
 // system's display language); the UI only picks the dictionary to show.
 //
 // Strings are grouped by area in `i18n/`: each file exports `fr` (the source) and `en`, typed
-// on `fr`: a missing or extra key fails `pnpm check`.
+// on `fr`: a missing or extra key fails `pnpm check`. `i18n/mac.ts` replaces the few that macOS
+// says differently.
 
 import { commands, type Lang, type LanguagePref } from "./ipc";
 import * as blindTest from "./i18n/blindTest";
@@ -21,7 +22,9 @@ import * as jam from "./i18n/jam";
 import * as remote from "./i18n/remote";
 import * as handoff from "./i18n/handoff";
 import * as views from "./i18n/views";
+import * as mac from "./i18n/mac";
 import { i18n } from "./i18n/state.svelte";
+import { platform } from "./platform.svelte";
 
 export { i18n, locale, num } from "./i18n/state.svelte";
 
@@ -66,11 +69,20 @@ const en: Dict = {
 };
 
 const dicts: Record<Lang, Dict> = { fr, en };
+const macDicts: Record<Lang, Dict> = {
+  fr: mac.overlay(fr, mac.fr),
+  en: mac.overlay(en, mac.en),
+};
+
+/** Strings of a language, as macOS or the other systems show them. */
+export function dictionary(lang: Lang, onMac: boolean): Dict {
+  return (onMac ? macDicts : dicts)[lang];
+}
 
 /** Strings in the current language: `t.player.play`, `t.common.tracks(12)`. Read in a
  *  template or a `$derived`, it follows language changes. */
 export const t: Dict = new Proxy({} as Dict, {
-  get: (_, key) => dicts[i18n.lang][key as keyof Dict],
+  get: (_, key) => dictionary(i18n.lang, platform.mac)[key as keyof Dict],
 });
 
 function apply(lang: Lang) {

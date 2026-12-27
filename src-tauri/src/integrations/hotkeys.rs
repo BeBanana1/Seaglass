@@ -101,9 +101,13 @@ fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
             .find(|(id, _)| *id == shortcut.id())
             .map(|(_, a)| *a)
     });
-    let Some(action) = action else {
-        return;
-    };
+    if let Some(action) = action {
+        run(app, action);
+    }
+}
+
+/// Runs an action, for a shortcut or an item of the macOS menu bar (#371).
+pub(super) fn run(app: &AppHandle, action: GlobalAction) {
     let cmd = match action {
         GlobalAction::PlayPause => Cmd::TogglePause,
         GlobalAction::Next => Cmd::Next,

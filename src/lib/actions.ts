@@ -1,11 +1,12 @@
 // Single registry of the app's actions (gitea#412): the command palette lists them with
 // their shortcut, and the keyboard shortcuts of `App.svelte` run them through `runAction`.
 // An action added here appears in the palette; its shortcut, if it has one, is declared
-// in `shortcut` (displayed text) and recognized in `App.svelte`.
+// in `shortcut` (displayed text) and recognized in `shortcuts.ts` and `app/windowEvents.ts`.
 
 import { commands, type Repeat, type Theme } from "./ipc";
 import { t } from "./i18n.svelte";
 import { platform } from "./platform.svelte";
+import { shortcutLabel } from "./shortcuts";
 import { THEME_INFO } from "./themes";
 import { player, stepVolume } from "./stores/player.svelte";
 import { sleepScope } from "./stores/queue.svelte";
@@ -37,7 +38,7 @@ export interface Action {
   /** Label in the current language (read when the palette opens). */
   label: () => string;
   keywords?: string[];
-  /** Shortcut shown in the palette (recognized by `App.svelte`); a function if it is translated. */
+  /** Shortcut shown in the palette; a function if it depends on the language or the system. */
   shortcut?: string | (() => string);
   /** Offered only when true (signed in, desktop, track playing...). */
   available?: () => boolean;
@@ -164,7 +165,7 @@ export const ACTIONS: Action[] = [
     group: "go",
     label: () => a().settings,
     keywords: ["settings", "options", "preferences"],
-    shortcut: "Ctrl+,",
+    shortcut: () => shortcutLabel("settings"),
     run: () => {
       context.closeNowPlaying();
       openSettings();
@@ -209,7 +210,7 @@ export const ACTIONS: Action[] = [
     group: "go",
     label: () => a().back,
     keywords: ["back", "retour"],
-    shortcut: "Alt+←",
+    shortcut: () => shortcutLabel("back"),
     available: canGoBack,
     run: back,
   },
@@ -218,7 +219,7 @@ export const ACTIONS: Action[] = [
     group: "go",
     label: () => a().forward,
     keywords: ["forward", "next page", "suivant", "avancer"],
-    shortcut: "Alt+→",
+    shortcut: () => shortcutLabel("forward"),
     available: canGoForward,
     run: forward,
   },
@@ -278,7 +279,7 @@ export const ACTIONS: Action[] = [
     group: "playback",
     label: () => a().volumeUp,
     keywords: ["volume"],
-    shortcut: "Ctrl+↑",
+    shortcut: () => shortcutLabel("volumeUp"),
     available: session,
     run: () => stepVolume(1),
   },
@@ -287,7 +288,7 @@ export const ACTIONS: Action[] = [
     group: "playback",
     label: () => a().volumeDown,
     keywords: ["volume"],
-    shortcut: "Ctrl+↓",
+    shortcut: () => shortcutLabel("volumeDown"),
     available: session,
     run: () => stepVolume(-1),
   },
@@ -346,7 +347,7 @@ export const ACTIONS: Action[] = [
     group: "window",
     label: () => a().miniPlayer,
     keywords: ["mini", "player"],
-    shortcut: "Ctrl+M",
+    shortcut: () => shortcutLabel("mini"),
     available: () => session() && desktop(),
     run: () => commands.openMiniPlayer(),
   },
@@ -355,7 +356,7 @@ export const ACTIONS: Action[] = [
     group: "window",
     label: () => a().fullscreen,
     keywords: ["fullscreen"],
-    shortcut: "F11",
+    shortcut: () => shortcutLabel("fullscreen"),
     available: desktop,
     run: toggleFullscreen,
   },
@@ -364,7 +365,7 @@ export const ACTIONS: Action[] = [
     group: "window",
     label: () => a().zoomIn,
     keywords: ["zoom", "taille"],
-    shortcut: "Ctrl++",
+    shortcut: () => shortcutLabel("zoomIn"),
     available: desktop,
     run: () => stepZoom(1),
   },
@@ -373,7 +374,7 @@ export const ACTIONS: Action[] = [
     group: "window",
     label: () => a().zoomOut,
     keywords: ["zoom", "taille"],
-    shortcut: "Ctrl+-",
+    shortcut: () => shortcutLabel("zoomOut"),
     available: desktop,
     run: () => stepZoom(-1),
   },
@@ -382,7 +383,7 @@ export const ACTIONS: Action[] = [
     group: "window",
     label: () => a().zoomReset,
     keywords: ["zoom", "taille"],
-    shortcut: "Ctrl+0",
+    shortcut: () => shortcutLabel("zoomReset"),
     available: desktop,
     run: () => stepZoom(0),
   },

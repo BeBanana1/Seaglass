@@ -10,21 +10,25 @@ use super::super::CmdResult;
 #[cfg(desktop)]
 use super::super::err;
 
-/// The app's platform, so the UI picks its layout (touch on Android) and hides settings
-/// that do not apply. Decided at compile time.
+/// The app's platform, so the UI picks its layout (touch on Android), its keys (⌘ on macOS, #371)
+/// and hides settings that do not apply. Decided at compile time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Platform {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, not(target_os = "macos")))]
     Desktop,
+    #[cfg(target_os = "macos")]
+    MacOs,
     #[cfg(mobile)]
     Android,
 }
 
 #[tauri::command]
 pub async fn platform() -> CmdResult<Platform> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, not(target_os = "macos")))]
     return Ok(Platform::Desktop);
+    #[cfg(target_os = "macos")]
+    return Ok(Platform::MacOs);
     #[cfg(mobile)]
     Ok(Platform::Android)
 }

@@ -2,7 +2,7 @@
 //! `tauri-plugin-opener`. The URLs are fixed here: the UI only picks a page, never an
 //! address, and has no permission of the plugin.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 
@@ -11,7 +11,7 @@ use super::{CmdResult, err};
 const REPO: &str = "https://github.com/BeBanana1/Seaglass";
 const WEBSITE: &str = "https://seaglass.bebanana.ch";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
     test,
@@ -47,7 +47,11 @@ impl ProjectPage {
 
 #[tauri::command]
 pub async fn open_project_page(app: AppHandle, page: ProjectPage) -> CmdResult<()> {
-    app.opener().open_url(page.url(), None::<&str>).map_err(err)
+    open(&app, page).map_err(err)
+}
+
+pub(crate) fn open(app: &AppHandle, page: ProjectPage) -> Result<(), tauri_plugin_opener::Error> {
+    app.opener().open_url(page.url(), None::<&str>)
 }
 
 #[cfg(test)]

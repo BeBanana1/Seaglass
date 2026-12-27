@@ -9,6 +9,7 @@
   import { initUi } from "../lib/stores/ui.svelte";
   import { initLanguage, t } from "../lib/i18n.svelte";
   import { coverSmall, fullTitle } from "../lib/format";
+  import { pressed } from "../lib/shortcuts";
   import Icon from "../components/Icon.svelte";
   import LikeButton from "../components/LikeButton.svelte";
 
@@ -55,7 +56,7 @@
 
   function onKeydown(e: KeyboardEvent) {
     const target = e.target instanceof Element ? e.target : null;
-    if (e.key === "Escape" || (e.ctrlKey && e.key.toLowerCase() === "m")) {
+    if (e.key === "Escape" || pressed(e) === "mini") {
       e.preventDefault();
       back();
     } else if (e.key === " " && !target?.closest("button")) {

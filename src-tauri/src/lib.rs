@@ -90,6 +90,8 @@ pub fn run() {
             let ui_settings = commands::settings::load_from(store.as_deref());
             i18n::set(ui_settings.language.resolve());
             ui_settings.apply_to_backend();
+            #[cfg(target_os = "macos")]
+            integrations::menu_bar::install(app.handle());
             // Before the page asks for it (#310), after the language, which the requests follow.
             tidal.restore_at_launch();
             app.state::<handoff::remote::RemoteControlState>()
@@ -409,6 +411,16 @@ pub fn run() {
                 _app.state::<Arc<ProcessGuard>>().kill();
                 _app.state::<UpdateState>().install_on_exit();
             }
+            // Click on the Dock icon (#371) with no window on screen: closed, minimized, or the app
+            // started hidden.
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } = _event
+            {
+                tray::show_main(_app);
+            }
             #[cfg(target_os = "android")]
             android::keep_alive(_app, &_event);
         });
@@ -425,6 +437,11 @@ pub(crate) fn flush_player(app: &tauri::AppHandle) {
 /// Desktop plugins and window behavior.
 #[cfg(desktop)]
 fn platform_builder(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    // Our own menus (#371), put in place once the language is known.
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .enable_macos_default_menu(false)
+        .on_menu_event(|app, event| integrations::menu_bar::on_event(app, &event));
     builder
         // A single instance (gitea#83): launching Seaglass again, for example while it is minimized to
         // the notification area, shows the existing window again instead of opening a second
@@ -459,6 +476,13 @@ fn platform_builder(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
                 if window.label() == "main" && tray::hide_on_close() =>
             {
                 api.prevent_close();
+                // A full screen window hidden alone would leave its empty space on screen: the whole
+                // app is hidden, as with ⌘H, and macOS goes back to the desktop.
+                #[cfg(target_os = "macos")]
+                if window.is_fullscreen().unwrap_or(false) {
+                    let _ = window.app_handle().hide();
+                    return;
+                }
                 let _ = window.hide();
                 integrations::page_visibility::sync_main(window.app_handle());
             }

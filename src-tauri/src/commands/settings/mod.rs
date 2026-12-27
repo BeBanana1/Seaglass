@@ -175,8 +175,11 @@ pub enum Motion {
     ts(export, export_to = "../../src/lib/bindings/")
 )]
 pub enum CloseAction {
-    #[default]
+    #[cfg_attr(not(target_os = "macos"), default)]
     Quit,
+    /// Hides the window, the app keeps running. By default on macOS (#371), where closing a window
+    /// does not quit: its Dock icon shows it again.
+    #[cfg_attr(target_os = "macos", default)]
     Tray,
 }
 
@@ -300,7 +303,7 @@ async fn store_and_apply(
     settings: &UiSettings,
 ) -> CmdResult<()> {
     save(state, settings).await?;
-    set_language_now(state, settings.language.resolve()).await;
+    set_language_now(app, state, settings.language.resolve()).await;
     // New release notifications turned on: Android 13+ asks for the permission.
     if settings.release_notifications && !crate::commands::feed_alerts::enabled() {
         crate::integrations::notify::request_permission(app);
@@ -359,13 +362,17 @@ pub async fn language() -> CmdResult<Lang> {
 /// Saves the language setting, applies it to the backend's messages and to the `locale` of
 /// TIDAL requests, and returns the effective language.
 #[tauri::command]
-pub async fn set_language(state: State<'_, AppState>, language: LanguagePref) -> CmdResult<Lang> {
+pub async fn set_language(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    language: LanguagePref,
+) -> CmdResult<Lang> {
     let _guard = UI_SETTINGS_LOCK.lock().await;
     let mut settings = read_to_change(&state).await?;
     settings.language = language;
     save(&state, &settings).await?;
     let lang = language.resolve();
-    set_language_now(&state, lang).await;
+    set_language_now(&app, &state, lang).await;
     // Translated labels of the icon's shortcuts (gitea#335).
     super::shortcuts::sync(&settings.pins);
     crate::integrations::notify_car_library_changed("root");
@@ -374,12 +381,17 @@ pub async fn set_language(state: State<'_, AppState>, language: LanguagePref) ->
 
 /// Language of the backend's messages; when it changes, the player's observers redraw their
 /// labels at once (tray menu, thumbnail toolbar), not at the next change of the player (#269).
-async fn set_language_now(state: &AppState, lang: Lang) {
+/// The menu bar of macOS (#371) follows too.
+async fn set_language_now(app: &AppHandle, state: &AppState, lang: Lang) {
     if i18n::current() == lang {
         return;
     }
     i18n::set(lang);
     let _ = state.player.send(crate::player::Cmd::Relabel).await;
+    #[cfg(target_os = "macos")]
+    crate::integrations::menu_bar::refresh(app);
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
 }
 
 /// Saves the order and hiding of the sections shown on the home page (in screen order);
@@ -503,8 +515,15 @@ mod tests {
     }
 
     #[test]
-    fn close_action_defaults_to_quit() {
+    fn close_action_default_follows_the_system() {
         let s: UiSettings = serde_json::from_str(r#"{"theme":"studio"}"#).unwrap();
+        let expected = if cfg!(target_os = "macos") {
+            CloseAction::Tray
+        } else {
+            CloseAction::Quit
+        };
+        assert_eq!(s.close_action, expected);
+        let s: UiSettings = serde_json::from_str(r#"{"closeAction":"quit"}"#).unwrap();
         assert_eq!(s.close_action, CloseAction::Quit);
         let s: UiSettings = serde_json::from_str(r#"{"closeAction":"tray"}"#).unwrap();
         assert_eq!(s.close_action, CloseAction::Tray);

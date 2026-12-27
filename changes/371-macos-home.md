@@ -1,0 +1,1 @@
+- macOS: ⌘ shortcuts, menus in the app's language, and closing the window keeps the music playing: the Dock shows it again (#371).
