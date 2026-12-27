@@ -325,10 +325,11 @@ async fn volume_sender_loop(
                     let _ = app.emit(EVENT, &snap);
                 }
                 if err.is_fatal() {
-                    set_error(&inner, &app, generation, &err, true);
+                    set_error(&inner, &app, generation, &err, true).await;
                     return;
                 }
-                tracing::warn!("remote volume step failed: {}", err.message());
+                let message = err.message().await;
+                tracing::warn!("remote volume step failed: {message}");
                 if should_retry {
                     tokio::time::sleep(VOLUME_COALESCE).await;
                     continue;

@@ -26,11 +26,30 @@ pub(super) enum Origin {
 pub(super) struct Entry {
     pub id: TrackId,
     pub origin: Origin,
+    /// Index in `context` of a track that comes from it: the list may hold the same id several
+    /// times (#384). `None` for the other origins, and in a queue saved by an older version.
+    pub index: Option<usize>,
 }
 
 impl Entry {
     pub fn new(id: TrackId, origin: Origin) -> Self {
-        Self { id, origin }
+        Self {
+            id,
+            origin,
+            index: None,
+        }
+    }
+
+    pub fn from_context(id: TrackId, index: usize) -> Self {
+        Self {
+            index: Some(index),
+            ..Self::new(id, Origin::Context)
+        }
+    }
+
+    /// The context was replaced, or the cursor no longer points to this track.
+    pub fn detach(&mut self) {
+        *self = Self::new(self.id, Origin::Detached);
     }
 
     pub fn in_context(self) -> bool {
@@ -53,6 +72,8 @@ impl Entry {
 struct WrittenEntry {
     id: TrackId,
     origin: Origin,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    index: Option<usize>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     suggested: bool,
 }
@@ -67,6 +88,7 @@ impl From<Entry> for WrittenEntry {
             } else {
                 entry.origin
             },
+            index: entry.index,
             suggested,
         }
     }
@@ -82,6 +104,8 @@ enum StoredEntry {
     Full {
         id: TrackId,
         origin: Option<Origin>,
+        #[serde(default)]
+        index: Option<usize>,
         #[serde(default)]
         from_context: bool,
         #[serde(default)]
@@ -101,6 +125,7 @@ impl From<StoredEntry> for Entry {
             StoredEntry::Full {
                 id,
                 origin,
+                index,
                 from_context,
                 suggested: false,
             } => {
@@ -109,7 +134,10 @@ impl From<StoredEntry> for Entry {
                 } else {
                     Origin::Manual
                 };
-                Self::new(id, origin.unwrap_or(legacy))
+                Self {
+                    index,
+                    ..Self::new(id, origin.unwrap_or(legacy))
+                }
             }
         }
     }

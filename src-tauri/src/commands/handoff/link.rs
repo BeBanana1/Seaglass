@@ -366,6 +366,7 @@ fn scanned_link(text: &str) -> CmdResult<Link> {
 /// The PC pinned to sealed calls stays pinned when linked again: only "Unlink" drops it.
 async fn link_with(app: &AppHandle, link: Link) -> CmdResult<LinkInfo> {
     let link = link.relinking(handoff::pinned_base().await?.as_deref());
+    handoff::local_network::ask(app).await;
     link.check_new().await?;
     handoff::save(&link).await?;
     // Path through the relay (gitea#430), learned here on the local network.
