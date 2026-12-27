@@ -48,7 +48,7 @@ impl Suggestions {
         self.since = self.since.saturating_add(1);
     }
 
-    /// Previous went back to another track of the list.
+    /// Previous left a track of the list: it counts again when it starts again.
     pub(super) fn track_undone(&mut self) {
         self.since = self.since.saturating_sub(1);
     }
@@ -517,6 +517,31 @@ mod tests {
         assert!(q.suggestion_playing());
         q.advance();
         assert!(!q.wants_suggestion(), "one track since the suggestion");
+    }
+
+    /// Going back then forward counts every track once, also across the user's own tracks.
+    #[test]
+    fn previous_and_next_across_the_users_queue_keep_the_count() {
+        let mut q = shuffled(None);
+        q.add_to_queue(TrackId(50));
+        q.advance();
+        q.advance();
+        assert_eq!(q.suggestions.since, 2);
+        assert_eq!(q.previous(), Some(TrackId(50)));
+        assert_eq!(q.suggestions.since, 1, "the track left is no longer heard");
+        q.advance();
+        assert_eq!(q.suggestions.since, 2);
+        assert!(!q.wants_suggestion());
+        q.previous();
+        q.previous();
+        assert_eq!(q.suggestions.since, 1, "back on the first track");
+
+        // Back from the first track of a list to the one before it.
+        let mut q = shuffled(None);
+        q.set_context(ids(20..25), 0, None, &mut rng());
+        q.previous();
+        q.advance();
+        assert_eq!(q.suggestions.since, 1);
     }
 
     #[test]

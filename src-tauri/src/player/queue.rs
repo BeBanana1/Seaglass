@@ -316,6 +316,9 @@ impl Queue {
             if entry.in_context() && self.context_at_cursor() != Some(entry.id) {
                 entry.origin = Origin::Detached;
             }
+            if entry.in_context() {
+                self.suggestions.track_started();
+            }
             self.current = Some(entry);
             return Some(entry.id);
         }
@@ -404,19 +407,19 @@ impl Queue {
         }
         if entry.suggested() {
             self.suggestions.back_to_one();
+        } else if self.current.is_some_and(Entry::in_context) {
+            self.suggestions.track_undone();
         }
         if let Some(cur) = self.current {
             if cur.suggested() && self.takes_back(cur.id) {
                 self.suggestions.pending = Some(cur.id);
-            } else if cur.in_context() && entry.in_context() {
-                // Between two context tracks, the cursor is enough to return to the track left.
-                self.suggestions.track_undone();
             } else if let Some(before) = self
                 .pos_before()
                 .filter(|_| cur.in_context() && entry.suggested())
             {
                 self.pos = before;
-            } else {
+            } else if !(cur.in_context() && entry.in_context()) {
+                // Between two context tracks, the cursor is enough to return to the track left.
                 self.manual.push_front(cur);
             }
         }
