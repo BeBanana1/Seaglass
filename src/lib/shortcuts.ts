@@ -16,7 +16,8 @@ export type Shortcut =
   | "volumeUp"
   | "volumeDown"
   | "back"
-  | "forward";
+  | "forward"
+  | "fullscreen";
 
 type KeyInfo = Pick<KeyboardEvent, "key" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey">;
 
@@ -38,6 +39,8 @@ const HISTORY: Record<string, Shortcut> = { arrowleft: "back", arrowright: "forw
 /** The shortcut these keys make, or `null`. */
 export function pressed(e: KeyInfo, mac = platform.mac): Shortcut | null {
   const key = e.key.toLowerCase();
+  // On macOS, F11 shows the desktop, and ⌃⌘F comes from the menu bar (`integrations/menu_bar.rs`).
+  if (key === "f11") return mac ? null : "fullscreen";
   const primary = mac ? e.metaKey : e.ctrlKey;
   // ⌘M belongs to the system: ⇧⌘M, as in Apple's own player.
   if (primary && key === "m" && (!mac || e.shiftKey)) return "mini";
@@ -46,8 +49,7 @@ export function pressed(e: KeyInfo, mac = platform.mac): Shortcut | null {
   return null;
 }
 
-/** Windows and Linux, then macOS. Full screen is not in `pressed`: F11 has no modifier, and ⌃⌘F
- *  comes from the menu bar (`integrations/menu_bar.rs`). */
+/** Windows and Linux, then macOS. */
 const LABELS = {
   palette: ["Ctrl+K", "⌘K"],
   settings: ["Ctrl+,", "⌘,"],

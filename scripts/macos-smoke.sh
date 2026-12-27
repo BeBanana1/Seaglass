@@ -100,6 +100,19 @@ open "$app"
 sleep 3
 expect "windows after the Dock" "$(ui 'count windows')" 1
 
+echo "==> app hidden (cmd H), then Seaglass started again"
+ui 'keystroke "h" using command down'
+sleep 2
+expect "app shown once hidden" "$(ui 'get visible')" false
+# Not through LaunchServices, which would show the app itself: the second process hands over to the
+# first one and ends, as the menu bar icon or a global shortcut ask for the window.
+TIDAL_CLIENT_ID=smoke-test "$app/Contents/MacOS/$name" &
+second=$!
+sleep 4
+if kill "$second" 2>/dev/null; then problem "the second launch did not hand over"; fi
+expect "app shown after the second launch" "$(ui 'get visible')" true
+expect "windows after the second launch" "$(ui 'count windows')" 1
+
 echo "==> same thing in full screen"
 ui 'keystroke "f" using {control down, command down}'
 sleep 4

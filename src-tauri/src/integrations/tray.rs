@@ -106,8 +106,20 @@ pub fn show_main(app: &AppHandle) {
     reveal_main(app);
 }
 
+/// macOS: a hidden app (⌘H, or closed from full screen) shows none of its windows, whatever they are
+/// told. To call before showing one. Nothing to do elsewhere.
+pub fn unhide_app(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    if let Err(e) = app.show() {
+        tracing::warn!("app not shown: {e}");
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
 /// Shows, restores and brings the main window to the foreground, without touching the mini player.
 pub fn reveal_main(app: &AppHandle) {
+    unhide_app(app);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();

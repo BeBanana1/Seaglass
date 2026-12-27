@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { dictionary } from "../i18n.svelte";
 import { overlay } from "./mac";
 
-/** Keys and places macOS does not have. */
-const FOREIGN = /\bCtrl\b|\bAlt\b|\bF11\b|Windows|Win \+|zone de notification|notification area/;
+/** Keys, places, packages and paths (`Documents\Seaglass`) macOS does not have. */
+const FOREIGN =
+  /\bCtrl\b|\bAlt\b|\bF11\b|Windows|Win \+|zone de notification|notification area|AppImage|\w\\\w/;
 
 /** Shared strings that may keep them: never shown on macOS. */
 const NOT_SHOWN = [

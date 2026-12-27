@@ -17,6 +17,7 @@ describe("pressed", () => {
     expect(pressed(keys("M", ["ctrl"]), false)).toBe("mini");
     expect(pressed(keys("ArrowUp", ["ctrl"]), false)).toBe("volumeUp");
     expect(pressed(keys("ArrowLeft", ["alt"]), false)).toBe("back");
+    expect(pressed(keys("F11"), false)).toBe("fullscreen");
   });
 
   it("leaves the Windows key alone", () => {
@@ -33,9 +34,10 @@ describe("pressed", () => {
   });
 
   it("leaves macOS its own keys", () => {
-    // Minimize the window, move by a word.
+    // Minimize the window, move by a word, show the desktop.
     expect(pressed(keys("m", ["meta"]), true)).toBeNull();
     expect(pressed(keys("ArrowLeft", ["alt"]), true)).toBeNull();
+    expect(pressed(keys("F11"), true)).toBeNull();
     expect(pressed(keys("M", ["meta", "shift"]), true)).toBe("mini");
   });
 

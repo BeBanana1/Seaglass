@@ -161,7 +161,7 @@ export const fr = {
 
   libraryExport: "Exporter la bibliothèque",
   libraryExportHint:
-    "Titres likés, albums, artistes, playlists (avec leurs titres) et historique d'écoute, en JSON et en CSV dans Documents\\Seaglass. Métadonnées seulement : aucun fichier audio.",
+    "Titres likés, albums, artistes, playlists (avec leurs titres) et historique d'écoute, en JSON et en CSV, dans le dossier Seaglass de Documents. Métadonnées seulement : aucun fichier audio.",
   exportLibrary: "Exporter",
   exportProgress: (done: number, total: number) => `Playlists : ${done} / ${total}`,
   exportDone: (playlists: number, tracks: number, plays: number) =>
@@ -374,7 +374,7 @@ export const en: typeof fr = {
 
   libraryExport: "Export library",
   libraryExportHint:
-    "Liked tracks, albums, artists, playlists (with their tracks) and listening history, as JSON and CSV in Documents\\Seaglass. Metadata only: no audio files.",
+    "Liked tracks, albums, artists, playlists (with their tracks) and listening history, as JSON and CSV, in the Seaglass folder of Documents. Metadata only: no audio files.",
   exportLibrary: "Export",
   exportProgress: (done: number, total: number) => `Playlists: ${done} / ${total}`,
   exportDone: (playlists: number, tracks: number, plays: number) =>

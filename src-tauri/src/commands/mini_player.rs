@@ -148,6 +148,7 @@ fn place(app: &AppHandle, saved: Option<(i32, i32)>) -> Option<(i32, i32)> {
 /// off the main thread (`async` command, task): creating a WebView from an event
 /// handler blocks on Windows.
 async fn open(app: &AppHandle) -> tauri::Result<()> {
+    tray::unhide_app(app);
     if let Some(mini) = app.get_webview_window(LABEL) {
         mini.unminimize()?;
         mini.show()?;
