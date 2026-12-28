@@ -1,9 +1,9 @@
 # Seaglass
 
-Unofficial TIDAL client for Windows, Android and Linux, with a fully custom UI and lossless / bit-perfect playback handed to mpv on desktop (Media3 on Android).
+Unofficial TIDAL client for Windows, macOS, Linux and Android, with a fully custom UI and lossless / bit-perfect playback handed to mpv on desktop (Media3 on Android).
 Personal project, Windows first.
 
-> Status: current version in `VERSION`, log in [`CHANGELOG.md`](CHANGELOG.md) (a published version has a `v<version>` tag). Phases 0 to 5 shipped (WASAPI exclusive mode in 0.5.0, gitea#245). Android APK (gitea#24, [`docs/android.md`](docs/android.md)) and Linux AppImage (gitea#17, [`docs/linux.md`](docs/linux.md)) are shipped and updated alongside Windows (`pnpm release:all`).
+> Status: current version in `VERSION`, log in [`CHANGELOG.md`](CHANGELOG.md) (a published version has a `v<version>` tag). Phases 0 to 5 shipped (WASAPI exclusive mode in 0.5.0, gitea#245). Android APK (gitea#24, [`docs/android.md`](docs/android.md)), Linux AppImage (gitea#17, [`docs/linux.md`](docs/linux.md)) and macOS disk image (#371, [`docs/macos.md`](docs/macos.md)) are shipped and updated alongside Windows (`pnpm release:all`).
 
 This file holds the instructions for any coding agent. It only keeps what matters for every task. Implementation notes live in `docs/`: see "Documentation" below and read the area's file before touching it. What is specific to one tool stays in its own file (`CLAUDE.md` and `.claude/` for Claude Code, `GEMINI.md` for Gemini CLI).
 
@@ -132,7 +132,7 @@ Implementation notes, read on demand: verified endpoints, measurements, pitfalls
 | [`docs/themes.md`](docs/themes.md) | tokens, backgrounds, accent color, cascade, notes on each theme, overridden classes | `src/themes/`, `app.css`, `components/backdrops/`, and before renaming a component class |
 | [`docs/system.md`](docs/system.md) | SMTC, MPRIS, Discord presence, global shortcuts, notification area, launch at startup, logs and crash reports, desktop performance measurements | `integrations/` (desktop), `logs/` |
 | [`docs/linux.md`](docs/linux.md) | what differs on Linux (audio output, stopping mpv, exclusive mode), building and testing in WSL | desktop `cfg(not(windows))` code, a Linux package |
-| [`docs/macos.md`](docs/macos.md) | macOS port in progress (#371): what differs, the bundled mpv, updates, releases, the app built by the CI, working without a Mac | `cfg(target_os = "macos")` code, the `macos` CI job, `macos-app.yml`, `scripts/macos-*.sh`, `scripts/release-macos.ps1` |
+| [`docs/macos.md`](docs/macos.md) | what differs on macOS (#371), the bundled mpv, updates, releases, the app built by the CI, working without a Mac | `cfg(target_os = "macos")` code, the `macos` CI job, `macos-app.yml`, `scripts/macos-*.sh`, `scripts/release-macos.ps1` |
 | [`docs/android.md`](docs/android.md) | Android app status, Media3 engine, media session, native bridge, secrets, touch layout, APK distribution, building and testing on the S21 | `media3.rs`, `android.rs`, `plugins/seaglass-mobile/`, `gen/android/`, `data-platform="android"` styles |
 | [`docs/jam.md`](docs/jam.md) | local and online Jam, guest API, safeguards, relay, links from other services, remote control | `jam/`, `foreign/`, `relay/` |
 | [`docs/release.md`](docs/release.md) | NSIS installer, bundled mpv, updates, signing, release scripts, release on the forge, CI | `scripts/`, `updater.rs`, `tauri*.conf.json`, `.github/` |

@@ -1,19 +1,19 @@
 # macOS (#371)
 
-Status: the CI builds a `.app` for Apple silicon with mpv inside, starts it on its runner and can hand it to testers (see "The app built by the CI"). The release scripts know how to publish it, with updates (see "Releases"), but **it is not released yet**: nothing was tried by hand on a Mac, nobody on the project owns one. The steps left are in #371, the reasons behind the plan in #362.
+Status: released from the version after 0.6.0 on, for Apple silicon, as a disk image that updates itself (see "Releases"). GitHub builds the app with mpv inside and starts it on its runner (see "The app built by the CI"). Nobody on the project owns a Mac: what was tried by hand comes from a tester, who signed in and played music (December 2026). The steps left are in #371, the reasons behind the plan in #362.
 
 ## What differs from the other desktops
 
 | Area | macOS | State |
 |---|---|---|
-| Audio output | `--ao=coreaudio`, `coreaudio/` entries of mpv's device list (`mpv/device.rs`) | written, not tried |
+| Audio output | `--ao=coreaudio`, `coreaudio/` entries of mpv's device list (`mpv/device.rs`) | a FLAC track (16-bit / 44.1 kHz, shared) played by a tester; choosing a device not tried |
 | Default device name | unknown (`system_default_id` returns `None`), as on Linux | as is |
 | Exclusive mode | not offered (`player/exclusive.rs`) | step 4 |
 | mpv | bundled in `Contents/Helpers/mpv/` (see below); `PATH` otherwise, enough from a terminal only: an app opened from the Finder does not have Homebrew's folder there | tried in the CI |
 | Stopping mpv on a crash | mpv quits when the connection held by the app closes (`mpv/lifeline.rs`): neither Job Object nor `prctl` here | tried in the CI (`kill -9`) |
 | mpv IPC | Unix socket in the temporary folder, with a short name (see below) | tested in the CI |
-| Tokens | Keychain (`keyring`, `apple-native`) | written, not tried |
-| Sign-in | in a window of the app, with a link to the system browser under the button (`login_method`; the browser flow is Linux's, [`linux.md`](linux.md)): WebKit too, which TIDAL's bot check ended up blocking on Linux | not tried |
+| Tokens | Keychain (`keyring`, `apple-native`) | still signed in after a restart: to confirm with a tester |
+| Sign-in | in a window of the app, with a link to the system browser under the button (`login_method`; the browser flow is Linux's, [`linux.md`](linux.md)): WebKit too, which TIDAL's bot check ended up blocking on Linux | tried by a tester; whether in the window or through the browser is not known |
 | Keys | ⌘ instead of Ctrl, a few changed (see "Keys, menus and window") | tested without a Mac; two of them pressed in the CI |
 | Menu bar | our own menus, in the app's language (`integrations/menu_bar.rs`) | tried in the CI |
 | Closing the window | hides it, the music goes on; ⌘Q quits, the Dock icon shows it again | tried in the CI |
@@ -78,7 +78,9 @@ Only a Mac can build the app, and the updater's key does not leave the maintaine
 
 **Files**: `Seaglass_<version>_aarch64.dmg` for people, `Seaglass_<version>_aarch64.app.tar.gz` and its `.sig` for the updater (`darwin-aarch64` in `latest.json`), `macos.json` for the download page, whose macOS card shows only once a release has it.
 
-Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key: build, no Mac then one, GitHub still describing the previous attempt after a rerun, run cancelled by someone, build that fails while the PC builds the rest, refusals (secret missing, other address, key that does not match: nothing left in `release/<version>/`), files of another commit, publication, `release:all` with macOS, without it and with `-SkipMacos`. Not with GitHub itself: that takes the secrets above.
+Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key: build, no Mac then one, GitHub still describing the previous attempt after a rerun, run cancelled by someone, build that fails while the PC builds the rest, refusals (secret missing, other address, key that does not match: nothing left in `release/<version>/`), files of another commit, publication, `release:all` with macOS, without it and with `-SkipMacos`. With GitHub itself on 2026-12-28, without `-Publish`: a Mac at once, 7 min of build, every secret found, update signed. Not yet: publishing for real.
+
+**To rehearse it again**: `powershell -File scripts/release-macos.ps1` publishes nothing, but writes `release/latest.json` and the files of the version in `VERSION`: from a worktree, on a branch pushed to GitHub, rather than in the folder the releases are made from. Its disk image is also the one to give a tester who should get the next version by itself: unlike the one of "Run workflow", it has the update address and key.
 
 ## The app built by the CI
 
