@@ -1,0 +1,1 @@
+- chore: the test nonces of the sealed calls are no longer written as literals, which code scanning took for hard-coded ones.

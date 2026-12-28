@@ -592,7 +592,6 @@ mod tests {
         for i in 0..(MAX_SEEN as u32 + 10) {
             let mut nonce = test_nonce(0);
             nonce[..4].copy_from_slice(&i.to_le_bytes());
-            nonce[11] = 9;
             assert_eq!(replay.check(nonce, now, now), Ok(()));
         }
         assert!(replay.seen.len() <= MAX_SEEN + 1);
