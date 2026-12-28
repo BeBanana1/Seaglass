@@ -3,10 +3,10 @@
 [![CI](https://github.com/BeBanana1/Seaglass/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BeBanana1/Seaglass/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/BeBanana1/Seaglass?label=release)](https://github.com/BeBanana1/Seaglass/releases/latest)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
-![Platforms: Windows, Linux, Android](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android-informational)
+![Platforms: Windows, macOS, Linux, Android](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-informational)
 ![Built with Tauri 2, Rust and Svelte 5](https://img.shields.io/badge/built%20with-Tauri%202%20%C2%B7%20Rust%20%C2%B7%20Svelte%205-orange)
 
-Music streaming client for Windows, Android and Linux, with a fully custom interface and lossless / bit-perfect playback handed to [mpv](https://mpv.io) (desktop) or Media3 (Android). Website: **https://seaglass.bebanana.ch**.
+Music streaming client for Windows, macOS, Linux and Android, with a fully custom interface and lossless / bit-perfect playback handed to [mpv](https://mpv.io) (desktop) or Media3 (Android). Website: **https://seaglass.bebanana.ch**.
 
 > **Unofficial client, not affiliated with TIDAL.** A valid subscription is required. Streaming only: no audio stream is downloaded or written to disk, and DRM-protected streams are not played.
 
@@ -80,10 +80,11 @@ Guests add tracks to the queue from their phone, with no app or account: they sc
 ### System integration
 
 - **Windows**: media keys and media flyout (SMTC), taskbar thumbnail playback buttons, notification area icon, launch at sign-in, Discord presence.
+- **macOS** (Apple silicon): media keys and Now Playing, menus and ⌘ shortcuts, music that goes on with the window closed.
 - **Linux**: media controls through MPRIS (media keys, desktop applet, `playerctl`, KDE Connect), desktop notifications, Discord presence.
 - **Desktop**: optional global keyboard shortcuts, always-on-top mini player, **remote control** from a phone's browser on the same Wi-Fi.
 - **Android**: media notification and session (headphones, car stereo, watch), Android Auto (controls, pins browsable from the car screen), remote control of the linked computer from the app, home screen widget, pins as app icon shortcuts, full-screen driving mode with large tiles.
-- Signed automatic updates on all three platforms.
+- Signed automatic updates on every platform.
 - Logs and crash reports kept locally, copyable from Settings › Data.
 
 ## Compared with the official app
@@ -105,7 +106,7 @@ Comparison made on 2026-11-18. Figures come from measurements on a Galaxy S21 (g
 
 - No offline downloads: this is a project choice, it only streams.
 - No Dolby Atmos and no videos. DRM-protected content is not played.
-- No TIDAL Connect or Chromecast, and no iOS or macOS app.
+- No TIDAL Connect or Chromecast, and no iOS app.
 - Unofficial client: it relies on a private API that can change without notice, and installs outside the app stores.
 
 ### Windows
@@ -115,6 +116,10 @@ Comparison made on 2026-11-18. Figures come from measurements on a Galaxy S21 (g
 - **Also in Seaglass**, with no verified comparison: remote control from a phone's browser or the Android app, the mini player, global shortcuts and playback handoff with the Android app.
 - **Worse**: the installer is not code-signed (SmartScreen asks for confirmation), and the bundled mpv requires an AVX2 CPU.
 - Windows performance has been measured (CPU, memory and idle power in [`docs/system.md`](docs/system.md)), though not compared against the official desktop app.
+
+### macOS
+
+- **Worse**: no exclusive mode yet, so macOS still mixes the sound; Apple silicon only; and macOS has to be told once to open the app, which Apple has not checked.
 
 ### Linux
 
@@ -144,7 +149,7 @@ Same playlist, in FLAC 16-bit / 44.1 kHz in both apps: Seaglass streamed it, the
 
 Versions published by the author can be downloaded from **https://seaglass.bebanana.ch/download**. The step-by-step guide for each system, sign-in and updates is on the website: **https://seaglass.bebanana.ch/install/**. To build and distribute your own, without that server, see "Building and self-hosting".
 
-In short: Windows 10 / 11 (64-bit, AVX2) per-user installer with mpv included; Android 7+ (arm64) APK; Linux (x86_64) AppImage, with mpv and a desktop keyring from the system. The app then updates itself.
+In short: Windows 10 / 11 (64-bit, AVX2) per-user installer with mpv included; macOS 15.8.1+ (Apple silicon) disk image with mpv included; Android 7+ (arm64) APK; Linux (x86_64) AppImage, with mpv and a desktop keyring from the system. The app then updates itself.
 
 ## Requirements (development)
 

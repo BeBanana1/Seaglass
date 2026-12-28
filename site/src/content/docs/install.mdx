@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Install Seaglass on Windows, Android or Linux, sign in and keep it up to date.
+description: Install Seaglass on Windows, macOS, Linux or Android, sign in and keep it up to date.
 ---
 
 import { Aside, Steps, Tabs, TabItem } from "@astrojs/starlight/components";
@@ -33,6 +33,32 @@ audio player, mpv).
 4. Launch Seaglass and [sign in](#signing-in).
 
 </Steps>
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+**Requirements**: a Mac with an Apple chip (M1 or newer) and macOS 15.8.1 or newer. Intel Macs are not
+supported.
+
+<Steps>
+
+1. Download `Seaglass_<version>_aarch64.dmg` from the [download page](/download/).
+
+2. Open it and drag Seaglass to **Applications**. Then open Seaglass from there, not from the disk
+   image: otherwise it cannot update itself.
+
+3. macOS refuses to open it the first time, because Apple has not checked the app (that takes a paid
+   developer account). Close the message, open **System Settings › Privacy & Security**, scroll down
+   to **Security** and click **Open Anyway**, then confirm. The button stays there for about an hour
+   after the refusal ([Apple's instructions](https://support.apple.com/en-us/102445)). Updates do not
+   ask again.
+
+4. Launch Seaglass and [sign in](#signing-in).
+
+</Steps>
+
+macOS may ask for your Mac's password so that Seaglass can read its own entry in the Keychain, where
+your session is kept. It can ask again after an update.
 
 </TabItem>
 <TabItem label="Android" icon="mobile-android">
@@ -110,9 +136,9 @@ GNOME Keyring or KWallet.
 
 The first time, Seaglass asks you to sign in with your TIDAL account. Your password is only
 typed on TIDAL's own page, never in Seaglass; the app keeps a session token in the system's
-secure storage (Windows Credential Manager, Android Keystore, Linux keyring).
+secure storage (Windows Credential Manager, macOS Keychain, Android Keystore, Linux keyring).
 
-- **Windows and Android**: a sign-in window opens inside the app. Sign in; it closes on its own.
+- **Windows, macOS and Android**: a sign-in window opens inside the app. Sign in; it closes on its own.
 - **Linux**: Seaglass opens TIDAL's sign-in page in your web browser (if none opens, copy the
   address it shows into any browser). After you sign in, TIDAL shows an **error page**: that
   is expected. Copy the full address of that page from the address bar (it starts with
@@ -122,7 +148,7 @@ secure storage (Windows Credential Manager, Android Keystore, Linux keyring).
 
 Seaglass checks for a new version shortly after it starts, then every few hours.
 
-- **Windows and Linux**: the update downloads in the background and its signature is checked.
+- **Windows, macOS and Linux**: the update downloads in the background and its signature is checked.
   When it is ready, choose **Install and restart**, or **Later** to install it when you quit.
 - **Android**: the app offers the new version and opens the system installer.
 
