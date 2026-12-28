@@ -24,7 +24,8 @@
 
   The release uses the `v<version>` tag (which must already be on origin), the title
   "Seaglass <version>" and the entries of CHANGELOG.md since the previous tag, every platform
-  (#49; without a log section for the version: the manifest's notes, then the git log). If it already exists, its notes stay and attachments with the same name are replaced.
+  (#49; without a log section for the version: the manifest's notes, then the git log). If it already exists, its notes stay, the packages it lacks are added (macOS often comes after the
+  others, #371) and those that changed are replaced; the others stay online, untouched.
 
   The manifests attached are copies (`release/github/`) whose addresses point to the
   release's own attachments (#141): builds compiled with the GitHub address
@@ -212,6 +213,34 @@ try {
     gh release view $tag -R $repo --json id 2>$null | Out-Null
     if ($LASTEXITCODE -eq 0) {
         Write-Host "    existing release, attachments updated"
+        # Replacing a package takes it offline during the upload, while people may be downloading it:
+        # those already there, with the same content, are left alone.
+        $online = gh api "repos/$repo/releases/tags/$tag" --jq '.assets[] | [.name, .state, .digest] | @tsv'
+        if ($LASTEXITCODE -ne 0) { Fail "cannot read the attachments of the release" }
+        $same = @($online | ForEach-Object { "$_".Trim() })
+        $packages = @($packages | Where-Object {
+            $digest = 'sha256:' + (Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant()
+            $same -notcontains (@((Split-Path $_ -Leaf), 'uploaded', $digest) -join "`t")
+        })
+        # latest.json only knows this folder's last builds. A platform the release announces and that
+        # another build has replaced here since stays in it: its users would get no more updates.
+        $updater = Join-Path $githubDir 'latest.json'
+        if ($manifestFiles -contains $updater -and ($same -match '^latest\.json\t')) {
+            $onlineDir = Join-Path $githubDir 'online'
+            gh release download $tag -R $repo -p latest.json -D $onlineDir --clobber
+            if ($LASTEXITCODE -ne 0) { Fail "cannot read the latest.json of the release" }
+            $announced = (Get-Content (Join-Path $onlineDir 'latest.json') -Raw -Encoding UTF8 | ConvertFrom-Json).platforms
+            $manifest = Get-Content $updater -Raw -Encoding UTF8 | ConvertFrom-Json
+            $kept = @($announced.PSObject.Properties | Where-Object { -not $manifest.platforms.($_.Name) })
+            foreach ($platform in $kept) {
+                $manifest.platforms | Add-Member -NotePropertyName $platform.Name -NotePropertyValue $platform.Value
+                $expectedUrls += $platform.Value.url
+                Write-Host "    latest.json: $($platform.Name) kept as published"
+            }
+            if ($kept) {
+                [System.IO.File]::WriteAllText($updater, ($manifest | ConvertTo-Json -Depth 5), [System.Text.UTF8Encoding]::new($false))
+            }
+        }
     } else {
         $notesFile = New-TemporaryFile
         try {
@@ -224,8 +253,10 @@ try {
     }
 
     # Packages first, manifests last (#141); --clobber replaces an attachment with the same name.
-    gh release upload $tag -R $repo --clobber @packages
-    if ($LASTEXITCODE -ne 0) { Fail "attachment upload failed (packages)" }
+    if ($packages) {
+        gh release upload $tag -R $repo --clobber @packages
+        if ($LASTEXITCODE -ne 0) { Fail "attachment upload failed (packages)" }
+    }
     if ($manifestFiles) {
         gh release upload $tag -R $repo --clobber @manifestFiles
         if ($LASTEXITCODE -ne 0) { Fail "attachment upload failed (manifests)" }

@@ -77,7 +77,7 @@ if ($dirty -and ($Publish -or -not $AllowDirty)) {
 # The tag may already have been set on this commit by the Android release (release-android.ps1).
 $tagExists = [bool](git tag --list $tag)
 if ($Publish) {
-    Assert-ReleaseBranch
+    Assert-ReleaseBranch $tag
     Assert-ReleasePrepared $version
     if ($tagExists -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
         Fail "tag $tag exists on another commit: run 'pnpm release:prepare' first"

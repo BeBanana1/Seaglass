@@ -62,7 +62,7 @@ Status: released from the version after 0.6.0 on, for Apple silicon, as a disk i
 
 ## Releases
 
-Only a Mac can build the app, and the updater's key does not leave the maintainer's PC. So `scripts/release-macos.ps1` has GitHub build it (`macos-app.yml`), then downloads the files, checks them, signs the update and publishes. `release:all` calls it twice: first to start the build, so that the Mac works while the PC builds the rest, then last to collect it.
+Only a Mac can build the app, and the updater's key does not leave the maintainer's PC. So `scripts/release-macos.ps1` has GitHub build it (`macos-app.yml`), then downloads the files, checks them, signs the update and publishes. `release:all` starts that build first, so that the Mac works while the PC builds the rest, and collects it last if it is ready.
 
 **To turn it on**, once:
 
@@ -72,13 +72,17 @@ Only a Mac can build the app, and the updater's key does not leave the maintaine
 
 **What is trusted**: a run started by this script, of this repository's workflow, on the very commit being released (`build.json`, checked with the version, the update address, the public key and the SHA-256 of the files). The PC signs what GitHub's machine built, which is more trust in GitHub than for the other platforms: whoever could change that build would have their app signed. The workflow's actions are pinned by commit and mpv by its SHA-256, and a release reads no cache.
 
-**When GitHub has no Mac**, the script asks again, 3 times (each try takes GitHub about 15 minutes to give up), then fails before anything is published. Such a run is a `failure` whose job is `cancelled`, without a runner or a step; a run someone cancelled is `cancelled` itself, and is not asked again. The last run started for the commit is taken as is: `powershell -File scripts/release-macos.ps1 -StartOnly` right after merging the version saves the wait. If it failed for another reason, the script stops and says so; `-StartOnly` (hence `release:all` run again) and `-Rebuild` (after changing a secret too) start a new one.
+**macOS does not hold the others back**: if GitHub has not finished once the PC has, `release:all -Publish` publishes Windows, Android and Linux, then waits for macOS and adds it to the same release (`latest.json` included), and republishes the website last. If the Mac never comes, or its build fails, the others stay published and a warning gives the commands that add macOS later. Without `-Publish`, it waits.
+
+**Adding macOS later**: `powershell -File scripts/release-macos.ps1 -Publish`, then `scripts/publish-site.ps1`, in the folder the release was made from. If `main` has moved on since: `git switch --detach v<version>` first, `git switch main` after; the build then starts from the tag. `github-release.ps1` leaves the packages already online alone, and keeps in `latest.json` the platforms the release announces, even if this folder has built something else since.
+
+**When GitHub has no Mac**, the script asks again, up to 7 times (each try takes GitHub about 15 minutes to give up), and stops after 2 h 30. Such a run is a `failure` whose job is `cancelled`, without a runner or a step; a run someone cancelled is `cancelled` itself, and is not asked again. The last run started for the commit is taken as is: `powershell -File scripts/release-macos.ps1 -StartOnly` right after merging the version saves the wait. If it failed for another reason, the script stops and says so; `-StartOnly` (hence `release:all` run again) and `-Rebuild` (after changing a secret too) start a new one.
 
 **Files left by a build that failed, or of another commit** are never published: the update is signed and its key checked before anything goes to `release/<version>/`, and `github-release.ps1` leaves out macOS files that were not built on the tag's commit.
 
 **Files**: `Seaglass_<version>_aarch64.dmg` for people, `Seaglass_<version>_aarch64.app.tar.gz` and its `.sig` for the updater (`darwin-aarch64` in `latest.json`), `macos.json` for the download page, whose macOS card shows only once a release has it.
 
-Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key: build, no Mac then one, GitHub still describing the previous attempt after a rerun, run cancelled by someone, build that fails while the PC builds the rest, refusals (secret missing, other address, key that does not match: nothing left in `release/<version>/`), files of another commit, publication, `release:all` with macOS, without it and with `-SkipMacos`. With GitHub itself on 2026-12-28, without `-Publish`: a Mac at once, 7 min of build, every secret found, update signed. Not yet: publishing for real.
+Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key: build, no Mac then one, GitHub still describing the previous attempt after a rerun, run cancelled by someone, build that fails while the PC builds the rest, refusals (secret missing, other address, key that does not match: nothing left in `release/<version>/`), files of another commit, publication, `release:all` with macOS, without it and with `-SkipMacos`. On 2026-12-28, the same way, a Mac that comes after the others are published (with and without a server copy, `main` moving meanwhile), never, or whose build fails, then macOS added from the tag. With GitHub itself on 2026-12-28, without `-Publish`: a Mac at once, 7 min of build, every secret found, update signed. Not yet: publishing for real.
 
 **To rehearse it again**: `powershell -File scripts/release-macos.ps1` publishes nothing, but writes `release/latest.json` and the files of the version in `VERSION`: from a worktree, on a branch pushed to GitHub, rather than in the folder the releases are made from. Its disk image is also the one to give a tester who should get the next version by itself: unlike the one of "Run workflow", it has the update address and key.
 
@@ -92,7 +96,17 @@ Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key
 
 **Opening it**: ad hoc signature, not notarized, so macOS refuses the first launch. The tester opens the disk image, drags Seaglass to Applications, opens it there once, then allows it in System Settings › Privacy & Security › Open Anyway ([Apple's page](https://support.apple.com/en-us/102445)).
 
-**A macOS job that never starts** is GitHub short of Apple silicon machines, not our files (seen several times on 2026-12-26). It gets a machine within seconds, after a few minutes (5 seen), or not at all: it then fails after 15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts". Run it again: Re-run failed jobs. GitHub's notice is about all arm64 machines; whether `macos-15` or the Intel ones wait less was not measured here.
+## GitHub short of Macs
+
+**A macOS job that never starts** is GitHub short of Apple silicon machines, not our files. It gets a machine within seconds, after a few minutes, or not at all: it then fails after 15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts". Run it again: Re-run failed jobs. From 2026-12-26 to 28, 19 of our 69 requests got none, about one in two over the last day. GitHub says more Macs come in January, without a promise ([discussion 211885](https://github.com/orgs/community/discussions/211885)). Its Intel machines are said to wait less ([runner-images 15291](https://github.com/actions/runner-images/issues/15291)); not tried here, they would not run our app, built for Apple silicon.
+
+**So a Mac is only asked for what needs one.** The `macos` job of `ci.yml` runs on a pull request that touches (`scripts/ci-changes.sh`):
+
+- a Rust file that names macOS (`target_os = "macos"`, `target_vendor`…), before or after the change, or one only compiled there (`mpv/lifeline.rs`, `integrations/menu_bar.rs`, `media_center/`, `notify/center.rs`): **a new module only compiled for macOS is to be added to that list**;
+- the dependencies (`Cargo.toml`, `Cargo.lock`; not a release's version number), `build.rs`, the bundle's settings;
+- what the job itself does (not its condition).
+
+Not on a push to `main`, whose pull request has already asked. Of 99 pull requests merged from 2026-12-10 to 28, 84 concerned the app, each a request on the pull request and another on `main`; 28 touch what this rule covers today, a single request each. What it can miss: shared code that only fails to compile, or fails a test, on macOS without naming it. The weekly run and the release's own build catch that; Actions › CI › Run workflow does at any time.
 
 ## Pitfalls
 
@@ -104,6 +118,6 @@ Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key
 
 ## Working on it without a Mac
 
-The `macos` job of `ci.yml` (clippy, tests) and `macos-app.yml` (the app) are the only compilers: `aws-lc-sys` and SQLite compile C for the target, which needs Apple's SDK. Push to the pull request and read the job's log.
+The `macos` job of `ci.yml` (clippy, tests; when it runs: "GitHub short of Macs") and `macos-app.yml` (the app) are the only compilers: `aws-lc-sys` and SQLite compile C for the target, which needs Apple's SDK. Push to the pull request and read the job's log.
 
 Code that only calls Apple's frameworks can be type-checked before that, on Linux or in WSL, which spares a wait for a Mac: a scratch crate with the real files, a few stubs for the rest of the app, `objc2` and `block2` with their `gnustep-2-1` feature, and copies of the framework crates (`[patch.crates-io]`) without their `#[link(… kind = "framework")]` lines. `cargo clippy --all-targets` then checks the types, tests included, in seconds. It neither links nor runs anything.

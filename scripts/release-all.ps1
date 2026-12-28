@@ -8,15 +8,19 @@
   2. Builds the Windows installer (`release.ps1`), the APK (`release-android.ps1`), then
      the AppImage (`release-linux.ps1`, in WSL), without publishing anything: if a build
      fails, nothing is online. GitHub builds the macOS app meanwhile (`release-macos.ps1`,
-     #371: started first, collected last).
+     #371: started first). GitHub is often short of Macs: if it has not finished by then, macOS
+     does not hold the others back, it is added to the release afterwards (step 4).
   3. With -Publish: publishes Android, Linux, macOS then Windows (`-PublishOnly`: the files of
      the step 2 build, checked through their stamp), sets the tag, then creates the GitHub
      release with the files of every platform (`github-release.ps1`). Windows goes last: it
      uploads latest.json, which also announces the AppImage and the macOS app to the updater
      (gitea#314). The server copies only happen when SEAGLASS_RELEASE_DEST is set (#232): without
      it, the GitHub release is the publication, and its failure stops the script.
-  4. With -Publish and SEAGLASS_SITE_DEST set: republishes the website (`publish-site.ps1`),
-     whose download page is built from the release just published (#232).
+  4. If macOS was not ready: waits for it, then adds it to the release (`release-macos.ps1
+     -Publish`). A failure there leaves the other platforms published.
+  5. With -Publish and SEAGLASS_SITE_DEST set: republishes the website (`publish-site.ps1`),
+     whose download page is built from the release just published (#232). Once, after macOS:
+     a page built before would offer no macOS app at all.
 
   -SkipLinux leaves Linux out (WSL or its build distribution missing).
   macOS is only included with SEAGLASS_MACOS_RELEASE=1 (environment or .env); -SkipMacos leaves it
@@ -78,6 +82,8 @@ if ($Publish) {
 }
 $buildArgs = if ($Notes) { @('-Notes', $Notes) } else { @() }
 $withMacos = (Test-MacosRelease) -and -not $SkipMacos
+# True once the macOS app is built, signed and part of what is published with the others.
+$macosReady = $false
 
 # --- 2. Builds --------------------------------------------------------------------------
 # The builds write the notes of the desktop updates: they name macOS's changes only if this run
@@ -104,16 +110,23 @@ try {
         powershell @ps $linux @buildArgs
         if ($LASTEXITCODE -ne 0) { Fail "Linux build failed, nothing was published (or rerun with -SkipLinux)" }
     }
-    if ($withMacos) {
+    if ($withMacos -and $Publish) {
+        Step "macOS ${version}: signature, if GitHub has finished"
+        powershell @ps $macos @buildArgs -IfReady
+        # A build that failed too: the reason shows again at step 4, once the others are online.
+        $macosReady = $LASTEXITCODE -eq 0
+        if (-not $macosReady) { Write-Host "`nmacOS is not ready: published after the others" -ForegroundColor Yellow }
+    } elseif ($withMacos) {
         Step "macOS ${version}: waiting for GitHub, then signature"
         powershell @ps $macos @buildArgs
-        if ($LASTEXITCODE -ne 0) { Fail "macOS build failed, nothing was published (or rerun with -SkipMacos)" }
+        if ($LASTEXITCODE -ne 0) { Fail "macOS build failed (or rerun with -SkipMacos)" }
+        $macosReady = $true
     } else {
         $why = if ($SkipMacos) { '-SkipMacos' } else { 'SEAGLASS_MACOS_RELEASE is not 1' }
         Write-Host "`nmacOS left out ($why)" -ForegroundColor Yellow
     }
 } finally { $env:SEAGLASS_MACOS_RELEASE = $macosSetting }
-$names = @('Windows', 'Android') + @(if (-not $SkipLinux) { 'Linux' }) + @(if ($withMacos) { 'macOS' })
+$names = @('Windows', 'Android') + @(if (-not $SkipLinux) { 'Linux' }) + @(if ($macosReady) { 'macOS' })
 $platforms = ($names[0..($names.Count - 2)] -join ', ') + " and $($names[-1])"
 
 if (-not $Publish) {
@@ -135,11 +148,11 @@ if (-not $SkipLinux) {
     if ($LASTEXITCODE -ne 0) {
         Fail ("Android is published but not Linux nor what follows. To finish:`n" +
             "    powershell -File scripts/release-linux.ps1 -PublishOnly`n" +
-            $(if ($withMacos) { "    powershell -File scripts/release-macos.ps1 -PublishOnly`n" }) +
+            $(if ($macosReady) { "    powershell -File scripts/release-macos.ps1 -PublishOnly`n" }) +
             "    powershell -File scripts/release.ps1 -PublishOnly")
     }
 }
-if ($withMacos) {
+if ($macosReady) {
     Step "macOS ${version}: publishing"
     powershell @ps $macos -PublishOnly -SkipGitHubRelease
     if ($LASTEXITCODE -ne 0) {
@@ -167,6 +180,21 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host "`nSeaglass $version published for $platforms." -ForegroundColor Green
 
+# --- 4. macOS, if it was not ready ------------------------------------------------------
+$macosMissing = $withMacos -and -not $macosReady
+$finishMacos = "    powershell -File scripts/release-macos.ps1 -Publish`n" +
+    $(if ($dest) { "    powershell -File scripts/release.ps1 -PublishOnly`n" }) +
+    $(if (Get-ReleaseSetting 'SEAGLASS_SITE_DEST') { "    powershell -File scripts/publish-site.ps1" })
+if ($macosMissing) {
+    Step "macOS ${version}: waiting for GitHub, then publishing"
+    Write-Host ("The others are online: this can be interrupted, and finished later with:`n$finishMacos")
+    powershell @ps $macos @buildArgs -Publish
+    # Server copy: only the Windows publication uploads latest.json there, which now announces macOS.
+    if ($LASTEXITCODE -eq 0 -and $dest) { powershell @ps $windows -PublishOnly }
+    $macosMissing = $LASTEXITCODE -ne 0
+}
+
+# --- 5. Website -------------------------------------------------------------------------
 # The download page is built from the release (#232): republish the site, demo included. A
 # failure leaves the previous page, which still offers the previous version.
 if (Get-ReleaseSetting 'SEAGLASS_SITE_DEST') {
@@ -178,4 +206,7 @@ if (Get-ReleaseSetting 'SEAGLASS_SITE_DEST') {
     }
 } else {
     Write-Host "SEAGLASS_SITE_DEST not set: website not republished." -ForegroundColor Yellow
+}
+if ($macosMissing) {
+    Write-Host ("`nWARNING: Seaglass $version is published WITHOUT macOS. To add it:`n$finishMacos") -ForegroundColor Yellow
 }

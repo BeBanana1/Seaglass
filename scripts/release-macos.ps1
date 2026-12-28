@@ -7,7 +7,7 @@
   this script), and the updater's key stays on this PC.
   1. Checks the git tree, the version and that this commit is on GitHub.
   2. Starts the workflow on this commit, or takes the last run started for it, and waits. A run
-     for which GitHub found no Mac is started again, up to 3 times; any other failure stops here.
+     for which GitHub found no Mac is started again, up to 7 times; any other failure stops here.
   3. Downloads its files and refuses them unless they are of this commit and this version, with
      this update address, this public key and every service set in this PC's `.env`.
   4. Signs the update archive (same key as Windows and Linux, `signing-key.ps1`), then puts the
@@ -23,8 +23,13 @@
   -StartOnly stops once the workflow is started: release-all.ps1 does it first, so that the Mac
   works while the PC builds the other platforms. If the last run of this commit failed, it starts
   a new one.
+  -IfReady does not wait: exit code 2 if GitHub has not finished. release-all.ps1 then publishes the
+  other platforms first. A run for which GitHub found no Mac is started again on the way.
   -Rebuild starts a new run even if this commit has one (after changing a repository secret).
   -PublishOnly skips steps 2 to 4 and publishes the last build, if it was made on this commit.
+
+  Once the version's tag is on GitHub, macOS can be added to the release from the tag's commit at
+  any time, even if `main` has moved on (after a `git pull`: `git switch --detach v<version>`).
 
   Settings (environment or .env), on top of those of release-linux.ps1:
     SEAGLASS_GITHUB_REPO    repository `owner/name` (required)
@@ -41,6 +46,8 @@ param(
     [string]$Notes,
     # Starts the build on GitHub and returns.
     [switch]$StartOnly,
+    # Exit code 2 instead of waiting for GitHub.
+    [switch]$IfReady,
     # A new run, even if this commit already has one.
     [switch]$Rebuild,
     # Publishes the last build instead of making a new one (implies -Publish).
@@ -78,10 +85,11 @@ if (git status --porcelain) { Fail "there are uncommitted changes" }
 $head = (git rev-parse HEAD).Trim()
 $tagExists = [bool](git tag --list $tag)
 if ($Publish) {
-    Assert-ReleaseBranch
+    Assert-ReleaseBranch $tag
     Assert-ReleasePrepared $version
     if ($tagExists -and (git rev-parse "$tag^{commit}") -ne $head) {
-        Fail "tag $tag exists on another commit: run 'pnpm release:prepare' first"
+        Fail ("tag $tag is on another commit. To add macOS to that release, run this again after`n" +
+            "    git switch --detach $tag`n(then 'git switch main'). For a new version: 'pnpm release:prepare'.")
     }
 }
 
@@ -118,7 +126,7 @@ function Start-ReleaseRun {
     $known = @(Get-ReleaseRuns | ForEach-Object { $_.id })
     $previousPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
-    $answer = gh workflow run $workflow -R $repo --ref $branch -f "update_base_url=$updateBase" -f "updater_pubkey=$env:SEAGLASS_UPDATER_PUBKEY" 2>&1 | ForEach-Object { "$_" }
+    $answer = gh workflow run $workflow -R $repo --ref $ref -f "update_base_url=$updateBase" -f "updater_pubkey=$env:SEAGLASS_UPDATER_PUBKEY" 2>&1 | ForEach-Object { "$_" }
     $code = $LASTEXITCODE
     $ErrorActionPreference = $previousPreference
     if ($code -ne 0) { Fail "GitHub did not start ${workflow}:`n    $($answer -join "`n    ")" }
@@ -128,7 +136,7 @@ function Start-ReleaseRun {
         $new = @(Get-ReleaseRuns | Where-Object { $known -notcontains $_.id })
         if ($new) { return $new[0] }
     }
-    Fail "the run started on GitHub cannot be found: did '$branch' move? See https://github.com/$repo/actions/workflows/$workflow"
+    Fail "the run started on GitHub cannot be found: did '$ref' move? See https://github.com/$repo/actions/workflows/$workflow"
 }
 
 # True if the run ended because GitHub found no Mac for it: no step of its job was ever run. The run
@@ -140,9 +148,19 @@ function Test-NoRunner($run) {
     -not @($jobs.jobs | Where-Object { $_.runner_name -or $_.steps })
 }
 
-# Waits for the end of a run; returns it.
+function Restart-ReleaseRun($run) {
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    gh run rerun $run.id -R $repo 2>$null | Out-Null
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $previousPreference
+    if ($code -ne 0) { Fail "could not start the run again: $($run.html_url)" }
+}
+
+# Waits for the end of a run; returns it. Long: nothing else waits for it (release-all.ps1), and
+# GitHub takes 15 minutes to say that it has no Mac.
 function Wait-ReleaseRun($run) {
-    $deadline = (Get-Date).AddMinutes(120)
+    $deadline = (Get-Date).AddMinutes(150)
     $retries = 0
     $shown = ''
     # Attempt waited for: GitHub can go on describing the previous one for a while after a rerun.
@@ -152,24 +170,19 @@ function Wait-ReleaseRun($run) {
             # Not the new attempt yet.
         } elseif ($run.status -eq 'completed') {
             if ($run.conclusion -eq 'success') { return $run }
-            if ($retries -ge 3 -or -not (Test-NoRunner $run)) {
+            if ($retries -ge 7 -or -not (Test-NoRunner $run)) {
                 Fail ("the macOS build ended with '$($run.conclusion)': $($run.html_url)`n" +
                     "    For a new one: powershell -File scripts/release-macos.ps1 -Rebuild")
             }
             $retries++
-            Write-Host "    GitHub found no Mac, asking again ($retries of 3)" -ForegroundColor Yellow
-            $previousPreference = $ErrorActionPreference
-            $ErrorActionPreference = 'Continue'
-            gh run rerun $run.id -R $repo 2>$null | Out-Null
-            $code = $LASTEXITCODE
-            $ErrorActionPreference = $previousPreference
-            if ($code -ne 0) { Fail "could not start the run again: $($run.html_url)" }
+            Write-Host "    GitHub found no Mac, asking again ($retries of 7)" -ForegroundColor Yellow
+            Restart-ReleaseRun $run
             $attempt = $run.run_attempt + 1
         } elseif ($run.status -ne $shown) {
             $shown = $run.status
             Write-Host "    $(Get-Date -Format 'HH:mm') $shown"
         }
-        if ((Get-Date) -gt $deadline) { Fail "still no macOS build after 2 hours: $($run.html_url)" }
+        if ((Get-Date) -gt $deadline) { Fail "still no macOS build after 2 h 30: $($run.html_url)" }
         Start-Sleep -Seconds 20
         # A failed reading is tried again on the next round.
         $fresh = Get-GitHubJson "repos/$repo/actions/runs/$($run.id)"
@@ -194,11 +207,16 @@ if (-not $PublishOnly) {
     if (-not (Test-Path $keyPath)) { Fail "signing key not found: $keyPath" }
     Use-UpdaterPubkey $keyPath
 
-    # The workflow starts on a branch, at the commit GitHub has for it.
-    $branch = "$(git symbolic-ref --short -q HEAD)".Trim()
-    if (-not $branch) { Fail "HEAD is detached: GitHub builds a branch" }
-    $remote = "$(git ls-remote origin "refs/heads/$branch")".Split("`t")[0].Trim()
-    if ($remote -ne $head) { Fail "'$branch' is not at this commit on GitHub: push it first" }
+    # The workflow starts on a branch or a tag, at the commit GitHub has for it. The version's tag
+    # once it is there: unlike `main`, it does not move.
+    if ((Get-PublishedTagCommit $tag) -eq $head) {
+        $ref = $tag
+    } else {
+        $ref = "$(git symbolic-ref --short -q HEAD)".Trim()
+        if (-not $ref) { Fail "HEAD is detached: GitHub builds a branch or a published tag" }
+        $remote = "$(git ls-remote origin "refs/heads/$ref")".Split("`t")[0].Trim()
+        if ($remote -ne $head) { Fail "'$ref' is not at this commit on GitHub: push it first" }
+    }
 
     if (-not $StartOnly) {
         # Asked now rather than after the wait.
@@ -229,6 +247,15 @@ if (-not $PublishOnly) {
             Write-Host "    started: $($run.html_url)"
         }
         if ($StartOnly) { exit 0 }
+        if ($IfReady -and ($run.status -ne 'completed' -or (Test-NoRunner $run))) {
+            if ($run.status -eq 'completed') {
+                Write-Host "    GitHub found no Mac, asking again" -ForegroundColor Yellow
+                Restart-ReleaseRun $run
+            } else {
+                Write-Host "    not finished"
+            }
+            exit 2
+        }
         $run = Wait-ReleaseRun $run
 
         # --- 3. Files of the run ----------------------------------------------------------------
