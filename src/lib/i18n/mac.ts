@@ -37,7 +37,7 @@ export const fr: Overrides<Dict> = {
       "Volume et normalisation sont retenus pour chaque périphérique (DAC, casque, enceintes) " +
       "et reviennent quand il redevient la sortie.",
     updatesManual:
-      "Cette version de Seaglass ne se met pas à jour toute seule : télécharger les nouvelles versions sur la page de Seaglass.",
+      "Seaglass ne peut pas se mettre à jour depuis cet emplacement : placez l'app dans le dossier Applications, puis ouvrez-la de là.",
   },
   views: {
     playlistEdit: { reorderHint: "Glisser, ou ⌥↑ / ⌥↓, pour réordonner" },
@@ -79,7 +79,7 @@ export const en: Overrides<Dict> = {
       "Volume and normalization are remembered for each device (DAC, headphones, speakers) and " +
       "come back when it is the output again.",
     updatesManual:
-      "This build of Seaglass does not update itself: download new versions from the Seaglass page.",
+      "Seaglass cannot update itself from this place: put the app in the Applications folder, then open it from there.",
   },
   views: {
     playlistEdit: { reorderHint: "Drag, or ⌥↑ / ⌥↓, to reorder" },

@@ -1,17 +1,19 @@
 // Script of the download page (site/src/components/DownloadCards.astro, gitea#517), served from
 // public/: the server's CSP forbids inline scripts. /downloads.json is written when the site is
 // built (scripts/publish-site.ps1, #232) from the manifests of the latest release, so visitors
-// make no request to GitHub: { windows, android, linux }, each the platform's manifest
+// make no request to GitHub: { windows, android, linux, macos }, each the platform's manifest
 // (version, url, size, notes). A card only appears if its platform is there with an HTTPS address.
-const platforms = ["windows", "android", "linux"];
+const platforms = ["windows", "android", "linux", "macos"];
 
 // The visitor's system (#48), whose card goes first. Android before Linux: its user agent says
-// "Linux" too. ChromeOS, macOS and iOS get no card of their own.
+// "Linux" too. An iPad says it is a Mac, but has a touchscreen. ChromeOS and iOS get no card of
+// their own.
 function detect() {
   const ua = navigator.userAgent;
   if (/Android/i.test(ua)) return "android";
   if (/Windows/i.test(ua)) return "windows";
-  if (/CrOS|iPhone|iPad|Macintosh/i.test(ua)) return null;
+  if (/CrOS|iPhone|iPad/i.test(ua)) return null;
+  if (/Macintosh/i.test(ua)) return navigator.maxTouchPoints > 1 ? null : "macos";
   if (/Linux|X11/i.test(ua)) return "linux";
   return null;
 }

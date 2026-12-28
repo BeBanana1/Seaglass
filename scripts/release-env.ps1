@@ -83,8 +83,12 @@ function Get-ServerBaseUrl([string]$updateBase) {
     return $url
 }
 
-# GitHub release of a version just published (gitea#108), from release.ps1, release-android.ps1 and
-# release-linux.ps1. With a server copy ($dest) it is a complement: a failure only warns, the
+# True if releases include macOS (#371): SEAGLASS_MACOS_RELEASE=1 (environment or .env). Off by
+# default: it needs a GitHub repository whose Actions build the app (docs/macos.md, "Releases").
+function Test-MacosRelease { (Get-ReleaseSetting 'SEAGLASS_MACOS_RELEASE') -eq '1' }
+
+# GitHub release of a version just published (gitea#108), from release.ps1, release-android.ps1,
+# release-linux.ps1 and release-macos.ps1. With a server copy ($dest) it is a complement: a failure only warns, the
 # server already serves the update. Without one (#232) it is the publication itself: a
 # failure stops the script. $what names what was published ("the installer"...).
 function Invoke-GitHubRelease([string]$version, [string]$dest, [string]$what) {

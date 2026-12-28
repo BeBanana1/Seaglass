@@ -16,6 +16,6 @@ labels:
 
 **Platforms concerned**
 
-Windows / Linux / Android / all
+Windows / macOS / Linux / Android / all
 
 <!-- Seaglass streams only: offline downloads and anything that would circumvent DRM are out of scope (see AGENTS.md, "Non-negotiable principles"). -->

@@ -153,7 +153,7 @@ In short: Windows 10 / 11 (64-bit, AVX2) per-user installer with mpv included; A
 - [Rust](https://rustup.rs) stable and the Visual Studio Build Tools (C++)
 - [Node.js](https://nodejs.org) LTS and [pnpm](https://pnpm.io)
 
-For Android (SDK, NDK, testing on a device) and Linux (build in WSL), see [`docs/android.md`](docs/android.md) and [`docs/linux.md`](docs/linux.md).
+For Android (SDK, NDK, testing on a device) and Linux (build in WSL), see [`docs/android.md`](docs/android.md) and [`docs/linux.md`](docs/linux.md); macOS, without a Mac: [`docs/macos.md`](docs/macos.md).
 
 ## Getting started
 
@@ -232,7 +232,7 @@ SEAGLASS_UPDATE_BASE_URL=https://updates.example.org/seaglass
 ## Publishing a version
 
 1. `pnpm release:prepare` (`-DryRun` to look first): turns the notes of [`changes/`](changes/README.md) into the next version and its `CHANGELOG.md` section, committed on a `release-<version>` branch. Merge it into `main`.
-2. `pnpm release:all`: builds the Windows installer, the APK and the AppImage (in WSL), signed, with the update manifests, without publishing anything. `pnpm release` only builds the Windows installer.
+2. `pnpm release:all`: builds the Windows installer, the APK and the AppImage (in WSL), signed, with the update manifests, without publishing anything. The macOS app too, built by GitHub, with `SEAGLASS_MACOS_RELEASE=1` ([`docs/macos.md`](docs/macos.md), "Releases"). `pnpm release` only builds the Windows installer.
 3. `pnpm release:all -Publish`: adds the `v<version>` tag, creates the GitHub release the app updates from (plus a server copy if `SEAGLASS_RELEASE_DEST` is set) and republishes the website.
 
 Details, environment variables and keys in [`docs/release.md`](docs/release.md). The private signing keys (updater and APK) must be backed up: without them, installed versions will refuse every update.

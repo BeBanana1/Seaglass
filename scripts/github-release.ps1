@@ -3,10 +3,12 @@
   Creates (or completes) the GitHub release of a version already published (gitea#108).
 
 .DESCRIPTION
-  Called by `release.ps1`, `release-android.ps1` or `release-linux.ps1` with -Publish, or by
-  `release-all.ps1` once the tag is pushed, or alone if that step failed. Nothing is rebuilt:
-  the attachments are the files of the build, taken from `release/` (those that exist; at
-  least the installer, the APK or the AppImage):
+  Called by `release.ps1`, `release-android.ps1`, `release-linux.ps1` or `release-macos.ps1`
+  with -Publish, or by `release-all.ps1` once the tag is pushed, or alone if that step failed.
+  Nothing is rebuilt: the attachments are the files of the build, taken from `release/` (those
+  that exist; at least the installer, the APK, the AppImage or the macOS disk image). Those of
+  macOS are left out if they were built on another commit than the tag's: a release made without
+  macOS (`-SkipMacos`) can find older ones there.
     release/<version>/Seaglass_<version>_x64-setup.exe
     release/<version>/Seaglass_<version>_x64-setup.exe.sig   (if it exists)
     release/latest.json                       (only if it describes this version)
@@ -16,6 +18,9 @@
     release/<version>/Seaglass_<version>_amd64.AppImage
     release/<version>/Seaglass_<version>_amd64.AppImage.sig  (if it exists)
     release/linux.json                        (only if it describes this version)
+    release/<version>/Seaglass_<version>_aarch64.dmg                 (#371)
+    release/<version>/Seaglass_<version>_aarch64.app.tar.gz(.sig)    the macOS update
+    release/macos.json                        (only if it describes this version)
 
   The release uses the `v<version>` tag (which must already be on origin), the title
   "Seaglass <version>" and the entries of CHANGELOG.md since the previous tag, every platform
@@ -24,8 +29,8 @@
   The manifests attached are copies (`release/github/`) whose addresses point to the
   release's own attachments (#141): builds compiled with the GitHub address
   (`https://github.com/<owner>/<repo>/releases/latest/download`) read them there, and so does
-  `publish-site.ps1` for the download page (windows.json, android.json, linux.json, #232). So that
-  `latest/download/` never serves a half-uploaded release, a new release is created without
+  `publish-site.ps1` for the download page (windows.json, android.json, linux.json, macos.json,
+  #232). So that `latest/download/` never serves a half-uploaded release, a new release is created without
   being "Latest", the packages go up before the manifests, every manifest address is checked
   against the attachments, and only then the release becomes "Latest" (unless a higher `v*`
   tag exists: a rerun for an older version never moves it back). A platform missing from the
@@ -36,8 +41,9 @@
 
   Settings:
     SEAGLASS_GITHUB_TOKEN  token of the account that owns the release (fine-grained,
-                           "Contents: Read and write" on the repository; environment or
-                           .env, never embedded in the app by build.rs); otherwise the
+                           "Contents: Read and write" on the repository, and "Actions: Read and
+                           write" for release-macos.ps1; environment or .env, never embedded in
+                           the app by build.rs); otherwise the
                            generic Credential Manager entry "seaglass-github-token"
                            (cmdkey /generic:seaglass-github-token /user:seaglass /pass)
     SEAGLASS_GITHUB_REPO   repository `owner/name` (required; environment or .env)
@@ -64,9 +70,10 @@ if ($Version -notmatch '^\d+\.\d+\.\d+$') { Fail "invalid version: '$Version'" }
 $tag = "v$Version"
 # No default value (gitea#489).
 . (Join-Path $PSScriptRoot 'release-env.ps1')
+. (Join-Path $PSScriptRoot 'github-token.ps1')
+. (Join-Path $PSScriptRoot 'build-stamp.ps1')
 $repo = Get-ReleaseSetting 'SEAGLASS_GITHUB_REPO'
 if (-not $repo) { Fail "SEAGLASS_GITHUB_REPO is required (environment or .env)" }
-$expectedUser = Get-ReleaseSetting 'SEAGLASS_GITHUB_USER'
 
 Step "GitHub release $tag"
 
@@ -82,6 +89,15 @@ function Read-Manifest([string]$name) {
         return $null
     }
     @{ name = $name; manifest = $manifest; notes = $manifest.notes }
+}
+
+# False if the platform's files of $Version come from another commit than the tag's, or from a build
+# that did not finish. The stamp only tells of the last build: the files of an older version pass.
+function Test-BuiltFromTag([string]$platform) {
+    $path = Get-BuildStampPath $platform
+    if (-not (Test-Path $path)) { return $false }
+    $stamp = Get-Content $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    $stamp.version -ne $Version -or $stamp.commit -eq (git rev-parse -q --verify "$tag^{commit}")
 }
 
 $packages = @()
@@ -118,7 +134,20 @@ if (Test-Path $appImage) {
         if (-not $notes) { $notes = $linux.notes }
     }
 }
-if (-not $packages) { Fail "no installer, APK or AppImage of $Version in release\" }
+$dmg = Join-Path $root "release\$Version\Seaglass_${Version}_aarch64.dmg"
+if ((Test-Path $dmg) -and -not (Test-BuiltFromTag 'macos')) {
+    Write-Host "    macOS files not built from $tag`: not attached" -ForegroundColor Yellow
+} elseif (Test-Path $dmg) {
+    $packages += $dmg
+    $update = Join-Path $root "release\$Version\Seaglass_${Version}_aarch64.app.tar.gz"
+    $packages += @($update, "$update.sig" | Where-Object { Test-Path $_ })
+    $macos = Read-Manifest 'macos.json'
+    if ($macos) {
+        $manifests += $macos
+        if (-not $notes) { $notes = $macos.notes }
+    }
+}
+if (-not $packages) { Fail "no installer, APK, AppImage or macOS disk image of $Version in release\" }
 
 # Copies of the manifests pointing to this release's attachments (#141). An address whose
 # file is not attached here stops everything: the manifest would announce a missing file.
@@ -170,27 +199,15 @@ if ($LASTEXITCODE -ne 0) { Fail "cannot read the tags of origin" }
 if (-not $remoteTag) { Fail "tag $tag is not on origin (push it first)" }
 
 # --- Token ------------------------------------------------------------------------------
-# Never shown nor written; only this process's `gh` calls see it.
-$token = Get-ReleaseSetting 'SEAGLASS_GITHUB_TOKEN'
-if (-not $token) { $token = Read-StoredSecret 'seaglass-github-token' }
-if (-not $token) {
-    Fail "GitHub token missing: set SEAGLASS_GITHUB_TOKEN (environment or .env) or the Credential Manager entry 'seaglass-github-token'"
-}
+# Never shown nor written; only this process's `gh` calls see it (github-token.ps1).
 $previousToken = $env:GH_TOKEN
-$env:GH_TOKEN = $token
-$token = $null
 
 # Under Windows PowerShell 5.1, 'Stop' turns any stderr line of a native command into a
 # terminating error ("release not found" is an expected answer): every `gh` call below
 # checks $LASTEXITCODE instead.
 $ErrorActionPreference = 'Continue'
 try {
-    $login = gh api user --jq .login 2>$null
-    if ($LASTEXITCODE -ne 0 -or -not $login) { Fail "GitHub token refused" }
-    if ($expectedUser -and $login -ne $expectedUser) {
-        Fail "the token belongs to '$login', not to '$expectedUser'"
-    }
-    Write-Host "    as $login"
+    Write-Host "    as $(Use-GitHubToken)"
 
     gh release view $tag -R $repo --json id 2>$null | Out-Null
     if ($LASTEXITCODE -eq 0) {

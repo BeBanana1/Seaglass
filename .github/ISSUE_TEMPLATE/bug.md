@@ -23,7 +23,7 @@ labels:
 **Environment**
 
 - Seaglass version (Settings › About):
-- Platform: Windows / Linux / Android
+- Platform: Windows / macOS / Linux / Android
 - OS version (and phone model on Android):
 - Audio output, if playback is involved (device, exclusive mode on or off):
 

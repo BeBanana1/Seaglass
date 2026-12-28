@@ -1,0 +1,1 @@
+- macOS: Seaglass updates itself, like on Windows and Linux (#371).

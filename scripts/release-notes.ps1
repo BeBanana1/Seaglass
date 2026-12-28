@@ -1,16 +1,17 @@
 # Release notes from CHANGELOG.md (#49), for the update manifests (latest.json, windows.json,
-# android.json, linux.json: the app's update dialog and the website's download page) and the
+# android.json, linux.json, macos.json: the app's update dialog and the website's download page) and the
 # GitHub release. Before, they were the commit subjects since the previous tag (ci:, chore:,
 # docs: and all), which users read in the update dialog.
-# Load with ". (Join-Path $PSScriptRoot 'release-notes.ps1')".
+# Load with ". (Join-Path $PSScriptRoot 'release-notes.ps1')", with release-env.ps1.
 #
 # A release covers every version since the previous v* tag, so the notes hold the entries of
 # all of them, newest first. Entries are filtered like the app's version log
 # (src-tauri/src/commands/changelog.rs): `chore:` dropped, a platform prefix only kept where it
 # applies, and removed when it is the platform's own.
-#   windows, linux, android: the manifests of one platform
-#   (macOS has no manifest yet, #371: its entries only show on the GitHub release)
-#   desktop: latest.json, shared by Windows and Linux (keeps "Windows:" and "Linux:" visible)
+#   windows, linux, macos, android: the manifests of one platform
+#   desktop: latest.json, shared by Windows, Linux and macOS (keeps their prefixes visible);
+#     "macOS:" entries only when the release includes it (-WithMacos, by default the setting
+#     SEAGLASS_MACOS_RELEASE, #371)
 #   all: the GitHub release, which holds every platform (keeps every prefix)
 
 # Platforms that keep an entry with this prefix.
@@ -18,17 +19,18 @@ $ReleaseNotesPrefixes = [ordered]@{
     'Android:' = @('android')
     'Windows:' = @('windows', 'desktop')
     'Linux:'   = @('linux', 'desktop')
-    'macOS:'   = @()
-    'Desktop:' = @('windows', 'linux', 'desktop')
+    'macOS:'   = @('macos', 'desktop')
+    'Desktop:' = @('windows', 'linux', 'macos', 'desktop')
 }
 
 # The entry as shown on $platform, or $null when it is not for it.
-function Select-ReleaseNotesEntry([string]$text, [string]$platform) {
+function Select-ReleaseNotesEntry([string]$text, [string]$platform, [bool]$withMacos) {
     if ($text.StartsWith('chore:', [StringComparison]::Ordinal)) { return $null }
     if ($platform -eq 'all') { return $text }
     foreach ($prefix in $ReleaseNotesPrefixes.Keys) {
         if (-not $text.StartsWith($prefix, [StringComparison]::Ordinal)) { continue }
         if ($ReleaseNotesPrefixes[$prefix] -notcontains $platform) { return $null }
+        if ($prefix -eq 'macOS:' -and $platform -eq 'desktop' -and -not $withMacos) { return $null }
         if ($platform -eq 'desktop' -and $prefix -ne 'Desktop:') { return $text }
         # "Desktop: the bars..." becomes "The bars..."
         $rest = $text.Substring($prefix.Length).TrimStart()
@@ -86,7 +88,11 @@ function Assert-ReleasePrepared([string]$version) {
 
 # "- entry" lines of the versions after the previous tag up to $version, for $platform. Throws if
 # CHANGELOG.md has no section for $version: a release without its log entry is a mistake.
-function Get-ReleaseNotes([string]$version, [ValidateSet('windows', 'linux', 'android', 'desktop', 'all')][string]$platform) {
+function Get-ReleaseNotes(
+    [string]$version,
+    [ValidateSet('windows', 'linux', 'macos', 'android', 'desktop', 'all')][string]$platform,
+    [bool]$WithMacos = (Test-MacosRelease)
+) {
     $target = [version]$version
     $previous = Get-PreviousReleaseVersion $target
     $path = Join-Path (Split-Path -Parent $PSScriptRoot) 'CHANGELOG.md'
@@ -107,7 +113,7 @@ function Get-ReleaseNotes([string]$version, [ValidateSet('windows', 'linux', 'an
             continue
         }
         if (-not $inRange -or -not $line.StartsWith('- ', [StringComparison]::Ordinal)) { continue }
-        $kept = Select-ReleaseNotesEntry $line.Substring(2) $platform
+        $kept = Select-ReleaseNotesEntry $line.Substring(2) $platform $WithMacos
         if ($kept) { $entries.Add("- $kept") }
     }
     if (-not $found) { throw "CHANGELOG.md has no '## $version' section: add the version's entry first" }
