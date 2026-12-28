@@ -43,7 +43,7 @@ use tokio::net::TcpListener;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
-use lan::lan_ip;
+use lan::{ip_towards, lan_ip};
 
 use crate::i18n::{tr, trf};
 use crate::player::Cmd;

@@ -9,6 +9,8 @@
 //! - `cargo test live_album_related -- --ignored --nocapture`: other versions of an album
 //!   (gitea#350).
 //! - `cargo test live_hires_twin_album -- --ignored --nocapture`: hi-res twin album (gitea#59).
+//! - `cargo test live_playlist_recommendations -- --ignored --nocapture`: tracks that go with a
+//!   whole playlist (#390).
 //! - `cargo test live_locale -- --ignored --nocapture`: home titles in English (gitea#7).
 //! - `cargo test live_home_pages -- --ignored --nocapture`: all the home pages (gitea#207).
 //! - `cargo test live_rewind -- --ignored --nocapture`: TIDAL Rewind on home (#129), only
@@ -614,6 +616,30 @@ async fn live_artist_extra() {
     assert!(links > 0, "no internal link recognized");
     assert!(!extra.similar.is_empty());
     assert!(!extra.appears_on.is_empty());
+}
+
+/// Suggestions of the shuffle (#390), on a public playlist: one page is enough, and none of its
+/// tracks comes back.
+#[tokio::test]
+#[ignore = "network and TIDAL session required"]
+async fn live_playlist_recommendations() {
+    let client = client().await;
+    let found = client.search("indie rock classics", 5).await.unwrap();
+    let page = client.playlist(&found.playlists[0].uuid).await.unwrap();
+    let start = std::time::Instant::now();
+    let tracks = client
+        .playlist_recommendations(&page.playlist.uuid)
+        .await
+        .unwrap();
+    println!(
+        "{} tracks for a playlist of {}, in {:?}",
+        tracks.len(),
+        page.tracks.len(),
+        start.elapsed()
+    );
+    assert!(tracks.len() > 50, "more than one page of 50");
+    let known: std::collections::HashSet<_> = page.tracks.iter().map(|t| t.track.id).collect();
+    assert!(tracks.iter().all(|t| !known.contains(&t.id)));
 }
 
 /// Bottom of the album page (gitea#350): *Nevermind* (77610756) has 5 other editions

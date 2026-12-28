@@ -9,6 +9,7 @@
 
 mod api;
 mod backend;
+mod finder;
 mod tunnel;
 mod view;
 
@@ -23,7 +24,7 @@ use tokio::task::JoinHandle;
 
 use super::http::Response;
 use super::server::{STYLE, Site, serve_site};
-use super::{lan_ip, qr_svg};
+use super::{ip_towards, lan_ip, qr_svg};
 use crate::i18n::{tr, trf};
 use crate::player::Cmd;
 use crate::store::Store;
@@ -34,8 +35,9 @@ use backend::AppRemote;
 pub use tunnel::{RelayRoute, TunnelSettings};
 pub use view::RemoteView;
 
-/// Preferred port: the address stays the same from one launch to the next (bookmark).
-const PORT: u16 = 47801;
+/// Preferred port: the address stays the same from one launch to the next (bookmark). Also the
+/// UDP port where a phone looks for its PC (#388, `finder.rs`), that one always the same.
+pub(crate) const PORT: u16 = 47801;
 const SEARCH_LIMIT: u32 = 30;
 /// Periodic drift-resync interval for remote clients: real changes wake `push_loop`
 /// immediately via `watch` (#189), and clients interpolate position locally.
@@ -215,7 +217,12 @@ impl RemoteState {
             },
             changes,
         });
-        let task = tokio::spawn(serve_site(listener, Arc::clone(&site)));
+        let task = {
+            let (site, owner) = (Arc::clone(&site), Arc::clone(&owner));
+            tokio::spawn(async move {
+                tokio::join!(serve_site(listener, site), finder::run(&owner, port));
+            })
+        };
         let mut slot = self
             .0
             .lock()

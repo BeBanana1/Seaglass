@@ -46,7 +46,12 @@ cached: number,
 /**
  * The next track is preloaded in the engine (2-entry window).
  */
-nextReady: boolean, shuffle: boolean, repeat: Repeat, hasPrevious: boolean, hasNext: boolean, 
+nextReady: boolean, shuffle: boolean, 
+/**
+ * The shuffle comes with suggestions, now or the next time it is on (#390); `None` on a mix or
+ * a radio, which take none: the shuffle button then has two positions.
+ */
+shuffleSuggestions: boolean | null, repeat: Repeat, hasPrevious: boolean, hasNext: boolean, 
 /**
  * mpv software volume; any setting other than 100 unmuted is no longer bit-perfect.
  */

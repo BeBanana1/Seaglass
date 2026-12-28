@@ -140,8 +140,11 @@ export async function openBrowser() {
   const pending = new Map();
   ws.addEventListener("message", (e) => {
     const msg = JSON.parse(e.data);
-    pending.get(msg.id)?.(msg);
+    // DevTools events carry no id: nothing waits for them.
+    const settle = pending.get(msg.id);
+    if (typeof settle !== "function") return;
     pending.delete(msg.id);
+    settle(msg);
   });
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {

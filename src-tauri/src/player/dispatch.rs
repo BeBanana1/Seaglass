@@ -119,6 +119,7 @@ impl Player {
                 queue.set_shuffle(on, &mut self.rng);
                 self.on_queue_changed().await;
             }
+            Cmd::SetShuffleMode(mode) => self.set_shuffle_mode(mode).await,
             Cmd::SetRepeat(repeat) => {
                 self.main_queue_mut().set_repeat(repeat);
                 self.apply_loop_file().await;
@@ -152,8 +153,7 @@ impl Player {
                     self.invalidate_next().await;
                 }
                 self.radio.enabled = settings.auto_radio;
-                self.set_shuffle_suggestions(settings.shuffle_suggestions)
-                    .await;
+                self.set_suggestion_interval(settings.suggestion_interval);
                 self.pause_on_unplug = settings.pause_on_unplug;
                 self.apply_cache_size(settings.cache_size).await;
                 // Per-device profiles (gitea#416): normalization and exclusive mode are noted

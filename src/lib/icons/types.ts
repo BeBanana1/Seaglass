@@ -50,6 +50,7 @@ export type IconName =
   | "settings"
   | "shuffle"
   | "sort"
+  | "sparkle"
   | "star"
   | "up"
   | "volume"
@@ -57,7 +58,7 @@ export type IconName =
   | "volumeMute";
 
 /** Icons that always render solid (`fill` weight only). */
-export type SolidOnlyIcon = "play" | "pause";
+export type SolidOnlyIcon = "play" | "pause" | "sparkle";
 
 /** Icons available in all three theme weights (`light`, `regular`, `bold`). */
 export type FamilyIconName = Exclude<IconName, SolidOnlyIcon>;

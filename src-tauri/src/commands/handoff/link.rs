@@ -13,6 +13,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use super::super::{AppState, CmdResult, err};
 use crate::handoff::{self, Link, LinkInfo};
 use crate::i18n::{self, Lang, tr};
+use crate::store::Store;
 
 #[cfg(target_os = "android")]
 const QR_SCANNER_DOWNLOAD_EVENT: &str = "qr-scanner-download";
@@ -215,6 +216,22 @@ pub async fn last_computer_host(state: State<'_, AppState>) -> CmdResult<Option<
         .map_err(err)
 }
 
+/// Keeps `host` for [`last_computer_host`], if it changed.
+pub(super) fn save_last_host(store: &Store, host: &str) {
+    if store
+        .get_setting::<String>(KEY_LAST_HOST)
+        .ok()
+        .flatten()
+        .as_deref()
+        == Some(host)
+    {
+        return;
+    }
+    if let Err(e) = store.set_setting(KEY_LAST_HOST, &host) {
+        tracing::warn!("could not save last linked computer host: {e}");
+    }
+}
+
 /// Links the computer whose remote control address is `link` (with its code after
 /// `#`): verified with the PC before being kept.
 #[tauri::command]
@@ -365,9 +382,10 @@ fn scanned_link(text: &str) -> CmdResult<Link> {
 /// Checks `link` with the PC, then keeps it (with whether the PC took sealed calls, #226).
 /// The PC pinned to sealed calls stays pinned when linked again: only "Unlink" drops it.
 async fn link_with(app: &AppHandle, link: Link) -> CmdResult<LinkInfo> {
-    let link = link.relinking(handoff::pinned_base().await?.as_deref());
+    let pinned = handoff::pinned_base(&link).await?;
+    let link = link.relinking(pinned.as_deref());
     handoff::local_network::ask(app).await;
-    link.check_new().await?;
+    let link = link.check_new().await?;
     handoff::save(&link).await?;
     // Path through the relay (gitea#430), learned here on the local network.
     let route = link.fetch_relay().await.unwrap_or_else(|e| {
@@ -378,12 +396,9 @@ async fn link_with(app: &AppHandle, link: Link) -> CmdResult<LinkInfo> {
     let info = link.with_relay(route).info();
     if let Some(store) = app.state::<AppState>().store.clone() {
         let host = info.host.clone();
-        let saved =
-            tokio::task::spawn_blocking(move || store.set_setting(KEY_LAST_HOST, &host)).await;
-        match saved {
-            Ok(Ok(())) => {}
-            Ok(Err(e)) => tracing::warn!("could not save last linked computer host: {e}"),
-            Err(e) => tracing::warn!("could not save last linked computer host: {e}"),
+        let saved = tokio::task::spawn_blocking(move || save_last_host(&store, &host)).await;
+        if let Err(e) = saved {
+            tracing::warn!("could not save last linked computer host: {e}");
         }
     }
     handoff::history::spawn(app, None);

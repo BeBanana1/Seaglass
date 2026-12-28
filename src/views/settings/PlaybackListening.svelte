@@ -5,8 +5,10 @@
   import { setContentFilter, ui } from "../../lib/stores/ui.svelte";
   import { t } from "../../lib/i18n.svelte";
   import { platform } from "../../lib/platform.svelte";
+  import { MAX_SUGGESTION_INTERVAL, MIN_SUGGESTION_INTERVAL } from "../../lib/shuffle";
   import EqualizerSettings from "../../components/EqualizerSettings.svelte";
   import BlockedList from "../../components/BlockedList.svelte";
+  import NumberStepper from "../../components/NumberStepper.svelte";
   import { fail, type SettingsState } from "./state.svelte";
 
   let { s }: { s: SettingsState } = $props();
@@ -37,8 +39,8 @@
     if (playback) s.savePlayback({ ...playback, autoRadio: !playback.autoRadio });
   }
 
-  function toggleShuffleSuggestions() {
-    if (playback) s.savePlayback({ ...playback, shuffleSuggestions: !playback.shuffleSuggestions });
+  async function setSuggestionInterval(suggestionInterval: number) {
+    if (playback) await s.savePlayback({ ...playback, suggestionInterval });
   }
 
   async function toggleHideExplicit() {
@@ -98,27 +100,24 @@
     <EqualizerSettings settings={playback.equalizer} onchange={setEqualizer} />
   </div>
 {/if}
-<!-- Suggestions mixed into a shuffled list (#379). -->
-<div class="group">
-  <h2>{t.settings.shuffle}</h2>
-  <label class="setting-row">
-    <span class="text">
-      <span class="setting-label">{t.settings.shuffleSuggestions}</span>
-      <span class="hint">{t.settings.shuffleSuggestionsHint}</span>
-    </span>
-    <button
-      class="setting-switch"
-      class:on={playback?.shuffleSuggestions === true}
-      role="switch"
-      aria-checked={playback?.shuffleSuggestions === true}
-      aria-label={t.settings.shuffleSuggestions}
-      disabled={playback === null}
-      onclick={toggleShuffleSuggestions}
-    >
-      <span class="knob"></span>
-    </button>
-  </label>
-</div>
+<!-- Suggestions mixed into a shuffled list (#379): how often (#394), the player's shuffle button
+     turns them on. -->
+{#if playback}
+  <div class="group">
+    <h2>{t.settings.shuffleSuggestions}</h2>
+    <p class="hint">{t.settings.shuffleSuggestionsHint}</p>
+    <div class="setting-row">
+      <span class="setting-label">{t.settings.suggestionInterval}</span>
+      <NumberStepper
+        value={playback.suggestionInterval}
+        min={MIN_SUGGESTION_INTERVAL}
+        max={MAX_SUGGESTION_INTERVAL}
+        label={t.settings.suggestionInterval}
+        onchange={setSuggestionInterval}
+      />
+    </div>
+  </div>
+{/if}
 <div class="group">
   <h2>{t.settings.queueEnd}</h2>
   <label class="setting-row">
