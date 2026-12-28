@@ -85,12 +85,13 @@ if (git status --porcelain) { Fail "there are uncommitted changes" }
 $head = (git rev-parse HEAD).Trim()
 $tagExists = [bool](git tag --list $tag)
 if ($Publish) {
-    Assert-ReleaseBranch $tag
-    Assert-ReleasePrepared $version
+    # First: `main` that has moved on also fails the two others, which would not say what to do.
     if ($tagExists -and (git rev-parse "$tag^{commit}") -ne $head) {
         Fail ("tag $tag is on another commit. To add macOS to that release, run this again after`n" +
             "    git switch --detach $tag`n(then 'git switch main'). For a new version: 'pnpm release:prepare'.")
     }
+    Assert-ReleaseBranch $tag
+    Assert-ReleasePrepared $version
 }
 
 $updateBase = Use-UpdateBaseUrl
@@ -148,13 +149,21 @@ function Test-NoRunner($run) {
     -not @($jobs.jobs | Where-Object { $_.runner_name -or $_.steps })
 }
 
+# GitHub refuses if the run has already been started again, by the -IfReady of a moment ago for
+# instance, which it can go on describing as finished for a while: only a real refusal stops here.
 function Restart-ReleaseRun($run) {
-    $previousPreference = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    gh run rerun $run.id -R $repo 2>$null | Out-Null
-    $code = $LASTEXITCODE
-    $ErrorActionPreference = $previousPreference
-    if ($code -ne 0) { Fail "could not start the run again: $($run.html_url)" }
+    foreach ($try in 1..6) {
+        $previousPreference = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        gh run rerun $run.id -R $repo 2>$null | Out-Null
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = $previousPreference
+        if ($code -eq 0) { return }
+        Start-Sleep -Seconds 10
+        $fresh = Get-GitHubJson "repos/$repo/actions/runs/$($run.id)"
+        if ($fresh -and ($fresh.run_attempt -gt $run.run_attempt -or $fresh.status -ne 'completed')) { return }
+    }
+    Fail "could not start the run again: $($run.html_url)"
 }
 
 # Waits for the end of a run; returns it. Long: nothing else waits for it (release-all.ps1), and
@@ -218,13 +227,6 @@ if (-not $PublishOnly) {
         if ($remote -ne $head) { Fail "'$ref' is not at this commit on GitHub: push it first" }
     }
 
-    if (-not $StartOnly) {
-        # Asked now rather than after the wait.
-        Step "signing key"
-        . (Join-Path $PSScriptRoot 'signing-key.ps1')
-        $keyPassword = Get-SigningKeyPassword $keyPath
-    }
-
     . (Join-Path $PSScriptRoot 'credentials.ps1')
     . (Join-Path $PSScriptRoot 'github-token.ps1')
     $previousToken = $env:GH_TOKEN
@@ -256,6 +258,11 @@ if (-not $PublishOnly) {
             }
             exit 2
         }
+        # Asked now rather than after the wait.
+        Step "signing key"
+        . (Join-Path $PSScriptRoot 'signing-key.ps1')
+        $keyPassword = Get-SigningKeyPassword $keyPath
+        Step "macOS build"
         $run = Wait-ReleaseRun $run
 
         # --- 3. Files of the run ----------------------------------------------------------------
@@ -315,6 +322,7 @@ if (-not $PublishOnly) {
         Fail "the private key does not go with the public key built into the app: no update would be accepted"
     }
     New-Item -ItemType Directory -Force $out | Out-Null
+    Clear-BuildStamp 'macos'
     Remove-Item $dmgOut, $archiveOut, $sigOut -ErrorAction SilentlyContinue
     Move-Item $dmg, $archive, $sig $out
 

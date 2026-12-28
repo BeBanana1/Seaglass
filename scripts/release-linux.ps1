@@ -151,6 +151,7 @@ if (-not $PublishOnly) {
     $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $keyPassword
     $savedWslEnv = $env:WSLENV
     $env:WSLENV = (@($env:WSLENV, 'TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD', 'SEAGLASS_UPDATE_BASE_URL', 'SEAGLASS_UPDATER_PUBKEY') | Where-Object { $_ }) -join ':'
+    Clear-BuildStamp 'linux'
     try {
         # Output shown as is (not captured); the AppImage's name is known in advance.
         wsl.exe -d $distro --cd $wslRoot bash scripts/linux-build.sh $wslRoot $wslOut $glibcMax $wslFileList

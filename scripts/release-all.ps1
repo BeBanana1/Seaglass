@@ -183,14 +183,14 @@ Write-Host "`nSeaglass $version published for $platforms." -ForegroundColor Gree
 # --- 4. macOS, if it was not ready ------------------------------------------------------
 $macosMissing = $withMacos -and -not $macosReady
 $finishMacos = "    powershell -File scripts/release-macos.ps1 -Publish`n" +
-    $(if ($dest) { "    powershell -File scripts/release.ps1 -PublishOnly`n" }) +
+    $(if ($dest) { "    powershell -File scripts/release.ps1 -PublishOnly -SkipGitHubRelease`n" }) +
     $(if (Get-ReleaseSetting 'SEAGLASS_SITE_DEST') { "    powershell -File scripts/publish-site.ps1" })
 if ($macosMissing) {
     Step "macOS ${version}: waiting for GitHub, then publishing"
     Write-Host ("The others are online: this can be interrupted, and finished later with:`n$finishMacos")
     powershell @ps $macos @buildArgs -Publish
     # Server copy: only the Windows publication uploads latest.json there, which now announces macOS.
-    if ($LASTEXITCODE -eq 0 -and $dest) { powershell @ps $windows -PublishOnly }
+    if ($LASTEXITCODE -eq 0 -and $dest) { powershell @ps $windows -PublishOnly -SkipGitHubRelease }
     $macosMissing = $LASTEXITCODE -ne 0
 }
 

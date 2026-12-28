@@ -162,6 +162,7 @@ if (-not $PublishOnly) {
     Step "manifest"
     $out = Join-Path $root "release\$version"
     New-Item -ItemType Directory -Force $out | Out-Null
+    Clear-BuildStamp 'windows'
     Copy-Item $setup, "$setup.sig" $out -Force
 
     # From CHANGELOG.md (#49): latest.json is shared with Linux, windows.json feeds the website.

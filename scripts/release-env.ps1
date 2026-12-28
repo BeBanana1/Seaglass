@@ -158,7 +158,10 @@ function Get-PublishedTagCommit([string]$tag) {
 # With $tag: or from the commit this tag has on origin. The release has begun there; what is left
 # of it (macOS most often, #371) can be published after `main` has moved on.
 function Assert-ReleaseBranch([string]$tag) {
-    if ($tag -and (Get-PublishedTagCommit $tag) -eq (git rev-parse HEAD)) { return }
+    if ($tag) {
+        $published = Get-PublishedTagCommit $tag
+        if ($published -and $published -eq (git rev-parse HEAD)) { return }
+    }
     $previousPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {

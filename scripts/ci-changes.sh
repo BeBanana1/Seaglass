@@ -34,7 +34,7 @@ macos_code() {
   local rust
   mapfile -t rust < <(grep -E '^src-tauri/.*\.rs$' <<<"$files")
   ((${#rust[@]})) || return 1
-  local names='target_os = "macos"|target_vendor|not\(any\(windows, target_os = "linux"'
+  local names='target_os = "macos"|target_vendor|not\(any\((windows, target_os = "linux"|target_os = "linux", windows)'
   git grep -qE "$names" "$head" -- "${rust[@]}" || git grep -qE "$names" "$base" -- "${rust[@]}"
 }
 
