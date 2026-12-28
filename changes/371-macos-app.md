@@ -1,1 +1,0 @@
-- chore: macOS: the app is built with mpv inside, for testers, and mpv stops with it (#371).
