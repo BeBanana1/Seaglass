@@ -107,6 +107,13 @@ export const fr = {
     off: { label: "Désactivé", note: "Le titre est toujours lu depuis l'édition affichée." },
   },
 
+  shuffleSuggestions: "Suggestions en lecture aléatoire",
+  suggestionInterval: "Titres entre deux suggestions",
+  shuffleSuggestionsHint:
+    "Un deuxième appui sur le bouton de lecture aléatoire du lecteur ajoute des titres proches " +
+    "qui ne sont pas dans la liste, sans la modifier. Les mixes, les radios et les listes plus " +
+    "courtes que ce nombre n'en ont pas.",
+
   queueEnd: "Fin de la file",
   autoRadio: "Continuer avec une radio",
   autoRadioHint:
@@ -227,6 +234,12 @@ export const en: typeof fr = {
     },
     off: { label: "Off", note: "The track always plays from the edition shown." },
   },
+
+  shuffleSuggestions: "Suggestions while shuffling",
+  suggestionInterval: "Tracks between two suggestions",
+  shuffleSuggestionsHint:
+    "Press the player's shuffle button a second time to add similar tracks that are not in the " +
+    "list, without changing it. Mixes, radios and lists shorter than this number have none.",
 
   queueEnd: "End of queue",
   autoRadio: "Continue with a radio",

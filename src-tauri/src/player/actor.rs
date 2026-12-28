@@ -26,6 +26,7 @@ use super::queue::Queue;
 use super::radio::AutoRadio;
 use super::settings::{HiresUpgrade, PlaybackSettings};
 use super::state::PlayerState;
+use super::suggest::ShuffleSuggestions;
 use super::takeover::Takeover;
 use crate::engine::{self, ActiveEngine, Event, Launch};
 use crate::integrations::Observers;
@@ -76,6 +77,7 @@ pub(super) struct Player {
     pub(super) preload_task: Option<tauri::async_runtime::JoinHandle<()>>,
     pub(super) offer_task: Option<tauri::async_runtime::JoinHandle<()>>,
     pub(super) radio_task: Option<tauri::async_runtime::JoinHandle<()>>,
+    pub(super) suggestion_task: Option<tauri::async_runtime::JoinHandle<()>>,
     /// The engine has the current track as entry 0 (false after a restore, before playing).
     pub(super) loaded: bool,
     /// An `Op::Play` was sent and the engine has not yet reported the new file (`Started` or
@@ -114,6 +116,8 @@ pub(super) struct Player {
     pub(super) sleep_deadline: Option<Instant>,
     /// Automatic radio at the end of the queue (gitea#78).
     pub(super) radio: AutoRadio,
+    /// Suggestions mixed into a shuffled list (#379).
+    pub(super) suggestions: ShuffleSuggestions,
     pub(super) queue_dirty: bool,
     pub(super) persist_queue: bool,
     pub(super) persist_position: bool,
@@ -278,6 +282,7 @@ impl Player {
             preload_task: None,
             offer_task: None,
             radio_task: None,
+            suggestion_task: None,
             loaded: false,
             opening: Opening::Idle,
             opening_pause: None,
@@ -297,6 +302,7 @@ impl Player {
             profiles: Profiles::new(settings.device_profiles, stored_profiles),
             sleep_deadline: None,
             radio: AutoRadio::new(settings.auto_radio),
+            suggestions: ShuffleSuggestions::new(settings.suggestion_interval),
             queue_dirty: true,
             persist_queue: false,
             persist_position: false,
@@ -369,6 +375,7 @@ impl Player {
         self.pin_queue_tracks();
         // Queue changed: a radio may be asked for again.
         self.radio.asked = None;
+        self.cancel_suggestion_request();
     }
 
     /// Shields the queue's tracks from eviction from the bounded cache (gitea#90): `queue_view`

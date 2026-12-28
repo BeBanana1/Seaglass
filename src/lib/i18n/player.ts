@@ -9,6 +9,7 @@ export const fr = {
   queueHotel: "Programme",
   shuffleOn: "Lecture aléatoire : activée",
   shuffleOff: "Lecture aléatoire : désactivée",
+  shuffleSuggestions: "Lecture aléatoire : avec des suggestions",
   repeat: { off: "Répéter : désactivé", all: "Répéter : tout", one: "Répéter : ce titre" },
   previous: "Précédent",
   next: "Suivant",
@@ -97,6 +98,7 @@ export const fr = {
   reorderHint: "Glisser pour réorganiser, ou Alt+↑ / Alt+↓",
   upNext: "Ensuite",
   radioFrom: (title: string) => `Radio de ${title}`,
+  suggestion: "Suggestion",
   queueEmpty: "La file est vide.",
 
   lyricsNothing: "Rien en lecture.",
@@ -114,6 +116,7 @@ export const en: typeof fr = {
   queueHotel: "Programme",
   shuffleOn: "Shuffle: on",
   shuffleOff: "Shuffle: off",
+  shuffleSuggestions: "Shuffle: with suggestions",
   repeat: { off: "Repeat: off", all: "Repeat: all", one: "Repeat: this track" },
   previous: "Previous",
   next: "Next",
@@ -197,6 +200,7 @@ export const en: typeof fr = {
   reorderHint: "Drag to reorder, or Alt+↑ / Alt+↓",
   upNext: "Up next",
   radioFrom: (title: string) => `${title} radio`,
+  suggestion: "Suggestion",
   queueEmpty: "The queue is empty.",
 
   lyricsNothing: "Nothing playing.",

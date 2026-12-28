@@ -127,6 +127,22 @@ impl TrackCache {
             .collect()
     }
 
+    /// Those of `wanted` that a known track among `ids` carries: another edition of the same
+    /// recording. For whole queues: nothing is cloned, and it does not count as a use.
+    pub fn isrcs_among<'a>(
+        &self,
+        ids: impl IntoIterator<Item = TrackId>,
+        wanted: &HashSet<&'a str>,
+    ) -> HashSet<&'a str> {
+        let Ok(inner) = self.inner.read() else {
+            return HashSet::new();
+        };
+        ids.into_iter()
+            .filter_map(|id| inner.map.get(&id)?.track.isrc.as_deref())
+            .filter_map(|isrc| wanted.get(isrc).copied())
+            .collect()
+    }
+
     #[cfg(test)]
     fn len(&self) -> usize {
         self.inner.read().map_or(0, |i| i.map.len())
@@ -180,6 +196,23 @@ mod tests {
         assert!(cache.get(TrackId(1)).is_none());
         assert!(cache.get(TrackId(6)).is_none());
         assert!(cache.get(TrackId(7)).is_some());
+    }
+
+    #[test]
+    fn looking_for_isrcs_is_not_a_use() {
+        let cache = TrackCache::with_capacity(100);
+        let with_isrc = |id: u64, isrc: &str| Track {
+            isrc: Some(isrc.into()),
+            ..track(id)
+        };
+        cache.insert_all(&[with_isrc(0, "A"), with_isrc(1, "B")]);
+        insert(&cache, 2..100);
+        let wanted = HashSet::from(["A", "B", "C"]);
+        let among = |ids: &[u64]| cache.isrcs_among(ids.iter().copied().map(TrackId), &wanted);
+        assert_eq!(among(&[0, 2, 500]), HashSet::from(["A"]));
+        assert_eq!(among(&[2]), HashSet::new());
+        insert(&cache, [100]);
+        assert!(cache.get(TrackId(0)).is_none(), "still the oldest");
     }
 
     #[test]

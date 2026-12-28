@@ -11,6 +11,7 @@ import pause from "@phosphor-icons/core/assets/fill/pause-fill.svg?raw";
 import pin from "@phosphor-icons/core/assets/fill/push-pin-fill.svg?raw";
 import play from "@phosphor-icons/core/assets/fill/play-fill.svg?raw";
 import search from "@phosphor-icons/core/assets/fill/magnifying-glass-fill.svg?raw";
+import sparkle from "@phosphor-icons/core/assets/fill/sparkle-fill.svg?raw";
 import star from "@phosphor-icons/core/assets/fill/star-fill.svg?raw";
 
 export const fillIcons: Partial<Record<import("./types").IconName, string>> = {
@@ -24,5 +25,6 @@ export const fillIcons: Partial<Record<import("./types").IconName, string>> = {
   pin,
   play,
   search,
+  sparkle,
   star,
 };

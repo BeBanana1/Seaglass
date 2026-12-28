@@ -2,6 +2,7 @@
 
 import { blindTestMock } from "./blindTest";
 import { allTracks, emit, fx, params, radioPage, type Handlers } from "./core";
+import { MAX_SUGGESTION_INTERVAL, MIN_SUGGESTION_INTERVAL } from "../shuffle";
 import type {
   AudioDevices,
   EqFilter,
@@ -27,10 +28,24 @@ if (params.has("autoradio") && context[index]) {
   context = [radioSeed, ...radioPage.tracks.filter((t) => t.id !== radioSeed?.id)];
   index = 0;
 }
+/** `?suggestion=next` or `?suggestion=now`: a track suggested during the shuffle comes next, or
+ *  plays (#379). */
+const suggestionParam = params.get("suggestion");
+const suggestedTrack = suggestionParam
+  ? (radioPage.tracks.find((t) => !context.some((c) => c.id === t.id)) ?? null)
+  : null;
+let suggestion: Track | null = suggestionParam === "next" ? suggestedTrack : null;
+let suggestedNow = suggestionParam === "now" && suggestedTrack !== null;
 /** "Playing from" (gitea#124): the demo album, except on the seed track of a radio. */
 let playSource: PlaySource | null = radioSeed
   ? null
   : { kind: "album", id: fx.album.album.id, title: fx.album.album.title };
+/** Shuffle button (#390), as in `player/suggest.rs`: the choice stays on a mix or a radio, which
+ *  take no suggestions. */
+let suggests = suggestedTrack !== null;
+const takesSuggestions = () =>
+  !radioSeed && playSource?.kind !== "mix" && playSource?.kind !== "radio";
+const mockSuggestions = () => (takesSuggestions() ? suggests : null);
 /** `?manual=1`: a few tracks in the manual queue, to reorder them (gitea#80). */
 export const manual: Track[] = params.has("manual") ? fx.playlist.tracks.slice(0, 4) : [];
 /** The queue before the last clear or removal (gitea#349), like `Player::undo_queue`. */
@@ -40,6 +55,7 @@ let queueUndo: {
   index: number;
   radioSeed: Track | null;
   playSource: PlaySource | null;
+  suggestion: Track | null;
 } | null = null;
 /** `?volume=60` or `?volume=muted`: audio chain no longer bit-perfect. */
 const volumeParam = params.get("volume");
@@ -78,9 +94,12 @@ function offerFormat(album: string): StreamFormat {
   };
 }
 
+/** The track that plays when the preview opens. */
+const firstTrack = suggestedNow ? suggestedTrack : (context[index] ?? null);
+
 export const state: PlayerState = {
   // `?idle=1`: nothing playing (empty "Now playing" view, gitea#399).
-  track: params.has("idle") ? null : (context[index] ?? null),
+  track: params.has("idle") ? null : firstTrack,
   stream: {
     quality: "HI_RES_LOSSLESS",
     codec: "flac",
@@ -101,10 +120,11 @@ export const state: PlayerState = {
   buffering: false,
   idle: params.has("idle"),
   timePos: 48,
-  duration: context[index]?.duration ?? 0,
-  cached: mockCached(48, context[index]?.duration ?? 0),
+  duration: firstTrack?.duration ?? 0,
+  cached: mockCached(48, firstTrack?.duration ?? 0),
   nextReady: params.has("nextready"),
-  shuffle: false,
+  shuffle: suggestedTrack !== null,
+  shuffleSuggestions: mockSuggestions(),
   repeat: "off",
   hasPrevious: true,
   hasNext: true,
@@ -122,7 +142,7 @@ export const state: PlayerState = {
   sleep: mockSleep(params.get("sleep")),
   // `?ended=1`: queue ended ("The End" card of the Séance theme, gitea#399). Soundtrack: true for
   // the Interstellar album of the fixtures, like the backend's list.
-  soundtrack: context[index]?.album.id === 156749593,
+  soundtrack: firstTrack?.album.id === 156749593,
   ended: params.has("ended"),
   blindTest: false,
   /** `?mpv=cpu`, `?mpv=stopped` or `?mpv=missing`: "mpv is not running" banner (gitea#92, gitea#261). */
@@ -164,6 +184,7 @@ export let playback: PlaybackSettings = {
   hiresUpgrade: hiresOfferParam ? "ask" : "auto",
   audioDevice: deviceParam ? DAC : null,
   autoRadio: radioSeed !== null,
+  suggestionInterval: 3,
   pauseOnUnplug: true,
   resumeOnLaunch: false,
   deviceProfiles: params.has("profiles"),
@@ -216,14 +237,24 @@ export const blind = blindTestMock({ state, track: (id) => allTracks.get(id), em
 function queueView(): QueueView {
   return {
     manual: [...manual],
-    upcoming: context.slice(index + 1, index + 51),
+    upcoming: [...(suggestion ? [suggestion] : []), ...context.slice(index + 1, index + 51)],
     radio: radioSeed,
-    source: playSource,
+    source: suggestedNow ? null : playSource,
+    suggestedNow,
+    suggestedNext: suggestion !== null,
   };
 }
 
-function setCurrent(track: Track | undefined) {
+/** The pending suggestion plays. */
+function playSuggestion() {
+  const track = suggestion;
+  suggestion = null;
+  setCurrent(track ?? undefined, true);
+}
+
+function setCurrent(track: Track | undefined, suggested = false) {
   if (!track) return;
+  suggestedNow = suggested;
   Object.assign(state, {
     track,
     timePos: 0,
@@ -294,6 +325,7 @@ function demoTrackEnd() {
     state.timePos = 0;
     emit("player-state", state);
   } else if (manual.length) setCurrent(manual.shift());
+  else if (suggestion) playSuggestion();
   else if (index + 1 < context.length) setCurrent(context[++index]);
   else if (state.repeat === "all") setCurrent(context[(index = 0)]);
   else {
@@ -316,11 +348,19 @@ export const playerHandlers: Handlers = {
     playback.lowBatteryQuality && playback.wifiQuality !== "low"
       ? { quality: "low", chosen: playback.wifiQuality, reason: "powerSave", battery: 61 }
       : null,
-  // Same validation as the backend: only the offered sizes are accepted.
+  // Same validation as the backend.
   set_playback_settings: ({ settings }) => {
     const next = settings as PlaybackSettings;
     if (![32, 64, 128, 256].includes(next.cacheSize)) {
       throw new Error(`taille de cache non prise en charge : ${next.cacheSize} Mio`);
+    }
+    const every = next.suggestionInterval;
+    if (
+      !Number.isInteger(every) ||
+      every < MIN_SUGGESTION_INTERVAL ||
+      every > MAX_SUGGESTION_INTERVAL
+    ) {
+      throw new Error(`intervalle de suggestion hors limites : ${every}`);
     }
     playback = JSON.parse(JSON.stringify(next));
     state.outputDevice = outputDevice();
@@ -368,10 +408,12 @@ export const playerHandlers: Handlers = {
   play_tracks: ({ trackIds, startIndex, shuffle, source }) => {
     context = (trackIds as number[]).map((id) => allTracks.get(id)).filter((t): t is Track => !!t);
     radioSeed = null;
+    suggestion = null;
     playSource = source ? (JSON.parse(JSON.stringify(source)) as PlaySource) : null;
     index = shuffle ? Math.floor(Math.random() * context.length) : Number(startIndex);
     // `null` keeps the mode, `false` ("Play") turns it off (gitea#526).
     if (typeof shuffle === "boolean") state.shuffle = shuffle;
+    state.shuffleSuggestions = mockSuggestions();
     setCurrent(context[index]);
   },
   play_next: ({ trackId }) => {
@@ -391,8 +433,14 @@ export const playerHandlers: Handlers = {
     emit("queue-state", queueView());
   },
   remove_from_queue: ({ index: i }) => {
-    queueUndo = { manual: [...manual], context, index, radioSeed, playSource };
+    queueUndo = { manual: [...manual], context, index, radioSeed, playSource, suggestion };
     manual.splice(Number(i), 1);
+    emit("queue-state", queueView());
+  },
+  remove_suggestion: ({ trackId }) => {
+    if (suggestion?.id !== Number(trackId)) return;
+    queueUndo = { manual: [...manual], context, index, radioSeed, playSource, suggestion };
+    suggestion = null;
     emit("queue-state", queueView());
   },
   move_in_queue: ({ from, to }) => {
@@ -422,20 +470,23 @@ export const playerHandlers: Handlers = {
   restore_queue: () => {
     if (!queueUndo) return false;
     manual.splice(0, manual.length, ...queueUndo.manual);
-    ({ context, index, radioSeed, playSource } = queueUndo);
+    ({ context, index, radioSeed, playSource, suggestion } = queueUndo);
     queueUndo = null;
+    state.shuffleSuggestions = mockSuggestions();
     state.hasNext = true;
     emit("player-state", state);
     emit("queue-state", queueView());
     return true;
   },
   clear_queue: () => {
-    queueUndo = { manual: [...manual], context, index, radioSeed, playSource };
+    queueUndo = { manual: [...manual], context, index, radioSeed, playSource, suggestion };
     manual.length = 0;
     radioSeed = null;
+    suggestion = null;
     playSource = null;
     context = context.slice(index, index + 1);
     index = 0;
+    state.shuffleSuggestions = mockSuggestions();
     state.hasNext = false;
     emit("player-state", state);
     emit("queue-state", queueView());
@@ -447,12 +498,19 @@ export const playerHandlers: Handlers = {
       manual.splice(0, at);
       return setCurrent(manual.shift());
     }
-    if (context[index + 1 + at]?.id !== Number(trackId)) return;
-    index += 1 + at;
+    if (suggestion && at === 0) {
+      if (suggestion.id === Number(trackId)) playSuggestion();
+      return;
+    }
+    const next = index + 1 + at - (suggestion ? 1 : 0);
+    if (context[next]?.id !== Number(trackId)) return;
+    suggestion = null;
+    index = next;
     setCurrent(context[index]);
   },
   next: () => {
     if (manual.length) return setCurrent(manual.shift());
+    if (suggestion) return playSuggestion();
     if (index + 1 < context.length) setCurrent(context[++index]);
   },
   previous: () => {
@@ -471,6 +529,16 @@ export const playerHandlers: Handlers = {
   },
   set_shuffle: ({ enabled }) => {
     state.shuffle = Boolean(enabled);
+    suggestion = null;
+    emit("queue-state", queueView());
+    emit("player-state", state);
+  },
+  set_shuffle_mode: ({ mode }) => {
+    state.shuffle = mode !== "off";
+    if (state.shuffle && takesSuggestions()) suggests = mode === "suggestions";
+    state.shuffleSuggestions = mockSuggestions();
+    if (mode !== "suggestions") suggestion = null;
+    emit("queue-state", queueView());
     emit("player-state", state);
   },
   set_repeat: ({ mode }) => {

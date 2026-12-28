@@ -28,6 +28,7 @@ pub mod settings;
 pub mod sleep;
 pub mod source;
 pub mod state;
+mod suggest;
 mod takeover;
 #[cfg(all(test, desktop))]
 pub(crate) mod tests;
@@ -41,7 +42,7 @@ pub use handoff::Handoff;
 pub use persist::flush_blocking;
 #[cfg(target_os = "android")]
 pub use quality::{QualityCap, current_cap};
-pub use queue::{QueuePart, Repeat};
+pub use queue::{QueuePart, Repeat, ShuffleMode};
 pub use report::start as start_play_log;
 pub use settings::{HiresUpgrade, PlaybackSettings};
 pub use source::PlaySource;

@@ -160,7 +160,7 @@ impl RemoteControlState {
         link: Link,
         initial: Option<RemoteView>,
     ) -> RemoteControlSnapshot {
-        let host = link.info().host;
+        let host = link.here().info().host;
         let snap = match self.inner.lock() {
             Ok(mut inner) => {
                 // Keep the active watch stream intact when already targeting this computer.
@@ -168,7 +168,10 @@ impl RemoteControlState {
                     && inner.snapshot.target == PlaybackTarget::Computer
                     && inner.snapshot.connection != RemoteConnection::Error
                     && inner.task.is_some()
-                    && inner.link.as_ref().is_some_and(|l| l.info().host == host)
+                    && inner
+                        .link
+                        .as_ref()
+                        .is_some_and(|l| l.here().info().host == host)
                 {
                     return inner.snapshot.clone();
                 }
@@ -264,9 +267,9 @@ impl RemoteControlState {
         };
         if let Err(err) = link.post_remote_lan(path, body).await {
             if err.is_fatal() {
-                set_error(&self.inner, app, generation, &err, true);
+                set_error(&self.inner, app, generation, &err, true).await;
             }
-            return Err(err.message());
+            return Err(err.message().await);
         }
         Ok(())
     }

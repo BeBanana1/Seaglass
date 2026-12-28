@@ -16,8 +16,11 @@
 //! On the local network too, the calls are sealed with a key derived from the code (#220,
 //! `lan.rs`), so a listener on a shared Wi-Fi never reads the code. Once the PC has answered
 //! sealed, the link keeps it in the credential store (#226): never plain HTTP with it again.
+//! When the router gives the PC another address, the phone looks for it (#388, `find.rs`).
 
+pub(crate) mod find;
 pub mod history;
+pub mod local_network;
 pub mod remote;
 pub mod sealed;
 
@@ -28,7 +31,7 @@ mod transport;
 pub use credentials::{clear, load, pinned_base, save, save_relay};
 #[cfg(test)]
 pub(crate) use transport::RemoteError;
-use transport::{refused, unreachable_pc};
+use transport::{not_reached, refused, unreachable_pc};
 
 use serde::Serialize;
 use tokio::sync::{mpsc, oneshot};
@@ -224,10 +227,9 @@ impl Link {
     /// (gitea#430). `None` if it has no open tunnel (no relay key, relay not up to date) or if it
     /// is too old.
     pub async fn fetch_relay(&self) -> Result<Option<RelayRoute>, String> {
-        let (status, body) = self
-            .post_lan("api/relay", None)
-            .await
-            .map_err(|_| unreachable_pc())?;
+        let Ok((status, body)) = self.post_lan("api/relay", None).await else {
+            return Err(not_reached().await);
+        };
         match status {
             200 => Ok(serde_json::from_slice::<RelayRoute>(&body)
                 .ok()

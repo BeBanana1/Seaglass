@@ -9,7 +9,7 @@ use crate::handoff::remote::RemoteControlState;
 use crate::i18n::{tr, trf};
 use crate::player::sleep::SleepRequest;
 use crate::player::volume::Volume;
-use crate::player::{Cmd, PlaySource, PlayerState, QueuePart, QueueView, Repeat};
+use crate::player::{Cmd, PlaySource, PlayerState, QueuePart, QueueView, Repeat, ShuffleMode};
 use crate::tidal::models::TrackId;
 
 const MAX_CONTEXT_LEN: usize = 10_000;
@@ -124,6 +124,12 @@ pub async fn remove_from_queue(state: State<'_, AppState>, index: usize) -> CmdR
     send_cmd(&state, Cmd::RemoveFromQueue(index)).await
 }
 
+/// Removes the pending suggestion from the queue (#379), if it is still `track_id`.
+#[tauri::command]
+pub async fn remove_suggestion(state: State<'_, AppState>, track_id: u64) -> CmdResult<()> {
+    send_cmd(&state, Cmd::RemoveSuggestion(TrackId(track_id))).await
+}
+
 /// Moves entry `from` of the manual queue to index `to` (drag and drop, Move up /
 /// Move down). An index outside the queue is ignored by the actor.
 #[tauri::command]
@@ -209,6 +215,11 @@ pub async fn seek(state: State<'_, AppState>, seconds: f64) -> CmdResult<()> {
 #[tauri::command]
 pub async fn set_shuffle(state: State<'_, AppState>, enabled: bool) -> CmdResult<()> {
     send_cmd(&state, Cmd::SetShuffle(enabled)).await
+}
+
+#[tauri::command]
+pub async fn set_shuffle_mode(state: State<'_, AppState>, mode: ShuffleMode) -> CmdResult<()> {
+    send_cmd(&state, Cmd::SetShuffleMode(mode)).await
 }
 
 #[tauri::command]

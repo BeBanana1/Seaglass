@@ -37,9 +37,12 @@ fn is_current(inner: &Arc<Mutex<Inner>>, generation: u64) -> bool {
 fn set_connected(
     inner: &Arc<Mutex<Inner>>,
     app: &AppHandle,
+    link: &Link,
     generation: u64,
     mut view: RemoteView,
 ) {
+    // The call that gave this state may have found the PC at another address (#388).
+    let host = link.here().info().host;
     let snap = {
         let Ok(mut guard) = inner.lock() else {
             return;
@@ -52,7 +55,7 @@ fn set_connected(
             target: PlaybackTarget::Computer,
             connection: RemoteConnection::Connected,
             error: None,
-            host: guard.snapshot.host.clone(),
+            host: Some(host),
             view: Some(view),
         };
         let changed = guard.snapshot != next;
@@ -66,13 +69,15 @@ fn set_connected(
     let _ = app.emit(EVENT, &snap);
 }
 
-pub(super) fn set_error(
+pub(super) async fn set_error(
     inner: &Arc<Mutex<Inner>>,
     app: &AppHandle,
     generation: u64,
     err: &RemoteError,
     stop_task: bool,
 ) {
+    // Before the lock: it may ask Android about its permission (#385).
+    let message = err.message().await;
     let snap = {
         let Ok(mut guard) = inner.lock() else {
             return;
@@ -93,7 +98,7 @@ pub(super) fn set_error(
         let next = RemoteControlSnapshot {
             target: PlaybackTarget::Computer,
             connection: RemoteConnection::Error,
-            error: Some(err.message()),
+            error: Some(message),
             host: guard.snapshot.host.clone(),
             view: if err.is_fatal() {
                 None
@@ -122,11 +127,11 @@ async fn watch_loop(app: AppHandle, inner: Arc<Mutex<Inner>>, link: Link, genera
         // stays silent, whereas `POST /api/state` returns 404 immediately.
         match link.fetch_remote_view_lan().await {
             Ok(view) => {
-                set_connected(&inner, &app, generation, view);
+                set_connected(&inner, &app, &link, generation, view);
                 backoff = INITIAL_BACKOFF;
             }
             Err(err) => {
-                set_error(&inner, &app, generation, &err, err.is_fatal());
+                set_error(&inner, &app, generation, &err, err.is_fatal()).await;
                 if err.is_fatal() {
                     return;
                 }
@@ -141,7 +146,7 @@ async fn watch_loop(app: AppHandle, inner: Arc<Mutex<Inner>>, link: Link, genera
                 if !is_current(&inner, generation) {
                     return;
                 }
-                set_error(&inner, &app, generation, &err, err.is_fatal());
+                set_error(&inner, &app, generation, &err, err.is_fatal()).await;
                 if err.is_fatal() {
                     return;
                 }
@@ -183,7 +188,7 @@ async fn stream_events(
         let payloads = parser.push(&chunk).map_err(|()| RemoteError::Unreachable)?;
         for payload in payloads {
             match serde_json::from_str::<RemoteView>(&payload) {
-                Ok(view) => set_connected(inner, app, generation, view),
+                Ok(view) => set_connected(inner, app, link, generation, view),
                 Err(e) => tracing::warn!("Remote control: ignored malformed SSE state ({e})"),
             }
         }

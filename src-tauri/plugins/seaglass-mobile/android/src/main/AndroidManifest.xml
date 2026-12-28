@@ -24,6 +24,9 @@
     <!-- New releases from followed artists (gitea#435): requested when the setting is turned on
          (Android 13+). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The linked computer (#385): Android 17 blocks the local network without it, for
+         `targetSdk` 37. Requested when the user links or uses the computer (`LocalNetwork`). -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <application>
         <!-- QR code scan (#115, #178): Play services fetches the scanner module at install

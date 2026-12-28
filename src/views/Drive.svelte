@@ -12,6 +12,7 @@
   import { openMenu } from "../lib/stores/menu.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { coverSmall, fullTitle } from "../lib/format";
+  import { nextShuffle, suggesting } from "../lib/shuffle";
   import { pinLabel, pinRoute, playPin } from "../lib/pins";
   import type { Route } from "../lib/stores/nav.svelte";
   import { t } from "../lib/i18n.svelte";
@@ -31,6 +32,7 @@
       : s.loading || s.buffering,
   );
   const shuffle = $derived(isRemote ? !!rv?.shuffle : s.shuffle);
+  const suggestions = $derived(!isRemote && suggesting(s));
   const hasNext = $derived(isRemote ? !!rv?.hasNext : s.hasNext);
   const tiles = $derived(ui.settings.pins.slice(0, MAX_DRIVE_TILES));
   /** Tile whose playback is being prepared (tracks of the source are loading). */
@@ -39,7 +41,7 @@
   const toggleShuffle = () =>
     isRemote
       ? void sendRemote({ kind: "shuffle", enabled: !shuffle })
-      : void commands.setShuffle(!s.shuffle);
+      : void commands.setShuffleMode(nextShuffle(s));
   const prev = () => (isRemote ? void sendRemote({ kind: "previous" }) : void commands.previous());
   const togglePlay = () =>
     isRemote
@@ -127,10 +129,14 @@
       class:on={shuffle}
       onclick={toggleShuffle}
       disabled={isRemote && !rv}
-      aria-pressed={shuffle}
-      aria-label={shuffle ? t.player.shuffleOn : t.player.shuffleOff}
+      aria-label={suggestions
+        ? t.player.shuffleSuggestions
+        : shuffle
+          ? t.player.shuffleOn
+          : t.player.shuffleOff}
     >
       <Icon name="shuffle" size={26} />
+      {#if suggestions}<span class="drive-suggestions"><Icon name="sparkle" size={14} /></span>{/if}
     </button>
   </div>
 
@@ -240,8 +246,19 @@
     color: var(--text-muted);
   }
 
+  .drive-shuffle {
+    position: relative;
+  }
+
   .drive-shuffle.on {
     color: var(--accent);
+  }
+
+  .drive-suggestions {
+    position: absolute;
+    top: 9px;
+    right: 7px;
+    display: grid;
   }
 
   .drive-title {

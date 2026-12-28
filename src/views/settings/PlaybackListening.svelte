@@ -1,12 +1,14 @@
-<!-- Settings › Playback, second part: normalization, equalizer, end of the queue, content
-     filter, blocked items, startup. -->
+<!-- Settings › Playback, second part: normalization, equalizer, shuffle, end of the queue,
+     content filter, blocked items, startup. -->
 <script lang="ts">
   import type { EqSettings, Normalization } from "../../lib/ipc";
   import { setContentFilter, ui } from "../../lib/stores/ui.svelte";
   import { t } from "../../lib/i18n.svelte";
   import { platform } from "../../lib/platform.svelte";
+  import { MAX_SUGGESTION_INTERVAL, MIN_SUGGESTION_INTERVAL } from "../../lib/shuffle";
   import EqualizerSettings from "../../components/EqualizerSettings.svelte";
   import BlockedList from "../../components/BlockedList.svelte";
+  import NumberStepper from "../../components/NumberStepper.svelte";
   import { fail, type SettingsState } from "./state.svelte";
 
   let { s }: { s: SettingsState } = $props();
@@ -35,6 +37,10 @@
 
   function toggleAutoRadio() {
     if (playback) s.savePlayback({ ...playback, autoRadio: !playback.autoRadio });
+  }
+
+  async function setSuggestionInterval(suggestionInterval: number) {
+    if (playback) await s.savePlayback({ ...playback, suggestionInterval });
   }
 
   async function toggleHideExplicit() {
@@ -92,6 +98,24 @@
     <h2>{t.equalizer.title}</h2>
     <p class="hint">{t.equalizer.hint}</p>
     <EqualizerSettings settings={playback.equalizer} onchange={setEqualizer} />
+  </div>
+{/if}
+<!-- Suggestions mixed into a shuffled list (#379): how often (#394), the player's shuffle button
+     turns them on. -->
+{#if playback}
+  <div class="group">
+    <h2>{t.settings.shuffleSuggestions}</h2>
+    <p class="hint">{t.settings.shuffleSuggestionsHint}</p>
+    <div class="setting-row">
+      <span class="setting-label">{t.settings.suggestionInterval}</span>
+      <NumberStepper
+        value={playback.suggestionInterval}
+        min={MIN_SUGGESTION_INTERVAL}
+        max={MAX_SUGGESTION_INTERVAL}
+        label={t.settings.suggestionInterval}
+        onchange={setSuggestionInterval}
+      />
+    </div>
   </div>
 {/if}
 <div class="group">

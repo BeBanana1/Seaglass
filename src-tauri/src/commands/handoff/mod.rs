@@ -25,18 +25,23 @@ pub async fn linked_computer(state: State<'_, AppState>) -> CmdResult<Option<Lin
     let Some(link) = handoff::load().await? else {
         return Ok(None);
     };
+    let info = link.here().info();
     let synced_at = match state.store.clone() {
-        Some(store) => tokio::task::spawn_blocking(move || store.sync_state())
+        Some(store) => {
+            let host = info.host.clone();
+            tokio::task::spawn_blocking(move || {
+                // The computer may have been followed to another address (#388).
+                link::save_last_host(&store, &host);
+                store.sync_state()
+            })
             .await
             .ok()
             .and_then(Result::ok)
-            .and_then(|s| s.synced_at),
+            .and_then(|s| s.synced_at)
+        }
         None => None,
     };
-    Ok(Some(LinkInfo {
-        synced_at,
-        ..link.info()
-    }))
+    Ok(Some(LinkInfo { synced_at, ..info }))
 }
 
 /// Forgets the linked computer.
@@ -57,7 +62,9 @@ pub async fn handoff_pull(
     state: State<'_, AppState>,
     remote: State<'_, RemoteControlState>,
 ) -> CmdResult<()> {
-    handoff::pull(&linked().await?, &state.player).await?;
+    let link = linked().await?;
+    handoff::local_network::ask(&app).await;
+    handoff::pull(&link, &state.player).await?;
     remote.select_phone(&app);
     handoff::history::spawn(&app, None);
     Ok(())
@@ -71,6 +78,7 @@ pub async fn handoff_push(
     remote: State<'_, RemoteControlState>,
 ) -> CmdResult<()> {
     let link = linked().await?;
+    handoff::local_network::ask(&app).await;
     let via_lan = handoff::push(&link, &state.player).await?;
     if via_lan && let Ok(view) = link.fetch_remote_view_lan().await {
         remote.select_computer(&app, link, Some(view));
@@ -98,6 +106,7 @@ pub async fn set_playback_target(
         PlaybackTarget::Phone => Ok(remote.select_phone(&app)),
         PlaybackTarget::Computer => {
             let link = linked().await?;
+            handoff::local_network::ask(&app).await;
             Ok(remote.select_computer(&app, link, None))
         }
     }

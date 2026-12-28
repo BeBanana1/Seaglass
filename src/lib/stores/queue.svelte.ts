@@ -3,7 +3,14 @@
 import { commands, events, type QueueView } from "../ipc";
 
 export const queue = $state<{ view: QueueView }>({
-  view: { manual: [], upcoming: [], radio: null, source: null },
+  view: {
+    manual: [],
+    upcoming: [],
+    radio: null,
+    source: null,
+    suggestedNow: false,
+    suggestedNext: false,
+  },
 });
 
 /** What the "end of queue" sleep timer (gitea#436) targets, from the current track's source. */

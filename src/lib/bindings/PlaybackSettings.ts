@@ -5,6 +5,7 @@ import type { EqSettings } from "./EqSettings";
 import type { HiresUpgrade } from "./HiresUpgrade";
 import type { MobileQuality } from "./MobileQuality";
 import type { Normalization } from "./Normalization";
+import type { SuggestionInterval } from "./SuggestionInterval";
 
 export type PlaybackSettings = { 
 /**
@@ -39,6 +40,10 @@ exclusive: boolean,
  * End of queue: carry on with the last track's radio (gitea#78). Off by default.
  */
 autoRadio: boolean, 
+/**
+ * Shuffle with suggestions (#379): how often one plays (#394).
+ */
+suggestionInterval: SuggestionInterval, 
 /**
  * Desktop: pause when the output device in use disappears (headset unplugged, gitea#348). On
  * by default.

@@ -1,3 +1,4 @@
+import { type AST, parse } from "svelte/compiler";
 import { describe, expect, it } from "vitest";
 import {
   familyOf,
@@ -94,21 +95,51 @@ const svelteSources = import.meta.glob<string>("/src/**/*.svelte", {
   eager: true,
 });
 
+/** Every node under `value` in a tree parsed by Svelte. */
+function* nodesOf(value: unknown): Generator<{ type?: unknown }> {
+  if (typeof value !== "object" || value === null) return;
+  if (!Array.isArray(value)) yield value;
+  for (const child of Object.values(value)) yield* nodesOf(child);
+}
+
+/** True if an element of the component has the bare class `name`, as a word of its `class`
+ *  attribute or as a `class:` directive. Parsed by Svelte's own compiler: its scripts and styles
+ *  are not markup, whatever their tags look like. */
+function usesClass(source: string, name: string): boolean {
+  for (const node of nodesOf(parse(source, { modern: true }).fragment)) {
+    if (node.type === "ClassDirective" && (node as AST.ClassDirective).name === name) return true;
+    if (node.type !== "Attribute" || (node as AST.Attribute).name !== "class") continue;
+    const { value } = node as AST.Attribute;
+    if (!Array.isArray(value)) continue;
+    // An expression stuck to a word makes another class of it (`row{suffix}`).
+    const words = value.map((part) => (part.type === "Text" ? part.data : "{}")).join("");
+    if (words.split(/\s+/).includes(name)) return true;
+  }
+  return false;
+}
+
 describe("theme class isolation (#267)", () => {
+  it("finds a bare class in the markup only", () => {
+    expect(usesClass(`<div class="card row"></div>`, "row")).toBe(true);
+    expect(usesClass(`{#if a}<p class="row {b}">x</p>{/if}`, "row")).toBe(true);
+    expect(usesClass(`<Card class="row" />`, "row")).toBe(true);
+    expect(usesClass(`<div class:row={active}></div>`, "row")).toBe(true);
+    expect(usesClass(`<div class="track-row row{size}" class:rows={a}></div>`, "row")).toBe(false);
+    expect(
+      usesClass(
+        `<script>const a = '<i class="row">';</script >\n<p>x</p>\n<style>.row { top: 0 }</style >`,
+        "row",
+      ),
+    ).toBe(false);
+  });
+
   it("reserves the bare .row class for TrackRow.svelte", () => {
     // Theme stylesheets target `.row:hover` and `.row.active` for track rows; any other
     // element with the bare `row` class inherits those styles unintentionally.
     const offenders: string[] = [];
     for (const [file, text] of Object.entries(svelteSources)) {
       if (file === "/src/components/TrackRow.svelte") continue;
-      const markup = text
-        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
-        .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
-      const hasClassToken = [...markup.matchAll(/\bclass\s*=\s*"([^"]*)"/g)].some((m) =>
-        m[1].split(/\s+/).includes("row"),
-      );
-      const hasClassDirective = /\bclass:row(?=[\s=/>])/.test(markup);
-      if (hasClassToken || hasClassDirective) offenders.push(file);
+      if (usesClass(text, "row")) offenders.push(file);
     }
     expect(Object.keys(svelteSources).length).toBeGreaterThan(50);
     expect(offenders).toEqual([]);

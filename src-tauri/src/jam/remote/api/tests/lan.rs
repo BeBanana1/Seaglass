@@ -223,9 +223,14 @@ async fn the_phone_seals_its_calls_and_follows_the_pc_clock() {
 
 /// A PC from before #220 (or someone on the network answering for it): 404 to everything
 /// but `POST /api/join` with the code in clear. Returns the request lines it saw.
-async fn older_pc() -> (SocketAddr, Arc<Mutex<Vec<String>>>) {
+pub(super) async fn older_pc() -> (SocketAddr, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
+    (addr, someone_on(listener, "404 Not Found"))
+}
+
+/// Same, on `listener`, with `unknown` as the answer to everything else.
+pub(super) fn someone_on(listener: TcpListener, unknown: &'static str) -> Arc<Mutex<Vec<String>>> {
     let seen = Arc::new(Mutex::new(Vec::<String>::new()));
     let log = Arc::clone(&seen);
     tokio::spawn(async move {
@@ -243,7 +248,7 @@ async fn older_pc() -> (SocketAddr, Arc<Mutex<Vec<String>>>) {
             let status = match line.split(' ').nth(1) {
                 Some("/api/join") if coded => "200 OK",
                 Some("/api/join") => "401 Unauthorized",
-                _ => "404 Not Found",
+                _ => unknown,
             };
             log.lock().unwrap().push(line);
             let response =
@@ -251,7 +256,7 @@ async fn older_pc() -> (SocketAddr, Arc<Mutex<Vec<String>>>) {
             let _ = s.write_all(response.as_bytes()).await;
         }
     });
-    (addr, seen)
+    seen
 }
 
 /// A PC from before #220: the phone keeps plain HTTP, and never wastes an attempt on

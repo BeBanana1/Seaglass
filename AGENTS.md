@@ -86,7 +86,7 @@ seaglass/
       ├─ store/              # SQLite (including snapshots.rs, smart_rules/, scrobbles.rs…)
       ├─ e2e/                # `e2e` feature only (#111): in-memory keyring, fake engine; tidal/e2e.rs routes TIDAL to the fake server
       ├─ tls.rs              # TLS config of the app's WebSockets (Jam relay, tunnel, Pushkin)
-      ├─ handoff/            # playback handoff and in-app remote control with the linked computer (gitea#414, #176, #192): transport.rs, credentials.rs, sealed.rs, lan.rs (sealed calls on the local network), history.rs, remote/
+      ├─ handoff/            # playback handoff and in-app remote control with the linked computer (gitea#414, #176, #192): transport.rs, credentials.rs, sealed.rs, lan.rs (sealed calls on the local network), find.rs (the computer at a new address, #388), history.rs, remote/
       ├─ foreign/            # links from other services: Jam (gitea#229, links.rs, meta.rs, matching.rs), playlist import (gitea#328, playlists.rs, import.rs)
       └─ integrations/       # mod.rs (NowPlaying, Observers), smtc.rs, mpris/ (Linux), tray.rs, menu_bar.rs and media_center/ (macOS, #371), thumbbar/, notify/, hotkeys.rs, media_session.rs, car/ (Android Auto, #204), page_visibility.rs, discord/ (Discord presence), scrobble/ (ListenBrainz gitea#431, Last.fm #154)
 ```
@@ -126,7 +126,7 @@ Implementation notes, read on demand: verified endpoints, measurements, pitfalls
 
 | File | Content | Read before touching |
 |---|---|---|
-| [`docs/player.md`](docs/player.md) | mpv (options, cache, normalization, output device, AVX2), manifests and pipe, queue and persistence, queue commands, volume, sleep timer, automatic radio, listening history, hi-res edition | `player/`, `mpv/`, `engine.rs`, `store/` |
+| [`docs/player.md`](docs/player.md) | mpv (options, cache, normalization, output device, AVX2), manifests and pipe, queue and persistence, queue commands, volume, sleep timer, automatic radio, suggestions while shuffling, listening history, hi-res edition | `player/`, `mpv/`, `engine.rs`, `store/` |
 | [`docs/tidal.md`](docs/tidal.md) | spike results, sign-in and DRM guard, catalog endpoints, feed, mixes, lyrics, library writes, "Save for later", track info and credits, backend performance | `tidal/`, `commands/catalog.rs`, `commands/collection.rs` |
 | [`docs/interface.md`](docs/interface.md) | navigation, settings, shortcuts, preview without Tauri (URL parameters), CSP, pages and lists, context menu, pasted links, list performance, language | `src/` outside themes, `commands/settings/`, `i18n.rs` |
 | [`docs/themes.md`](docs/themes.md) | tokens, backgrounds, accent color, cascade, notes on each theme, overridden classes | `src/themes/`, `app.css`, `components/backdrops/`, and before renaming a component class |
