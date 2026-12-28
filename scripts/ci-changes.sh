@@ -1,32 +1,67 @@
 #!/usr/bin/env bash
-# Which CI jobs a change needs (#24): prints `app=true|false`, `site=…`, `relay=…`, one per
-# line, for `$GITHUB_OUTPUT`. Usage: `bash scripts/ci-changes.sh <base-commit> [<head>]`.
-# Without a base (push to main, scheduled or manual run): everything runs.
+# Which CI jobs a change needs (#24): prints `app=true|false`, `site=…`, `relay=…`, `macos=…`, one
+# per line, for `$GITHUB_OUTPUT`. Usage: `bash scripts/ci-changes.sh <base-commit> [<head>]`.
+# Without a base (push to main, scheduled or manual run): everything runs, `macos` aside.
 #
 # - app: anything that the `linux` / `windows` jobs check (Rust, frontend, its tests and mock
 #   backend, dependencies). Conservative: a file is "app" unless it is in the list below. The
 #   release notes and CHANGELOG.md count too (#353): their check runs in the `linux` job.
 # - site: `site/`, `docs/images/*.webp`, and the shared icons copied by `site/scripts/assets.mjs`.
 #   relay: `relay/`, and the Jam guest page it embeds (`src-tauri/src/jam/page/`).
+# - macos: what the `linux` and `windows` jobs cannot see, and only that: GitHub is short of Macs
+#   (docs/macos.md, "GitHub short of Macs"). The Rust files that name macOS, those only compiled
+#   there, the dependencies, the settings of its bundle, the `macos` job itself. Not on a push to
+#   main, whose pull request has already asked; always on the weekly run and on a manual one.
 # - The CI itself (this script, the workflow, the version checks, the system libraries, the
-#   accessibility audit) runs everything.
+#   accessibility audit) runs everything, `macos` aside.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-all() { printf 'app=true\nsite=true\nrelay=true\n'; }
+all() { printf 'app=true\nsite=true\nrelay=true\nmacos=%s\n' "$1"; }
 
 base=${1:-}
 head=${2:-HEAD}
 if [[ -z "$base" ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-  all
+  if [[ "${GITHUB_EVENT_NAME:-}" == push ]]; then all false; else all true; fi
   exit 0
 fi
 
 files=$(git diff --name-only "$base" "$head")
 
+# Read at both ends: code for macOS that a change removes counts too.
+macos_code() {
+  local rust
+  mapfile -t rust < <(grep -E '^src-tauri/.*\.rs$' <<<"$files")
+  ((${#rust[@]})) || return 1
+  local names='target_os = "macos"|target_vendor|not\(any\(windows, target_os = "linux"'
+  git grep -qE "$names" "$head" -- "${rust[@]}" || git grep -qE "$names" "$base" -- "${rust[@]}"
+}
+
+# A release only changes the version of the app in these two files, and builds it on a Mac anyway.
+dependencies() {
+  local lines
+  lines=$(git diff -U0 "$base" "$head" -- src-tauri/Cargo.toml src-tauri/Cargo.lock |
+    grep -E '^[-+][^-+]' | grep -vE '^[-+]version = "[0-9.]+"$' || true)
+  [[ -n "$lines" ]]
+}
+
+# What the job does on the Mac: neither when it runs nor the comments.
+macos_job() {
+  git show "$1:.github/workflows/ci.yml" |
+    awk '/^  macos:/ { on = 1; next } /^  [^ ]/ { on = 0 } /^    if:/ || /^ *#/ { next } on'
+}
+
+# Whole modules only compiled for macOS do not name it: their parent does.
+macos_files='^src-tauri/(build\.rs|Info\.plist|tauri(\.macos)?\.conf\.json|\.cargo/.*|src/(mpv/lifeline\.rs|integrations/(menu_bar\.rs|media_center/.*|notify/center\.rs)))$'
+macos=false
+if grep -qE "$macos_files" <<<"$files" || macos_code || dependencies ||
+  [[ "$(macos_job "$base")" != "$(macos_job "$head")" ]]; then
+  macos=true
+fi
+
 if grep -qxE '\.github/workflows/ci\.yml|scripts/ci-(changes|apt)\.sh|scripts/check-(relay-)?version\.sh|scripts/(a11y-audit|preview-browser)\.mjs' <<<"$files"; then
-  all
+  all "$macos"
   exit 0
 fi
 
@@ -41,4 +76,4 @@ if [[ -n "$notes" ]] || grep -qvE "$not_app" <<<"$files"; then app=true; else ap
 # The site also builds from files it shares with the repository (`site/scripts/assets.mjs`,
 # #271): the README screenshots and the app icon.
 site_files='^(site/|docs/images/[^/]*\.webp$|src-tauri/icons/(64x64\.png|app-icon\.svg)$)'
-printf 'app=%s\nsite=%s\nrelay=%s\n' "$app" "$(has "$site_files")" "$(has '^(relay/|src-tauri/src/jam/page/)')"
+printf 'app=%s\nsite=%s\nrelay=%s\nmacos=%s\n' "$app" "$(has "$site_files")" "$(has '^(relay/|src-tauri/src/jam/page/)')" "$macos"
