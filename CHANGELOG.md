@@ -17,6 +17,7 @@ versions without it are intermediate ones, included in the next published versio
 
 ## 0.7.0 (published 2026-12-28)
 
+- macOS: first version, for Macs with an Apple chip and macOS 15.8.1 or newer. It then updates itself, like on Windows and Linux (#371).
 - chore: the test nonces of the sealed calls are no longer written as literals, which code scanning took for hard-coded ones.
 - chore: Desktop: the last events mpv sends before it stops are no longer lost, which also made a test fail at random (#391).
 - When your router gives the linked computer another address, the phone finds it again on the local network, instead of saying "computer unreachable" until you link it again. Seaglass must be up to date on both (#388).
@@ -26,9 +27,8 @@ versions without it are intermediate ones, included in the next published versio
 - Queue: after Previous, Next no longer replays or skips tracks when the list holds the same track twice, or shares a track with the list played before (#384).
 - Queue: going back with Previous past a track added to the queue, then forward again, no longer plays the following track twice (#382).
 - Suggestions while shuffling: press the shuffle button a second time, and a similar track that is not in the list plays after every 3 tracks of a shuffled album, playlist or liked tracks (any number from 1 to 50, in Settings › Playback). In a playlist, they are chosen to go with the whole playlist. They are marked in the queue, where you can remove them, and your playlist is never changed (#379, #390, #394).
-- macOS: Seaglass updates itself, like on Windows and Linux (#371).
 - Linux: themes keep their colors and fine patterns: Surrealism's sky, the scanlines of Terminal and Acidwave, progress bars (#371).
-- macOS: the same, and titles and numbers use fonts every Mac has (#371).
+- macOS: themes keep their colors and fine patterns there too, and titles and numbers use fonts every Mac has (#371).
 - macOS: media keys, what is playing in Control Center and on the lock screen, notifications of new releases, and the system's language (#371).
 - macOS: ⌘ shortcuts, menus in the app's language, and closing the window keeps the music playing: the Dock shows it again (#371).
 - Linux: the library export hint no longer shows a Windows path (#371).
