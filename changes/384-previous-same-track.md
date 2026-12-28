@@ -1,1 +1,0 @@
-- Queue: after Previous, Next no longer replays or skips tracks when the list holds the same track twice, or shares a track with the list played before (#384).

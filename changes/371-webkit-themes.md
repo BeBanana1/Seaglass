@@ -1,2 +1,0 @@
-- Linux: themes keep their colors and fine patterns: Surrealism's sky, the scanlines of Terminal and Acidwave, progress bars (#371).
-- macOS: the same, and titles and numbers use fonts every Mac has (#371).

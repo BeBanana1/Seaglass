@@ -15,6 +15,32 @@ Linux and macOS) and is only shown there; without a prefix, it applies to all. `
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`; up to 0.5.238, the
 versions without it are intermediate ones, included in the next published version.
 
+## 0.7.0 (published 2026-12-28)
+
+- chore: the test nonces of the sealed calls are no longer written as literals, which code scanning took for hard-coded ones.
+- chore: Desktop: the last events mpv sends before it stops are no longer lost, which also made a test fail at random (#391).
+- When your router gives the linked computer another address, the phone finds it again on the local network, instead of saying "computer unreachable" until you link it again. Seaglass must be up to date on both (#388).
+- Android: on Android 17, linking and controlling the computer works again: the app now asks for access to the local network, which Android blocks by default, instead of saying that the computer is unreachable (#385).
+- Android: when the linked computer cannot be reached, the message also says to check its address and its firewall (#385).
+- Desktop: the address and QR code of the remote follow the computer's network, instead of staying those of the launch (#385).
+- Queue: after Previous, Next no longer replays or skips tracks when the list holds the same track twice, or shares a track with the list played before (#384).
+- Queue: going back with Previous past a track added to the queue, then forward again, no longer plays the following track twice (#382).
+- Suggestions while shuffling: press the shuffle button a second time, and a similar track that is not in the list plays after every 3 tracks of a shuffled album, playlist or liked tracks (any number from 1 to 50, in Settings › Playback). In a playlist, they are chosen to go with the whole playlist. They are marked in the queue, where you can remove them, and your playlist is never changed (#379, #390, #394).
+- macOS: Seaglass updates itself, like on Windows and Linux (#371).
+- Linux: themes keep their colors and fine patterns: Surrealism's sky, the scanlines of Terminal and Acidwave, progress bars (#371).
+- macOS: the same, and titles and numbers use fonts every Mac has (#371).
+- macOS: media keys, what is playing in Control Center and on the lock screen, notifications of new releases, and the system's language (#371).
+- macOS: ⌘ shortcuts, menus in the app's language, and closing the window keeps the music playing: the Dock shows it again (#371).
+- Linux: the library export hint no longer shows a Windows path (#371).
+- chore: macOS: the app is built with mpv inside, for testers, and mpv stops with it (#371).
+- chore: macOS: the code compiles and its tests run there, nothing to install yet (#371).
+- Library: albums can be sorted by duration, which is then shown under each cover (#369).
+- Save for later: albums and playlists can be filtered and sorted (date added, title, duration, and artist or year for albums), with buttons to show only the albums or only the playlists; the artists have their own section (#369).
+- Android: when Android refuses an update because it could not verify the app's developer, Seaglass now says why and links to a guide, instead of showing nothing (#367).
+- Equalizer: the sound follows the slider while it moves, without clicks (#364).
+- Desktop: equalizer computed in 64 bits, so that a band at 0 dB leaves the sound untouched (#364).
+- Equalizer: a slider for each band, from bass to treble. A new profile starts with ten bands; the filter table and the preamp are under "Detailed settings" (#364).
+
 ## 0.6.0 (published 2026-12-26)
 
 - Lists of more than 500 tracks open at once, scroll more smoothly and use far less memory: only the tracks around the screen are drawn (#345).
