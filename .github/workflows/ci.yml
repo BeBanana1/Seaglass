@@ -303,14 +303,9 @@ jobs:
           echo "CC_aarch64_linux_android=$bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
           echo "AR_aarch64_linux_android=$bin/llvm-ar" >> "$GITHUB_ENV"
 
-      # With the Kotlin glue that tauri's and wry's build scripts write (step "Rust"): they do not
-      # run again when their crates come from the cache, so the files must come with them.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
-          cache-directories: |
-            src-tauri/gen/android/app/src/main/java/dev/seaglass/app/generated
-            src-tauri/gen/android/app/proguard-tauri.pro
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # With `TAURI_ANDROID_PROJECT_PATH` set, the build scripts also write the Gradle glue that
@@ -319,8 +314,11 @@ jobs:
       # (tauri, which needs the package name for it). All three are gitignored. The `WRY_ANDROID_*`
       # variables have wry and tauri write the `:app` Kotlin glue (`WryActivity`,
       # `TauriActivity`…) to the gitignored `generated/` folder, as `tauri android build` does
-      # (#271): the folder must exist beforehand.
+      # (#271): the folder must exist beforehand. They write them on a warm cache too: cargo runs a
+      # build script again when a file it watches is missing or newer, and these are.
+      # Output `rustls`: a version that `app/build.gradle.kts` reads in `Cargo.lock`, for the key below.
       - name: Rust
+        id: rust
         working-directory: src-tauri
         env:
           TAURI_ANDROID_PROJECT_PATH: ${{ github.workspace }}/src-tauri/gen/android
@@ -331,13 +329,17 @@ jobs:
         run: |
           mkdir -p "$WRY_ANDROID_KOTLIN_FILES_OUT_DIR"
           cargo clippy --all-targets --target aarch64-linux-android -- -D warnings
+          rustls=$(grep -A1 '^name = "rustls-platform-verifier-android"$' Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')
+          test -n "$rustls" || { echo "::error::rustls-platform-verifier-android missing from Cargo.lock"; exit 1; }
+          echo "rustls=$rustls" >> "$GITHUB_OUTPUT"
           cd gen/android
           test -f tauri.settings.gradle || { echo "::error::tauri.settings.gradle was not generated"; exit 1; }
           test -f app/src/main/java/dev/seaglass/app/generated/TauriActivity.kt || { echo "::error::the Kotlin glue was not generated"; exit 1; }
 
       # Gradle itself, the dependencies, the compiled `buildSrc` and the results of the tasks. After
       # the Rust step: the generated `tauri.settings.gradle` holds the versions of tauri and its
-      # plugins, whose own dependencies are in there too.
+      # plugins, whose own dependencies are in there too. `main` only takes the exact cache: starting
+      # from an older one, it would save again all that is no longer used, and grow at each change.
       - name: Gradle cache
         id: gradle
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -345,8 +347,8 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('src-tauri/gen/android/**/*.gradle*', 'src-tauri/gen/android/gradle.properties', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties', 'src-tauri/plugins/seaglass-mobile/android/build.gradle.kts') }}
-          restore-keys: gradle-
+          key: gradle-${{ steps.rust.outputs.rustls }}-${{ hashFiles('src-tauri/gen/android/**/*.gradle*', 'src-tauri/gen/android/gradle.properties', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties', 'src-tauri/plugins/seaglass-mobile/android/build.gradle.kts') }}
+          restore-keys: ${{ github.ref != 'refs/heads/main' && 'gradle-' || '' }}
 
       # Skipped when the cache is the exact one: nothing left to download.
       # Maven Central sometimes refuses a runner (429, twice on 2026-12-22). A dry run downloads
@@ -366,7 +368,7 @@ jobs:
           done
           exit 1
 
-      # Reuses the configuration cache entry of the dry run. `--build-cache`: only the modules whose
+      # After a dry run, reuses its configuration cache entry. `--build-cache`: only the modules whose
       # sources changed are compiled, the results of the others are in the Gradle cache.
       - name: Kotlin
         working-directory: src-tauri/gen/android
@@ -404,7 +406,7 @@ jobs:
 
       # The `windows` job's cache, read-only: the dependencies `cargo test` compiled are the ones
       # the `e2e` build needs (the feature enables none), so only `seaglass` compiles here. No
-      # cache of its own: the repository's caches are at GitHub's 10 GB limit.
+      # cache of its own: it would be a second copy of the same ~600 MB.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
