@@ -267,10 +267,7 @@
     {:else}
       <div class="actions">
         {#if shell.signedIn}
-          <button
-            class="search-hint"
-            onclick={() => (platform.mobile ? runAction("go.search") : togglePalette())}
-          >
+          <button class="search-hint" onclick={() => togglePalette()}>
             {t.common.searchHint} <kbd>{platform.mac ? shortcutLabel("palette") : "Ctrl K"}</kbd>
           </button>
         {/if}

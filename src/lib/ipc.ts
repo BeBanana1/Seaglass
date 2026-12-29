@@ -269,9 +269,6 @@ export type { CleanupProposal } from "./bindings/CleanupProposal";
 export type { JamInfo } from "./bindings/JamInfo";
 export type { RecapTopDay } from "./bindings/RecapTopDay";
 
-/** Service of an imported playlist (gitea#328); Rust sends it as a plain string. */
-export type ImportService = ImportPreview["service"];
-
 export const SMART_LISTS: SmartList[] = ["topMonth", "onRepeat", "forgotten", "neverPlayed"];
 
 /** Key of the "Listened in Seaglass" home section. */
