@@ -21,7 +21,7 @@ export interface OpenMenu {
   /** Bottom edge anchor when flipping upward above a bottom control (mini player). */
   aboveY?: number;
   entries: MenuEntry[];
-  /** Element that opened the menu: it gets the focus back on a keyboard close. */
+  /** Element that opened the menu: it gets the focus back on a keyboard close or a choice. */
   from: HTMLElement | null;
   /** Element the menu is about (track row), highlighted while the menu is open. */
   owner?: HTMLElement;

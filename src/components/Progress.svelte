@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { arrowSeek } from "../lib/arrowSeek";
   import { commands } from "../lib/ipc";
   import { followPosition, player } from "../lib/stores/player.svelte";
   import {
@@ -18,6 +19,12 @@
   let position = $state(0);
   /** Value being dragged: the bar no longer follows playback while it is held. */
   let dragging = $state<number | null>(null);
+  /** An arrow key moves the bar: a single seek once it is released (#414). */
+  let arrowHeld = false;
+  /** Where the last press of an arrow led: the next one starts from there, the new position may not
+   *  be back yet. */
+  let lastArrow = { to: 0, at: -Infinity, track: 0 };
+  const ARROW_MEMORY_MS = 600;
   /** Optimistic position kept after releasing in remote mode until SSE confirms or times out. */
   let pending = $state<number | null>(null);
   let pendingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -53,6 +60,7 @@
   });
   const s = $derived(player.state);
   const hasTrack = $derived(isRemote ? !!rv?.now : !!s.track);
+  const trackId = $derived((isRemote ? rv?.now?.id : s.track?.id) ?? 0);
   const duration = $derived(isRemote ? (rv?.duration ?? 0) : s.duration);
   const shown = $derived(dragging ?? pending ?? position);
   /** August 1st (gitea#399): the bar follows the second hand of a station clock, stop included.
@@ -72,6 +80,28 @@
   /** Last seconds of the track, when the next one is preloaded (same 30 s threshold as
    *  the actor): a simple marker the themes can show (Session, gitea#339). */
   const ending = $derived(duration > ENDING_SECONDS && duration - shown <= ENDING_SECONDS);
+
+  function onKeydown(e: KeyboardEvent) {
+    const now = performance.now();
+    const recent = now - lastArrow.at < ARROW_MEMORY_MS && lastArrow.track === trackId;
+    const to = arrowSeek(e, dragging ?? (recent ? lastArrow.to : shown), duration);
+    if (to === null) return;
+    // Not the slider's own step, meant for the mouse: 0.1 s.
+    e.preventDefault();
+    arrowHeld = true;
+    lastArrow = { to, at: now, track: trackId };
+    dragging = to;
+  }
+
+  function onKeyup() {
+    if (arrowHeld && dragging !== null) void seekTo(dragging);
+    arrowHeld = false;
+  }
+
+  function letGo() {
+    dragging = null;
+    arrowHeld = false;
+  }
 
   async function seekTo(value: number) {
     dragging = null;
@@ -103,9 +133,14 @@
       aria-label={t.player.position}
       aria-valuetext={t.player.positionOf(shownText, formatTime(duration))}
       oninput={(e) => (dragging = e.currentTarget.valueAsNumber)}
-      onchange={(e) => seekTo(e.currentTarget.valueAsNumber)}
-      onpointercancel={() => (dragging = null)}
-      onblur={() => (dragging = null)}
+      onchange={(e) => {
+        lastArrow.at = -Infinity;
+        void seekTo(e.currentTarget.valueAsNumber);
+      }}
+      onkeydown={onKeydown}
+      onkeyup={onKeyup}
+      onpointercancel={letGo}
+      onblur={letGo}
     />
   </div>
   <span class="time mono">{formatTime(duration)}</span>
