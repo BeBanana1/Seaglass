@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { coverInSidebar } from "./sidebarCover";
 
 const playing = {
-  wanted: true,
   roomy: true,
   signedIn: true,
   blindTest: false,
@@ -10,9 +9,8 @@ const playing = {
 };
 
 describe("coverInSidebar", () => {
-  it("moves the cover to the sidebar when the setting is on", () => {
+  it("moves the cover to the sidebar while a track plays", () => {
     expect(coverInSidebar(playing)).toBe(true);
-    expect(coverInSidebar({ ...playing, wanted: false })).toBe(false);
   });
 
   it("leaves it in the player bar in a low window", () => {

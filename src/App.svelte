@@ -179,14 +179,17 @@
 
   // Desktop: the cover is in the sidebar or in the player bar, never in both (#470).
   const roomForCover = new MediaQuery(SIDEBAR_COVER_ROOM);
+  // On its own: `player.state` changes 4 times per second, this almost never.
+  const blindTest = $derived(player.state.blindTest);
   const sidebarAlbum = $derived.by(() => {
+    // First: with the setting off (the default), nothing else is followed.
+    if (!ui.settings.sidebarCover) return null;
     const album = player.currentTrack?.album;
     if (!album) return null;
     const inSidebar = coverInSidebar({
-      wanted: ui.settings.sidebarCover,
       roomy: roomForCover.current,
       signedIn: shell.signedIn,
-      blindTest: player.state.blindTest,
+      blindTest,
       coverUrl: coverLarge(album),
     });
     return inSidebar ? album : null;
