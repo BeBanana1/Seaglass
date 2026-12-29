@@ -2,3 +2,4 @@
 - Desktop: when mpv stops for good, playback now shows as paused instead of going on without sound, and a track asked for just before mpv is restarted now starts (#407).
 - At the end of the queue, the remote control and the Jam guests see Play instead of Pause, and can start playback again (#404).
 - Desktop: with the Discord presence on, pausing and resuming quickly no longer keeps a processor core busy (#405).
+- "Add to a playlist" no longer erases what you type when the playlist folders arrive, nor reads them again without end when they cannot be read (#400).

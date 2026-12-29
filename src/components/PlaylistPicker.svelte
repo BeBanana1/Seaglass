@@ -1,6 +1,7 @@
 <script lang="ts">
   // "Add to a playlist" (gitea#4): your playlists, filter, creation of a new one.
   // Opened by `openPlaylistPicker` (lib/stores/playlistPicker.svelte.ts).
+  import { untrack } from "svelte";
   import { commands, type PlaylistSummary } from "../lib/ipc";
   import { t } from "../lib/i18n.svelte";
   import { library, loadLibrary } from "../lib/stores/library.svelte";
@@ -41,7 +42,9 @@
       .catch((e) => {
         if (!stale) error = String(e);
       });
-    void loadFolders();
+    // Untracked (#400): it reads and writes `loading`, so the dialog would reset when the folders
+    // arrive, and read them again for ever if they cannot be read.
+    untrack(() => void loadFolders());
     requestAnimationFrame(() => filterInput?.focus());
     return () => {
       stale = true;
