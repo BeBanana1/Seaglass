@@ -50,6 +50,25 @@ describe("playback settings (#428)", () => {
     expect(sent(1)).toEqual({ ...loaded, autoRadio: true });
   });
 
+  it("turns a switch pressed twice back to where it was", async () => {
+    const s = new SettingsState();
+    await s.loadPlayback();
+    const toggle = () => s.savePlayback((p) => ({ autoRadio: !p.autoRadio }));
+    await Promise.all([toggle(), toggle()]);
+    expect([sent(0).autoRadio, sent(1).autoRadio]).toEqual([true, false]);
+    expect(s.playback).toEqual(loaded);
+  });
+
+  it("drops only the refused change", async () => {
+    const s = new SettingsState();
+    await s.loadPlayback();
+    mocks.setPlaybackSettings.mockRejectedValueOnce("no");
+    await Promise.all([s.savePlayback({ cacheSize: 256 }), s.savePlayback({ autoRadio: true })]);
+    expect(sent(1)).toEqual({ ...loaded, autoRadio: true });
+    expect(s.playback).toEqual(sent(1));
+    expect(toasts.pushToast).toHaveBeenCalledTimes(1);
+  });
+
   it("starts from the settings read again since", async () => {
     const s = new SettingsState();
     await s.loadPlayback();

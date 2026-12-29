@@ -4,7 +4,7 @@
      `.cache-sizes` and `.update-check` classes reused from Settings: themes already style them. -->
 <script lang="ts">
   import type { JamRules, JamStatus } from "../lib/ipc";
-  import { SaveQueue } from "../lib/saveQueue";
+  import { SaveQueue, type Change } from "../lib/saveQueue";
   import { setJamAddsOpen, setJamGuestBanned, setJamRules } from "../lib/stores/jam.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
@@ -36,7 +36,7 @@
   );
   $effect.pre(() => rules.received(status.rules));
 
-  const setRule = (change: Partial<JamRules>) => void rules.save(change);
+  const setRule = (change: Change<JamRules>) => void rules.save(change);
 </script>
 
 <div class="jam-host">
@@ -75,19 +75,19 @@
         run(() => setJamAddsOpen(!status.addsOpen)),
       )}
       {@render toggle(t.jam.host.albums, t.jam.host.albumsHint, status.rules.albums, () =>
-        setRule({ albums: !status.rules.albums }),
+        setRule((r) => ({ albums: !r.albums })),
       )}
       {@render toggle(
         t.jam.guestControls,
         t.jam.guestControlsHint,
         status.rules.guestControls,
-        () => setRule({ guestControls: !status.rules.guestControls }),
+        () => setRule((r) => ({ guestControls: !r.guestControls })),
       )}
       {@render toggle(
         t.jam.host.guestVolume,
         t.jam.host.guestVolumeHint,
         status.rules.guestVolume,
-        () => setRule({ guestVolume: !status.rules.guestVolume }),
+        () => setRule((r) => ({ guestVolume: !r.guestVolume })),
       )}
 
       {#if status.rules.guestVolume}
@@ -113,7 +113,7 @@
       {/if}
 
       {@render toggle(t.jam.host.skipVote, t.jam.host.skipVoteHint, status.rules.skipVote, () =>
-        setRule({ skipVote: !status.rules.skipVote }),
+        setRule((r) => ({ skipVote: !r.skipVote })),
       )}
 
       {#if status.rules.skipVote}

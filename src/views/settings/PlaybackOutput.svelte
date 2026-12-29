@@ -47,19 +47,19 @@
   }
 
   function toggleLowBatteryQuality() {
-    if (playback) void s.savePlayback({ lowBatteryQuality: !playback.lowBatteryQuality });
+    void s.savePlayback((p) => ({ lowBatteryQuality: !p.lowBatteryQuality }));
   }
 
   function toggleExclusive() {
-    if (playback) void s.savePlayback({ exclusive: !playback.exclusive });
+    void s.savePlayback((p) => ({ exclusive: !p.exclusive }));
   }
 
   function toggleDeviceProfiles() {
-    if (playback) void s.savePlayback({ deviceProfiles: !playback.deviceProfiles });
+    void s.savePlayback((p) => ({ deviceProfiles: !p.deviceProfiles }));
   }
 
   function togglePauseOnUnplug() {
-    if (playback) void s.savePlayback({ pauseOnUnplug: !playback.pauseOnUnplug });
+    void s.savePlayback((p) => ({ pauseOnUnplug: !p.pauseOnUnplug }));
   }
 </script>
 

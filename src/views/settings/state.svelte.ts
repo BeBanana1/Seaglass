@@ -4,7 +4,7 @@
 
 import { commands, type PlaybackSettings, type QualityCap } from "../../lib/ipc";
 import { t } from "../../lib/i18n.svelte";
-import { SaveQueue } from "../../lib/saveQueue";
+import { SaveQueue, type Change } from "../../lib/saveQueue";
 import { pushToast } from "../../lib/stores/toasts.svelte";
 import { ui } from "../../lib/stores/ui.svelte";
 
@@ -66,7 +66,7 @@ export class SettingsState {
   };
 
   /** Resolves once saved, refused or not. Does nothing before the settings are loaded. */
-  savePlayback = async (change: Partial<PlaybackSettings>) => {
+  savePlayback = async (change: Change<PlaybackSettings>) => {
     await this.#playbackSaves?.save(change);
   };
 

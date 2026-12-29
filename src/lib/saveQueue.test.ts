@@ -62,6 +62,30 @@ describe("SaveQueue", () => {
     expect(queue.latest).toEqual({ a: 0, b: 0 });
   });
 
+  it("does not send a refused change again with the next one", async () => {
+    const { queue, sent, finish, saved } = backend();
+    void queue.save({ a: -1 });
+    const last = queue.save({ b: 1 });
+    await finish();
+    expect(sent[1]).toEqual({ a: 0, b: 1 });
+    expect(queue.latest).toEqual({ a: 0, b: 1 });
+    await finish();
+    await last;
+    expect(saved()).toEqual({ a: 0, b: 1 });
+  });
+
+  it("computes a change from the settings last asked for", async () => {
+    const { queue, sent, finish, saved } = backend();
+    const flip = (s: Settings) => ({ b: s.b === 0 ? 1 : 0 });
+    void queue.save(flip);
+    const last = queue.save(flip);
+    await finish();
+    await finish();
+    await last;
+    expect(sent.map((s) => s.b)).toEqual([1, 0]);
+    expect(saved().b).toBe(0);
+  });
+
   it("follows settings changed elsewhere, but not during a save", async () => {
     const { queue, finish } = backend();
     queue.received({ a: 5, b: 5 });

@@ -29,11 +29,11 @@
   const setEqualizer = (equalizer: EqSettings) => s.savePlayback({ equalizer });
 
   function toggleResumeOnLaunch() {
-    if (playback) void s.savePlayback({ resumeOnLaunch: !playback.resumeOnLaunch });
+    void s.savePlayback((p) => ({ resumeOnLaunch: !p.resumeOnLaunch }));
   }
 
   function toggleAutoRadio() {
-    if (playback) void s.savePlayback({ autoRadio: !playback.autoRadio });
+    void s.savePlayback((p) => ({ autoRadio: !p.autoRadio }));
   }
 
   const setSuggestionInterval = (suggestionInterval: number) =>
