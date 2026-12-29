@@ -26,7 +26,7 @@
 }
 
 /* Typewriter-style information: subtitles, metadata, durations. */
-:root[data-theme="noir"] :is(.meta, .sub, .time, .duration, .who, .played-from) {
+:root[data-theme="noir"] :is(.meta, .sub, .time, .duration, .who, .played-from, .next-block) {
   font-family: var(--nr-typewriter);
 }
 

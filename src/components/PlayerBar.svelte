@@ -10,6 +10,7 @@
   import { nextInBar } from "../lib/nextInBar";
   import HiresOffer from "./HiresOffer.svelte";
   import MpvIssue from "./MpvIssue.svelte";
+  import NextInBar from "./NextInBar.svelte";
   import Icon from "./Icon.svelte";
   import LikeButton from "./LikeButton.svelte";
   import Progress from "./Progress.svelte";
@@ -34,11 +35,6 @@
   const next = $derived(
     ui.settings.showNextTrack ? nextInBar(queue.view, repeat, blindTest) : null,
   );
-  const nextText = $derived.by(() => {
-    if (!next) return "";
-    const name = `${fullTitle(next.track)} – ${next.track.artists.map((a) => a.name).join(", ")}`;
-    return next.suggested ? t.player.suggestedInBar(name) : t.player.nextInBar(name);
-  });
 </script>
 
 <footer class="panel">
@@ -73,14 +69,10 @@
               </button>{:else}<span>{artist.name}</span>{/if}
           {/each}
         </span>
-        {#if next}
-          <!-- Opens the queue rather than playing the track: a click here is often a slip. -->
-          <button class="next-track link" onclick={onToggleQueue} title={nextText}>
-            {nextText}
-          </button>
-        {/if}
+        {#if next}<NextInBar {next} onOpen={onToggleQueue} />{/if}
       </div>
       <LikeButton {track} />
+      {#if next}<NextInBar {next} block onOpen={onToggleQueue} />{/if}
     {:else if player.state.blindTest}
       <button
         class="cover blind"
@@ -143,6 +135,8 @@
     align-items: center;
     gap: 12px;
     min-width: 0;
+    /* Its width decides how the next track shows (`NextInBar`). */
+    container: now / inline-size;
   }
 
   .cover {
@@ -200,8 +194,7 @@
   }
 
   .title,
-  .sub,
-  .next-track {
+  .sub {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -216,18 +209,13 @@
     color: var(--text-muted);
   }
 
-  .next-track {
-    font-size: 11px;
-    color: var(--text-muted);
-  }
-
   .link:hover {
     color: var(--text);
     text-decoration: underline;
   }
 
   /* As wide as its text: the rest of the line does nothing. */
-  :is(.title, .next-track).link {
+  .title.link {
     align-self: flex-start;
     max-width: 100%;
     text-align: left;
@@ -283,10 +271,9 @@
     }
   }
 
-  /* The next track (#444) with it: about ten letters would be left of it. */
+  /* The line of the next track leaves with it (`NextInBar`). */
   @media (max-width: 900px) {
-    .toggle.mini,
-    .next-track {
+    .toggle.mini {
       display: none;
     }
   }
