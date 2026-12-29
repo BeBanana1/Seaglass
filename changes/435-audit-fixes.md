@@ -1,8 +1,0 @@
-- Desktop: a track heard to its end no longer starts over at times with "Connection lost, retrying…" (#435).
-- Desktop: when mpv stops for good, playback now shows as paused instead of going on without sound, and a track asked for just before mpv is restarted now starts (#407).
-- At the end of the queue, the remote control and the Jam guests see Play instead of Pause, and can start playback again (#404).
-- Desktop: with the Discord presence on, pausing and resuming quickly no longer keeps a processor core busy (#405).
-- "Add to a playlist" no longer erases what you type when the playlist folders arrive, nor reads them again without end when they cannot be read (#400).
-- "Undo" after removing a track puts it back in its own playlist, even if another one was opened meanwhile (#401).
-- Desktop: clicking twice on a button of a track row ("Add to queue", "Play next", ✕ in the queue…) no longer starts the track (#411).
-- Desktop: Space opens the focused drop-down list instead of pausing playback, and "/" no longer opens Search behind an open dialog (#412).

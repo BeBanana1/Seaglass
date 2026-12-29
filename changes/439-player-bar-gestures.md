@@ -1,2 +1,0 @@
-- Android: swipe the cover in "Now playing", or the mini player, to the left for the next track and to the right for the previous one. Swipe down to close "Now playing" (#439).
-- Desktop: the player bar of the Studio theme shows the average bitrate, and its audio chain no longer overlaps in a narrow window (#443).

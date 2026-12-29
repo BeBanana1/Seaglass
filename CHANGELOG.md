@@ -15,6 +15,101 @@ Linux and macOS) and is only shown there; without a prefix, it applies to all. `
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`; up to 0.5.238, the
 versions without it are intermediate ones, included in the next published version.
 
+## 0.8.0 (published 2026-12-29)
+
+- Jam: a vote to skip that arrives just as the track ends no longer skips the next one, a vote that failed can be cast again, and asking for fewer votes counts those already cast (#457).
+- Jam: excluding a guest, closing additions or refusing albums now also stops what a guest was adding at that moment (#457).
+- Jam: on the guests' page, the lyrics follow the track change at once and close when the Jam ends, and the blind test countdown is right on a phone whose clock is off (#457).
+- Desktop: turning the remote control off now also disconnects the pages and phones already following the player (#457).
+- Desktop: changing the relay in the settings applies to handoffs at once. Phones already linked must be linked again to reach the computer away from home (#457).
+- Desktop: calls copied from the local network and sent again are now limited, and block the device that sends them (#457).
+- Android: linking another computer, or unlinking one, is safer if the app is closed in the middle, and the remote control goes on with the new computer or code at once (#457).
+- When the log of the previous launch cannot be put aside, the app still keeps a log and reports crashes (#457).
+- After signing out or changing account, the connection that tells who is listening on TIDAL closes at once: the former account can no longer pause the playback of the new one (#456).
+- Playlists: a page opened just after a change no longer keeps the former tracks until the next change (#456).
+- Liked mixes are all read, and their hearts are right even with several pages of them (#456).
+- Playlist folders: when only some playlists could be filed in a new folder, the message says so and the folder shows up, instead of looking as if it had not been created (#456).
+- "Feed": a followed artist who cannot be read no longer leaves releases out for 30 minutes (#456).
+- Removing tracks far apart in a very long playlist is faster (#456).
+- The listening history is synced again from the start after a change of account, and is no longer exchanged between a phone and a computer signed in to different accounts (#456).
+- The library export also says when the tracks of a playlist were cut at 10,000 (#456).
+- Listening stats: when TIDAL does not answer, the missing details of old listens are asked for again at the next visit instead of the next launch (#456).
+- Desktop: the window no longer freezes while an update is being installed, and closing the app in the middle waits for it (#456).
+- Custom smart playlists with a rule on liked tracks open faster when they start from the listening history (#456).
+- The hi-res edition of a track is also looked for when TIDAL gives no ISRC for it (#456).
+- Windows: a position chosen in the system's media controls is now followed, and these no longer keep showing the last track once nothing is loaded (#459).
+- Linux: a notification of a new release no longer gets lost after the session bus was restarted, and a click on it always opens the release (#459).
+- Linux: the Discord presence also finds a Discord installed from Flatpak or Snap (#459).
+- macOS: going back quickly to the previous album no longer leaves the system's player without a cover, and a cover it cannot read no longer risks closing the app (#459).
+- Desktop: changing any setting no longer turns the global shortcuts off and on again, which could miss a key pressed at that moment (#459).
+- Desktop: in the Alloy, Cyberpunk and Title Sequence themes, the offer to switch to the hi-res edition and the message about an mpv that cannot start are visible again (#460).
+- Esc always closes what is on top, one thing at a time, wherever the focus is: it did nothing in a dialog while it was working, or closed the view under it (#460).
+- Following a link in "Now playing" opened from the notification or the taskbar now opens that page, instead of the album or playlist being played (#460).
+- Android: opening the player from the notification leaves the driving screen, and Back closes the player before it (#460).
+- Desktop: a shortcut with one more key held (Ctrl+Alt+↑, Ctrl+Shift+A) no longer runs the one without it: the global volume shortcuts changed the volume twice (#460).
+- Signing out: an error is now shown, two clicks count as one, and the blind test no longer keeps the list chosen with the previous account (#460).
+- Blind test: the number of rounds offered matches the list chosen (#460).
+- Long lists: removing tracks no longer sends a list that gets under 500 tracks back to the top (#460).
+- An empty smart playlist can be pinned, and a computer linked while you leave the settings page stays linked (#460).
+- Many smaller fixes: releases without a date, credits naming someone twice, focus after closing the command palette, progress bar held while the track changes, values out of range in the equalizer and in smart playlists, late error messages of a page already left (#460).
+- An error of the track playing until then no longer skips the one you just started (#455).
+- Automatic radio: pausing while it is on its way now holds, instead of the music starting by itself a moment later (#455).
+- When another device starts playing on your account, a track that was about to start here no longer starts over it (#455).
+- Desktop: a track that is still loading no longer starts on the speakers when the headphones are unplugged (#455).
+- Desktop: moving in a track right after starting it now goes where you asked (#455).
+- Desktop: changing output with its own settings for each device no longer mixes the settings of the two, nor cuts the sound several times (#455).
+- Desktop: when mpv cannot start, the error shows at once (#455).
+- Blind test: a track shorter than its clip, or one that ends once revealed, no longer upsets the game, and when a track that cannot be played is replaced, everyone answers again (#455).
+- A queue that is over, continued on another device, starts its last track over instead of ending at once (#455).
+- Listening history: a track heard with the phone asleep now counts (#455).
+- Android: paused during a connection loss, or while a track was loading, playback can be resumed from the notification and the earbuds for 10 minutes, as after any pause (#458).
+- Android: the notification and the car no longer show repeat as off when it is on (#458).
+- Android: the widget asks again for a cover it could not load (#458).
+- Android Auto: long pinned playlists scroll without being read from TIDAL again at each page (#458).
+- Android: signing out reports an error if the sign-in could not be erased from the phone (#458).
+- Desktop: the player bar can show the next track, under the current one or next to it with its cover in a large window; a click on it opens the queue. Off by default, in Settings › Appearance (#444).
+- Desktop: quitting the app during an online Jam closes it at once for the guests, instead of leaving them waiting for the host for 30 minutes (#449).
+- Android: the notification and the lock screen keep a title and a cover when a track follows another without a gap (#451).
+- chore: the tests of the linked computer found at a new address no longer disturb each other when they get the same port (#452).
+- Playlists: a change whose answer was lost (connection cut at the wrong moment) is looked up before going on, so that "Continue" no longer makes it twice and "Undo" no longer leaves it out (#450).
+- Android: swipe the cover in "Now playing", or the mini player, to the left for the next track and to the right for the previous one. Swipe down to close "Now playing" (#439).
+- Desktop: the player bar of the Studio theme shows the average bitrate, and its audio chain no longer overlaps in a narrow window (#443).
+- Linux: a malformed message from another program can no longer stop the media keys and the notifications until Seaglass is restarted (#424).
+- chore: a few unused exports and leftovers are gone (#434).
+- Android: Back closes the playlist and smart playlist editors and "Clean up" instead of leaving the page and losing what was entered (#416).
+- Android: the title, the artist and the cover no longer disappear from the notification, the lock screen and the car when a track starts (#417).
+- Android: during a connection loss with the screen off, the notification stays and playback resumes when the connection is back (#418).
+- Android: once Android has stopped playback in the background, the widget opens the app instead of a Play button that did nothing or played without a notification (#419).
+- Android: the progress and the lyrics wait while a call or the assistant interrupts the music (#420).
+- Android: a TIDAL link shared as formatted text opens too (#421).
+- Closing a dialog before its answer comes (playlist and smart playlist editors, "Clean up", "Add to a playlist", "Move to a folder", folder deletion) no longer changes or closes the page or dialog opened since (#415).
+- Linux: a click on a notification is no longer lost at times (#429).
+- macOS: a cover that failed to download is asked for again in Control Center (#430).
+- Suggestions have their own button in the player, next to the sleep timer, and also work without shuffle. The shuffle button is on or off again (#438).
+- Suggestions also come when you skip tracks quickly or pick them one after the other in the same list (#437).
+- Desktop: the title in the player bar opens the album (#440).
+- Keyboard: removing a track from the queue or choosing an entry of a menu no longer loses your place in the page (#413).
+- Keyboard: the arrows on the progress bar move by 5 s (#414).
+- Playback settings: two settings changed one right after the other are both kept, and so are the rules of a Jam (#428).
+- Jam: stopping an online Jam ends it for the guests at once (#410).
+- Jam: guests can vote again to skip a track that comes back (#431).
+- Signing in with another account now starts afresh: the queue, the listening and search histories, the pinned items, the sorts, the custom smart playlists and the Last.fm and ListenBrainz accounts of the previous one are cleared, even when its session was lost. Signing out and in again with the same account keeps its histories (#408).
+- Importing a playlist no longer takes a live, instrumental, acoustic or remix version for the wanted track (or the other way around): it goes under "To check", and the right version comes first (#403).
+- "Undo" after removing several tracks from a playlist puts back all it can: a track TIDAL refuses is skipped, and after an error "Continue" puts back the rest. A removal stopped halfway can be undone too (#402).
+- Cleaning up a playlist: replacing a track no longer risks losing both the old one and the new one when the connection drops at the wrong moment (#427).
+- A like or a "Save for later" made while the library is loading no longer disappears from the screen, and a list changed during its own loading is read again (#425).
+- "Undo" after removing a favorite or an item saved for later always puts it back, even if it was added again or the change was still being sent (#426).
+- "Save for later" no longer hides items, nor do the stats lose the pictures of artists, when TIDAL asks to slow down (#409).
+- The messages of a playlist clean-up follow the language of the app (#432).
+- Desktop: a track heard to its end no longer starts over at times with "Connection lost, retrying…" (#435).
+- Desktop: when mpv stops for good, playback now shows as paused instead of going on without sound, and a track asked for just before mpv is restarted now starts (#407).
+- At the end of the queue, the remote control and the Jam guests see Play instead of Pause, and can start playback again (#404).
+- Desktop: with the Discord presence on, pausing and resuming quickly no longer keeps a processor core busy (#405).
+- "Add to a playlist" no longer erases what you type when the playlist folders arrive, nor reads them again without end when they cannot be read (#400).
+- "Undo" after removing a track puts it back in its own playlist, even if another one was opened meanwhile (#401).
+- Desktop: clicking twice on a button of a track row ("Add to queue", "Play next", ✕ in the queue…) no longer starts the track (#411).
+- Desktop: Space opens the focused drop-down list instead of pausing playback, and "/" no longer opens Search behind an open dialog (#412).
+
 ## 0.7.0 (published 2026-12-28)
 
 - macOS: first version, for Macs with an Apple chip and macOS 15.8.1 or newer. It then updates itself, like on Windows and Linux (#371).

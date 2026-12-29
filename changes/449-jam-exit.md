@@ -1,1 +1,0 @@
-- Desktop: quitting the app during an online Jam closes it at once for the guests, instead of leaving them waiting for the host for 30 minutes (#449).

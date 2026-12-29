@@ -1,1 +1,0 @@
-- Android: the notification and the lock screen keep a title and a cover when a track follows another without a gap (#451).
