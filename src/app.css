@@ -972,7 +972,6 @@
   --ob-orange: #f0862a;
   --ob-yellow: #f2c230;
   --ob-teal: #3fa79a;
-  --ob-cut: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
   --ob-hazard: repeating-linear-gradient(-45deg, var(--ob-yellow) 0 6px, #0b0c0b 6px 12px);
   --bg: #0b0c0b;
   /* Opaque: the decoration (readouts, dials) must not show through under the text. */

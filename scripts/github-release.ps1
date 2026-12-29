@@ -6,9 +6,9 @@
   Called by `release.ps1`, `release-android.ps1`, `release-linux.ps1` or `release-macos.ps1`
   with -Publish, or by `release-all.ps1` once the tag is pushed, or alone if that step failed.
   Nothing is rebuilt: the attachments are the files of the build, taken from `release/` (those
-  that exist; at least the installer, the APK, the AppImage or the macOS disk image). Those of
-  macOS are left out if they were built on another commit than the tag's: a release made without
-  macOS (`-SkipMacos`) can find older ones there.
+  that exist; at least the installer, the APK, the AppImage or the macOS disk image). Those of a
+  platform are left out if they were built on another commit than the tag's, or if
+  `release-all.ps1` left the platform out (`-SkipLinux`, `-SkipMacos`: its stamp is gone, #422).
     release/<version>/Seaglass_<version>_x64-setup.exe
     release/<version>/Seaglass_<version>_x64-setup.exe.sig   (if it exists)
     release/latest.json                       (only if it describes this version)
@@ -120,7 +120,7 @@ foreach ($platform in $platforms) {
     $files = @($platform.files | ForEach-Object { Join-Path $root "release\$Version\Seaglass_$Version$_" })
     if (-not (Test-Path $files[0])) { continue }
     if (-not (Test-BuiltFromTag $platform.stamp)) {
-        Write-Host "    $($platform.name) files not built from $tag`: not attached" -ForegroundColor Yellow
+        Write-Host "    $($platform.name) files left out, or not built from $tag`: not attached" -ForegroundColor Yellow
         continue
     }
     $packages += @($files | Where-Object { Test-Path $_ })

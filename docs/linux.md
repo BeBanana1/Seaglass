@@ -55,7 +55,7 @@ WSL is for checking that the app starts, signs in and plays, not the quality.
 Packages (Ubuntu 24.04, as root: `wsl -u root`):
 
 ```bash
-apt-get install -y build-essential libssl-dev pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libxdo-dev file patchelf gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-gl gstreamer1.0-plugins-x mpv gnome-keyring libsecret-tools
+apt-get install -y build-essential libssl-dev pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libxdo-dev file patchelf gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-gl gstreamer1.0-x mpv gnome-keyring libsecret-tools
 ```
 
 Node 20+ (Vite 8) is not in the Ubuntu 24.04 repositories: the frontend is built on

@@ -10,7 +10,7 @@ Only the latest published version gets fixes (see [`CHANGELOG.md`](CHANGELOG.md)
 
 Instead, write to **seaglass-security@proton.me** (Proton Mail: you can write from a Proton address for end-to-end encryption). Please include:
 
-- what is affected (version, platform: Windows, Linux or Android) and what an attacker could do;
+- what is affected (version, platform: Windows, macOS, Linux or Android) and what an attacker could do;
 - how to reproduce it;
 - whether it is already public or known to others.
 
@@ -30,7 +30,7 @@ In scope, for example:
 Out of scope:
 
 - the TIDAL API itself, and the fact that Seaglass uses identifiers of TIDAL's Android client (documented in the README);
-- the unsigned Windows installer (SmartScreen warning), already known;
-- vulnerabilities in mpv, WebView2, WebKitGTK or Android System WebView, unless Seaglass makes them reachable in a way it should not; report those upstream.
+- the unsigned Windows installer (SmartScreen warning) and the macOS app, which is not notarized (macOS refuses its first launch), already known;
+- vulnerabilities in mpv, WebView2, WebKit (macOS), WebKitGTK or Android System WebView, unless Seaglass makes them reachable in a way it should not; report those upstream.
 
 Past audits and what they ruled out are listed in [`docs/audits.md`](docs/audits.md).

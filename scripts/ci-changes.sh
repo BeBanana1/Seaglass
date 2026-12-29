@@ -27,7 +27,8 @@ if [[ -z "$base" ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
   exit 0
 fi
 
-files=$(git diff --name-only "$base" "$head")
+# Both paths of a file that moved: out of `src/`, the app lost it (#406).
+files=$(git diff --name-only --no-renames "$base" "$head")
 
 # Read at both ends: code for macOS that a change removes counts too.
 macos_code() {
@@ -68,7 +69,8 @@ fi
 has() { grep -qE "$1" <<<"$files" && echo true || echo false; }
 
 # Not checked by the app jobs: documentation, website, relay, other CI and repository
-# files, release scripts (PowerShell, never run in CI), spike, editor settings.
+# files, release scripts (PowerShell, never run in CI), spike, editor settings. What is left out
+# here must be left out by check-version.sh too: its check runs in the `linux` job (#406).
 not_app='^(site/|relay/|docs/|spike/|scripts/|\.claude/|\.github/)|\.md$|^(LICENSE|\.env\.example|\.mcp\.json|\.gitignore|\.gitattributes|\.git-blame-ignore-revs|\.editorconfig)$'
 notes=$(grep -E '^(CHANGELOG|changes/.+)\.md$' <<<"$files" | grep -vx 'changes/README\.md' || true)
 if [[ -n "$notes" ]] || grep -qvE "$not_app" <<<"$files"; then app=true; else app=false; fi

@@ -37,7 +37,6 @@ export const fr = {
     waitingDetail: "sortie audio pas encore ouverte",
     resampledLabel: "Rééchantillonné",
     reducedLabel: "Profondeur réduite",
-    reducedDetail: "24 → 16 bits",
     nativeLabel: "Fréquence native",
     nativeDetail: "mpv transmet sans conversion ; en mode partagé, le système peut encore mixer",
     nativeDetailAndroid:
@@ -96,7 +95,6 @@ export const en: typeof fr = {
     waitingDetail: "audio output not open yet",
     resampledLabel: "Resampled",
     reducedLabel: "Reduced bit depth",
-    reducedDetail: "24 → 16 bits",
     nativeLabel: "Native rate",
     nativeDetail: "mpv passes it through unchanged; in shared mode, the system may still mix",
     nativeDetailAndroid:

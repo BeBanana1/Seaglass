@@ -45,8 +45,6 @@ export const THEME_INFO: ThemeInfo[] = [
   { id: "generique", scheme: "dark", family: "generique", icons: "bold" },
 ];
 
-export const THEMES: Theme[] = THEME_INFO.map((t) => t.id);
-
 const byId = new Map(THEME_INFO.map((t) => [t.id, t]));
 
 export function themeInfo(id: Theme): ThemeInfo {
