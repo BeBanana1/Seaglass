@@ -1,8 +1,0 @@
-- Suggestions have their own button in the player, next to the sleep timer, and also work without shuffle. The shuffle button is on or off again (#438).
-- Suggestions also come when you skip tracks quickly or pick them one after the other in the same list (#437).
-- Desktop: the title in the player bar opens the album (#440).
-- Keyboard: removing a track from the queue or choosing an entry of a menu no longer loses your place in the page (#413).
-- Keyboard: the arrows on the progress bar move by 5 s (#414).
-- Playback settings: two settings changed one right after the other are both kept, and so are the rules of a Jam (#428).
-- Jam: stopping an online Jam ends it for the guests at once (#410).
-- Jam: guests can vote again to skip a track that comes back (#431).

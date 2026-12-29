@@ -1,8 +1,0 @@
-- Signing in with another account now starts afresh: the queue, the listening and search histories, the pinned items, the sorts, the custom smart playlists and the Last.fm and ListenBrainz accounts of the previous one are cleared, even when its session was lost. Signing out and in again with the same account keeps its histories (#408).
-- Importing a playlist no longer takes a live, instrumental, acoustic or remix version for the wanted track (or the other way around): it goes under "To check", and the right version comes first (#403).
-- "Undo" after removing several tracks from a playlist puts back all it can: a track TIDAL refuses is skipped, and after an error "Continue" puts back the rest. A removal stopped halfway can be undone too (#402).
-- Cleaning up a playlist: replacing a track no longer risks losing both the old one and the new one when the connection drops at the wrong moment (#427).
-- A like or a "Save for later" made while the library is loading no longer disappears from the screen, and a list changed during its own loading is read again (#425).
-- "Undo" after removing a favorite or an item saved for later always puts it back, even if it was added again or the change was still being sent (#426).
-- "Save for later" no longer hides items, nor do the stats lose the pictures of artists, when TIDAL asks to slow down (#409).
-- The messages of a playlist clean-up follow the language of the app (#432).
