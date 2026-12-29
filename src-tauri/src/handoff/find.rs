@@ -248,7 +248,10 @@ impl Link {
     pub(crate) fn new_address(addr: std::net::SocketAddr) {
         let known = format!("http://{addr}/");
         Self::forget_peer(&known);
-        MOVED.lock().unwrap().retain(|(base, _), _| *base != known);
+        MOVED
+            .lock()
+            .unwrap()
+            .retain(|(base, _), to| *base != known && *to != known);
         IN_VAIN
             .lock()
             .unwrap()
