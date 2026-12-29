@@ -4,6 +4,9 @@
 //! api/plays/sync`) sends a batch of listens from here (since the last send) and asks for the PC's
 //! since the last cursor received; the PC merges and answers without keeping anything. The merge
 //! rules and the cursors are in `store/sync.rs`.
+//!
+//! Two devices signed in to different TIDAL accounts exchange nothing (#456): what another account
+//! listened to was cleared when it left (`commands/account.rs`), and would come back this way.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,7 +18,7 @@ use super::Link;
 use crate::commands::AppState;
 use crate::commands::settings::pins::is_uuid;
 use crate::i18n::tr;
-use crate::store::{Outgoing, PlayBatch, SYNC_BATCH, Store, SyncState};
+use crate::store::{PlayBatch, SYNC_BATCH, Store, SyncState};
 
 /// Event emitted when received listens were added (their number as the payload).
 pub const EVENT: &str = "history-synced";
@@ -34,6 +37,9 @@ pub struct SyncRequest {
     pub device: String,
     /// Last PC id already received.
     pub since: i64,
+    /// TIDAL user these listens belong to; absent from 0.7.0 and before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<u64>,
     pub plays: PlayBatch,
 }
 
@@ -47,6 +53,9 @@ pub struct SyncResponse {
     pub cursor: i64,
     /// The PC has more listens after this batch.
     pub more: bool,
+    /// The PC is signed in to another account: it took nothing and gives nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub other_account: bool,
     pub plays: PlayBatch,
 }
 
@@ -73,14 +82,29 @@ impl SyncRequest {
 /// listens added here.
 pub fn answer(store: &Store, request: &SyncRequest) -> crate::store::Result<(SyncResponse, usize)> {
     let own = store.device_id()?;
-    let added = store.merge_plays(&request.plays, &own)?;
-    let outbox =
-        store.outgoing_plays(request.since, Outgoing::Except(&request.device), SYNC_BATCH)?;
+    let answered = store.answer_plays(
+        request.account,
+        &request.plays,
+        &request.device,
+        request.since,
+        SYNC_BATCH,
+    )?;
+    let Some((added, outbox)) = answered else {
+        let refused = SyncResponse {
+            device: own,
+            cursor: request.since,
+            more: false,
+            other_account: true,
+            plays: PlayBatch::default(),
+        };
+        return Ok((refused, 0));
+    };
     Ok((
         SyncResponse {
             device: own,
             cursor: outbox.cursor,
             more: outbox.more,
+            other_account: false,
             plays: outbox.batch,
         },
         added,
@@ -102,18 +126,19 @@ async fn blocking<T: Send + 'static>(
 /// Phone side: exchanges until both sides are up to date. Returns the number of listens received
 /// and added here.
 pub async fn sync(link: &Link, store: &Arc<Store>) -> Result<usize, String> {
-    let own = blocking(store, Store::device_id).await?;
+    let (own, account) = blocking(store, |s| Ok((s.device_id()?, s.owner()?))).await?;
     let mut state = blocking(store, Store::sync_state).await?;
     let mut received = 0;
     for _ in 0..MAX_ROUNDS {
         let pushed = state.pushed;
-        let outbox = blocking(store, move |s| {
-            s.outgoing_plays(pushed, Outgoing::Own, SYNC_BATCH)
-        })
-        .await?;
+        let outbox = blocking(store, move |s| s.plays_to_send(account, pushed, SYNC_BATCH));
+        let Some(outbox) = outbox.await? else {
+            return account_left(received);
+        };
         let request = SyncRequest {
             device: own.clone(),
             since: state.pulled,
+            account,
             plays: outbox.batch,
         };
         let response = link.sync_plays(&request).await?;
@@ -126,6 +151,13 @@ pub async fn sync(link: &Link, store: &Arc<Store>) -> Result<usize, String> {
         };
         if !is_uuid(&response.device) || response.cursor < 0 {
             return Err(bad_answer());
+        }
+        if response.other_account {
+            return Err(tr(
+                "l'ordinateur est connecté à un autre compte TIDAL : les historiques d'écoute ne sont pas échangés",
+                "the computer is signed in to another TIDAL account: the listening histories are not exchanged",
+            )
+            .to_owned());
         }
         if state.peer.as_deref() != Some(response.device.as_str()) {
             // Reinstalled PC with prior cursors: discard stale cursor state and restart from 0.
@@ -146,20 +178,30 @@ pub async fn sync(link: &Link, store: &Arc<Store>) -> Result<usize, String> {
             .plays
             .received(now_ms(), is_uuid)
             .ok_or_else(bad_answer)?;
-        let own_id = own.clone();
-        received += blocking(store, move |s| s.merge_plays(&plays, &own_id)).await?;
         state.pushed = outbox.cursor;
         state.pulled = response.cursor;
-        let saved = state.clone();
-        blocking(store, move |s| s.set_sync_state(&saved)).await?;
-        if !outbox.more && !response.more {
+        let done = !outbox.more && !response.more;
+        if done {
             state.synced_at = Some(now_ms());
-            let saved = state.clone();
-            blocking(store, move |s| s.set_sync_state(&saved)).await?;
+        }
+        let saved = state.clone();
+        let added = blocking(store, move |s| s.receive_plays(account, &plays, &saved));
+        let Some(added) = added.await? else {
+            return account_left(received);
+        };
+        received += added;
+        if done {
             return Ok(received);
         }
     }
     tracing::warn!("History: sync stopped after {MAX_ROUNDS} exchanges");
+    Ok(received)
+}
+
+/// Another account signed in during the sync: its data was cleared, and what was still to come
+/// belongs to the former one.
+fn account_left(received: usize) -> Result<usize, String> {
+    tracing::info!("History: another account signed in, sync stopped");
     Ok(received)
 }
 
@@ -231,6 +273,7 @@ mod tests {
         let request = SyncRequest {
             device: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d".into(),
             since: 0,
+            account: None,
             plays: PlayBatch::default(),
         };
         assert!(request.clone().received().is_some());

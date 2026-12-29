@@ -9,6 +9,11 @@
 
 use std::collections::HashMap;
 use std::sync::Mutex;
+use std::time::Duration;
+
+/// Reads of a playlist while waiting for an up-to-date replica.
+pub const ATTEMPTS: usize = 6;
+pub const DELAY: Duration = Duration::from_millis(250);
 
 #[derive(Default)]
 pub struct PlaylistVersions {
@@ -43,6 +48,11 @@ impl PlaylistVersions {
 /// `"1793747577268"` or `W/"…"` → 1793747577268; other form → `None` (never stale).
 pub fn parse(etag: &str) -> Option<u64> {
     etag.trim_start_matches("W/").trim_matches('"').parse().ok()
+}
+
+/// `etag` is an earlier version than `than`; unknown forms cannot be compared, so never.
+pub fn is_older(etag: &str, than: &str) -> bool {
+    matches!((parse(etag), parse(than)), (Some(e), Some(t)) if e < t)
 }
 
 /// `after` is a version later than `before` (write visible).
@@ -81,5 +91,8 @@ mod tests {
         assert!(is_newer("\"2\"", "\"1\""));
         assert!(!is_newer("\"1\"", "\"1\""));
         assert!(is_newer("b", "a"));
+        assert!(is_older("\"1\"", "W/\"2\""));
+        assert!(!is_older("\"2\"", "\"2\"") && !is_older("\"3\"", "\"2\""));
+        assert!(!is_older("a", "\"2\""));
     }
 }

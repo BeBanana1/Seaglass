@@ -16,13 +16,13 @@ use crate::store::{
     CustomSmartList, CustomSmartListInput, SmartPreset, SmartRuleError, Span, Store,
 };
 use crate::tidal::TidalClient;
-use crate::tidal::models::{Track, TrackId};
+use crate::tidal::models::{LikedIds, Track, TrackId};
 
 mod eval;
 
 use eval::{
-    EvalContext, collect_periods, evaluate_candidates, matches_metadata, needs_followed_artists,
-    needs_liked_tracks, resolve_period,
+    EvalContext, LikedNeed, collect_periods, evaluate_candidates, liked_need, matches_metadata,
+    needs_followed_artists, resolve_period,
 };
 
 fn no_store() -> String {
@@ -41,24 +41,30 @@ pub(crate) async fn custom_smart_tracks(
 ) -> CmdResult<Vec<Track>> {
     let now = now_ms();
     let period_keys = collect_periods(&list.rules);
-    let liked_needed = needs_liked_tracks(list);
-    let followed_needed = needs_followed_artists(&list.rules);
-
-    let liked = if liked_needed {
-        tidal.favorite_tracks().await.map_err(err)?.items
-    } else {
-        Vec::new()
-    };
-    let followed: HashSet<u64> = if followed_needed {
-        tidal
-            .liked_ids()
-            .await
-            .map_err(err)?
-            .artists
-            .into_iter()
-            .collect()
-    } else {
-        HashSet::new()
+    let need = liked_need(list);
+    let ids_needed = need == LikedNeed::Ids || needs_followed_artists(&list.rules);
+    let (liked, ids) = tokio::try_join!(
+        async {
+            match need {
+                LikedNeed::Tracks => Ok(tidal.favorite_tracks().await?.items),
+                LikedNeed::Ids | LikedNeed::Nothing => Ok(Vec::new()),
+            }
+        },
+        async {
+            if ids_needed {
+                tidal.liked_ids().await
+            } else {
+                Ok(LikedIds::default())
+            }
+        },
+    )
+    .map_err(err)?;
+    let followed: HashSet<u64> = ids.artists.into_iter().collect();
+    // Read for the followed artists alone, they are left aside: they also have the unavailable tracks,
+    // which the list of liked tracks does not, and "liked" would depend on another rule (#456).
+    let liked_ids: HashSet<TrackId> = match need {
+        LikedNeed::Ids => ids.tracks.into_iter().collect(),
+        LikedNeed::Tracks | LikedNeed::Nothing => HashSet::new(),
     };
 
     let (periods, history) = blocking(store, move |s| {
@@ -75,6 +81,7 @@ pub(crate) async fn custom_smart_tracks(
     let content = ContentFilter::current();
     let ctx = EvalContext {
         followed: &followed,
+        liked_ids: &liked_ids,
         periods: &periods,
         now,
         content: &content,

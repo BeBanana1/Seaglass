@@ -23,8 +23,8 @@
 //! passed to the plugin in `lib.rs`). Without an address or a key, nothing is checked. The periodic
 //! check follows the "Automatic updates" switch; the button, always.
 
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -36,6 +36,9 @@ use crate::mpv::process::ProcessGuard;
 const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 3600);
 /// First check a little after startup, so as not to slow down the opening.
 const FIRST_CHECK_DELAY: Duration = Duration::from_secs(20);
+/// Longest the exit waits for an installation in progress. Not without end: macOS may have to ask for
+/// a password on the thread that waits.
+const EXIT_WAIT: Duration = Duration::from_secs(15);
 /// Override of the manifest URL (tests, another channel). In debug, without this variable,
 /// no check is made.
 const ENDPOINT_ENV: &str = "SEAGLASS_UPDATE_URL";
@@ -85,6 +88,9 @@ pub struct UpdateState {
     downloading: Mutex<Option<UpdateInfo>>,
     /// Serializes the reading of the manifest between the background task and the button.
     checking: tokio::sync::Mutex<()>,
+    /// Held while the app is being replaced: an exit in the middle could leave an AppImage half
+    /// written (#456).
+    installing: Mutex<()>,
 }
 
 impl UpdateState {
@@ -107,8 +113,25 @@ impl UpdateState {
         self.pending.lock().ok()?.take()
     }
 
+    /// Waits at most `limit` for the installation in progress; `None` if it is not over.
+    fn installation_over(&self, limit: Duration) -> Option<MutexGuard<'_, ()>> {
+        let deadline = Instant::now() + limit;
+        loop {
+            match self.installing.try_lock() {
+                Ok(guard) => return Some(guard),
+                Err(TryLockError::Poisoned(e)) => return Some(e.into_inner()),
+                Err(TryLockError::WouldBlock) if Instant::now() >= deadline => return None,
+                Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(50)),
+            }
+        }
+    }
+
     /// When the app closes: installs the deferred update, without restarting the app.
     pub fn install_on_exit(&self) {
+        let Some(_installing) = self.installation_over(EXIT_WAIT) else {
+            tracing::warn!("closing while an update is being installed");
+            return;
+        };
         if let Some(p) = self.take() {
             tracing::info!("installing version {} on close", p.update.version);
             if let Err(e) = p.update.restart_after_install(false).install(&p.bytes) {
@@ -229,7 +252,9 @@ async fn check(
     if let Some(info) = state.info().filter(|i| i.version == update.version) {
         return Ok(Some(info));
     }
-    if let Some(info) = state.downloading().filter(|i| i.version == update.version) {
+    // Whatever its version: of two downloads at once, the older one could end last and replace the
+    // other (#456). The next check finds the newer version.
+    if let Some(info) = state.downloading() {
         return Ok(Some(info));
     }
     let info = UpdateInfo::of(&update, true);
@@ -311,21 +336,38 @@ pub fn update_status(state: State<'_, UpdateState>) -> Option<UpdateInfo> {
 /// Installs right away. Windows: the installer closes the app then restarts it. Linux and macOS:
 /// the AppImage or the `.app` is replaced, then the app restarts (queue saved and mpv stopped by
 /// `RunEvent::Exit`, as on close).
+///
+/// On its own thread: unpacking and writing the new app takes a few seconds, during which the window
+/// must not freeze (#456).
 #[tauri::command]
-pub fn install_update(app: AppHandle, state: State<'_, UpdateState>) -> Result<(), String> {
+pub async fn install_update(app: AppHandle) -> Result<(), String> {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || install_pending(&handle))
+        .await
+        .map_err(|e| e.to_string())??;
+    #[cfg(not(windows))]
+    app.request_restart();
+    Ok(())
+}
+
+fn install_pending(app: &AppHandle) -> Result<(), String> {
+    let state = app.state::<UpdateState>();
+    let _installing = state
+        .installing
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
     let pending = state
         .take()
         .ok_or_else(|| tr("aucune mise à jour prête", "no update ready").to_owned())?;
     if let Err(e) = pending.update.install(&pending.bytes) {
-        let message = install_error(&app, e);
-        // Kept: after moving the AppImage, a new attempt downloads nothing again.
+        let message = install_error(app, e);
+        // Kept: after moving the AppImage, a new attempt downloads nothing again. Unless a newer
+        // version became ready meanwhile.
         if let Ok(mut slot) = state.pending.lock() {
-            *slot = Some(pending);
+            slot.get_or_insert(pending);
         }
         return Err(message);
     }
-    #[cfg(not(windows))]
-    app.request_restart();
     Ok(())
 }
 
@@ -372,7 +414,24 @@ fn install_error(app: &AppHandle, e: tauri_plugin_updater::Error) -> String {
 mod tests {
     use std::path::Path;
 
-    use super::replaceable_app;
+    use super::*;
+
+    #[test]
+    fn the_exit_waits_for_an_installation() {
+        let state = Arc::new(UpdateState::default());
+        assert!(state.installation_over(Duration::ZERO).is_some());
+        let installing = Arc::clone(&state);
+        let (started, wait_start) = std::sync::mpsc::channel();
+        let installer = std::thread::spawn(move || {
+            let _guard = installing.installing.lock().unwrap();
+            started.send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(200));
+        });
+        wait_start.recv().unwrap();
+        assert!(state.installation_over(Duration::ZERO).is_none());
+        assert!(state.installation_over(Duration::from_secs(10)).is_some());
+        installer.join().unwrap();
+    }
 
     #[test]
     fn a_mac_app_is_replaced_only_where_it_can_be() {

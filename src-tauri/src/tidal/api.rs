@@ -5,7 +5,7 @@
 //! Endpoints checked with the spike: `sessions`, `tracks/{id}`,
 //! `tracks/{id}/playbackinfopostpaywall`.
 
-use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -42,9 +42,10 @@ pub struct TidalClient {
     /// The stored session was read: installed, refused, or there was none.
     pub(super) restored: AtomicBool,
     pub(super) restoring: super::restoring::Restoring,
-    /// Sign-ins and sign-outs, changed under `auth`'s write lock: a restore started before one of
-    /// them must not install its session after it (#310).
-    pub(super) account_changes: AtomicU64,
+    /// Sign-ins, sign-outs and sessions lost, changed under `auth`'s write lock: a restore started
+    /// before one of them must not install its session after it (#310), and what is tied to the
+    /// account follows it (`TidalClient::account_changes`).
+    pub(super) account_changes: watch::Sender<u64>,
     /// Signaled when TIDAL refuses the refresh along the way (gitea#259).
     pub(super) session_lost: Notify,
     /// Sessions installed since launch (`TidalClient::sign_ins`).
@@ -90,7 +91,7 @@ impl TidalClient {
             auth: RwLock::new(None),
             restored: AtomicBool::new(false),
             restoring: Default::default(),
-            account_changes: AtomicU64::new(0),
+            account_changes: watch::Sender::new(0),
             session_lost: Notify::new(),
             sign_ins: watch::Sender::new(0),
             cache: TrackCache::default(),
@@ -120,6 +121,12 @@ impl TidalClient {
             .restored
             .store(true, std::sync::atomic::Ordering::SeqCst);
         client
+    }
+
+    /// `track` is in the cache, as if already read.
+    #[cfg(all(test, desktop))]
+    pub(crate) fn already_read(&self, track: &Track) {
+        self.cache.insert_all([track]);
     }
 
     /// Metadata of a track, from the cache if possible.

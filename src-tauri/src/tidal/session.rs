@@ -82,7 +82,7 @@ impl TidalClient {
 
     async fn restore(&self) -> Result<()> {
         // Read first: a sign-out sets `restored`, then changes it (`close_session`).
-        let since = self.account_changes.load(Ordering::SeqCst);
+        let since = self.account_mark();
         // The restore that was running when this one was asked for may just have ended.
         if self.restored.load(Ordering::SeqCst) {
             return Ok(());
@@ -100,7 +100,7 @@ impl TidalClient {
     /// `allow_restores`).
     async fn mark_restored(&self, since: u64) {
         let _auth = self.auth.read().await;
-        if self.account_changes.load(Ordering::SeqCst) == since {
+        if self.account_mark() == since {
             self.restored.store(true, Ordering::SeqCst);
         }
     }
@@ -182,15 +182,22 @@ impl TidalClient {
     async fn close_session(&self) -> u64 {
         let mut auth = self.auth.write().await;
         self.restored.store(true, Ordering::SeqCst);
+        self.leave_account(&mut auth)
+    }
+
+    /// The account of `auth` is not signed in anymore: what is tied to it goes, and the answers
+    /// still on their way stay out of the caches (`for_account`). Returns the new mark.
+    fn leave_account(&self, auth: &mut Option<AuthState>) -> u64 {
         *auth = None;
         self.forget_account();
-        self.account_changes.fetch_add(1, Ordering::SeqCst) + 1
+        self.account_changes.send_modify(|n| *n += 1);
+        self.account_mark()
     }
 
     /// Undoes what `close_session` forbids, unless someone signed in or out since.
     async fn allow_restores(&self, closed: u64) {
         let auth = self.auth.write().await;
-        if auth.is_none() && self.account_changes.load(Ordering::SeqCst) == closed {
+        if auth.is_none() && self.account_mark() == closed {
             self.restored.store(false, Ordering::SeqCst);
         }
     }
@@ -198,7 +205,13 @@ impl TidalClient {
     /// To read before a request whose answer fills a cache tied to the account: `for_account`
     /// then tells whether someone signed in or out meanwhile.
     pub(crate) fn account_mark(&self) -> u64 {
-        self.account_changes.load(Ordering::SeqCst)
+        *self.account_changes.borrow()
+    }
+
+    /// Changes at each sign-in, sign-out or lost session, for what must not outlive the account
+    /// (Pushkin's connection, #456).
+    pub(super) fn account_changes(&self) -> watch::Receiver<u64> {
+        self.account_changes.subscribe()
     }
 
     /// Runs `write`, which fills caches tied to the account, unless someone signed in or out since
@@ -251,7 +264,7 @@ impl TidalClient {
             None => self.read_session(&tokens.access).await?,
         };
         let mut auth = self.auth.write().await;
-        if self.account_changes.load(Ordering::SeqCst) != since {
+        if self.account_mark() != since {
             tracing::info!("session restored too late, dropped");
             return Ok(());
         }
@@ -334,8 +347,7 @@ impl TidalClient {
             // and every request would retry a refresh bound to fail (gitea#259).
             Err(TidalError::Auth(reason)) => {
                 tracing::warn!("refresh refused ({reason}), sign-in needed");
-                *guard = None;
-                self.forget_account();
+                self.leave_account(&mut guard);
                 if let Err(e) = auth::blocking(auth::clear_refresh_token).await {
                     tracing::warn!("refresh token not cleared: {e}");
                 }
@@ -421,7 +433,7 @@ mod tests {
             }),
         };
         // The restore was running. (`logout` itself would erase the real token of this computer.)
-        let since = client.account_changes.load(Ordering::SeqCst);
+        let since = client.account_mark();
         client.close_session().await;
         client.resume(tokens(), "r".into(), since).await.unwrap();
         assert!(client.session().await.is_none());
@@ -429,7 +441,7 @@ mod tests {
         assert!(client.restored.load(Ordering::SeqCst));
         assert!(client.current_session().await.unwrap().is_none());
 
-        let since = client.account_changes.load(Ordering::SeqCst);
+        let since = client.account_mark();
         client.resume(tokens(), "r".into(), since).await.unwrap();
         assert_eq!(client.user_id().await.unwrap(), 1);
         assert_eq!(client.credentials(None).await.unwrap().0, "a");
@@ -464,13 +476,34 @@ mod tests {
         assert_eq!(client.likes.get().unwrap().tracks, [TrackId(1)]);
     }
 
+    /// A refused refresh ends the session like a sign-out: a request still on its way must not fill
+    /// the caches again (#456).
+    #[tokio::test]
+    async fn a_lost_session_is_an_account_change() {
+        use crate::tidal::models::LikedIds;
+
+        let client = TidalClient::with(ClientCredentials::none()).unwrap();
+        let mut changes = client.account_changes();
+        let since = client.account_mark();
+        let mut auth = client.auth.write().await;
+        *auth = Some(state("a", Duration::ZERO, Instant::now()));
+        client.leave_account(&mut auth);
+        assert!(auth.is_none());
+        drop(auth);
+        let fill = || client.likes.load(LikedIds::default(), None);
+        assert!(client.for_account(since, fill).await.is_none());
+        assert_eq!(client.likes.get(), None);
+        assert!(changes.has_changed().unwrap());
+        assert_eq!(*changes.borrow_and_update(), client.account_mark());
+    }
+
     /// A sign-out that fails leaves the stored session to restore, unless another change followed
     /// (#310).
     #[tokio::test]
     async fn a_failed_sign_out_lets_the_session_be_restored() {
         let client = TidalClient::with(ClientCredentials::none()).unwrap();
         let restored = || client.restored.load(Ordering::SeqCst);
-        let since = client.account_changes.load(Ordering::SeqCst);
+        let since = client.account_mark();
         let closed = client.close_session().await;
         assert!(restored());
         client.allow_restores(closed).await;

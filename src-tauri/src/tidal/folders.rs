@@ -22,7 +22,7 @@ const FOLDERS: &str = "my-collection/playlists/folders";
 const PAGE_SIZE: usize = 50;
 /// Pages read at most (2,500 items): safeguard against a cursor that would never end.
 const MAX_PAGES: usize = 50;
-/// Playlists moved per request.
+/// Playlists filed per request: their ids go in the address.
 const MOVE_CHUNK: usize = 50;
 
 impl TidalClient {
@@ -42,11 +42,13 @@ impl TidalClient {
         Ok(group(all))
     }
 
-    /// Creates a folder at the root, with these playlists in it.
+    /// Creates a folder at the root, with these playlists in it: the first ones in the same
+    /// request, the others moved there afterwards (`PartlyFiled` if that fails).
     pub async fn create_folder(&self, name: &str, uuids: &[String]) -> Result<PlaylistFolder> {
+        let (first, others) = uuids.split_at(uuids.len().min(MOVE_CHUNK));
         let mut query = vec![("name", name.to_owned()), ("folderId", "root".to_owned())];
-        if !uuids.is_empty() {
-            query.push(("trns", playlist_trns(uuids)));
+        if !first.is_empty() {
+            query.push(("trns", playlist_trns(first)));
         }
         let path = format!("{FOLDERS}/create-folder");
         let created: RawFolderItem = self
@@ -59,9 +61,16 @@ impl TidalClient {
             .data
             .id
             .ok_or_else(|| TidalError::Decode(format!("{path}: missing id")))?;
+        let name = created.name.unwrap_or_else(|| name.to_owned());
+        if let Err(cause) = self.move_to_folder(others, Some(&id)).await {
+            return Err(TidalError::PartlyFiled {
+                name,
+                cause: Box::new(cause),
+            });
+        }
         Ok(PlaylistFolder {
             id,
-            name: created.name.unwrap_or_else(|| name.to_owned()),
+            name,
             playlists: uuids.to_vec(),
         })
     }

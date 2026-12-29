@@ -11,6 +11,7 @@
 use std::collections::HashMap;
 
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
 use super::api::{API_V2, TidalClient};
 use super::likes::LikedKind;
@@ -24,6 +25,8 @@ const MIX_MAX_TRACKS: usize = 500;
 /// `favorites/mixes` (v2): 50 per page, like playlists.
 const FAVORITE_MIXES_PAGE: u32 = 50;
 const FAVORITE_MIXES_MAX: usize = 500;
+/// Pages read at most: safeguard against a cursor that would never end (#456).
+const FAVORITE_MIXES_PAGES: usize = 20;
 /// The API returns at most 100 radio tracks (96 seen for a track, 100 for an artist).
 const RADIO_SIZE: u32 = 100;
 /// All there is for a playlist, in one page.
@@ -62,21 +65,9 @@ impl TidalClient {
     pub async fn favorite_mixes(&self) -> Result<Vec<MixSummary>> {
         let since = self.account_mark();
         let mark = self.likes.mark();
-        let mut out = Vec::new();
-        let mut cursor: Option<String> = None;
-        loop {
-            let mut query = vec![("limit", FAVORITE_MIXES_PAGE.to_string())];
-            if let Some(c) = &cursor {
-                query.push(("cursor", c.clone()));
-            }
-            let page: RawCursorPage = self.get_at(API_V2, "favorites/mixes", &query).await?;
-            out.extend(page.items.into_iter().filter_map(RawMix::into_summary));
-            cursor = page.cursor.filter(|c| !c.is_empty());
-            if cursor.is_none() || out.len() >= FAVORITE_MIXES_MAX {
-                break;
-            }
-        }
-        if out.len() < FAVORITE_MIXES_MAX {
+        let (raw, whole) = self.saved_mixes::<RawMix>("favorites/mixes").await?;
+        let mut out: Vec<MixSummary> = raw.into_iter().filter_map(RawMix::into_summary).collect();
+        if whole {
             // Full list: the hearts of the mixes follow (saved elsewhere).
             let ids = out.iter().map(|m| m.id.clone()).collect();
             self.for_account(since, || self.likes.replace(LikedKind::Mixes(ids), mark))
@@ -89,21 +80,34 @@ impl TidalClient {
     /// Ids of the saved mixes (gitea#204): v2 `favorites/mixes/ids`, by cursor
     /// (`{content: ["<id>", …], cursor}`), sorted by id. `favorites/ids` does not have them.
     pub(super) async fn favorite_mix_ids(&self) -> Result<Vec<String>> {
+        Ok(self.saved_mixes("favorites/mixes/ids").await?.0)
+    }
+
+    /// All the pages of a list of saved mixes, up to `FAVORITE_MIXES_MAX`; `true` if it was read
+    /// to the end.
+    async fn saved_mixes<T: DeserializeOwned>(&self, path: &str) -> Result<(Vec<T>, bool)> {
         let mut out = Vec::new();
         let mut cursor: Option<String> = None;
-        loop {
+        for _ in 0..FAVORITE_MIXES_PAGES {
             let mut query = vec![("limit", FAVORITE_MIXES_PAGE.to_string())];
             if let Some(c) = &cursor {
                 query.push(("cursor", c.clone()));
             }
-            let page: RawIdPage = self.get_at(API_V2, "favorites/mixes/ids", &query).await?;
-            out.extend(page.content);
-            cursor = page.cursor.filter(|c| !c.is_empty());
-            if cursor.is_none() || out.len() >= FAVORITE_MIXES_MAX {
-                break;
+            let page: RawCursorPage<T> = self.get_at(API_V2, path, &query).await?;
+            let next = page.next(cursor.as_deref());
+            out.extend(page.items);
+            match next {
+                Next::Page(c) if out.len() < FAVORITE_MIXES_MAX => cursor = Some(c),
+                Next::Page(_) => return Ok((out, false)),
+                Next::End => return Ok((out, true)),
+                Next::Repeated => {
+                    tracing::warn!("{path}: repeated cursor, stopping pagination");
+                    return Ok((out, false));
+                }
             }
         }
-        Ok(out)
+        tracing::warn!("{path}: more than {FAVORITE_MIXES_PAGES} pages, list truncated");
+        Ok((out, false))
     }
 
     /// Tracks TIDAL recommends for a whole playlist, best first. None of them is in it.
@@ -273,18 +277,38 @@ fn track_items(items: Vec<RawMixItem>) -> Vec<RawTrack> {
         .collect()
 }
 
+/// Page of `favorites/mixes` (`items`) or of `favorites/mixes/ids` (`content`).
 #[derive(Deserialize)]
-struct RawIdPage {
-    #[serde(default)]
-    content: Vec<String>,
+#[serde(bound(deserialize = "T: DeserializeOwned"))]
+struct RawCursorPage<T> {
+    #[serde(default = "Vec::new", alias = "content")]
+    items: Vec<T>,
     cursor: Option<String>,
 }
 
-#[derive(Deserialize)]
-struct RawCursorPage {
-    #[serde(default)]
-    items: Vec<RawMix>,
-    cursor: Option<String>,
+/// What follows a page.
+#[derive(Debug, PartialEq)]
+enum Next {
+    Page(String),
+    End,
+    /// The cursor just sent, again: it would never end.
+    Repeated,
+}
+
+impl<T> RawCursorPage<T> {
+    /// `sent`: cursor this page was asked with.
+    fn next(&self, sent: Option<&str>) -> Next {
+        match self.cursor.as_deref() {
+            Some(c) if !c.is_empty() && !self.items.is_empty() => {
+                if sent == Some(c) {
+                    Next::Repeated
+                } else {
+                    Next::Page(c.to_owned())
+                }
+            }
+            _ => Next::End,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -360,6 +384,25 @@ mod tests {
         let header = page.header().unwrap();
         assert_eq!(header.image("MEDIUM").as_deref(), Some("https://i/m"));
         assert_eq!(header.into_summary().unwrap().title, "t");
+    }
+
+    #[test]
+    fn saved_mixes_are_read_to_the_end_only() {
+        let page = |value| serde_json::from_value::<RawCursorPage<String>>(value).unwrap();
+        let more = page(json!({"content": ["a"], "cursor": "c1"}));
+        assert_eq!(more.next(None), Next::Page("c1".into()));
+        assert_eq!(more.next(Some("c0")), Next::Page("c1".into()));
+        assert_eq!(more.next(Some("c1")), Next::Repeated);
+        for last in [
+            json!({"items": ["a"], "cursor": null}),
+            json!({"items": ["a"], "cursor": ""}),
+            json!({"items": ["a"]}),
+            // A cursor after nothing leads nowhere.
+            json!({"items": [], "cursor": "c2"}),
+            json!({"cursor": "c2"}),
+        ] {
+            assert_eq!(page(last.clone()).next(Some("c1")), Next::End, "{last}");
+        }
     }
 
     #[test]

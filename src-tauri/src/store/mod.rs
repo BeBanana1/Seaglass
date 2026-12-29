@@ -49,7 +49,7 @@ pub use smart_rules::{
 };
 pub use snapshots::SnapshotLimit;
 pub use stats::{CountedTrack, Span, TopArtist};
-pub use sync::{BATCH as SYNC_BATCH, Outgoing, PlayBatch, SyncState};
+pub use sync::{BATCH as SYNC_BATCH, PlayBatch, SyncState};
 #[cfg(desktop)]
 pub use sync::{Restored, SyncPlay};
 

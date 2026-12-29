@@ -1,0 +1,12 @@
+- After signing out or changing account, the connection that tells who is listening on TIDAL closes at once: the former account can no longer pause the playback of the new one (#456).
+- Playlists: a page opened just after a change no longer keeps the former tracks until the next change (#456).
+- Liked mixes are all read, and their hearts are right even with several pages of them (#456).
+- Playlist folders: when only some playlists could be filed in a new folder, the message says so and the folder shows up, instead of looking as if it had not been created (#456).
+- "Feed": a followed artist who cannot be read no longer leaves releases out for 30 minutes (#456).
+- Removing tracks far apart in a very long playlist is faster (#456).
+- The listening history is synced again from the start after a change of account, and is no longer exchanged between a phone and a computer signed in to different accounts (#456).
+- The library export also says when the tracks of a playlist were cut at 10,000 (#456).
+- Listening stats: when TIDAL does not answer, the missing details of old listens are asked for again at the next visit instead of the next launch (#456).
+- Desktop: the window no longer freezes while an update is being installed, and closing the app in the middle waits for it (#456).
+- Custom smart playlists with a rule on liked tracks open faster when they start from the listening history (#456).
+- The hi-res edition of a track is also looked for when TIDAL gives no ISRC for it (#456).

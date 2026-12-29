@@ -19,7 +19,7 @@ use serde::Deserialize;
 
 use super::api::{API_V1, API_V2, Call};
 use super::models::{ListOp, ListVersion, PlaylistSummary, TrackId};
-use super::versions;
+use super::versions::{self, ATTEMPTS as VERSION_ATTEMPTS, DELAY as VERSION_DELAY};
 use super::{Result, TidalClient, TidalError};
 
 /// Attempts of a playlist change refused for a stale ETag.
@@ -53,10 +53,6 @@ pub(super) mod lost;
 mod replace;
 
 use lost::{Answer, Failed, answer};
-
-/// ETag reads while waiting for an up-to-date replica (`fresh_version`, `settle`).
-const VERSION_ATTEMPTS: usize = 6;
-const VERSION_DELAY: std::time::Duration = std::time::Duration::from_millis(250);
 
 /// Tracks sent per add request (the API's `limit`).
 const ADD_CHUNK: usize = 100;

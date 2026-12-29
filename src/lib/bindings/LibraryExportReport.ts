@@ -17,6 +17,6 @@ plays: number,
  */
 failed: Array<string>, 
 /**
- * At least one list is cut at the loading cap.
+ * At least one list, or the tracks of a playlist, is cut at the loading cap.
  */
 truncated: boolean, };

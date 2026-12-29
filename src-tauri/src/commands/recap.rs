@@ -4,6 +4,7 @@
 //! and the artists' pictures are requested from TIDAL, as for the statistics.
 //! Timeline, heatmap and highlights since gitea#521 (`store::moments`).
 
+use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -161,6 +162,10 @@ pub struct TopDay {
     pub date: String,
 }
 
+/// Years a recap can be asked for. Not 9999: a period ends where the next one starts, and SQLite has
+/// no dates past that year (#456).
+const YEARS: RangeInclusive<i32> = 1970..=9998;
+
 /// Months that have plays, grouped under their year: the year first, then its months, from
 /// most recent to oldest.
 #[tauri::command]
@@ -174,7 +179,7 @@ pub async fn recap_periods(state: State<'_, AppState>) -> CmdResult<Vec<RecapPer
 
 #[tauri::command]
 pub async fn recap(state: State<'_, AppState>, year: i32, month: Option<u32>) -> CmdResult<Recap> {
-    if !(1970..=9999).contains(&year) || month.is_some_and(|m| !(1..=12).contains(&m)) {
+    if !YEARS.contains(&year) || month.is_some_and(|m| !(1..=12).contains(&m)) {
         return Err(tr("période invalide", "invalid period").into());
     }
     let Some(store) = state.store.clone() else {

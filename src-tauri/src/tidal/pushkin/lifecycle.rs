@@ -88,6 +88,19 @@ impl Lifecycle {
         self.gave_up = true;
         self.claim = false;
     }
+
+    /// Someone signed in or out: nothing said until now concerns the next account (#456). Neither
+    /// lingering nor a claim is left; a track that goes on waits for a session (`signed_in`).
+    pub(super) fn account_changed(&mut self) {
+        self.give_up();
+        self.stopped_at = None;
+        self.claimed_at = None;
+    }
+
+    /// There is a session to connect under: what still plays is listened to again.
+    pub(super) fn signed_in(&mut self) {
+        self.gave_up = false;
+    }
 }
 
 #[cfg(test)]
@@ -138,6 +151,22 @@ mod tests {
         life.take_claim(t0);
         assert!(life.ignores_notification(t0 + Duration::from_millis(500)));
         assert!(!life.ignores_notification(t0 + CLAIM_GRACE));
+    }
+
+    #[test]
+    fn nothing_lingers_for_another_account() {
+        let t0 = Instant::now();
+        let mut life = Lifecycle::default();
+        life.on(Playback::Claim, t0);
+        assert!(life.take_claim(t0));
+        life.on(Playback::Stopped, t0);
+        assert!(life.wanted(t0));
+        life.account_changed();
+        assert!(!life.wanted(t0));
+        life.signed_in();
+        assert!(!life.wanted(t0), "nothing plays");
+        // The claim of the former account hides no notification of the next one.
+        assert!(!life.ignores_notification(t0));
     }
 
     #[test]

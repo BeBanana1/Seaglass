@@ -91,14 +91,18 @@ export async function movePlaylists(uuids: string[], folderId: string | null): P
   return true;
 }
 
-/** Creates a folder with these playlists; returns the folder, or `null` on failure. */
+/** Creates a folder with these playlists; returns the folder, or `null` on failure: read again
+ * then, since the folder may exist with only some of them (#456). */
 export async function createFolder(name: string, uuids: string[]): Promise<PlaylistFolder | null> {
   const asked = account;
   let created: PlaylistFolder;
   try {
     created = await commands.createFolder(name, uuids);
   } catch (e) {
-    if (asked === account) error(e);
+    if (asked === account) {
+      error(e);
+      void loadFolders(true);
+    }
     return null;
   }
   if (asked !== account) return null;

@@ -156,6 +156,8 @@ mod tests {
         assert_eq!(year.since, span(2026, Some(1)).since);
         assert_eq!(year.until, span(2027, Some(1)).since);
         assert_eq!(span(2026, Some(12)).until, year.until);
+        // The last year `commands::recap` accepts.
+        assert!(span(9998, None).until > span(9998, Some(12)).since);
     }
 
     #[test]

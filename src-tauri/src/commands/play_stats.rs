@@ -17,7 +17,7 @@ use super::play_history::now_ms;
 use super::{AppState, CmdResult, err};
 use crate::store::{CountedTrack, Span, Store, TopArtist};
 use crate::tidal::models::{AlbumSummary, ArtistSummary, Track, TrackId};
-use crate::tidal::{ArtistsRead, TidalClient};
+use crate::tidal::{ArtistsRead, TidalClient, TidalError};
 
 const TRACK_LIMIT: usize = 50;
 const CARD_LIMIT: usize = 24;
@@ -25,6 +25,8 @@ const CARD_LIMIT: usize = 24;
 const FETCH_PARALLEL: usize = 6;
 /// Old tracks completed in the background at most, per session.
 const BACKFILL_LIMIT: usize = 2_000;
+/// Of these, how many are asked for before saving them.
+const BACKFILL_BATCH: usize = 60;
 static BACKFILL_STARTED: AtomicBool = AtomicBool::new(false);
 const DAY_MS: i64 = 24 * 3600 * 1000;
 
@@ -119,11 +121,17 @@ pub async fn play_stats(state: State<'_, AppState>, period: StatsPeriod) -> CmdR
     Ok(stats)
 }
 
-/// Starts `backfill` once per session.
+/// Starts `backfill` once per session, or again if TIDAL did not answer (#456).
 pub(super) fn start_backfill(tidal: &Arc<TidalClient>, store: &Arc<Store>) {
-    if !BACKFILL_STARTED.swap(true, Ordering::Relaxed) {
-        tauri::async_runtime::spawn(backfill(tidal.clone(), store.clone()));
+    if BACKFILL_STARTED.swap(true, Ordering::Relaxed) {
+        return;
     }
+    let (tidal, store) = (tidal.clone(), store.clone());
+    tauri::async_runtime::spawn(async move {
+        if !backfill(&tidal, &store).await {
+            BACKFILL_STARTED.store(false, Ordering::Relaxed);
+        }
+    });
 }
 
 /// Ranking of tracks: those of old plays recorded without metadata are
@@ -154,21 +162,34 @@ pub(super) async fn complete(
 }
 
 /// Completes the tracks of old plays outside the ranking (duration, for the listening
-/// time). A track not found stays unknown.
-async fn backfill(tidal: Arc<TidalClient>, store: Arc<Store>) {
-    let ids = match blocking(&store, |s| s.unknown_tracks(BACKFILL_LIMIT)).await {
+/// time). A track not found stays unknown. `false` if TIDAL did not answer for some of them (offline,
+/// no session, too many requests): the next visit goes on with what is left.
+async fn backfill(tidal: &Arc<TidalClient>, store: &Arc<Store>) -> bool {
+    let ids = match blocking(store, |s| s.unknown_tracks(BACKFILL_LIMIT)).await {
         Ok(ids) => ids,
-        Err(e) => return tracing::warn!("history unreadable: {e}"),
+        Err(e) => {
+            tracing::warn!("history unreadable: {e}");
+            return false;
+        }
     };
-    let tracks = fetch(&tidal, &ids).await;
+    let (mut completed, mut finished) = (0, true);
+    for batch in ids.chunks(BACKFILL_BATCH) {
+        let Fetched { tracks, unanswered } = fetch_all(tidal, batch).await;
+        completed += tracks.len();
+        if let Err(e) = blocking(store, move |s| s.save_played_tracks(&tracks)).await {
+            tracing::warn!("history tracks not completed: {e}");
+        }
+        finished &= unanswered == 0;
+        // Not only when none answered: the tracks already in memory do without TIDAL.
+        if unanswered * 2 > batch.len() {
+            break;
+        }
+    }
     tracing::info!(
-        "listening history: {}/{} tracks completed",
-        tracks.len(),
+        "listening history: {completed}/{} tracks completed",
         ids.len()
     );
-    if let Err(e) = blocking(&store, move |s| s.save_played_tracks(&tracks)).await {
-        tracing::warn!("history tracks not completed: {e}");
-    }
+    finished
 }
 
 /// Artists of the ranking, with their picture.
@@ -247,7 +268,18 @@ pub(super) async fn blocking<T: Send + 'static>(
 /// Metadata of the missing tracks (catalog cache, otherwise TIDAL), in small batches. A
 /// failure is ignored: the track will be retried at the next opening.
 pub(super) async fn fetch(tidal: &Arc<TidalClient>, ids: &[TrackId]) -> Vec<Track> {
-    let mut out = Vec::new();
+    fetch_all(tidal, ids).await.tracks
+}
+
+#[derive(Default)]
+struct Fetched {
+    tracks: Vec<Track>,
+    /// Failures that say nothing of the track: no network, no session, TIDAL in trouble.
+    unanswered: usize,
+}
+
+async fn fetch_all(tidal: &Arc<TidalClient>, ids: &[TrackId]) -> Fetched {
+    let mut out = Fetched::default();
     for chunk in ids.chunks(FETCH_PARALLEL) {
         let mut set = tokio::task::JoinSet::new();
         for &id in chunk {
@@ -256,8 +288,12 @@ pub(super) async fn fetch(tidal: &Arc<TidalClient>, ids: &[TrackId]) -> Vec<Trac
         }
         while let Some(result) = set.join_next().await {
             match result {
-                Ok(Ok(track)) => out.push(track),
-                Ok(Err(e)) => tracing::debug!("history track not found: {e}"),
+                Ok(Ok(track)) => out.tracks.push(track),
+                Ok(Err(e)) => {
+                    tracing::debug!("history track not found: {e}");
+                    let unanswered = e.is_for_now() || matches!(e, TidalError::NotLoggedIn);
+                    out.unanswered += usize::from(unanswered);
+                }
                 Err(e) => tracing::debug!("task interrupted: {e}"),
             }
         }
@@ -275,6 +311,30 @@ mod tests {
         assert_eq!(StatsPeriod::Week.since(now), 993 * DAY_MS);
         assert_eq!(StatsPeriod::Year.since(now), 635 * DAY_MS);
         assert_eq!(StatsPeriod::All.since(now), 0);
+    }
+
+    /// Without a session nothing is learnt of the tracks: the completion starts again later instead
+    /// of waiting for the next launch (#456).
+    #[cfg(desktop)]
+    #[tokio::test]
+    async fn completing_the_history_starts_again_after_a_failure() {
+        let tidal = Arc::new(TidalClient::signed_out());
+        let store = Arc::new(Store::in_memory().unwrap());
+        assert!(backfill(&tidal, &store).await, "nothing to complete");
+        // Received from an older version, without the record of its track.
+        let received = r#"{"plays":[{"device":"other","trackId":1,"playedAt":1000}]}"#;
+        let received = serde_json::from_str(received).unwrap();
+        store.merge_plays(&received, "this").unwrap();
+        assert_eq!(fetch_all(&tidal, &[TrackId(1)]).await.unanswered, 1);
+        assert!(!backfill(&tidal, &store).await);
+
+        // One already in memory is completed, which says nothing of the other.
+        let received = r#"{"plays":[{"device":"other","trackId":2,"playedAt":2000}]}"#;
+        let received = serde_json::from_str(received).unwrap();
+        store.merge_plays(&received, "this").unwrap();
+        tidal.already_read(&crate::jam::testing::track(2));
+        assert!(!backfill(&tidal, &store).await);
+        assert_eq!(store.unknown_tracks(10).unwrap(), [TrackId(1)]);
     }
 
     #[test]

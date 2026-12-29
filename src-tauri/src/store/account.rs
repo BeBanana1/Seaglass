@@ -1,12 +1,22 @@
 //! Account the kept data belongs to (#408). What is tied to an account is cleared when another one
 //! signs in, and only then: signing out and in again with the same account loses nothing.
 
-use rusqlite::params;
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
-use super::{Result, Store, StoreError, plays};
+use super::{Result, Store, StoreError, plays, sync};
 
 const KEY_OWNER: &str = "account.user";
+
+/// `Store::owner`, for a transaction that must not end under another account.
+pub(super) fn owner_in(conn: &Connection) -> Result<Option<u64>> {
+    let json: Option<String> = conn
+        .query_row("SELECT value FROM kv WHERE key = ?1", [KEY_OWNER], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    Ok(json.map(|j| serde_json::from_str(&j)).transpose()?)
+}
 
 impl Store {
     /// User whose data is kept here; `None` before the first session of a version that notes it.
@@ -23,10 +33,10 @@ impl Store {
         self.set_setting(KEY_OWNER, &user)
     }
 
-    /// `user` takes over from another account: the listening history, the listens waiting for a
-    /// scrobbling service, the custom smart playlists and the settings `forgotten` go, `(key, value)`
-    /// is saved. All or nothing: an interrupted
-    /// clearing starts again at the next launch, since the owner is still the former one.
+    /// `user` takes over from another account: the listening history and how far its sync has got
+    /// (#456), the listens waiting for a scrobbling service, the custom smart playlists and the
+    /// settings `forgotten` go, `(key, value)` is saved. All or nothing: an interrupted clearing
+    /// starts again at the next launch, since the owner is still the former one.
     pub fn hand_over(
         &self,
         user: u64,
@@ -37,11 +47,12 @@ impl Store {
             (key, serde_json::to_string(value)?),
             (KEY_OWNER, serde_json::to_string(&user)?),
         ];
+        let forgotten = || forgotten.iter().chain([&sync::KEY_STATE]);
         let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
         let tx = db.conn.transaction()?;
         tx.execute_batch(plays::CLEAR)?;
         tx.execute_batch("DELETE FROM smart_lists; DELETE FROM scrobbles;")?;
-        for key in forgotten {
+        for key in forgotten() {
             tx.execute("DELETE FROM kv WHERE key = ?1", [key])?;
         }
         for (key, json) in &saved {
@@ -53,7 +64,7 @@ impl Store {
         }
         tx.commit()?;
         let mut settings = self.settings.lock().map_err(|_| StoreError::Poisoned)?;
-        for key in forgotten {
+        for key in forgotten() {
             settings.insert((*key).to_owned(), None);
         }
         for (key, json) in saved {
@@ -66,6 +77,7 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::SyncState;
     use crate::store::plays::tests::play;
 
     #[test]
@@ -77,6 +89,11 @@ mod tests {
         store.queue_scrobble("lastfm", "{}").unwrap();
         store.set_setting("mine", &"a").unwrap();
         store.set_setting("device", &"b").unwrap();
+        let synced = SyncState {
+            pulled: 40,
+            ..SyncState::default()
+        };
+        store.set_sync_state(&synced).unwrap();
         play(&store, 1, 10, 1_000);
         assert_eq!(store.played_track_ids().unwrap().len(), 1);
         store
@@ -97,6 +114,8 @@ mod tests {
         assert_eq!(store.get_setting::<String>("ui").unwrap().unwrap(), "new");
         assert_eq!(store.get_setting::<String>("device").unwrap().unwrap(), "b");
         assert!(store.played_track_ids().unwrap().is_empty());
+        // The computer sends the listens of the new account from the first one.
+        assert_eq!(store.sync_state().unwrap(), SyncState::default());
         assert!(store.custom_smart_lists().unwrap().is_empty());
         assert_eq!(store.scrobble_count("lastfm").unwrap(), 0);
     }

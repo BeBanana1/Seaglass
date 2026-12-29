@@ -27,6 +27,8 @@ struct Candidate {
 
 pub(super) struct EvalContext<'a> {
     pub followed: &'a HashSet<u64>,
+    /// Liked tracks known by their id only (`LikedNeed::Ids`).
+    pub liked_ids: &'a HashSet<TrackId>,
     pub periods: &'a [(SmartPeriod, Span)],
     pub now: i64,
     pub content: &'a ContentFilter,
@@ -65,22 +67,42 @@ pub(super) fn collect_periods(rules: &[SmartRule]) -> Vec<SmartPeriod> {
     out
 }
 
-pub(super) fn needs_liked_tracks(list: &CustomSmartList) -> bool {
-    list.sort == SmartSort::RecentlyLiked
-        || list
-            .rules
-            .iter()
-            .any(|r| matches!(r, SmartRule::Liked { .. }))
-        || !list.rules.iter().any(|r| {
-            matches!(
-                r,
-                SmartRule::PlayCount {
-                    op: PlayCountOp::AtLeast,
-                    count,
-                    ..
-                } if *count >= 1
-            )
-        })
+/// What a list asks of the liked tracks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum LikedNeed {
+    Nothing,
+    /// Which tracks are liked: they only filter the history, and one request gives them all (#456).
+    Ids,
+    /// The tracks themselves, with the date they were liked: up to 100 pages.
+    Tracks,
+}
+
+pub(super) fn liked_need(list: &CustomSmartList) -> LikedNeed {
+    let mut only_played = false;
+    let mut liked = false;
+    let mut dated = list.sort == SmartSort::RecentlyLiked;
+    for rule in &list.rules {
+        match rule {
+            SmartRule::PlayCount {
+                op: PlayCountOp::AtLeast,
+                count,
+                ..
+            } if *count >= 1 => only_played = true,
+            SmartRule::Liked { period } => {
+                liked = true;
+                dated |= period.is_some();
+            }
+            _ => {}
+        }
+    }
+    // Unless it only keeps played tracks, a liked one that never was may be in the list.
+    if dated || !only_played {
+        LikedNeed::Tracks
+    } else if liked {
+        LikedNeed::Ids
+    } else {
+        LikedNeed::Nothing
+    }
 }
 
 pub(super) fn needs_followed_artists(rules: &[SmartRule]) -> bool {
@@ -179,7 +201,7 @@ pub(super) fn evaluate_candidates(
             total_plays: row.total_plays,
             last_played: Some(row.last_played),
             period_plays: row.period_plays,
-            liked: false,
+            liked: ctx.liked_ids.contains(&row.track_id),
             added_at: None,
         });
     }
@@ -354,6 +376,7 @@ mod tests {
         let content = ContentFilter::default();
         let ctx = EvalContext {
             followed: &empty,
+            liked_ids: &HashSet::new(),
             periods: &periods,
             now: 1000,
             content: &content,
@@ -417,6 +440,7 @@ mod tests {
         let content = ContentFilter::default();
         let ctx = EvalContext {
             followed: &followed,
+            liked_ids: &HashSet::new(),
             periods: &periods,
             now,
             content: &content,
@@ -424,6 +448,54 @@ mod tests {
         let out = evaluate_candidates(&spec, history, liked, &ctx, &mut rng);
         let ids: Vec<u64> = out.into_iter().map(|(id, _)| id.0).collect();
         assert_eq!(ids, [6, 1]);
+    }
+
+    /// The ids are enough when the liked tracks only filter what was played (#456).
+    #[test]
+    fn liked_tracks_are_read_only_when_needed() {
+        let played = SmartRule::PlayCount {
+            op: PlayCountOp::AtLeast,
+            count: 2,
+            period: None,
+        };
+        let liked = |period| SmartRule::Liked { period };
+        let need = |rules: Vec<SmartRule>, sort| liked_need(&list(rules, sort, 10));
+        let most = SmartSort::MostPlayed;
+        assert_eq!(need(vec![played.clone()], most), LikedNeed::Nothing);
+        assert_eq!(
+            need(vec![played.clone(), liked(None)], most),
+            LikedNeed::Ids
+        );
+        let dated = liked(Some(SmartPeriod::LastDays { days: 7 }));
+        assert_eq!(need(vec![played.clone(), dated], most), LikedNeed::Tracks);
+        assert_eq!(
+            need(vec![played.clone()], SmartSort::RecentlyLiked),
+            LikedNeed::Tracks
+        );
+        assert_eq!(need(vec![liked(None)], most), LikedNeed::Tracks);
+        let never = SmartRule::PlayCount {
+            op: PlayCountOp::AtMost,
+            count: 0,
+            period: None,
+        };
+        assert_eq!(need(vec![never, liked(None)], most), LikedNeed::Tracks);
+
+        let history = vec![
+            summary(1, 5, 100, vec![], false, false),
+            summary(2, 9, 100, vec![], false, false),
+            summary(3, 1, 100, vec![], false, false),
+        ];
+        let ctx = EvalContext {
+            followed: &HashSet::new(),
+            liked_ids: &HashSet::from([TrackId(1), TrackId(3), TrackId(4)]),
+            periods: &[],
+            now: 1_000,
+            content: &ContentFilter::default(),
+        };
+        let spec = list(vec![played, liked(None)], most, 10);
+        let out = evaluate_candidates(&spec, history, vec![], &ctx, &mut StdRng::seed_from_u64(1));
+        let ids: Vec<u64> = out.iter().map(|(id, _)| id.0).collect();
+        assert_eq!(ids, [1]);
     }
 
     #[test]
@@ -446,6 +518,7 @@ mod tests {
         let content = ContentFilter::default();
         let ctx = EvalContext {
             followed: &empty,
+            liked_ids: &HashSet::new(),
             periods: &[],
             now: 500,
             content: &content,
@@ -514,7 +587,7 @@ mod tests {
                 })
                 .collect();
 
-            let liked_for_case = if needs_liked_tracks(&spec) {
+            let liked_for_case = if liked_need(&spec) == LikedNeed::Tracks {
                 liked.clone()
             } else {
                 vec![]
@@ -523,6 +596,7 @@ mod tests {
             let content = ContentFilter::default();
             let ctx = EvalContext {
                 followed: &empty,
+                liked_ids: &HashSet::new(),
                 periods: &periods,
                 now,
                 content: &content,
