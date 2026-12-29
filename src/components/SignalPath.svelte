@@ -35,25 +35,14 @@
   );
   const mode = $derived(s.exclusive ? t.player.exclusive : t.player.shared);
 
-  /** Subtitle of the engine node: output format, and any DSP/gain applied. */
-  const decodeSub = $derived(
-    [
-      s.output ? outputFormat(s.output.format) : "—",
-      s.normalization !== null ? `RG ${gainLabel(s.normalization)}` : "",
-      s.equalizer !== null ? t.player.equalizerShort(s.equalizer) : "",
-      softwareGain(s.volume) ? t.player.volumeShort(volumeLabel(s.volume)) : "",
-    ]
-      .filter(Boolean)
-      .join(" · "),
-  );
-
   interface SubPart {
     prefix?: string;
     text: string;
     mono: boolean;
   }
 
-  /** Card variant: mono only on numbers and formats, sans on labels and names. */
+  /** Subtitle of the engine node: output format, and any DSP/gain applied. In the card, mono only on
+   *  numbers and formats, sans on labels and names. */
   const decodeParts = $derived.by<SubPart[]>(() => {
     const parts: SubPart[] = [
       {
@@ -76,6 +65,8 @@
     }
     return parts;
   });
+  /** The tightened version drops the parts that do not fit: all of them in the tooltip. */
+  const decodeTitle = $derived(decodeParts.map((p) => (p.prefix ?? "") + p.text).join(" · "));
 
   /** In-memory cache (gitea#453, gitea#498): position reached, or whole track, and the next
    *  preloaded one. Nothing until the engine has received anything. */
@@ -93,12 +84,6 @@
         : s.stream.codec === "flac"
           ? "Lossless"
           : t.player.lossy;
-  });
-
-  const sourceSub = $derived.by(() => {
-    if (!s.stream) return "";
-    // Average bitrate from the manifest (gitea#3); the tightened version keeps the line short.
-    return s.stream.bitrate && !dense ? `${sourceKind} · ${kbps(s.stream.bitrate)}` : sourceKind;
   });
 
   /** Device actually opened (gitea#79), as a fallback if the choice is unplugged. */
@@ -162,16 +147,25 @@
   </span>
 {:else if dense}
   <div class="path dense {verdict.tone}">
-    <div class="node" title={sourceTitle}>
+    <div class="node source" title={sourceTitle}>
       <span class="label">{t.player.source}</span>
       <span class="value mono">{s.stream ? formatStream(s.stream) : "—"}</span>
-      <span class="sub">{sourceSub}</span>
+      <!-- Average bitrate from the manifest (gitea#3, #443). Hardly wider than the format above it:
+           it only goes without room when "other edition" comes before it. -->
+      <span class="sub parts" class:whole={!edition}>
+        <span>{sourceKind}</span>
+        {#if s.stream?.bitrate}<span>{" · "}{kbps(s.stream.bitrate)}</span>{/if}
+      </span>
     </div>
     <span class="wire" aria-hidden="true"></span>
-    <div class="node">
+    <div class="node" title={decodeTitle}>
       <span class="label">{t.player.decoding}</span>
       <span class="value mono">{engineName()}</span>
-      <span class="sub">{decodeSub}</span>
+      <span class="sub parts">
+        {#each decodeParts as part, i (i)}
+          <span>{i > 0 ? " · " : ""}{part.prefix ?? ""}{part.text}</span>
+        {/each}
+      </span>
     </div>
     <span class="wire" aria-hidden="true"></span>
     <div class="node" title={outputTitle}>
@@ -488,8 +482,14 @@
     gap: 8px;
   }
 
+  /* Never narrower than its texts, which would run over the next node: the player bar gives the
+     chain the room it needs (`minmax(min-content, …)`). The source gives way first. */
   .dense .node {
-    min-width: 0;
+    min-width: min-content;
+  }
+
+  .dense .source {
+    flex-shrink: 1000;
   }
 
   .dense .wire {
@@ -504,7 +504,27 @@
   }
 
   .dense .sub {
+    height: 1.5em;
+    line-height: 1.5;
     white-space: nowrap;
+  }
+
+  /* One line, whose last parts wrap out of sight when there is no room for them. */
+  .dense .parts {
+    display: flex;
+    flex-wrap: wrap;
+    overflow: hidden;
+  }
+
+  .dense .parts.whole {
+    flex-wrap: nowrap;
+  }
+
+  .dense .parts > span {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: pre;
   }
 
   .dense .output-device {

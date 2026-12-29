@@ -269,9 +269,10 @@
   }
 
   /* Studio: the full audio chain replaces the pill, the cover is square.
-     The right column also holds the volume: it takes a bit from the center. */
+     The right column also holds the volume: it takes a bit from the center, and as much as its
+     texts need in a narrower window (#443: they ran over each other below ~1,450 px). */
   :global([data-theme="studio"]) footer {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.5fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(min-content, 1.5fr);
     border-top: 1px solid var(--border);
   }
 
@@ -282,6 +283,13 @@
 
   :global([data-theme="studio"]) .signal-chip {
     display: none;
+  }
+
+  /* As the pill of the other themes. */
+  @media (max-width: 1180px) {
+    :global([data-theme="studio"]) .signal-full {
+      display: none;
+    }
   }
 
   :global([data-theme="studio"]) .cover {
