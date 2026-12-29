@@ -14,8 +14,8 @@
   }: { name: IconName; size?: number; filled?: boolean } = $props();
 
   const family = $derived(iconFamilyOf(ui.settings.theme));
-  // `play`, `pause` and `sparkle` stay solid (`fill`) across all themes; `back` stays open in the
-  // theme weight.
+  // The transport (`play`, `pause`, `previous`, `next`) and `sparkle` stay solid (`fill`) across all
+  // themes; `back` stays open in the theme weight.
   const weight = $derived<IconWeight>(
     isSolidOnly(name) || (filled && name !== "back") ? "fill" : family,
   );

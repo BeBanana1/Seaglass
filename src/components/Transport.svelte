@@ -58,7 +58,7 @@
     disabled={isRemote && !rv}
     title={shuffle ? t.player.shuffleOn : t.player.shuffleOff}
   >
-    <Icon name="shuffle" size={size - 2} />
+    <Icon name="shuffle" {size} />
   </button>
   <button onclick={skipPrevious} disabled={!hasTrack} title={t.player.previous}>
     <Icon name="previous" {size} />
@@ -86,7 +86,7 @@
     disabled={isRemote && !rv}
     title={t.player.repeat[repeat]}
   >
-    <Icon name="repeat" size={size - 2} />
+    <Icon name="repeat" {size} />
     <!-- gitea#399: the same track 10 times in a row, the 1 becomes ∞. -->
     {#if repeat === "one"}<span class="one" class:infinite={eggs.infinite}>
         {eggs.infinite ? "∞" : "1"}
