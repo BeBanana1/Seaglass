@@ -1,5 +1,28 @@
-import { describe, expect, it } from "vitest";
-import { wrapFocus } from "./modal";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { canDismissDialog, dismissDialog, modal, stackDialog, wrapFocus } from "./modal";
+
+describe("use:modal and Android's Back (#416)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("follows the callback given last, at the same place", async () => {
+    vi.stubGlobal("document", { activeElement: null, body: null });
+    vi.stubGlobal("HTMLElement", class {});
+    const node = { addEventListener() {}, removeEventListener() {} } as unknown as HTMLElement;
+    const left: string[] = [];
+    const action = modal(node, () => left.push("first"));
+    const unstack = stackDialog(() => left.push("above"));
+    action.update(() => left.push("second"));
+    dismissDialog();
+    unstack();
+    dismissDialog();
+    expect(left).toEqual(["above", "second"]);
+
+    action.destroy();
+    expect(canDismissDialog()).toBe(false);
+    // Focus is given back in a microtask, which reads `document`.
+    await Promise.resolve();
+  });
+});
 
 describe("wrapFocus (#113)", () => {
   it("enters at the first or last item from the dialog itself or outside", () => {

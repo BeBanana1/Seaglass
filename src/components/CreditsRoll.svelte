@@ -32,7 +32,7 @@
   tabindex="-1"
   onclick={onClose}
   use:portal
-  use:modal
+  use:modal={() => onClose()}
 >
   <div class="roll" onanimationend={onClose}>
     <p class="title display">Seaglass</p>

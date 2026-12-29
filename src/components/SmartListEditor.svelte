@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Create or edit a custom smart playlist (#153). Modeled on `PlaylistEditor.svelte`.
-  import { onMount } from "svelte";
+  // Create or edit a custom smart playlist (#153). Modeled on `PlaylistEditor.svelte`, also for an
+  // answer that comes once the dialog is closed (#415).
+  import { onDestroy, onMount } from "svelte";
   import {
     commands,
     type CustomSmartList,
@@ -31,8 +32,9 @@
   }: {
     list?: CustomSmartList;
     onClose: () => void;
-    onSaved: (saved: CustomSmartList) => void;
-    onDeleted?: () => void;
+    /** `open`: the dialog was still there when the answer came. */
+    onSaved: (saved: CustomSmartList, open: boolean) => void;
+    onDeleted?: (id: string, name: string) => void;
   } = $props();
 
   const e = $derived(t.views.smart.editor);
@@ -52,6 +54,10 @@
   let busy = $state(false);
   let nameInput = $state<HTMLInputElement>();
   let dialog = $state<HTMLElement>();
+
+  /** Closed before the answer: `onClose` would close the editor opened since. */
+  let closed = false;
+  onDestroy(() => (closed = true));
 
   onMount(() => {
     if (!list) {
@@ -112,7 +118,8 @@
       const saved = list
         ? await commands.updateCustomSmartList(list.id, input)
         : await commands.createCustomSmartList(input);
-      onSaved(saved);
+      onSaved(saved, !closed);
+      if (!closed) onClose();
     } catch (err) {
       pushToast({ level: "error", message: String(err) });
     } finally {
@@ -122,21 +129,29 @@
 
   async function remove() {
     if (!list || busy) return;
+    // Read before the request: `list` is the page's, which may show another one afterwards.
+    const { id, name: deleted } = list;
     busy = true;
     try {
-      await commands.deleteCustomSmartList(list.id);
-      onDeleted?.();
+      await commands.deleteCustomSmartList(id);
+      onDeleted?.(id, deleted);
+      if (!closed) onClose();
     } catch (err) {
       pushToast({ level: "error", message: String(err) });
       busy = false;
     }
   }
 
+  /** Esc, and Back on Android: leaves the confirmation first. */
+  function dismiss() {
+    if (confirming) confirming = false;
+    else onClose();
+  }
+
   function onKeydown(event: KeyboardEvent) {
     if (event.key !== "Escape") return;
     event.stopPropagation();
-    if (confirming) confirming = false;
-    else onClose();
+    dismiss();
   }
 </script>
 
@@ -147,7 +162,7 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="smart-editor-title"
-    use:modal
+    use:modal={dismiss}
     tabindex="-1"
     onkeydown={onKeydown}
     bind:this={dialog}

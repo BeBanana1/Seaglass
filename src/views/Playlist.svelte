@@ -201,21 +201,20 @@
     }
   }
 
-  function saved(title: string, description: string) {
-    editing = false;
-    if (page)
+  // `target`: the playlist edited, not always the one shown when the answer comes (#415).
+  function saved(target: string, title: string, description: string) {
+    if (page && !left(target))
       page = { ...page, playlist: { ...page.playlist, title, description: description || null } };
     pushToast({ level: "info", message: t.views.playlistEdit.saved });
-    refreshPinTitle(uuid, title).catch(() => {});
+    refreshPinTitle(target, title).catch(() => {});
     refreshLibrary("playlists");
   }
 
-  async function deleted() {
-    editing = false;
-    const pin = { kind: "playlist", uuid, title: page?.playlist.title ?? "" } as const;
+  async function deleted(target: string, title: string) {
+    const pin = { kind: "playlist", uuid: target, title } as const;
     if (isPinned(pin)) await togglePin(pin).catch(() => {});
     refreshLibrary("playlists");
-    back();
+    if (!left(target)) back();
   }
 
   // Play / Shuffle follow the sort; a click on a track sets the whole sorted list

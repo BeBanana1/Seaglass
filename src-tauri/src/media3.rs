@@ -41,6 +41,9 @@ pub fn op_args(op: &Op) -> Option<Value> {
         Op::RemoveNext => json!({"op": "removeNext"}),
         Op::DropPrevious => json!({"op": "dropPrevious"}),
         Op::Stop => json!({"op": "stop"}),
+        Op::Interrupt { paused, position } => {
+            json!({"op": "interrupt", "paused": paused, "position": position})
+        }
         Op::TogglePause => json!({"op": "togglePause"}),
         Op::SetPaused(paused) => json!({"op": "setPaused", "paused": paused}),
         Op::Seek(secs) => json!({"op": "seek", "position": secs}),
@@ -313,6 +316,13 @@ mod tests {
         assert_eq!(
             op_args(&Op::LoopCurrent(true)),
             Some(json!({"op": "loop", "on": true}))
+        );
+        assert_eq!(
+            op_args(&Op::Interrupt {
+                paused: true,
+                position: 80.0
+            }),
+            Some(json!({"op": "interrupt", "paused": true, "position": 80.0}))
         );
         assert_eq!(op_args(&Op::OutputDevice("auto".into())), None);
     }

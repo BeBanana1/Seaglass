@@ -1,7 +1,7 @@
 <script lang="ts">
   // Playlist folder (gitea#331): its playlists as cards, Rename and Delete.
   // The playlists come from the library (Playlists tab), filtered by the folder.
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import type { MediaItem } from "../lib/ipc";
   import { library, loadLibrary } from "../lib/stores/library.svelte";
   import {
@@ -22,7 +22,10 @@
   let renaming = $state(false);
   let name = $state("");
   let confirming = $state(false);
-  let busy = $state(false);
+  /** Request under way for the folder shown. Forgotten when the page shows another one, so that its
+   *  answer does not free the buttons for a later request, even back on the same folder (#415). */
+  let working = $state.raw<symbol | null>(null);
+  const busy = $derived(working !== null);
   let nameInput = $state<HTMLInputElement>();
 
   onMount(() => {
@@ -30,10 +33,17 @@
     void loadFolders();
   });
 
+  /** The page shows another folder, or is closed: an answer about `target` no longer concerns it
+   *  (#415). */
+  let closed = false;
+  onDestroy(() => (closed = true));
+  const left = (target: string) => closed || target !== id;
+
   $effect(() => {
     void id;
     renaming = false;
     confirming = false;
+    working = null;
   });
 
   const folder = $derived(folderById(id));
@@ -62,16 +72,20 @@
       renaming = false;
       return;
     }
-    busy = true;
-    if (await renameFolder(folder.id, clean)) renaming = false;
-    busy = false;
+    const request = (working = Symbol());
+    const renamed = await renameFolder(folder.id, clean);
+    if (working !== request) return;
+    working = null;
+    if (renamed) renaming = false;
   }
 
   async function remove() {
     if (!folder || busy) return;
-    busy = true;
-    if (await deleteFolder(folder.id)) back();
-    busy = false;
+    const target = folder.id;
+    const request = (working = Symbol());
+    const deleted = await deleteFolder(target);
+    if (working === request) working = null;
+    if (deleted && !left(target)) back();
   }
 
   function onKeydown(e: KeyboardEvent) {

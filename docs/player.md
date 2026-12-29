@@ -51,7 +51,7 @@ Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.
     - a **stall**, desktop only: loaded, playing and buffering for 10 s. Media3 times out and reports `End::Network` itself, and a rebuffer on weak mobile data can take longer;
     - an engine error during an episode.
   - What happens then:
-    - The engine stops, so the preloaded track does not play in its place.
+    - The engine is silenced (`Op::Interrupt`: a `stop` for mpv, more on Android, [`android.md`](android.md)), so the preloaded track does not play in its place.
     - The same track is loaded again at the same position after 1, 2, 4, 8 then 16 s, with one `info` toast per episode.
     - After the last try, playback pauses there with an `error` toast, and Play resumes it.
     - Pause cancels a pending try; Next, Play or a new queue replace it (`load_current`).

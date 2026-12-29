@@ -1,6 +1,7 @@
 <script lang="ts">
   // User-defined smart playlist (#153): computed by `custom_smart_list_tracks`, editable
   // via `SmartListEditor`, pinnable, playable in blind test, and exportable to a playlist.
+  import { onDestroy } from "svelte";
   import { commands, type CustomSmartList, type PlaySource, type Track } from "../lib/ipc";
   import { formatLongDuration } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
@@ -21,6 +22,17 @@
   let error = $state<string | null>(null);
   let editing = $state(false);
   let reloadVersion = $state(0);
+
+  /** The page shows another list, or is closed: an answer about `target` no longer concerns it
+   *  (#415). */
+  let closed = false;
+  onDestroy(() => (closed = true));
+  const left = (target: string) => closed || target !== id;
+
+  $effect(() => {
+    void id;
+    editing = false;
+  });
 
   $effect(() => {
     const asked = id;
@@ -56,20 +68,19 @@
   const duration = $derived((tracks ?? []).reduce((sum, track) => sum + track.duration, 0));
 
   function onSaved(updated: CustomSmartList) {
-    editing = false;
-    list = updated;
-    reloadVersion++;
+    if (!left(updated.id)) {
+      list = updated;
+      reloadVersion++;
+    }
     refreshCustomSmartPinTitle(updated.id, updated.name).catch(() => {});
     pushToast({ level: "info", message: t.views.smart.editor.saved });
   }
 
-  async function onDeleted() {
-    editing = false;
-    const title = list?.name ?? "";
-    const pin = { kind: "customSmart", id, title } as const;
+  async function onDeleted(target: string, title: string) {
+    const pin = { kind: "customSmart", id: target, title } as const;
     if (isPinned(pin)) await togglePin(pin).catch(() => {});
     pushToast({ level: "info", message: t.views.smart.editor.deleted(title) });
-    back();
+    if (!left(target)) back();
   }
 </script>
 

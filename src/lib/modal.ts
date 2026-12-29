@@ -2,7 +2,8 @@
 // not keep keyboard focus there. `use:modal` on the `role="dialog"` element keeps Tab and
 // Shift+Tab inside it, and gives focus back to what had it before the dialog opened (the button
 // that opened it), when it closes. A dialog that does not move focus inside by itself gets it on
-// the dialog element, so that a screen reader announces it and Tab starts from it.
+// the dialog element, so that a screen reader announces it and Tab starts from it. It also says how
+// to leave the dialog, for Android's Back (#416).
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -10,6 +11,28 @@ const FOCUSABLE =
 /** A dialog is open over the page. Not "Now playing", a view the shortcuts of the app also serve. */
 export function dialogOpen(): boolean {
   return document.querySelector('[aria-modal="true"]:not(.now-playing)') !== null;
+}
+
+/** How to leave each open dialog, the last opened at the end. */
+const dialogs: { dismiss: () => void }[] = [];
+
+/** A dialog opens over the others; returns what to call once it is gone. */
+export function stackDialog(dismiss: () => void): () => void {
+  const entry = { dismiss };
+  dialogs.push(entry);
+  return () => {
+    const index = dialogs.indexOf(entry);
+    if (index >= 0) dialogs.splice(index, 1);
+  };
+}
+
+export function canDismissDialog(): boolean {
+  return dialogs.length > 0;
+}
+
+/** Leaves the dialog on top, or one step of it; it may refuse, while it is busy. */
+export function dismissDialog() {
+  dialogs.at(-1)?.dismiss();
 }
 
 /** Index to focus after Tab (`back` = Shift+Tab) from `current` among `count` focusable items,
@@ -29,7 +52,12 @@ function focusables(node: HTMLElement): HTMLElement[] {
   );
 }
 
-export function modal(node: HTMLElement) {
+/** `dismiss` is what Esc does in this dialog: Android's Back does the same (`app/back.ts`). Asked for
+ *  every time, so that a new dialog cannot forget it; `null`, for as long as the dialog is open, when
+ *  `back.ts` closes it itself. */
+export function modal(node: HTMLElement, dismiss: (() => void) | null) {
+  let latest = dismiss;
+  const unstack = dismiss && stackDialog(() => latest?.());
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   function onKeydown(e: KeyboardEvent) {
@@ -61,7 +89,12 @@ export function modal(node: HTMLElement) {
 
   node.addEventListener("keydown", onKeydown);
   return {
+    /** Another callback given to the same dialog (`use:modal={onClose}`): its place stays. */
+    update(next: (() => void) | null) {
+      latest = next;
+    },
     destroy() {
+      unstack?.();
       clearTimeout(initial);
       node.removeEventListener("keydown", onKeydown);
       // After the dialog is gone; only if nothing else took focus meanwhile (a menu, another

@@ -29,7 +29,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="jam-dialog-title"
-      use:modal
+      use:modal={closeJamDialog}
       tabindex="-1"
       onkeydown={onKeydown}
       bind:this={dialog}

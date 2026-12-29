@@ -139,7 +139,7 @@ fn apply(s: &mut State, op: Op) -> (Option<i64>, Vec<Event>) {
             s.next = false;
             (None, vec![])
         }
-        Op::Stop => {
+        Op::Stop | Op::Interrupt { .. } => {
             let play_id = s.play_id;
             *s = State {
                 play_id,

@@ -36,7 +36,7 @@ impl Chains {
             }
             Op::Preload { filters, .. } => self.next = Some(chain(filters)),
             Op::RemoveNext => self.next = None,
-            Op::Stop => *self = Self::default(),
+            Op::Stop | Op::Interrupt { .. } => *self = Self::default(),
             _ => {}
         }
     }

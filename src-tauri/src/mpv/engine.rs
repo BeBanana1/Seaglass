@@ -269,7 +269,7 @@ pub fn commands(op: &Op) -> Vec<Value> {
         // mpv moves to entry 1 would cut the track it had started (#289).
         Op::RemoveNext => vec![json!(["playlist-clear"])],
         Op::DropPrevious => vec![json!(["playlist-remove", 0])],
-        Op::Stop => vec![json!(["stop"])],
+        Op::Stop | Op::Interrupt { .. } => vec![json!(["stop"])],
         Op::TogglePause => vec![json!(["cycle", "pause"])],
         Op::SetPaused(paused) => vec![set("pause", json!(paused))],
         Op::Seek(secs) => vec![json!(["seek", secs, "absolute"])],

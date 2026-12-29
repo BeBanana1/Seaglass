@@ -2,7 +2,7 @@
   // "Clean up" a list (gitea#382): your playlist or your liked tracks. The backend proposes
   // the changes (duplicates, unavailable tracks and their replacements) with each one's
   // operation; you check, you apply, and a toast offers "Undo".
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import type { CleanupItem, CleanupReport, ListOp, ListOpsResult } from "../lib/ipc";
   import { artistNames, fullTitle } from "../lib/format";
   import { undoListChanges } from "../lib/listChanges";
@@ -40,6 +40,11 @@
   let busy = $state(false);
   let dialog = $state<HTMLElement>();
 
+  /** Page left while the changes were being applied: `onClose` would close the dialog opened on
+   *  another playlist since (#415). */
+  let closed = false;
+  onDestroy(() => (closed = true));
+
   onMount(() => {
     requestAnimationFrame(() => dialog?.focus());
     load()
@@ -68,7 +73,7 @@
     }
     // Read again even on failure: a refusal means the list changed.
     onChanged();
-    onClose();
+    if (!closed) onClose();
   }
 
   // The dialog is already closed: `undo` and `onChanged` come from the parent.
@@ -87,10 +92,15 @@
     return item.searched ? c.noReplacement : c.notSearched;
   }
 
+  /** Esc, and Back on Android: not while the changes are being applied. */
+  function dismiss() {
+    if (!busy) onClose();
+  }
+
   function onKeydown(event: KeyboardEvent) {
     if (event.key !== "Escape" || busy) return;
     event.stopPropagation();
-    onClose();
+    dismiss();
   }
 </script>
 
@@ -124,7 +134,7 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="cleanup-title"
-    use:modal
+    use:modal={dismiss}
     tabindex="-1"
     onkeydown={onKeydown}
     bind:this={dialog}

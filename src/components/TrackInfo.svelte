@@ -112,7 +112,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="track-info-title"
-      use:modal
+      use:modal={closeTrackInfo}
       tabindex="-1"
       onkeydown={onKeydown}
       bind:this={dialog}
