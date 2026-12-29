@@ -162,6 +162,11 @@ class SeaglassPlugin(private val first: Activity) : Plugin(first) {
         val args = invoke.parseArgs(ScreenArgs::class.java)
         val activity = live() ?: return invoke.reject(NO_ACTIVITY)
         activity.runOnUiThread {
+            // Destroyed meanwhile (#458): its window is no longer the one on screen.
+            if (activity.isFinishing || activity.isDestroyed) {
+                invoke.reject(NO_ACTIVITY)
+                return@runOnUiThread
+            }
             val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
             if (args.on) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
             invoke.resolve()
@@ -173,6 +178,10 @@ class SeaglassPlugin(private val first: Activity) : Plugin(first) {
     fun requestNotifications(invoke: Invoke) {
         val activity = live() ?: return invoke.reject(NO_ACTIVITY)
         activity.runOnUiThread {
+            if (activity.isFinishing || activity.isDestroyed) {
+                invoke.reject(NO_ACTIVITY)
+                return@runOnUiThread
+            }
             ReleaseNotifications.requestPermission(activity)
             invoke.resolve()
         }

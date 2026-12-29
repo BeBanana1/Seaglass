@@ -50,7 +50,7 @@ class RemotePlayer(player: ExoPlayer) : ForwardingPlayer(player) {
     private var carSelectedAt = 0L
 
     override fun addListener(listener: Player.Listener) {
-        listeners.add(listener)
+        if (listener !in listeners) listeners.add(listener)
         super.addListener(listener)
     }
 
@@ -156,9 +156,10 @@ class RemotePlayer(player: ExoPlayer) : ForwardingPlayer(player) {
     override fun getShuffleModeEnabled(): Boolean = Playback.modes.shuffle
 
     /**
-     * State received from Rust (`sessionModes`, main thread). The session does not reread the
-     * getters: it takes the value from the events. ExoPlayer only emits them for its own
-     * repeat ("repeat the track"), before Rust sends the state back: that one comes after.
+     * Tells the session the queue's modes (main thread). It does not reread the getters: it
+     * takes the value from the events, and ExoPlayer emits its own repeat, which only knows
+     * "repeat the track". So this follows both the state received from Rust (`sessionModes`)
+     * and any change of ExoPlayer's repeat (`loop`): they come in either order (#458).
      */
     fun modesChanged() {
         val repeat = repeatMode

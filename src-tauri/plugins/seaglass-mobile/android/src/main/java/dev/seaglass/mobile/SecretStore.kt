@@ -76,16 +76,23 @@ internal class SecretStore(context: Context) {
         }
     }
 
-    /** `false` if the secret did not exist. */
+    /**
+     * `false` if the secret did not exist. Throws if it is still on disk (#458): it comes back in
+     * memory too, for the app goes on with it (a sign-out that failed) until the next attempt.
+     */
     fun delete(name: String): Boolean {
-        if (!prefs.contains(name)) return false
-        prefs.edit().remove(name).commit()
+        val stored = prefs.getString(name, null) ?: return false
+        if (!prefs.edit().remove(name).commit()) {
+            prefs.edit().putString(name, stored).apply()
+            throw IllegalStateException("cannot erase the secret")
+        }
         return true
     }
 
     private fun forget(name: String, e: Exception): String? {
         Log.w(TAG, "secret \"$name\" unreadable, erased (${e.javaClass.simpleName})")
-        delete(name)
+        // Unreadable anyway: left on disk, it is erased by the next read.
+        runCatching { delete(name) }
         return null
     }
 
