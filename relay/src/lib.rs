@@ -222,21 +222,21 @@ impl Relay {
     }
 }
 
-/// Length of a request's address and headers, separators left out.
+/// Length of a request's address and headers, separators left out. The address may be in
+/// absolute form (`GET http://host/path`), its host then counts too.
 fn head_length(request: &Request) -> usize {
-    let target = request
-        .uri()
-        .path_and_query()
-        .map_or(0, |t| t.as_str().len());
+    let uri = request.uri();
+    let host = uri.authority().map_or(0, |a| a.as_str().len());
+    let target = uri.path_and_query().map_or(0, |t| t.as_str().len());
     let headers = request.headers().iter();
-    target
-        + headers
-            .map(|(k, v)| k.as_str().len() + v.len())
-            .sum::<usize>()
+    let headers: usize = headers.map(|(k, v)| k.as_str().len() + v.len()).sum();
+    uri.scheme_str().map_or(0, str::len) + host + target + headers
 }
 
 /// Refuses a request whose head is over `MAX_HEAD`, before any handler. The connection closes:
-/// kept open, it would hold on to the memory of that head.
+/// kept open, it would hold on to the memory of that head. The server has already read the head
+/// by then: this limits what stays in memory, not a short burst (a limit on the read itself
+/// needs `hyper-util` in place of `axum::serve`).
 async fn limit_head(request: Request, next: Next) -> Response {
     if head_length(&request) <= MAX_HEAD {
         return next.run(request).await;

@@ -27,8 +27,8 @@ const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
                    img-src https://resources.tidal.com; connect-src 'self'; \
                    base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-/// Name of an API call (`blind-answer`), and code as typed by a guest: the Jam's own is 32
-/// characters at most, spaces and dashes do not count (`limits::code_matches`). Both go into
+/// Longest name of an API call (`blind-answer`) and code as typed by a guest, in bytes: the
+/// Jam's own is 32 at most, spaces and dashes do not count (`limits::code_matches`). Both go into
 /// the message to the host, whose app closes the connection on a message over 256 KiB: without
 /// a limit, a single guest could cut the Jam for everyone.
 const MAX_CALL: usize = 32;

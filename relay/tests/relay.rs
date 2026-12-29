@@ -447,7 +447,7 @@ async fn a_guest_cannot_send_the_host_a_message_it_refuses() {
         .collect();
     assert_eq!(status_of(addr, &api, &many).await, Some(431));
 
-    // Room for the cookies of a parent domain: past the limit on heads, refused by the route.
+    // Room for the cookies of a parent domain: under the limit, so the route itself answers.
     let cookies = format!("Cookie: {}\r\n", "a".repeat(10_000));
     assert_eq!(status_of(addr, "/healthz", &cookies).await, Some(405));
 
@@ -465,4 +465,30 @@ async fn a_guest_cannot_send_the_host_a_message_it_refuses() {
     };
     send(&mut socket, &answer).await;
     assert_eq!(guest.await.unwrap(), 200);
+}
+
+#[tokio::test]
+async fn a_request_with_a_huge_head_is_refused_and_its_connection_closed() {
+    let addr = start(|_| {}).await;
+    // Without `Connection: close` from the client: the relay hangs up by itself.
+    let answer = |head: String| async move {
+        let mut s = TcpStream::connect(addr).await.unwrap();
+        s.write_all(head.as_bytes()).await.unwrap();
+        let mut out = Vec::new();
+        let closed = tokio::time::timeout(Duration::from_secs(1), s.read_to_end(&mut out)).await;
+        let status = String::from_utf8_lossy(&out).get(9..12).map(str::to_owned);
+        (status.unwrap_or_default(), closed.is_ok())
+    };
+    let big = "a".repeat(20_000);
+    let refused = ("431".to_owned(), true);
+    let header = format!("GET /healthz HTTP/1.1\r\nHost: x\r\nX-Pad: {big}\r\n\r\n");
+    assert_eq!(answer(header).await, refused, "header");
+    let query = format!("GET /healthz?{big} HTTP/1.1\r\nHost: x\r\n\r\n");
+    assert_eq!(answer(query).await, refused, "query");
+    // Absolute form: the host is in the address, neither in the path nor in the headers.
+    let host = format!("GET http://{big}/healthz HTTP/1.1\r\nHost: x\r\n\r\n");
+    assert_eq!(answer(host).await, refused, "absolute form");
+    // An ordinary request keeps its connection.
+    let small = "GET /healthz HTTP/1.1\r\nHost: x\r\n\r\n".to_owned();
+    assert_eq!(answer(small).await, ("200".to_owned(), false));
 }
