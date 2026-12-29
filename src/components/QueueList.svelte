@@ -12,6 +12,7 @@
   import TrackRow from "./TrackRow.svelte";
   import { eggs } from "../lib/eggs/eggs.svelte";
   import { keyboardMove, Reorder } from "../lib/reorder.svelte";
+  import { sameButton, type RowButtons } from "../lib/rowFocus";
   import { touchReorder } from "../lib/touch-reorder";
   import { platform } from "../lib/platform.svelte";
   import { guestOf } from "../lib/stores/jam.svelte";
@@ -50,10 +51,13 @@
   }
 
   async function clear() {
+    // The button goes away with the tracks.
+    focusList(() => !clearable);
     try {
       await commands.clearQueue();
       pushUndoToast(t.player.queueCleared, undo);
     } catch (e) {
+      pendingFocus = null;
       pushToast({ level: "error", message: String(e) });
     }
   }
@@ -79,9 +83,7 @@
   /** Suggestion mixed into the list (#379): undone like any other removal. */
   async function removeSuggestion(track: Track) {
     // The track that takes its place has no such button.
-    if (root?.contains(document.activeElement)) {
-      pendingFocus = { ready: () => !queue.view.suggestedNext, target: () => undefined };
-    }
+    focusList(() => !queue.view.suggestedNext);
     try {
       await commands.removeSuggestion(track.id);
       pushUndoToast(t.player.removedFromQueue, undo);
@@ -120,19 +122,26 @@
    *  there (#413). */
   let pendingFocus: { ready: () => boolean; target: () => HTMLElement | undefined } | null = null;
 
-  const buttonsOf = (row: Element | undefined) =>
-    Array.from(row?.querySelectorAll<HTMLElement>("button") ?? []);
+  function buttonsOf(row: Element | undefined): RowButtons<HTMLElement> {
+    const all = (part: string) =>
+      Array.from(row?.querySelectorAll<HTMLElement>(`${part} button`) ?? []);
+    return { play: all(".cover")[0], artists: all(".sub"), actions: all(".actions") };
+  }
 
   /** The button focused in the row `from` of the manual queue will be the same one of the row
    *  `to`. */
   function keepFocus(from: number, to: number, ready = () => true) {
-    const buttons = buttonsOf(manualList?.children[from]);
-    const focused = document.activeElement as HTMLElement | null;
-    const at = focused ? buttons.indexOf(focused) : -1;
-    if (!focused || at < 0) return;
-    // Actions counted from the end: the artists before them are buttons too, one or several.
-    const button = focused.closest(".actions") ? at - buttons.length : at;
-    pendingFocus = { ready, target: () => buttonsOf(manualList?.children[to]).at(button) };
+    const row = manualList?.children[from];
+    const focused = document.activeElement;
+    if (!(focused instanceof HTMLButtonElement) || !row?.contains(focused)) return;
+    const buttons = buttonsOf(row);
+    const target = () => sameButton(focused, buttons, buttonsOf(manualList?.children[to]));
+    pendingFocus = { ready, target };
+  }
+
+  /** The focused button of the list goes away, with nothing in its place. */
+  function focusList(ready: () => boolean) {
+    if (root?.contains(document.activeElement)) pendingFocus = { ready, target: () => undefined };
   }
 
   async function move(from: number, to: number) {

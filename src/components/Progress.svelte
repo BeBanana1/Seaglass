@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { arrowSeek } from "../lib/arrowSeek";
+  import { ArrowSeek } from "../lib/arrowSeek";
   import { commands } from "../lib/ipc";
   import { followPosition, player } from "../lib/stores/player.svelte";
   import {
@@ -20,11 +20,7 @@
   /** Value being dragged: the bar no longer follows playback while it is held. */
   let dragging = $state<number | null>(null);
   /** An arrow key moves the bar: a single seek once it is released (#414). */
-  let arrowHeld = false;
-  /** Where the last press of an arrow led: the next one starts from there, the new position may not
-   *  be back yet. */
-  let lastArrow = { to: 0, at: -Infinity, track: 0 };
-  const ARROW_MEMORY_MS = 600;
+  const arrows = new ArrowSeek();
   /** Optimistic position kept after releasing in remote mode until SSE confirms or times out. */
   let pending = $state<number | null>(null);
   let pendingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -82,26 +78,30 @@
   const ending = $derived(duration > ENDING_SECONDS && duration - shown <= ENDING_SECONDS);
 
   function onKeydown(e: KeyboardEvent) {
-    const now = performance.now();
-    const recent = now - lastArrow.at < ARROW_MEMORY_MS && lastArrow.track === trackId;
-    const to = arrowSeek(e, dragging ?? (recent ? lastArrow.to : shown), duration);
-    if (to === null) return;
-    // Not the slider's own step, meant for the mouse: 0.1 s.
-    e.preventDefault();
-    arrowHeld = true;
-    lastArrow = { to, at: now, track: trackId };
-    dragging = to;
+    const playing = { position: shown, duration, track: trackId };
+    const to = arrows.press(e, playing, performance.now());
+    if (to !== null) dragging = to;
   }
 
-  function onKeyup() {
-    if (arrowHeld && dragging !== null) void seekTo(dragging);
-    arrowHeld = false;
+  function onKeyup(e: KeyboardEvent) {
+    const to = arrows.release(e, trackId, performance.now());
+    if (to !== null) void seekTo(to);
   }
 
-  function letGo() {
+  /** Tab pressed before the arrow is released: the bar stays where it led. */
+  function onBlur() {
+    const to = arrows.leave(trackId, performance.now());
+    if (to !== null) void seekTo(to);
+    else dragging = null;
+  }
+
+  // Another track starts while an arrow is held: it led to a position of the one before.
+  $effect(() => {
+    void trackId;
+    if (!arrows.held) return;
+    arrows.forget();
     dragging = null;
-    arrowHeld = false;
-  }
+  });
 
   async function seekTo(value: number) {
     dragging = null;
@@ -134,13 +134,13 @@
       aria-valuetext={t.player.positionOf(shownText, formatTime(duration))}
       oninput={(e) => (dragging = e.currentTarget.valueAsNumber)}
       onchange={(e) => {
-        lastArrow.at = -Infinity;
+        arrows.forget();
         void seekTo(e.currentTarget.valueAsNumber);
       }}
       onkeydown={onKeydown}
       onkeyup={onKeyup}
-      onpointercancel={letGo}
-      onblur={letGo}
+      onpointercancel={() => (dragging = null)}
+      onblur={onBlur}
     />
   </div>
   <span class="time mono">{formatTime(duration)}</span>
