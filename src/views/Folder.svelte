@@ -22,7 +22,10 @@
   let renaming = $state(false);
   let name = $state("");
   let confirming = $state(false);
-  let busy = $state(false);
+  /** Request under way for the folder shown. Forgotten when the page shows another one, so that its
+   *  answer does not free the buttons for a later request, even back on the same folder (#415). */
+  let working = $state.raw<symbol | null>(null);
+  const busy = $derived(working !== null);
   let nameInput = $state<HTMLInputElement>();
 
   onMount(() => {
@@ -40,7 +43,7 @@
     void id;
     renaming = false;
     confirming = false;
-    busy = false;
+    working = null;
   });
 
   const folder = $derived(folderById(id));
@@ -69,22 +72,20 @@
       renaming = false;
       return;
     }
-    const target = folder.id;
-    busy = true;
-    const renamed = await renameFolder(target, clean);
-    if (left(target)) return;
+    const request = (working = Symbol());
+    const renamed = await renameFolder(folder.id, clean);
+    if (working !== request) return;
+    working = null;
     if (renamed) renaming = false;
-    busy = false;
   }
 
   async function remove() {
     if (!folder || busy) return;
     const target = folder.id;
-    busy = true;
+    const request = (working = Symbol());
     const deleted = await deleteFolder(target);
-    if (left(target)) return;
-    busy = false;
-    if (deleted) back();
+    if (working === request) working = null;
+    if (deleted && !left(target)) back();
   }
 
   function onKeydown(e: KeyboardEvent) {

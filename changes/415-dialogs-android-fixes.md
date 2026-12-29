@@ -4,6 +4,6 @@
 - Android: once Android has stopped playback in the background, the widget opens the app instead of a Play button that did nothing or played without a notification (#419).
 - Android: the progress and the lyrics wait while a call or the assistant interrupts the music (#420).
 - Android: a TIDAL link shared as formatted text opens too (#421).
-- Closing a dialog before its answer comes (playlist editor, "Add to a playlist", "Move to a folder", folder deletion) no longer changes or closes the page or dialog opened since (#415).
+- Closing a dialog before its answer comes (playlist and smart playlist editors, "Clean up", "Add to a playlist", "Move to a folder", folder deletion) no longer changes or closes the page or dialog opened since (#415).
 - Linux: a click on a notification is no longer lost at times (#429).
 - macOS: a cover that failed to download is asked for again in Control Center (#430).

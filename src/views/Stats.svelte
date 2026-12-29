@@ -186,11 +186,11 @@
   {#if creating}
     <SmartListEditor
       onClose={() => (creating = false)}
-      onSaved={(created) => {
-        creating = false;
+      onSaved={(created, open) => {
         customLists = [...customLists, created];
         pushToast({ level: "info", message: t.views.smart.editor.created });
-        go({ name: "customSmart", id: created.id });
+        // Closed meanwhile, with this page or not: the new list is not shown by itself (#415).
+        if (open) go({ name: "customSmart", id: created.id });
       }}
     />
   {/if}

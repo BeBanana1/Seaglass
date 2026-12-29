@@ -53,9 +53,11 @@ function focusables(node: HTMLElement): HTMLElement[] {
 }
 
 /** `dismiss` is what Esc does in this dialog: Android's Back does the same (`app/back.ts`). Asked for
- *  every time, so that a new dialog cannot forget it; `null` when `back.ts` closes it itself. */
+ *  every time, so that a new dialog cannot forget it; `null`, for as long as the dialog is open, when
+ *  `back.ts` closes it itself. */
 export function modal(node: HTMLElement, dismiss: (() => void) | null) {
-  const unstack = dismiss && stackDialog(dismiss);
+  let latest = dismiss;
+  const unstack = dismiss && stackDialog(() => latest?.());
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   function onKeydown(e: KeyboardEvent) {
@@ -87,6 +89,10 @@ export function modal(node: HTMLElement, dismiss: (() => void) | null) {
 
   node.addEventListener("keydown", onKeydown);
   return {
+    /** Another callback given to the same dialog (`use:modal={onClose}`): its place stays. */
+    update(next: (() => void) | null) {
+      latest = next;
+    },
     destroy() {
       unstack?.();
       clearTimeout(initial);
