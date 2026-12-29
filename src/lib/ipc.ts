@@ -61,6 +61,7 @@ import type { ListSort } from "./bindings/ListSort";
 import type { ListenBrainzStatus } from "./bindings/ListenBrainzStatus";
 import type { LoginMethod } from "./bindings/LoginMethod";
 import type { Lyrics } from "./bindings/Lyrics";
+import type { LyricsSide } from "./bindings/LyricsSide";
 import type { MixPage } from "./bindings/MixPage";
 import type { MixSummary } from "./bindings/MixSummary";
 import type { Pin } from "./bindings/Pin";
@@ -202,6 +203,7 @@ export type { ListenBrainzStatus } from "./bindings/ListenBrainzStatus";
 export type { LoginMethod } from "./bindings/LoginMethod";
 export type { LyricLine } from "./bindings/LyricLine";
 export type { Lyrics } from "./bindings/Lyrics";
+export type { LyricsSide } from "./bindings/LyricsSide";
 export type { LyricsText } from "./bindings/LyricsText";
 export type { MediaItem } from "./bindings/MediaItem";
 export type { MixPage } from "./bindings/MixPage";
@@ -684,6 +686,10 @@ export const commands = {
   miniPlayerOnTop: () => invoke<boolean>("mini_player_on_top"),
   /** Returns the kept state. */
   setMiniPlayerOnTop: (onTop: boolean) => invoke<boolean>("set_mini_player_on_top", { onTop }),
+  /** Side of the controls on which the lyrics are open (#477), `null` while closed. */
+  miniPlayerLyrics: () => invoke<LyricsSide | null>("mini_player_lyrics"),
+  /** The side comes back through `mini-player-lyrics`. */
+  setMiniPlayerLyrics: (open: boolean) => invoke<void>("set_mini_player_lyrics", { open }),
   updateStatus: () => invoke<UpdateInfo | null>("update_status"),
   /** False on Linux outside an AppImage (gitea#314) and on macOS (#371): updates to do by hand. */
   updatesAvailable: () => invoke<boolean>("updates_available"),
@@ -762,6 +768,9 @@ export const events = {
     listen<MenuAction>("menu-action", (e) => cb(e.payload)),
   onFullscreen: (cb: (fullscreen: boolean) => void): Promise<UnlistenFn> =>
     listen<boolean>("fullscreen", (e) => cb(e.payload)),
+  /** Lyrics of the mini player opened or closed (#477), just before the window changes size. */
+  onMiniPlayerLyrics: (cb: (side: LyricsSide | null) => void): Promise<UnlistenFn> =>
+    listen<LyricsSide | null>("mini-player-lyrics", (e) => cb(e.payload)),
   /** TIDAL refused the refresh midway: sign-in needed again (gitea#259). */
   onSessionLost: (cb: () => void): Promise<UnlistenFn> => listen<null>("session-lost", () => cb()),
   /** Number of unseen news from the feed (gitea#415). */

@@ -12,6 +12,13 @@
   } from "../lib/stores/remoteControl.svelte";
   import { t } from "../lib/i18n.svelte";
 
+  let {
+    compact = false,
+  }: {
+    /** Three rows of small text, for the mini player's window (#477). */
+    compact?: boolean;
+  } = $props();
+
   /** Time during which automatic following pauses after a manual scroll. */
   const MANUAL_SCROLL_PAUSE_MS = 4000;
 
@@ -95,9 +102,18 @@
 
   const providerName = (p: string) =>
     p === "MUSIXMATCH" ? "Musixmatch" : p.charAt(0) + p.slice(1).toLowerCase();
+  const credit = $derived(
+    lyrics?.provider ? t.player.lyricsCredit(providerName(lyrics.provider)) : undefined,
+  );
 </script>
 
-<div class="lyrics" dir={lyrics?.rtl ? "rtl" : undefined}>
+<!-- Compact: no row to spare for the credit, it ends the text and shows as a tooltip. -->
+<div
+  class="lyrics"
+  class:compact
+  dir={lyrics?.rtl ? "rtl" : undefined}
+  title={compact ? credit : undefined}
+>
   {#if trackId === null}
     <p class="lyrics-empty">{t.player.lyricsNothing}</p>
   {:else if status === "loading"}
@@ -126,10 +142,9 @@
           <p class="lyrics-plain" class:gap={!line}>{line}</p>
         {/each}
       {/if}
+      {#if compact && credit}<p class="lyrics-credit">{credit}</p>{/if}
     </div>
-    {#if lyrics.provider}
-      <p class="lyrics-credit">{t.player.lyricsCredit(providerName(lyrics.provider))}</p>
-    {/if}
+    {#if !compact && credit}<p class="lyrics-credit">{credit}</p>{/if}
   {/if}
 </div>
 
@@ -229,5 +244,41 @@
 
   :global([data-theme="atelier"]) .lyrics-line {
     font-weight: 500;
+  }
+
+  /* Three rows in the 84 px of the mini player: a line on one row leaves room for its two
+     neighbors, a longer one takes it from them. `.lyrics.compact` outweighs the themes, whose
+     sizes are made for the panel; their colors stay. */
+  .lyrics.compact .lyrics-scroll {
+    padding-inline: 6px;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    mask-image: linear-gradient(transparent, #000 10%, #000 90%, transparent);
+  }
+
+  .lyrics.compact .lyrics-line {
+    padding: 4px 6px;
+    font-size: 14px;
+    letter-spacing: normal;
+  }
+
+  .lyrics.compact .lyrics-line.active {
+    transform: none;
+  }
+
+  .lyrics.compact .lyrics-plain {
+    padding: 1px 6px;
+    font-size: 13px;
+  }
+
+  .lyrics.compact .lyrics-empty {
+    margin: auto;
+    padding: 0 12px;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .lyrics.compact .lyrics-credit {
+    margin: 6px 6px 8px;
   }
 </style>

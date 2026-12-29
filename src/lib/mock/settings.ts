@@ -2,7 +2,7 @@
 // commands.
 
 import { emit, fx, params, type Handlers } from "./core";
-import type { Lang, LanguagePref, Theme, TrackSort, UiSettings } from "../ipc";
+import type { Lang, LanguagePref, LyricsSide, Theme, TrackSort, UiSettings } from "../ipc";
 
 let pinShortcutParam = params.has("pinshortcut");
 
@@ -98,6 +98,9 @@ export function effectiveLanguage(pref: LanguagePref): Lang {
 let autostart = params.has("autostart");
 let fullscreen = params.has("fullscreen");
 let miniOnTop = true;
+const miniLyricsParam = params.get("minilyrics");
+let miniLyrics: LyricsSide | null =
+  miniLyricsParam === "above" || miniLyricsParam === "below" ? miniLyricsParam : null;
 
 let mockDownloaded = params.get("update") !== "download";
 
@@ -294,6 +297,12 @@ export const settingsHandlers: Handlers = {
   set_mini_player_on_top: ({ onTop }) => {
     miniOnTop = Boolean(onTop);
     return miniOnTop;
+  },
+  // The browser keeps its size: preview at 360 × 112, or 360 × 196 with the lyrics.
+  mini_player_lyrics: () => miniLyrics,
+  set_mini_player_lyrics: ({ open }) => {
+    miniLyrics = open ? (miniLyricsParam === "above" ? "above" : "below") : null;
+    emit("mini-player-lyrics", miniLyrics);
   },
   set_autostart: ({ enabled }) => {
     autostart = Boolean(enabled);

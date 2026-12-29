@@ -46,6 +46,29 @@ goes through the user's browser, like `tidalapi`'s PKCE flow:
 The choice comes from Rust (`login_method`, `Browser` on Linux); the screen is
 `views/Login.svelte`. Preview: `?loggedout&browserLogin=1`.
 
+## Mini player
+
+The window is not `resizable(false)` here (`HELD_BY_LIMITS`, #477). Tried on GTK 3.24.41 with a
+WebKitGTK view, created the way tao does it, on X11 and on Wayland (WSLg): GTK opens such a window
+at 360 × 200 whatever the size asked for, and ignores every later `resize`, even made resizable for
+the time of the call. A resizable window with equal minimum and maximum sizes opens at 360 × 112
+and follows each change (`set_size_constraints` first, then `set_size`). In exchange, tao shows the
+resize cursor on its 5 px border, where dragging does nothing.
+
+The position read is that of the content (`position`), not the outer one: WSLg's window manager
+reports a frame around this window without decorations (32 to 59 px), so the outer position is not
+the one that was set. Checked with the real app on X11 in WSLg (2026-12-29): lyrics above in the
+corner (112 → 196 px, up by exactly 84 px, and back), below higher on the screen, same place once
+reopened. On Wayland only the size was checked, with the GTK window above.
+
+On Wayland an app does not choose its position: the window can only grow downwards, so the lyrics
+always open below (`on_wayland`). This is the case of the AppImage too: linuxdeploy's GTK hook has
+its `GDK_BACKEND=x11` line commented out. The environment alone does not tell which display GTK
+opened: without `WAYLAND_DISPLAY`, libwayland still tries `wayland-0`, and with
+`GDK_BACKEND=wayland,x11` in an X11 session GTK falls back to X11. So `compositor_answers` connects
+to the socket, as libwayland does. Compared with the display GTK really opens, for 11 combinations
+of the two variables and `XDG_RUNTIME_DIR` (2026-12-29).
+
 ## Building and testing in WSL
 
 WSLg provides the display (Wayland/X) and a PulseAudio server (`PULSE_SERVER`) that outputs to

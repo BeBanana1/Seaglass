@@ -1,0 +1,2 @@
+- Desktop: the mini player can show the lyrics, with a button next to the heart. They open under the controls, or above them when there is no room below (#477).
+- Linux: the mini player has its intended size, it was too tall (#477).
