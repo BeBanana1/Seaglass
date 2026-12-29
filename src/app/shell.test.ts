@@ -13,7 +13,8 @@ vi.mock("../views/Search.svelte", () => ({ clearSearchCache: () => {} }));
 const { Shell } = await import("./shell.svelte");
 const { home } = await import("../lib/stores/home.svelte");
 const { toasts } = await import("../lib/stores/toasts.svelte");
-const { canGoBack, current, go } = await import("../lib/stores/nav.svelte");
+const { back, canGoBack, current, go, openSettings, resetNav } =
+  await import("../lib/stores/nav.svelte");
 const { ui } = await import("../lib/stores/ui.svelte");
 const { blindTest } = await import("../lib/stores/blindTest.svelte");
 
@@ -96,6 +97,30 @@ describe("Shell.start", () => {
     await shell.start(null);
     go({ name: "playlist", uuid: "private" });
     await shell.logout();
+    expect(current()).toEqual({ name: "home" });
+    expect(canGoBack()).toBe(false);
+  });
+
+  it("goes home from the name in the header, like the sidebar (#484)", async () => {
+    const shell = new Shell();
+    mocks.authStatus.mockResolvedValue(session);
+    await shell.start(null);
+    resetNav();
+    go({ name: "album", id: 1 });
+    go({ name: "artist", id: 2 });
+    shell.goHome();
+    expect(current()).toEqual({ name: "home" });
+    back();
+    expect(current()).toEqual({ name: "album", id: 1 });
+  });
+
+  it("goes back from the settings to the sign-in page, signed out (#484)", async () => {
+    const shell = new Shell();
+    mocks.authStatus.mockResolvedValue(null);
+    await shell.start(null);
+    resetNav();
+    openSettings("about");
+    shell.goHome();
     expect(current()).toEqual({ name: "home" });
     expect(canGoBack()).toBe(false);
   });

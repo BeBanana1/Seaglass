@@ -23,6 +23,10 @@ export const fr = {
   backHint: "Retour (Alt+←)",
   searchHint: "Rechercher",
   settingsHint: "Réglages (Ctrl+,)",
+  /** Name and version in the header (#484): the labels contain the text on screen (voice control). */
+  brandLabel: "Seaglass, accueil",
+  versionLabel: (version: string) => `À propos de Seaglass, ${version}`,
+  versionHint: "À propos de Seaglass",
   logout: "Se déconnecter",
   loading: "Chargement…",
   /** Opened without its session (#310). */
@@ -69,6 +73,9 @@ export const en: typeof fr = {
   backHint: "Back (Alt+←)",
   searchHint: "Search",
   settingsHint: "Settings (Ctrl+,)",
+  brandLabel: "Seaglass, home",
+  versionLabel: (version: string) => `About Seaglass, ${version}`,
+  versionHint: "About Seaglass",
   logout: "Sign out",
   loading: "Loading…",
   offline: "TIDAL cannot be reached: showing saved pages. Retrying automatically.",

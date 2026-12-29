@@ -22,7 +22,7 @@ import { clearSearchCache } from "../views/Search.svelte";
 import { remoteControl, selectPhone } from "../lib/stores/remoteControl.svelte";
 import { pushToast } from "../lib/stores/toasts.svelte";
 import { t } from "../lib/i18n.svelte";
-import { current, go, resetNav } from "../lib/stores/nav.svelte";
+import { current, go, replace, resetNav } from "../lib/stores/nav.svelte";
 import { reloadAccountSettings } from "../lib/stores/ui.svelte";
 import { Typing } from "./typing.svelte";
 
@@ -168,6 +168,13 @@ export class Shell {
     selection.clear();
     resetNav();
     clearSessionStores();
+  };
+
+  /** The app's name in the header (#484): the Home entry of the sidebar. Signed out, there is only
+   *  the sign-in page to lead back to, with nothing to go back to from there. */
+  goHome = () => {
+    if (this.signedIn) replace({ name: "home" });
+    else resetNav();
   };
 
   // Opened from the notification, "Now playing" closes onto the page the track plays from
