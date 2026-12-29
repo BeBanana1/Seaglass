@@ -40,6 +40,13 @@ Set-Location $root
 
 function Fail($message) { Write-Host "ERROR: $message" -ForegroundColor Red; exit 1 }
 function Step($message) { Write-Host "==> $message" -ForegroundColor Cyan }
+# Runs a native command, whose exit code the caller checks. When the output of this script is
+# captured (`*> log`), Windows PowerShell 5.1 turns each line of stderr into an error, and 'Stop'
+# would end the script on a mere warning: git and ssh write some although all is well.
+function Invoke-Native([scriptblock]$command) {
+    $ErrorActionPreference = 'Continue'
+    & $command
+}
 
 . (Join-Path $PSScriptRoot 'release-env.ps1')
 
@@ -56,17 +63,17 @@ function Build-Demo($ref, $out) {
     $tree = $root
     if ($ref) {
         $tree = Join-Path $env:TEMP "seaglass-demo-$PID"
-        git worktree add --detach -- $tree $ref
+        Invoke-Native { git worktree add --detach -- $tree $ref }
         if ($LASTEXITCODE -ne 0) { Fail "could not check out $ref for the demo" }
     }
     try {
-        pnpm --dir $tree install --frozen-lockfile
+        Invoke-Native { pnpm --dir $tree install --frozen-lockfile }
         if ($LASTEXITCODE -ne 0) { Fail "pnpm install failed for the demo" }
-        pnpm --dir $tree exec vite build --mode demo --base /try/ --outDir $out --emptyOutDir
+        Invoke-Native { pnpm --dir $tree exec vite build --mode demo --base /try/ --outDir $out --emptyOutDir }
         if ($LASTEXITCODE -ne 0) { Fail "the demo build failed" }
     } finally {
         if ($ref) {
-            git worktree remove --force $tree
+            Invoke-Native { git worktree remove --force $tree }
             # A warning, not `Fail`: it would hide the error that ended the build (#271).
             if ($LASTEXITCODE -ne 0) { Write-Warning "could not remove the demo worktree $tree (git worktree prune)" }
         }
@@ -118,9 +125,9 @@ function Write-Downloads($path) {
 }
 
 Step "build"
-pnpm --dir $site install --frozen-lockfile
+Invoke-Native { pnpm --dir $site install --frozen-lockfile }
 if ($LASTEXITCODE -ne 0) { Fail "pnpm install failed in site/" }
-pnpm --dir $site build
+Invoke-Native { pnpm --dir $site build }
 if ($LASTEXITCODE -ne 0) { Fail "the website build failed" }
 
 Step "download page"
@@ -184,18 +191,18 @@ if ($ssh) {
     try {
         foreach ($i in 0, 1) {
             [IO.File]::WriteAllLines($list, [string[]]@($assets, $pages)[$i])
-            & "$env:SystemRoot\System32\tar.exe" -C $dist -cf $archives[$i] -T $list
+            Invoke-Native { & "$env:SystemRoot\System32\tar.exe" -C $dist -cf $archives[$i] -T $list }
             if ($LASTEXITCODE -ne 0) { Fail "could not read every file of $dist, nothing was sent" }
         }
         foreach ($archive in $archives) {
             # Through cmd: Windows PowerShell 5.1 has no `<`, and would re-encode a binary stream.
-            cmd /c "ssh $sshHost `"mkdir -p '$remotePath' && tar -C '$remotePath' -xf -`" < `"$archive`""
+            Invoke-Native { cmd /c "ssh $sshHost `"mkdir -p '$remotePath' && tar -C '$remotePath' -xf -`" < `"$archive`"" }
             if ($LASTEXITCODE -ne 0) { Fail "copy to the server failed" }
         }
     } finally {
         Remove-Item (@($list) + $archives) -ErrorAction SilentlyContinue
     }
-    ssh -n $sshHost "find '$remotePath' -type d -exec chmod 755 {} + && find '$remotePath' -type f -exec chmod 644 {} +"
+    Invoke-Native { ssh -n $sshHost "find '$remotePath' -type d -exec chmod 755 {} + && find '$remotePath' -type f -exec chmod 644 {} +" }
     if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
 } else {
     foreach ($file in $assets + $pages) {
