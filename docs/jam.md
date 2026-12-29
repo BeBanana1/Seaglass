@@ -59,7 +59,7 @@ Chronological notes: a more recent step wins over an older one. In particular, t
 
 ## Multiplayer blind test (gitea#441, 0.5.71)
 
-The game lives in the player actor ([`player.md`](player.md#blind-test-0570-434)); the Jam only shows it and forwards the answers.
+The game lives in the player actor ([`player.md`](player.md#blind-test-0570-gitea434)); the Jam only shows it and forwards the answers.
 
 - **Route** `POST api/blind-answer {guest, name?, round, text | choice}` (nothing = skip), **a single segment**: the relay only forwards `/j/<id>/api/{call}`. Usual safeguards (code, kick), 30 answers per minute per guest (`Action::Answer`), input cut at 200 characters. Answer `{player}` (player identifier, kept by the page in `seaglass-jam-player:<path>`); refusals 409 `round` (round over or another round), 409 `answered`, 429 `players` (32 players). A player enters `Members` (0 tracks): the host can kick them from the Jam controls.
 - **Pushed state**: `Backend::state` asks for the game (`BlindCmd::Get`) only if `PlayerState::blind_test`; `Snapshot::jam_game` only keeps a game open to guests (a solo game is not visible). `GuestState::blind` (`GuestBlind`): list title, mode, phase, round, choices, clip start, ranking (`PlayerView`, with `answered`), `revealAt`, and after the reveal `last` (track, everyone's results); never an input or answer before the reveal (the playing track is already masked by the actor). During the game, `adds` is false and an addition is refused (403 `game`, checked in `Core::admit`): the queue set aside does not move.

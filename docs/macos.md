@@ -68,7 +68,7 @@ Only a Mac can build the app, and the updater's key does not leave the maintaine
 
 1. Repository secrets (Settings › Secrets and variables › Actions), same values as in `.env`: `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`, plus those `.env` has among `SEAGLASS_RELAY_BASE_URL`, `SEAGLASS_RELAY_KEY`, `DISCORD_CLIENT_ID`, `LASTFM_API_KEY` and `LASTFM_API_SECRET`. The script refuses a build that lacks one of them: the app would silently miss a service. The update address and the public key are not secrets, the script sends them.
 2. The token of the releases (`SEAGLASS_GITHUB_TOKEN`) needs "Actions: Read and write" on top of "Contents".
-3. `SEAGLASS_MACOS_RELEASE=1` in `.env`. Without it, `release:all` leaves macOS out and `latest.json` does not carry the `macOS:` entries; `-SkipMacos` leaves it out once, entries included.
+3. `SEAGLASS_MACOS_RELEASE=1` in `.env`. Without it, `release:all` leaves macOS out and `latest.json` does not carry the `macOS:` entries; `-SkipMacos` leaves it out once, entries included, even if it was already built on this commit (#422).
 
 **What is trusted**: a run started by this script, of this repository's workflow, on the very commit being released (`build.json`, checked with the version, the update address, the public key and the SHA-256 of the files). The PC signs what GitHub's machine built, which is more trust in GitHub than for the other platforms: whoever could change that build would have their app signed. The workflow's actions are pinned by commit and mpv by its SHA-256, and a release reads no cache.
 
