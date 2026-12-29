@@ -66,7 +66,13 @@ describe("undoListChanges", () => {
 
   it("hands back the change whose answer was lost (#450)", async () => {
     const rest: ListPlan = {
-      unsure: { sent: [insert(3)], etag: '"7"', ifMade: [], ifNot: [insert(3)] },
+      unsure: {
+        sent: [insert(3)],
+        version: { etag: '"7"', count: 12 },
+        ifMade: [],
+        doneIfMade: 1,
+        ifNot: [insert(3)],
+      },
       ops: [insert(4)],
     };
     const answers = [result({ applied: 1, rest, error: "offline" }), result({ applied: 2 })];

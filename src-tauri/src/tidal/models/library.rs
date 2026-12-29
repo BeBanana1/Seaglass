@@ -179,6 +179,21 @@ impl ListPlan {
     }
 }
 
+/// A playlist at one moment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub struct ListVersion {
+    /// Moves with every change.
+    pub etag: String,
+    /// Tracks and videos in it; `None` if the service did not say.
+    pub count: Option<u32>,
+}
+
 /// A playlist change whose answer was lost, with a playlist that could not be read again either:
 /// made or not (#450). Kept as it was sent, to look it up later.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -191,10 +206,13 @@ impl ListPlan {
 pub struct Unsure {
     /// Sent in a single request.
     pub sent: Vec<ListOp>,
-    /// Version of the playlist it was sent for.
-    pub etag: String,
+    /// The playlist it was sent for.
+    pub version: ListVersion,
     /// What to do first if it was made.
     pub if_made: Vec<ListOp>,
+    /// How many operations of the plan it then turns out to have done already. None when undoing:
+    /// it was not among the ones to undo.
+    pub done_if_made: usize,
     /// What to do first if it was not.
     pub if_not: Vec<ListOp>,
 }

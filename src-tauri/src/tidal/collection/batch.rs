@@ -10,7 +10,7 @@ use reqwest::Method;
 
 use super::super::api::API_V1;
 use super::super::cleanup::ops;
-use super::super::models::{LikeTarget, ListOp, ListOpsResult, ListPlan, TrackId};
+use super::super::models::{LikeTarget, ListOp, ListOpsResult, ListPlan, ListVersion, TrackId};
 use super::super::raw::RawPage;
 use super::super::{Result, TidalClient, TidalError};
 use super::lost::{Answer, Failed, Stopped, answer};
@@ -68,7 +68,7 @@ impl TidalClient {
         // Each batch checks its own positions: with several of them, all are checked before
         // the first removal.
         if items.len() > CHUNK {
-            self.checked_etag(uuid, &items).await?;
+            self.checked_version(uuid, &items).await?;
         }
         // From bottom to top, in batches: a removed batch does not shift the positions of the
         // following batches, higher up in the playlist.
@@ -103,37 +103,37 @@ impl TidalClient {
     ) -> std::result::Result<(), Failed> {
         let indices: Vec<String> = items.iter().map(|(i, _)| i.to_string()).collect();
         let path = format!("playlists/{uuid}/items/{}", indices.join(","));
-        let (sent, etag) = retry_stale!(
+        let (sent, version) = retry_stale!(
             async {
-                let etag = self.checked_etag(uuid, items).await?;
-                answer(
-                    self.write_raw(Method::DELETE, API_V1, &path, &[], None, Some(&etag))
-                        .await,
-                )
-                .map(|sent| (sent, etag))
+                let version = self.checked_version(uuid, items).await?;
+                let etag = Some(version.etag.as_str());
+                let sent = self
+                    .write_raw(Method::DELETE, API_V1, &path, &[], None, etag)
+                    .await;
+                answer(sent).map(|sent| (sent, version))
             }
             .await
         )?;
         match sent {
             Answer::Received(_) => {
-                self.settle(uuid, &etag).await;
+                self.settle(uuid, &version.etag).await;
                 Ok(())
             }
-            Answer::Lost(cause) => self.look_up(uuid, &removals(items), etag, cause).await,
+            Answer::Lost(cause) => self.look_up(uuid, &removals(items), version, cause).await,
         }
     }
 
-    /// Kept copy cleared, then the playlist's ETag and its tracks from position `first` to
-    /// `last` at least, read in pages (fewer if the playlist ends before). ETag read first: a
+    /// Kept copy cleared, then the playlist's version and its tracks from position `first` to
+    /// `last` at least, read in pages (fewer if the playlist ends before). Version read first: a
     /// change between the two gives a 412.
-    pub(super) async fn etag_and_tracks(
+    pub(super) async fn version_and_tracks(
         &self,
         uuid: &str,
         first: usize,
         last: usize,
-    ) -> Result<(String, Vec<TrackId>)> {
+    ) -> Result<(ListVersion, Vec<TrackId>)> {
         self.playlists.remove(uuid);
-        let etag = self.fresh_etag(uuid).await?;
+        let version = self.fresh_version(uuid).await?;
         let path = format!("playlists/{uuid}/items");
         let mut found: Vec<TrackId> = Vec::new();
         let mut offset = first;
@@ -147,25 +147,25 @@ impl TidalClient {
             offset += page.items.len();
             found.extend(page.items.into_iter().map(|i| i.item.id));
         }
-        Ok((etag, found))
+        Ok((version, found))
     }
 
-    /// Kept copy cleared, then the playlist's ETag, after checking that each track is indeed at
+    /// Kept copy cleared, then the playlist's version, after checking that each track is indeed at
     /// its position (sorted, at least one).
-    pub(super) async fn checked_etag(
+    pub(super) async fn checked_version(
         &self,
         uuid: &str,
         items: &[(usize, TrackId)],
-    ) -> Result<String> {
+    ) -> Result<ListVersion> {
         let (Some(first), Some(last)) = (items.first(), items.last()) else {
-            return self.fresh_etag(uuid).await;
+            return self.fresh_version(uuid).await;
         };
-        let (etag, found) = self.etag_and_tracks(uuid, first.0, last.0).await?;
+        let (version, found) = self.version_and_tracks(uuid, first.0, last.0).await?;
         let at = |index: usize| found.get(index - first.0).copied();
         if items.iter().any(|(index, id)| at(*index) != Some(*id)) {
             return Err(playlist_changed());
         }
-        Ok(etag)
+        Ok(version)
     }
 }
 
@@ -254,7 +254,10 @@ mod tests {
     #[test]
     fn a_batch_in_doubt_is_part_of_the_undo() {
         let unsure = || Failed::Unsure {
-            etag: "\"1\"".into(),
+            version: ListVersion {
+                etag: "\"1\"".into(),
+                count: Some(10),
+            },
             cause: TidalError::Decode("cut".into()),
         };
         let half = stopped_removal(&picked(), 3, 2, unsure());
@@ -265,6 +268,10 @@ mod tests {
         let made = resolved(doubt.clone(), undo.ops.clone(), true).0;
         assert_eq!(made, [insert(5, 15), insert(7, 17), insert(9, 19)]);
         assert_eq!(resolved(doubt, undo.ops, false).0, [insert(9, 19)]);
+        // Gone on with, both of its tracks count.
+        let rest = half.rest.unwrap();
+        let made = resolved(rest.unsure.unwrap(), rest.ops, true);
+        assert_eq!(made, (vec![remove(2, 12)], 2));
 
         // The first and only batch: something to undo all the same.
         let only = stopped_removal(&picked(), 4, 4, unsure());

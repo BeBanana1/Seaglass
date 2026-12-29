@@ -242,7 +242,7 @@ async fn check_playlist(client: &TidalClient, uuid: &str, ids: &[TrackId]) -> Ch
     }
 
     // Stale ETag: a change made in the meantime must be refused (412).
-    let stale = client.playlist_etag(uuid).await.map_err(err)?;
+    let stale = client.playlist_version(uuid).await.map_err(err)?.etag;
     client
         .add_to_playlist(uuid, &ids[2..3])
         .await

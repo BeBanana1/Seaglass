@@ -153,8 +153,15 @@ impl TidalClient {
             }
             Ok(After::TakeBack) => Err(Stopped::at(error, change.left(Stage::Before))),
             Ok(After::LeaveAlone) => {
-                tracing::warn!("playlist changed during a replacement, new track left in it");
-                Err(Stopped::changed(error))
+                tracing::warn!(
+                    "playlist changed during a replacement, new track left in it: {error}"
+                );
+                Err(Stopped::changed())
+            }
+            // What to tell the user: nothing can go on from there.
+            Err(Failed::Changed) => {
+                tracing::warn!("playlist changed while a replacement was taken back: {error}");
+                Err(Stopped::changed())
             }
             Err(failed) => {
                 tracing::warn!("new track not taken back after a replacement: {failed:?}");
@@ -177,26 +184,27 @@ impl TidalClient {
     ) -> std::result::Result<After, Failed> {
         let index = change.index;
         let path = format!("playlists/{uuid}/items/{index}");
-        let (after, sent, etag) = retry_stale!(
+        let (after, sent, version) = retry_stale!(
             async {
-                let (etag, now) = self.etag_and_tracks(uuid, index, index + 1).await?;
+                let (version, now) = self.version_and_tracks(uuid, index, index + 1).await?;
                 let after = after_failed_removal(&now, change.new, change.old, refused);
                 let sent = if after == After::TakeBack {
+                    let etag = Some(version.etag.as_str());
                     let sent = self
-                        .write_raw(Method::DELETE, API_V1, &path, &[], None, Some(&etag))
+                        .write_raw(Method::DELETE, API_V1, &path, &[], None, etag)
                         .await;
                     Some(answer(sent)?)
                 } else {
                     None
                 };
-                Ok((after, sent, etag))
+                Ok((after, sent, version))
             }
             .await
         )?;
         match sent {
-            Some(Answer::Received(_)) => self.settle(uuid, &etag).await,
+            Some(Answer::Received(_)) => self.settle(uuid, &version.etag).await,
             Some(Answer::Lost(cause)) => {
-                self.look_up(uuid, &[change.taking_back()], etag, cause)
+                self.look_up(uuid, &[change.taking_back()], version, cause)
                     .await?;
             }
             None => {}

@@ -516,7 +516,7 @@ export const commands = {
   /** Applies the chosen changes (positions of the report, in any order). */
   cleanPlaylist: (uuid: string, ops: ListOp[]) =>
     invoke<ListOpsResult>("clean_playlist", { uuid, ops }),
-  /** Undoes: `ops` = the `undo` of the cleanup or of the removal of several tracks, or the `rest`
+  /** Undoes: `plan` = the `undo` of the cleanup or of the removal of several tracks, or the `rest`
    *  of an undo stopped by an error. */
   undoPlaylistCleanup: (uuid: string, plan: ListPlan) =>
     invoke<ListOpsResult>("undo_playlist_cleanup", { uuid, plan }),

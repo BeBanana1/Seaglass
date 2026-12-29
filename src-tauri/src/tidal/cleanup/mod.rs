@@ -155,7 +155,7 @@ impl TidalClient {
             error: Some(error.to_string()),
             ..Default::default()
         };
-        let made = match self.fate(uuid, &unsure.sent, &unsure.etag).await {
+        let made = match self.fate(uuid, &unsure.sent, &unsure.version).await {
             Ok(Fate::Made) => true,
             Ok(Fate::NotMade) => false,
             // The positions of `ops` no longer hold.
