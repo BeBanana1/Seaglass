@@ -156,7 +156,9 @@
   footer {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+    /* The right column holds a fixed set of controls: at least their width, or they spill over the
+       progress bar (#471). The title and the center give way. */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(min-content, 1fr);
     align-items: center;
     gap: 20px;
     height: 100%;
@@ -291,19 +293,12 @@
   }
 
   /* Narrow window (#113: 200 % scaling on a 1080p screen leaves about 960 px). The right column
-     is a fixed set of controls wider than its `1fr`: it spilled over the center, the signal chip
-     under Repeat, then under Previous / Pause / Next. Steps, measured in every theme: the chip
+     never goes under its controls, so it takes from the title and the progress bar, and moves the
+     transport to the left. Steps that give some room back, measured in every theme: the chip
      goes first (the signal path stays in "Now playing", a click on the cover), then the mini
-     player button (Ctrl+M and the palette keep it), then the volume slider gets shorter. */
+     player button (Ctrl+M and the palette keep it), then the volume slider and the gaps get shorter. */
   @media (max-width: 1180px) {
     .signal-chip {
-      display: none;
-    }
-  }
-
-  /* Cassette's taller tape window reaches the chip's height: it overlapped up to ~1,370 px. */
-  @media (max-width: 1380px) {
-    :global([data-theme="cassette"]) .signal-chip {
       display: none;
     }
   }
@@ -316,6 +311,14 @@
   }
 
   @media (max-width: 780px) {
+    footer {
+      gap: 12px;
+    }
+
+    .right {
+      gap: 8px;
+    }
+
     .right :global(.volume .track) {
       width: 56px;
     }
