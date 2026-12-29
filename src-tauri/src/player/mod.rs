@@ -38,7 +38,7 @@ pub mod volume;
 
 pub use account::forget_account;
 pub use actor::{Cmd, spawn};
-pub use exclusive::supported as exclusive_supported;
+pub use exclusive::ExclusiveSupport;
 pub use handoff::Handoff;
 #[cfg(desktop)]
 pub use persist::flush_blocking;

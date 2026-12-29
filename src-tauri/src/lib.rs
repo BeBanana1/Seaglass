@@ -334,7 +334,7 @@ pub fn run() {
             commands::lastfm::lastfm_auth_finish,
             commands::lastfm::lastfm_auth_cancel,
             commands::lastfm::lastfm_disconnect,
-            commands::settings::system::exclusive_available,
+            commands::settings::system::exclusive_support,
             #[cfg(desktop)]
             commands::settings::system::set_autostart,
             commands::jam::jam_status,

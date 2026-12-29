@@ -9,7 +9,7 @@ Status: the AppImage is built and published alongside Windows and Android (`pnpm
 | Audio output | `--ao=wasapi` | `--ao=pipewire,pulse,alsa`: mpv takes the first one that opens (`mpv::device::AO`) |
 | Device list | `wasapi/` entries | entries of the first driver present among `pipewire/`, `pulse/`, `alsa/` (`device::pick`): otherwise PipeWire shows up again through its PulseAudio layer and through ALSA |
 | Default device name | `IMMDeviceEnumerator` | unknown (`system_default_id` returns `None`): the signal path shows "system default" |
-| Exclusive mode (gitea#245) | `--audio-exclusive` | not offered: neither PipeWire nor PulseAudio provide it through mpv, the switch is hidden (`exclusive_available`) |
+| Exclusive mode (gitea#245) | `--audio-exclusive` | not offered: neither PipeWire nor PulseAudio provide it through mpv, the switch is hidden (`exclusive_support`) |
 | mpv | bundled; `PATH` only in debug (gitea#261) | the system's (`PATH`, in release too: `execvp` does not search the current folder) |
 | Stopping mpv on a crash | Job Object (`mpv/job.rs`) | `prctl(PR_SET_PDEATHSIG, SIGKILL)` (`process::die_with_parent`) |
 | mpv IPC | named pipe | Unix socket in `$XDG_RUNTIME_DIR` (falling back to the temporary folder) |

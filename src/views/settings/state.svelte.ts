@@ -2,7 +2,12 @@
 // to every tab: it lives exactly as long as the page, so switching tabs keeps the playback
 // settings, a running update check, a pasted import or an open changelog.
 
-import { commands, type PlaybackSettings, type QualityCap } from "../../lib/ipc";
+import {
+  commands,
+  type ExclusiveSupport,
+  type PlaybackSettings,
+  type QualityCap,
+} from "../../lib/ipc";
 import { t } from "../../lib/i18n.svelte";
 import { SaveQueue, type Change } from "../../lib/saveQueue";
 import { pushToast } from "../../lib/stores/toasts.svelte";
@@ -31,7 +36,7 @@ export class SettingsState {
   updatesAvailable = $state(true);
   // Built-in update folder (gitea#452); `null`: no updates, nothing to offer.
   updateServer = $state<string | null>(null);
-  exclusiveAvailable = $state(false);
+  exclusiveSupport = $state<ExclusiveSupport>("unavailable");
   // Android 12+ (gitea#203): TIDAL links given to the app; `null` = nothing to set or not read yet.
   links = $state<{ enabled: boolean } | null>(null);
   // Android (gitea#492): quality lowered by the battery right now.
@@ -41,6 +46,18 @@ export class SettingsState {
   // gitea#352: settings backup through the clipboard; `null` = import field closed.
   importText = $state<string | null>(null);
   importing = $state(false);
+
+  /** macOS (#371): exclusive mode only opens a device chosen here, not the system's default. */
+  get exclusiveNeedsDevice(): boolean {
+    // Not while the settings are being read: a device may be chosen.
+    if (this.playback === null) return false;
+    return this.exclusiveSupport === "chosenDevice" && !this.playback.audioDevice;
+  }
+
+  /** Exclusive mode (gitea#245) on, for the output chosen. */
+  get exclusive(): boolean {
+    return this.playback?.exclusive === true && !this.exclusiveNeedsDevice;
+  }
 
   clickVersion = () => {
     clearTimeout(this.#versionTimer);

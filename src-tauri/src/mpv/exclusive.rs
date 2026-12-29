@@ -1,9 +1,28 @@
-//! WASAPI exclusive mode (gitea#245): mpv opens the device for itself alone, bypassing Windows'
-//! mixer. Pure logic here; the actor decides when to turn it on.
+//! Exclusive mode (WASAPI gitea#245, CoreAudio #371): mpv opens the device for itself alone,
+//! bypassing the system's mixer. Pure logic here; the actor decides when to turn it on.
+
+use serde_json::Value;
 
 /// Value of `--audio-exclusive` / `audio-exclusive`.
 pub fn arg(exclusive: bool) -> String {
     format!("--audio-exclusive={}", if exclusive { "yes" } else { "no" })
+}
+
+/// `current-ao` as shown in the signal path, which gives the mode apart: on CoreAudio, exclusive
+/// mode is an output of its own (#371).
+pub fn driver(ao: String) -> String {
+    match ao.as_str() {
+        "coreaudio_exclusive" => "coreaudio".into(),
+        _ => ao,
+    }
+}
+
+/// True for the `log-message` by which mpv says that CoreAudio did not reserve the device (#371),
+/// held by another app for example. Only a warning for mpv (`ao_coreaudio_exclusive.c`): it plays
+/// on, without any sound, and no event says so. `scripts/macos-smoke.sh` checks the words.
+pub fn refused(msg: &Value) -> bool {
+    let text = |key| msg.get(key).and_then(Value::as_str).unwrap_or_default();
+    text("prefix") == "ao/coreaudio_exclusive" && text("text").starts_with("failed to set hogmode")
 }
 
 #[cfg(test)]
@@ -27,6 +46,7 @@ mod tests {
     /// `cargo test live_exclusive -- --ignored --nocapture`
     #[tokio::test]
     #[ignore = "starts a real mpv on the audio output, in exclusive mode"]
+    #[cfg(windows)]
     async fn live_exclusive() {
         use std::time::Duration;
 
@@ -183,6 +203,136 @@ mod tests {
         let _ = holder.wait();
 
         let _ = mpv.child.start_kill();
+        let _ = std::fs::remove_file(&wav);
+    }
+
+    /// Real mpv on the first CoreAudio output, or the one of `SEAGLASS_TEST_DEVICE`, which has to
+    /// accept 44.1 kHz (#371):
+    /// - in exclusive mode, the device takes the rate of the track;
+    /// - turning it off goes on with the track;
+    /// - held by another player, the device is not reserved, and mpv says so.
+    ///
+    /// `cargo test live_exclusive -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore = "starts a real mpv on the audio output, in exclusive mode"]
+    #[cfg(target_os = "macos")]
+    async fn live_exclusive() {
+        use std::sync::Arc;
+        use std::time::Duration;
+
+        use tokio::sync::mpsc;
+
+        use crate::engine::{Engine, Event, Filters, Op};
+        use crate::mpv::CacheSize;
+        use crate::mpv::engine::{MpvEngine, Output};
+        use crate::mpv::process::ProcessGuard;
+        use crate::player::normalize::tests::quiet_wav;
+
+        async fn wait<T>(
+            events: &mut mpsc::Receiver<Event>,
+            what: &str,
+            pick: impl Fn(&Event) -> Option<T>,
+        ) -> T {
+            tokio::time::timeout(Duration::from_secs(10), async {
+                while let Some(ev) = events.recv().await {
+                    if let Some(found) = pick(&ev) {
+                        return found;
+                    }
+                }
+                panic!("mpv closed before: {what}")
+            })
+            .await
+            .unwrap_or_else(|_| panic!("timed out: {what}"))
+        }
+        let format = |ev: &Event| match ev {
+            Event::DeviceFormat(Some(p)) => Some((p.format.clone(), p.samplerate)),
+            _ => None,
+        };
+        let after = |min: f64| {
+            move |ev: &Event| match ev {
+                Event::Position(Some(p)) if *p > min => Some(*p),
+                _ => None,
+            }
+        };
+
+        let conf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("mpv/seaglass.conf");
+        let guard = Arc::new(ProcessGuard::default());
+        let (tx, mut events) = mpsc::channel(256);
+        let engine = MpvEngine::start(&conf, CacheSize::Mib32, Output::default(), &guard, tx)
+            .await
+            .unwrap();
+        let named = std::env::var("SEAGLASS_TEST_DEVICE").ok();
+        let device = wait(&mut events, "device list", |ev| match ev {
+            Event::Devices(list) => match &named {
+                Some(id) => list.iter().find(|d| d.id == *id).cloned(),
+                None => list.first().cloned(),
+            },
+            _ => None,
+        })
+        .await;
+        println!("device: {device:?}");
+        let wav = quiet_wav("exclusive", 20, 440.0);
+        let play = || Op::Play {
+            url: wav.to_string_lossy().into_owned(),
+            start: 0.0,
+            filters: Filters::default(),
+        };
+
+        // As the player does: the device first.
+        engine
+            .apply(Op::OutputDevice(device.id.clone()))
+            .await
+            .unwrap();
+        engine.apply(Op::Exclusive(true)).await.unwrap();
+        engine.apply(play()).await.unwrap();
+        let exclusive = wait(&mut events, "exclusive output", format).await;
+        println!("exclusive: {exclusive:?}");
+        if named.is_some() {
+            assert_eq!(exclusive.1, 44_100, "the rate of the track");
+        }
+        wait(&mut events, "exclusive playback", after(1.0)).await;
+        engine.apply(Op::Exclusive(false)).await.unwrap();
+        println!(
+            "shared: {:?}",
+            wait(&mut events, "shared output", format).await
+        );
+        wait(&mut events, "shared playback", after(2.0)).await;
+
+        // Another player holds the device: ours turns the mode on, then plays a new track.
+        let other_guard = Arc::new(ProcessGuard::default());
+        let (tx, mut other_events) = mpsc::channel(256);
+        let output = Output {
+            device: Some(&device.id),
+            exclusive: true,
+        };
+        let other = MpvEngine::start(&conf, CacheSize::Mib32, output, &other_guard, tx)
+            .await
+            .unwrap();
+        other.apply(play()).await.unwrap();
+        wait(&mut other_events, "the other player", after(0.5)).await;
+        let refused = |ev: &Event| (*ev == Event::ExclusiveRefused).then_some(());
+        engine.apply(Op::Exclusive(true)).await.unwrap();
+        wait(&mut events, "refused when turned on", refused).await;
+        engine.apply(Op::Stop).await.unwrap();
+        engine.apply(play()).await.unwrap();
+        wait(&mut events, "refused on a new track", refused).await;
+
+        // Given back: ours has it again.
+        engine.apply(Op::Stop).await.unwrap();
+        other_guard.terminate();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        while events.try_recv().is_ok() {}
+        engine.apply(play()).await.unwrap();
+        let mut heard = 0.0;
+        while heard < 1.0 {
+            heard = wait(&mut events, "playback once given back", |ev| match ev {
+                Event::ExclusiveRefused => panic!("still held"),
+                Event::Position(Some(p)) => Some(*p),
+                _ => None,
+            })
+            .await;
+        }
+        guard.terminate();
         let _ = std::fs::remove_file(&wav);
     }
 }

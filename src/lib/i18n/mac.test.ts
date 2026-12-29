@@ -6,12 +6,6 @@ import { overlay } from "./mac";
 const FOREIGN =
   /\bCtrl\b|\bAlt\b|\bF11\b|Windows|Win \+|zone de notification|notification area|AppImage|\w\\\w/;
 
-/** Shared strings that may keep them: never shown on macOS. */
-const NOT_SHOWN = [
-  // Exclusive mode is not offered (step 4 of #371).
-  "settings.exclusiveHint",
-];
-
 /** Path and text of each string; for a function, its source. */
 function texts(value: unknown, path = ""): [string, string][] {
   if (typeof value === "string") return [[path, value]];
@@ -23,7 +17,7 @@ function texts(value: unknown, path = ""): [string, string][] {
 describe("macOS strings", () => {
   it.each(["fr", "en"] as const)("name no key or place of another system (%s)", (lang) => {
     const found = texts(dictionary(lang, true))
-      .filter(([path, text]) => FOREIGN.test(text) && !NOT_SHOWN.includes(path))
+      .filter(([, text]) => FOREIGN.test(text))
       .map(([path]) => path);
     expect(found).toEqual([]);
   });

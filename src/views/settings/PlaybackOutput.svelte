@@ -24,9 +24,6 @@
   const playback = $derived(s.playback);
   const cacheSize = $derived(playback?.cacheSize ?? null);
   const hiresUpgrade = $derived(playback?.hiresUpgrade ?? null);
-  /** Exclusive mode (gitea#245): normalization is suspended, its choices grayed out. */
-  const exclusive = $derived(playback?.exclusive === true);
-  const exclusiveAvailable = $derived(s.exclusiveAvailable);
   const qualityCap = $derived(s.qualityCap);
 
   function setCacheSize(size: CacheSize) {
@@ -106,20 +103,22 @@
       </button>
     </label>
   </div>
-  {#if exclusiveAvailable}
+  {#if s.exclusiveSupport !== "unavailable"}
     <div class="group">
       <label class="setting-row">
         <span class="text">
           <span class="setting-label">{t.settings.exclusive}</span>
-          <span class="hint">{t.settings.exclusiveHint}</span>
+          <span class="hint">
+            {s.exclusiveNeedsDevice ? t.settings.exclusiveNeedsDevice : t.settings.exclusiveHint}
+          </span>
         </span>
         <button
           class="setting-switch"
-          class:on={exclusive}
+          class:on={s.exclusive}
           role="switch"
-          aria-checked={exclusive}
+          aria-checked={s.exclusive}
           aria-label={t.settings.exclusive}
-          disabled={playback === null}
+          disabled={playback === null || s.exclusiveNeedsDevice}
           onclick={toggleExclusive}
         >
           <span class="knob"></span>

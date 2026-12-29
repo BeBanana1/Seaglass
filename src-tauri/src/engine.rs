@@ -10,8 +10,8 @@
 //! `mpv`: they are desktop settings, to revisit with the Android engine.
 
 // On Android, Media3 has no device to choose nor list to report, and no exclusive
-// mode: `End::OutputFailed`, `Event::Devices` and `Event::DeviceFormat` are not built
-// there.
+// mode: `End::OutputFailed`, `Event::Devices`, `Event::DeviceFormat` and
+// `Event::ExclusiveRefused` are not built there.
 #![cfg_attr(mobile, allow(dead_code))]
 
 use serde::{Deserialize, Serialize};
@@ -82,7 +82,8 @@ pub enum Op {
     PreviewFilters(Filters),
     /// Output device identifier (`auto` = system default).
     OutputDevice(String),
-    /// WASAPI exclusive mode (gitea#245): the engine reopens the output without interrupting the track.
+    /// Exclusive mode (gitea#245, #371): the engine reopens the output without interrupting the
+    /// track.
     Exclusive(bool),
 }
 
@@ -155,6 +156,9 @@ pub enum Event {
     /// File opened and decodable.
     Loaded,
     Ended(End),
+    /// macOS (#371): the output opened, but another app holds the device. The track moves on and
+    /// nothing is heard. Elsewhere, it does not open: `End::OutputFailed`.
+    ExclusiveRefused,
     /// Known output devices, sent again on plugging (gitea#79).
     Devices(Vec<AudioDevice>),
     /// The engine stopped (process ended or crashed).

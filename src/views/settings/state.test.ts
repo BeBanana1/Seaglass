@@ -22,6 +22,25 @@ beforeEach(() => {
   toasts.pushToast.mockReset();
 });
 
+describe("exclusive mode on macOS (#371)", () => {
+  const dac = { id: "coreaudio/dac", name: "DAC" };
+
+  it("asks for a device only once the settings say there is none", async () => {
+    const s = new SettingsState();
+    s.exclusiveSupport = "chosenDevice";
+    expect(s.exclusiveNeedsDevice).toBe(false);
+    expect(s.exclusive).toBe(false);
+    mocks.playbackSettings.mockResolvedValue({ ...loaded, exclusive: true, audioDevice: null });
+    await s.loadPlayback();
+    expect(s.exclusiveNeedsDevice).toBe(true);
+    expect(s.exclusive).toBe(false);
+    mocks.playbackSettings.mockResolvedValue({ ...loaded, exclusive: true, audioDevice: dac });
+    await s.loadPlayback();
+    expect(s.exclusiveNeedsDevice).toBe(false);
+    expect(s.exclusive).toBe(true);
+  });
+});
+
 describe("playback settings (#428)", () => {
   it("keeps both of two changes made close together", async () => {
     const s = new SettingsState();

@@ -61,7 +61,7 @@
 
   $effect(() => {
     if (section === "playback" && desktop) {
-      commands.exclusiveAvailable().then((v) => (s.exclusiveAvailable = v), fail);
+      commands.exclusiveSupport().then((v) => (s.exclusiveSupport = v), fail);
     }
   });
 

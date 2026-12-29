@@ -46,6 +46,31 @@ codesign --verify --deep --strict --verbose=1 "$app" || problem "signature refus
 echo "==> audio devices seen by mpv"
 "$app/Contents/Helpers/mpv/mpv" --no-config --audio-device=help || true
 
+echo "==> exclusive mode"
+# A device held by a first player is not reserved for the second one, which plays on without any
+# sound. The app only knows it from these words of mpv's log (`mpv/exclusive.rs`): a new mpv could
+# change them. On the first device: the runner's last one, "Null Audio Device", cannot be opened.
+helper="$app/Contents/Helpers/mpv/mpv"
+output=$("$helper" --no-config --audio-device=help | sed -n "s/^ *'\(coreaudio\/[^']*\)'.*/\1/p" | awk 'NR == 1')
+reserve() {
+    "$helper" --no-config --no-terminal --ao=coreaudio --audio-exclusive=yes "--audio-device=$output" \
+        --loop-file=inf "--log-file=$out/exclusive-$1.log" /System/Library/Sounds/Submarine.aiff &
+}
+refused() { grep -q 'ao/coreaudio_exclusive\] failed to set hogmode' "$out/exclusive-$1.log"; }
+if [ -n "$output" ]; then
+    reserve 1; first=$!
+    sleep 3
+    reserve 2; second=$!
+    sleep 3
+    kill -9 "$first" "$second" || problem "mpv stopped by itself in exclusive mode"
+    wait "$first" "$second" 2>/dev/null || true
+    if refused 1; then problem "mpv could not reserve $output"; fi
+    refused 2 || problem "mpv did not say that $output was held by another player"
+    echo "$output: reserved, then refused to a second player"
+else
+    problem "no CoreAudio output"
+fi
+
 echo "==> launch"
 # Through LaunchServices, as from the Finder: `PATH` has no Homebrew folder. The client id is not a
 # real one: the app needs one to start, and stays signed out.

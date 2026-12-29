@@ -30,7 +30,7 @@ Current version: see [`VERSION`](VERSION); what's new in [`CHANGELOG.md`](CHANGE
 - FLAC playback up to 24-bit / 192 kHz, with an album's hi-res edition when there is one. On Android, one quality for Wi-Fi and another for mobile data (Low, High in AAC, Lossless, Max), optionally lowered when the battery is low.
 - Gapless playback: the next track is preloaded 30 s before the end.
 - A lost connection reloads the track where it stopped (retried for about 30 s, then paused) instead of moving on with the rest missing.
-- **WASAPI exclusive mode** on Windows: the audio output is reserved for Seaglass, with no mixing or resampling.
+- **Exclusive mode** on Windows (WASAPI) and macOS (CoreAudio): the audio output is reserved for Seaglass, with no mixing or resampling. On macOS, it needs an output chosen in the settings.
 - **Parametric equalizer** (a slider per band, or the detailed filters: peaks, shelves, preamp), named profiles, AutoEQ profile import, response curve; on desktop, remembered for each audio output.
 - Live signal path: format received, decoding, format sent to the output, how much of the track is already in memory.
 - Audio output selection (per-output settings on desktop), volume normalization, pause when headphones are unplugged.
@@ -120,7 +120,7 @@ Comparison made on 2026-11-18. Figures come from measurements on a Galaxy S21 (g
 
 ### macOS
 
-- **Worse**: no exclusive mode yet, so macOS still mixes the sound; Apple silicon only; and macOS has to be told once to open the app, which Apple has not checked.
+- **Worse**: Apple silicon only, and macOS has to be told once to open the app, which Apple has not checked. Exclusive mode is new there, and has not been tried on an external DAC yet.
 
 ### Linux
 

@@ -433,6 +433,18 @@ impl Player {
         exclusive: bool,
     ) {
         let normalized = self.normalizer.effective();
+        self.set_sound_after(normalized, normalization, equalizer, exclusive)
+            .await;
+    }
+
+    /// Same, `normalized` being the normalization that the filters in place were set for.
+    pub(super) async fn set_sound_after(
+        &mut self,
+        normalized: Normalization,
+        normalization: Normalization,
+        equalizer: EqSettings,
+        exclusive: bool,
+    ) {
         self.normalizer.mode = normalization;
         let previewed = self.equalizer.end_preview();
         let equalized = self.equalizer.set(equalizer);

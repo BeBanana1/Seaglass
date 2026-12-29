@@ -25,6 +25,7 @@ import type { ContributorPage } from "./bindings/ContributorPage";
 import type { CustomSmartList } from "./bindings/CustomSmartList";
 import type { CustomSmartListInput } from "./bindings/CustomSmartListInput";
 import type { EqProfile } from "./bindings/EqProfile";
+import type { ExclusiveSupport } from "./bindings/ExclusiveSupport";
 import type { FeedItem } from "./bindings/FeedItem";
 import type { GlobalAction } from "./bindings/GlobalAction";
 import type { MenuAction } from "./bindings/MenuAction";
@@ -159,6 +160,7 @@ export type { EqFilter } from "./bindings/EqFilter";
 export type { EqFilterKind } from "./bindings/EqFilterKind";
 export type { EqProfile } from "./bindings/EqProfile";
 export type { EqSettings } from "./bindings/EqSettings";
+export type { ExclusiveSupport } from "./bindings/ExclusiveSupport";
 export type { FeedItem } from "./bindings/FeedItem";
 export type { GlobalAction } from "./bindings/GlobalAction";
 export type { MenuAction } from "./bindings/MenuAction";
@@ -664,8 +666,8 @@ export const commands = {
   autostartEnabled: () => invoke<boolean>("autostart_enabled"),
   /** True if Discord presence can be offered (desktop, Discord app compiled, gitea#215). */
   discordAvailable: () => invoke<boolean>("discord_available"),
-  /** True if exclusive mode can be offered (Windows only, gitea#245, gitea#17). */
-  exclusiveAvailable: () => invoke<boolean>("exclusive_available"),
+  /** Outputs that exclusive mode can be offered for (gitea#245, gitea#17, #371). */
+  exclusiveSupport: () => invoke<ExclusiveSupport>("exclusive_support"),
   /** Returns the state read again after the change. */
   setAutostart: (enabled: boolean) => invoke<boolean>("set_autostart", { enabled }),
   /** Desktop only: full screen of the main window (gitea#131). */

@@ -85,6 +85,11 @@ impl Output {
         }
     }
 
+    /// Current value of `audio-device`.
+    pub(super) fn applied(&self) -> &str {
+        &self.applied
+    }
+
     pub(super) fn devices(&self) -> AudioDevices {
         AudioDevices {
             devices: self.list.clone().unwrap_or_default(),
@@ -232,10 +237,21 @@ impl Player {
     /// on switching to fallback and on coming back to the chosen device (not for a choice
     /// made in Settings).
     async fn apply_output_device(&mut self, announce: bool) {
+        let normalized = self.normalizer.effective();
         let (changed, transition) = self.output.update();
         if let Some(value) = changed {
             tracing::info!("audio output: {value}");
+            // Exclusive mode may not be possible on both outputs, or not wanted on the new one by
+            // its profile (#371): that one is then never opened with it, not even between the two
+            // operations.
+            let exclusive = self.exclusive_next();
+            if !exclusive {
+                self.apply_exclusive(false).await;
+            }
             self.engine_op(Op::OutputDevice(value)).await;
+            if exclusive {
+                self.apply_exclusive(true).await;
+            }
         }
         if announce && let Some(fallback) = transition {
             let name = self.output.chosen_name();
@@ -253,7 +269,7 @@ impl Player {
             self.toast("info", message);
         }
         self.state.output_device = Some(self.output.describe());
-        self.sync_device_profile().await;
+        self.sync_device_profile(normalized).await;
     }
 }
 

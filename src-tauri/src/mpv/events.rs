@@ -3,6 +3,7 @@
 use serde_json::Value;
 
 use super::device::{self, AudioDevice};
+use super::exclusive;
 use crate::engine::AudioParams;
 
 /// Observed properties (`observe_property`), in the order of the identifiers 1..=N.
@@ -62,6 +63,8 @@ pub enum MpvEvent {
     /// mpv may have rebuilt its filters from the file's `af` option (#364): after a seek or a
     /// loop (`playback-restart`), or with the output opened again (`audio-reconfig`).
     FiltersRebuilt,
+    /// CoreAudio did not reserve the device (#371): see `exclusive::refused`.
+    ExclusiveRefused,
     /// The IPC pipe closed (mpv stopped or crashed).
     Disconnected,
 }
@@ -74,6 +77,7 @@ pub fn parse(msg: &Value) -> Option<MpvEvent> {
         )),
         "file-loaded" => Some(MpvEvent::FileLoaded),
         "playback-restart" | "audio-reconfig" => Some(MpvEvent::FiltersRebuilt),
+        "log-message" => exclusive::refused(msg).then_some(MpvEvent::ExclusiveRefused),
         "end-file" => Some(MpvEvent::EndFile {
             reason: match msg.get("reason").and_then(Value::as_str) {
                 Some("eof") => EndReason::Eof,
@@ -194,6 +198,25 @@ mod tests {
             parse(&json!({"event":"start-file"})),
             Some(MpvEvent::StartFile(None))
         );
+    }
+
+    /// Messages read from mpv 0.42.0 on macOS 15, the device being held by another app (#371).
+    #[test]
+    fn a_device_coreaudio_did_not_reserve() {
+        let log = |prefix: &str, text: &str| {
+            parse(&json!({"event":"log-message","prefix":prefix,"level":"warn","text":text}))
+        };
+        let ao = "ao/coreaudio_exclusive";
+        assert_eq!(
+            log(ao, "failed to set hogmode (goh[33]/560492391)\n"),
+            Some(MpvEvent::ExclusiveRefused)
+        );
+        // It says more about it, once is enough.
+        assert_eq!(
+            log(ao, "error changing physical format (goh[33]/560492391)\n"),
+            None
+        );
+        assert_eq!(log("cplayer", "failed to set hogmode\n"), None);
     }
 
     #[test]

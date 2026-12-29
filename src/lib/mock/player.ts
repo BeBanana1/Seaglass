@@ -231,13 +231,15 @@ function mockEqualizer(): string | null {
 }
 state.equalizer = mockEqualizer();
 /** Like `player/exclusive.rs` and mpv: in exclusive mode the stream's format goes out as is and
- *  normalization is suspended; in shared mode, Windows imposes its mix format. */
+ *  normalization is suspended; in shared mode, Windows imposes its mix format. On macOS, only a
+ *  chosen device can be opened in exclusive mode. */
 function applyExclusive() {
-  state.exclusive = playback.exclusive;
-  if (playback.exclusive) state.normalization = null;
+  const possible = params.get("platform") !== "macos" || !state.outputDevice?.systemDefault;
+  state.exclusive = playback.exclusive && possible;
+  if (state.exclusive) state.normalization = null;
   state.deviceFormat = !state.output
     ? null
-    : playback.exclusive
+    : state.exclusive
       ? { ...state.output }
       : { format: "float", samplerate: 48000, channelCount: state.output.channelCount };
 }

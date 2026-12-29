@@ -32,10 +32,15 @@ export const fr: Overrides<Dict> = {
     closeActionNotes: { tray: "La musique continue ; ⌘Q quitte l'app." },
     shortcutNeedsModifier: "Ajoutez ⌃, ⌥ ou ⌘.",
     zoomHint: "Agrandit ou réduit tout l'affichage. Raccourcis : ⌘+, ⌘- et ⌘0.",
-    // Neither exclusive mode nor the name of the default output yet.
+    // Not for the system's default output, whose name is unknown.
     deviceProfilesHint:
-      "Volume et normalisation sont retenus pour chaque périphérique (DAC, casque, enceintes) " +
-      "et reviennent quand il redevient la sortie.",
+      "Volume, normalisation et mode exclusif sont retenus pour chaque périphérique choisi " +
+      "ci-dessus (DAC, casque, enceintes) et reviennent quand il redevient la sortie.",
+    exclusiveHint:
+      "Seaglass réserve ce périphérique et le règle sur la fréquence du titre, sans passer par " +
+      "le mixeur de macOS : le flux arrive intact si le périphérique accepte son format. Pendant " +
+      "ce temps, macOS envoie le son des autres applications vers une autre sortie, et la " +
+      "normalisation est suspendue.",
     updatesManual:
       "Seaglass ne peut pas se mettre à jour depuis cet emplacement : placez l'app dans le dossier Applications, puis ouvrez-la de là.",
   },
@@ -76,8 +81,12 @@ export const en: Overrides<Dict> = {
     shortcutNeedsModifier: "Add ⌃, ⌥ or ⌘.",
     zoomHint: "Enlarges or shrinks the whole display. Shortcuts: ⌘+, ⌘- and ⌘0.",
     deviceProfilesHint:
-      "Volume and normalization are remembered for each device (DAC, headphones, speakers) and " +
-      "come back when it is the output again.",
+      "Volume, normalization and exclusive mode are remembered for each device chosen above " +
+      "(DAC, headphones, speakers) and come back when it is the output again.",
+    exclusiveHint:
+      "Seaglass reserves this device and sets it to the rate of the track, bypassing the macOS " +
+      "mixer: the stream arrives untouched if the device accepts its format. Meanwhile, macOS " +
+      "sends the sound of other apps to another output, and normalization is suspended.",
     updatesManual:
       "Seaglass cannot update itself from this place: put the app in the Applications folder, then open it from there.",
   },
