@@ -1,0 +1,1 @@
+- Desktop: a track heard to its end no longer starts over at times with "Connection lost, retrying…" (#435).

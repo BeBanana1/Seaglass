@@ -217,10 +217,14 @@ impl Player {
         }
     }
 
-    /// Position of the loaded track, from the engine.
+    /// Position of the loaded track, from the engine. Unavailable while it closes a file, which
+    /// mpv can say before the `eof` (#435): the last value holds, or the end of the track would
+    /// look like a cut at 0 s.
     async fn on_position(&mut self, position: Option<f64>) {
+        let Some(next) = position else {
+            return;
+        };
         let prev = self.state.time_pos;
-        let next = position.unwrap_or(0.0);
         self.state.time_pos = next;
         // Repeat One (`loop-file=inf`) jumps back to 0 without changing track or queue:
         // wake remote clients immediately instead of waiting for the periodic resync (#189).
