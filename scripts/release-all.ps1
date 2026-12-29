@@ -89,11 +89,6 @@ $withMacos = (Test-MacosRelease) -and -not $SkipMacos
 $macosReady = $false
 
 # --- 2. Builds --------------------------------------------------------------------------
-# Only what this run builds goes out (#422). latest.json announces, and the GitHub release attaches,
-# every platform whose stamp is of this commit: an older build of a platform left out, or of a Mac
-# that is not ready in time, would go with the others. A platform built below gets its stamp again.
-Clear-BuildStamp 'linux'
-Clear-BuildStamp 'macos'
 # The builds write the notes of the desktop updates: they name macOS's changes only if this run
 # includes it, -SkipMacos too (release-notes.ps1). Put back afterwards: the console may be kept.
 $macosSetting = $env:SEAGLASS_MACOS_RELEASE
@@ -105,6 +100,12 @@ try {
         powershell @ps $macos -StartOnly
         if ($LASTEXITCODE -ne 0) { Fail "macOS build not started, nothing was published (or rerun with -SkipMacos)" }
     }
+    # Only what this run builds goes out (#422). latest.json announces, and the GitHub release
+    # attaches, every platform whose stamp is of this commit: an older build of a platform left out,
+    # or of a Mac that is not ready in time, would go with the others. A platform built below gets
+    # its stamp again. Without -Publish too: these builds can be published later (-PublishOnly).
+    Clear-BuildStamp 'linux'
+    Clear-BuildStamp 'macos'
     Step "Windows ${version}: build"
     powershell @ps $windows @buildArgs
     if ($LASTEXITCODE -ne 0) { Fail "Windows build failed, nothing was published" }
