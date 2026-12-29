@@ -42,13 +42,15 @@
   color: var(--accent);
 }
 
-/* Navigation: spaced text and a geometric glyph (circle, triangle, square, diamond) before
-   each entry; Settings takes the hexagon. The active page is underlined, not filled. */
+/* Navigation: spaced text and a geometric glyph (circle, triangle, square) before each entry, in
+   place of its icon. The active page is underlined, not filled. */
 :root[data-theme="desert"] .sidebar-nav > button {
-  display: flex;
-  align-items: center;
   gap: 12px;
   letter-spacing: 0.08em;
+}
+
+:root[data-theme="desert"] .sidebar-nav > button > svg {
+  display: none;
 }
 
 :root[data-theme="desert"] .sidebar-nav > button::before {
@@ -70,14 +72,6 @@
 
 :root[data-theme="desert"] .sidebar-nav > button:nth-of-type(3)::before {
   transform: scale(0.85);
-}
-
-:root[data-theme="desert"] .sidebar-nav > button:nth-of-type(4)::before {
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-}
-
-:root[data-theme="desert"] .sidebar-nav > button.settings::before {
-  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
 }
 
 :root[data-theme="desert"] :is(.sidebar-nav button.active, .sidebar-nav .pin.active) {

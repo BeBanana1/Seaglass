@@ -5,6 +5,8 @@ export const fr = {
   label: "Palette de commandes",
   empty: "Rien ne correspond.",
   searching: "Recherche…",
+  /** Last row: the Search page, with this query. */
+  allResults: (query: string) => `Voir tous les résultats pour « ${query} »`,
   hint: "↑ ↓ pour choisir, Entrée pour valider, Échap pour fermer",
   space: "Espace",
   groups: {
@@ -71,6 +73,7 @@ export const en: typeof fr = {
   label: "Command palette",
   empty: "Nothing matches.",
   searching: "Searching…",
+  allResults: (query: string) => `See all results for “${query}”`,
   hint: "↑ ↓ to choose, Enter to run, Esc to close",
   space: "Space",
   groups: {

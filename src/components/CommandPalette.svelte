@@ -1,6 +1,6 @@
 <!-- Command palette (gitea#412, desktop): a field, opened with Ctrl+K, to go to a page,
      run an action from the registry (`lib/actions.ts`) or search for a track, an album, an
-     artist or a playlist (`search` command, like the Search page). -->
+     artist or a playlist (`search` command, like the Search page, which the last row opens). -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { commands, type SearchResults } from "../lib/ipc";
@@ -11,12 +11,15 @@
     type Action,
     type ActionGroup,
   } from "../lib/actions";
+  import { isWebLink } from "../lib/links";
   import { rank } from "../lib/palette";
   import { artistNames, coverSmall, fullTitle, mediaSubtitle } from "../lib/format";
   import { modal } from "../lib/modal";
   import { closePalette, palette } from "../lib/stores/palette.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
+  import Icon from "./Icon.svelte";
+  import { searchFor } from "../views/Search.svelte";
 
   /** Delay after the last keystroke before searching for content. */
   const SEARCH_DELAY_MS = 300;
@@ -25,6 +28,8 @@
   const PER_KIND = 3;
   /** Actions shown when a query is typed. */
   const MAX_ACTIONS = 8;
+  /** Key of the row that opens the Search page. */
+  const ALL_RESULTS = "all-results";
 
   type Section = ActionGroup | "tracks" | "albums" | "artists" | "playlists";
 
@@ -48,6 +53,8 @@
   let results = $state.raw<SearchResults | null>(null);
   let searching = $state(false);
   let request = 0;
+  /** Neither the first letter nor a link, whose page opens from the last row, is searched for. */
+  const searchable = $derived(query.trim().length >= MIN_SEARCH_LENGTH && !isWebLink(query));
 
   $effect(() => {
     if (!palette.open) return;
@@ -69,7 +76,7 @@
   $effect(() => {
     const q = query.trim();
     const id = ++request;
-    if (!palette.open || q.length < MIN_SEARCH_LENGTH) {
+    if (!palette.open || !searchable) {
       results = null;
       searching = false;
       return;
@@ -77,8 +84,8 @@
     searching = true;
     const timer = setTimeout(async () => {
       try {
-        const found = await commands.search(q);
-        if (id === request) results = found;
+        const answer = await commands.search(q);
+        if (id === request) results = answer;
       } catch {
         if (id === request) results = null;
       } finally {
@@ -88,7 +95,7 @@
     return () => clearTimeout(timer);
   });
 
-  const rows = $derived.by((): Row[] => {
+  const found = $derived.by((): Row[] => {
     const q = query.trim();
     const ranked = q === "" ? actions : rank(actions, q).slice(0, MAX_ACTIONS);
     const out: Row[] = ranked.map(({ action, label }) => ({
@@ -142,6 +149,22 @@
       });
     }
     return out;
+  });
+
+  /** What matches, then the way to the full results (#467): the header has no other one. */
+  const rows = $derived.by((): Row[] => {
+    const q = query.trim();
+    if (q === "") return found;
+    const all: Row = {
+      key: ALL_RESULTS,
+      section: null,
+      label: t.palette.allResults(q),
+      run: () => {
+        searchFor(q);
+        openRoute({ name: "search" });
+      },
+    };
+    return [...found, all];
   });
 
   // The list changes under the selection: start again from the first row.
@@ -217,6 +240,9 @@
         onkeydown={onKeydown}
       />
       <ul class="palette-list" id="palette-list" role="listbox" bind:this={list}>
+        {#if found.length === 0 && searchable && !searching}
+          <li class="palette-empty" role="presentation">{t.palette.empty}</li>
+        {/if}
         {#each rows as row, index (row.key)}
           {#if row.section && row.section !== rows[index - 1]?.section}
             <li class="palette-section" role="presentation">{t.palette.groups[row.section]}</li>
@@ -225,12 +251,14 @@
             id="palette-row-{index}"
             class="palette-row"
             class:active={index === active}
+            class:all={row.key === ALL_RESULTS}
             role="option"
             aria-selected={index === active}
             data-index={index}
             onmousemove={() => (active = index)}
             onclick={() => choose(row)}
           >
+            {#if row.key === ALL_RESULTS}<Icon name="search" size={16} />{/if}
             {#if row.image !== undefined}
               {#if row.image}
                 <img
@@ -252,9 +280,6 @@
             {#if row.shortcut}<kbd>{row.shortcut}</kbd>{/if}
           </li>
         {/each}
-        {#if rows.length === 0 && !searching}
-          <li class="palette-empty" role="presentation">{t.palette.empty}</li>
-        {/if}
         {#if searching}
           <li class="palette-empty" role="presentation">{t.palette.searching}</li>
         {/if}
@@ -328,6 +353,11 @@
     padding: 6px 10px;
     border-radius: var(--radius);
     cursor: pointer;
+  }
+
+  /* Apart from the group above it, which it does not belong to. */
+  .palette-row.all {
+    margin-top: 6px;
   }
 
   .palette-row.active {

@@ -30,22 +30,20 @@ import info from "@phosphor-icons/core/assets/regular/info.svg?raw";
 import jam from "@phosphor-icons/core/assets/regular/users.svg?raw";
 import library from "@phosphor-icons/core/assets/regular/books.svg?raw";
 import link from "@phosphor-icons/core/assets/regular/link.svg?raw";
-import lyrics from "@phosphor-icons/core/assets/regular/microphone.svg?raw";
+import lyrics from "@phosphor-icons/core/assets/regular/chat-centered-text.svg?raw";
 import miniPlayer from "@phosphor-icons/core/assets/regular/picture-in-picture.svg?raw";
 import moon from "@phosphor-icons/core/assets/regular/moon.svg?raw";
 import more from "@phosphor-icons/core/assets/regular/dots-three.svg?raw";
-import next from "@phosphor-icons/core/assets/regular/skip-forward.svg?raw";
 import pin from "@phosphor-icons/core/assets/regular/push-pin.svg?raw";
 import playlistAdd from "@phosphor-icons/core/assets/regular/list-plus.svg?raw";
 import playNext from "@phosphor-icons/core/assets/regular/queue.svg?raw";
-import previous from "@phosphor-icons/core/assets/regular/skip-back.svg?raw";
 import queue from "@phosphor-icons/core/assets/regular/playlist.svg?raw";
 import quiz from "@phosphor-icons/core/assets/regular/question.svg?raw";
 import radio from "@phosphor-icons/core/assets/regular/broadcast.svg?raw";
 import remove from "@phosphor-icons/core/assets/regular/minus.svg?raw";
 import repeat from "@phosphor-icons/core/assets/regular/repeat.svg?raw";
 import search from "@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw";
-import settings from "@phosphor-icons/core/assets/regular/sliders-horizontal.svg?raw";
+import settings from "@phosphor-icons/core/assets/regular/gear-six.svg?raw";
 import shuffle from "@phosphor-icons/core/assets/regular/shuffle.svg?raw";
 import sort from "@phosphor-icons/core/assets/regular/sort-ascending.svg?raw";
 import star from "@phosphor-icons/core/assets/regular/star.svg?raw";
@@ -89,11 +87,9 @@ export const regularIcons: RawIconMap = {
   miniPlayer,
   moon,
   more,
-  next,
   pin,
   playlistAdd,
   playNext,
-  previous,
   queue,
   quiz,
   radio,

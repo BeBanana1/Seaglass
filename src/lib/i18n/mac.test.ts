@@ -31,7 +31,7 @@ describe("macOS strings", () => {
   it("leave the other systems' strings alone", () => {
     expect(dictionary("en", false).common.settingsHint).toBe("Settings (Ctrl+,)");
     expect(dictionary("en", true).common.settingsHint).toBe("Settings (⌘,)");
-    expect(dictionary("en", true).common.about).toBe(dictionary("en", false).common.about);
+    expect(dictionary("en", true).common.logout).toBe(dictionary("en", false).common.logout);
   });
 });
 
