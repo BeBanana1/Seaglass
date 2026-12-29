@@ -105,18 +105,25 @@
 
   // Android (#191): fade in a top scrim once the cover view scrolls under `.top-actions`.
   let scrolled = $state(false);
+  // Exactly at the top: the finger going down closes the view (#439). Further down, even by 1 px, it
+  // scrolls.
+  let atTop = $state(true);
+  /** Share of the 8 px sentinel in view that counts as all of it: less than a tenth of a pixel off. */
+  const WHOLE = 0.99;
   let scrollerEl = $state<HTMLElement>();
   let sentinelEl = $state<HTMLElement>();
   $effect(() => {
     if (!platform.mobile || sheet || !scrollerEl || !sentinelEl) {
       scrolled = false;
+      atTop = true;
       return;
     }
     const observer = new IntersectionObserver(
       ([entry]) => {
         scrolled = !entry.isIntersecting;
+        atTop = entry.intersectionRatio >= WHOLE;
       },
-      { root: scrollerEl, threshold: 0 },
+      { root: scrollerEl, threshold: [0, WHOLE] },
     );
     observer.observe(sentinelEl);
     return () => observer.disconnect();
@@ -132,7 +139,7 @@
   aria-modal="true"
   aria-label={t.views.nowPlaying.title}
   use:modal={null}
-  use:swipe={{ enabled: platform.mobile && !sheet && !scrolled, down: onClose, after: "out" }}
+  use:swipe={{ enabled: platform.mobile && !sheet && atTop, down: onClose, after: "out" }}
 >
   <Backdrop context="nowplaying" />
   <!-- gitea#399, #11: hand-picked soundtrack (backend list), the view goes widescreen. The bars stay
@@ -182,7 +189,7 @@
   {:else}
     <div
       class="scroller"
-      class:at-top={!scrolled}
+      class:at-top={atTop}
       class:with-panel={anyOpen}
       class:two-panels={bothOpen}
       bind:this={scrollerEl}

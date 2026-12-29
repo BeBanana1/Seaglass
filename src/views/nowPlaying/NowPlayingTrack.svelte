@@ -51,6 +51,7 @@
       left: hasNext ? skipNext : undefined,
       right: skipPrevious,
       after: "through",
+      key: track.id,
     }}
   >
     {#if track.album.coverUrl}

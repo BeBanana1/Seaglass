@@ -33,9 +33,13 @@ export interface SwipeOptions {
   down?: () => void;
   /** Where the element goes after a swipe that triggers (always back to its place otherwise):
    *  - `back` (default): to its place;
-   *  - `through`: out on that side, then in from the other one (another track takes its place);
+   *  - `through`: out on that side, then in from the other one (another track takes its place),
+   *    or back from the same side if `key` has not changed;
    *  - `out`: out, and the action comes once it is there (a view that closes). */
   after?: "back" | "through" | "out";
+  /** What the element shows (a track's id), for `through`: Previous may only restart the track, and
+   *  only the backend knows. */
+  key?: unknown;
 }
 
 export function swipe(node: HTMLElement, options: SwipeOptions) {
@@ -100,9 +104,11 @@ export function swipe(node: HTMLElement, options: SwipeOptions) {
       release();
       run();
     } else if (after === "through") {
+      const before = opts.key;
       run();
       // The screen's width: nothing of the element is left in sight when it changes side.
       glide(window.innerWidth, () => {
+        if (before !== undefined && opts.key === before) return release();
         // To the other side at once, without the transition, then in.
         node.classList.remove("swipe-release");
         place(-window.innerWidth);

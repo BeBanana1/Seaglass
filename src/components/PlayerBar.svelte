@@ -27,11 +27,12 @@
 
   const track = $derived(player.currentTrack);
 
+  // On their own: `player.state` changes 4 times per second, these two almost never.
+  const repeat = $derived(player.state.repeat);
+  const blindTest = $derived(player.state.blindTest);
   /** Next track (#444), if the setting shows it. */
   const next = $derived(
-    ui.settings.showNextTrack
-      ? nextInBar(queue.view, player.state.repeat, player.state.blindTest)
-      : null,
+    ui.settings.showNextTrack ? nextInBar(queue.view, repeat, blindTest) : null,
   );
   const nextText = $derived.by(() => {
     if (!next) return "";

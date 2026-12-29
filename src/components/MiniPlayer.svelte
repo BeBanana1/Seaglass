@@ -52,17 +52,20 @@
       left: hasNext ? skipNext : undefined,
       right: skipPrevious,
       after: "through",
+      key: track.id,
     }}
   >
-    <button class="mini-open" onclick={onOpenNowPlaying} aria-label={t.player.openNowPlaying}>
-      <span class="mini-cover">
-        {#if track.album.coverUrl}<img src={coverSmall(track.album)} alt="" />{/if}
-      </span>
-      <span class="mini-meta">
-        <span class="mini-title">{fullTitle(track)}</span>
-        <span class="mini-artist">{track.artists.map((a) => a.name).join(", ")}</span>
-      </span>
-    </button>
+    <div class="mini-track">
+      <button class="mini-open" onclick={onOpenNowPlaying} aria-label={t.player.openNowPlaying}>
+        <span class="mini-cover">
+          {#if track.album.coverUrl}<img src={coverSmall(track.album)} alt="" />{/if}
+        </span>
+        <span class="mini-meta">
+          <span class="mini-title">{fullTitle(track)}</span>
+          <span class="mini-artist">{track.artists.map((a) => a.name).join(", ")}</span>
+        </span>
+      </button>
+    </div>
     <LikeButton {track} size={20} />
     {#if handoff.linked || isRemote}
       <button
@@ -160,7 +163,20 @@
     text-align: left;
   }
 
-  /* The cover and the title follow the finger (`--swipe-x`, set by `swipe`), not the buttons. */
+  /* The cover and the title follow the finger (`--swipe-x`, set by `swipe`), not the buttons:
+     cut at the edge of their own area, they never pass over them. */
+  .mini-track {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  /* Inside, or the area would cut the ring. */
+  .mini-track .mini-open:focus-visible {
+    outline-offset: -2px;
+  }
+
   .mini-player.swipeable {
     touch-action: pan-y;
   }

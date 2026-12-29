@@ -346,6 +346,28 @@ describe("swipe to change track or close (#439)", () => {
     expect(row.vars.size).toBe(0);
   });
 
+  it("through: back from the same side when the same track is still there", () => {
+    const places: string[] = [];
+    const options: SwipeOptions = { enabled: true, right: onSwipe, after: "through", key: 1 };
+    use(options);
+    const set = row.style.setProperty;
+    row.style.setProperty = (name, value) => {
+      if (name === "--swipe-x") places.push(value);
+      return set(name, value);
+    };
+    // Previous only restarted the track: `key` does not change.
+    drag([100, 100], [300, 100]);
+    vi.runAllTimers();
+    expect(places.slice(-2)).toEqual([`${SCREEN}px`, "0px"]);
+    expect(places).not.toContain(`${-SCREEN}px`);
+    // Another track, known while the element is on its way out.
+    onSwipe.mockImplementation(() => action.update({ ...options, key: 2 }));
+    drag([100, 100], [300, 100]);
+    vi.runAllTimers();
+    expect(places.slice(-3)).toEqual([`${SCREEN}px`, `${-SCREEN}px`, "0px"]);
+    expect(row.vars.size).toBe(0);
+  });
+
   it("through: a new swipe takes over from the previous one", () => {
     use({ left, after: "through" });
     drag([300, 100], [100, 100]);
