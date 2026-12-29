@@ -49,7 +49,9 @@ export class SettingsState {
 
   /** macOS (#371): exclusive mode only opens a device chosen here, not the system's default. */
   get exclusiveNeedsDevice(): boolean {
-    return this.exclusiveSupport === "chosenDevice" && !this.playback?.audioDevice;
+    // Not while the settings are being read: a device may be chosen.
+    if (this.playback === null) return false;
+    return this.exclusiveSupport === "chosenDevice" && !this.playback.audioDevice;
   }
 
   /** Exclusive mode (gitea#245) on, for the output chosen. */

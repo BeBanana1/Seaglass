@@ -3,6 +3,7 @@
 use super::*;
 use crate::mpv::AudioDevice;
 use crate::player::normalize::Normalization;
+use crate::store::Store;
 
 fn dac() -> AudioDevice {
     AudioDevice {
@@ -109,6 +110,108 @@ async fn where_it_needs_a_chosen_device_the_default_output_stays_shared() {
     );
     assert!(!rig.player.state.exclusive);
     assert_eq!(rig.player.state.normalization, Some(-6.0));
+}
+
+/// The device about to be opened keeps shared mode in its own profile: it is not reserved, not even
+/// for a moment, nor the filters set twice. On Windows too.
+#[tokio::test]
+async fn a_device_whose_profile_is_shared_is_never_reserved() {
+    for support in [ExclusiveSupport::ChosenDevice, ExclusiveSupport::AnyDevice] {
+        let on = |device: Option<AudioDevice>, exclusive| PlaybackSettings {
+            device_profiles: true,
+            audio_device: device,
+            exclusive,
+            normalization: Normalization::Track,
+            ..PlaybackSettings::default()
+        };
+        let mut rig = Rig::supporting(support, |s| *s = on(Some(speakers()), false))
+            .play(&[1])
+            .await;
+        rig.event(Event::Devices(vec![speakers(), dac()])).await;
+        // The DAC takes the settings of the speakers, then exclusive mode is turned on for it.
+        rig.cmd(Cmd::SetPlaybackSettings(on(Some(dac()), false)))
+            .await;
+        rig.cmd(Cmd::SetPlaybackSettings(on(Some(dac()), true)))
+            .await;
+        let store = Arc::new(Store::in_memory().unwrap());
+        rig.player.store = Some(Arc::clone(&store));
+        rig.ops();
+
+        // Settings › Playback sends what it knows: the settings of the DAC, on the speakers.
+        let settings = on(Some(speakers()), true);
+        settings.save(&store).unwrap();
+        rig.cmd(Cmd::SetPlaybackSettings(settings)).await;
+        let ops = rig.ops();
+        assert_eq!(
+            about_the_output(&ops),
+            [Op::Exclusive(false), Op::OutputDevice(speakers().id)],
+            "{support:?}"
+        );
+        assert_eq!(filters_set(&ops), 1, "{ops:?}");
+        assert!(!rig.player.state.exclusive);
+        assert_eq!(rig.player.state.normalization, Some(-6.0));
+        rig.player.last_profile_save.take().unwrap().await.unwrap();
+        assert!(!PlaybackSettings::try_load(&store).unwrap().exclusive);
+
+        // Back to the DAC: opened, then reserved.
+        rig.cmd(Cmd::SetPlaybackSettings(on(Some(dac()), false)))
+            .await;
+        let ops = rig.ops();
+        assert_eq!(
+            about_the_output(&ops),
+            [Op::OutputDevice(dac().id), Op::Exclusive(true)]
+        );
+        assert_eq!(filters_set(&ops), 1, "{ops:?}");
+        assert_eq!(rig.player.state.normalization, None);
+        rig.player.last_profile_save.take().unwrap().await.unwrap();
+        assert!(PlaybackSettings::try_load(&store).unwrap().exclusive);
+    }
+}
+
+/// Same from the system's default output, where the setting waits (macOS).
+#[tokio::test]
+async fn leaving_the_default_output_does_not_reserve_a_shared_device() {
+    let on = |device: Option<AudioDevice>, exclusive| PlaybackSettings {
+        device_profiles: true,
+        audio_device: device,
+        exclusive,
+        ..PlaybackSettings::default()
+    };
+    let mut rig = Rig::supporting(ExclusiveSupport::ChosenDevice, |s| {
+        *s = on(Some(speakers()), false);
+    })
+    .play(&[1])
+    .await;
+    rig.event(Event::Devices(vec![speakers(), dac()])).await;
+    for settings in [
+        on(Some(dac()), false),
+        on(Some(dac()), true),
+        on(None, true),
+    ] {
+        rig.cmd(Cmd::SetPlaybackSettings(settings)).await;
+    }
+    assert!(!rig.player.state.exclusive);
+    rig.ops();
+
+    rig.cmd(Cmd::SetPlaybackSettings(on(Some(speakers()), true)))
+        .await;
+    assert_eq!(
+        about_the_output(&rig.ops()),
+        [Op::OutputDevice(speakers().id)]
+    );
+    // The DAC still has its own.
+    rig.cmd(Cmd::SetPlaybackSettings(on(Some(dac()), false)))
+        .await;
+    assert_eq!(
+        about_the_output(&rig.ops()),
+        [Op::OutputDevice(dac().id), Op::Exclusive(true)]
+    );
+}
+
+fn filters_set(ops: &[Op]) -> usize {
+    ops.iter()
+        .filter(|op| matches!(op, Op::CurrentFilters(_)))
+        .count()
 }
 
 /// What was asked of the output, in order, among the other operations of a change of settings.

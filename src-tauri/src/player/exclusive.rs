@@ -54,12 +54,17 @@ impl Player {
     /// track, or puts it back.
     pub(super) async fn set_exclusive(&mut self, wanted: bool) {
         self.exclusive_wanted = wanted;
-        self.apply_exclusive(self.exclusive_here()).await;
+        let on = wanted && self.exclusive_support.allows(self.output.applied());
+        self.apply_exclusive(on).await;
     }
 
-    /// Asked for, and possible on the output in use.
-    pub(super) fn exclusive_here(&self) -> bool {
-        self.exclusive_wanted && self.exclusive_support.allows(self.output.applied())
+    /// For an output about to be opened: what its device's profile says, if it has one
+    /// (`sync_device_profile` then applies the rest), else the setting.
+    pub(super) fn exclusive_next(&self) -> bool {
+        let device = self.output.in_use();
+        let wanted = self.profiles.exclusive_of(device.as_deref());
+        wanted.unwrap_or(self.exclusive_wanted)
+            && self.exclusive_support.allows(self.output.applied())
     }
 
     /// Applied live: mpv reopens the output, a tiny gap is normal.

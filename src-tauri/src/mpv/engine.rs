@@ -305,7 +305,7 @@ pub fn translate(ev: MpvEvent) -> Option<Event> {
             Property::Pause(p) => Event::Paused(p),
             Property::PausedForCache(b) => Event::Buffering(b),
             Property::AudioParams(a) => Event::Format(a),
-            Property::CurrentAo(ao) => Event::Driver(ao),
+            Property::CurrentAo(ao) => Event::Driver(ao.map(super::exclusive::driver)),
             Property::IdleActive(i) => Event::Idle(i),
             Property::AudioDeviceList(list) => Event::Devices(list),
             Property::AudioOutParams(a) => Event::DeviceFormat(a),
@@ -449,6 +449,17 @@ mod tests {
         );
         assert_eq!(translate(MpvEvent::FileLoaded), Some(Event::Loaded));
         assert_eq!(translate(MpvEvent::Disconnected), Some(Event::Stopped));
+        for (ao, driver) in [
+            ("wasapi", "wasapi"),
+            ("coreaudio", "coreaudio"),
+            ("coreaudio_exclusive", "coreaudio"),
+        ] {
+            assert_eq!(
+                prop(Property::CurrentAo(Some(ao.into()))),
+                Some(Event::Driver(Some(driver.into())))
+            );
+        }
+        assert_eq!(prop(Property::CurrentAo(None)), Some(Event::Driver(None)));
     }
 
     #[test]

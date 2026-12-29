@@ -105,6 +105,15 @@ impl Profiles {
         }
     }
 
+    /// Exclusive mode in the profile that `switch` would apply for this device, if it has one.
+    pub(super) fn exclusive_of(&self, id: Option<&str>) -> Option<bool> {
+        if !self.enabled || self.device.as_deref() == id {
+            return None;
+        }
+        let entry = self.entries.iter().find(|e| Some(e.id.as_str()) == id)?;
+        Some(entry.profile.exclusive)
+    }
+
     /// Turned on or off in Settings. When turned on, the settings in effect become the
     /// current device's profile (without applying anything). Returns `true` if the profiles
     /// changed.
@@ -178,7 +187,8 @@ impl Player {
         DeviceProfile {
             volume: self.state.volume,
             normalization: self.normalizer.mode,
-            exclusive: self.state.exclusive,
+            // The setting: `state.exclusive` may already be the one of the device being opened.
+            exclusive: self.exclusive_wanted,
             equalizer: self.equalizer.settings.device_choice(),
         }
     }
@@ -204,7 +214,10 @@ impl Player {
     /// Output possibly changed (list, choice, fallback): applies the profile of the device
     /// now in use. Normalization, exclusive mode and equalizer live in the playback
     /// settings: they are saved again, and the UI rereads them on `playback-settings`.
-    pub(super) async fn sync_device_profile(&mut self) {
+    ///
+    /// `normalized`: normalization applied before the output changed, which may have suspended it
+    /// or put it back. The filters are set again here, once, profile included.
+    pub(super) async fn sync_device_profile(&mut self, normalized: Normalization) {
         let id = self.output.in_use();
         let current = self.device_profile();
         let (profile, changed) = self.profiles.switch(id.as_deref(), current);
@@ -212,6 +225,9 @@ impl Player {
             self.persist_profiles = true;
         }
         let Some(profile) = profile else {
+            if self.normalizer.effective() != normalized {
+                self.refresh_filters().await;
+            }
             return;
         };
         tracing::info!("output profile applied");
@@ -222,8 +238,13 @@ impl Player {
         }
         let mut equalizer = self.equalizer.settings.clone();
         equalizer.apply_device_choice(profile.equalizer);
-        self.set_sound(profile.normalization, equalizer.clone(), profile.exclusive)
-            .await;
+        self.set_sound_after(
+            normalized,
+            profile.normalization,
+            equalizer.clone(),
+            profile.exclusive,
+        )
+        .await;
         if profile.normalization == current.normalization
             && profile.exclusive == current.exclusive
             && profile.equalizer == current.equalizer

@@ -8,6 +8,15 @@ pub fn arg(exclusive: bool) -> String {
     format!("--audio-exclusive={}", if exclusive { "yes" } else { "no" })
 }
 
+/// `current-ao` as shown in the signal path, which gives the mode apart: on CoreAudio, exclusive
+/// mode is an output of its own (#371).
+pub fn driver(ao: String) -> String {
+    match ao.as_str() {
+        "coreaudio_exclusive" => "coreaudio".into(),
+        _ => ao,
+    }
+}
+
 /// True for the `log-message` by which mpv says that CoreAudio did not reserve the device (#371),
 /// held by another app for example. Only a warning for mpv (`ao_coreaudio_exclusive.c`): it plays
 /// on, without any sound, and no event says so. `scripts/macos-smoke.sh` checks the words.
