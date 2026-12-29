@@ -63,7 +63,11 @@ reopened. On Wayland only the size was checked, with the GTK window above.
 
 On Wayland an app does not choose its position: the window can only grow downwards, so the lyrics
 always open below (`on_wayland`). This is the case of the AppImage too: linuxdeploy's GTK hook has
-its `GDK_BACKEND=x11` line commented out.
+its `GDK_BACKEND=x11` line commented out. The environment alone does not tell which display GTK
+opened: without `WAYLAND_DISPLAY`, libwayland still tries `wayland-0`, and with
+`GDK_BACKEND=wayland,x11` in an X11 session GTK falls back to X11. So `compositor_answers` connects
+to the socket, as libwayland does. Compared with the display GTK really opens, for 11 combinations
+of the two variables and `XDG_RUNTIME_DIR` (2026-12-29).
 
 ## Building and testing in WSL
 

@@ -33,10 +33,15 @@
 
   onMount(() => {
     let alive = true;
-    const listening = events.onMiniPlayerLyrics(placeLyrics);
+    /** The lyrics changed since: the side asked for at the start may be the former one. */
+    let changed = false;
+    const listening = events.onMiniPlayerLyrics((side) => {
+      changed = true;
+      placeLyrics(side);
+    });
     void (async () => {
       const side = await listening.then(() => commands.miniPlayerLyrics()).catch(() => null);
-      if (alive) placeLyrics(side);
+      if (alive && !changed) placeLyrics(side);
     })();
     void (async () => {
       await Promise.all([initLanguage(), initUi(), initPlayer(), initLikes()]);

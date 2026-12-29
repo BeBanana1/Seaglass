@@ -20,6 +20,7 @@ use tauri::{
     AppHandle, Emitter, LogicalSize, LogicalUnit, Manager, PhysicalPosition, PixelUnit, WebviewUrl,
     WebviewWindow, WebviewWindowBuilder, WindowSizeConstraints,
 };
+use tokio::sync::oneshot;
 
 pub use placement::LyricsSide;
 use placement::{Area, WIDTH, corner, height, offset, screen_of, side};
@@ -136,11 +137,19 @@ fn side_at(app: &AppHandle, controls: (i32, i32), scale: f64) -> LyricsSide {
 
 #[cfg(target_os = "linux")]
 fn grows_downwards_only() -> bool {
-    let var = |name| std::env::var(name).ok();
-    placement::on_wayland(
-        var("GDK_BACKEND").as_deref(),
-        var("WAYLAND_DISPLAY").as_deref(),
-    )
+    let backends = std::env::var("GDK_BACKEND").ok();
+    placement::on_wayland(backends.as_deref(), compositor_answers())
+}
+
+/// Is there a Wayland compositor where GTK looks for one? `WAYLAND_DISPLAY` alone does not tell:
+/// without it, libwayland still tries `wayland-0`.
+#[cfg(target_os = "linux")]
+fn compositor_answers() -> bool {
+    use std::{env::var_os, os::unix::net::UnixStream, path::Path};
+
+    let name = var_os("WAYLAND_DISPLAY").unwrap_or_else(|| "wayland-0".into());
+    var_os("XDG_RUNTIME_DIR")
+        .is_some_and(|dir| UnixStream::connect(Path::new(&dir).join(name)).is_ok())
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -206,18 +215,19 @@ async fn open(app: &AppHandle) -> tauri::Result<()> {
 /// Opens or closes the lyrics around the controls, which do not move on the screen. On the main
 /// thread, so that nothing comes between the size and the position.
 fn show_lyrics(mini: &WebviewWindow, open: bool) -> tauri::Result<()> {
-    let mut lyrics = lyrics();
-    if lyrics.is_some() == open {
+    // Never locked for longer than a read or a write: changing the window sends it messages on this
+    // same thread, and their handlers may need the side too.
+    if lyrics().is_some() == open {
         return Ok(());
     }
     let scale = mini.scale_factor()?;
-    let (x, y) = controls(position(&mini.as_ref().window())?, *lyrics, scale);
+    let (x, y) = controls_now(&mini.as_ref().window())?;
     let next = open.then(|| side_at(mini.app_handle(), (x, y), scale));
     // The page first: it attaches the controls to the edge that stays, so that they do not jump
     // when the window changes.
     mini.emit_to(LABEL, LYRICS_EVENT, next)?;
     // What the page now shows, even if the window did not follow: the button must still work.
-    *lyrics = next;
+    *lyrics() = next;
     let size = LogicalSize::new(WIDTH, height(next));
     reshape(mini, (x, y - offset(next, scale)), size)
 }
@@ -265,6 +275,12 @@ fn position(mini: &tauri::Window) -> tauri::Result<PhysicalPosition<i32>> {
     }
 }
 
+/// Where the controls are on the screen now. On the main thread, where the window and the side of
+/// its lyrics change together.
+fn controls_now(mini: &tauri::Window) -> tauri::Result<(i32, i32)> {
+    Ok(controls(position(mini)?, *lyrics(), mini.scale_factor()?))
+}
+
 /// Top left corner of the controls in a window at this position.
 fn controls(window: PhysicalPosition<i32>, lyrics: Option<LyricsSide>, scale: f64) -> (i32, i32) {
     (window.x, window.y + offset(lyrics, scale))
@@ -281,11 +297,14 @@ pub fn open_in_background(app: &AppHandle) {
 }
 
 /// The mini player closes (its button, Alt+F4, main window shown again): its
-/// position is kept, off the main thread, and the main window comes back.
+/// position is kept, off the main thread, and the main window comes back. Only the saving waits: by
+/// then the mini player may be open again, with its lyrics on the other side.
 pub(crate) fn on_close_requested(window: &tauri::Window) {
     let app = window.app_handle();
-    let (position, scale, kept) = (position(window), window.scale_factor(), app.clone());
-    tauri::async_runtime::spawn_blocking(move || remember_position(&kept, position, scale));
+    if let Ok(controls) = controls_now(window) {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || remember_position(&app, controls));
+    }
     tray::reveal_main(app);
 }
 
@@ -293,21 +312,14 @@ pub(crate) fn on_close_requested(window: &tauri::Window) {
 /// position is kept, since its closing does not go through `CloseRequested`. Right away: the
 /// process ends after this.
 pub(crate) fn on_exit(app: &AppHandle) {
-    if let Some(mini) = app.get_webview_window(LABEL) {
-        let window = mini.as_ref().window();
-        remember_position(app, position(&window), window.scale_factor());
+    if let Some(mini) = app.get_webview_window(LABEL)
+        && let Ok(controls) = controls_now(&mini.as_ref().window())
+    {
+        remember_position(app, controls);
     }
 }
 
-fn remember_position(
-    app: &AppHandle,
-    position: tauri::Result<PhysicalPosition<i32>>,
-    scale: tauri::Result<f64>,
-) {
-    let (Ok(position), Ok(scale)) = (position, scale) else {
-        return;
-    };
-    let controls = controls(position, *lyrics(), scale);
+fn remember_position(app: &AppHandle, controls: (i32, i32)) {
     update(app, |prefs| prefs.position = Some(controls));
 }
 
@@ -346,21 +358,33 @@ pub async fn mini_player_lyrics() -> CmdResult<Option<LyricsSide>> {
     Ok(*lyrics())
 }
 
-/// Opens or closes the lyrics area; its side comes back through `mini-player-lyrics`.
+/// Opens or closes the lyrics area; its side comes back through `mini-player-lyrics`. What is saved
+/// is the state of the window at that time, not `open`: two quick clicks are shown in order, but
+/// their savings may run in any order.
 #[tauri::command]
 pub async fn set_mini_player_lyrics(app: AppHandle, open: bool) -> CmdResult<()> {
-    if let Some(mini) = app.get_webview_window(LABEL) {
-        let window = mini.clone();
-        mini.run_on_main_thread(move || {
-            if let Err(e) = show_lyrics(&window, open) {
-                tracing::warn!("mini player lyrics not shown: {e}");
-            }
-        })
-        .map_err(err)?;
+    // Sent by this window only: closed since, there is nothing to change.
+    let Some(mini) = app.get_webview_window(LABEL) else {
+        return Ok(());
+    };
+    let (shown, wait) = oneshot::channel();
+    let window = mini.clone();
+    mini.run_on_main_thread(move || {
+        if let Err(e) = show_lyrics(&window, open) {
+            tracing::warn!("mini player lyrics not shown: {e}");
+        }
+        let _ = shown.send(());
+    })
+    .map_err(err)?;
+    // An error: the app quits, without running it.
+    if wait.await.is_err() {
+        return Ok(());
     }
-    tauri::async_runtime::spawn_blocking(move || update(&app, |prefs| prefs.lyrics = open))
-        .await
-        .map_err(err)
+    tauri::async_runtime::spawn_blocking(move || {
+        update(&app, |prefs| prefs.lyrics = lyrics().is_some());
+    })
+    .await
+    .map_err(err)
 }
 
 #[cfg(test)]

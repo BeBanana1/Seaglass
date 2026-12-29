@@ -119,13 +119,15 @@ fn physical(logical: f64, scale: f64) -> i32 {
 }
 
 /// Does GTK draw on Wayland? An app does not choose its position there, so a window can only grow
-/// downwards. GTK takes Wayland first when there is one, unless `GDK_BACKEND` names another.
+/// downwards. GTK takes the first backend of `GDK_BACKEND` that opens, `*` (the default) trying
+/// Wayland before X11. `compositor`: there is one to open; X11 is assumed to be there.
 #[cfg(any(target_os = "linux", test))]
-pub(super) fn on_wayland(gdk_backend: Option<&str>, wayland_display: Option<&str>) -> bool {
-    match gdk_backend.and_then(|list| list.split(',').next()) {
-        Some(first) if !first.is_empty() && first != "*" => first == "wayland",
-        _ => wayland_display.is_some_and(|name| !name.is_empty()),
-    }
+pub(super) fn on_wayland(gdk_backend: Option<&str>, compositor: bool) -> bool {
+    let first = gdk_backend
+        .unwrap_or("*")
+        .split(',')
+        .find(|name| matches!(*name, "wayland" | "x11" | "*"));
+    compositor && first != Some("x11")
 }
 
 #[cfg(test)]
@@ -211,12 +213,16 @@ mod tests {
 
     #[test]
     fn wayland_is_the_default_of_gtk_when_present() {
-        assert!(on_wayland(None, Some("wayland-0")));
-        assert!(on_wayland(Some("wayland,x11"), Some("wayland-0")));
-        assert!(on_wayland(Some("*"), Some("wayland-0")));
+        for backends in [None, Some("*"), Some("wayland"), Some("wayland,x11")] {
+            assert!(on_wayland(backends, true), "{backends:?}");
+            // An X11 session: GTK falls back to it.
+            assert!(!on_wayland(backends, false), "{backends:?}");
+        }
         // X11 asked for, through XWayland.
-        assert!(!on_wayland(Some("x11"), Some("wayland-0")));
-        assert!(!on_wayland(None, None));
-        assert!(!on_wayland(Some(""), Some("")));
+        assert!(!on_wayland(Some("x11"), true));
+        assert!(!on_wayland(Some("x11,wayland"), true));
+        assert!(!on_wayland(Some("x11,*"), true));
+        // Not a backend of this GTK: skipped.
+        assert!(on_wayland(Some("mir,wayland"), true));
     }
 }
