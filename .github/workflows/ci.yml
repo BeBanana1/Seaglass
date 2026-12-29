@@ -128,9 +128,9 @@ jobs:
       # bundled into what ships, and the e2e package has its own lockfile. The website's is
       # audited by the `site` job, which is not required: an Astro advisory does not block
       # an app PR.
-      # RUSTSEC-2026-0724 (`zbus`, Linux only): fixed in the version the app uses. Ignored for
-      # `zbus` 4.4.0 alone, which is in the lock file but never compiled (#424). When to remove
-      # it: docs/audits.md.
+      # RUSTSEC-2026-0724, 0740 (`zbus`) and 0741 (`zvariant`), Linux only: fixed in the versions
+      # the app uses. Ignored for `zbus` 4.4.0 and its `zvariant` 4.2.0 alone, which are in the
+      # lock file but never compiled (#424). When to remove them: docs/audits.md.
       # Before the wait below: it needs no system library.
       - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
         with:
@@ -139,7 +139,8 @@ jobs:
         run: |
           pnpm audit --ignore-registry-errors
           pnpm --dir e2e audit --ignore-registry-errors
-          cargo audit --file src-tauri/Cargo.lock --ignore RUSTSEC-2026-0724
+          cargo audit --file src-tauri/Cargo.lock \
+            --ignore RUSTSEC-2026-0724 --ignore RUSTSEC-2026-0740 --ignore RUSTSEC-2026-0741
 
       # Gives up by itself after 10 min (scripts/ci-apt.sh); the limit here is only a safety net.
       - name: System libraries (wait)
