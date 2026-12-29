@@ -192,6 +192,16 @@ async fn read_frame<R: AsyncRead + Unpin>(read: &mut R) -> std::io::Result<Frame
     Ok(Frame { op, payload })
 }
 
+/// Connection to a fake Discord that takes everything and says nothing, with its end.
+#[cfg(test)]
+pub(super) async fn connected() -> (Connection<tokio::io::DuplexStream>, tokio::io::DuplexStream) {
+    let (client, mut discord) = tokio::io::duplex(MAX_FRAME);
+    let ready = encode(OP_FRAME, &json!({ "evt": "READY" }));
+    discord.write_all(&ready).await.unwrap();
+    let conn = Connection::handshake(client, "1").await.unwrap();
+    (conn, discord)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

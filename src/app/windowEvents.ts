@@ -9,6 +9,7 @@ import { trackInfo } from "../lib/stores/trackInfo.svelte";
 import { menu } from "../lib/stores/menu.svelte";
 import { picker } from "../lib/stores/playlistPicker.svelte";
 import { platform } from "../lib/platform.svelte";
+import { dialogOpen } from "../lib/modal";
 import { pressed } from "../lib/shortcuts";
 import { appWindow, setFullscreen } from "../lib/stores/window.svelte";
 import { openTidalLink } from "../lib/links";
@@ -81,14 +82,15 @@ export function onKeydown(shell: Shell, e: KeyboardEvent) {
     e.preventDefault();
     if (platform.mobile) runAction("go.search");
     else togglePalette();
-  } else if (e.key === "/" && !typing) {
+  } else if (e.key === "/" && !typing && !dialogOpen()) {
     e.preventDefault();
     runAction("go.search");
   } else if (shortcut === "selectAll" && !typing && !shell.nowPlayingOpen && !menu.open) {
     // Multiple selection (gitea#332): the whole shown (filtered) list; without a track list on
     // the page, Ctrl+A keeps its usual meaning.
     if (selection.selectAll()) e.preventDefault();
-  } else if (e.key === " " && !typing && !target?.closest("button")) {
+  } else if (e.key === " " && !typing && !target?.closest("button, select")) {
+    // Space presses the focused button and opens the focused list (#412).
     e.preventDefault();
     // Not through `runAction`: with no track loaded, Space still goes to the backend.
     void commands.togglePause().catch(() => {});

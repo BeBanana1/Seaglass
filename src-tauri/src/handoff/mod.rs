@@ -271,7 +271,7 @@ pub async fn push(link: &Link, player: &mpsc::Sender<Cmd>) -> Result<bool, Strin
         .send(Cmd::GetState(tx))
         .await
         .map_err(|_| stopped())?;
-    let was_playing = !rx.await.map_err(|_| stopped())?.paused;
+    let was_playing = !rx.await.map_err(|_| stopped())?.waits_for_play();
     let (tx, rx) = oneshot::channel();
     player
         .send(Cmd::TakeHandoff(tx))

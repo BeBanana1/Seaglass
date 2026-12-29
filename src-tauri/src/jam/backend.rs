@@ -133,8 +133,8 @@ impl Backend for AppBackend {
             None
         };
         Ok(Snapshot {
+            paused: player.waits_for_play(),
             now: player.track,
-            paused: player.paused,
             position: player.time_pos,
             manual: queue.manual,
             upcoming: queue.upcoming,

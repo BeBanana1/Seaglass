@@ -24,6 +24,35 @@ async fn a_stream_cut_short_starts_again_where_it_stopped() {
     assert_eq!(rig.ops(), [play(1, 80.0)]);
 }
 
+/// mpv may say the position is unavailable before it says the file ended (#435).
+#[tokio::test]
+async fn a_natural_end_whose_position_goes_first_is_not_a_cut() {
+    let mut rig = Rig::preloaded(&[1, 2]).await;
+    rig.at(LENGTH - 0.2).await;
+    rig.event(Event::Position(None)).await;
+    rig.event(Event::Ended(End::Eof)).await;
+    assert_eq!(rig.toasts(), [""; 0], "no connection was lost");
+    assert_eq!(rig.ops(), [], "the engine moves to the preloaded track");
+
+    rig.event(Event::Advanced).await;
+    assert_eq!(rig.ops(), [Op::DropPrevious]);
+    assert_eq!(rig.shown(), Some(2));
+    assert_eq!(rig.player.state.time_pos, 0.0);
+}
+
+#[tokio::test]
+async fn a_cut_whose_position_goes_first_starts_again_where_it_stopped() {
+    let mut rig = Rig::preloaded(&[1, 2]).await;
+    rig.at(80.0).await;
+    rig.event(Event::Position(None)).await;
+    rig.event(Event::Ended(End::Eof)).await;
+    assert_eq!(rig.toasts(), ["info"]);
+
+    retry(&mut rig).await;
+    rig.resolve().await;
+    assert_eq!(rig.ops(), [Op::Stop, play(1, 80.0)]);
+}
+
 #[tokio::test]
 async fn a_stream_that_ends_early_twice_at_the_same_place_is_refused() {
     let mut rig = Rig::playing(&[1, 2]).await;

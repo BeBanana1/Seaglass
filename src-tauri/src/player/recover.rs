@@ -20,7 +20,9 @@ fn restart_allowed(last: Option<Instant>, now: Instant) -> bool {
 impl Player {
     pub(super) async fn on_engine_stopped(&mut self) {
         let issue = engine::diagnose().unwrap_or(MpvIssue::Stopped);
-        let was_playing = self.loaded && !self.state.paused;
+        // A track being resolved is one the user just asked for (#407). A pause drops the load,
+        // so `paused` only says how the previous track was.
+        let was_playing = self.state.loading || (self.loaded && !self.state.paused);
         self.log_close();
         self.engine = Err(issue.message().into());
         self.loaded = false;
@@ -28,6 +30,7 @@ impl Player {
         self.next.forget();
         self.preloading = false;
         self.state.loading = false;
+        self.state.buffering = false;
         self.pending_start = None;
         // A try after a lost connection would find nothing to load into (#238).
         self.network.on_load();
@@ -87,6 +90,9 @@ impl Player {
                 Err(e) => tracing::error!("cannot restart mpv: {e}"),
             }
         }
+        // No engine is left to say that nothing plays: without this, the position and the media
+        // controls went on as if it did (#407).
+        self.state.paused = true;
         self.state.mpv_issue = Some(issue);
         self.toast("error", issue.message().into());
     }

@@ -118,12 +118,16 @@
     openMenu({ ...menuPosition(e, focused ?? row), entries: entries(), from: focused, owner: row });
   }
 
+  /** On a button or a link of the row, which does its own thing. */
+  const onControl = (e: MouseEvent) =>
+    e.target instanceof Element && e.target.closest("button, a, input") !== null;
+
   // Android (gitea#24): a tap on the row starts the track (double click on desktop), outside
   // buttons and links. A long press emits `contextmenu` and opens the menu.
   // Multiple selection (gitea#332): Ctrl+click and Shift+click on desktop; on Android, during
   // a selection, a tap checks or unchecks instead of playing.
   function onTap(e: MouseEvent) {
-    if ((e.target as HTMLElement).closest("button, a, input")) return;
+    if (onControl(e)) return;
     if (onSelect && !platform.mobile && (e.ctrlKey || e.metaKey || e.shiftKey)) {
       onSelect(e.shiftKey ? "extend" : "toggle");
       return;
@@ -131,6 +135,11 @@
     if (!platform.mobile) return;
     if (selecting && onSelect) onSelect("toggle");
     else onPlay?.();
+  }
+
+  // Two quick clicks on a button of the row are not a double click on the row (#411).
+  function onDblclick(e: MouseEvent) {
+    if (!platform.mobile && !selecting && !onControl(e)) onPlay?.();
   }
 
   // Shift+click must not select the text between two rows.
@@ -176,7 +185,7 @@
   aria-posinset={place?.index}
   aria-setsize={place?.of}
   aria-current={active ? "true" : undefined}
-  ondblclick={platform.mobile || selecting ? undefined : onPlay}
+  ondblclick={onDblclick}
   onclick={onTap}
   onmousedown={onMousedown}
   oncontextmenu={onContextmenu}

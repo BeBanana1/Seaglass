@@ -126,8 +126,12 @@ impl Player {
             }
         } else {
             self.state.time_pos = secs;
-            // Otherwise Play would start the last track over (`resume_position`).
-            self.state.ended = false;
+            // Otherwise Play would start the last track over (`resume_position`). Still nothing
+            // plays: without `ended`, `paused` says it (`waits_for_play`, #404).
+            if self.state.ended {
+                self.state.ended = false;
+                self.state.paused = true;
+            }
             if self.state.loading {
                 self.pending_start = Some(secs);
             }

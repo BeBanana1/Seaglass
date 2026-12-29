@@ -217,10 +217,14 @@ impl Player {
         }
     }
 
-    /// Position of the loaded track, from the engine.
+    /// Position of the loaded track, from the engine. Unavailable while it closes a file, which
+    /// mpv can say before the `eof` (#435): the last value holds, or the end of the track would
+    /// look like a cut at 0 s.
     async fn on_position(&mut self, position: Option<f64>) {
+        let Some(next) = position else {
+            return;
+        };
         let prev = self.state.time_pos;
-        let next = position.unwrap_or(0.0);
         self.state.time_pos = next;
         // Repeat One (`loop-file=inf`) jumps back to 0 without changing track or queue:
         // wake remote clients immediately instead of waiting for the periodic resync (#189).
@@ -252,12 +256,11 @@ impl Player {
                 s.set_cached(cached);
                 self.on_position(position).await;
             }
-            Event::Duration(d) if current => {
-                s.duration = d.unwrap_or(0.0);
-                // Unavailable between two files (after the `eof`): the last value holds.
-                if let Some(d) = d {
-                    self.network.set_engine_duration(d);
-                }
+            // Unavailable while a file closes or between two files: ignored below, the last value
+            // holds. The play log takes the end of the track from it.
+            Event::Duration(Some(d)) if current => {
+                s.duration = d;
+                self.network.set_engine_duration(d);
             }
             // After a gapless transition, the engine sends the new track's value: a drop is
             // always applied (`set_cached`).

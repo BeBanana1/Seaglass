@@ -108,3 +108,16 @@ async fn turned_off_the_queue_just_ends() {
     assert!(rig.player.state.ended);
     assert!(rig.player.radio_task.is_none());
 }
+
+/// Play from the remote or from a Jam guest, who are told that nothing plays (#404).
+#[tokio::test]
+async fn play_after_the_end_starts_the_last_track_over() {
+    let mut rig = Rig::playing(&[1]).await;
+    rig.ended().await;
+    assert!(rig.player.state.waits_for_play());
+    rig.ops();
+    rig.cmd(Cmd::SetPaused(false)).await;
+    rig.resolve().await;
+    assert_eq!(rig.ops(), [play(1, 0.0)]);
+    assert!(!rig.player.state.waits_for_play());
+}

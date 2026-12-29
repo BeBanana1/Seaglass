@@ -102,9 +102,22 @@ async fn play_after_the_end_of_the_queue_starts_where_the_user_moved_to() {
     let mut rig = Rig::playing(&[1]).await;
     rig.ended().await;
     rig.cmd(Cmd::Seek(42.0)).await;
+    // Until then, still nothing plays: the remote and the guests keep Play (#404).
+    assert!(rig.player.state.waits_for_play());
     rig.cmd(Cmd::TogglePause).await;
     rig.resolve().await;
     assert_eq!(rig.ops(), [play(1, 42.0)]);
+    assert!(!rig.player.state.waits_for_play());
+}
+
+/// The engine closes the file (#435): the length shown, and the one the play log ends at, hold.
+#[tokio::test]
+async fn an_unavailable_duration_changes_nothing() {
+    let mut rig = Rig::playing(&[1, 2]).await;
+    rig.event(Event::Duration(None)).await;
+    assert_eq!(rig.player.state.duration, LENGTH);
+    rig.at(NEAR_END).await;
+    assert!(rig.player.preloading, "the next track is still preloaded");
 }
 
 #[tokio::test]
