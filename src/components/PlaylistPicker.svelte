@@ -3,7 +3,7 @@
   // Opened by `openPlaylistPicker` (lib/stores/playlistPicker.svelte.ts).
   import { commands, type PlaylistSummary } from "../lib/ipc";
   import { t } from "../lib/i18n.svelte";
-  import { library, loadLibrary } from "../lib/stores/library.svelte";
+  import { refreshLibrary } from "../lib/stores/library.svelte";
   import {
     closePlaylistPicker,
     notePlaylistChange,
@@ -82,7 +82,7 @@
   function changed(uuid?: string) {
     if (uuid) notePlaylistChange(uuid);
     // The library counters changed (and the list, after a creation).
-    if (library.playlists.items) loadLibrary("playlists", true);
+    refreshLibrary("playlists");
   }
 
   function done(uuid: string) {

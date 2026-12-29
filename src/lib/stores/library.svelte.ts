@@ -23,6 +23,9 @@ interface Slot<T> {
   loading: boolean;
   /** The last read failed: `items` may be out of date, and is read again at the next visit. */
   stale: boolean;
+  /** A refresh was asked during the read in progress, which may have started before the change
+   *  that asks for it: one more read follows (#425). */
+  again: boolean;
 }
 
 /** `items` is only ever replaced whole: `raw`, otherwise each field read on thousands of tracks goes
@@ -34,6 +37,7 @@ class TabSlot<T> implements Slot<T> {
   error = $state<string | null>(null);
   loading = $state(false);
   stale = $state(false);
+  again = false;
 }
 
 const empty = <T>(): Slot<T> => new TabSlot<T>();
@@ -77,7 +81,11 @@ const loaders: Record<LibraryTab, Loader> = {
  * changed since (#309). An error on that read leaves the copy shown, with a toast. */
 export async function loadLibrary(tab: LibraryTab, force = false) {
   const slot = library[tab];
-  if (slot.loading || (slot.items && !slot.stale && !force)) return;
+  if (slot.loading) {
+    slot.again ||= force;
+    return;
+  }
+  if (slot.items && !slot.stale && !force) return;
   slot.loading = true;
   slot.error = null;
   let revision: string | null = null;
@@ -102,7 +110,15 @@ export async function loadLibrary(tab: LibraryTab, force = false) {
     else slot.error = String(e);
   } finally {
     slot.loading = false;
+    const again = slot.again && library[tab] === slot;
+    slot.again = false;
+    if (again) void loadLibrary(tab, true);
   }
+}
+
+/** Reads the tab again after a change made in the app, if it was read or is being read. */
+export function refreshLibrary(tab: LibraryTab) {
+  if (library[tab].items || library[tab].loading) void loadLibrary(tab, true);
 }
 
 function apply(slot: Slot<unknown>, result: unknown[] | LibraryList<unknown>) {

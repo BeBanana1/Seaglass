@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../ipc", () => ({ commands: mocks, events: {} }));
 
-const { clearLibrary, library, loadLibrary } = await import("./library.svelte");
+const { clearLibrary, library, loadLibrary, refreshLibrary } = await import("./library.svelte");
 
 const list = (...items: TrackEntry[]): LibraryList<TrackEntry> => ({
   items: structuredClone(items),
@@ -74,6 +74,41 @@ describe("loadLibrary", () => {
     expect(library.tracks.items).toBe(fresh.items);
     await loadLibrary("tracks");
     expect(mocks.libraryTracks).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the list once more when a refresh was asked during a read (#425)", async () => {
+    mocks.cachedLibrary.mockResolvedValue(null);
+    let answer: (read: LibraryList<TrackEntry>) => void = () => {};
+    mocks.libraryTracks.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const fresh = list(a, b);
+    mocks.libraryTracks.mockResolvedValue(fresh);
+    const first = loadLibrary("tracks");
+    await vi.waitFor(() => expect(mocks.libraryTracks).toHaveBeenCalledOnce());
+    // Two changes and a visit of the tab: one read is enough for all of them.
+    refreshLibrary("tracks");
+    refreshLibrary("tracks");
+    void loadLibrary("tracks");
+    answer(list(b));
+    await first;
+    await vi.waitFor(() => expect(library.tracks.items).toBe(fresh.items));
+    await vi.waitFor(() => expect(library.tracks.loading).toBe(false));
+    expect(mocks.libraryTracks).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not read again for an account that signed out (#425)", async () => {
+    mocks.cachedLibrary.mockResolvedValue(null);
+    let fail: (error: unknown) => void = () => {};
+    mocks.libraryTracks.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    const first = loadLibrary("tracks");
+    await vi.waitFor(() => expect(mocks.libraryTracks).toHaveBeenCalledOnce());
+    refreshLibrary("tracks");
+    clearLibrary();
+    fail("not signed in");
+    await first;
+    expect(mocks.libraryTracks).toHaveBeenCalledOnce();
+    // A tab never opened is read when it is opened.
+    refreshLibrary("tracks");
+    expect(mocks.libraryTracks).toHaveBeenCalledOnce();
   });
 
   it("replaces it when something changed, and keeps it after an error", async () => {

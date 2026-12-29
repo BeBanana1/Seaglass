@@ -16,7 +16,7 @@
   import { keptAgain } from "../lib/importKept";
   import { t } from "../lib/i18n.svelte";
   import { go } from "../lib/stores/nav.svelte";
-  import { library, loadLibrary } from "../lib/stores/library.svelte";
+  import { refreshLibrary } from "../lib/stores/library.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { platform } from "../lib/platform.svelte";
   import PageHeader from "../components/PageHeader.svelte";
@@ -110,7 +110,7 @@
       if (alive) pushToast({ level: "error", message: String(e) });
     } finally {
       // Even after a failure: the playlist may exist, without all its tracks (#294).
-      if (library.playlists.items) loadLibrary("playlists", true);
+      refreshLibrary("playlists");
       if (alive) creating = false;
     }
   }
