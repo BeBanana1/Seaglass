@@ -95,6 +95,23 @@ async fn a_track_the_network_refuses_is_tried_again_rather_than_skipped() {
     assert_eq!(rig.shown(), Some(1));
 }
 
+/// Its queue goes away with the former account: the engine keeps nothing to show (#408, #418).
+#[tokio::test]
+async fn another_account_stops_the_engine_while_a_try_waits() {
+    let mut rig = Rig::playing(&[1]).await;
+    rig.at(80.0).await;
+    rig.event(Event::Ended(End::Network(None))).await;
+    let request = rig.player.load_req;
+    rig.ops();
+    let (reply, _done) = tokio::sync::oneshot::channel();
+    rig.cmd(Cmd::ForgetAccount(reply)).await;
+    let ops = rig.ops();
+    assert!(ops.contains(&Op::Stop));
+    assert!(!ops.iter().any(|op| matches!(op, Op::Interrupt { .. })));
+    rig.cmd(Cmd::RetryConnection(request)).await;
+    assert!(rig.player.state.paused && !rig.player.state.loading);
+}
+
 #[tokio::test]
 async fn pause_drops_the_pending_try_and_play_starts_it_at_once() {
     let mut rig = Rig::playing(&[1]).await;

@@ -264,9 +264,14 @@ impl Player {
         }
     }
 
-    /// Pause while a try is pending: no try, paused at that position. The engine is told apart
-    /// (`interrupt_engine`).
-    pub(super) fn cancel_connection_retry(&mut self) {
+    /// Pause while a try is pending: no try, paused at that position, and the engine knows (#418).
+    pub(super) async fn cancel_connection_retry(&mut self) {
+        self.drop_connection_retry();
+        self.interrupt_engine(true).await;
+    }
+
+    /// Same without a word to the engine, for a caller that stops it itself.
+    pub(super) fn drop_connection_retry(&mut self) {
         self.network.on_load();
         self.network.episode = None;
         self.load_req += 1;

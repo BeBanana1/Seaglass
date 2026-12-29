@@ -15,7 +15,7 @@ impl Player {
         // The same track played next is another listen, to announce and count again.
         self.listen = Default::default();
         // Answers and tries on their way are for the former queue. Paused, nothing loading anymore.
-        self.cancel_connection_retry();
+        self.drop_connection_retry();
         self.preload_req += 1;
         self.offer_req += 1;
         let tasks = [

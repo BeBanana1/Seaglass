@@ -43,8 +43,7 @@ impl Player {
     /// cancels the load (#269).
     pub(super) async fn toggle_pause(&mut self) {
         if self.network.pending() {
-            self.cancel_connection_retry();
-            self.interrupt_engine(true).await;
+            self.cancel_connection_retry().await;
         } else if self.loaded {
             self.engine_op(Op::TogglePause).await;
         } else if self.state.loading {
@@ -60,8 +59,7 @@ impl Player {
     pub(super) async fn set_paused(&mut self, paused: bool) {
         if self.network.pending() {
             if paused {
-                self.cancel_connection_retry();
-                self.interrupt_engine(true).await;
+                self.cancel_connection_retry().await;
             } else if let Some(id) = self.queue.current() {
                 // `loading` is set while the try waits: checked first, or Play would be
                 // taken for one during a load and ignored (#289).
