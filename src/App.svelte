@@ -198,6 +198,9 @@
 
   const route = $derived(current());
 
+  /** Where the name in the header leads (#484): signed out, there is no home page. */
+  const brandTarget = $derived(shell.signedIn ? t.common.nav.home : t.common.signInPage);
+
   // gitea#399: on April 1st, the version is written in Roman numerals.
   const version = $derived(
     `v${eggs.date === "aprilFools" ? romanVersion(__APP_VERSION__) : __APP_VERSION__}`,
@@ -244,8 +247,8 @@
           <button
             class="brand display"
             onclick={shell.goHome}
-            aria-label={t.common.brandLabel}
-            title={t.common.nav.home}
+            aria-label={t.common.brandLabel(brandTarget)}
+            title={brandTarget}
           >
             Seaglass<EggMark />
           </button>
