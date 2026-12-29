@@ -9,7 +9,7 @@ use crate::handoff::remote::RemoteControlState;
 use crate::i18n::{tr, trf};
 use crate::player::sleep::SleepRequest;
 use crate::player::volume::Volume;
-use crate::player::{Cmd, PlaySource, PlayerState, QueuePart, QueueView, Repeat, ShuffleMode};
+use crate::player::{Cmd, PlaySource, PlayerState, QueuePart, QueueView, Repeat};
 use crate::tidal::models::TrackId;
 
 const MAX_CONTEXT_LEN: usize = 10_000;
@@ -217,9 +217,10 @@ pub async fn set_shuffle(state: State<'_, AppState>, enabled: bool) -> CmdResult
     send_cmd(&state, Cmd::SetShuffle(enabled)).await
 }
 
+/// Suggestions mixed into the list (#379), shuffled or not (#438).
 #[tauri::command]
-pub async fn set_shuffle_mode(state: State<'_, AppState>, mode: ShuffleMode) -> CmdResult<()> {
-    send_cmd(&state, Cmd::SetShuffleMode(mode)).await
+pub async fn set_suggestions(state: State<'_, AppState>, enabled: bool) -> CmdResult<()> {
+    send_cmd(&state, Cmd::SetSuggestions(enabled)).await
 }
 
 #[tauri::command]

@@ -25,15 +25,17 @@ impl Player {
                 shuffle,
                 source,
             } => {
-                if let Some(on) = shuffle {
-                    self.queue.set_shuffle(on, &mut self.rng);
-                }
                 let start = if shuffle == Some(true) && !ids.is_empty() {
                     self.rng.random_range(0..ids.len())
                 } else {
                     start
                 };
                 let started = self.queue.set_context(ids, start, source, &mut self.rng);
+                // After the list: an album takes suggestions once shuffled, counted from the track
+                // that starts here, not from the one that played.
+                if let Some(on) = shuffle {
+                    self.queue.set_shuffle(on, &mut self.rng);
+                }
                 if let Some(id) = started {
                     self.on_queue_changed().await;
                     self.load_current(id, 0.0);
@@ -125,7 +127,7 @@ impl Player {
                 queue.set_shuffle(on, &mut self.rng);
                 self.on_queue_changed().await;
             }
-            Cmd::SetShuffleMode(mode) => self.set_shuffle_mode(mode).await,
+            Cmd::SetSuggestions(on) => self.set_suggestions(on).await,
             Cmd::SetRepeat(repeat) => {
                 self.main_queue_mut().set_repeat(repeat);
                 self.apply_loop_file().await;
@@ -159,7 +161,7 @@ impl Player {
                     self.invalidate_next().await;
                 }
                 self.radio.enabled = settings.auto_radio;
-                self.set_suggestion_interval(settings.suggestion_interval);
+                self.suggestions.every = settings.suggestion_interval;
                 self.pause_on_unplug = settings.pause_on_unplug;
                 self.apply_cache_size(settings.cache_size).await;
                 // Per-device profiles (gitea#416): normalization and exclusive mode are noted
@@ -247,7 +249,6 @@ impl Player {
         self.note_listen();
         self.log_position();
         self.maybe_preload();
-        self.maybe_request_suggestion();
         self.blind_on_position().await;
     }
 

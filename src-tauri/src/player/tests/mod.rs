@@ -147,14 +147,18 @@ impl Rig {
     }
 
     async fn after(&mut self) {
-        self.player.emit();
-        self.player.sync_takeover();
+        self.settle();
         // Events the actor sends itself (`invalidate_next`).
         while let Ok(event) = self.events.try_recv() {
             self.player.handle_event(event).await;
-            self.player.emit();
-            self.player.sync_takeover();
+            self.settle();
         }
+    }
+
+    fn settle(&mut self) {
+        self.player.keep_suggesting();
+        self.player.emit();
+        self.player.sync_takeover();
     }
 
     async fn at(&mut self, position: f64) {

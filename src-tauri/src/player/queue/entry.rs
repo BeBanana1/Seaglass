@@ -14,7 +14,7 @@ pub(super) enum Origin {
     Manual,
     /// Neither: track of a context replaced since, or current track after "Clear queue".
     Detached,
-    /// Suggested during a shuffle (#379). Never written as such, see `WrittenEntry`.
+    /// Suggested between two tracks of the list (#379). Never written as such, see `WrittenEntry`.
     Suggested,
 }
 

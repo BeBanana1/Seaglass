@@ -48,9 +48,9 @@ pub struct PlayerState {
     /// The next track is preloaded in the engine (2-entry window).
     pub next_ready: bool,
     pub shuffle: bool,
-    /// The shuffle comes with suggestions, now or the next time it is on (#390); `None` on a mix or
-    /// a radio, which take none: the shuffle button then has two positions.
-    pub shuffle_suggestions: Option<bool>,
+    /// Suggested tracks are mixed into the list, shuffled or not (#438); `None` where it takes
+    /// none (mix, radio, album played in order): the choice made before stays for the next list.
+    pub suggestions: Option<bool>,
     pub repeat: Repeat,
     pub has_previous: bool,
     pub has_next: bool,
@@ -187,7 +187,7 @@ pub struct QueueView {
     pub radio: Option<Track>,
     /// Where the current track comes from ("Playing from", gitea#124), if it comes from the context.
     pub source: Option<PlaySource>,
-    /// The current track was suggested during the shuffle (#379): it is not in the list.
+    /// The current track was suggested (#379): it is not in the list.
     pub suggested_now: bool,
     /// So is the first track of `upcoming`.
     pub suggested_next: bool,

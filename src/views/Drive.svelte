@@ -12,7 +12,7 @@
   import { openMenu } from "../lib/stores/menu.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { coverSmall, fullTitle } from "../lib/format";
-  import { nextShuffle, suggesting } from "../lib/shuffle";
+  import { suggestionsLabel, toggleSuggestions } from "../lib/suggestions";
   import { pinLabel, pinRoute, playPin } from "../lib/pins";
   import type { Route } from "../lib/stores/nav.svelte";
   import { t } from "../lib/i18n.svelte";
@@ -32,7 +32,6 @@
       : s.loading || s.buffering,
   );
   const shuffle = $derived(isRemote ? !!rv?.shuffle : s.shuffle);
-  const suggestions = $derived(!isRemote && suggesting(s));
   const hasNext = $derived(isRemote ? !!rv?.hasNext : s.hasNext);
   const tiles = $derived(ui.settings.pins.slice(0, MAX_DRIVE_TILES));
   /** Tile whose playback is being prepared (tracks of the source are loading). */
@@ -41,7 +40,7 @@
   const toggleShuffle = () =>
     isRemote
       ? void sendRemote({ kind: "shuffle", enabled: !shuffle })
-      : void commands.setShuffleMode(nextShuffle(s));
+      : void commands.setShuffle(!shuffle);
   const prev = () => (isRemote ? void sendRemote({ kind: "previous" }) : void commands.previous());
   const togglePlay = () =>
     isRemote
@@ -124,19 +123,26 @@
       <Icon name="close" size={26} />
     </button>
     <span class="drive-title">{t.drive.open}</span>
+    <!-- The remote control knows nothing of the suggestions. -->
+    {#if !isRemote}
+      <button
+        class="drive-mode"
+        class:on={s.suggestions}
+        onclick={toggleSuggestions}
+        aria-disabled={s.suggestions === null}
+        aria-label={suggestionsLabel(s.suggestions)}
+      >
+        <Icon name="sparkle" size={26} />
+      </button>
+    {/if}
     <button
-      class="drive-shuffle"
+      class="drive-mode"
       class:on={shuffle}
       onclick={toggleShuffle}
       disabled={isRemote && !rv}
-      aria-label={suggestions
-        ? t.player.shuffleSuggestions
-        : shuffle
-          ? t.player.shuffleOn
-          : t.player.shuffleOff}
+      aria-label={shuffle ? t.player.shuffleOn : t.player.shuffleOff}
     >
       <Icon name="shuffle" size={26} />
-      {#if suggestions}<span class="drive-suggestions"><Icon name="sparkle" size={14} /></span>{/if}
     </button>
   </div>
 
@@ -233,11 +239,11 @@
   .drive-top {
     display: flex;
     align-items: center;
-    justify-content: space-between;
   }
 
   .drive-close,
-  .drive-shuffle {
+  .drive-mode {
+    flex: none;
     display: grid;
     place-items: center;
     width: 56px;
@@ -246,22 +252,18 @@
     color: var(--text-muted);
   }
 
-  .drive-shuffle {
-    position: relative;
-  }
-
-  .drive-shuffle.on {
+  .drive-mode.on {
     color: var(--accent);
   }
 
-  .drive-suggestions {
-    position: absolute;
-    top: 9px;
-    right: 7px;
-    display: grid;
+  .drive-mode[aria-disabled="true"] {
+    opacity: 0.35;
   }
 
   .drive-title {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
     font-family: var(--meta-family);
     font-size: 13px;
     font-weight: 600;

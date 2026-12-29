@@ -37,7 +37,7 @@ Current version: see [`VERSION`](VERSION); what's new in [`CHANGELOG.md`](CHANGE
 - Sleep timer, also at the end of an album, playlist or queue.
 - Queue: original context, "Play next", "Add to queue", shuffle, repeat (all / one track), previous, save the queue as a playlist, "Undo" button after a removal.
 - Queue, position and volume restored at startup, optional resume of playback on launch.
-- Track radio, mixes, automatic radio at the end of the queue, optional suggestions mixed into a shuffled list.
+- Track radio, mixes, automatic radio at the end of the queue, optional suggestions mixed into a list.
 - **Playback handoff and remote control** between the computer and the Android app ("Resume here", "Continue on the computer", plus controlling the linked computer's playback, queue and volume — including hardware volume keys — directly from the Android app through a unified device picker), end-to-end encrypted. Remote control works on the local network; handoff and the shared history also go through the relay.
 - Android, screen off: the audio chip decodes AAC when it can (offload), and the player puts little load on the CPU (measurements in "Compared with the official app").
 

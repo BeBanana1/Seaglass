@@ -20,7 +20,7 @@ radio: Track | null,
  */
 source: PlaySource | null, 
 /**
- * The current track was suggested during the shuffle (#379): it is not in the list.
+ * The current track was suggested (#379): it is not in the list.
  */
 suggestedNow: boolean, 
 /**

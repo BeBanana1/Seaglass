@@ -59,6 +59,7 @@ function render(state) {
     now.append(el("div", "muted", t.nothing));
   }
   renderVolume(state.volume);
+  forgetOldVote(state);
   renderSkip(state);
   followLyrics(state);
   // Host rules (gitea#288): additions suspended, limit per guest, albums.
@@ -171,11 +172,22 @@ async function sendVolume() {
 }
 
 // --- Vote to skip (gitea#433) ---------------------------------------------------------
-// One vote per track: the page remembers the track it voted for, the count comes back
-// via the stream.
+// One vote per play of a track: the page remembers which one it voted for, the count comes
+// back via the stream.
 
 const SKIP_KEY = "seaglass-jam-skip";
-let skipVotedFor = Number(sessionStorage.getItem(SKIP_KEY)) || null;
+let skipVotedFor = sessionStorage.getItem(SKIP_KEY);
+
+/** What a vote is for (#431): the host tells the plays of a track apart (`play`). A version up to
+ * 0.7.0 does not: its track alone, forgotten below as soon as the page sees another one. */
+const votedPlay = (trackId, play) => `${trackId}:${play ?? ""}`;
+
+function forgetOldVote(state) {
+  if (skipVotedFor === null || !state.now || !state.skip) return;
+  if (skipVotedFor === votedPlay(state.now.id, state.skip.play)) return;
+  skipVotedFor = null;
+  sessionStorage.removeItem(SKIP_KEY);
+}
 
 function renderSkip(state) {
   const box = $("guest-skip");
@@ -184,7 +196,7 @@ function renderSkip(state) {
   if (box.hidden) return;
   $("skip-count").textContent = t.skipCount(skip.votes, skip.needed);
   const button = $("skip");
-  const voted = skipVotedFor === state.now.id;
+  const voted = skipVotedFor === votedPlay(state.now.id, skip.play);
   button.textContent = voted ? t.skipVoted : t.skip;
   button.disabled = voted;
 }
@@ -202,8 +214,8 @@ async function voteSkip() {
     if (!lostAccess(e)) toast(message(e.kind));
     return;
   }
-  skipVotedFor = trackId;
-  sessionStorage.setItem(SKIP_KEY, String(trackId));
+  skipVotedFor = votedPlay(trackId, res.play);
+  sessionStorage.setItem(SKIP_KEY, skipVotedFor);
   if (res.skipped) toast(t.skipped);
   if (lastState) renderSkip(lastState);
 }

@@ -73,6 +73,12 @@ impl Blocks {
         };
     }
 
+    fn allows(&self, track: &Track) -> bool {
+        self.sets
+            .lock()
+            .is_ok_and(|sets| sets.as_ref().is_none_or(|s| s.allows(track)))
+    }
+
     /// Removes blocked tracks and those of a blocked artist (main or featured).
     fn retain(&self, tracks: &mut Vec<Track>) {
         if let Ok(guard) = self.sets.lock()
@@ -136,6 +142,12 @@ impl TidalClient {
         self.for_account(since, || self.blocks.set(target, blocked))
             .await;
         Ok(())
+    }
+
+    /// `track` was not blocked since it was offered: from what is in memory, without reading the
+    /// lists.
+    pub fn still_allows(&self, track: &Track) -> bool {
+        self.blocks.allows(track)
     }
 
     /// `tracks` without what is blocked. The lists are read on the first call; if they

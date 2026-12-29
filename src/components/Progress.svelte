@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ArrowSeek } from "../lib/arrowSeek";
   import { commands } from "../lib/ipc";
   import { followPosition, player } from "../lib/stores/player.svelte";
   import {
@@ -18,6 +19,8 @@
   let position = $state(0);
   /** Value being dragged: the bar no longer follows playback while it is held. */
   let dragging = $state<number | null>(null);
+  /** An arrow key moves the bar: a single seek once it is released (#414). */
+  const arrows = new ArrowSeek();
   /** Optimistic position kept after releasing in remote mode until SSE confirms or times out. */
   let pending = $state<number | null>(null);
   let pendingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -53,6 +56,7 @@
   });
   const s = $derived(player.state);
   const hasTrack = $derived(isRemote ? !!rv?.now : !!s.track);
+  const trackId = $derived((isRemote ? rv?.now?.id : s.track?.id) ?? 0);
   const duration = $derived(isRemote ? (rv?.duration ?? 0) : s.duration);
   const shown = $derived(dragging ?? pending ?? position);
   /** August 1st (gitea#399): the bar follows the second hand of a station clock, stop included.
@@ -72,6 +76,32 @@
   /** Last seconds of the track, when the next one is preloaded (same 30 s threshold as
    *  the actor): a simple marker the themes can show (Session, gitea#339). */
   const ending = $derived(duration > ENDING_SECONDS && duration - shown <= ENDING_SECONDS);
+
+  function onKeydown(e: KeyboardEvent) {
+    const playing = { position: shown, duration, track: trackId };
+    const to = arrows.press(e, playing, performance.now());
+    if (to !== null) dragging = to;
+  }
+
+  function onKeyup(e: KeyboardEvent) {
+    const to = arrows.release(e, trackId, performance.now());
+    if (to !== null) void seekTo(to);
+  }
+
+  /** Tab pressed before the arrow is released: the bar stays where it led. */
+  function onBlur() {
+    const to = arrows.leave(trackId, performance.now());
+    if (to !== null) void seekTo(to);
+    else dragging = null;
+  }
+
+  // Another track starts while an arrow is held: it led to a position of the one before.
+  $effect(() => {
+    void trackId;
+    if (!arrows.held) return;
+    arrows.forget();
+    dragging = null;
+  });
 
   async function seekTo(value: number) {
     dragging = null;
@@ -103,9 +133,14 @@
       aria-label={t.player.position}
       aria-valuetext={t.player.positionOf(shownText, formatTime(duration))}
       oninput={(e) => (dragging = e.currentTarget.valueAsNumber)}
-      onchange={(e) => seekTo(e.currentTarget.valueAsNumber)}
+      onchange={(e) => {
+        arrows.forget();
+        void seekTo(e.currentTarget.valueAsNumber);
+      }}
+      onkeydown={onKeydown}
+      onkeyup={onKeyup}
       onpointercancel={() => (dragging = null)}
-      onblur={() => (dragging = null)}
+      onblur={onBlur}
     />
   </div>
   <span class="time mono">{formatTime(duration)}</span>

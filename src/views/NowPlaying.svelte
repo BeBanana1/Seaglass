@@ -32,7 +32,7 @@
   const manualList = $derived(isRemote ? remoteControl.manualTracks : queue.view.manual);
   const upcomingList = $derived(isRemote ? remoteControl.upcomingTracks : queue.view.upcoming);
   const upNext = $derived([...manualList, ...upcomingList].slice(0, 5));
-  /** Index in `upNext` of the suggestion mixed into the shuffle (#379), -1 without one. */
+  /** Index in `upNext` of the suggestion mixed into the list (#379), -1 without one. */
   const suggestedAt = $derived(!isRemote && queue.view.suggestedNext ? manualList.length : -1);
 
   /** Plays track `i` of `upNext` (gitea#167): manual queue first, then the rest of the context. */

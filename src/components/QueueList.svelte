@@ -12,6 +12,7 @@
   import TrackRow from "./TrackRow.svelte";
   import { eggs } from "../lib/eggs/eggs.svelte";
   import { keyboardMove, Reorder } from "../lib/reorder.svelte";
+  import { sameButton, type RowButtons } from "../lib/rowFocus";
   import { touchReorder } from "../lib/touch-reorder";
   import { platform } from "../lib/platform.svelte";
   import { guestOf } from "../lib/stores/jam.svelte";
@@ -50,34 +51,44 @@
   }
 
   async function clear() {
+    // The button goes away with the tracks.
+    focusList(() => !clearable);
     try {
       await commands.clearQueue();
       pushUndoToast(t.player.queueCleared, undo);
     } catch (e) {
+      pendingFocus = null;
       pushToast({ level: "error", message: String(e) });
     }
   }
 
   async function remove(index: number) {
+    const left = manualTracks.length - 1;
+    keepFocus(index, Math.min(index, left - 1), () => manualTracks.length <= left);
     if (isRemote) {
       const track = manualTracks[index];
-      if (track) await sendRemote({ kind: "remove", trackId: track.id });
+      const sent = !!track && (await sendRemote({ kind: "remove", trackId: track.id }));
+      if (!sent) pendingFocus = null;
       return;
     }
     try {
       await commands.removeFromQueue(index);
       pushUndoToast(t.player.removedFromQueue, undo);
     } catch (e) {
+      pendingFocus = null;
       pushToast({ level: "error", message: String(e) });
     }
   }
 
-  /** Suggestion mixed into the shuffle (#379): undone like any other removal. */
+  /** Suggestion mixed into the list (#379): undone like any other removal. */
   async function removeSuggestion(track: Track) {
+    // The track that takes its place has no such button.
+    focusList(() => !queue.view.suggestedNext);
     try {
       await commands.removeSuggestion(track.id);
       pushUndoToast(t.player.removedFromQueue, undo);
     } catch (e) {
+      pendingFocus = null;
       pushToast({ level: "error", message: String(e) });
     }
   }
@@ -105,10 +116,36 @@
   const reorder = new Reorder((from, to) => move(from, to));
   const manualItems = () =>
     Array.from(manualList?.querySelectorAll<HTMLElement>(".queue-item") ?? []);
-  /** Button to refocus in the row moved with the keyboard, once the queue is received. */
-  let pendingFocus: { index: number; button: number } | null = null;
+  let root = $state<HTMLElement>();
+  /** Focus to put back once the queue is received (`ready`): the row that held it is drawn again,
+   *  elsewhere or not at all. Without a `target`, the list itself has it, so that Tab goes on from
+   *  there (#413). */
+  let pendingFocus: { ready: () => boolean; target: () => HTMLElement | undefined } | null = null;
+
+  function buttonsOf(row: Element | undefined): RowButtons<HTMLElement> {
+    const all = (part: string) =>
+      Array.from(row?.querySelectorAll<HTMLElement>(`${part} button`) ?? []);
+    return { play: all(".cover")[0], artists: all(".sub"), actions: all(".actions") };
+  }
+
+  /** The button focused in the row `from` of the manual queue will be the same one of the row
+   *  `to`. */
+  function keepFocus(from: number, to: number, ready = () => true) {
+    const row = manualList?.children[from];
+    const focused = document.activeElement;
+    if (!(focused instanceof HTMLButtonElement) || !row?.contains(focused)) return;
+    const buttons = buttonsOf(row);
+    const target = () => sameButton(focused, buttons, buttonsOf(manualList?.children[to]));
+    pendingFocus = { ready, target };
+  }
+
+  /** The focused button of the list goes away, with nothing in its place. */
+  function focusList(ready: () => boolean) {
+    if (root?.contains(document.activeElement)) pendingFocus = { ready, target: () => undefined };
+  }
 
   async function move(from: number, to: number) {
+    keepFocus(from, to);
     try {
       await commands.moveInQueue(from, to);
     } catch (e) {
@@ -119,23 +156,21 @@
 
   $effect(() => {
     void manualTracks;
-    if (!pendingFocus || !manualList) return;
-    const { index, button } = pendingFocus;
+    void upcomingTracks;
+    if (!pendingFocus?.ready()) return;
+    const target = pendingFocus.target();
     pendingFocus = null;
-    manualList.children[index]?.querySelectorAll<HTMLElement>("button")[button]?.focus();
+    // The user went elsewhere in the meantime.
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && !root?.contains(focused)) return;
+    if (target) target.focus();
+    else root?.focus({ preventScroll: true });
   });
 
   function onKeydown(e: KeyboardEvent, i: number) {
     if (isRemote) return;
     const to = keyboardMove(e, i, manualTracks.length);
-    if (to === null) return;
-    const item = e.currentTarget as HTMLElement;
-    const buttons = Array.from(item.querySelectorAll("button"));
-    pendingFocus = {
-      index: to,
-      button: Math.max(0, buttons.indexOf(document.activeElement as HTMLButtonElement)),
-    };
-    move(i, to);
+    if (to !== null) move(i, to);
   }
 
   const empty = $derived(
@@ -143,7 +178,7 @@
   );
 </script>
 
-<div class="queue-list">
+<div class="queue-list" role="group" aria-label={t.player.queue} tabindex="-1" bind:this={root}>
   {#if clearable}
     <div class="queue-actions">
       <button
@@ -260,6 +295,11 @@
 </div>
 
 <style>
+  /* Only from the script, once nothing is left where the focus was. */
+  .queue-list:focus {
+    outline: none;
+  }
+
   .queue-actions {
     display: flex;
     justify-content: flex-end;

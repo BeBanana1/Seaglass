@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use super::*;
 use crate::player::account::queue_is_for;
-use crate::player::queue::{Repeat, ShuffleMode};
+use crate::player::queue::Repeat;
 use crate::player::sleep::SleepRequest;
 use crate::store::Store;
 
@@ -92,7 +92,8 @@ async fn a_track_is_announced_once_then_counted_at_half_its_length() {
 #[tokio::test]
 async fn another_account_starts_with_an_empty_queue() {
     let (mut rig, store) = stored(&[1, 2, 3]).await;
-    rig.cmd(Cmd::SetShuffleMode(ShuffleMode::On)).await;
+    rig.cmd(Cmd::SetShuffle(true)).await;
+    rig.cmd(Cmd::SetSuggestions(true)).await;
     rig.cmd(Cmd::SetRepeat(Repeat::All)).await;
     rig.cmd(Cmd::SetVolume(40)).await;
     rig.cmd(Cmd::Next).await;
@@ -115,6 +116,7 @@ async fn another_account_starts_with_an_empty_queue() {
     assert_eq!((state.time_pos, state.duration), (0.0, 0.0));
     assert_eq!(state.sleep, None);
     assert_eq!((state.shuffle, state.repeat), (true, Repeat::All));
+    assert!(rig.player.queue.suggests());
     assert_eq!(rig.shown(), None);
     // Nothing left to play, nor to go back to.
     for cmd in [Cmd::TogglePause, Cmd::Next, Cmd::Previous] {

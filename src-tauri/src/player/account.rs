@@ -30,6 +30,7 @@ impl Player {
         self.preloading = false;
         self.next.forget();
         self.cancel_radio();
+        self.cancel_suggestions();
         if self.engine.is_ok() {
             self.engine_op(Op::Stop).await;
         }

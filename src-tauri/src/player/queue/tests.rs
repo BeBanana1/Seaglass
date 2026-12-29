@@ -610,10 +610,8 @@ fn a_recalled_track_is_never_also_ahead_in_the_list() {
                 9 => q.set_shuffle(!q.shuffle(), &mut rng),
                 10 => q.set_repeat([Repeat::Off, Repeat::All, Repeat::One][step as usize % 3]),
                 12 => {
-                    if let Some(seed) = q.current() {
-                        let one = [TrackId(200 + step)];
-                        suggested += u32::from(q.suggest(every, seed, &one, &mut rng));
-                    }
+                    q.stock_suggestions(&[TrackId(200 + step)]);
+                    suggested += u32::from(q.suggest(every, |_| true, &mut rng));
                 }
                 _ => {
                     let upcoming = q.upcoming_context(100);

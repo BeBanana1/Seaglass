@@ -10,8 +10,9 @@ const MAX_CONTEXT: usize = 20_000;
 
 impl Queue {
     /// Checks structural invariants (`context` / `order` permutation, `pos`) on a queue restored
-    /// from SQLite so corrupt JSON cannot panic on indexing. A manual queue or a history that is
-    /// too long is only cut down: losing the whole queue for it would be worse (#350).
+    /// from SQLite so corrupt JSON cannot panic on indexing, and updates what an older version
+    /// wrote. A manual queue or a history that is too long is only cut down: losing the whole
+    /// queue for it would be worse (#350).
     pub fn sanitize_restored(&mut self) -> bool {
         if self.context.len() > MAX_CONTEXT {
             return false;
@@ -36,6 +37,7 @@ impl Queue {
         }
         self.manual.truncate(MANUAL_MAX);
         self.suggestions.sanitize();
+        self.migrate_suggests();
         true
     }
 

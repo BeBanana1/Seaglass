@@ -13,6 +13,7 @@
   import Progress from "./Progress.svelte";
   import SignalPath from "./SignalPath.svelte";
   import SleepTimer from "./SleepTimer.svelte";
+  import SuggestionsButton from "./SuggestionsButton.svelte";
   import Transport from "./Transport.svelte";
   import Volume from "./Volume.svelte";
 
@@ -35,7 +36,17 @@
         <span class="expand"><Icon name="add" size={14} /></span>
       </button>
       <div class="meta">
-        <span class="title">{fullTitle(track)}</span>
+        {#if track.album.id > 0}
+          <button
+            class="title link"
+            onclick={() => go({ name: "album", id: track.album.id })}
+            title={track.album.title}
+          >
+            {fullTitle(track)}
+          </button>
+        {:else}
+          <span class="title">{fullTitle(track)}</span>
+        {/if}
         <span class="sub">
           <!-- Artists without a page have no id (0), sometimes several on one track (#348). -->
           {#each track.artists as artist, i (`${i}-${artist.id}`)}
@@ -79,6 +90,7 @@
     <button class="signal-chip" onclick={onOpenNowPlaying} title={t.player.signalPath}>
       <SignalPath compact />
     </button>
+    <SuggestionsButton />
     <SleepTimer />
     <Volume />
     <button
@@ -187,6 +199,13 @@
     text-decoration: underline;
   }
 
+  /* As wide as its text: the rest of the line does nothing. */
+  .title.link {
+    align-self: flex-start;
+    max-width: 100%;
+    text-align: left;
+  }
+
   .center {
     display: flex;
     flex-direction: column;
@@ -224,14 +243,14 @@
      under Repeat, then under Previous / Pause / Next. Steps, measured in every theme: the chip
      goes first (the signal path stays in "Now playing", a click on the cover), then the mini
      player button (Ctrl+M and the palette keep it), then the volume slider gets shorter. */
-  @media (max-width: 1100px) {
+  @media (max-width: 1180px) {
     .signal-chip {
       display: none;
     }
   }
 
-  /* Cassette's taller tape window reaches the chip's height: it overlapped up to ~1,250 px. */
-  @media (max-width: 1250px) {
+  /* Cassette's taller tape window reaches the chip's height: it overlapped up to ~1,370 px. */
+  @media (max-width: 1380px) {
     :global([data-theme="cassette"]) .signal-chip {
       display: none;
     }

@@ -37,11 +37,13 @@
   function close(restoreFocus: boolean) {
     const from = menu.open?.from;
     closeMenu();
-    if (restoreFocus) from?.focus();
+    if (restoreFocus) from?.focus({ preventScroll: true });
   }
 
+  // The focus goes back first (#413): a dialog that the action opens gives it back in turn, and a
+  // list that the action shortens knows where it was.
   function run(item: MenuItem) {
-    close(false);
+    close(true);
     item.action();
   }
 
