@@ -18,18 +18,18 @@ pub(super) fn route(url: String) -> String {
     format!("{}/{rest}", server())
 }
 
-/// Address of the images, under which `raw.rs` builds the covers: TIDAL's, or the fake server's under
+/// Address under which `raw.rs` builds the covers: TIDAL's (`IMAGE_URL`), or the fake server's under
 /// `e2e` (the demo app has covers, `e2e/demo/`).
 #[cfg(not(feature = "e2e"))]
 #[inline]
-pub(super) fn images(url: &'static str) -> &'static str {
-    url
+pub(super) fn images() -> &'static str {
+    super::raw::IMAGE_URL
 }
 
 #[cfg(feature = "e2e")]
-pub(super) fn images(url: &'static str) -> &'static str {
+pub(super) fn images() -> &'static str {
     static IMAGES: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    IMAGES.get_or_init(|| route(url.to_owned()))
+    IMAGES.get_or_init(|| route(super::raw::IMAGE_URL.to_owned()))
 }
 
 #[cfg(feature = "e2e")]

@@ -4,7 +4,7 @@
 import { json, playLogRoute, missing, OPEN, route, serve, tokenRoute, V1, V2 } from "../http.mjs";
 import { cover, loadCatalog } from "./catalog.mjs";
 import { Library, USER_ID } from "./library.mjs";
-import { biography, credits, lyrics } from "./texts.mjs";
+import { biography, credits, lyrics, nextArtist } from "./texts.mjs";
 import { writeRoutes } from "./writes.mjs";
 
 /** Also in the `csp` of `tauri.demo.conf.json`. Fixed: the app keeps the addresses of covers from
@@ -87,7 +87,7 @@ function readRoutes(catalog, library) {
         return page(own(artist, isSingle), url);
       // "Appears on": the albums of the artist after this one.
       case "COMPILATIONS":
-        return page(own({ id: (artist.id % artists.size) + 1 }), url);
+        return page(own(nextArtist(artist, artists)), url);
       default:
         return page(
           own(artist, (a) => !isSingle(a)),

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
 import { startDemoServer } from "./server.mjs";
+import { lyrics } from "./texts.mjs";
 
 const API = "api.tidal.com/v1";
 const API2 = "api.tidal.com/v2";
@@ -131,7 +132,8 @@ test("a playlist is created, filled, sorted, filed and deleted", async () => {
   const tracks = async () => (await read(`${path}/tracks`)).items.map((t) => t.id);
 
   assert.deepEqual((await add("100101,100102,100103")).addedItemIds, [100101, 100102, 100103]);
-  assert.deepEqual((await add("100102,100201")).addedItemIds, [100201]);
+  // Already there, and twice in the same request.
+  assert.deepEqual((await add("100102,100201,100201")).addedItemIds, [100201]);
   await change("/items/0", { method: "POST", form: { toIndex: "2" } });
   assert.deepEqual(await tracks(), [100102, 100103, 100101, 100201]);
   await change("/items/0,3", { method: "DELETE" });
@@ -151,6 +153,40 @@ test("a playlist is created, filled, sorted, filed and deleted", async () => {
   await read(`${FOLDERS}/remove?trns=${trn},${folder.trn}`, { method: "PUT" });
   assert.equal((await ask(path)).status, 404);
   assert.deepEqual((await read(`${FOLDERS}?folderId=root&includeOnly=FOLDER`)).items, []);
+});
+
+test("a character cut between two chunks of a request is kept", async () => {
+  const query = "name=Before&description=&folderId=root";
+  const { data } = await read(`${FOLDERS}/create-playlist?${query}`, { method: "PUT" });
+  const path = `${API}/playlists/${data.uuid}`;
+  const head = await ask(path);
+  await head.arrayBuffer();
+  const bytes = Buffer.from("title=Été&description=");
+  const cut = bytes.indexOf(0xc3) + 1;
+  const resp = await fetch(`${server.url}/${path}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "if-none-match": head.headers.get("etag") },
+    duplex: "half",
+    body: new ReadableStream({
+      async start(controller) {
+        controller.enqueue(bytes.subarray(0, cut));
+        // Long enough to leave in a chunk of its own.
+        await new Promise((r) => setTimeout(r, 50));
+        controller.enqueue(bytes.subarray(cut));
+        controller.close();
+      },
+    }),
+  });
+  assert.equal(resp.status, 200);
+  assert.equal((await read(path)).title, "Été");
+  const trn = `trn:playlist:${data.uuid}`;
+  await read(`${FOLDERS}/remove?trns=${trn}`, { method: "PUT" });
+});
+
+test("the time of a line of lyrics carries over to the next minute", () => {
+  // Second line at 59.996 s.
+  const [, second] = lyrics({ id: 2, duration: 821.94 }).subtitles.split("\n");
+  assert.match(second, /^\[01:00\.00\] /);
 });
 
 test("an item is saved for later, then removed", async () => {

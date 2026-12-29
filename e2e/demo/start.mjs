@@ -38,14 +38,19 @@ async function main() {
   const { values } = parseArgs({
     options: { build: { type: "boolean" }, fresh: { type: "boolean" } },
   });
-  // First of all: a demo app already running holds the port, and must keep its data and its program.
+  if (values.fresh && process.platform !== "win32") {
+    throw new Error("--fresh only knows the folders of Windows");
+  }
+  // Before anything is touched: a demo app already running holds the port, and must keep its data and its program.
   const server = await startDemoServer().catch((e) => {
     if (e.code !== "EADDRINUSE") throw e;
     throw new Error(`port ${PORT} is taken: is the demo app already running?`);
   });
 
+  // Ctrl+C reaches the build or the app too: this script ends after them.
+  process.on("SIGINT", () => {});
+
   if (values.fresh) {
-    if (process.platform !== "win32") throw new Error("--fresh only knows the folders of Windows");
     const { identifier } = JSON.parse(readFileSync(CONFIG, "utf8"));
     for (const dir of dataDirs(identifier)) rmSync(dir, { recursive: true, force: true });
   }
@@ -56,8 +61,6 @@ async function main() {
 
   console.log(`Fake TIDAL server on ${server.url}. Close the app, or Ctrl+C here, to stop.`);
   printUnknown(server);
-  // Ctrl+C reaches the app too: its end stops everything below.
-  process.on("SIGINT", () => {});
   const env = { SEAGLASS_E2E_SERVER: server.url };
   return values.build ? run(APP, [], env) : tauri("dev", [], env);
 }

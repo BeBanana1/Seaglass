@@ -1,6 +1,7 @@
 // Catalog of the demo app, in TIDAL's raw shapes (`src-tauri/src/tidal/raw.rs`). It is the invented
 // one of the website demo (`src/lib/mock/demo.ts`), read through Vite, which that file needs for its
-// covers: one catalog to maintain, the same in both demos.
+// covers: one catalog to maintain, the same in both demos. Vite is the app's own, from the
+// `node_modules` of the repository's root: `pnpm install` there comes first, as for the app's build.
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { createServer } from "vite";

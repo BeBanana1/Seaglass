@@ -100,9 +100,11 @@ export class Library {
   /** Adds known tracks at `at` (the end by default); returns the ids added. */
   addTracks(playlist, ids, { at = playlist.tracks.length, skipDuplicates }) {
     const there = new Set(playlist.tracks.map((t) => t.id));
-    const added = ids.filter(
-      (id) => this.catalog.tracks.has(id) && !(skipDuplicates && there.has(id)),
-    );
+    const added = ids.filter((id) => {
+      if (!this.catalog.tracks.has(id) || (skipDuplicates && there.has(id))) return false;
+      there.add(id);
+      return true;
+    });
     const entries = added.map((id) => ({ id, addedAt: Date.now() }));
     playlist.tracks.splice(at, 0, ...entries);
     playlist.updated = version();

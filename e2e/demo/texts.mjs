@@ -16,9 +16,11 @@ const VERSES = [
   ["", "And the waves come back", "and the light remembers", "all the things we never said"],
 ];
 
+/** `[mm:ss.cc]`, rounded first: 59.996 s is `[01:00.00]`, not `[00:60.00]`. */
 const stamp = (seconds) => {
-  const min = String(Math.floor(seconds / 60)).padStart(2, "0");
-  return `[${min}:${(seconds % 60).toFixed(2).padStart(5, "0")}]`;
+  const total = Math.round(seconds * 100);
+  const two = (n) => String(n).padStart(2, "0");
+  return `[${two(Math.floor(total / 6000))}:${two(Math.floor(total / 100) % 60)}.${two(total % 100)}]`;
 };
 
 /** One track in five has none, one in five has them without timing; `null`: none. */
@@ -38,15 +40,16 @@ export function lyrics(track) {
   };
 }
 
-/** The next artist of the catalog produces: its page lists tracks of others too. */
-const producerOf = (artist, artists) => {
+/** The artist after this one in the catalog, the first one after the last. */
+export const nextArtist = (artist, artists) => {
   const all = [...artists.values()];
   return all[(all.findIndex((a) => a.id === artist.id) + 1) % all.length];
 };
 
+/** The next artist produces: an artist's page of credits lists tracks of others too. */
 export function credits(track, artists) {
   const [artist] = track.artists;
-  const producer = producerOf(artist, artists);
+  const producer = nextArtist(artist, artists);
   const person = ({ id, name }) => ({ id, name });
   return [
     { type: "Composer", contributors: [person(artist)] },
@@ -58,7 +61,7 @@ export function credits(track, artists) {
 
 export function biography(artist, albums, artists) {
   const [album] = albums;
-  const producer = producerOf(artist, artists);
+  const producer = nextArtist(artist, artists);
   return {
     source: "Seaglass demo",
     text:

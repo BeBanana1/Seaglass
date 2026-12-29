@@ -70,6 +70,8 @@ export function serve(routes, port = 0) {
       return;
     }
     let body = "";
+    // Decoded as one text: a character can be cut between two chunks.
+    req.setEncoding("utf8");
     req.on("data", (chunk) => (body += chunk));
     req.on("end", () => {
       const url = new URL(req.url, "http://127.0.0.1");
