@@ -8,7 +8,8 @@ function Get-BuildStampPath([string]$platform) {
 }
 
 # Before a build replaces its files: if it stops there, nothing says any more that they are the
-# previous build's, and they cannot be published.
+# previous build's, and they cannot be published. Also for a platform that release-all.ps1 leaves
+# out, whose files stay in release/ (#422).
 function Clear-BuildStamp([string]$platform) {
     Remove-Item (Get-BuildStampPath $platform) -ErrorAction SilentlyContinue
 }

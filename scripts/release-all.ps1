@@ -25,6 +25,8 @@
   -SkipLinux leaves Linux out (WSL or its build distribution missing).
   macOS is only included with SEAGLASS_MACOS_RELEASE=1 (environment or .env); -SkipMacos leaves it
   out once (GitHub short of Macs).
+  A platform left out is not published even if it was already built on this commit (#422), and its
+  own script then has to build it again before publishing it.
 
   Keys, passwords and environment variables: those of release.ps1, release-android.ps1,
   release-linux.ps1, release-macos.ps1 and github-release.ps1. Each step runs in its own
@@ -53,6 +55,7 @@ function Fail($message) { Write-Host "ERROR: $message" -ForegroundColor Red; exi
 function Step($message) { Write-Host "`n=== $message ===" -ForegroundColor Magenta }
 . (Join-Path $PSScriptRoot 'release-env.ps1')
 . (Join-Path $PSScriptRoot 'release-notes.ps1')
+. (Join-Path $PSScriptRoot 'build-stamp.ps1')
 
 # Each script in its own process: its `exit` and its environment variables do not affect
 # this one. Called directly (not in a function) so that their output goes to the console
@@ -86,6 +89,11 @@ $withMacos = (Test-MacosRelease) -and -not $SkipMacos
 $macosReady = $false
 
 # --- 2. Builds --------------------------------------------------------------------------
+# Only what this run builds goes out (#422). latest.json announces, and the GitHub release attaches,
+# every platform whose stamp is of this commit: an older build of a platform left out, or of a Mac
+# that is not ready in time, would go with the others. A platform built below gets its stamp again.
+Clear-BuildStamp 'linux'
+Clear-BuildStamp 'macos'
 # The builds write the notes of the desktop updates: they name macOS's changes only if this run
 # includes it, -SkipMacos too (release-notes.ps1). Put back afterwards: the console may be kept.
 $macosSetting = $env:SEAGLASS_MACOS_RELEASE
