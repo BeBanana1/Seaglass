@@ -10,8 +10,9 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use windows::Foundation::{TimeSpan, TypedEventHandler, Uri};
 use windows::Media::{
-    MediaPlaybackStatus, MediaPlaybackType, SystemMediaTransportControls,
-    SystemMediaTransportControlsButton, SystemMediaTransportControlsButtonPressedEventArgs,
+    MediaPlaybackStatus, MediaPlaybackType, PlaybackPositionChangeRequestedEventArgs,
+    SystemMediaTransportControls, SystemMediaTransportControlsButton,
+    SystemMediaTransportControlsButtonPressedEventArgs,
     SystemMediaTransportControlsTimelineProperties,
 };
 use windows::Storage::Streams::RandomAccessStreamReference;
@@ -141,6 +142,15 @@ impl Session {
         smtc.SetIsPauseEnabled(true)?;
         smtc.SetIsStopEnabled(false)?;
         smtc.DisplayUpdater()?.SetType(MediaPlaybackType::Music)?;
+        let seeker = player.clone();
+        smtc.PlaybackPositionChangeRequested(&TypedEventHandler::new(
+            move |_: Ref<SystemMediaTransportControls>,
+                  args: Ref<PlaybackPositionChangeRequestedEventArgs>| {
+                let position = args.ok()?.RequestedPlaybackPosition()?;
+                let _ = seeker.try_send(Cmd::Seek(seconds(position)));
+                Ok(())
+            },
+        ))?;
         smtc.ButtonPressed(&TypedEventHandler::new(
             move |_: Ref<SystemMediaTransportControls>,
                   args: Ref<SystemMediaTransportControlsButtonPressedEventArgs>| {
@@ -195,7 +205,11 @@ impl Session {
     fn set_media(&self, media: Option<&MediaInfo>) -> windows::core::Result<()> {
         let updater = self.smtc.DisplayUpdater()?;
         let Some(m) = media else {
-            return updater.ClearAll();
+            // Only what is being prepared is cleared, type included: without `Update`, Windows keeps
+            // showing the last track (#459).
+            updater.ClearAll()?;
+            updater.SetType(MediaPlaybackType::Music)?;
+            return updater.Update();
         };
         updater.SetType(MediaPlaybackType::Music)?;
         let music = updater.MusicProperties()?;
@@ -247,8 +261,14 @@ impl Session {
 }
 
 /// WinRT `TimeSpan`: units of 100 ns.
+const UNITS_PER_SECOND: f64 = 10_000_000.0;
+
 fn span(seconds: f64) -> TimeSpan {
     TimeSpan {
-        Duration: (seconds.max(0.0) * 10_000_000.0) as i64,
+        Duration: (seconds.max(0.0) * UNITS_PER_SECOND) as i64,
     }
+}
+
+fn seconds(span: TimeSpan) -> f64 {
+    (span.Duration as f64 / UNITS_PER_SECOND).max(0.0)
 }

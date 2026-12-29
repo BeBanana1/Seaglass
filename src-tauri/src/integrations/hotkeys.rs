@@ -24,6 +24,8 @@ static BOUND: Mutex<Vec<(u32, GlobalAction)>> = Mutex::new(Vec::new());
 /// Actions whose combination could not be registered (taken by another app, unknown key), for
 /// Settings.
 static FAILED: Mutex<Vec<GlobalAction>> = Mutex::new(Vec::new());
+/// Setting the system follows now; held while it is being changed.
+static APPLIED: Mutex<Option<GlobalShortcuts>> = Mutex::new(None);
 
 /// Adds the plugin; `false` if the system offers no global shortcuts.
 pub fn init(app: &AppHandle) -> bool {
@@ -50,9 +52,21 @@ pub fn failed() -> Vec<GlobalAction> {
     FAILED.lock().map(|f| f.clone()).unwrap_or_default()
 }
 
-/// Replaces the registered shortcuts with those of the setting; returns the actions whose
-/// combination could not be taken.
-pub fn apply(app: &AppHandle, settings: &GlobalShortcuts) -> Vec<GlobalAction> {
+/// Whether the system has to be asked again. Called for every interface setting saved (#459): what
+/// it already follows stays registered. After a refusal, saving asks again, the other app may have
+/// let go of the combination since.
+fn needed(applied: Option<&GlobalShortcuts>, wanted: &GlobalShortcuts, refused: bool) -> bool {
+    refused || applied != Some(wanted)
+}
+
+/// Replaces the registered shortcuts with those of the setting. The actions whose combination could
+/// not be taken are in `failed`.
+pub fn apply(app: &AppHandle, settings: &GlobalShortcuts) {
+    // Poisoned: only the last setting is in there, and it is replaced below.
+    let mut applied = APPLIED.lock().unwrap_or_else(|e| e.into_inner());
+    if !needed(applied.as_ref(), settings, !failed().is_empty()) {
+        return;
+    }
     let mut bound = Vec::new();
     let mut failed = Vec::new();
     if available(app) {
@@ -87,9 +101,9 @@ pub fn apply(app: &AppHandle, settings: &GlobalShortcuts) -> Vec<GlobalAction> {
         *b = bound;
     }
     if let Ok(mut f) = FAILED.lock() {
-        f.clone_from(&failed);
+        *f = failed;
     }
-    failed
+    *applied = Some(settings.clone());
 }
 
 fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
@@ -133,6 +147,17 @@ pub(super) fn run(app: &AppHandle, action: GlobalAction) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn asks_the_system_again_only_for_a_change_or_a_refusal() {
+        let mut settings = GlobalShortcuts::default();
+        assert!(needed(None, &settings, false));
+        assert!(!needed(Some(&settings.clone()), &settings, false));
+        assert!(needed(Some(&settings.clone()), &settings, true));
+        let before = settings.clone();
+        settings.enabled = true;
+        assert!(needed(Some(&before), &settings, false));
+    }
 
     /// The offered combinations and those the UI builds (`src/lib/hotkeys.ts`) can be parsed by
     /// `global-hotkey`.

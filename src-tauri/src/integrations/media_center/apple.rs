@@ -36,11 +36,25 @@ thread_local! {
     static SESSION: RefCell<Session> = RefCell::default();
 }
 
+/// Far above a real cover (about 200 kB): not a reason to fill the memory.
+const MAX_COVER: usize = 8 * 1024 * 1024;
+
+/// Cover of the track shown.
+struct Cover {
+    url: String,
+    /// Its download, among those of the session: back to the same cover, the failure of the one
+    /// before must not count for the one on its way (#459).
+    download: u64,
+    /// Once received.
+    image: Option<Retained<MPMediaItemArtwork>>,
+}
+
 #[derive(Default)]
 struct Session {
     shown: Option<(View, Instant)>,
-    /// Address of the track's cover, then the image once received.
-    cover: Option<(String, Option<Retained<MPMediaItemArtwork>>)>,
+    cover: Option<Cover>,
+    /// Downloads asked for so far.
+    downloads: u64,
     /// Held during playback: no App Nap.
     activity: Option<Retained<ProtocolObject<dyn NSObjectProtocol>>>,
 }
@@ -96,25 +110,30 @@ pub fn show(app: &AppHandle, view: View) {
     let wanted = SESSION.with_borrow_mut(|session| {
         session.stay_awake(view.state == State::Playing);
         let url = view.media.as_ref().and_then(|m| m.cover_url.clone());
-        let new = session.cover.as_ref().map(|(shown, _)| shown) != url.as_ref();
-        if new {
-            session.cover = url.clone().map(|url| (url, None));
-        }
+        let wanted = session.wants_cover(url);
         session.shown = Some((view, Instant::now()));
         session.publish();
-        url.filter(|_| new)
+        wanted
     });
     // The text shows at once, the cover when it arrives.
-    if let Some(url) = wanted {
+    if let Some((url, id)) = wanted {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             match download(&url).await {
                 Ok(image) => {
-                    let _ = app.run_on_main_thread(move || set_cover(&url, &image));
+                    let _ = app.run_on_main_thread(move || {
+                        SESSION.with_borrow_mut(|session| {
+                            if session.received(id, &image) {
+                                session.publish();
+                            }
+                        });
+                    });
                 }
                 Err(e) => {
                     tracing::debug!("Now Playing: cover ignored ({e})");
-                    let _ = app.run_on_main_thread(move || forget_cover(&url));
+                    let _ = app.run_on_main_thread(move || {
+                        SESSION.with_borrow_mut(|session| session.download_failed(id));
+                    });
                 }
             }
         });
@@ -122,39 +141,54 @@ pub fn show(app: &AppHandle, view: View) {
 }
 
 async fn download(url: &str) -> Result<Vec<u8>, String> {
-    let get = async |http: reqwest::Client| {
-        let answer = http.get(url).send().await?.error_for_status()?;
-        answer.bytes().await
-    };
-    let image = get(http_client()?).await;
-    Ok(image.map_err(|e| e.to_string())?.to_vec())
-}
-
-fn set_cover(url: &str, image: &[u8]) {
-    SESSION.with_borrow_mut(|session| {
-        // Another track since then: its own cover is on its way.
-        if let Some((shown, cover)) = &mut session.cover
-            && shown == url
-        {
-            *cover = artwork(image);
-            session.publish();
+    let text = |e: reqwest::Error| e.to_string();
+    let answer = http_client()?.get(url).send().await.map_err(text)?;
+    let mut answer = answer.error_for_status().map_err(text)?;
+    let mut image = Vec::new();
+    while let Some(chunk) = answer.chunk().await.map_err(text)? {
+        if image.len() + chunk.len() > MAX_COVER {
+            return Err("too large".to_owned());
         }
-    });
-}
-
-/// Its download failed: the next change shown (track, pause, jump) asks for it again, instead of
-/// going without a cover until another album (#430).
-fn forget_cover(url: &str) {
-    SESSION.with_borrow_mut(|session| {
-        if let Some((shown, None)) = &session.cover
-            && shown == url
-        {
-            session.cover = None;
-        }
-    });
+        image.extend_from_slice(&chunk);
+    }
+    Ok(image)
 }
 
 impl Session {
+    /// The track shown now has this cover: the download to start, if it is another one.
+    fn wants_cover(&mut self, url: Option<String>) -> Option<(String, u64)> {
+        if self.cover.as_ref().map(|cover| &cover.url) == url.as_ref() {
+            return None;
+        }
+        self.cover = None;
+        let url = url?;
+        self.downloads += 1;
+        self.cover = Some(Cover {
+            url: url.clone(),
+            download: self.downloads,
+            image: None,
+        });
+        Some((url, self.downloads))
+    }
+
+    /// Whether the image is the one to show: with another track since then, its own cover is on its
+    /// way.
+    fn received(&mut self, download: u64, image: &[u8]) -> bool {
+        match &mut self.cover {
+            Some(cover) if cover.download == download => {
+                cover.image = artwork(image);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The next change shown (track, pause, jump) asks for it again, instead of going without a
+    /// cover until another album (#430).
+    fn download_failed(&mut self, download: u64) {
+        self.cover.take_if(|cover| cover.download == download);
+    }
+
     fn publish(&self) {
         let Some((view, at)) = &self.shown else {
             return;
@@ -195,8 +229,8 @@ impl Session {
                     MPNowPlayingInfoPropertyPlaybackRate,
                     &*NSNumber::new_f64(rate),
                 );
-                if let Some((_, Some(cover))) = &self.cover {
-                    info.insert(MPMediaItemPropertyArtwork, &**cover);
+                if let Some(image) = self.cover.as_ref().and_then(|cover| cover.image.as_ref()) {
+                    info.insert(MPMediaItemPropertyArtwork, &**image);
                 }
                 info
             });
@@ -212,6 +246,9 @@ impl Session {
             commands
                 .previousTrackCommand()
                 .setEnabled(view.has_previous);
+            commands
+                .changePlaybackPositionCommand()
+                .setEnabled(view.seekable());
         }
     }
 
@@ -233,7 +270,7 @@ impl Session {
     }
 }
 
-/// `None` if the bytes are not an image.
+/// `None` if the bytes are not an image, or if macOS does not want it.
 fn artwork(image: &[u8]) -> Option<Retained<MPMediaItemArtwork>> {
     let data = NSData::with_bytes(image);
     // `NSImage` by name: `objc2-app-kit` would be one more dependency for a single class.
@@ -245,12 +282,15 @@ fn artwork(image: &[u8]) -> Option<Retained<MPMediaItemArtwork>> {
         let image: Option<Retained<AnyObject>> = msg_send![image, initWithData: &*data];
         let image = image?;
         let size: NSSize = msg_send![&*image, size];
+        if size.width <= 0.0 || size.height <= 0.0 {
+            return None;
+        }
         let handler = RcBlock::new(move |_: NSSize| Retained::autorelease_return(image.clone()));
-        Some(msg_send![
+        msg_send![
             MPMediaItemArtwork::alloc(),
             initWithBoundsSize: size,
             requestHandler: &*handler
-        ])
+        ]
     }
 }
 
@@ -259,6 +299,8 @@ fn artwork(image: &[u8]) -> Option<Retained<MPMediaItemArtwork>> {
 mod tests {
     use super::*;
     use crate::integrations::MediaInfo;
+
+    const IMAGE: &[u8] = include_bytes!("../../../icons/128x128.png");
 
     fn view(state: State) -> View {
         View {
@@ -280,11 +322,29 @@ mod tests {
     #[test]
     fn cover_is_handed_to_macos() {
         assert!(artwork(b"not an image").is_none());
-        let cover = artwork(include_bytes!("../../../icons/128x128.png")).unwrap();
+        let cover = artwork(IMAGE).unwrap();
         // SAFETY: documented signature.
         let image: Option<Retained<AnyObject>> =
             unsafe { msg_send![&*cover, imageWithSize: NSSize::new(64.0, 64.0)] };
         assert!(image.is_some());
+    }
+
+    #[test]
+    fn a_late_download_leaves_the_newer_one_alone() {
+        let mut session = Session::default();
+        let (_, first) = session.wants_cover(Some("a".into())).unwrap();
+        assert!(session.wants_cover(Some("a".into())).is_none());
+        let (_, other) = session.wants_cover(Some("b".into())).unwrap();
+        let (_, again) = session.wants_cover(Some("a".into())).unwrap();
+        session.download_failed(first);
+        assert!(!session.received(other, IMAGE));
+        assert!(session.received(again, IMAGE));
+        assert!(session.cover.as_ref().unwrap().image.is_some());
+        // Its own failure: asked for again.
+        session.download_failed(again);
+        assert!(session.wants_cover(Some("a".into())).is_some());
+        assert!(session.wants_cover(None).is_none());
+        assert!(session.cover.is_none());
     }
 
     #[test]
@@ -293,18 +353,16 @@ mod tests {
         listen(&player);
         let mut session = Session {
             shown: Some((view(State::Playing), Instant::now())),
-            cover: Some((
-                String::new(),
-                artwork(include_bytes!("../../../icons/128x128.png")),
-            )),
-            activity: None,
+            ..Session::default()
         };
+        let (_, cover) = session.wants_cover(Some("a".into())).unwrap();
+        assert!(session.received(cover, IMAGE));
         session.stay_awake(true);
         session.stay_awake(true);
         assert!(session.activity.is_some());
         session.publish();
         // SAFETY: plain getters.
-        let (title, state, next, previous) = unsafe {
+        let (title, state, next, previous, position) = unsafe {
             let center = MPNowPlayingInfoCenter::defaultCenter();
             let info = center.nowPlayingInfo().unwrap();
             let commands = MPRemoteCommandCenter::sharedCommandCenter();
@@ -313,12 +371,13 @@ mod tests {
                 center.playbackState(),
                 commands.nextTrackCommand().isEnabled(),
                 commands.previousTrackCommand().isEnabled(),
+                commands.changePlaybackPositionCommand().isEnabled(),
             )
         };
         let title = title.downcast_ref::<NSString>().unwrap().to_string();
         assert_eq!(title, "Time (Live)");
         assert_eq!(state, MPNowPlayingPlaybackState::Playing);
-        assert_eq!((next, previous), (false, true));
+        assert_eq!((next, previous, position), (false, true, true));
         session.stay_awake(false);
         assert!(session.activity.is_none());
     }
