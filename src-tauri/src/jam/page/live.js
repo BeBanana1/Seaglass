@@ -59,6 +59,7 @@ function render(state) {
     now.append(el("div", "muted", t.nothing));
   }
   renderVolume(state.volume);
+  forgetOldVote(state);
   renderSkip(state);
   followLyrics(state);
   // Host rules (gitea#288): additions suspended, limit per guest, albums.
@@ -176,6 +177,16 @@ async function sendVolume() {
 
 const SKIP_KEY = "seaglass-jam-skip";
 let skipVotedFor = Number(sessionStorage.getItem(SKIP_KEY)) || null;
+
+/** The vote counts for one play of the track (#431): it is over once another one plays, or when
+ * the host counts none for the same track. The page may not have seen the other one go by (phone
+ * asleep). */
+function forgetOldVote(state) {
+  if (skipVotedFor === null || !state.now) return;
+  if (state.now.id === skipVotedFor && state.skip?.votes !== 0) return;
+  skipVotedFor = null;
+  sessionStorage.removeItem(SKIP_KEY);
+}
 
 function renderSkip(state) {
   const box = $("guest-skip");

@@ -257,6 +257,46 @@ async fn a_disconnected_host_can_resume_the_same_jam() {
     assert_eq!(http(addr, "POST", &path, CODE, "").await.0, 200);
 }
 
+/// The host stops the Jam (#410): unlike a cut, nothing waits for it.
+#[tokio::test]
+async fn a_jam_ended_by_its_host_is_over_at_once() {
+    let addr = start(|c| c.max_jams_per_address = 1).await;
+    let (mut socket, id, secret, _) = host(addr, None).await;
+    let mut page = TcpStream::connect(addr).await.unwrap();
+    let request = format!(
+        "GET /j/{id}/api/events?code={CODE} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"
+    );
+    page.write_all(request.as_bytes()).await.unwrap();
+    // The answer starts: the page is open.
+    let mut first = [0; 12];
+    page.read_exact(&mut first).await.unwrap();
+    assert_eq!(&first, b"HTTP/1.1 200");
+
+    send(&mut socket, &FromHost::Close).await;
+    let mut rest = String::new();
+    tokio::time::timeout(Duration::from_secs(5), page.read_to_string(&mut rest))
+        .await
+        .expect("the state stream goes on")
+        .unwrap();
+    // The page then asks for the Jam again, and shows that it has ended.
+    let path = format!("/j/{id}/api/join");
+    let (status, _, body) = http(addr, "POST", &path, CODE, "").await;
+    assert_eq!((status, body.as_str()), (404, r#"{"error":"ended"}"#));
+    assert_eq!(http(addr, "GET", &format!("/j/{id}/"), "", "").await.0, 404);
+
+    // The only slot of the address is free, and the Jam cannot be resumed.
+    let (_host, other, _, resumed) = host(
+        addr,
+        Some(Resume {
+            id: id.clone(),
+            secret,
+        }),
+    )
+    .await;
+    assert!(!resumed);
+    assert_ne!(other, id);
+}
+
 /// Network change (gitea#253): the host comes back while the relay still thinks the
 /// old connection is open. Same Jam, and guests reach the new connection.
 #[tokio::test]
