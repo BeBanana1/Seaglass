@@ -1,0 +1,2 @@
+- Linux: a malformed message from another program can no longer stop the media keys and the notifications until Seaglass is restarted (#424).
+- chore: a few unused exports and leftovers are gone (#434).
