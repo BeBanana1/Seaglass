@@ -1,6 +1,6 @@
 //! Fake playback engine of the end-to-end tests (#111): it follows `engine::Op` like mpv
-//! would and reports the same `Event`s on a clock, without decoding anything. Every track
-//! lasts `LENGTH`; the stream URL is never opened.
+//! would and reports the same `Event`s on a clock, without decoding anything. The stream URL is
+//! never opened: it only says how long the track lasts, `LENGTH` otherwise (`Media`).
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -11,9 +11,44 @@ use crate::engine::{AudioParams, End, Engine, Event, Op};
 use crate::mpv::CacheSize;
 use crate::mpv::process::ProcessGuard;
 
-/// Length of every track, in seconds.
+/// Length of a track whose address gives none, in seconds.
 const LENGTH: f64 = 120.0;
 const TICK: Duration = Duration::from_millis(250);
+
+/// What the address of a stream says of it: the demo app's (`e2e/demo/`) end in
+/// `?seconds=214&rate=96000`, so that the player shows the length and format of each track. The
+/// tests' say nothing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Media {
+    length: f64,
+    rate: u32,
+}
+
+impl Default for Media {
+    fn default() -> Self {
+        Self {
+            length: LENGTH,
+            rate: 44_100,
+        }
+    }
+}
+
+impl Media {
+    fn of(url: &str) -> Self {
+        let mut media = Self::default();
+        let Ok(url) = reqwest::Url::parse(url) else {
+            return media;
+        };
+        for (name, value) in url.query_pairs() {
+            match (&*name, value.parse::<u32>()) {
+                ("seconds", Ok(seconds)) if seconds > 0 => media.length = seconds.into(),
+                ("rate", Ok(rate)) if rate > 0 => media.rate = rate,
+                _ => {}
+            }
+        }
+        media
+    }
+}
 
 /// Same fields as mpv's launch (`lib.rs` builds it the same way); nothing is started.
 pub struct Launch {
@@ -46,8 +81,9 @@ impl Launch {
 #[derive(Debug, Default)]
 struct State {
     loaded: bool,
+    media: Media,
     paused: bool,
-    next: bool,
+    next: Option<Media>,
     looping: bool,
     position: f64,
     play_id: i64,
@@ -93,24 +129,24 @@ impl Engine for FakeEngine {
     }
 }
 
-fn format() -> AudioParams {
+fn format(media: Media) -> AudioParams {
     AudioParams {
         format: "s32".into(),
-        samplerate: 44_100,
+        samplerate: media.rate,
         channel_count: 2,
     }
 }
 
-fn opened(position: f64, play_id: Option<i64>) -> Vec<Event> {
+fn opened(media: Media, position: f64, play_id: Option<i64>) -> Vec<Event> {
     let mut events = vec![Event::Idle(false)];
     if let Some(id) = play_id {
         events.push(Event::Started(Some(id)));
     }
     events.extend([
         Event::Loaded,
-        Event::Duration(Some(LENGTH)),
-        Event::Format(Some(format())),
-        Event::DeviceFormat(Some(format())),
+        Event::Duration(Some(media.length)),
+        Event::Format(Some(format(media))),
+        Event::DeviceFormat(Some(format(media))),
         Event::Driver(Some("e2e".into())),
         Event::Buffering(false),
         Event::Paused(false),
@@ -121,22 +157,24 @@ fn opened(position: f64, play_id: Option<i64>) -> Vec<Event> {
 
 fn apply(s: &mut State, op: Op) -> (Option<i64>, Vec<Event>) {
     match op {
-        Op::Play { start, .. } => {
+        Op::Play { url, start, .. } => {
             let play_id = s.play_id + 1;
+            let media = Media::of(&url);
             *s = State {
                 loaded: true,
-                position: start.clamp(0.0, LENGTH),
+                media,
+                position: start.clamp(0.0, media.length),
                 play_id,
                 ..State::default()
             };
-            (Some(play_id), opened(s.position, Some(play_id)))
+            (Some(play_id), opened(media, s.position, Some(play_id)))
         }
-        Op::Preload { .. } => {
-            s.next = s.loaded;
+        Op::Preload { url, .. } => {
+            s.next = s.loaded.then(|| Media::of(&url));
             (None, vec![])
         }
         Op::RemoveNext => {
-            s.next = false;
+            s.next = None;
             (None, vec![])
         }
         Op::Stop | Op::Interrupt { .. } => {
@@ -163,7 +201,7 @@ fn apply(s: &mut State, op: Op) -> (Option<i64>, Vec<Event>) {
             (None, vec![Event::Paused(paused)])
         }
         Op::Seek(to) if s.loaded => {
-            s.position = to.clamp(0.0, LENGTH);
+            s.position = to.clamp(0.0, s.media.length);
             (None, vec![Event::Position(Some(s.position))])
         }
         Op::LoopCurrent(on) => {
@@ -186,16 +224,16 @@ fn step(s: &mut State, elapsed: f64) -> Vec<Event> {
         return vec![];
     }
     s.position += elapsed;
-    if s.position < LENGTH {
+    if s.position < s.media.length {
         return vec![Event::Position(Some(s.position))];
     }
     s.position = 0.0;
     if s.looping {
         vec![Event::Position(Some(0.0))]
-    } else if s.next {
-        s.next = false;
+    } else if let Some(next) = s.next.take() {
+        s.media = next;
         let mut events = vec![Event::Advanced];
-        events.extend(opened(0.0, None));
+        events.extend(opened(next, 0.0, None));
         events
     } else {
         s.loaded = false;
@@ -238,6 +276,40 @@ mod tests {
             vec![Event::Ended(End::Eof), Event::Idle(true)]
         );
         assert!(step(&mut s, 1.0).is_empty());
+    }
+
+    #[test]
+    fn the_address_gives_the_length_and_the_format() {
+        let at = |query: &str| format!("https://demo.invalid/1.flac{query}");
+        let mut s = State::default();
+        let (_, events) = apply(
+            &mut s,
+            Op::Play {
+                url: at("?seconds=214&rate=96000"),
+                start: 200.0,
+                filters: Filters::default(),
+            },
+        );
+        assert!(events.contains(&Event::Duration(Some(214.0))));
+        assert!(events.contains(&Event::Position(Some(200.0))));
+        let format = AudioParams {
+            format: "s32".into(),
+            samplerate: 96_000,
+            channel_count: 2,
+        };
+        assert!(events.contains(&Event::Format(Some(format))));
+        apply(
+            &mut s,
+            Op::Preload {
+                url: at("?seconds=90"),
+                filters: Filters::default(),
+                media: None,
+            },
+        );
+        assert!(step(&mut s, 14.0).contains(&Event::Duration(Some(90.0))));
+        for other in ["", "?seconds=0", "?seconds=-3&rate=x"] {
+            assert_eq!(Media::of(&at(other)), Media::default(), "{other}");
+        }
     }
 
     #[test]
