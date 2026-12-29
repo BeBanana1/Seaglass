@@ -146,8 +146,22 @@ function Split-SshDestination([string]$dest) {
     return @($sshHost, $remotePath)
 }
 
+# Commit of a tag on origin (the one it points to, for an annotated tag), or $null.
+function Get-PublishedTagCommit([string]$tag) {
+    $lines = @(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")
+    if ($LASTEXITCODE -ne 0) { Fail "cannot read the tags of origin" }
+    if (-not $lines) { return $null }
+    "$($lines[-1])".Split("`t")[0].Trim()
+}
+
 # Ensures -Publish only runs from a local `main` branch matching `origin/main`.
-function Assert-ReleaseBranch {
+# With $tag: or from the commit this tag has on origin. The release has begun there; what is left
+# of it (macOS most often, #371) can be published after `main` has moved on.
+function Assert-ReleaseBranch([string]$tag) {
+    if ($tag) {
+        $published = Get-PublishedTagCommit $tag
+        if ($published -and $published -eq (git rev-parse HEAD)) { return }
+    }
     $previousPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {

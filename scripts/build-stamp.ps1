@@ -7,6 +7,12 @@ function Get-BuildStampPath([string]$platform) {
     Join-Path $root "release\.build\$platform.json"
 }
 
+# Before a build replaces its files: if it stops there, nothing says any more that they are the
+# previous build's, and they cannot be published.
+function Clear-BuildStamp([string]$platform) {
+    Remove-Item (Get-BuildStampPath $platform) -ErrorAction SilentlyContinue
+}
+
 function Write-BuildStamp([string]$platform, [string]$version) {
     $path = Get-BuildStampPath $platform
     New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
