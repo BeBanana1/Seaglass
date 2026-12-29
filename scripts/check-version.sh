@@ -81,10 +81,11 @@ else
 fi
 
 # What does not change the shipped app: documentation (including the README screenshots
-# in `docs/images/`), CI, tooling, mock backend (removed from the production build),
-# frontend tests (gitea#264, outside the bundle), Jam relay (deployed separately on the server),
-# project website (gitea#517, published by scripts/publish-site.ps1), end-to-end tests (#111, their
-# own package; the `e2e` feature they build is in `src-tauri/` and does count).
+# in `docs/images/`), CI, tooling, editor settings (#406), mock backend (removed from the
+# production build), frontend tests (gitea#264, outside the bundle), Jam relay (deployed
+# separately on the server), project website (gitea#517, published by scripts/publish-site.ps1),
+# end-to-end tests (#111, their own package; the `e2e` feature they build is in `src-tauri/` and
+# does count).
 changed=$(git diff --name-only "$since" HEAD -- . \
   ':(exclude,glob)**/*.md' \
   ':(exclude)docs/' \
@@ -101,6 +102,7 @@ changed=$(git diff --name-only "$since" HEAD -- . \
   ':(exclude).gitignore' \
   ':(exclude).gitattributes' \
   ':(exclude).git-blame-ignore-revs' \
+  ':(exclude).editorconfig' \
   ':(exclude)src/lib/mock/' \
   ':(exclude,glob)src/**/*.test.ts' \
   ':(exclude)src/lib/testing/')

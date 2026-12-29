@@ -55,7 +55,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+      # `shell: bash` adds `pipefail`: with the default shell, the step would take the exit code of
+      # `tee`, and a failed script would skip every job below, required ones included (#406).
       - id: paths
+        shell: bash
         run: bash scripts/ci-changes.sh "${{ github.event.pull_request.base.sha }}" | tee -a "$GITHUB_OUTPUT"
 
   linux:
