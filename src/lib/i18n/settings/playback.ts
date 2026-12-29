@@ -111,8 +111,8 @@ export const fr = {
   suggestionInterval: "Titres entre deux suggestions",
   suggestionsHint:
     "Le bouton « Suggestions » du lecteur ajoute des titres proches qui ne sont pas dans la " +
-    "liste, sans la modifier. Les mixes, les radios, les albums joués dans l'ordre et les listes " +
-    "plus courtes que ce nombre n'en ont pas.",
+    "liste, sans la modifier. Un mix, une radio ou un album joué dans l'ordre commence toujours " +
+    "sans, et les activer ne vaut que pour lui. Une liste plus courte que ce nombre n'en a pas.",
 
   queueEnd: "Fin de la file",
   autoRadio: "Continuer avec une radio",
@@ -239,8 +239,8 @@ export const en: typeof fr = {
   suggestionInterval: "Tracks between two suggestions",
   suggestionsHint:
     "The player's “Suggestions” button adds similar tracks that are not in the list, without " +
-    "changing it. Mixes, radios, albums played in order and lists shorter than this number have " +
-    "none.",
+    "changing it. A mix, a radio or an album played in order always starts without them, and " +
+    "turning them on counts for that one only. A list shorter than this number has none.",
 
   queueEnd: "End of queue",
   autoRadio: "Continue with a radio",

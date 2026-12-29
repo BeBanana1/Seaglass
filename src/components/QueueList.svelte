@@ -205,6 +205,7 @@
         compact
         actions={false}
         note={!isRemote && queue.view.suggestedNow ? t.player.suggestion : undefined}
+        noteIcon="sparkle"
       />
     </div>
   {/if}
@@ -276,6 +277,7 @@
           compact
           actions={suggested}
           note={suggested ? t.player.suggestion : undefined}
+          noteIcon="sparkle"
           onPlay={() => play("upcoming", i, track)}
           onRemove={suggested ? () => removeSuggestion(track) : undefined}
         />

@@ -4,7 +4,7 @@
 use serde::Serialize;
 
 use super::output::OutputDevice;
-use super::queue::Repeat;
+use super::queue::{Repeat, SuggestionsFor};
 use super::sleep::SleepState;
 use super::source::PlaySource;
 use super::volume::Volume;
@@ -48,9 +48,11 @@ pub struct PlayerState {
     /// The next track is preloaded in the engine (2-entry window).
     pub next_ready: bool,
     pub shuffle: bool,
-    /// Suggested tracks are mixed into the list, shuffled or not (#438); `None` where it takes
-    /// none (mix, radio, album played in order): the choice made before stays for the next list.
-    pub suggestions: Option<bool>,
+    /// Suggested tracks are mixed into the list that plays, shuffled or not (#438).
+    pub suggestions: bool,
+    /// That choice is for this list only (#475): an album, a mix or a radio, which starts without
+    /// suggestions. `None`: it holds for the next lists too.
+    pub suggestions_only_for: Option<SuggestionsFor>,
     pub repeat: Repeat,
     pub has_previous: bool,
     pub has_next: bool,
@@ -189,7 +191,9 @@ pub struct QueueView {
     pub source: Option<PlaySource>,
     /// The current track was suggested (#379): it is not in the list.
     pub suggested_now: bool,
-    /// So is the first track of `upcoming`.
+    /// The list it was suggested for (#476), while that list plays.
+    pub suggested_from: Option<PlaySource>,
+    /// The first track of `upcoming` is a suggestion.
     pub suggested_next: bool,
 }
 

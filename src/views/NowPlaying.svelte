@@ -12,8 +12,9 @@
   } from "../lib/stores/remoteControl.svelte";
   import { pushToComputer } from "../lib/stores/handoff.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
-  import { commands, type Track } from "../lib/ipc";
-  import { ui } from "../lib/stores/ui.svelte";
+  import { commands, type Track, type TrackId } from "../lib/ipc";
+  import { followLyrics, lyricsGiveWay, lyricsTrack } from "../lib/stores/lyrics.svelte";
+  import { setNowPlayingPanel, ui } from "../lib/stores/ui.svelte";
   import { nav } from "../lib/stores/nav.svelte";
   import Backdrop from "../components/backdrops/Backdrop.svelte";
   import Icon from "../components/Icon.svelte";
@@ -74,7 +75,20 @@
     return () => query.removeEventListener("change", onChange);
   });
 
-  const lyricsOpen = $derived(panel === "lyrics" || panel === "both");
+  const lyricsChosen = $derived(panel === "lyrics" || panel === "both");
+  // Chosen, but this track has none (#473): the usual layout, until a track that has some. Not on
+  // Android, where the lyrics are a page of their own.
+  followLyrics(() => !platform.mobile && lyricsChosen);
+  let lyricsAway = $state(false);
+  /** Track during which the lyrics were opened by hand. */
+  let openedOn = $state<TrackId | null>(null);
+  $effect.pre(() => {
+    lyricsAway = lyricsGiveWay(
+      untrack(() => lyricsAway),
+      openedOn,
+    );
+  });
+  const lyricsOpen = $derived(lyricsChosen && (platform.mobile || !lyricsAway));
   const queueOpen = $derived(panel === "queue" || (panel === "both" && wide));
   const bothOpen = $derived(lyricsOpen && queueOpen);
   const anyOpen = $derived(lyricsOpen || queueOpen);
@@ -84,17 +98,22 @@
   const scope = $derived(!isRemote && player.soundtrack && ui.settings.easterEggs);
 
   function toggle(p: "queue" | "lyrics") {
-    let lyrics = lyricsOpen;
+    let lyrics = lyricsChosen;
     let queueShown = queueOpen;
-    if (p === "lyrics") lyrics = !lyrics;
-    else queueShown = !queueShown;
+    if (p === "lyrics") {
+      lyrics = !lyrics;
+      openedOn = lyrics ? lyricsTrack() : null;
+      // Open at once, before the answer.
+      if (lyrics) lyricsAway = false;
+    } else queueShown = !queueShown;
     // Narrow window: opening a panel closes the other one.
     if (!wide && lyrics && queueShown) {
       if (p === "lyrics") queueShown = false;
       else lyrics = false;
     }
-    ui.nowPlayingPanel =
-      lyrics && queueShown ? "both" : lyrics ? "lyrics" : queueShown ? "queue" : null;
+    void setNowPlayingPanel(
+      lyrics && queueShown ? "both" : lyrics ? "lyrics" : queueShown ? "queue" : null,
+    );
   }
 
   // Any navigation (artist or album link, here or in the queue) closes the view,
@@ -155,10 +174,11 @@
   <div class="top-actions" class:with-panel={anyOpen}>
     <button
       class="lyrics-toggle"
-      class:on={lyricsOpen}
+      class:on={lyricsChosen}
       onclick={() => toggle("lyrics")}
-      aria-pressed={lyricsOpen}
-      title={t.views.nowPlaying.lyrics}
+      aria-pressed={lyricsChosen}
+      aria-label={t.views.nowPlaying.lyrics}
+      title={lyricsChosen && lyricsAway ? t.player.lyricsNone : t.views.nowPlaying.lyrics}
     >
       <Icon name="lyrics" size={20} />
     </button>

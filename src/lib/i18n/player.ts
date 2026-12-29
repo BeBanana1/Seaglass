@@ -11,7 +11,12 @@ export const fr = {
   shuffleOff: "Lecture aléatoire : désactivée",
   suggestionsOn: "Suggestions : activées",
   suggestionsOff: "Suggestions : désactivées",
-  suggestionsNone: "Pas de suggestions dans un mix, une radio ou un album joué dans l'ordre",
+  /** Where the choice counts for this list only (#475). */
+  suggestionsOnlyFor: {
+    album: (on: boolean) => `Suggestions pour cet album : ${on ? "activées" : "désactivées"}`,
+    mix: (on: boolean) => `Suggestions pour ce mix : ${on ? "activées" : "désactivées"}`,
+    radio: (on: boolean) => `Suggestions pour cette radio : ${on ? "activées" : "désactivées"}`,
+  },
   repeat: { off: "Répéter : désactivé", all: "Répéter : tout", one: "Répéter : ce titre" },
   previous: "Précédent",
   next: "Suivant",
@@ -123,7 +128,11 @@ export const en: typeof fr = {
   shuffleOff: "Shuffle: off",
   suggestionsOn: "Suggestions: on",
   suggestionsOff: "Suggestions: off",
-  suggestionsNone: "No suggestions in a mix, a radio or an album played in order",
+  suggestionsOnlyFor: {
+    album: (on: boolean) => `Suggestions for this album: ${on ? "on" : "off"}`,
+    mix: (on: boolean) => `Suggestions for this mix: ${on ? "on" : "off"}`,
+    radio: (on: boolean) => `Suggestions for this radio: ${on ? "on" : "off"}`,
+  },
   repeat: { off: "Repeat: off", all: "Repeat: all", one: "Repeat: this track" },
   previous: "Previous",
   next: "Next",

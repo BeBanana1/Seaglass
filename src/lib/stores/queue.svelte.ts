@@ -9,6 +9,7 @@ export const queue = $state<{ view: QueueView }>({
     radio: null,
     source: null,
     suggestedNow: false,
+    suggestedFrom: null,
     suggestedNext: false,
   },
 });

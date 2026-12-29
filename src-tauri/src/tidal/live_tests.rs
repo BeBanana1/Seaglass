@@ -11,6 +11,8 @@
 //! - `cargo test live_hires_twin_album -- --ignored --nocapture`: hi-res twin album (gitea#59).
 //! - `cargo test live_playlist_recommendations -- --ignored --nocapture`: tracks that go with a
 //!   whole playlist (#390).
+//! - `cargo test live_suggestions_in_mixes -- --ignored --nocapture`: what suggestions would bring
+//!   to a mix or a radio (#475).
 //! - `cargo test live_locale -- --ignored --nocapture`: home titles in English (gitea#7).
 //! - `cargo test live_home_pages -- --ignored --nocapture`: all the home pages (gitea#207).
 //! - `cargo test live_rewind -- --ignored --nocapture`: TIDAL Rewind on home (#129), only
@@ -640,6 +642,45 @@ async fn live_playlist_recommendations() {
     assert!(tracks.len() > 50, "more than one page of 50");
     let known: std::collections::HashSet<_> = page.tracks.iter().map(|t| t.track.id).collect();
     assert!(tracks.iter().all(|t| !known.contains(&t.id)));
+}
+
+/// Suggestions in a mix or a radio (#475): they come from the radio of the current track, so are
+/// there tracks in it that the list does not have already?
+#[tokio::test]
+#[ignore = "network and TIDAL session required"]
+async fn live_suggestions_in_mixes() {
+    let client = client().await;
+    let mut lists = Vec::new();
+    let rows = client.home().await.unwrap();
+    let mixes = rows.iter().flat_map(|r| &r.items).filter_map(|i| match i {
+        MediaItem::Mix(m) => Some(m.id.clone()),
+        _ => None,
+    });
+    for id in mixes.take(4) {
+        lists.push(("mix", client.mix(&id).await.unwrap().tracks));
+    }
+    for (seed, id) in [
+        (RadioSeed::Track, LYRICS_TRACK.0),
+        (RadioSeed::Track, NO_LYRICS_TRACK.0),
+        (RadioSeed::Artist, ARTIST_ID),
+    ] {
+        lists.push(("radio", client.radio(seed, id).await.unwrap().tracks));
+    }
+    for (kind, tracks) in lists {
+        let ids: std::collections::HashSet<_> = tracks.iter().map(|t| t.id).collect();
+        let isrcs: std::collections::HashSet<_> = tracks.iter().map(|t| &t.isrc).collect();
+        let mut new = Vec::new();
+        for at in [0, 10, 25, 50] {
+            let Some(track) = tracks.get(at) else { break };
+            let radio = client.radio(RadioSeed::Track, track.id.0).await.unwrap();
+            let fresh = radio
+                .tracks
+                .iter()
+                .filter(|t| !ids.contains(&t.id) && !isrcs.contains(&t.isrc));
+            new.push(format!("{}/{}", fresh.count(), radio.tracks.len()));
+        }
+        println!("{kind} of {}: new tracks {}", tracks.len(), new.join(", "));
+    }
 }
 
 /// Bottom of the album page (gitea#350): *Nevermind* (77610756) has 5 other editions

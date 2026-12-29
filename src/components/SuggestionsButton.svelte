@@ -1,5 +1,5 @@
 <!-- Suggested tracks mixed into the list (#379), shuffled or not (#438): the player bar and "Now
-     playing". Greyed out where the list takes none, but still reachable, to say why. -->
+     playing". The tooltip says when the choice is for this album, mix or radio only (#475). -->
 <script lang="ts">
   import { player } from "../lib/stores/player.svelte";
   import { suggestionsLabel, toggleSuggestions } from "../lib/suggestions";
@@ -8,13 +8,12 @@
   let { size = 18 }: { size?: number } = $props();
 
   const suggestions = $derived(player.state.suggestions);
-  const label = $derived(suggestionsLabel(suggestions));
+  const label = $derived(suggestionsLabel(player.state));
 </script>
 
 <button
   class="suggestions"
   class:on={suggestions}
-  aria-disabled={suggestions === null}
   onclick={toggleSuggestions}
   title={label}
   aria-label={label}
@@ -49,11 +48,5 @@
     height: 4px;
     border-radius: 50%;
     background: currentColor;
-  }
-
-  .suggestions[aria-disabled="true"] {
-    color: var(--text-muted);
-    opacity: 0.35;
-    cursor: default;
   }
 </style>

@@ -20,6 +20,7 @@
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
   import LikeButton from "./LikeButton.svelte";
+  import SuggestionMark from "./SuggestionMark.svelte";
   import { open } from "../lib/actions";
 
   let { onOpenNowPlaying }: { onOpenNowPlaying: () => void } = $props();
@@ -62,7 +63,9 @@
         </span>
         <span class="mini-meta">
           <span class="mini-title">{fullTitle(track)}</span>
-          <span class="mini-artist">{track.artists.map((a) => a.name).join(", ")}</span>
+          <span class="mini-artist">
+            <SuggestionMark />{track.artists.map((a) => a.name).join(", ")}
+          </span>
         </span>
       </button>
     </div>

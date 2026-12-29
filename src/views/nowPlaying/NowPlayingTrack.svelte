@@ -5,6 +5,7 @@
   import { t } from "../../lib/i18n.svelte";
   import { playedFrom } from "../../lib/playSource";
   import { go } from "../../lib/stores/nav.svelte";
+  import { suggestionPlaying } from "../../lib/suggestions";
   import { openDeviceMenu } from "../../lib/stores/handoff.svelte";
   import { player } from "../../lib/stores/player.svelte";
   import { platform } from "../../lib/platform.svelte";
@@ -14,6 +15,7 @@
   import Icon from "../../components/Icon.svelte";
   import Progress from "../../components/Progress.svelte";
   import SignalPath from "../../components/SignalPath.svelte";
+  import SuggestionMark from "../../components/SuggestionMark.svelte";
   import Transport from "../../components/Transport.svelte";
   import Volume from "../../components/Volume.svelte";
   import NowPlayingActions from "./NowPlayingActions.svelte";
@@ -38,6 +40,9 @@
   /** Other hi-res edition actually played (gitea#111). */
   const edition = $derived(stream?.hiresEdition ?? null);
   const from = $derived(isRemote ? null : playedFrom(queue.view.source));
+  const suggested = $derived(suggestionPlaying());
+  /** List it was suggested in (#476): why this track plays. */
+  const suggestedFrom = $derived(suggested ? playedFrom(queue.view.suggestedFrom) : null);
   const hasNext = $derived(isRemote ? !!remoteControl.view?.hasNext : player.state.hasNext);
   let deviceBadge = $state<HTMLButtonElement>();
 </script>
@@ -76,7 +81,11 @@
         </span>
       </button>
     {/if}
-    <span class="label">{t.views.nowPlaying.title}</span>
+    {#if suggested}
+      <SuggestionMark badge />
+    {:else}
+      <span class="label">{t.views.nowPlaying.title}</span>
+    {/if}
     <h1 class="display">{fullTitle(track)}</h1>
     <div class="who">
       {#each track.artists as artist, i (`${i}-${artist.id}`)}
@@ -113,8 +122,15 @@
           {from.label}
         </button>
       </div>
-    {:else if !isRemote && queue.view.suggestedNow}
-      <!-- Suggested (#379): it comes from no page. -->
+    {:else if suggestedFrom}
+      <div class="played-from">
+        <span class="played-from-label">{t.views.nowPlaying.suggestedFrom}</span>
+        <button class="link played-from-link" onclick={() => go(suggestedFrom.route)}>
+          {suggestedFrom.label}
+        </button>
+      </div>
+    {:else if suggested}
+      <!-- In a queue without a page, or recalled from an earlier list. -->
       <div class="played-from">
         <span class="played-from-label">{t.views.nowPlaying.suggested}</span>
       </div>

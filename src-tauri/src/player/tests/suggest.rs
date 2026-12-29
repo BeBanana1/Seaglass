@@ -3,7 +3,7 @@
 use tokio::sync::oneshot;
 
 use super::*;
-use crate::player::queue::{Offered, Repeat};
+use crate::player::queue::{Offered, Repeat, SuggestionsFor};
 use crate::player::sleep::SleepRequest;
 use crate::player::source::PlaySource;
 
@@ -218,7 +218,7 @@ async fn the_reserve_stays_in_the_cache() {
 #[tokio::test]
 async fn there_are_none_until_they_are_chosen() {
     let mut rig = due(false, &[]).await;
-    assert_eq!(rig.player.state.suggestions, Some(false));
+    assert!(!rig.player.state.suggestions);
     rig.cmd(Cmd::SetShuffle(true)).await;
     assert_eq!(asked(&rig), 0);
 }
@@ -434,7 +434,7 @@ async fn shuffle_leaves_them_as_they_are() {
     for on in [true, false] {
         rig.cmd(Cmd::SetShuffle(on)).await;
         assert_eq!(pending(&rig), Some(20));
-        assert_eq!(rig.player.state.suggestions, Some(true));
+        assert!(rig.player.state.suggestions);
     }
 }
 
@@ -469,27 +469,83 @@ fn mix() -> PlaySource {
     }
 }
 
-/// A mix is made of suggestions already, and the tracks of an album follow each other (#438): the
-/// button does nothing there, and the choice comes back with the next list.
-#[tokio::test]
-async fn a_mix_and_an_album_in_order_take_none() {
-    let album = PlaySource::Album {
+fn album() -> PlaySource {
+    PlaySource::Album {
         id: 1,
-        title: "Blue".into(),
-    };
-    for (source, shuffled) in [(mix(), None), (album, Some(true))] {
-        let mut rig = Rig::new();
-        rig.cmd(Cmd::SetSuggestions(true)).await;
-        pick(&mut rig, 1, Some(source)).await;
-        heard(&mut rig).await;
-        assert_eq!(rig.player.state.suggestions, None);
-        assert_eq!(asked(&rig), 0);
-        rig.cmd(Cmd::SetSuggestions(false)).await;
-        rig.cmd(Cmd::SetShuffle(true)).await;
-        assert_eq!(rig.player.state.suggestions, shuffled);
-        assert_eq!(asked(&rig), u64::from(shuffled.is_some()));
-
-        pick(&mut rig, 1, None).await;
-        assert_eq!(rig.player.state.suggestions, Some(true));
+        title: "Tidewater".into(),
     }
+}
+
+/// A mix is made of suggestions already, and the tracks of an album follow each other (#438): none
+/// there unless they are turned on for it, which changes nothing to the next list (#475).
+#[tokio::test]
+async fn a_mix_and_an_album_in_order_have_their_own_choice() {
+    for (source, only) in [
+        (mix(), SuggestionsFor::Mix),
+        (album(), SuggestionsFor::Album),
+    ] {
+        for general in [true, false] {
+            let mut rig = Rig::new();
+            rig.cmd(Cmd::SetSuggestions(general)).await;
+            pick(&mut rig, 1, Some(source.clone())).await;
+            heard(&mut rig).await;
+            assert!(!rig.player.state.suggestions);
+            assert_eq!(rig.player.state.suggestions_only_for, Some(only));
+            assert_eq!(asked(&rig), 0);
+
+            rig.cmd(Cmd::SetSuggestions(true)).await;
+            assert!(rig.player.state.suggestions);
+            assert_eq!(asked(&rig), 1, "at once, in the middle of a track");
+            arrives(&mut rig, Ok(&[20])).await;
+            for _ in 0..2 {
+                rig.cmd(Cmd::Next).await;
+            }
+            assert_eq!(pending(&rig), Some(20));
+
+            pick(&mut rig, 1, None).await;
+            assert_eq!(rig.player.state.suggestions, general);
+            assert_eq!(rig.player.state.suggestions_only_for, None);
+        }
+    }
+}
+
+/// "Now playing" says why the track plays (#476), only as long as its list does.
+#[tokio::test]
+async fn a_suggestion_names_its_list() {
+    let mut rig = Rig::new();
+    pick(&mut rig, 1, Some(album())).await;
+    rig.cmd(Cmd::SetSuggestions(true)).await;
+    arrives(&mut rig, Ok(&[20])).await;
+    for _ in 0..2 {
+        rig.cmd(Cmd::Next).await;
+    }
+    assert_eq!(queue(&rig)["suggestedFrom"], Value::Null);
+    rig.cmd(Cmd::Next).await;
+    let view = queue(&rig);
+    assert_eq!(view["suggestedNow"], true);
+    assert_eq!(view["source"], Value::Null);
+    assert_eq!(view["suggestedFrom"]["title"], "Tidewater");
+
+    pick(&mut rig, 1, playlist("a")).await;
+    rig.cmd(Cmd::Previous).await;
+    let view = queue(&rig);
+    assert_eq!(view["suggestedNow"], true);
+    assert_eq!(view["suggestedFrom"], Value::Null);
+}
+
+/// The same in an automatic radio, whose name comes from its starting track.
+#[tokio::test]
+async fn a_suggestion_names_the_automatic_radio() {
+    let mut rig = Rig::new();
+    rig.pick(&[1], 0).await;
+    let radio: Vec<TrackId> = (2..=8).map(TrackId).collect();
+    assert!(rig.player.queue.extend_with_radio(TrackId(1), &radio));
+    rig.cmd(every(1)).await;
+    rig.cmd(Cmd::SetSuggestions(true)).await;
+    arrives(&mut rig, Ok(&[20])).await;
+    assert_eq!(pending(&rig), Some(20));
+    rig.cmd(Cmd::Next).await;
+    let view = queue(&rig);
+    assert_eq!(view["suggestedFrom"]["kind"], "radio");
+    assert_eq!(view["suggestedFrom"]["id"], 1);
 }
