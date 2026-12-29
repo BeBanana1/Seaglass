@@ -112,7 +112,10 @@ pub fn show(app: &AppHandle, view: View) {
                 Ok(image) => {
                     let _ = app.run_on_main_thread(move || set_cover(&url, &image));
                 }
-                Err(e) => tracing::debug!("Now Playing: cover ignored ({e})"),
+                Err(e) => {
+                    tracing::debug!("Now Playing: cover ignored ({e})");
+                    let _ = app.run_on_main_thread(move || forget_cover(&url));
+                }
             }
         });
     }
@@ -135,6 +138,18 @@ fn set_cover(url: &str, image: &[u8]) {
         {
             *cover = artwork(image);
             session.publish();
+        }
+    });
+}
+
+/// Its download failed: the next change shown (track, pause, jump) asks for it again, instead of
+/// going without a cover until another album (#430).
+fn forget_cover(url: &str) {
+    SESSION.with_borrow_mut(|session| {
+        if let Some((shown, None)) = &session.cover
+            && shown == url
+        {
+            session.cover = None;
         }
     });
 }
