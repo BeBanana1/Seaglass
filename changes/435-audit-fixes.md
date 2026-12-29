@@ -5,3 +5,4 @@
 - "Add to a playlist" no longer erases what you type when the playlist folders arrive, nor reads them again without end when they cannot be read (#400).
 - "Undo" after removing a track puts it back in its own playlist, even if another one was opened meanwhile (#401).
 - Desktop: clicking twice on a button of a track row ("Add to queue", "Play next", ✕ in the queue…) no longer starts the track (#411).
+- Desktop: Space opens the focused drop-down list instead of pausing playback, and "/" no longer opens Search behind an open dialog (#412).

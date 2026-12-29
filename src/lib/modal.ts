@@ -7,6 +7,11 @@
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** A dialog is open over the page. Not "Now playing", a view the shortcuts of the app also serve. */
+export function dialogOpen(): boolean {
+  return document.querySelector('[aria-modal="true"]:not(.now-playing)') !== null;
+}
+
 /** Index to focus after Tab (`back` = Shift+Tab) from `current` among `count` focusable items,
  *  or `null` to let the browser move focus (it stays inside). `current` is -1 when focus is on the
  *  dialog itself or outside it. Pure logic, tested. */
