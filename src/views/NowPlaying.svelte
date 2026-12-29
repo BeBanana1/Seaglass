@@ -80,9 +80,10 @@
   // Android, where the lyrics are a page of their own.
   followLyrics(() => !platform.mobile && lyricsChosen);
   let lyricsAway = $state(false);
-  /** Track during which the lyrics were opened by hand. */
+  /** Track during which the lyrics were opened by hand, until another one plays. */
   let openedOn = $state<TrackId | null>(null);
   $effect.pre(() => {
+    if (lyricsTrack() !== openedOn) openedOn = null;
     lyricsAway = lyricsGiveWay(
       untrack(() => lyricsAway),
       openedOn,

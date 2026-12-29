@@ -30,6 +30,8 @@ export async function toggleSuggestions(): Promise<void> {
   }
 }
 
-/** The current track is a suggestion (#476). The remote control knows nothing of the computer's. */
+/** The current track is a suggestion (#476). The remote control knows nothing of the computer's, and
+ *  during a blind test, the queue is the one set aside: it says nothing of the track revealed.
+ *  `player.state` last: it changes 4 times per second, and is only read while a suggestion plays. */
 export const suggestionPlaying = (): boolean =>
-  queue.view.suggestedNow && !remoteControl.isComputer;
+  queue.view.suggestedNow && !remoteControl.isComputer && !player.state.blindTest;

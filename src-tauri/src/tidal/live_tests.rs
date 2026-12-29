@@ -668,15 +668,18 @@ async fn live_suggestions_in_mixes() {
     }
     for (kind, tracks) in lists {
         let ids: std::collections::HashSet<_> = tracks.iter().map(|t| t.id).collect();
-        let isrcs: std::collections::HashSet<_> = tracks.iter().map(|t| &t.isrc).collect();
+        let isrcs: std::collections::HashSet<_> =
+            tracks.iter().filter_map(|t| t.isrc.as_deref()).collect();
         let mut new = Vec::new();
         for at in [0, 10, 25, 50] {
             let Some(track) = tracks.get(at) else { break };
             let radio = client.radio(RadioSeed::Track, track.id.0).await.unwrap();
+            // Without an ISRC, a track is not known to be another edition: it counts as new.
+            let known = |isrc: Option<&str>| isrc.is_some_and(|i| isrcs.contains(i));
             let fresh = radio
                 .tracks
                 .iter()
-                .filter(|t| !ids.contains(&t.id) && !isrcs.contains(&t.isrc));
+                .filter(|t| !ids.contains(&t.id) && !known(t.isrc.as_deref()));
             new.push(format!("{}/{}", fresh.count(), radio.tracks.len()));
         }
         println!("{kind} of {}: new tracks {}", tracks.len(), new.join(", "));

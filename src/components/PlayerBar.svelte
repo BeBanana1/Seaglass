@@ -74,9 +74,8 @@
             <span class="title">{fullTitle(track)}</span>
           {/if}
           <span class="sub">
-            <SuggestionMark />
             <!-- Artists without a page have no id (0), sometimes several on one track (#348). -->
-            {#each track.artists as artist, i (`${i}-${artist.id}`)}
+            <SuggestionMark />{#each track.artists as artist, i (`${i}-${artist.id}`)}
               {#if i > 0},&nbsp;{/if}{#if signedIn && artist.id > 0}<button
                   class="link"
                   onclick={() => go({ name: "artist", id: artist.id })}

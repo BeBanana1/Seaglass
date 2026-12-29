@@ -19,10 +19,10 @@ export const lyrics = new LyricsStore();
 export const lyricsTrack = (): TrackId | null =>
   remoteControl.isComputer ? (remoteControl.view?.now?.id ?? null) : player.currentTrackId;
 
-/** One request per track: nothing is asked again for the same one, except after an error. An answer
- *  that arrives after a track change is ignored. */
-export async function loadLyrics(id: TrackId | null): Promise<void> {
-  if (id === lyrics.trackId && lyrics.status !== "error") return;
+/** One request per track: nothing is asked again for the same one, except after an error with
+ *  `retry`. An answer that arrives after a track change is ignored. */
+export async function loadLyrics(id: TrackId | null, retry = true): Promise<void> {
+  if (id === lyrics.trackId && !(retry && lyrics.status === "error")) return;
   lyrics.trackId = id;
   lyrics.status = "loading";
   lyrics.found = null;
@@ -37,13 +37,23 @@ export async function loadLyrics(id: TrackId | null): Promise<void> {
   }
 }
 
+/** Components that follow the lyrics now. */
+let followers = 0;
+
 /** Keeps the lyrics of the current track read while the component is there and `wanted`. To be
- *  called during its initialization. */
+ *  called during its initialization. After an error, only the first follower asks again (lyrics
+ *  opened again): the panel that "Now playing" brings back to show the error must not. */
 export function followLyrics(wanted: () => boolean = () => true) {
+  // Derived: the remote control replaces its view all the time, for the same track.
+  const id = $derived(lyricsTrack());
   $effect.pre(() => {
     if (!wanted()) return;
-    const id = lyricsTrack();
-    void untrack(() => loadLyrics(id));
+    const retry = followers++ === 0;
+    const track = id;
+    void untrack(() => loadLyrics(track, retry));
+    return () => {
+      followers--;
+    };
   });
 }
 

@@ -38,9 +38,17 @@ describe("lyrics of the current track (#473)", () => {
     mocks.lyrics.mockRejectedValueOnce("offline");
     await loadLyrics(1);
     expect(lyrics.status).toBe("error");
+    // The panel that comes back to show the error: not at once.
+    await loadLyrics(1, false);
+    expect(mocks.lyrics).toHaveBeenCalledTimes(1);
+    expect(lyrics.status).toBe("error");
     mocks.lyrics.mockResolvedValueOnce(some(1));
     await loadLyrics(1);
     expect(lyrics.status).toBe("ready");
+    // Another track is always asked for.
+    mocks.lyrics.mockResolvedValueOnce(some(2));
+    await loadLyrics(2, false);
+    expect(lyrics.found).toEqual(some(2));
   });
 
   it("ignore an answer that comes after a track change", async () => {
