@@ -6,6 +6,7 @@
   import Lyrics from "../../components/Lyrics.svelte";
   import Progress from "../../components/Progress.svelte";
   import QueueList from "../../components/QueueList.svelte";
+  import SuggestionMark from "../../components/SuggestionMark.svelte";
   import Transport from "../../components/Transport.svelte";
 
   let { current, lyricsOpen }: { current: Track | null; lyricsOpen: boolean } = $props();
@@ -17,7 +18,9 @@
       {#if current.album.coverUrl}<img src={coverSmall(current.album)} alt="" />{/if}
       <div class="np-sheet-meta">
         <span class="np-sheet-title">{fullTitle(current)}</span>
-        <span class="np-sheet-artist">{current.artists.map((a) => a.name).join(", ")}</span>
+        <span class="np-sheet-artist">
+          <SuggestionMark />{current.artists.map((a) => a.name).join(", ")}
+        </span>
       </div>
     {/if}
   </div>

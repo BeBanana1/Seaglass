@@ -5,6 +5,7 @@ import type { OutputDevice } from "./OutputDevice";
 import type { Repeat } from "./Repeat";
 import type { SleepState } from "./SleepState";
 import type { StreamFormat } from "./StreamFormat";
+import type { SuggestionsFor } from "./SuggestionsFor";
 import type { Track } from "./Track";
 import type { Volume } from "./Volume";
 
@@ -48,10 +49,14 @@ cached: number,
  */
 nextReady: boolean, shuffle: boolean, 
 /**
- * Suggested tracks are mixed into the list, shuffled or not (#438); `None` where it takes
- * none (mix, radio, album played in order): the choice made before stays for the next list.
+ * Suggested tracks are mixed into the list that plays, shuffled or not (#438).
  */
-suggestions: boolean | null, repeat: Repeat, hasPrevious: boolean, hasNext: boolean, 
+suggestions: boolean, 
+/**
+ * That choice is for this list only (#475): an album, a mix or a radio, which starts without
+ * suggestions. `None`: it holds for the next lists too.
+ */
+suggestionsOnlyFor: SuggestionsFor | null, repeat: Repeat, hasPrevious: boolean, hasNext: boolean, 
 /**
  * mpv software volume; any setting other than 100 unmuted is no longer bit-perfect.
  */

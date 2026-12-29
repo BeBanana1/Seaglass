@@ -8,6 +8,7 @@ import type { HomeLayout } from "./HomeLayout";
 import type { LanguagePref } from "./LanguagePref";
 import type { ListSort } from "./ListSort";
 import type { Motion } from "./Motion";
+import type { NowPlayingPanel } from "./NowPlayingPanel";
 import type { Pin } from "./Pin";
 import type { Theme } from "./Theme";
 import type { Zoom } from "./Zoom";
@@ -86,4 +87,8 @@ remoteVolumeKeys: boolean,
 /**
  * Desktop (#444): the next track under the current one in the player bar. Off by default.
  */
-showNextTrack: boolean, };
+showNextTrack: boolean, 
+/**
+ * Desktop (#473): panels open in "Now playing", as they were left. None by default.
+ */
+nowPlayingPanel: NowPlayingPanel | null, };

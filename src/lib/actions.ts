@@ -264,8 +264,7 @@ export const ACTIONS: Action[] = [
     group: "playback",
     label: () => (player.state.suggestions ? a().suggestionsOff : a().suggestionsOn),
     keywords: ["suggestions", "smart", "similar", "proches"],
-    // A mix, a radio or an album played in order takes none (#394, #438).
-    available: () => session() && player.state.suggestions !== null,
+    available: session,
     run: toggleSuggestions,
   },
   {

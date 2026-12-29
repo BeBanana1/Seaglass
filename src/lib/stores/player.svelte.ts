@@ -24,6 +24,7 @@ const initial: PlayerState = {
   nextReady: false,
   shuffle: false,
   suggestions: false,
+  suggestionsOnlyFor: null,
   repeat: "off",
   hasPrevious: false,
   hasNext: false,

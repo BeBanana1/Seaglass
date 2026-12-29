@@ -15,6 +15,7 @@
   import Progress from "./Progress.svelte";
   import SignalPath from "./SignalPath.svelte";
   import SleepTimer from "./SleepTimer.svelte";
+  import SuggestionMark from "./SuggestionMark.svelte";
   import SuggestionsButton from "./SuggestionsButton.svelte";
   import Transport from "./Transport.svelte";
   import Volume from "./Volume.svelte";
@@ -74,7 +75,7 @@
           {/if}
           <span class="sub">
             <!-- Artists without a page have no id (0), sometimes several on one track (#348). -->
-            {#each track.artists as artist, i (`${i}-${artist.id}`)}
+            <SuggestionMark />{#each track.artists as artist, i (`${i}-${artist.id}`)}
               {#if i > 0},&nbsp;{/if}{#if signedIn && artist.id > 0}<button
                   class="link"
                   onclick={() => go({ name: "artist", id: artist.id })}

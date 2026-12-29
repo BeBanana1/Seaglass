@@ -24,6 +24,10 @@ source: PlaySource | null,
  */
 suggestedNow: boolean, 
 /**
- * So is the first track of `upcoming`.
+ * The list it was suggested for (#476), while that list plays.
+ */
+suggestedFrom: PlaySource | null, 
+/**
+ * The first track of `upcoming` is a suggestion.
  */
 suggestedNext: boolean, };

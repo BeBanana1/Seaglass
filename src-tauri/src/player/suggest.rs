@@ -143,11 +143,10 @@ impl Player {
         }
     }
 
-    /// Suggestions button of the player (#438). On a list that takes none, the choice made before
-    /// stays for the next one.
+    /// Suggestions button of the player (#438), for the lists or for this one only (#475).
     pub(super) async fn set_suggestions(&mut self, on: bool) {
         let queue = self.main_queue_mut();
-        if !queue.takes_suggestions() || queue.suggests() == on {
+        if queue.suggests() == on {
             return;
         }
         let dropped = queue.set_suggests(on);

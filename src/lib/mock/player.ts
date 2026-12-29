@@ -40,14 +40,22 @@ let suggestedNow = suggestionParam === "now" && suggestedTrack !== null;
 let playSource: PlaySource | null = radioSeed
   ? null
   : { kind: "album", id: fx.album.album.id, title: fx.album.album.title };
-/** Suggestions button (#438), as in `player/queue/suggest.rs`: the choice stays on a list that takes
- *  none. */
+/** Suggestions button (#438), as in `player/queue/suggest.rs`: one choice for the lists, and one made
+ *  for the mix, radio or album that plays only (#475). */
 let suggests = suggestedTrack !== null;
-const mockSuggestions = (shuffle: boolean) => {
-  const kind = playSource?.kind;
-  const none = radioSeed || kind === "mix" || kind === "radio" || (kind === "album" && !shuffle);
-  return none ? null : suggests;
-};
+let suggestsHere: boolean | null = null;
+function mockSuggestions(
+  shuffle: boolean,
+): Pick<PlayerState, "suggestions" | "suggestionsOnlyFor"> {
+  const kind = radioSeed ? "radio" : playSource?.kind;
+  const only =
+    kind === "mix" || kind === "radio"
+      ? kind
+      : kind === "album" && (!shuffle || suggestsHere !== null)
+        ? kind
+        : null;
+  return { suggestions: only ? !!suggestsHere : suggests, suggestionsOnlyFor: only };
+}
 /** `?manual=1`: a few tracks in the manual queue, to reorder them (gitea#80). */
 export const manual: Track[] = params.has("manual") ? fx.playlist.tracks.slice(0, 4) : [];
 /** The queue before the last clear or removal (gitea#349), like `Player::undo_queue`. */
@@ -58,6 +66,7 @@ let queueUndo: {
   radioSeed: Track | null;
   playSource: PlaySource | null;
   suggestion: Track | null;
+  suggestsHere: boolean | null;
 } | null = null;
 /** `?volume=60` or `?volume=muted`: audio chain no longer bit-perfect. */
 const volumeParam = params.get("volume");
@@ -126,7 +135,7 @@ export const state: PlayerState = {
   cached: mockCached(48, firstTrack?.duration ?? 0),
   nextReady: params.has("nextready"),
   shuffle: suggestedTrack !== null,
-  suggestions: mockSuggestions(suggestedTrack !== null),
+  ...mockSuggestions(suggestedTrack !== null),
   repeat: "off",
   hasPrevious: true,
   hasNext: true,
@@ -243,6 +252,7 @@ function queueView(): QueueView {
     radio: radioSeed,
     source: suggestedNow ? null : playSource,
     suggestedNow,
+    suggestedFrom: suggestedNow ? playSource : null,
     suggestedNext: suggestion !== null,
   };
 }
@@ -411,11 +421,12 @@ export const playerHandlers: Handlers = {
     context = (trackIds as number[]).map((id) => allTracks.get(id)).filter((t): t is Track => !!t);
     radioSeed = null;
     suggestion = null;
+    suggestsHere = null;
     playSource = source ? (JSON.parse(JSON.stringify(source)) as PlaySource) : null;
     index = shuffle ? Math.floor(Math.random() * context.length) : Number(startIndex);
     // `null` keeps the mode, `false` ("Play") turns it off (gitea#526).
     if (typeof shuffle === "boolean") state.shuffle = shuffle;
-    state.suggestions = mockSuggestions(state.shuffle);
+    Object.assign(state, mockSuggestions(state.shuffle));
     setCurrent(context[index]);
   },
   play_next: ({ trackId }) => {
@@ -435,13 +446,29 @@ export const playerHandlers: Handlers = {
     emit("queue-state", queueView());
   },
   remove_from_queue: ({ index: i }) => {
-    queueUndo = { manual: [...manual], context, index, radioSeed, playSource, suggestion };
+    queueUndo = {
+      manual: [...manual],
+      context,
+      index,
+      radioSeed,
+      playSource,
+      suggestion,
+      suggestsHere,
+    };
     manual.splice(Number(i), 1);
     emit("queue-state", queueView());
   },
   remove_suggestion: ({ trackId }) => {
     if (suggestion?.id !== Number(trackId)) return;
-    queueUndo = { manual: [...manual], context, index, radioSeed, playSource, suggestion };
+    queueUndo = {
+      manual: [...manual],
+      context,
+      index,
+      radioSeed,
+      playSource,
+      suggestion,
+      suggestsHere,
+    };
     suggestion = null;
     emit("queue-state", queueView());
   },
@@ -472,23 +499,32 @@ export const playerHandlers: Handlers = {
   restore_queue: () => {
     if (!queueUndo) return false;
     manual.splice(0, manual.length, ...queueUndo.manual);
-    ({ context, index, radioSeed, playSource, suggestion } = queueUndo);
+    ({ context, index, radioSeed, playSource, suggestion, suggestsHere } = queueUndo);
     queueUndo = null;
-    state.suggestions = mockSuggestions(state.shuffle);
+    Object.assign(state, mockSuggestions(state.shuffle));
     state.hasNext = true;
     emit("player-state", state);
     emit("queue-state", queueView());
     return true;
   },
   clear_queue: () => {
-    queueUndo = { manual: [...manual], context, index, radioSeed, playSource, suggestion };
+    queueUndo = {
+      manual: [...manual],
+      context,
+      index,
+      radioSeed,
+      playSource,
+      suggestion,
+      suggestsHere,
+    };
     manual.length = 0;
     radioSeed = null;
     suggestion = null;
+    suggestsHere = null;
     playSource = null;
     context = context.slice(index, index + 1);
     index = 0;
-    state.suggestions = mockSuggestions(state.shuffle);
+    Object.assign(state, mockSuggestions(state.shuffle));
     state.hasNext = false;
     emit("player-state", state);
     emit("queue-state", queueView());
@@ -531,15 +567,16 @@ export const playerHandlers: Handlers = {
   },
   set_shuffle: ({ enabled }) => {
     state.shuffle = Boolean(enabled);
-    state.suggestions = mockSuggestions(state.shuffle);
+    Object.assign(state, mockSuggestions(state.shuffle));
     if (!state.suggestions) suggestion = null;
     emit("queue-state", queueView());
     emit("player-state", state);
   },
   set_suggestions: ({ enabled }) => {
-    if (state.suggestions !== null) suggests = Boolean(enabled);
-    state.suggestions = mockSuggestions(state.shuffle);
-    if (!suggests) suggestion = null;
+    if (state.suggestionsOnlyFor) suggestsHere = Boolean(enabled);
+    else suggests = Boolean(enabled);
+    Object.assign(state, mockSuggestions(state.shuffle));
+    if (!state.suggestions) suggestion = null;
     emit("queue-state", queueView());
     emit("player-state", state);
   },

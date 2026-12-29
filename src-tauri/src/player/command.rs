@@ -67,8 +67,8 @@ pub enum Cmd {
     TogglePause,
     Seek(f64),
     SetShuffle(bool),
-    /// Suggested tracks mixed into the list, shuffled or not (#438); ignored where the list takes
-    /// none.
+    /// Suggested tracks mixed into the list, shuffled or not (#438): a choice for the lists, or for
+    /// the album, mix or radio that plays only (#475).
     SetSuggestions(bool),
     SetRepeat(Repeat),
     /// Level 0–100, already checked by the command.
