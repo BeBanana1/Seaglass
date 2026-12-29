@@ -462,6 +462,13 @@ jobs:
           cat "$LOCALAPPDATA"/dev.seaglass.e2e/logs/* 2>/dev/null || true
           grep -E 'INFO|WARNING|SEVERE' "$RUNNER_TEMP/msedgedriver.log" | head -100 || true
 
+      # The unit tests again, with the feature (#482): `windows` runs them without it, so neither the
+      # fake engine's own nor what the feature changes in `tidal/`. After the build above, which
+      # leaves the `dist/` that `tauri::generate_context!` needs.
+      - name: Rust with the e2e feature
+        working-directory: src-tauri
+        run: cargo test --lib --features e2e
+
   # Website (#18): its own package, outside the app. The build fails if inline code that
   # the server's CSP would block is left in a page (site/scripts/no-inline.mjs).
   site:

@@ -1,0 +1,21 @@
+{
+  "identifier": "dev.seaglass.demo",
+  "productName": "Seaglass Demo",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Seaglass Demo",
+        "width": 1100,
+        "height": 720,
+        "minWidth": 720,
+        "minHeight": 480,
+        "visible": false,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: http://127.0.0.1:4791; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'"
+    }
+  }
+}

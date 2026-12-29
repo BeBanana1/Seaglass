@@ -7,10 +7,10 @@
 // never found the `DevToolsActivePort` file of the WebView2 it started.
 import { spawn } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { remote } from "webdriverio";
 
+import { dataDirs } from "./data-dirs.mjs";
 import { edgeDriver } from "./driver.mjs";
 import { startServer } from "./server.mjs";
 
@@ -25,13 +25,6 @@ const DRIVER_PORT = 4444;
 const DEVTOOLS_PORT = 9230;
 export const APP =
   process.env.SEAGLASS_E2E_APP ?? join(ROOT, "src-tauri", "target", "debug", "seaglass.exe");
-
-/** Data (SQLite) and WebView2 / log folders of the test build, never the installed app's. */
-function dataDirs() {
-  const roaming = process.env.APPDATA ?? join(homedir(), "AppData", "Roaming");
-  const local = process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local");
-  return [join(roaming, IDENTIFIER), join(local, IDENTIFIER)];
-}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -57,7 +50,7 @@ export async function startHarness() {
   if (!existsSync(APP)) {
     throw new Error(`${APP} missing: run \`pnpm --dir e2e build\` first`);
   }
-  for (const dir of dataDirs()) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dataDirs(IDENTIFIER)) rmSync(dir, { recursive: true, force: true });
   const server = await startServer();
   // `SEAGLASS_E2E_DRIVER_LOG=<file>`: verbose driver log, for a session that will not start.
   const log = process.env.SEAGLASS_E2E_DRIVER_LOG;

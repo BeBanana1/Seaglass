@@ -4,15 +4,17 @@
 use serde::Deserialize;
 
 use super::date::timestamp_ms;
+use super::e2e::images;
 use super::models::{
     AlbumRef, AlbumSummary, ArtistRef, ArtistSummary, PlaylistSummary, Track, TrackEntry, TrackId,
 };
 
-const IMAGE_URL: &str = "https://resources.tidal.com/images";
+pub(super) const IMAGE_URL: &str = "https://resources.tidal.com/images";
 
 /// Image URL from a resource id (`a-b-c` → `a/b/c/<size>.jpg`).
 pub(super) fn image_url(id: &str, size: u32) -> String {
-    format!("{IMAGE_URL}/{}/{size}x{size}.jpg", id.replace('-', "/"))
+    let images = images();
+    format!("{images}/{}/{size}x{size}.jpg", id.replace('-', "/"))
 }
 
 /// Same image in another size, for a URL built by `image_url` at 320.
@@ -22,12 +24,13 @@ pub(super) fn resized(url: &str, size: u32) -> Option<String> {
 
 /// Same image in another size, for a URL built by `image_url` at `from`.
 pub(super) fn resized_from(url: &str, from: u32, to: u32) -> Option<String> {
-    let suffix = format!("/{from}x{from}.jpg");
-    let base = url
-        .strip_prefix(IMAGE_URL)?
-        .strip_prefix('/')?
-        .strip_suffix(&suffix)?;
-    Some(format!("{IMAGE_URL}/{base}/{to}x{to}.jpg"))
+    let base = url.strip_suffix(&format!("/{from}x{from}.jpg"))?;
+    let under = |images| {
+        base.strip_prefix(images)
+            .is_some_and(|id| id.starts_with('/'))
+    };
+    // TIDAL's own address too under `e2e`: only the text of the URL changes, nothing is requested.
+    (under(images()) || under(IMAGE_URL)).then(|| format!("{base}/{to}x{to}.jpg"))
 }
 
 #[derive(Deserialize)]
@@ -352,8 +355,10 @@ mod tests {
     fn image_url_from_resource_id() {
         assert_eq!(
             image_url("3f5f9e03-c58c-4053", 320),
-            "https://resources.tidal.com/images/3f5f9e03/c58c/4053/320x320.jpg"
+            format!("{}/3f5f9e03/c58c/4053/320x320.jpg", images())
         );
+        #[cfg(not(feature = "e2e"))]
+        assert_eq!(images(), "https://resources.tidal.com/images");
     }
 
     #[test]
@@ -416,11 +421,7 @@ mod tests {
         )
         .unwrap();
         let album = raw.into_track().unwrap().album;
-        let url = |n| {
-            Some(format!(
-                "https://resources.tidal.com/images/ab/cd/{n}x{n}.jpg"
-            ))
-        };
+        let url = |n| Some(format!("{}/ab/cd/{n}x{n}.jpg", images()));
         assert_eq!(album.cover_small_url, url(160));
         assert_eq!(album.cover_url, url(320));
         assert_eq!(album.cover_large_url, url(640));
@@ -497,6 +498,10 @@ mod tests {
 
     #[test]
     fn resized_from_upgrades_tidal_covers() {
+        assert_eq!(
+            resized_from(&image_url("a-b-c", 160), 160, 640),
+            Some(image_url("a-b-c", 640))
+        );
         assert_eq!(
             resized_from(
                 "https://resources.tidal.com/images/a/b/c/160x160.jpg",

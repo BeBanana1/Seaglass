@@ -48,7 +48,7 @@ seaglass/
 ├─ scripts/                  # release, Android/Linux/site publishing, screenshots, CI helpers
 ├─ spike/                    # phase 0: throwaway Python scripts
 ├─ relay/                    # Jam relay (gitea#25): separate crate, Docker behind Caddy
-├─ e2e/                      # end-to-end smoke tests (#111): fake TIDAL server, WebdriverIO, own package
+├─ e2e/                      # end-to-end smoke tests (#111): fake TIDAL server, WebdriverIO, own package; demo/: the demo app (`pnpm demo:app`)
 ├─ site/                     # project website (gitea#517): Astro + Starlight (#18), own package, scripts/publish-site.ps1
 ├─ src/                      # Svelte frontend
 │  ├─ app/                   # App.svelte's logic: shell state, Android Back, outside requests, window events
@@ -163,6 +163,7 @@ pnpm check
 pnpm test                                         # frontend tests (vitest)
 node scripts/visual-diff.mjs --base=origin/main    # what changed on screen (docs/interface.md, "Visual comparison")
 pnpm --dir e2e build; pnpm --dir e2e test          # end-to-end smoke tests, Windows (docs/release.md)
+pnpm demo:app                                     # real app on an invented catalog, no account (docs/interface.md, "Demo app")
 pnpm --dir site dev                               # website (build: `build`, then `preview` under the server's CSP)
 pnpm release                                      # signed installer in release/ (see docs/release.md)
 pnpm release:prepare                              # version number + CHANGELOG.md section from changes/, on a branch
