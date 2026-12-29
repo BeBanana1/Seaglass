@@ -45,7 +45,7 @@ impl RemoteView {
         };
         Self {
             now: player.track.as_ref().map(GuestTrack::from),
-            paused: player.paused,
+            paused: player.waits_for_play(),
             loading: player.loading,
             position: whole_seconds(player.time_pos),
             duration: whole_seconds(player.duration),
@@ -95,6 +95,21 @@ impl From<&PlaylistSummary> for RemotePlaylist {
 mod tests {
     use super::*;
     use crate::jam::testing::track;
+
+    /// The remote then offers Play, which starts the last track over (#404).
+    #[test]
+    fn the_end_of_the_queue_shows_as_paused() {
+        let view = |ended| {
+            let player = PlayerState {
+                track: Some(track(7)),
+                ended,
+                ..PlayerState::default()
+            };
+            RemoteView::new(&player, &QueueView::default())
+        };
+        assert!(!view(false).paused);
+        assert!(view(true).paused);
+    }
 
     #[test]
     fn the_view_rounds_the_position_and_bounds_the_queue() {

@@ -1,2 +1,3 @@
 - Desktop: a track heard to its end no longer starts over at times with "Connection lost, retrying…" (#435).
 - Desktop: when mpv stops for good, playback now shows as paused instead of going on without sound, and a track asked for just before mpv is restarted now starts (#407).
+- At the end of the queue, the remote control and the Jam guests see Play instead of Pause, and can start playback again (#404).

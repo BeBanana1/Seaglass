@@ -81,6 +81,12 @@ pub struct PlayerState {
 }
 
 impl PlayerState {
+    /// Nothing plays until someone presses Play. At the end of the queue, `paused` stays false:
+    /// the interface also looks at `idle`, which the remote and the Jam guests do not get (#404).
+    pub fn waits_for_play(&self) -> bool {
+        self.paused || self.ended
+    }
+
     /// True if only `time_pos` and `cached` differ: those changes are limited to
     /// ~4 Hz. Without copying the state (called on every position received, gitea#147): both
     /// fields are swapped for the time of the comparison.
