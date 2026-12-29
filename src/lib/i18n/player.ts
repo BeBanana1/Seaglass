@@ -99,6 +99,9 @@ export const fr = {
   nextInQueue: "Ensuite dans la file",
   reorderHint: "Glisser pour réorganiser, ou Alt+↑ / Alt+↓",
   upNext: "Ensuite",
+  /** Next track in the player bar (#444): "Title – Artist". */
+  nextInBar: (track: string) => `Ensuite : ${track}`,
+  suggestedInBar: (track: string) => `Suggestion : ${track}`,
   radioFrom: (title: string) => `Radio de ${title}`,
   suggestion: "Suggestion",
   queueEmpty: "La file est vide.",
@@ -203,6 +206,8 @@ export const en: typeof fr = {
   nextInQueue: "Next in queue",
   reorderHint: "Drag to reorder, or Alt+↑ / Alt+↓",
   upNext: "Up next",
+  nextInBar: (track: string) => `Next: ${track}`,
+  suggestedInBar: (track: string) => `Suggestion: ${track}`,
   radioFrom: (title: string) => `${title} radio`,
   suggestion: "Suggestion",
   queueEmpty: "The queue is empty.",

@@ -150,6 +150,8 @@ pub struct UiSettings {
     pub release_notifications: bool,
     /// Android (#192): hardware volume buttons adjust the linked PC's volume while the app is open.
     pub remote_volume_keys: bool,
+    /// Desktop (#444): the next track under the current one in the player bar. Off by default.
+    pub show_next_track: bool,
 }
 
 /// `System` follows the system's "reduce animations" (`prefers-reduced-motion`).

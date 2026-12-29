@@ -53,23 +53,27 @@ export let ui: UiSettings = {
   jam: params.get("jam") !== "off",
   releaseNotifications: false,
   remoteVolumeKeys: false,
+  // `?nexttrack=1`: the next track in the player bar (#444).
+  showNextTrack: params.has("nexttrack"),
 };
 
 /** Website demo (#28): the appearance choices are kept between visits, in the browser. */
 const DEMO_UI_KEY = "seaglass-demo-ui";
+/** Each with its URL parameter, which wins over the choice kept. */
 const DEMO_UI_FIELDS = [
-  "theme",
-  "accents",
-  "favoriteThemes",
-  "language",
-  "motion",
-  "zoom",
+  ["theme", "theme"],
+  ["accents", "accent"],
+  ["favoriteThemes", "favorites"],
+  ["language", "lang"],
+  ["motion", "motion"],
+  ["zoom", "zoom"],
+  ["showNextTrack", "nexttrack"],
 ] as const;
 if (__DEMO__) {
   try {
     const saved = JSON.parse(localStorage.getItem(DEMO_UI_KEY) ?? "{}") as Partial<UiSettings>;
-    for (const field of DEMO_UI_FIELDS) {
-      if (saved[field] !== undefined && !params.has(field)) ui = { ...ui, [field]: saved[field] };
+    for (const [field, param] of DEMO_UI_FIELDS) {
+      if (saved[field] !== undefined && !params.has(param)) ui = { ...ui, [field]: saved[field] };
     }
   } catch {
     // Storage blocked or unreadable: the defaults stay.
@@ -77,7 +81,7 @@ if (__DEMO__) {
 }
 export function saveDemoUi() {
   try {
-    const kept = Object.fromEntries(DEMO_UI_FIELDS.map((field) => [field, ui[field]]));
+    const kept = Object.fromEntries(DEMO_UI_FIELDS.map(([field]) => [field, ui[field]]));
     localStorage.setItem(DEMO_UI_KEY, JSON.stringify(kept));
   } catch {
     // Storage blocked: the choices only last for the visit.

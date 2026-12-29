@@ -1,4 +1,4 @@
-<!-- Settings › Appearance: language, theme, motion, easter eggs, zoom, theme gallery. -->
+<!-- Settings › Appearance: language, theme, motion, next track, easter eggs, zoom, theme gallery. -->
 <script lang="ts">
   import type { LanguagePref } from "../../lib/ipc";
   import {
@@ -6,6 +6,7 @@
     serializeUiSave,
     setEasterEggs,
     setMotion,
+    setShowNextTrack,
     setZoom,
     ui,
     ZOOM_LEVELS,
@@ -73,6 +74,26 @@
     {/each}
   </div>
 </div>
+{#if desktop}
+  <div class="group">
+    <label class="setting-row">
+      <span class="text">
+        <span class="setting-label">{t.settings.nextTrack}</span>
+        <span class="hint">{t.settings.nextTrackHint}</span>
+      </span>
+      <button
+        class="setting-switch"
+        class:on={ui.settings.showNextTrack}
+        role="switch"
+        aria-checked={ui.settings.showNextTrack}
+        aria-label={t.settings.nextTrack}
+        onclick={() => setShowNextTrack(!ui.settings.showNextTrack).catch(fail)}
+      >
+        <span class="knob"></span>
+      </button>
+    </label>
+  </div>
+{/if}
 <!-- gitea#399: easter eggs (dates, searches), on by default. -->
 <div class="group">
   <label class="setting-row">

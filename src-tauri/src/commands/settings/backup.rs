@@ -28,7 +28,13 @@ const MAX_LEN: usize = 256 * 1024;
 /// Playback keys tied to the machine: never exported nor imported.
 const PLAYBACK_LOCAL: [&str; 2] = ["audioDevice", "exclusive"];
 /// Desktop-only settings (Android: ignored on import).
-const UI_DESKTOP: [&str; 4] = ["closeAction", "discord", "zoom", "globalShortcuts"];
+const UI_DESKTOP: [&str; 5] = [
+    "closeAction",
+    "discord",
+    "zoom",
+    "globalShortcuts",
+    "showNextTrack",
+];
 /// Android-only settings (desktop: ignored on import).
 const UI_ANDROID: [&str; 1] = ["remoteVolumeKeys"];
 const PLAYBACK_DESKTOP: &[&str] = &[

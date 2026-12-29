@@ -1,11 +1,13 @@
 <script lang="ts">
   import { commands } from "../lib/ipc";
   import { player } from "../lib/stores/player.svelte";
+  import { queue } from "../lib/stores/queue.svelte";
   import { ui } from "../lib/stores/ui.svelte";
   import { coverSmall, fullTitle } from "../lib/format";
   import { go } from "../lib/stores/nav.svelte";
   import { open } from "../lib/actions";
   import { t } from "../lib/i18n.svelte";
+  import { nextInBar } from "../lib/nextInBar";
   import HiresOffer from "./HiresOffer.svelte";
   import MpvIssue from "./MpvIssue.svelte";
   import Icon from "./Icon.svelte";
@@ -24,6 +26,19 @@
   }: { queueOpen: boolean; onToggleQueue: () => void; onOpenNowPlaying: () => void } = $props();
 
   const track = $derived(player.currentTrack);
+
+  // On their own: `player.state` changes 4 times per second, these two almost never.
+  const repeat = $derived(player.state.repeat);
+  const blindTest = $derived(player.state.blindTest);
+  /** Next track (#444), if the setting shows it. */
+  const next = $derived(
+    ui.settings.showNextTrack ? nextInBar(queue.view, repeat, blindTest) : null,
+  );
+  const nextText = $derived.by(() => {
+    if (!next) return "";
+    const name = `${fullTitle(next.track)} – ${next.track.artists.map((a) => a.name).join(", ")}`;
+    return next.suggested ? t.player.suggestedInBar(name) : t.player.nextInBar(name);
+  });
 </script>
 
 <footer class="panel">
@@ -58,6 +73,12 @@
               </button>{:else}<span>{artist.name}</span>{/if}
           {/each}
         </span>
+        {#if next}
+          <!-- Opens the queue rather than playing the track: a click here is often a slip. -->
+          <button class="next-track link" onclick={onToggleQueue} title={nextText}>
+            {nextText}
+          </button>
+        {/if}
       </div>
       <LikeButton {track} />
     {:else if player.state.blindTest}
@@ -179,7 +200,8 @@
   }
 
   .title,
-  .sub {
+  .sub,
+  .next-track {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -194,13 +216,18 @@
     color: var(--text-muted);
   }
 
+  .next-track {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
   .link:hover {
     color: var(--text);
     text-decoration: underline;
   }
 
   /* As wide as its text: the rest of the line does nothing. */
-  .title.link {
+  :is(.title, .next-track).link {
     align-self: flex-start;
     max-width: 100%;
     text-align: left;
@@ -256,8 +283,10 @@
     }
   }
 
+  /* The next track (#444) with it: about ten letters would be left of it. */
   @media (max-width: 900px) {
-    .toggle.mini {
+    .toggle.mini,
+    .next-track {
       display: none;
     }
   }
@@ -269,9 +298,10 @@
   }
 
   /* Studio: the full audio chain replaces the pill, the cover is square.
-     The right column also holds the volume: it takes a bit from the center. */
+     The right column also holds the volume: it takes a bit from the center, and as much as its
+     texts need in a narrower window (#443: they ran over each other below ~1,450 px). */
   :global([data-theme="studio"]) footer {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.5fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(min-content, 1.5fr);
     border-top: 1px solid var(--border);
   }
 
@@ -282,6 +312,13 @@
 
   :global([data-theme="studio"]) .signal-chip {
     display: none;
+  }
+
+  /* As the pill of the other themes. */
+  @media (max-width: 1180px) {
+    :global([data-theme="studio"]) .signal-full {
+      display: none;
+    }
   }
 
   :global([data-theme="studio"]) .cover {

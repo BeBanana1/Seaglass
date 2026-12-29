@@ -43,6 +43,7 @@ export const ui = $state<{
     jam: true,
     releaseNotifications: false,
     remoteVolumeKeys: false,
+    showNextTrack: false,
   },
   nowPlayingPanel: null,
 });
@@ -273,6 +274,11 @@ export function setUiToggle(
 /** Easter eggs (gitea#399): the date and the searches read them again at once. */
 export function setEasterEggs(easterEggs: boolean) {
   return updateUiSettings({ easterEggs });
+}
+
+/** The next track in the player bar (#444, desktop). */
+export function setShowNextTrack(showNextTrack: boolean) {
+  return updateUiSettings({ showNextTrack });
 }
 
 /** Content filter (gitea#368), applied by the backend to the lists loaded afterwards. */

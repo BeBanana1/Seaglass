@@ -21,6 +21,7 @@
   import { appWindow, toggleFullscreen } from "../lib/stores/window.svelte";
   import { t } from "../lib/i18n.svelte";
   import { modal } from "../lib/modal";
+  import { swipe } from "../lib/swipe";
   import NowPlayingPanels from "./nowPlaying/NowPlayingPanels.svelte";
   import NowPlayingSheet from "./nowPlaying/NowPlayingSheet.svelte";
   import NowPlayingTrack from "./nowPlaying/NowPlayingTrack.svelte";
@@ -104,18 +105,25 @@
 
   // Android (#191): fade in a top scrim once the cover view scrolls under `.top-actions`.
   let scrolled = $state(false);
+  // Exactly at the top: the finger going down closes the view (#439). Further down, even by 1 px, it
+  // scrolls.
+  let atTop = $state(true);
+  /** Share of the 8 px sentinel in view that counts as all of it: less than a tenth of a pixel off. */
+  const WHOLE = 0.99;
   let scrollerEl = $state<HTMLElement>();
   let sentinelEl = $state<HTMLElement>();
   $effect(() => {
     if (!platform.mobile || sheet || !scrollerEl || !sentinelEl) {
       scrolled = false;
+      atTop = true;
       return;
     }
     const observer = new IntersectionObserver(
       ([entry]) => {
         scrolled = !entry.isIntersecting;
+        atTop = entry.intersectionRatio >= WHOLE;
       },
-      { root: scrollerEl, threshold: 0 },
+      { root: scrollerEl, threshold: [0, WHOLE] },
     );
     observer.observe(sentinelEl);
     return () => observer.disconnect();
@@ -131,6 +139,7 @@
   aria-modal="true"
   aria-label={t.views.nowPlaying.title}
   use:modal={null}
+  use:swipe={{ enabled: platform.mobile && !sheet && atTop, down: onClose, after: "out" }}
 >
   <Backdrop context="nowplaying" />
   <!-- gitea#399, #11: hand-picked soundtrack (backend list), the view goes widescreen. The bars stay
@@ -180,6 +189,7 @@
   {:else}
     <div
       class="scroller"
+      class:at-top={atTop}
       class:with-panel={anyOpen}
       class:two-panels={bothOpen}
       bind:this={scrollerEl}
@@ -517,5 +527,29 @@
   :global(:root[data-platform="android"]) .top-actions {
     top: calc(var(--safe-top) + 8px);
     right: 12px;
+    touch-action: none;
+  }
+
+  /* Swipe down to close (#439), from the top of the page only: there, `pan-down` leaves the browser
+     the scroll towards the bottom (the finger going up) and gives us the finger going down. The
+     cover takes the horizontal swipes, nothing here scrolls sideways: a cover on its way out must
+     not make the page wider. */
+  :global(:root[data-platform="android"]) .scroller {
+    overflow-x: hidden;
+    touch-action: pan-y;
+  }
+
+  :global(:root[data-platform="android"]) .scroller.at-top {
+    touch-action: pan-down;
+  }
+
+  /* Only during the gesture: nothing is moved, nor made a layer of its own, at rest. */
+  :global(:root:not([data-motion="reduced"]))
+    .now-playing:is(:global(.swiping), :global(.swipe-release)) {
+    translate: 0 var(--swipe-y, 0);
+  }
+
+  .now-playing:global(.swipe-release) {
+    transition: translate 180ms ease;
   }
 </style>

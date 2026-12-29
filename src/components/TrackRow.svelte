@@ -17,7 +17,7 @@
   import NowBars from "./NowBars.svelte";
   import { t } from "../lib/i18n.svelte";
   import { platform } from "../lib/platform.svelte";
-  import { swipeRight } from "../lib/swipe";
+  import { swipe } from "../lib/swipe";
   import { eggs } from "../lib/eggs/eggs.svelte";
   import { parsecs } from "../lib/eggs/playback";
 
@@ -180,7 +180,7 @@
   class:swipeable
   class:selected
   bind:this={rowEl}
-  use:swipeRight={{ enabled: swipeable, onSwipe: swipeToQueue }}
+  use:swipe={{ enabled: swipeable, right: swipeToQueue }}
   role="listitem"
   aria-posinset={place?.index}
   aria-setsize={place?.of}
@@ -591,7 +591,7 @@
   }
 
   /* Swipe right = add to the queue (gitea#174). Vertical scrolling stays with the
-     browser; the row content follows the finger (`--swipe-x`, set by `swipeRight`) and
+     browser; the row content follows the finger (`--swipe-x`, set by `swipe`) and
      reveals a "+", in the accent color once the threshold is crossed. Nothing is
      transformed outside the gesture: no stacking context added to rows at rest. */
   .row.swipeable {

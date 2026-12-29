@@ -1,7 +1,12 @@
 <script lang="ts">
   import { commands, type Repeat } from "../lib/ipc";
   import { player } from "../lib/stores/player.svelte";
-  import { remoteControl, sendRemote } from "../lib/stores/remoteControl.svelte";
+  import {
+    remoteControl,
+    sendRemote,
+    skipNext,
+    skipPrevious,
+  } from "../lib/stores/remoteControl.svelte";
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
   import { eggs } from "../lib/eggs/eggs.svelte";
@@ -31,12 +36,10 @@
 
   const toggleShuffle = () =>
     isRemote ? sendRemote({ kind: "shuffle", enabled: !shuffle }) : commands.setShuffle(!shuffle);
-  const prev = () => (isRemote ? sendRemote({ kind: "previous" }) : commands.previous());
   const togglePlay = () =>
     isRemote
       ? sendRemote({ kind: "setPaused", paused: !(rv?.paused ?? true) })
       : commands.togglePause();
-  const next = () => (isRemote ? sendRemote({ kind: "next" }) : commands.next());
   const cycleRepeat = () =>
     isRemote
       ? sendRemote({ kind: "repeat", mode: nextRepeat[repeat] })
@@ -53,7 +56,7 @@
   >
     <Icon name="shuffle" size={size - 2} />
   </button>
-  <button onclick={prev} disabled={!hasTrack} title={t.player.previous}>
+  <button onclick={skipPrevious} disabled={!hasTrack} title={t.player.previous}>
     <Icon name="previous" {size} />
   </button>
   <button
@@ -69,7 +72,7 @@
       <Icon name={playing ? "pause" : "play"} {size} filled />
     {/if}
   </button>
-  <button onclick={next} disabled={!hasNext} title={t.player.next}>
+  <button onclick={skipNext} disabled={!hasNext} title={t.player.next}>
     <Icon name="next" {size} />
   </button>
   <button
