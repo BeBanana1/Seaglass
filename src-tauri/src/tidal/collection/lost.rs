@@ -374,4 +374,93 @@ mod tests {
         assert_eq!(result.undo, ListPlan::of(vec![remove(1, 11)]));
         assert!(result.error.is_some());
     }
+
+    /// What the real service says of changes made or not, and a plan in doubt that is not done
+    /// twice. `cargo test live_lost_answer -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore = "network and TIDAL session required, creates then deletes a playlist"]
+    async fn live_lost_answer() {
+        let client = crate::tidal::live_tests::client().await;
+        let album = client.album(crate::tidal::live_tests::ALBUM_ID).await;
+        let ids: Vec<TrackId> = album.unwrap().tracks.iter().map(|t| t.id).take(4).collect();
+        let uuid = client
+            .create_playlist("Seaglass test (à supprimer)", "Créée par un test")
+            .await
+            .unwrap();
+        let result = check_fates(&client, &uuid, &ids).await;
+        let deleted = client.delete_playlist(&uuid).await;
+        result.unwrap();
+        deleted.unwrap();
+    }
+
+    async fn check_fates(
+        client: &TidalClient,
+        uuid: &str,
+        ids: &[TrackId],
+    ) -> std::result::Result<(), String> {
+        let err = |e: TidalError| e.to_string();
+        let &[a, b, c, d] = ids else {
+            return Err("4 tracks expected".into());
+        };
+        let expect = async |sent: &[ListOp], etag: &str, fate: Fate| {
+            let found = client.fate(uuid, sent, etag).await.map_err(err)?;
+            println!("{sent:?}: {found:?}");
+            if found == fate {
+                Ok(())
+            } else {
+                Err(format!("{sent:?}: {found:?}, expected {fate:?}"))
+            }
+        };
+        let tracks = async || {
+            let (_, now) = client.etag_and_tracks(uuid, 0, 9).await.map_err(err)?;
+            Ok::<_, String>(now)
+        };
+        client
+            .add_to_playlist(uuid, &[a, b, c])
+            .await
+            .map_err(err)?;
+
+        let before = client.fresh_etag(uuid).await.map_err(err)?;
+        let added = [insert(1, d.0)];
+        expect(&added, &before, Fate::NotMade).await?;
+        client.insert_in_playlist(uuid, 1, d).await.map_err(err)?;
+        expect(&added, &before, Fate::Made).await?;
+        let after = client.fresh_etag(uuid).await.map_err(err)?;
+        // The track is there, but from before this change.
+        expect(&added, &after, Fate::NotMade).await?;
+
+        // "Continue" after a lost answer: `d` is not added twice, what follows is.
+        let plan = ListPlan {
+            unsure: Some(Unsure {
+                sent: added.to_vec(),
+                etag: before,
+                if_made: Vec::new(),
+                if_not: added.to_vec(),
+            }),
+            ops: vec![insert(4, a.0)],
+        };
+        let result = client.apply_playlist_plan(uuid, plan).await;
+        println!("continued: {result:?}");
+        let now = tracks().await?;
+        if (result.applied, &result.error) != (2, &None) || now != [a, d, b, c, a] {
+            return Err(format!("continued: {now:?}"));
+        }
+
+        let before = client.fresh_etag(uuid).await.map_err(err)?;
+        let removed = client
+            .remove_many_from_playlist(uuid, &[(4, a), (1, d)])
+            .await
+            .map_err(err)?;
+        let gone = [remove(4, a.0), remove(1, d.0)];
+        expect(&gone, &before, Fate::Made).await?;
+        expect(&[insert(0, d.0)], &before, Fate::Changed).await?;
+        let undone = client
+            .apply_playlist_plan(uuid, removed.undo.unwrap_or_default())
+            .await;
+        let now = tracks().await?;
+        if undone.applied != 2 || now != [a, d, b, c, a] {
+            return Err(format!("undone: {undone:?}, {now:?}"));
+        }
+        Ok(())
+    }
 }
