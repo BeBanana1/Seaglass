@@ -10,7 +10,6 @@
 use std::time::{Duration, Instant};
 
 use super::actor::{Cmd, Player};
-use crate::engine::Op;
 use crate::i18n::tr;
 use crate::tidal::models::TrackId;
 
@@ -214,14 +213,13 @@ impl Player {
         self.opening = super::actor::Opening::Idle;
         self.pending_start = None;
         self.network.on_load();
+        let step = step(&mut self.network.episode, id, position);
         // The preloaded track must not play in its place, a stalled connection is dropped.
-        if self.engine.is_ok() {
-            self.engine_op(Op::Stop).await;
-        }
+        self.interrupt_engine(step == Step::GiveUp).await;
         self.state.time_pos = position;
         self.state.buffering = false;
         self.persist_position = true;
-        match step(&mut self.network.episode, id, position) {
+        match step {
             Step::Retry { after, first } => {
                 if first {
                     self.toast(
@@ -266,7 +264,8 @@ impl Player {
         }
     }
 
-    /// Pause while a try is pending: no try, paused at that position.
+    /// Pause while a try is pending: no try, paused at that position. The engine is told apart
+    /// (`interrupt_engine`).
     pub(super) fn cancel_connection_retry(&mut self) {
         self.network.on_load();
         self.network.episode = None;

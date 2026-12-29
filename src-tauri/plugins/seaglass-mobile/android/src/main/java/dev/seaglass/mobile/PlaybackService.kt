@@ -97,6 +97,7 @@ class PlaybackService : MediaLibraryService() {
         // No controller connects at startup: the session is added here so that the
         // notification shows up as soon as playback starts.
         addSession(created)
+        Playback.refreshWidget()
         // Restarted by the system without a player (process recreated): nothing to play.
         // A binding (Android Auto) keeps the service and its session alive regardless.
         if (remote == null) stopSelf()
@@ -300,6 +301,7 @@ class PlaybackService : MediaLibraryService() {
         main.removeCallbacks(endHold)
         CarLibrary.cancelAll()
         if (current === this) current = null
+        Playback.refreshWidget()
         session?.let { s ->
             val player = s.player
             s.release()

@@ -44,6 +44,7 @@ impl Player {
     pub(super) async fn toggle_pause(&mut self) {
         if self.network.pending() {
             self.cancel_connection_retry();
+            self.interrupt_engine(true).await;
         } else if self.loaded {
             self.engine_op(Op::TogglePause).await;
         } else if self.state.loading {
@@ -60,6 +61,7 @@ impl Player {
         if self.network.pending() {
             if paused {
                 self.cancel_connection_retry();
+                self.interrupt_engine(true).await;
             } else if let Some(id) = self.queue.current() {
                 // `loading` is set while the try waits: checked first, or Play would be
                 // taken for one during a load and ignored (#289).
@@ -103,8 +105,15 @@ impl Player {
         self.state.paused = true;
         self.persist_position = true;
         self.state_changed = true;
+        self.interrupt_engine(true).await;
+    }
+
+    /// Silences the engine at the current position, the track to be loaded there again: by a
+    /// later try, or by Play (`paused`).
+    pub(super) async fn interrupt_engine(&mut self, paused: bool) {
         if self.engine.is_ok() {
-            self.engine_op(Op::Stop).await;
+            let position = self.state.time_pos;
+            self.engine_op(Op::Interrupt { paused, position }).await;
         }
     }
 

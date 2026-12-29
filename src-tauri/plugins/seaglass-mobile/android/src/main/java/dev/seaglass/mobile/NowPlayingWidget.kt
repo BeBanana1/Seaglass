@@ -18,7 +18,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSourceBitmapLoader
 import java.util.concurrent.Executor
 
-/** What the widget shows; `live`: the session is plugged in, the buttons respond. */
+/** What the widget shows; `live`: Rust is attached and the service runs, the buttons respond. */
 internal data class WidgetState(
     val live: Boolean = false,
     val title: String? = null,
@@ -35,7 +35,8 @@ internal data class WidgetState(
  * Redrawn only when the displayed state changes (`refresh`, called by `Playback`), never
  * on a timer, and not at all if no widget is placed. Without a plugged-in session (process
  * restarted by the system, app not opened yet), the engine cannot start without the
- * activity: the widget invites the user to open the app.
+ * activity, nor can the service once Android stopped it (#419): the widget invites the user
+ * to open the app.
  */
 class NowPlayingWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -190,8 +191,8 @@ class NowPlayingWidget : AppWidgetProvider() {
 
 /**
  * Widget buttons (gitea#329). Not exported: only the app's broadcasts reach it. Process
- * restarted by the tap (session not plugged in): nothing to command, the widget goes back
- * to "tap to open".
+ * restarted by the tap (session not plugged in), or service stopped: nothing to command, the
+ * widget goes back to "tap to open".
  */
 class WidgetActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

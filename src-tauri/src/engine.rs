@@ -51,6 +51,14 @@ pub enum Op {
     DropPrevious,
     /// Stops playback and empties the window.
     Stop,
+    /// Silences playback while the current track, loaded no more, is still the one shown: lost
+    /// connection, or Pause during a load. An `Op::Play` follows, on its own or when the user
+    /// asks (`paused`). Same as `Stop` for mpv; Media3 keeps one entry, at `position`, because
+    /// Android's notification and foreground service go away with the last one (#418).
+    Interrupt {
+        paused: bool,
+        position: f64,
+    },
     TogglePause,
     SetPaused(bool),
     /// Absolute seek, in seconds.
@@ -123,6 +131,8 @@ pub enum Event {
     },
     Duration(Option<f64>),
     Paused(bool),
+    /// Playing, without sound for now: waiting for data or, on Android, interrupted for a moment
+    /// by another app (a call, the assistant, #420).
     Buffering(bool),
     /// `None` between two files: no effect on the display (gitea#12).
     Format(Option<AudioParams>),

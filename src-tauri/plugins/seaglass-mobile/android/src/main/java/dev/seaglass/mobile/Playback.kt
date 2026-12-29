@@ -101,9 +101,14 @@ internal object Playback {
         refreshWidget()
     }
 
-    /** What the home screen widget shows (gitea#329), on the main thread. */
+    /**
+     * What the home screen widget shows (gitea#329), on the main thread. Without the service, its
+     * buttons do not respond even with Rust attached (#419): from the background, Android refuses
+     * to start it again, so the music would play without a notification, or not at all. A tap
+     * opens the app instead.
+     */
     fun widgetState(): WidgetState {
-        val live = commands != null
+        val live = commands != null && PlaybackService.current != null
         val p = exo
         return WidgetState(
             live = live,
@@ -114,8 +119,8 @@ internal object Playback {
         )
     }
 
-    /** Track, pause or session changed: the widget follows, if one is placed. */
-    private fun refreshWidget() {
+    /** Track, pause, session or service changed: the widget follows, if one is placed. */
+    fun refreshWidget() {
         context?.let { NowPlayingWidget.refresh(it) }
     }
 
@@ -172,8 +177,9 @@ internal object Playback {
         when (args.op) {
             "play" -> {
                 val url = args.url ?: throw IllegalArgumentException("missing url")
-                metadata = MediaMetadata.EMPTY
-                p.setMediaItem(item(url, MediaMetadata.EMPTY), ((args.start ?: 0.0) * 1000).toLong().coerceAtLeast(0L))
+                // `metadata` is already this track's: Rust sends it as soon as the track is chosen,
+                // before its address is known, and not again unless it changes (#417).
+                p.setMediaItem(item(url, metadata), millis(args.start))
                 currentGain = args.gain
                 nextGain = null
                 equalizer.profile = args.eq
@@ -209,6 +215,19 @@ internal object Playback {
                 p.clearMediaItems()
                 refreshWidget()
             }
+            // The track will be loaded again (#418). One entry stays, never prepared: without any,
+            // Media3 removes the notification and leaves the foreground, and Android 15 then
+            // refuses the audio focus to the next `play`. It may still be the previous track's
+            // stream (Pause during a load), hence a new entry: no duration, the right metadata.
+            "interrupt" -> {
+                if (args.paused == true) p.playWhenReady = false
+                p.stop()
+                p.currentMediaItem?.let {
+                    val shown = it.buildUpon().setMediaMetadata(metadata).build()
+                    p.setMediaItem(shown, millis(args.position))
+                }
+                nextGain = null
+            }
             "togglePause" -> {
                 val play = !p.playWhenReady
                 p.playWhenReady = play
@@ -219,7 +238,7 @@ internal object Playback {
                 p.playWhenReady = play
                 if (play && PlaybackService.current == null) startService()
             }
-            "seek" -> p.seekTo(((args.position ?: 0.0) * 1000).toLong().coerceAtLeast(0L))
+            "seek" -> p.seekTo(millis(args.position))
             "loop" -> p.repeatMode = if (args.on == true) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
             "volume" -> {
                 level = (args.level ?: 100).coerceIn(0, 100)
@@ -239,6 +258,8 @@ internal object Playback {
             else -> throw IllegalArgumentException("unknown operation: ${args.op}")
         }
     }
+
+    private fun millis(seconds: Double?): Long = ((seconds ?: 0.0) * 1000).toLong().coerceAtLeast(0L)
 
     /** State of the notification's shuffle and repeat buttons (gitea#163), held by Rust. */
     var modes = SessionModes()
@@ -396,7 +417,11 @@ internal object Playback {
             idle = now
             send("idle") { put("value", now) }
         }
-        val loading = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady
+        // Another app has the sound for a moment (call, assistant): `playWhenReady` stays, and Rust
+        // would keep counting the position (#420).
+        val suppressed = p.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE
+        val loading = p.playWhenReady &&
+            (p.playbackState == Player.STATE_BUFFERING || (p.playbackState == Player.STATE_READY && suppressed))
         if (loading != buffering) {
             buffering = loading
             send("buffering") { put("value", loading) }
@@ -435,6 +460,10 @@ internal object Playback {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             send("paused") { put("value", !playWhenReady) }
             refreshWidget()
+            exo?.let { updateIdle(it) }
+        }
+
+        override fun onPlaybackSuppressionReasonChanged(reason: Int) {
             exo?.let { updateIdle(it) }
         }
 

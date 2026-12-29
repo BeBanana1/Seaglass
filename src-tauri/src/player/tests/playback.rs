@@ -272,7 +272,11 @@ async fn pause_while_the_track_loads_cancels_it() {
     rig.cmd(Cmd::Next).await;
     let (request, slot) = rig.asked_current().await;
     rig.cmd(Cmd::TogglePause).await;
-    assert_eq!(rig.ops(), [Op::Stop], "track 1 was still heard");
+    let silenced = Op::Interrupt {
+        paused: true,
+        position: 0.0,
+    };
+    assert_eq!(rig.ops(), [silenced], "track 1 was still heard");
     assert!(rig.player.state.paused && !rig.player.state.loading);
     let late = Ok(Box::new((track(2), stream(TrackId(2)))));
     rig.cmd(Cmd::Resolved {
