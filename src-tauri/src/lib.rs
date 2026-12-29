@@ -253,7 +253,6 @@ pub fn run() {
             commands::collection::create_playlist,
             commands::collection::remove_from_playlist,
             commands::collection::remove_many_from_playlist,
-            commands::collection::restore_many_to_playlist,
             commands::collection::set_tracks_liked,
             commands::collection::restore_to_playlist,
             commands::collection::move_in_playlist,

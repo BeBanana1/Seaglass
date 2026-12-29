@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { commands, type PlaylistPage, type TrackId } from "../lib/ipc";
+  import { commands, type ListOp, type PlaylistPage, type TrackId } from "../lib/ipc";
   import { formatLongDuration, fullTitle, playlistSubtitle } from "../lib/format";
+  import { undoListChanges } from "../lib/listChanges";
   import {
     filterTracks,
     listTracks,
@@ -24,7 +25,7 @@
     saveListSort,
     togglePin,
   } from "../lib/stores/ui.svelte";
-  import { library, loadLibrary } from "../lib/stores/library.svelte";
+  import { refreshLibrary } from "../lib/stores/library.svelte";
   import { back } from "../lib/stores/nav.svelte";
   import { notePlaylistChange, playlistChanges } from "../lib/stores/playlistPicker.svelte";
   import { pushToast, pushUndoToast } from "../lib/stores/toasts.svelte";
@@ -132,24 +133,26 @@
     notePlaylistChange(uuid);
   }
 
-  // Multiple selection (gitea#332): all the displayed positions of the selected tracks, in
-  // one request; undoable, each track returns to its position.
+  // Multiple selection (gitea#332): all the displayed positions of the selected tracks;
+  // undoable, each track returns to its position. More than 100 of them take several requests:
+  // if one fails, what was removed before can still be undone (#402).
   async function removeSelected(ids: ReadonlySet<TrackId>) {
     const playlist = uuid;
     const items = shown
       .filter((l) => ids.has(l.track.id))
       .map((l) => ({ index: l.position - 1, trackId: l.track.id }));
     if (items.length === 0) return;
+    const text = t.menu.selection;
     try {
-      await commands.removeManyFromPlaylist(playlist, items);
-      pushUndoToast(t.menu.selection.removed(items.length), async () => {
-        try {
-          await commands.restoreManyToPlaylist(playlist, items);
-        } catch (e) {
-          pushToast({ level: "error", message: String(e) });
-        }
-        notePlaylistChange(playlist);
-      });
+      const result = await commands.removeManyFromPlaylist(playlist, items);
+      if (result.error) pushToast({ level: "error", message: text.removedPartly(result.error) });
+      const undo = {
+        run: (ops: ListOp[]) => commands.undoPlaylistCleanup(playlist, ops),
+        changed: () => notePlaylistChange(playlist),
+        done: (n: number, skipped: number) => (skipped > 0 ? text.restored(n, skipped) : null),
+        stopped: text.restoredPartly,
+      };
+      pushUndoToast(text.removed(result.applied), () => void undoListChanges(result.undo, undo));
     } catch (e) {
       pushToast({ level: "error", message: String(e) });
     }
@@ -202,14 +205,14 @@
       page = { ...page, playlist: { ...page.playlist, title, description: description || null } };
     pushToast({ level: "info", message: t.views.playlistEdit.saved });
     refreshPinTitle(uuid, title).catch(() => {});
-    if (library.playlists.items) loadLibrary("playlists", true);
+    refreshLibrary("playlists");
   }
 
   async function deleted() {
     editing = false;
     const pin = { kind: "playlist", uuid, title: page?.playlist.title ?? "" } as const;
     if (isPinned(pin)) await togglePin(pin).catch(() => {});
-    if (library.playlists.items) loadLibrary("playlists", true);
+    refreshLibrary("playlists");
     back();
   }
 

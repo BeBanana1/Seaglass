@@ -156,6 +156,8 @@ export const fr = {
       skipped > 0
         ? `${num(n)} ${n > 1 ? "changements annulés" : "changement annulé"} ; ${num(skipped)} ${skipped > 1 ? "titres indisponibles n'ont" : "titre indisponible n'a"} pas pu revenir`
         : `${num(n)} ${n > 1 ? "changements annulés" : "changement annulé"}`,
+    partlyUndone: (n: number, error: string) =>
+      `${num(n)} ${n > 1 ? "changements annulés" : "changement annulé"}, puis : ${error}`,
   },
   // Importing a playlist from another service (gitea#328).
   import: {
@@ -489,6 +491,8 @@ export const en: typeof fr = {
       skipped > 0
         ? `${num(n)} ${n === 1 ? "change" : "changes"} undone; ${num(skipped)} unavailable ${skipped === 1 ? "track" : "tracks"} could not come back`
         : `${num(n)} ${n === 1 ? "change" : "changes"} undone`,
+    partlyUndone: (n: number, error: string) =>
+      `${num(n)} ${n === 1 ? "change" : "changes"} undone, then: ${error}`,
   },
   import: {
     eyebrow: "Playlist to import",

@@ -151,6 +151,9 @@ pub struct ListOpsResult {
     pub skipped: usize,
     /// Operations that undo the applied ones, in the order to apply them.
     pub undo: Vec<ListOp>,
+    /// After an error, the operations left to apply, the failed one first: sent again as they
+    /// are, they go on from there (#402).
+    pub rest: Vec<ListOp>,
     pub error: Option<String>,
 }
 

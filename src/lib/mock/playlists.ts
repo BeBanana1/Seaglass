@@ -95,6 +95,7 @@ function cleanupResult(ops: ListOp[], undoing: boolean): ListOpsResult {
     applied: ops.length,
     skipped: undoing ? 1 : 0,
     undo: undoing ? [] : [...ops].reverse(),
+    rest: [],
     error: null,
   };
 }
@@ -132,6 +133,34 @@ const cachedPlaylists = new Map<string, PlaylistPage>();
 /** Last track removed from a playlist, for the undo (gitea#349). */
 let removedFromPlaylist: PlaylistPage["tracks"][number] | null = null;
 let removedMany: PlaylistPage["tracks"][number][] = [];
+
+/** `?cut=1`: a removal of several tracks and its undo stop halfway (#402). `?gone=1`: the first
+ *  track put back is refused, as one removed from the catalog. */
+const cut = params.has("cut");
+const gone = params.has("gone");
+
+/** Undo of a removal of several tracks, from the first position to the last. */
+function restoreMany(uuid: string, ops: ListOp[]): ListOpsResult {
+  cachedPlaylists.delete(uuid);
+  const page = ownPage(uuid);
+  if (!page) throw new Error("playlist introuvable");
+  const stop = cut && ops.length > 1 ? Math.ceil(ops.length / 2) : ops.length;
+  const skipped = gone && ops.length > 1 ? 1 : 0;
+  for (const op of ops.slice(skipped, stop)) {
+    const i = removedMany.findIndex((e) => e.id === op.trackId);
+    if (i >= 0) page.tracks.splice(op.index - skipped, 0, removedMany.splice(i, 1)[0]);
+  }
+  const rest = ops.slice(stop).map((op) => ({ ...op, index: op.index - skipped }));
+  if (rest.length === 0) removedMany = [];
+  page.playlist.numberOfTracks = page.tracks.length;
+  return {
+    applied: stop - skipped,
+    skipped,
+    undo: [],
+    rest,
+    error: rest.length > 0 ? "connexion perdue" : null,
+  };
+}
 
 /** `?slow=<ms>`: latency of the `playlist` command, to see "Loading…" (gitea#152). */
 export const slowPlaylist = Math.max(0, Number(params.get("slow")) || 0);
@@ -181,7 +210,10 @@ export const playlistsHandlers: Handlers = {
   },
   playlist_cleanup: ({ uuid }) => cleanupReport(ownPage(String(uuid))?.tracks ?? []),
   clean_playlist: ({ ops }) => cleanupResult(ops as ListOp[], false),
-  undo_playlist_cleanup: ({ ops }) => cleanupResult(ops as ListOp[], true),
+  undo_playlist_cleanup: ({ uuid, ops }) =>
+    removedMany.length > 0
+      ? restoreMany(String(uuid), ops as ListOp[])
+      : cleanupResult(ops as ListOp[], true),
   liked_cleanup: () => cleanupReport(fx.library.tracks),
   clean_liked: ({ ops }) =>
     cleanupResult(
@@ -217,26 +249,17 @@ export const playlistsHandlers: Handlers = {
     if (!page || list.some((i) => page.tracks[i.index]?.id !== i.trackId)) {
       throw new Error("la playlist a changé, rouvrez-la avant de la modifier");
     }
-    removedMany = list.map((i) => page.tracks.splice(i.index, 1)[0]);
+    // `?cut=1` (#402): the connection is lost after the first half, from the end of the list.
+    const removed = cut ? list.slice(0, Math.ceil(list.length / 2)) : list;
+    removedMany = removed.map((i) => page.tracks.splice(i.index, 1)[0]);
     page.playlist.numberOfTracks = page.tracks.length;
-  },
-  restore_many_to_playlist: ({ uuid, items }) => {
-    cachedPlaylists.delete(String(uuid));
-    const page = ownPage(String(uuid));
-    if (!page) return 0;
-    const list = [...(items as { index: number; trackId: number }[])].sort(
-      (a, b) => a.index - b.index,
-    );
-    let restored = 0;
-    for (const item of list) {
-      const entry = removedMany.find((e) => e.id === item.trackId);
-      if (!entry) continue;
-      page.tracks.splice(item.index, 0, entry);
-      restored++;
-    }
-    removedMany = [];
-    page.playlist.numberOfTracks = page.tracks.length;
-    return restored;
+    return {
+      applied: removed.length,
+      skipped: 0,
+      undo: [...removed].reverse().map((i) => ({ op: "insert", ...i })),
+      rest: list.slice(removed.length).map((i) => ({ op: "remove", ...i })),
+      error: removed.length < list.length ? "connexion perdue" : null,
+    } satisfies ListOpsResult;
   },
   move_in_playlist: ({ uuid, from, to, trackId }) => {
     cachedPlaylists.delete(String(uuid));

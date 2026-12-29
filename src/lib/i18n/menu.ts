@@ -65,6 +65,11 @@ export const fr = {
       n > 1 ? `${n} titres retirés des favoris` : "1 titre retiré des favoris",
     removed: (n: number) =>
       n > 1 ? `${n} titres retirés de la playlist` : "1 titre retiré de la playlist",
+    removedPartly: (error: string) => `Tous les titres n'ont pas été retirés : ${error}`,
+    restored: (n: number, skipped: number) =>
+      `${n} ${n > 1 ? "titres remis" : "titre remis"} dans la playlist ; ${skipped} ${skipped > 1 ? "titres indisponibles n'ont" : "titre indisponible n'a"} pas pu revenir`,
+    restoredPartly: (n: number, error: string) =>
+      `${n} ${n > 1 ? "titres remis" : "titre remis"} dans la playlist, puis : ${error}`,
   },
 };
 
@@ -126,5 +131,10 @@ export const en: typeof fr = {
       n > 1 ? `${n} tracks removed from liked tracks` : "1 track removed from liked tracks",
     removed: (n: number) =>
       n > 1 ? `${n} tracks removed from the playlist` : "1 track removed from the playlist",
+    removedPartly: (error: string) => `Not every track was removed: ${error}`,
+    restored: (n: number, skipped: number) =>
+      `${n} ${n === 1 ? "track" : "tracks"} put back in the playlist; ${skipped} unavailable ${skipped === 1 ? "track" : "tracks"} could not come back`,
+    restoredPartly: (n: number, error: string) =>
+      `${n} ${n === 1 ? "track" : "tracks"} put back in the playlist, then: ${error}`,
   },
 };

@@ -103,7 +103,11 @@ impl TidalClient {
         let (items, truncated) = self.folder_items_checked(FOLDERS, &query).await?;
         if truncated {
             return Err(TidalError::Conflict(
-                "folder has too many items to safely move before deleting".into(),
+                crate::i18n::tr(
+                    "dossier trop grand pour être supprimé en gardant ses playlists",
+                    "folder too large to be deleted while keeping its playlists",
+                )
+                .into(),
             ));
         }
         let inside: Vec<String> = items

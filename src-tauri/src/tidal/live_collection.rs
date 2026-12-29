@@ -399,7 +399,7 @@ async fn check_batch_remove(client: &TidalClient, uuid: &str, ids: &[TrackId]) -
         return Err(format!("batch removal not verified: {wrong:?}"));
     }
     let picked = [(4, ids[4]), (0, ids[0]), (2, ids[2])];
-    client
+    let removed = client
         .remove_many_from_playlist(uuid, &picked)
         .await
         .map_err(err)?;
@@ -408,13 +408,10 @@ async fn check_batch_remove(client: &TidalClient, uuid: &str, ids: &[TrackId]) -
     if after != [ids[1], ids[3], ids[5]] {
         return Err(format!("batch removal: {after:?}"));
     }
-    let restored = client
-        .restore_many_to_playlist(uuid, &picked)
-        .await
-        .map_err(err)?;
+    let restored = client.apply_playlist_ops(uuid, &removed.undo).await;
     let after = tracks().await?;
-    println!("restore: {restored} tracks, {after:?}");
-    if restored != 3 || after != ids {
+    println!("restore: {restored:?}, {after:?}");
+    if restored.applied != 3 || after != ids {
         return Err(format!("batch restore: {after:?}"));
     }
     Ok(())

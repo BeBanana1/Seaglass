@@ -12,4 +12,9 @@ skipped: number,
 /**
  * Operations that undo the applied ones, in the order to apply them.
  */
-undo: Array<ListOp>, error: string | null, };
+undo: Array<ListOp>, 
+/**
+ * After an error, the operations left to apply, the failed one first: sent again as they
+ * are, they go on from there (#402).
+ */
+rest: Array<ListOp>, error: string | null, };
