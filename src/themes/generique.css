@@ -64,6 +64,12 @@
   clip-path: polygon(0 10%, 100% 0, 96% 100%, 3% 90%);
 }
 
+/* A strip of paper like the buttons: `--control-clip` cuts the ends, a border would show the cut. */
+:root[data-theme="generique"] .search-hint {
+  border-color: transparent;
+  border-radius: 0;
+}
+
 :root[data-theme="generique"] .row.active .title {
   color: var(--accent);
 }

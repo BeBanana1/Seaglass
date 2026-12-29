@@ -85,6 +85,8 @@ test("a search from the header returns results", async () => {
   const palette = await app.$(".palette-input");
   await palette.waitForDisplayed();
   await palette.setValue("tide");
+  // The results push the last row down: click once they are there.
+  await (await app.$(".palette-list .palette-section")).waitForDisplayed();
   await (await app.$(".palette-row.all")).click();
   const input = await app.$('main input[type="search"]');
   await input.waitForDisplayed();

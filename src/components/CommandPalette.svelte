@@ -11,6 +11,7 @@
     type Action,
     type ActionGroup,
   } from "../lib/actions";
+  import { isWebLink } from "../lib/links";
   import { rank } from "../lib/palette";
   import { artistNames, coverSmall, fullTitle, mediaSubtitle } from "../lib/format";
   import { modal } from "../lib/modal";
@@ -52,6 +53,8 @@
   let results = $state.raw<SearchResults | null>(null);
   let searching = $state(false);
   let request = 0;
+  /** Neither the first letter nor a link, whose page opens from the last row, is searched for. */
+  const searchable = $derived(query.trim().length >= MIN_SEARCH_LENGTH && !isWebLink(query));
 
   $effect(() => {
     if (!palette.open) return;
@@ -73,7 +76,7 @@
   $effect(() => {
     const q = query.trim();
     const id = ++request;
-    if (!palette.open || q.length < MIN_SEARCH_LENGTH) {
+    if (!palette.open || !searchable) {
       results = null;
       searching = false;
       return;
@@ -237,7 +240,7 @@
         onkeydown={onKeydown}
       />
       <ul class="palette-list" id="palette-list" role="listbox" bind:this={list}>
-        {#if found.length === 0 && !searching}
+        {#if found.length === 0 && searchable && !searching}
           <li class="palette-empty" role="presentation">{t.palette.empty}</li>
         {/if}
         {#each rows as row, index (row.key)}

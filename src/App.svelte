@@ -486,7 +486,7 @@
     border-radius: var(--panel-radius) var(--panel-radius) 0 0;
   }
 
-  /* Round like the Back button, opposite it. */
+  /* Round like the Back button, opposite it, and never cut by the theme (`--control-clip`). */
   .icon-action {
     display: grid;
     place-items: center;
@@ -551,8 +551,8 @@
   .back {
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
     color: var(--text-muted);
     background: var(--bg-raised);
@@ -668,11 +668,7 @@
     color: var(--text-muted);
   }
 
-  .actions button {
-    clip-path: var(--control-clip);
-  }
-
-  .actions button:hover {
+  .actions button:hover:not(.active) {
     color: var(--text);
   }
 
@@ -686,6 +682,7 @@
     border-radius: 999px;
     color: var(--text-muted);
     background: var(--bg-raised);
+    clip-path: var(--control-clip);
   }
 
   .search-hint:hover {
@@ -701,10 +698,12 @@
   }
 
   kbd {
+    flex: none;
     padding: 1px 6px;
     border-radius: 4px;
     font-family: var(--font-mono);
     font-size: 10px;
+    white-space: nowrap;
     background: var(--bg-hover);
   }
 

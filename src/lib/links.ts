@@ -6,6 +6,12 @@ import { commands, type LinkTarget } from "./ipc";
 import { go } from "./stores/nav.svelte";
 import { pushToast } from "./stores/toasts.svelte";
 
+/** A web address, whatever the site: it opens its page (`openTidalLink`), it is not searched for as
+ * text. */
+export function isWebLink(text: string): boolean {
+  return /^\s*https?:\/\//i.test(text);
+}
+
 function openTarget(target: LinkTarget) {
   switch (target.kind) {
     case "album":

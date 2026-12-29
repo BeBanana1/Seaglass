@@ -41,7 +41,7 @@
   import TrackList from "../components/TrackList.svelte";
   import { t } from "../lib/i18n.svelte";
   import { ui } from "../lib/stores/ui.svelte";
-  import { openTidalLink } from "../lib/links";
+  import { isWebLink, openTidalLink } from "../lib/links";
   import { eggs, searched } from "../lib/eggs/eggs.svelte";
 
   const COLLAPSED_TRACKS = 8;
@@ -133,7 +133,7 @@
       return;
     }
     // A pasted link is handled by `onpaste`, not searched as text.
-    if (/^\s*https?:\/\//i.test(query)) return;
+    if (isWebLink(query)) return;
     typingTimer = setTimeout(() => void run(query, false), TYPING_DELAY);
   }
 
