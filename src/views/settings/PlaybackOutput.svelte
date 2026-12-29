@@ -30,38 +30,36 @@
   const qualityCap = $derived(s.qualityCap);
 
   function setCacheSize(size: CacheSize) {
-    if (playback && size !== playback.cacheSize) s.savePlayback({ ...playback, cacheSize: size });
+    void s.savePlayback({ cacheSize: size });
   }
 
   function setAudioDevice(device: AudioDevice | null) {
-    if (playback) s.savePlayback({ ...playback, audioDevice: device });
+    void s.savePlayback({ audioDevice: device });
   }
 
   function setHiresUpgrade(mode: HiresUpgrade) {
-    if (playback && mode !== playback.hiresUpgrade)
-      s.savePlayback({ ...playback, hiresUpgrade: mode });
+    void s.savePlayback({ hiresUpgrade: mode });
   }
 
   /** Quality of a network (gitea#365): `wifiQuality` (unmetered) or `cellularQuality`. */
   function setNetworkQuality(network: NetworkQualityKey, quality: MobileQuality) {
-    if (playback && quality !== playback[network])
-      s.savePlayback({ ...playback, [network]: quality });
+    void s.savePlayback({ [network]: quality });
   }
 
   function toggleLowBatteryQuality() {
-    if (playback) s.savePlayback({ ...playback, lowBatteryQuality: !playback.lowBatteryQuality });
+    if (playback) void s.savePlayback({ lowBatteryQuality: !playback.lowBatteryQuality });
   }
 
   function toggleExclusive() {
-    if (playback) s.savePlayback({ ...playback, exclusive: !playback.exclusive });
+    if (playback) void s.savePlayback({ exclusive: !playback.exclusive });
   }
 
   function toggleDeviceProfiles() {
-    if (playback) s.savePlayback({ ...playback, deviceProfiles: !playback.deviceProfiles });
+    if (playback) void s.savePlayback({ deviceProfiles: !playback.deviceProfiles });
   }
 
   function togglePauseOnUnplug() {
-    if (playback) s.savePlayback({ ...playback, pauseOnUnplug: !playback.pauseOnUnplug });
+    if (playback) void s.savePlayback({ pauseOnUnplug: !playback.pauseOnUnplug });
   }
 </script>
 

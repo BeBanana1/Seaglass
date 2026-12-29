@@ -4,6 +4,7 @@
      `.cache-sizes` and `.update-check` classes reused from Settings: themes already style them. -->
 <script lang="ts">
   import type { JamRules, JamStatus } from "../lib/ipc";
+  import { SaveQueue } from "../lib/saveQueue";
   import { setJamAddsOpen, setJamGuestBanned, setJamRules } from "../lib/stores/jam.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
@@ -27,9 +28,15 @@
     }
   }
 
-  function setRule(change: Partial<JamRules>) {
-    void run(() => setJamRules({ ...status.rules, ...change }));
-  }
+  // The rules are saved as a whole: one save at a time, each starting from the last one asked for
+  // (#428). The Jam may end meanwhile, and its status with it.
+  const rules: SaveQueue<JamRules> = new SaveQueue(
+    (next) => run(() => setJamRules(next)),
+    () => status?.rules ?? rules.latest,
+  );
+  $effect.pre(() => rules.received(status.rules));
+
+  const setRule = (change: Partial<JamRules>) => void rules.save(change);
 </script>
 
 <div class="jam-host">
