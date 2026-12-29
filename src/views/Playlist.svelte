@@ -117,10 +117,11 @@
   async function removeAt(index: number) {
     const entry = shown[index];
     if (!entry) return;
+    // Read before the request: another playlist may be open when it ends (#401).
+    const [playlist, position, id] = [uuid, entry.position - 1, entry.track.id];
     try {
-      await commands.removeFromPlaylist(uuid, entry.position - 1, entry.track.id);
+      await commands.removeFromPlaylist(playlist, position, id);
       // Undoable (gitea#349): the track returns to its position, with a new date added.
-      const [playlist, position, id] = [uuid, entry.position - 1, entry.track.id];
       pushUndoToast(
         t.views.playlist.removed(fullTitle(entry.track)),
         () => void restore(playlist, position, id),
@@ -129,7 +130,7 @@
       pushToast({ level: "error", message: String(e) });
     }
     // Reloaded even on failure: a refusal means the playlist changed.
-    notePlaylistChange(uuid);
+    notePlaylistChange(playlist);
   }
 
   // Multiple selection (gitea#332): all the displayed positions of the selected tracks, in
@@ -174,13 +175,14 @@
   );
 
   async function moveTrack(from: number, to: number): Promise<boolean> {
+    const playlist = uuid;
     const current = page;
     const entry = current?.tracks[from];
     // One move at a time: the next one starts from the confirmed positions.
     if (!current || !entry || moving || to < 0 || to >= current.tracks.length) return false;
     moving = true;
     try {
-      await commands.moveInPlaylist(uuid, from, to, entry.id);
+      await commands.moveInPlaylist(playlist, from, to, entry.id);
       if (page !== current) return false;
       const tracks = [...current.tracks];
       tracks.splice(to, 0, ...tracks.splice(from, 1));
@@ -189,7 +191,7 @@
     } catch (e) {
       pushToast({ level: "error", message: String(e) });
       // A refusal often means the playlist changed elsewhere: it is reread.
-      notePlaylistChange(uuid);
+      notePlaylistChange(playlist);
       return false;
     } finally {
       moving = false;
