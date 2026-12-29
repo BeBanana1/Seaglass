@@ -131,6 +131,7 @@ mod tests {
         Op::Preload {
             url: "b".into(),
             filters: filters(gain),
+            media: None,
         }
     }
 

@@ -56,12 +56,7 @@ object Bridge {
             null
         }
         "nowPlaying" -> {
-            val meta = MediaMetadata.Builder()
-                .setTitle(args.string("title"))
-                .setArtist(args.string("artist"))
-                .setAlbumTitle(args.string("album"))
-                .setArtworkUri(args.string("artworkUrl")?.let(Uri::parse))
-                .build()
+            val meta = metadata(args)
             onMainSync { Playback.setNowPlaying(meta) }
             null
         }
@@ -148,7 +143,16 @@ object Bridge {
         muted = args.bool("muted")
         eq = if (args.isNull("eq")) null else eqSpec(args.getJSONObject("eq"))
         playId = if (args.isNull("playId")) null else args.getLong("playId")
+        if (!args.isNull("media")) media = metadata(args.getJSONObject("media"))
     }
+
+    /** What the notification shows of a track: `{title, artist, album, artworkUrl}`. */
+    private fun metadata(o: JSONObject): MediaMetadata = MediaMetadata.Builder()
+        .setTitle(o.string("title"))
+        .setArtist(o.string("artist"))
+        .setAlbumTitle(o.string("album"))
+        .setArtworkUri(o.string("artworkUrl")?.let(Uri::parse))
+        .build()
 
     /** Equalizer profile (gitea#467): `{preamp, filters: [{kind, freq, gain, q}]}`. */
     private fun eqSpec(o: JSONObject): EqSpec {

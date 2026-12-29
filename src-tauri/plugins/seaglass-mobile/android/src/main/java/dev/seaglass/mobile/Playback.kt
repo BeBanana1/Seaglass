@@ -198,7 +198,9 @@ internal object Playback {
                 if (p.mediaItemCount == 0) return
                 val next = p.currentMediaItemIndex + 1
                 if (p.mediaItemCount > next) p.removeMediaItems(next, p.mediaItemCount)
-                p.addMediaItem(item(url, MediaMetadata.EMPTY))
+                // Shown as soon as the player moves to it, before Rust hears of it (#451).
+                // `metadata` stays the current track's: only Rust says when it changes.
+                p.addMediaItem(item(url, args.media))
                 nextGain = args.gain
             }
             "removeNext" -> {

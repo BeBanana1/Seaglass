@@ -13,6 +13,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.common.MediaMetadata
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -48,6 +49,8 @@ class EngineArgs {
     internal var eq: EqSpec? = null
     /** Correlates `started` back to the `play` operation (#269). */
     var playId: Long? = null
+    /** With `preload`: title, artist, album and artwork of the next track (#451). */
+    internal var media: MediaMetadata = MediaMetadata.EMPTY
 }
 
 @InvokeArg

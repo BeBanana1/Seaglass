@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use std::sync::Arc;
 
+use crate::integrations::MediaInfo;
 use crate::mpv::{AudioDevice, CacheSize};
 use crate::player::eq::EqProfile;
 
@@ -40,10 +41,13 @@ pub enum Op {
         filters: Filters,
     },
     /// Preloads `url` as entry 1 for a gapless transition, with its own filters (the
-    /// current track keeps its own).
+    /// current track keeps its own). `media`: what the system shows once it plays, for Media3,
+    /// whose notification follows the entry before the actor hears of the transition (#451);
+    /// `None` when it must stay hidden.
     Preload {
         url: String,
         filters: Filters,
+        media: Option<MediaInfo>,
     },
     /// Removes the preloaded track (the queue changed).
     RemoveNext,

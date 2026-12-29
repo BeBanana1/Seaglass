@@ -228,6 +228,7 @@ mod tests {
             Op::Preload {
                 url: "u".into(),
                 filters: Filters::default(),
+                media: None,
             },
         );
         assert_eq!(step(&mut s, 1.0), vec![Event::Position(Some(1.0))]);

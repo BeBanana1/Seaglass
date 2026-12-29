@@ -13,6 +13,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::engine::{AudioParams, End, Event, Filters, Op};
+use crate::integrations::media_session::now_playing_args;
 
 /// MPD as a `data:` URL for Media3.
 pub fn data_url(mpd: &str) -> String {
@@ -35,8 +36,13 @@ pub fn op_args(op: &Op) -> Option<Value> {
         } => {
             json!({"op": "play", "url": url, "start": start, "gain": filters.gain, "eq": eq_args(filters)})
         }
-        Op::Preload { url, filters } => {
-            json!({"op": "preload", "url": url, "gain": filters.gain})
+        Op::Preload {
+            url,
+            filters,
+            media,
+        } => {
+            let media = now_playing_args(media.as_ref());
+            json!({"op": "preload", "url": url, "gain": filters.gain, "media": media})
         }
         Op::RemoveNext => json!({"op": "removeNext"}),
         Op::DropPrevious => json!({"op": "dropPrevious"}),
@@ -269,12 +275,25 @@ mod tests {
             op_args(&play),
             Some(json!({"op": "play", "url": "data:x", "start": 12.5, "gain": -3.0, "eq": null}))
         );
+        // The entry carries what the notification shows once it plays (#451).
+        let track = crate::jam::testing::track(7);
+        let preload = |media| Op::Preload {
+            url: "u".into(),
+            filters: crate::engine::Filters::default(),
+            media,
+        };
         assert_eq!(
-            op_args(&Op::Preload {
-                url: "u".into(),
-                filters: crate::engine::Filters::default(),
-            }),
-            Some(json!({"op": "preload", "url": "u", "gain": null}))
+            op_args(&preload(Some(crate::integrations::MediaInfo::of(&track)))),
+            Some(json!({"op": "preload", "url": "u", "gain": null, "media": {
+                "title": track.title,
+                "artist": "A, B",
+                "album": track.album.title,
+                "artworkUrl": track.album.cover_url,
+            }}))
+        );
+        assert_eq!(
+            op_args(&preload(None)),
+            Some(json!({"op": "preload", "url": "u", "gain": null, "media": {}}))
         );
         // Equalizer (gitea#467): effective preamp and filters, with the current track.
         let eq = crate::engine::Filters {

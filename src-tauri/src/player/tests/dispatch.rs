@@ -172,6 +172,10 @@ async fn new_filters_reach_the_current_track_and_the_next_one() {
     assert!(ops.contains(&Op::RemoveNext), "loaded without its gain");
     rig.at(NEAR_END + 1.0).await;
     rig.resolve_next().await;
-    let url = url(2);
-    assert_eq!(rig.ops(), [Op::Preload { url, filters }]);
+    let expected = Op::Preload {
+        url: url(2),
+        filters,
+        media: Some(MediaInfo::of(&track(2))),
+    };
+    assert_eq!(rig.ops(), [expected]);
 }

@@ -191,8 +191,9 @@ fn modes_args(modes: Modes) -> serde_json::Value {
     })
 }
 
-/// Arguments of the Kotlin `nowPlaying` command (nothing = empty notification).
-fn now_playing_args(media: Option<&MediaInfo>) -> serde_json::Value {
+/// Arguments of the Kotlin `nowPlaying` command (nothing = empty notification), and `media` of the
+/// `preload` operation.
+pub fn now_playing_args(media: Option<&MediaInfo>) -> serde_json::Value {
     match media {
         Some(m) => serde_json::json!({
             "title": m.title,
