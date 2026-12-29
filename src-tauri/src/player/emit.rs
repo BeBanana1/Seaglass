@@ -133,7 +133,7 @@ impl Player {
         let suggests = queue.takes_suggestions().then(|| queue.suggests());
         let s = &mut self.state;
         s.shuffle = shuffle;
-        s.shuffle_suggestions = suggests;
+        s.suggestions = suggests;
         s.repeat = repeat;
         // Blind test: Previous replays the clip, Next skips the round.
         s.has_previous = playing || self.queue.has_previous();

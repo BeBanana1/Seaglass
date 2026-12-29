@@ -4,7 +4,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -99,11 +99,18 @@ async fn session(
         url: format!("{}/j/{}/", relay.config.public_url, jam.id),
         resumed: is_resume,
     };
-    if send(&mut sink, &ready).await {
-        run(&mut sink, &mut stream, &mut outbox, &jam).await;
+    let end = if send(&mut sink, &ready).await {
+        run(&mut sink, &mut stream, &mut outbox, &jam).await
+    } else {
+        End::Lost
+    };
+    if end == End::ByHost {
+        relay.jams.end(&jam, generation);
+        tracing::info!("Jam {}: ended by its host", short(&jam.id));
+    } else {
+        jam.detach(generation);
+        tracing::info!("Jam {}: host disconnected", short(&jam.id));
     }
-    jam.detach(generation);
-    tracing::info!("Jam {}: host disconnected", short(&jam.id));
 }
 
 /// The Jam to resume (`true`), otherwise a new one. A resume refused by the per-address limit
@@ -136,56 +143,68 @@ fn open(
         .map_err(refusal)
 }
 
+/// How a host connection ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum End {
+    /// Cut: the Jam waits for its host to resume it.
+    Lost,
+    /// The host ended the Jam.
+    ByHost,
+}
+
 /// Relays both ways until the connection ends.
 async fn run(
     sink: &mut futures_util::stream::SplitSink<WebSocket, Message>,
     stream: &mut futures_util::stream::SplitStream<WebSocket>,
     outbox: &mut tokio::sync::mpsc::Receiver<ToHost>,
     jam: &Jam,
-) {
+) -> End {
     let mut ping = tokio::time::interval(PING_INTERVAL);
     let mut last_seen = tokio::time::Instant::now();
     loop {
         tokio::select! {
             incoming = stream.next() => {
-                let Some(Ok(message)) = incoming else { return };
+                let Some(Ok(message)) = incoming else { return End::Lost };
                 last_seen = tokio::time::Instant::now();
                 match message {
-                    Message::Text(text) => handle(jam, &text),
-                    Message::Close(_) => return,
+                    Message::Text(text) => match serde_json::from_str::<FromHost>(&text) {
+                        Ok(FromHost::Close) => return End::ByHost,
+                        Ok(message) => handle(jam, message),
+                        // From a newer app: ignored.
+                        Err(_) => {}
+                    },
+                    Message::Close(_) => return End::Lost,
                     _ => {}
                 }
             }
             outgoing = outbox.recv() => {
-                let Some(message) = outgoing else { return };
+                let Some(message) = outgoing else { return End::Lost };
                 let closing = matches!(message, ToHost::Error { .. });
                 if !send(sink, &message).await || closing {
-                    return;
+                    return End::Lost;
                 }
             }
             _ = ping.tick() => {
                 if last_seen.elapsed() >= IDLE_TIMEOUT {
-                    return;
+                    return End::Lost;
                 }
                 // Bounded like the device's (#270): a host that stops reading would hold the
                 // session, its Jam and its slot until TCP gives up.
                 let ping = sink.send(Message::Ping(Default::default()));
                 if !matches!(tokio::time::timeout(PING_INTERVAL, ping).await, Ok(Ok(()))) {
-                    return;
+                    return End::Lost;
                 }
             }
         }
     }
 }
 
-fn handle(jam: &Jam, text: &Utf8Bytes) {
-    match serde_json::from_str::<FromHost>(text) {
-        Ok(FromHost::Response { rid, status, body }) => {
-            jam.respond(rid, Reply { status, body });
-        }
-        Ok(FromHost::State { data }) => jam.push_state(data),
-        // A second `hello` or an unreadable message is ignored.
-        Ok(FromHost::Hello { .. }) | Err(_) => {}
+fn handle(jam: &Jam, message: FromHost) {
+    match message {
+        FromHost::Response { rid, status, body } => jam.respond(rid, Reply { status, body }),
+        FromHost::State { data } => jam.push_state(data),
+        // A second `hello` is ignored; `close` ends the connection (`run`).
+        FromHost::Hello { .. } | FromHost::Close => {}
     }
 }
 

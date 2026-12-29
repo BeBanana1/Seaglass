@@ -4,6 +4,7 @@
 
 import { commands, type PlaybackSettings, type QualityCap } from "../../lib/ipc";
 import { t } from "../../lib/i18n.svelte";
+import { SaveQueue, type Change } from "../../lib/saveQueue";
 import { pushToast } from "../../lib/stores/toasts.svelte";
 import { ui } from "../../lib/stores/ui.svelte";
 
@@ -49,15 +50,27 @@ export class SettingsState {
     if (ui.settings.easterEggs) this.creditsOpen = true;
   };
 
+  // One save at a time, each starting from the last one asked for (#428): two settings changed
+  // close together do not undo each other. `null` until they are loaded.
+  #playbackSaves: SaveQueue<PlaybackSettings> | null = null;
+
   loadPlayback = async () => {
     try {
-      this.playback = await commands.playbackSettings();
+      const loaded = await commands.playbackSettings();
+      this.playback = loaded;
+      this.#playbackSaves ??= new SaveQueue(this.#sendPlayback, () => this.playback ?? loaded);
+      this.#playbackSaves.received(loaded);
     } catch (e) {
       fail(e);
     }
   };
 
-  savePlayback = async (next: PlaybackSettings) => {
+  /** Resolves once saved, refused or not. Does nothing before the settings are loaded. */
+  savePlayback = async (change: Change<PlaybackSettings>) => {
+    await this.#playbackSaves?.save(change);
+  };
+
+  #sendPlayback = async (next: PlaybackSettings) => {
     try {
       await commands.setPlaybackSettings(next);
       this.playback = next;

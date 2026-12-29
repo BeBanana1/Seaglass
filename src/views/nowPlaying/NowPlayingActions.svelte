@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Action row in "Now playing": like, playlist, radio, info, menu, Jam, handoff, sleep timer.
+  // Action row in "Now playing": like, playlist, radio, info, menu, Jam, handoff, suggestions,
+  // sleep timer.
   import { untrack } from "svelte";
   import { commands, type Track } from "../../lib/ipc";
   import { fullTitle, signalVerdict } from "../../lib/format";
@@ -19,6 +20,7 @@
   import Icon from "../../components/Icon.svelte";
   import LikeButton from "../../components/LikeButton.svelte";
   import SleepTimer from "../../components/SleepTimer.svelte";
+  import SuggestionsButton from "../../components/SuggestionsButton.svelte";
 
   let { track }: { track: Track } = $props();
 
@@ -135,7 +137,11 @@
       <Icon name="devices" size={20} />
     </button>
   {/if}
-  {#if !remoteControl.isComputer}<SleepTimer size={20} />{/if}
+  <!-- The remote control knows nothing of either. -->
+  {#if !remoteControl.isComputer}
+    <SuggestionsButton size={20} />
+    <SleepTimer size={20} />
+  {/if}
 </div>
 
 <style>

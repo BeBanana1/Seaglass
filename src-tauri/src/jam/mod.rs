@@ -34,6 +34,7 @@ use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use qrcode::QrCode;
 use qrcode::render::svg;
@@ -58,6 +59,9 @@ pub use rules::JamRules;
 /// Preferred port: the address stays the same from one Jam to the next (guests' bookmark).
 const PORT: u16 = 47800;
 const SEARCH_LIMIT: u32 = 30;
+/// The relay has this long to be told that the Jam is over: beyond, it waits for a resume that
+/// will not come and closes the Jam itself.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 /// Event to the host's UI: `GuestsUpdate` (names on the tracks, guests).
 const GUESTS_EVENT: &str = "jam-guests";
 /// Event to the host's UI: `JamStatus` (relay connection, address changed).
@@ -159,6 +163,8 @@ struct Running {
     core: Arc<Core>,
     backend: Arc<AppBackend>,
     task: JoinHandle<()>,
+    /// Asks the relay connection to close the Jam there (online Jam only).
+    stop: watch::Sender<bool>,
 }
 
 fn status_of(info: &Mutex<JamInfo>, core: &Core) -> Option<JamStatus> {
@@ -263,6 +269,7 @@ impl JamState {
             tidal,
             player,
         });
+        let (stop, stopped) = watch::channel(false);
         let (info, task) = match mode {
             JamMode::Local if cfg!(mobile) => {
                 return Err(tr(
@@ -315,6 +322,7 @@ impl JamState {
                     Arc::clone(&core),
                     Arc::clone(&backend),
                     changes,
+                    stopped,
                     notify,
                 ));
                 (info, task)
@@ -339,16 +347,36 @@ impl JamState {
             core,
             backend,
             task,
+            stop,
         });
         status.ok_or_else(|| tr("Jam indisponible", "Jam unavailable").to_owned())
     }
 
-    /// Stops the Jam: port closed or relay connection cut, code invalid.
+    /// Stops the Jam: port closed, or Jam closed on the relay (#410), code invalid.
     pub fn stop(&self) {
-        if let Some(running) = self.0.lock().ok().and_then(|mut s| s.take()) {
-            running.task.abort();
-            tracing::info!("Jam stopped");
+        let Some(running) = self.0.lock().ok().and_then(|mut s| s.take()) else {
+            return;
+        };
+        tracing::info!("Jam stopped");
+        let Running {
+            info,
+            mut task,
+            stop,
+            ..
+        } = running;
+        if info.lock().is_ok_and(|info| info.mode == JamMode::Local) {
+            task.abort();
+            return;
         }
+        stop.send_replace(true);
+        tauri::async_runtime::spawn(async move {
+            if tokio::time::timeout(CLOSE_TIMEOUT, &mut task)
+                .await
+                .is_err()
+            {
+                task.abort();
+            }
+        });
     }
 }
 

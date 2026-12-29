@@ -28,6 +28,8 @@ pub enum FromHost {
     State {
         data: String,
     },
+    /// The Jam is over (#410). A relay up to 0.2.7 ignores it and waits for a resume.
+    Close,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

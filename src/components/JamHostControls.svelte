@@ -4,6 +4,7 @@
      `.cache-sizes` and `.update-check` classes reused from Settings: themes already style them. -->
 <script lang="ts">
   import type { JamRules, JamStatus } from "../lib/ipc";
+  import { SaveQueue, type Change } from "../lib/saveQueue";
   import { setJamAddsOpen, setJamGuestBanned, setJamRules } from "../lib/stores/jam.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
@@ -27,9 +28,15 @@
     }
   }
 
-  function setRule(change: Partial<JamRules>) {
-    void run(() => setJamRules({ ...status.rules, ...change }));
-  }
+  // The rules are saved as a whole: one save at a time, each starting from the last one asked for
+  // (#428). The Jam may end meanwhile, and its status with it.
+  const rules: SaveQueue<JamRules> = new SaveQueue(
+    (next) => run(() => setJamRules(next)),
+    () => status?.rules ?? rules.latest,
+  );
+  $effect.pre(() => rules.received(status.rules));
+
+  const setRule = (change: Change<JamRules>) => void rules.save(change);
 </script>
 
 <div class="jam-host">
@@ -68,19 +75,19 @@
         run(() => setJamAddsOpen(!status.addsOpen)),
       )}
       {@render toggle(t.jam.host.albums, t.jam.host.albumsHint, status.rules.albums, () =>
-        setRule({ albums: !status.rules.albums }),
+        setRule((r) => ({ albums: !r.albums })),
       )}
       {@render toggle(
         t.jam.guestControls,
         t.jam.guestControlsHint,
         status.rules.guestControls,
-        () => setRule({ guestControls: !status.rules.guestControls }),
+        () => setRule((r) => ({ guestControls: !r.guestControls })),
       )}
       {@render toggle(
         t.jam.host.guestVolume,
         t.jam.host.guestVolumeHint,
         status.rules.guestVolume,
-        () => setRule({ guestVolume: !status.rules.guestVolume }),
+        () => setRule((r) => ({ guestVolume: !r.guestVolume })),
       )}
 
       {#if status.rules.guestVolume}
@@ -106,7 +113,7 @@
       {/if}
 
       {@render toggle(t.jam.host.skipVote, t.jam.host.skipVoteHint, status.rules.skipVote, () =>
-        setRule({ skipVote: !status.rules.skipVote }),
+        setRule((r) => ({ skipVote: !r.skipVote })),
       )}
 
       {#if status.rules.skipVote}

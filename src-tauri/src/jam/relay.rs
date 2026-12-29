@@ -6,6 +6,7 @@
 //! Cut (mobile network, sleep): reconnection at increasing intervals (1 s to 30 s) with the
 //! relay's resume, which keeps the same address and the same QR code for 30 min (since
 //! 0.4.85). Beyond that, the relay opens a new Jam: the address changes and the UI is told.
+//! Stopped by the host, the Jam is closed on the relay instead of waiting there (#410).
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
@@ -129,15 +130,32 @@ enum Failure {
     Fatal(String),
 }
 
-/// Keeps the Jam open on the relay until the task is cancelled.
+/// Returns once the Jam is stopped.
+async fn stopped(stop: &mut watch::Receiver<bool>) {
+    if stop.wait_for(|stop| *stop).await.is_err() {
+        // Nothing left to stop it: the task goes on until it is cancelled.
+        std::future::pending::<()>().await;
+    }
+}
+
+/// Keeps the Jam open on the relay until `stop`: it is then closed there, without a word to
+/// `notify`. That takes as long as the relay does to answer: the caller sets a limit.
+#[allow(clippy::too_many_arguments)]
 pub async fn run<B: Backend>(
     config: RelayConfig,
     code: String,
     core: Arc<Core>,
     backend: Arc<B>,
     mut changes: Option<watch::Receiver<u64>>,
+    mut stop: watch::Receiver<bool>,
     notify: Notify,
 ) {
+    let silenced = stop.clone();
+    let notify: Notify = Arc::new(move |event| {
+        if !*silenced.borrow() {
+            notify(event);
+        }
+    });
     let mut resume: Option<Resume> = None;
     let mut backoff = Duration::from_secs(1);
     loop {
@@ -148,13 +166,15 @@ pub async fn run<B: Backend>(
             &core,
             &backend,
             &mut changes,
+            &mut stop,
             &mut resume,
             &notify,
         )
         .await
         {
+            Ok(End::Closed) => return,
             // Connection established then lost: go again quickly.
-            Ok(()) => {
+            Ok(End::Lost) => {
                 backoff = Duration::from_secs(1);
                 notify(RelayEvent::Lost { reason: None });
             }
@@ -165,7 +185,14 @@ pub async fn run<B: Backend>(
                 return;
             }
         }
-        tokio::time::sleep(backoff).await;
+        if *stop.borrow() {
+            return;
+        }
+        tokio::select! {
+            () = tokio::time::sleep(backoff) => {}
+            // The Jam may be waiting on the relay: one last connection to close it.
+            () = stopped(&mut stop) => if resume.is_none() { return },
+        }
         backoff = (backoff * 2).min(MAX_BACKOFF);
     }
 }
@@ -176,16 +203,25 @@ fn unreachable_relay() -> Failure {
     ))
 }
 
-/// One connection: `Ok` if it was established (Jam ready) then lost.
+/// How an established connection (Jam ready) ended.
+enum End {
+    Lost,
+    /// The Jam was stopped, and the relay told.
+    Closed,
+}
+
+/// One connection: `Ok` if it was established.
+#[allow(clippy::too_many_arguments)]
 async fn session<B: Backend>(
     config: &RelayConfig,
     code: &str,
     core: &Arc<Core>,
     backend: &Arc<B>,
     changes: &mut Option<watch::Receiver<u64>>,
+    stop: &mut watch::Receiver<bool>,
     resume: &mut Option<Resume>,
     notify: &Notify,
-) -> Result<(), Failure> {
+) -> Result<End, Failure> {
     let mut request = config
         .url
         .as_str()
@@ -262,6 +298,11 @@ async fn session<B: Backend>(
         }
         ToHost::Request { .. } => return Err(unreachable_relay()),
     }
+    // Stopped meanwhile: closed at once, without the state nor anything else.
+    if *stop.borrow() {
+        close(&mut sink, &mut stream).await;
+        return Ok(End::Closed);
+    }
 
     let (replies, mut outbox) = mpsc::channel::<FromHost>(64);
     let slots = Arc::new(Semaphore::new(MAX_INFLIGHT_REQUESTS));
@@ -275,7 +316,7 @@ async fn session<B: Backend>(
     loop {
         tokio::select! {
             incoming = stream.next() => {
-                let Some(Ok(message)) = incoming else { return Ok(()) };
+                let Some(Ok(message)) = incoming else { return Ok(End::Lost) };
                 last_seen = Instant::now();
                 match message {
                     Message::Text(text) => match serde_json::from_str::<ToHost>(&text) {
@@ -309,11 +350,11 @@ async fn session<B: Backend>(
                         // Jam closed by the relay (12 h): the resume will fail, new Jam.
                         Ok(ToHost::Error { message }) => {
                             tracing::info!("relay: {message}");
-                            return Ok(());
+                            return Ok(End::Lost);
                         }
                         _ => {}
                     },
-                    Message::Close(_) => return Ok(()),
+                    Message::Close(_) => return Ok(End::Lost),
                     _ => {}
                 }
             }
@@ -321,7 +362,7 @@ async fn session<B: Backend>(
                 if let Some(reply) = reply
                     && send(&mut sink, &reply).await.is_err()
                 {
-                    return Ok(());
+                    return Ok(End::Lost);
                 }
             }
             _ = push.tick() => {
@@ -329,20 +370,24 @@ async fn session<B: Backend>(
                     && state != last_state
                 {
                     if send(&mut sink, &FromHost::State { data: state.clone() }).await.is_err() {
-                        return Ok(());
+                        return Ok(End::Lost);
                     }
                     last_state = state;
                 }
             }
             () = core.refresh.notified() => push.reset_immediately(),
             () = wait_change(changes) => push.reset_immediately(),
+            () = stopped(stop) => {
+                close(&mut sink, &mut stream).await;
+                return Ok(End::Closed);
+            }
             _ = ping.tick() => {
                 if last_seen.elapsed() >= IDLE_TIMEOUT {
-                    return Ok(());
+                    return Ok(End::Lost);
                 }
                 let ping = sink.send(Message::Ping(Default::default()));
                 if !matches!(tokio::time::timeout(Duration::from_secs(10), ping).await, Ok(Ok(()))) {
-                    return Ok(());
+                    return Ok(End::Lost);
                 }
             }
         }
@@ -374,6 +419,17 @@ fn refusal(message: &str) -> String {
         other => other,
     }
     .to_owned()
+}
+
+/// Tells the relay that the Jam is over, then waits for it to end the connection: cut any
+/// earlier, the message could be lost on the way.
+async fn close<S>(sink: &mut Sink, stream: &mut S)
+where
+    S: Stream<Item = Result<Message, WsError>> + Unpin,
+{
+    if send(sink, &FromHost::Close).await.is_ok() && sink.close().await.is_ok() {
+        while let Some(Ok(_)) = stream.next().await {}
+    }
 }
 
 async fn send(sink: &mut Sink, message: &FromHost) -> Result<(), Failure> {
@@ -462,6 +518,17 @@ mod tests {
         fake: Arc<Fake>,
         changes: Option<watch::Receiver<u64>>,
     ) -> (Arc<Mutex<Vec<RelayEvent>>>, tokio::task::JoinHandle<()>) {
+        let (_, stop) = watch::channel(false);
+        start_stoppable(addr, key, fake, changes, stop)
+    }
+
+    fn start_stoppable(
+        addr: std::net::SocketAddr,
+        key: &str,
+        fake: Arc<Fake>,
+        changes: Option<watch::Receiver<u64>>,
+        stop: watch::Receiver<bool>,
+    ) -> (Arc<Mutex<Vec<RelayEvent>>>, tokio::task::JoinHandle<()>) {
         let events: Arc<Mutex<Vec<RelayEvent>>> = Arc::default();
         let seen = Arc::clone(&events);
         let notify: Notify = Arc::new(move |e| seen.lock().unwrap().push(e));
@@ -470,7 +537,7 @@ mod tests {
             key: key.into(),
         };
         let core = Arc::new(Core::new(CODE.into(), Arc::default()));
-        let task = tokio::spawn(run(config, CODE.into(), core, fake, changes, notify));
+        let task = tokio::spawn(run(config, CODE.into(), core, fake, changes, stop, notify));
         (events, task)
     }
 
@@ -549,6 +616,94 @@ mod tests {
             events.last(),
             Some(RelayEvent::Ready { resumed: true, .. })
         ));
+    }
+
+    /// Everything the relay receives until the host leaves.
+    async fn last_words(relay: &mut Relay) -> Vec<FromHost> {
+        let mut said = Vec::new();
+        while let Some(Ok(message)) = relay.next().await {
+            if let Message::Text(text) = message {
+                said.push(serde_json::from_str(&text).unwrap());
+            }
+        }
+        said
+    }
+
+    async fn ends(task: tokio::task::JoinHandle<()>) {
+        tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("the Jam goes on")
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn stopped_it_is_closed_on_the_relay() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (stop, stopped) = watch::channel(false);
+        let (events, task) = start_stoppable(addr, KEY, Arc::default(), None, stopped);
+        let mut relay = accept(&listener).await.unwrap();
+        receive(&mut relay).await;
+        emit(&mut relay, &ready(addr, false)).await;
+        // The state: the host is past `ready`.
+        receive(&mut relay).await;
+
+        stop.send_replace(true);
+        assert_eq!(last_words(&mut relay).await.last(), Some(&FromHost::Close));
+        drop(relay);
+        ends(task).await;
+        assert!(matches!(
+            events.lock().unwrap().last(),
+            Some(RelayEvent::Ready { .. })
+        ));
+    }
+
+    /// Stopped during a cut: the Jam waits on the relay, one more connection closes it.
+    #[tokio::test]
+    async fn stopped_during_a_cut_it_does_not_wait_on_the_relay() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (stop, stopped) = watch::channel(false);
+        let (events, task) = start_stoppable(addr, KEY, Arc::default(), None, stopped);
+        let mut relay = accept(&listener).await.unwrap();
+        receive(&mut relay).await;
+        emit(&mut relay, &ready(addr, false)).await;
+        receive(&mut relay).await;
+        drop(relay);
+        let lost = RelayEvent::Lost { reason: None };
+        while events.lock().unwrap().last() != Some(&lost) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+
+        stop.send_replace(true);
+        let mut relay = accept(&listener).await.unwrap();
+        assert!(matches!(
+            receive(&mut relay).await,
+            FromHost::Hello {
+                resume: Some(_),
+                ..
+            }
+        ));
+        emit(&mut relay, &ready(addr, true)).await;
+        // Not the state first: there is no one left to read it.
+        assert_eq!(last_words(&mut relay).await, [FromHost::Close]);
+        drop(relay);
+        ends(task).await;
+        assert_eq!(events.lock().unwrap().last(), Some(&lost), "nothing after");
+    }
+
+    #[tokio::test]
+    async fn stopped_before_the_relay_answered_it_does_not_try_again() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (stop, stopped) = watch::channel(false);
+        let (events, task) = start_stoppable(addr, KEY, Arc::default(), None, stopped);
+        let mut relay = accept(&listener).await.unwrap();
+        receive(&mut relay).await;
+        stop.send_replace(true);
+        drop(relay);
+        ends(task).await;
+        assert_eq!(*events.lock().unwrap(), [RelayEvent::Connecting]);
     }
 
     #[tokio::test]
@@ -689,6 +844,8 @@ mod tests {
             hello,
             serde_json::json!({"type": "hello", "code": CODE, "resume": null})
         );
+        let close = serde_json::to_string(&FromHost::Close).unwrap();
+        assert_eq!(close, r#"{"type":"close"}"#);
         let request: ToHost = serde_json::from_str(
             r#"{"type":"request","rid":1,"client":"1.2.3.4","path":"/api/add","code":null,"body":"{}"}"#,
         )
@@ -727,12 +884,14 @@ mod tests {
         let seen = Arc::clone(&events);
         let notify: Notify = Arc::new(move |e| seen.lock().unwrap().push(e));
         let core = Arc::new(Core::new(CODE.into(), Arc::default()));
+        let (stop, stopped) = watch::channel(false);
         let task = tokio::spawn(run(
             config,
             CODE.into(),
             core,
             Arc::new(Fake::default()),
             None,
+            stopped,
             notify,
         ));
         let url = loop {
@@ -788,7 +947,11 @@ mod tests {
             received.push_str(&String::from_utf8_lossy(&chunk));
         }
         assert!(received.contains("Titre 7"));
-        task.abort();
-        println!("join, search, wrong code, state stream: ok");
+
+        stop.send_replace(true);
+        task.await.unwrap();
+        let over = http.get(&url).send().await.unwrap();
+        assert_eq!(over.status(), 404, "relay older than 0.2.8?");
+        println!("join, search, wrong code, state stream, end: ok");
     }
 }

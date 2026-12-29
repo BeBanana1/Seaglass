@@ -5,7 +5,7 @@ use tokio::sync::oneshot;
 use super::blind::BlindCmd;
 use super::handoff::Handoff;
 use super::output::AudioDevices;
-use super::queue::{QueuePart, Repeat, ShuffleMode};
+use super::queue::{Offered, QueuePart, Repeat};
 use super::settings::PlaybackSettings;
 use super::sleep::SleepRequest;
 use super::source::PlaySource;
@@ -61,8 +61,9 @@ pub enum Cmd {
     TogglePause,
     Seek(f64),
     SetShuffle(bool),
-    /// Shuffle button of the player, which also chooses the suggestions (#390).
-    SetShuffleMode(ShuffleMode),
+    /// Suggested tracks mixed into the list, shuffled or not (#438); ignored where the list takes
+    /// none.
+    SetSuggestions(bool),
     SetRepeat(Repeat),
     /// Level 0–100, already checked by the command.
     SetVolume(u8),
@@ -133,11 +134,11 @@ pub enum Cmd {
         seed: TrackId,
         result: Result<Vec<TrackId>, String>,
     },
-    /// Tracks close to `seed`, to suggest one of them during a shuffle (#379).
+    /// Tracks to suggest between those of the list (#379), asked for during `seed`.
     SuggestionsResolved {
         request: u64,
         seed: TrackId,
-        result: Result<Vec<TrackId>, String>,
+        result: Result<Offered, String>,
     },
     /// Another client of the account started playing (#35, `takeover.rs`).
     PlaybackTaken(PlaybackTaken),

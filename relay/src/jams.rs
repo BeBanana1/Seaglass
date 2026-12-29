@@ -371,6 +371,19 @@ impl Registry {
         self.lock().is_empty()
     }
 
+    /// Its host, on connection `generation`, ends the Jam: guests learn it at once, and its slot is
+    /// free (#410). An old connection that a resume has replaced has no say.
+    pub fn end(&self, jam: &Jam, generation: u64) {
+        {
+            let mut jams = self.lock();
+            if jam.lock().host_gen != generation {
+                return;
+            }
+            jams.remove(&jam.id);
+        }
+        jam.close("Jam ended");
+    }
+
     /// Closes Jams that are too old or whose host did not come back in time.
     pub fn sweep(&self, now: Instant, lifetime: Duration, grace: Duration) {
         let expired: Vec<Arc<Jam>> = {
@@ -527,6 +540,24 @@ mod tests {
         registry.sweep(Instant::now() + life, life, grace);
         assert_eq!(registry.len(), 0);
         assert!(events.has_changed().is_err());
+    }
+
+    #[test]
+    fn only_the_current_connection_of_the_host_ends_the_jam() {
+        let registry = Registry::default();
+        let jam = registry.create("AB23CD".into(), IP, 5, 1).unwrap();
+        let (_old, old_gen) = jam.attach("AB23CD".into(), IP);
+        let (_new, new_gen) = jam.attach("AB23CD".into(), IP);
+        registry.end(&jam, old_gen);
+        assert!(registry.get(&jam.id).is_some());
+        assert!(jam.host_online());
+
+        registry.end(&jam, new_gen);
+        assert!(registry.get(&jam.id).is_none());
+        assert!(jam.subscribe().is_none(), "open pages are told");
+        let resumed = registry.resume(&jam.id, jam.secret(), IP, 1).unwrap();
+        assert!(resumed.is_none());
+        assert!(registry.create("AB23CD".into(), IP, 5, 1).is_ok());
     }
 
     #[test]

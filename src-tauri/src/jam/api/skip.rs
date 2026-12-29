@@ -21,6 +21,9 @@ use crate::jam::http::Response;
 #[derive(Debug, Default)]
 pub struct SkipVotes {
     track: Option<u64>,
+    /// Drawn again when the track changes: tells the guests' page a track that comes back from
+    /// the play it voted for (#431).
+    play: u32,
     keys: HashSet<String>,
     ips: HashSet<IpAddr>,
     /// Threshold reached for this track: it is being skipped, no more votes.
@@ -40,15 +43,16 @@ impl SkipVotes {
         if self.track != Some(track) {
             *self = Self {
                 track: Some(track),
+                play: rand::random(),
                 ..Self::default()
             };
         }
     }
 
-    /// Votes for `track`; those for another track are forgotten.
-    pub fn count(&mut self, track: u64) -> usize {
+    /// Votes for `track`, and which play of it; those for another track are forgotten.
+    pub fn count(&mut self, track: u64) -> (usize, u32) {
         self.sync(track);
-        self.keys.len()
+        (self.keys.len(), self.play)
     }
 
     /// Counts the vote of `key` (and of its address, if `ip`) for `track`. A second vote by
@@ -81,6 +85,8 @@ impl SkipVotes {
 pub struct GuestSkip {
     pub votes: usize,
     pub needed: u8,
+    /// `SkipVotes::play`.
+    pub play: u32,
 }
 
 #[derive(Deserialize)]
@@ -97,10 +103,11 @@ impl Core {
             return None;
         }
         let track = track?;
-        let votes = self.skip_votes.lock().ok()?.count(track);
+        let (votes, play) = self.skip_votes.lock().ok()?.count(track);
         Some(GuestSkip {
             votes,
             needed: rules.skip_votes,
+            play,
         })
     }
 
@@ -135,8 +142,11 @@ impl Core {
             return Response::error(409, "changed");
         }
         let ip = self.ban_ips.then_some(ip);
-        let tally = match self.skip_votes.lock() {
-            Ok(mut votes) => votes.vote(body.track_id, key, ip, rules.skip_votes),
+        let (tally, play) = match self.skip_votes.lock() {
+            Ok(mut votes) => {
+                let tally = votes.vote(body.track_id, key, ip, rules.skip_votes);
+                (tally, votes.play)
+            }
             Err(_) => return Response::error(502, "backend"),
         };
         if tally.pass
@@ -151,6 +161,7 @@ impl Core {
                 "votes": tally.votes,
                 "needed": rules.skip_votes,
                 "skipped": tally.pass,
+                "play": play,
             }),
         )
     }
@@ -191,9 +202,14 @@ mod tests {
         let mut votes = SkipVotes::default();
         votes.vote(7, "a", None, 3);
         votes.vote(7, "b", None, 3);
-        assert_eq!(votes.count(7), 2);
-        assert_eq!(votes.count(8), 0);
+        let (count, play) = votes.count(7);
+        assert_eq!(count, 2);
+        assert_eq!(votes.count(8).0, 0);
         assert_eq!(votes.vote(8, "a", None, 3).votes, 1);
+        // Back on the first one: another play, where everyone can vote again (#431).
+        assert_eq!(votes.vote(7, "a", None, 3).votes, 1);
+        assert_ne!(votes.count(7).1, play);
+        assert_eq!(votes.count(7), votes.count(7));
     }
 
     #[test]

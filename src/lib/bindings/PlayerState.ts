@@ -48,10 +48,10 @@ cached: number,
  */
 nextReady: boolean, shuffle: boolean, 
 /**
- * The shuffle comes with suggestions, now or the next time it is on (#390); `None` on a mix or
- * a radio, which take none: the shuffle button then has two positions.
+ * Suggested tracks are mixed into the list, shuffled or not (#438); `None` where it takes
+ * none (mix, radio, album played in order): the choice made before stays for the next list.
  */
-shuffleSuggestions: boolean | null, repeat: Repeat, hasPrevious: boolean, hasNext: boolean, 
+suggestions: boolean | null, repeat: Repeat, hasPrevious: boolean, hasNext: boolean, 
 /**
  * mpv software volume; any setting other than 100 unmuted is no longer bit-perfect.
  */

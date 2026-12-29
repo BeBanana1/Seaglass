@@ -23,7 +23,7 @@ const initial: PlayerState = {
   cached: 0,
   nextReady: false,
   shuffle: false,
-  shuffleSuggestions: false,
+  suggestions: false,
   repeat: "off",
   hasPrevious: false,
   hasNext: false,

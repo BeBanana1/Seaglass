@@ -10,7 +10,7 @@
     onPlay,
   }: {
     tracks: Track[];
-    /** Index of the suggestion mixed into the shuffle (#379), -1 without one. */
+    /** Index of the suggestion mixed into the list (#379), -1 without one. */
     suggestedAt: number;
     onPlay: (index: number, track: Track) => void;
   } = $props();

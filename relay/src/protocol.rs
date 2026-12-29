@@ -9,6 +9,8 @@
 //!    `client` standing in for the guest's address.
 //! 4. The host sends `state` when the state changes: the relay pushes it to the open pages
 //!    (`GET /j/<id>/api/events`), which it serves itself.
+//! 5. The host sends `close` when it ends the Jam (#410). A connection that just drops leaves the
+//!    Jam waiting for it: a relay up to 0.2.7 ignores `close`, and the Jam ends that way.
 
 use serde::{Deserialize, Serialize};
 
@@ -36,6 +38,8 @@ pub enum FromHost {
     State {
         data: String,
     },
+    /// The Jam is over: it will not be resumed.
+    Close,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,6 +111,8 @@ mod tests {
                 resume: None
             }
         );
+        let close = serde_json::to_string(&FromHost::Close).unwrap();
+        assert_eq!(close, r#"{"type":"close"}"#);
         let ready = serde_json::to_value(ToHost::Ready {
             id: "x".into(),
             secret: "s".into(),

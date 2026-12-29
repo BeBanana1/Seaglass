@@ -2,7 +2,7 @@
 
 import { blindTestMock } from "./blindTest";
 import { allTracks, emit, fx, params, radioPage, type Handlers } from "./core";
-import { MAX_SUGGESTION_INTERVAL, MIN_SUGGESTION_INTERVAL } from "../shuffle";
+import { MAX_SUGGESTION_INTERVAL, MIN_SUGGESTION_INTERVAL } from "../suggestions";
 import type {
   AudioDevices,
   EqFilter,
@@ -28,7 +28,7 @@ if (params.has("autoradio") && context[index]) {
   context = [radioSeed, ...radioPage.tracks.filter((t) => t.id !== radioSeed?.id)];
   index = 0;
 }
-/** `?suggestion=next` or `?suggestion=now`: a track suggested during the shuffle comes next, or
+/** `?suggestion=next` or `?suggestion=now`: a track suggested during a shuffle comes next, or
  *  plays (#379). */
 const suggestionParam = params.get("suggestion");
 const suggestedTrack = suggestionParam
@@ -40,12 +40,14 @@ let suggestedNow = suggestionParam === "now" && suggestedTrack !== null;
 let playSource: PlaySource | null = radioSeed
   ? null
   : { kind: "album", id: fx.album.album.id, title: fx.album.album.title };
-/** Shuffle button (#390), as in `player/suggest.rs`: the choice stays on a mix or a radio, which
- *  take no suggestions. */
+/** Suggestions button (#438), as in `player/queue/suggest.rs`: the choice stays on a list that takes
+ *  none. */
 let suggests = suggestedTrack !== null;
-const takesSuggestions = () =>
-  !radioSeed && playSource?.kind !== "mix" && playSource?.kind !== "radio";
-const mockSuggestions = () => (takesSuggestions() ? suggests : null);
+const mockSuggestions = (shuffle: boolean) => {
+  const kind = playSource?.kind;
+  const none = radioSeed || kind === "mix" || kind === "radio" || (kind === "album" && !shuffle);
+  return none ? null : suggests;
+};
 /** `?manual=1`: a few tracks in the manual queue, to reorder them (gitea#80). */
 export const manual: Track[] = params.has("manual") ? fx.playlist.tracks.slice(0, 4) : [];
 /** The queue before the last clear or removal (gitea#349), like `Player::undo_queue`. */
@@ -124,7 +126,7 @@ export const state: PlayerState = {
   cached: mockCached(48, firstTrack?.duration ?? 0),
   nextReady: params.has("nextready"),
   shuffle: suggestedTrack !== null,
-  shuffleSuggestions: mockSuggestions(),
+  suggestions: mockSuggestions(suggestedTrack !== null),
   repeat: "off",
   hasPrevious: true,
   hasNext: true,
@@ -413,7 +415,7 @@ export const playerHandlers: Handlers = {
     index = shuffle ? Math.floor(Math.random() * context.length) : Number(startIndex);
     // `null` keeps the mode, `false` ("Play") turns it off (gitea#526).
     if (typeof shuffle === "boolean") state.shuffle = shuffle;
-    state.shuffleSuggestions = mockSuggestions();
+    state.suggestions = mockSuggestions(state.shuffle);
     setCurrent(context[index]);
   },
   play_next: ({ trackId }) => {
@@ -472,7 +474,7 @@ export const playerHandlers: Handlers = {
     manual.splice(0, manual.length, ...queueUndo.manual);
     ({ context, index, radioSeed, playSource, suggestion } = queueUndo);
     queueUndo = null;
-    state.shuffleSuggestions = mockSuggestions();
+    state.suggestions = mockSuggestions(state.shuffle);
     state.hasNext = true;
     emit("player-state", state);
     emit("queue-state", queueView());
@@ -486,7 +488,7 @@ export const playerHandlers: Handlers = {
     playSource = null;
     context = context.slice(index, index + 1);
     index = 0;
-    state.shuffleSuggestions = mockSuggestions();
+    state.suggestions = mockSuggestions(state.shuffle);
     state.hasNext = false;
     emit("player-state", state);
     emit("queue-state", queueView());
@@ -529,15 +531,15 @@ export const playerHandlers: Handlers = {
   },
   set_shuffle: ({ enabled }) => {
     state.shuffle = Boolean(enabled);
-    suggestion = null;
+    state.suggestions = mockSuggestions(state.shuffle);
+    if (!state.suggestions) suggestion = null;
     emit("queue-state", queueView());
     emit("player-state", state);
   },
-  set_shuffle_mode: ({ mode }) => {
-    state.shuffle = mode !== "off";
-    if (state.shuffle && takesSuggestions()) suggests = mode === "suggestions";
-    state.shuffleSuggestions = mockSuggestions();
-    if (mode !== "suggestions") suggestion = null;
+  set_suggestions: ({ enabled }) => {
+    if (state.suggestions !== null) suggests = Boolean(enabled);
+    state.suggestions = mockSuggestions(state.shuffle);
+    if (!suggests) suggestion = null;
     emit("queue-state", queueView());
     emit("player-state", state);
   },
