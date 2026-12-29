@@ -16,8 +16,8 @@ use tauri::State;
 use super::play_history::now_ms;
 use super::{AppState, CmdResult, err};
 use crate::store::{CountedTrack, Span, Store, TopArtist};
-use crate::tidal::TidalClient;
 use crate::tidal::models::{AlbumSummary, ArtistSummary, Track, TrackId};
+use crate::tidal::{ArtistsRead, TidalClient};
 
 const TRACK_LIMIT: usize = 50;
 const CARD_LIMIT: usize = 24;
@@ -197,13 +197,9 @@ pub(super) async fn pictured(
     let mut found = HashMap::new();
     if !missing.is_empty() {
         match tidal.artists_by_id(&missing).await {
-            Ok(artists) => {
-                found = artists;
-                // Artist gone: stored without a picture, like an artist who has none.
-                let pictures: Vec<(u64, Option<String>)> = missing
-                    .iter()
-                    .map(|id| (*id, found.get(id).and_then(|a| a.picture_url.clone())))
-                    .collect();
+            Ok(read) => {
+                let pictures = known_pictures(&missing, &read);
+                found = read.found;
                 if let Err(e) = blocking(store, move |s| s.save_artist_pictures(&pictures)).await {
                     tracing::warn!("artist pictures not stored: {e}");
                 }
@@ -220,6 +216,19 @@ pub(super) async fn pictured(
                 item: a.artist,
                 plays: a.plays,
             }
+        })
+        .collect()
+}
+
+/// Pictures to store among those requested. Artist gone: stored without a picture, like an artist
+/// who has none. One that could not be read is requested again next time (#409).
+fn known_pictures(requested: &[u64], read: &ArtistsRead) -> Vec<(u64, Option<String>)> {
+    requested
+        .iter()
+        .filter(|id| !read.unread.contains(id))
+        .map(|id| {
+            let picture = read.found.get(id).and_then(|a| a.picture_url.clone());
+            (*id, picture)
         })
         .collect()
 }
@@ -266,5 +275,20 @@ mod tests {
         assert_eq!(StatsPeriod::Week.since(now), 993 * DAY_MS);
         assert_eq!(StatsPeriod::Year.since(now), 635 * DAY_MS);
         assert_eq!(StatsPeriod::All.since(now), 0);
+    }
+
+    #[test]
+    fn an_artist_that_could_not_be_read_is_asked_again() {
+        let mut read = ArtistsRead::default();
+        let artist = ArtistSummary {
+            id: 1,
+            name: "A".into(),
+            picture_url: Some("url".into()),
+        };
+        read.found.insert(1, artist);
+        read.unread.insert(2);
+        // 3 is gone from the catalog.
+        let stored = known_pictures(&[1, 2, 3], &read);
+        assert_eq!(stored, [(1, Some("url".into())), (3, None)]);
     }
 }

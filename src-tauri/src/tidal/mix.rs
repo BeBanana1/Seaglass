@@ -61,6 +61,7 @@ impl TidalClient {
     /// Mixes saved by the user (My Mix, Daily Discovery…), in the API's order.
     pub async fn favorite_mixes(&self) -> Result<Vec<MixSummary>> {
         let since = self.account_mark();
+        let mark = self.likes.mark();
         let mut out = Vec::new();
         let mut cursor: Option<String> = None;
         loop {
@@ -78,7 +79,7 @@ impl TidalClient {
         if out.len() < FAVORITE_MIXES_MAX {
             // Full list: the hearts of the mixes follow (saved elsewhere).
             let ids = out.iter().map(|m| m.id.clone()).collect();
-            self.for_account(since, || self.likes.replace(LikedKind::Mixes(ids)))
+            self.for_account(since, || self.likes.replace(LikedKind::Mixes(ids), mark))
                 .await;
         }
         out.truncate(FAVORITE_MIXES_MAX);
