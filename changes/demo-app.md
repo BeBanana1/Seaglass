@@ -1,0 +1,1 @@
+- chore: `pnpm demo:app` runs the real app on an invented catalog, without an account or sound.

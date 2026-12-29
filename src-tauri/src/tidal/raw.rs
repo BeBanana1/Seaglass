@@ -12,7 +12,8 @@ const IMAGE_URL: &str = "https://resources.tidal.com/images";
 
 /// Image URL from a resource id (`a-b-c` → `a/b/c/<size>.jpg`).
 pub(super) fn image_url(id: &str, size: u32) -> String {
-    format!("{IMAGE_URL}/{}/{size}x{size}.jpg", id.replace('-', "/"))
+    let images = super::e2e::images(IMAGE_URL);
+    format!("{images}/{}/{size}x{size}.jpg", id.replace('-', "/"))
 }
 
 /// Same image in another size, for a URL built by `image_url` at 320.
@@ -22,12 +23,13 @@ pub(super) fn resized(url: &str, size: u32) -> Option<String> {
 
 /// Same image in another size, for a URL built by `image_url` at `from`.
 pub(super) fn resized_from(url: &str, from: u32, to: u32) -> Option<String> {
+    let images = super::e2e::images(IMAGE_URL);
     let suffix = format!("/{from}x{from}.jpg");
     let base = url
-        .strip_prefix(IMAGE_URL)?
+        .strip_prefix(images)?
         .strip_prefix('/')?
         .strip_suffix(&suffix)?;
-    Some(format!("{IMAGE_URL}/{base}/{to}x{to}.jpg"))
+    Some(format!("{images}/{base}/{to}x{to}.jpg"))
 }
 
 #[derive(Deserialize)]

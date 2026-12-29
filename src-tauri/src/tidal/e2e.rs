@@ -18,6 +18,20 @@ pub(super) fn route(url: String) -> String {
     format!("{}/{rest}", server())
 }
 
+/// Address of the images, under which `raw.rs` builds the covers: TIDAL's, or the fake server's under
+/// `e2e` (the demo app has covers, `e2e/demo/`).
+#[cfg(not(feature = "e2e"))]
+#[inline]
+pub(super) fn images(url: &'static str) -> &'static str {
+    url
+}
+
+#[cfg(feature = "e2e")]
+pub(super) fn images(url: &'static str) -> &'static str {
+    static IMAGES: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    IMAGES.get_or_init(|| route(url.to_owned()))
+}
+
 #[cfg(feature = "e2e")]
 const SERVER_ENV: &str = "SEAGLASS_E2E_SERVER";
 /// Discard port: a request without a valid server fails at once instead of reaching TIDAL.
