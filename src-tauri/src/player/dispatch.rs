@@ -256,12 +256,11 @@ impl Player {
                 s.set_cached(cached);
                 self.on_position(position).await;
             }
-            Event::Duration(d) if current => {
-                s.duration = d.unwrap_or(0.0);
-                // Unavailable between two files (after the `eof`): the last value holds.
-                if let Some(d) = d {
-                    self.network.set_engine_duration(d);
-                }
+            // Unavailable while a file closes or between two files: ignored below, the last value
+            // holds. The play log takes the end of the track from it.
+            Event::Duration(Some(d)) if current => {
+                s.duration = d;
+                self.network.set_engine_duration(d);
             }
             // After a gapless transition, the engine sends the new track's value: a drop is
             // always applied (`set_cached`).

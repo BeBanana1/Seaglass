@@ -211,21 +211,25 @@ mod tests {
         turns
     }
 
+    /// In real time: tokio's paused clock is a feature that would build tokio, and all that depends
+    /// on it, a second time for the tests.
     #[tokio::test]
     async fn a_pause_taken_back_before_it_is_sent_leaves_nothing_to_do() {
         const INTERVAL: Duration = Duration::from_millis(200);
-        const MOMENT: Duration = Duration::from_millis(10);
         let (mut conn, _discord) = ipc::connected().await;
         let (tx, mut state) = watch::channel(Some(playing(PlaybackStatus::Playing)));
         let (_enabled, mut enabled) = watch::channel(true);
         let mut session = pin!(session(&mut conn, &mut state, &mut enabled, INTERVAL));
-        turns(session.as_mut(), MOMENT).await;
+        let start = Instant::now();
+        turns(session.as_mut(), Duration::ZERO).await;
         for status in [PlaybackStatus::Paused, PlaybackStatus::Playing] {
             tx.send_replace(Some(playing(status)));
-            turns(session.as_mut(), MOMENT).await;
+            turns(session.as_mut(), Duration::ZERO).await;
         }
-        // Past the time the pause would have been sent at: thousands of turns before #405.
-        let turns = turns(session.as_mut(), INTERVAL + 10 * MOMENT).await;
+        // Later, the pause would have been sent and the test would check nothing.
+        assert!(start.elapsed() < INTERVAL, "machine too slow for this test");
+        // Past the time the pause would have been sent at: hundreds of turns before #405.
+        let turns = turns(session.as_mut(), INTERVAL * 3 / 2).await;
         assert!(turns < 20, "{turns} turns with nothing to send");
     }
 

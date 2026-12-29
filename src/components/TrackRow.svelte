@@ -120,7 +120,7 @@
 
   /** On a button or a link of the row, which does its own thing. */
   const onControl = (e: MouseEvent) =>
-    (e.target as HTMLElement).closest("button, a, input") !== null;
+    e.target instanceof Element && e.target.closest("button, a, input") !== null;
 
   // Android (gitea#24): a tap on the row starts the track (double click on desktop), outside
   // buttons and links. A long press emits `contextmenu` and opens the menu.
