@@ -7,6 +7,7 @@
 //! network (code, limits, rights), and the response goes back encrypted. Only the phone's
 //! routes get through: never the page nor the remote control's commands.
 
+use std::fmt;
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -25,13 +26,15 @@ use super::RemoteSite;
 use super::api::{Owner, Remote};
 use crate::handoff::sealed::{self, Refused, Replay, TunnelKey};
 use crate::jam::protocol::{FromDevice, ToDevice};
-use crate::jam::relay::{RelayConfig, first_text};
+use crate::jam::relay::{RelayConfig, first_text, ticks};
 use crate::tls;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const READY_TIMEOUT: Duration = Duration::from_secs(10);
-const PING_INTERVAL: Duration = Duration::from_secs(20);
+/// The relay pings every 20 s: with nothing from it for this long, the connection is lost. No ping
+/// from here (#457): the relay does not read a PC whose phone asks for nothing, they would pile up.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
+const IDLE_CHECK: Duration = Duration::from_secs(20);
 const MAX_BACKOFF: Duration = Duration::from_secs(30);
 /// Leaves the PC time to answer before the relay's own timeout (30 s).
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(25);
@@ -49,12 +52,19 @@ fn ready_url_matches(config: &RelayConfig, settings: &TunnelSettings, raw: &str)
 
 /// The PC's identity on the relay and the key shared with the phone, kept in the remote
 /// control settings.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TunnelSettings {
     pub id: String,
     pub secret: String,
     /// ChaCha20-Poly1305 key in hexadecimal; changed with the code ("New code").
     pub key: String,
+}
+
+/// Nothing of it may end up in a log, its id included (`logs::file::redact`).
+impl fmt::Debug for TunnelSettings {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TunnelSettings").finish_non_exhaustive()
+    }
 }
 
 impl TunnelSettings {
@@ -75,11 +85,17 @@ impl TunnelSettings {
 }
 
 /// What the phone learns on the local network to go through the relay.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RelayRoute {
     /// `https://<relais>/d/<id>`.
     pub url: String,
     pub key: String,
+}
+
+impl fmt::Debug for RelayRoute {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RelayRoute").finish_non_exhaustive()
+    }
 }
 
 /// Routes served by the tunnel.
@@ -103,6 +119,12 @@ async fn answer<R: Remote>(
     ip: IpAddr,
     packet: &str,
 ) -> (u16, String) {
+    // Before opening it, like on the local network (`api/lan.rs`). A blocked address is only refused
+    // once its packet is open (`Owner::check_code`): a refusal that is not sealed reads as "computer
+    // not on the relay" on the phone, instead of "too many attempts".
+    if !owner.allow_sealed(ip) {
+        return (429, r#"{"error":"slow"}"#.to_owned());
+    }
     let Some((request, nonce)) = sealed::open_request(key, tunnel, packet) else {
         // Wrong key (phone linked before a "New code") or damaged packet.
         return (403, r#"{"error":"key"}"#.to_owned());
@@ -112,6 +134,9 @@ async fn answer<R: Remote>(
         .lock()
         .map_err(|_| Refused::Seen)
         .and_then(|mut r| r.check(nonce, request.at, now));
+    if verdict == Err(Refused::Seen) {
+        owner.record_failure(ip);
+    }
     let response = if let Err(refused) = verdict {
         sealed::Response {
             status: 409,
@@ -266,7 +291,7 @@ async fn session<R: Remote>(
 
     let (replies, mut outbox) = mpsc::channel::<FromDevice>(16);
     let slots = Arc::new(Semaphore::new(MAX_INFLIGHT_REQUESTS));
-    let mut ping = tokio::time::interval(PING_INTERVAL);
+    let mut idle = ticks(IDLE_CHECK);
     let mut last_seen = Instant::now();
     loop {
         tokio::select! {
@@ -313,12 +338,8 @@ async fn session<R: Remote>(
                     return Ok(());
                 }
             }
-            _ = ping.tick() => {
+            _ = idle.tick() => {
                 if last_seen.elapsed() >= IDLE_TIMEOUT {
-                    return Ok(());
-                }
-                let ping = sink.send(Message::Ping(Default::default()));
-                if !matches!(tokio::time::timeout(Duration::from_secs(10), ping).await, Ok(Ok(()))) {
                     return Ok(());
                 }
             }

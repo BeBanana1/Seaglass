@@ -49,6 +49,9 @@ pub const VOLUMES_PER_MINUTE: usize = 30;
 pub const VOTES_PER_MINUTE: usize = 20;
 /// State / join / relay-route reads per minute.
 pub const STATES_PER_MINUTE: usize = 120;
+/// Sealed calls opened per address and per minute, before knowing what is inside (#457): above
+/// what an owner's device may ask of the actions they carry.
+pub const SEALED_PER_MINUTE: usize = 600;
 
 /// 32⁶ ≈ 1.07 billion codes.
 pub fn new_code() -> String {
@@ -94,6 +97,8 @@ pub enum Action {
     Vote,
     /// State / join / relay-route read.
     State,
+    /// Sealed call (`Limits::allow_address`).
+    Sealed,
 }
 
 impl Action {
@@ -108,6 +113,7 @@ impl Action {
             Self::Volume => VOLUMES_PER_MINUTE,
             Self::Vote => VOTES_PER_MINUTE,
             Self::State => STATES_PER_MINUTE,
+            Self::Sealed => SEALED_PER_MINUTE,
         }
     }
 }
@@ -124,6 +130,7 @@ struct Counters {
     volumes: VecDeque<Instant>,
     votes: VecDeque<Instant>,
     states: VecDeque<Instant>,
+    sealed: VecDeque<Instant>,
 }
 
 impl Counters {
@@ -138,6 +145,7 @@ impl Counters {
             Action::Volume => &mut self.volumes,
             Action::Vote => &mut self.votes,
             Action::State => &mut self.states,
+            Action::Sealed => &mut self.sealed,
         }
     }
 
@@ -164,6 +172,7 @@ impl Counters {
             &self.volumes,
             &self.votes,
             &self.states,
+            &self.sealed,
         ]
         .iter()
         .all(|q| q.back().is_none_or(|t| now.duration_since(*t) >= WINDOW))
@@ -241,6 +250,19 @@ impl Limits {
         true
     }
 
+    /// Same for `ip` alone, up to `Action::per_minute`: for what comes before knowing who is
+    /// asking, which must not use up a guest's own allowance.
+    pub fn allow_address(&mut self, ip: IpAddr, action: Action, now: Instant) -> bool {
+        let Some(address) = self.address(ip, now) else {
+            return false;
+        };
+        let room = address.counters.has_room(action, action.per_minute(), now);
+        if room {
+            address.counters.times(action).push_back(now);
+        }
+        room
+    }
+
     fn address(&mut self, ip: IpAddr, now: Instant) -> Option<&mut Address> {
         if !self.addresses.contains_key(&ip) && self.addresses.len() >= MAX_ADDRESSES {
             self.addresses.retain(|_, a| !a.idle(now));
@@ -312,6 +334,20 @@ mod tests {
         assert!(!code_matches("AB23CD", "AB23CE"));
         assert!(!code_matches("AB23CD", "AB23C"));
         assert!(!code_matches("AB23CD", ""));
+    }
+
+    /// Someone sending sealed calls again (#457) only uses up their own address's allowance.
+    #[test]
+    fn sealed_calls_are_counted_apart_from_the_owner() {
+        let mut limits = Limits::default();
+        let now = Instant::now();
+        for _ in 0..SEALED_PER_MINUTE {
+            assert!(limits.allow_address(IP, Action::Sealed, now));
+        }
+        assert!(!limits.allow_address(IP, Action::Sealed, now));
+        assert!(limits.allow_address(OTHER, Action::Sealed, now));
+        assert!(limits.allow(OTHER, "owner", Action::Command, now));
+        assert!(limits.allow_address(IP, Action::Sealed, now + WINDOW));
     }
 
     #[test]

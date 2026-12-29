@@ -3,7 +3,7 @@
 use tokio::sync::oneshot;
 
 use super::*;
-use crate::player::blind::{Answer, BlindCmd, Mode, Party, Refusal};
+use crate::player::blind::{Answer, BlindCmd, Mode, Party, Phase, Refusal};
 
 /// Shorter than the clip (15 s).
 const SHORT: f64 = 10.0;
@@ -68,6 +68,32 @@ async fn a_replaced_track_is_answered_again() {
     // A page that does not say it.
     let again = guest_answers(&mut rig, None).await;
     assert_eq!(again, Err(Refusal::Duplicate));
+}
+
+/// Round of the game, and where it is in it.
+async fn phase(rig: &mut Rig) -> (usize, Phase) {
+    let (reply, game) = oneshot::channel();
+    rig.cmd(Cmd::BlindTest(BlindCmd::Get(reply))).await;
+    let game = game.await.unwrap().unwrap();
+    (game.round, game.phase)
+}
+
+/// A vote to skip cast just before the game does not end a round of it (#457), even once the track
+/// is shown.
+#[tokio::test]
+async fn a_vote_to_skip_leaves_the_game_alone() {
+    let mut rig = game(LENGTH).await;
+    rig.resolve().await;
+    // Revealed by the host.
+    rig.cmd(Cmd::Next).await;
+    let shown = rig.shown().expect("revealed");
+    assert_eq!(phase(&mut rig).await, (1, Phase::Revealed));
+    let (skipped, answer) = oneshot::channel();
+    let id = TrackId(shown);
+    rig.cmd(Cmd::SkipTrack { id, skipped }).await;
+    assert!(!answer.await.unwrap());
+    assert_eq!(rig.shown(), Some(shown));
+    assert_eq!(phase(&mut rig).await, (1, Phase::Revealed));
 }
 
 /// The track ends before its clip does (#455): same as the end of a clip.

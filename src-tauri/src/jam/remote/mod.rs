@@ -23,6 +23,7 @@ use tokio::sync::{Notify, mpsc, watch};
 use tokio::task::JoinHandle;
 
 use super::http::Response;
+use super::relay::RelayConfig;
 use super::server::{STYLE, Site, serve_site};
 use super::{ip_towards, lan_ip, qr_svg};
 use crate::i18n::{tr, trf};
@@ -106,6 +107,8 @@ struct Running {
     tunnel: Option<TunnelSettings>,
     /// Tunnel open while handoffs are accepted.
     tunnel_task: Option<JoinHandle<()>>,
+    /// Relay it goes through.
+    tunnel_relay: Option<RelayConfig>,
 }
 
 impl Running {
@@ -113,8 +116,9 @@ impl Running {
     fn sync_tunnel(&mut self, handoff: bool) {
         match (handoff, self.tunnel_task.is_some()) {
             (true, false) => {
-                let config = crate::jam::relay::RelayConfig::current();
+                let config = RelayConfig::current();
                 if let (Some(config), Some(settings)) = (config, self.tunnel.clone()) {
+                    self.tunnel_relay = Some(config.clone());
                     self.tunnel_task = Some(tokio::spawn(tunnel::run(
                         config,
                         settings,
@@ -126,10 +130,26 @@ impl Running {
                 if let Some(task) = self.tunnel_task.take() {
                     task.abort();
                 }
+                self.tunnel_relay = None;
                 self.owner.set_relay(None);
             }
             _ => {}
         }
+    }
+
+    /// Changes what is served.
+    fn serve(&mut self, features: Features) -> RemoteStatus {
+        self.owner.set_features(features.remote, features.handoff);
+        self.features = features;
+        self.sync_tunnel(features.handoff);
+        self.owner.refresh.notify_one();
+        self.view()
+    }
+
+    /// Opens the tunnel again, if it should be open: its settings or its relay have changed.
+    fn reopen_tunnel(&mut self) {
+        self.sync_tunnel(false);
+        self.sync_tunnel(self.features.handoff);
     }
 
     /// Status for the UI, with the PC's address and whether a relay is set up right now. The
@@ -145,7 +165,7 @@ impl Running {
             code: self.code.clone(),
             lan,
             pairing_until: self.pairing_until,
-            relay: crate::jam::relay::RelayConfig::current().is_some(),
+            relay: RelayConfig::current().is_some(),
         }
     }
 
@@ -154,9 +174,7 @@ impl Running {
     fn replace_tunnel(&mut self, tunnel: Option<TunnelSettings>) {
         if tunnel != self.tunnel {
             self.tunnel = tunnel;
-            let handoff = self.features.handoff;
-            self.sync_tunnel(false);
-            self.sync_tunnel(handoff);
+            self.reopen_tunnel();
         }
     }
 
@@ -227,10 +245,10 @@ impl RemoteState {
             .0
             .lock()
             .map_err(|_| tr("télécommande indisponible", "remote unavailable").to_owned())?;
-        // Two starts at the same time: the first one stays.
-        if let Some(running) = slot.as_ref() {
+        // Two starts at the same time: the first server stays, and serves what the last one asks.
+        if let Some(running) = slot.as_mut() {
             task.abort();
-            return Ok(Some(running.view()));
+            return Ok(Some(running.serve(features)));
         }
         tracing::info!("Remote control started");
         let mut running = Running {
@@ -243,6 +261,7 @@ impl RemoteState {
             site,
             tunnel,
             tunnel_task: None,
+            tunnel_relay: None,
         };
         running.sync_tunnel(features.handoff);
         let view = running.view();
@@ -253,14 +272,18 @@ impl RemoteState {
     /// Changes what the running server serves; `None` if it is not running.
     fn set_features(&self, features: Features) -> Option<RemoteStatus> {
         let mut slot = self.0.lock().ok()?;
-        let running = slot.as_mut()?;
-        running
-            .owner
-            .set_features(features.remote, features.handoff);
-        running.features = features;
-        running.sync_tunnel(features.handoff);
-        running.owner.refresh.notify_one();
-        Some(running.view())
+        slot.as_mut().map(|running| running.serve(features))
+    }
+
+    /// The relay in Settings has changed: the tunnel moves to it (#457), or closes if there is
+    /// none anymore.
+    pub fn relay_changed(&self) {
+        if let Ok(mut slot) = self.0.lock()
+            && let Some(running) = slot.as_mut()
+            && running.tunnel_relay != RelayConfig::current()
+        {
+            running.reopen_tunnel();
+        }
     }
 
     /// Replaces the running remote control's code: phones already paired will have to scan
@@ -409,6 +432,10 @@ impl<R: Remote> Site for RemoteSite<R> {
     /// The linked phone (#220) and the browser page (#227) open it with a single-use token;
     /// the code is still accepted for the app's versions from before #220.
     fn check_stream(&self, ip: IpAddr, query: &str) -> Result<(), Response> {
+        // Handoffs only: a stream would stay open and silent, for nothing.
+        if !self.owner.remote_enabled() {
+            return Err(Response::not_found());
+        }
         match super::http::query_param(query, "token") {
             Some(token) => self.owner.take_stream_token(ip, token),
             None => self.check_code(ip, super::http::query_param(query, "code").unwrap_or("")),

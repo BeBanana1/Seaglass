@@ -407,3 +407,98 @@ async fn few_tunnels_stay_open_after_a_large_call() {
         assert_eq!(answer, (200, "cba".into()));
     }
 }
+
+/// Answers call `rid` with `body`.
+async fn answer(socket: &mut Socket, rid: u64, body: &str) {
+    let reply = FromDevice::Response {
+        rid,
+        status: 200,
+        body: body.into(),
+    };
+    let text = serde_json::to_string(&reply).unwrap();
+    socket.send(Message::Text(text.into())).await.unwrap();
+}
+
+/// The connection that must close after a large answer first lets the PC answer the calls it
+/// already has (#457).
+#[tokio::test]
+async fn a_large_answer_does_not_cut_the_other_calls() {
+    let addr = start().await;
+    let large = "a".repeat(100_000);
+    let id = |i: usize| format!("{i:032x}");
+    let call = |i: usize, body: &'static str| {
+        let path = format!("/d/{}", id(i));
+        tokio::spawn(async move { post(addr, &path, body).await })
+    };
+    // Two other tunnels take the slots of those that may stay open.
+    let mut kept = Vec::new();
+    for i in 0..2 {
+        let (mut socket, _) = hello(addr, &id(i), SECRET).await;
+        let phone = call(i, "x");
+        let ToDevice::Request { rid, .. } = receive(&mut socket).await else {
+            panic!("no request");
+        };
+        answer(&mut socket, rid, &large).await;
+        assert_eq!(phone.await.unwrap().0, 200);
+        kept.push(socket);
+    }
+
+    let (mut socket, _) = hello(addr, &id(2), SECRET).await;
+    let phones = [call(2, "history"), call(2, "state")];
+    let mut rids = Vec::new();
+    for _ in 0..2 {
+        let ToDevice::Request { rid, .. } = receive(&mut socket).await else {
+            panic!("no request");
+        };
+        rids.push(rid);
+    }
+    answer(&mut socket, rids[0], &large).await;
+    // Longer than it takes to close.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    // Came too late: not for this connection, and told without waiting for its end.
+    let late = tokio::time::timeout(Duration::from_secs(2), call(2, "late")).await;
+    assert_eq!(late.expect("left waiting").unwrap().0, 404);
+    answer(&mut socket, rids[1], "ok").await;
+    for phone in phones {
+        assert_eq!(phone.await.unwrap().0, 200);
+    }
+    assert!(closed(&mut socket).await);
+}
+
+/// Same, but the phone gives up on the call that was left, while others keep coming: the
+/// connection does not hold a read slot until its timeout.
+#[tokio::test]
+async fn an_ending_connection_does_not_outlast_its_phones() {
+    let addr = start().await;
+    let large = "a".repeat(100_000);
+    let id = |i: usize| format!("{i:032x}");
+    let mut kept = Vec::new();
+    for i in 0..3 {
+        let (mut socket, _) = hello(addr, &id(i), SECRET).await;
+        let path = format!("/d/{}", id(i));
+        let call = |body: &'static str| {
+            let path = path.clone();
+            tokio::spawn(async move { post(addr, &path, body).await })
+        };
+        let first = call("history");
+        let ToDevice::Request { rid, .. } = receive(&mut socket).await else {
+            panic!("no request");
+        };
+        if i < 2 {
+            answer(&mut socket, rid, &large).await;
+            assert_eq!(first.await.unwrap().0, 200);
+            kept.push(socket);
+            continue;
+        }
+        let left = call("state");
+        receive(&mut socket).await;
+        answer(&mut socket, rid, &large).await;
+        assert_eq!(first.await.unwrap().0, 200);
+        let late = [call("late"), call("later")];
+        left.abort();
+        assert!(closed(&mut socket).await, "still open");
+        for late in late {
+            assert_eq!(late.await.unwrap().0, 404);
+        }
+    }
+}

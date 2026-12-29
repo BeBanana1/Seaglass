@@ -54,10 +54,11 @@ pub fn setup(app: &tauri::App) {
             return;
         }
     };
-    if let Err(e) = file::open(&dir) {
+    // Without a log, the crash reports still work (#457).
+    let previous = file::open(&dir).unwrap_or_else(|e| {
         tracing::warn!("log on disk unavailable: {e}");
-        return;
-    }
+        file::OLD_LOG_FILE
+    });
     tracing::info!(
         "Seaglass {} ({} {})",
         env!("SEAGLASS_VERSION_LABEL"),
@@ -69,7 +70,7 @@ pub fn setup(app: &tauri::App) {
     let system_exit = crate::android::crash_setup(&dir);
     #[cfg(not(target_os = "android"))]
     let system_exit: Option<String> = None;
-    if report::collect(&dir, system_exit.as_deref()) {
+    if report::collect(&dir, system_exit.as_deref(), previous) {
         tracing::warn!(
             "the previous launch crashed: report in {}",
             report::REPORT_FILE

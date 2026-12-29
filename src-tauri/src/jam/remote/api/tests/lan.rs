@@ -88,6 +88,21 @@ async fn a_request_out_of_time_gets_the_pc_clock() {
     assert!(refusal["now"].as_i64().unwrap() >= now);
 }
 
+/// Someone on the network sends again what they read (#457): the PC's time once at most, then a
+/// failed attempt each time.
+#[tokio::test]
+async fn replayed_calls_end_up_blocked() {
+    let (addr, _site) = start_with(true, true).await;
+    let key = LanKey::derive(CODE).unwrap();
+    let now = crate::jam::clock::now_ms();
+    let (packet, _) = sealed::seal_lan_request(&key, &request("/api/join", now - 3_600_000));
+    assert_eq!(post_sealed(addr, key.id(), &packet).await.0, 200);
+    for _ in 0..MAX_FAILURES {
+        assert_eq!(post_sealed(addr, key.id(), &packet).await.0, 409);
+    }
+    assert_eq!(post_sealed(addr, key.id(), &packet).await.0, 429);
+}
+
 #[tokio::test]
 async fn a_wrong_key_counts_as_a_wrong_code() {
     let (addr, _site) = start_with(true, true).await;

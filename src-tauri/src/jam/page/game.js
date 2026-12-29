@@ -54,6 +54,8 @@ function renderGame(game) {
       showResults();
     }
     clearInterval(revealTimer);
+    // Stopped halfway: the next game counts its rounds from the start again (#457).
+    answeredTrack = 0;
     return;
   }
   $("game-title").textContent = game.title ? `${t.game} · ${game.title}` : t.game;
@@ -154,7 +156,9 @@ function showCountdown(game) {
   clearInterval(revealTimer);
   const node = $("game-countdown");
   const tick = () => {
-    const left = game.revealAt ? Math.ceil((game.revealAt - Date.now()) / 1000) : 0;
+    // The host's time (#457): with a phone a minute ahead, the countdown never showed.
+    const hostNow = Date.now() + clockOffset;
+    const left = game.revealAt ? Math.ceil((game.revealAt - hostNow) / 1000) : 0;
     node.hidden = game.phase !== "guess" || left <= 0;
     node.textContent = left > 0 ? t.gameRevealIn(left) : "";
   };

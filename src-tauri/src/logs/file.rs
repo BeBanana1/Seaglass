@@ -86,19 +86,33 @@ impl Drop for WritingGuard {
     }
 }
 
-/// Opens this launch's log; until then, only the standard output receives the lines.
-pub fn open(dir: &Path) -> io::Result<()> {
+/// Opens this launch's log; until then, only the standard output receives the lines. Returns the
+/// name of the file where the previous launch's lines are: its log, if it could not be put aside
+/// (#457, an antivirus holding it), goes on with this launch's.
+pub fn open(dir: &Path) -> io::Result<&'static str> {
     fs::create_dir_all(dir)?;
-    let file = rotate(dir)?;
+    let length = || fs::metadata(dir.join(LOG_FILE)).map_or(0, |m| m.len());
+    let mut opened = Sink {
+        dir: dir.to_owned(),
+        file: None,
+        written: length(),
+        rotate_at: MAX_BYTES,
+    };
+    opened.rotate();
+    // Nothing is written yet: what is there is the previous launch's.
+    let previous = if length() == 0 {
+        OLD_LOG_FILE
+    } else {
+        LOG_FILE
+    };
+    let unavailable = opened.file.is_none();
     if let Ok(mut sink) = SINK.lock() {
-        *sink = Some(Sink {
-            dir: dir.to_owned(),
-            file: Some(file),
-            written: 0,
-            rotate_at: MAX_BYTES,
-        });
+        *sink = Some(opened);
     }
-    Ok(())
+    if unavailable {
+        tracing::warn!("log on disk unavailable for now: {LOG_FILE} cannot be opened");
+    }
+    Ok(previous)
 }
 
 /// `seaglass.log` becomes `seaglass.old.log` (replaced), then an empty log is opened.
@@ -444,9 +458,18 @@ mod tests {
             .unwrap();
         let first = fs::read_to_string(dir.join(LOG_FILE)).unwrap();
         assert_eq!(first, "lecture de https://cdn/x.flac?…\n");
-        open(&dir).unwrap();
+        assert_eq!(open(&dir).unwrap(), OLD_LOG_FILE);
         assert_eq!(fs::read_to_string(dir.join(OLD_LOG_FILE)).unwrap(), first);
         assert_eq!(fs::read_to_string(dir.join(LOG_FILE)).unwrap(), "");
+        // The old log is held (a folder with something in it cannot be replaced): the launch still
+        // has a log, after the previous one's (#457).
+        FileWriter.write_all(b"before\n").unwrap();
+        fs::remove_file(dir.join(OLD_LOG_FILE)).unwrap();
+        fs::create_dir_all(dir.join(OLD_LOG_FILE).join("x")).unwrap();
+        assert_eq!(open(&dir).unwrap(), LOG_FILE);
+        FileWriter.write_all(b"after\n").unwrap();
+        let log = fs::read_to_string(dir.join(LOG_FILE)).unwrap();
+        assert_eq!(log, "before\nafter\n");
         if let Ok(mut sink) = SINK.lock() {
             *sink = None;
         }

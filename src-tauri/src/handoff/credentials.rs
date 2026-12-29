@@ -116,31 +116,53 @@ fn pinned_in(vault: &impl Vault, base: String, code: &str) -> Result<Option<Stri
     Ok(same_pc.then_some(base))
 }
 
-/// Keeps (or forgets) the relay route of the linked computer.
-pub async fn save_relay(route: Option<RelayRoute>) -> Result<(), String> {
-    blocking(move || match route {
+/// Keeps (or forgets) the relay route of `link`'s computer.
+pub async fn save_relay(link: &Link, route: Option<RelayRoute>) -> Result<(), String> {
+    let link = link.clone();
+    changing(move || relay_in(&Keyring, &link, route.as_ref())).await
+}
+
+/// Only for the stored link (#457): the route was asked over the network, and the computer may have
+/// been unlinked or replaced meanwhile. Known by its code, since its address may have changed.
+fn relay_in(vault: &impl Vault, link: &Link, route: Option<&RelayRoute>) -> Result<(), String> {
+    if stored_link(vault)?.is_none_or(|stored| stored.code != link.code) {
+        return Ok(());
+    }
+    match route {
         Some(route) => {
-            let json = serde_json::to_string(&route).map_err(|e| e.to_string())?;
-            Keyring.write(KEYRING_RELAY, &json)
+            let json = serde_json::to_string(route).map_err(|e| e.to_string())?;
+            vault.write(KEYRING_RELAY, &json)
         }
-        None => Keyring.delete(KEYRING_RELAY),
-    })
-    .await
+        None => vault.delete(KEYRING_RELAY),
+    }
 }
 
 /// Keeps `link`, with the sealed-calls pin learned while checking it: a link made again
 /// starts from what the PC answered then.
 pub async fn save(link: &Link) -> Result<(), String> {
-    let stored = link.stored();
-    let pin = link.pin_to_keep();
-    changing(move || {
-        Keyring.write(KEYRING_USER, &stored)?;
-        match pin {
-            Some(base) => Keyring.write(KEYRING_LAN, &base),
-            None => Keyring.delete(KEYRING_LAN),
-        }
-    })
-    .await
+    let link = link.clone();
+    changing(move || save_in(&Keyring, &link)).await
+}
+
+/// Like [`move_link`], neither this link nor the one it replaces is ever without its pin (#457):
+/// both are pinned while one takes the place of the other. The former computer's relay route goes
+/// first: the new code must not be sent to it.
+fn save_in(vault: &impl Vault, link: &Link) -> Result<(), String> {
+    if stored_link(vault)?.is_none_or(|former| former.code != link.code) {
+        vault.delete(KEYRING_RELAY)?;
+    }
+    let Some(base) = link.pin_to_keep() else {
+        vault.write(KEYRING_USER, &link.stored())?;
+        return vault.delete(KEYRING_LAN);
+    };
+    let pins = match vault.read(KEYRING_LAN)? {
+        Some(former) if !covers(&former, &base) => format!("{former} {base}"),
+        Some(former) => former,
+        None => base.clone(),
+    };
+    vault.write(KEYRING_LAN, &pins)?;
+    vault.write(KEYRING_USER, &link.stored())?;
+    vault.write(KEYRING_LAN, &base)
 }
 
 /// Keeps the pin of the stored link at `base`: it has just answered sealed calls.
@@ -175,18 +197,20 @@ fn move_link(vault: &impl Vault, link: &Link) -> Result<(), String> {
 }
 
 pub async fn clear() -> Result<(), String> {
-    save_relay(None).await?;
     PREFER_RELAY.store(false, Ordering::Relaxed);
     super::lan::forget_all();
     super::find::forget_all();
-    changing(|| {
-        Keyring.delete(KEYRING_LAN)?;
-        Keyring.delete(KEYRING_USER)
-    })
-    .await
+    changing(|| clear_in(&Keyring)).await
 }
 
-/// A change of the link or its pin, alone.
+/// The pin last (#457): a link left without it, if the app stops halfway, would allow plain HTTP.
+fn clear_in(vault: &impl Vault) -> Result<(), String> {
+    vault.delete(KEYRING_USER)?;
+    vault.delete(KEYRING_RELAY)?;
+    vault.delete(KEYRING_LAN)
+}
+
+/// A change of the link, its pin or its relay route, alone.
 async fn changing<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
@@ -219,7 +243,7 @@ mod tests {
     const NEW: &str = "http://192.168.1.31:47801/";
     const CODE: &str = "AB23CDEF45GH";
 
-    /// Refuses every write past the first `writes`, as if the app had been killed there.
+    /// Refuses every change past the first `writes`, as if the app had been killed there.
     struct FakeVault {
         entries: RefCell<HashMap<String, String>>,
         writes: Cell<usize>,
@@ -240,6 +264,12 @@ mod tests {
         fn pin(&self) -> Option<String> {
             self.entries.borrow().get(KEYRING_LAN).cloned()
         }
+
+        fn change(&self) -> Result<(), String> {
+            let left = self.writes.get().checked_sub(1).ok_or("killed")?;
+            self.writes.set(left);
+            Ok(())
+        }
     }
 
     impl Vault for FakeVault {
@@ -248,8 +278,7 @@ mod tests {
         }
 
         fn write(&self, user: &str, value: &str) -> Result<(), String> {
-            let left = self.writes.get().checked_sub(1).ok_or("killed")?;
-            self.writes.set(left);
+            self.change()?;
             self.entries
                 .borrow_mut()
                 .insert(user.to_owned(), value.to_owned());
@@ -257,6 +286,7 @@ mod tests {
         }
 
         fn delete(&self, user: &str) -> Result<(), String> {
+            self.change()?;
             self.entries.borrow_mut().remove(user);
             Ok(())
         }
@@ -301,6 +331,70 @@ mod tests {
         move_link(&vault, &other).unwrap();
         assert_eq!(load_from(&vault).unwrap().unwrap().base, OLD);
         assert_eq!(vault.pin(), None);
+    }
+
+    fn route() -> RelayRoute {
+        RelayRoute {
+            url: format!("https://relay.example/d/{}", "0a".repeat(16)),
+            key: super::super::sealed::new_key(),
+        }
+    }
+
+    /// Whenever the app stops, what is stored is a computer with its pin, or no computer.
+    #[test]
+    fn a_link_made_over_another_is_never_without_its_pin() {
+        let other = Link::parse(&format!("{NEW}#ZZ23CDEF45GH")).unwrap();
+        let other = other.relinking(Some(NEW));
+        for writes in 0..=4 {
+            let vault = FakeVault::linked(OLD, Some(OLD));
+            vault.writes.set(writes);
+            assert_eq!(save_in(&vault, &other).is_ok(), writes == 4);
+            let loaded = load_from(&vault).unwrap().unwrap();
+            assert!(loaded.lan.sealed, "after {writes} changes");
+            assert_eq!(loaded.base, if writes < 3 { OLD } else { NEW });
+        }
+        let vault = FakeVault::linked(OLD, Some(OLD));
+        save_in(&vault, &other).unwrap();
+        assert_eq!(vault.pin().as_deref(), Some(NEW));
+        // A PC from before sealed calls has no pin, and keeps none of another.
+        let older = Link::parse("http://192.168.1.40:47801/#ZZ23CDEF45GH").unwrap();
+        save_in(&vault, &older).unwrap();
+        assert_eq!(vault.pin(), None);
+        assert_eq!(load_from(&vault).unwrap().unwrap().base, older.base);
+    }
+
+    #[test]
+    fn a_link_being_removed_is_never_without_its_pin() {
+        for changes in 0..=3 {
+            let vault = FakeVault::linked(OLD, Some(OLD));
+            vault.writes.set(changes);
+            assert_eq!(clear_in(&vault).is_ok(), changes == 3);
+            match load_from(&vault).unwrap() {
+                Some(link) => assert!(changes == 0 && link.lan.sealed),
+                None => assert!(changes > 0),
+            }
+        }
+    }
+
+    /// The route arrives after the computer was unlinked, or replaced by another one.
+    #[test]
+    fn a_relay_route_is_only_kept_for_its_computer() {
+        let vault = FakeVault::linked(OLD, None);
+        relay_in(&vault, &link(NEW), Some(&route())).unwrap();
+        let loaded = load_from(&vault).unwrap().unwrap();
+        assert!(loaded.relay.is_some(), "same code, moved meanwhile");
+        relay_in(&vault, &link(OLD), None).unwrap();
+        assert!(load_from(&vault).unwrap().unwrap().relay.is_none());
+
+        relay_in(&vault, &link(OLD), Some(&route())).unwrap();
+        let other = Link::parse(&format!("{NEW}#ZZ23CDEF45GH")).unwrap();
+        save_in(&vault, &other).unwrap();
+        relay_in(&vault, &link(OLD), Some(&route())).unwrap();
+        assert!(load_from(&vault).unwrap().unwrap().relay.is_none());
+
+        clear_in(&vault).unwrap();
+        relay_in(&vault, &other, Some(&route())).unwrap();
+        assert!(vault.entries.borrow().is_empty());
     }
 
     /// A copy of the link still at the old address must not take the pin back there.

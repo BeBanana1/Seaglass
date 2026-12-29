@@ -38,7 +38,7 @@ impl Core {
             return Response::error(429, "slow");
         }
         let _turn = self.add_turn.lock().await;
-        let ids = match self.admit(&[body.track_id], key, backend).await {
+        let ids = match self.admit(&[body.track_id], key, ip, backend).await {
             Ok(ids) => ids,
             Err(response) => return response,
         };
@@ -53,11 +53,13 @@ impl Core {
     }
 
     /// Tracks of the add that the rules let through (duplicates, per-guest limit), based on
-    /// the current manual queue.
+    /// the current manual queue. What was checked before waiting (the turn, TIDAL, the player) is
+    /// checked again: the host may have banned the guest or suspended the adds meanwhile (#457).
     async fn admit<B: Backend>(
         &self,
         candidates: &[u64],
         key: &str,
+        ip: IpAddr,
         backend: &B,
     ) -> Result<Vec<u64>, Response> {
         let snapshot = match tokio::time::timeout(BACKEND_TIMEOUT, backend.state()).await {
@@ -65,6 +67,12 @@ impl Core {
             Ok(Err(e)) => return Err(backend_error(&e)),
             Err(_) => return Err(backend_error("player did not respond")),
         };
+        if self.is_banned(key, ip) {
+            return Err(Response::error(403, "banned"));
+        }
+        if !self.adds_open() {
+            return Err(Response::error(403, "closed"));
+        }
         // Blind test with guests (gitea#441): the queue waits for the end of the game.
         if snapshot.jam_game().is_some() {
             return Err(Response::error(403, "game"));
@@ -125,10 +133,13 @@ impl Core {
         // The tracks come from TIDAL before taking its turn: a slow album does not
         // hold back the others' adds.
         let _turn = self.add_turn.lock().await;
-        let ids = match self.admit(&ids, key, backend).await {
+        let ids = match self.admit(&ids, key, ip, backend).await {
             Ok(ids) => ids,
             Err(response) => return response,
         };
+        if !self.rules().albums {
+            return Response::error(403, "albums");
+        }
         if let Err(e) = backend
             .enqueue(ids.iter().copied().map(TrackId).collect())
             .await

@@ -6,6 +6,7 @@ use super::queue::Repeat;
 use super::report::now_ms;
 use crate::engine::Op;
 use crate::mpv::CacheSize;
+use crate::tidal::models::TrackId;
 
 /// Below this, Previous goes to the previous track rather than the start of this one.
 const RESTART_THRESHOLD: f64 = 3.0;
@@ -13,11 +14,25 @@ const RESTART_THRESHOLD: f64 = 3.0;
 const AT_END: f64 = 1.0;
 
 impl Player {
-    pub(super) async fn skip_next(&mut self) {
-        if let Some(id) = self.queue.advance() {
-            self.on_queue_changed().await;
-            self.load_current(id, 0.0);
-        }
+    /// False if nothing follows.
+    pub(super) async fn skip_next(&mut self) -> bool {
+        let Some(id) = self.queue.advance() else {
+            return false;
+        };
+        self.on_queue_changed().await;
+        self.load_current(id, 0.0);
+        true
+    }
+
+    /// The guests' vote may skip `id`: it still plays, and not in a blind test, whose rounds are not
+    /// theirs to end (one may have started since the last vote, or be the host's alone).
+    pub(super) fn may_skip(&self, id: TrackId) -> bool {
+        self.blind.is_none() && self.state.track.as_ref().is_some_and(|t| t.id == id)
+    }
+
+    /// Next, for those who want to skip `id` and nothing else. False if it was not skipped.
+    pub(super) async fn skip_track(&mut self, id: TrackId) -> bool {
+        self.may_skip(id) && self.skip_next().await
     }
 
     /// Past 3 s: back to the start of the track; otherwise the previous track of the

@@ -1,7 +1,14 @@
 // --- Join ---------------------------------------------------------------
 
+/** Code of the Jam this page last joined. */
+let joinedCode = "";
+
 function showJoin(error) {
   closeEvents();
+  // Nothing of the Jam goes on behind this screen (#457): the lyrics would cover it.
+  closeLyrics();
+  clearInterval(revealTimer);
+  volumeDragging = false;
   $("jam").hidden = true;
   $("join").hidden = false;
   const err = $("join-error");
@@ -12,14 +19,37 @@ function showJoin(error) {
   (name ? $("code") : $("name")).focus();
 }
 
+/** Asks the host whether the code is right. Its answer gives its time, which dates what the state
+ * says (end of a round, start of the track): this phone's clock may be off (#457). A host up to
+ * 0.7.0 does not give it. */
+async function checkCode() {
+  const { now } = await api("join");
+  if (typeof now === "number") clockOffset = now - Date.now();
+}
+
+/** Another Jam than the last one: what this page knew of it means nothing here (#457). */
+function forgetJam() {
+  lastState = null;
+  pending.clear();
+  pendingAlbums.clear();
+  answeredTrack = 0;
+  playKey = "";
+  clockOffset = 0;
+  $("query").value = "";
+  $("clear").hidden = true;
+  search("");
+}
+
 async function join(candidate) {
   code = candidate.replace(/[\s-]/g, "").toUpperCase();
+  if (joinedCode && code !== joinedCode) forgetJam();
   try {
-    await api("join");
+    await checkCode();
   } catch (e) {
     if (!lostAccess(e)) showJoin(message(e.kind));
     return;
   }
+  joinedCode = code;
   localStorage.setItem(CODE_KEY, code);
   loadMine();
   loadPlayer();
@@ -36,6 +66,9 @@ function showWho() {
 // --- Live state ---------------------------------------------------------
 
 function render(state) {
+  const before = lastState;
+  // First: what is drawn below reads it too (lyrics of the new track, albums allowed, #457).
+  lastState = state;
   const now = $("now");
   now.replaceChildren();
   if (state.now) {
@@ -72,10 +105,9 @@ function render(state) {
   notice.hidden = lines.length === 0;
   notice.classList.toggle("warn", state.adds === false && !state.blind);
   renderGame(state.blind);
-  const albumsChanged = lastState && lastState.albums !== state.albums;
+  const albumsChanged = before && before.albums !== state.albums;
   // The host has taken into account the pending additions it sends back.
   for (const track of state.queue) pending.delete(track.id);
-  lastState = state;
   const rows = [];
   const headed = new Set();
   for (const track of state.queue) {
@@ -236,7 +268,7 @@ function openEvents() {
   // fail in a loop: check it once.
   events.onerror = async () => {
     try {
-      await api("join");
+      await checkCode();
     } catch (e) {
       lostAccess(e);
     }

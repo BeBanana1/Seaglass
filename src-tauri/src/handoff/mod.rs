@@ -33,6 +33,8 @@ pub use credentials::{clear, load, pinned_base, save, save_relay};
 pub(crate) use transport::RemoteError;
 use transport::{not_reached, refused, unreachable_pc};
 
+use std::fmt;
+
 use serde::Serialize;
 use tokio::sync::{mpsc, oneshot};
 
@@ -41,7 +43,7 @@ use crate::jam::remote::{RelayRoute, is_code};
 use crate::player::{Cmd, Handoff};
 
 /// Linked computer: address of its remote control and owner code.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Link {
     /// `http://host:port/`.
     base: String,
@@ -50,6 +52,17 @@ pub struct Link {
     relay: Option<RelayRoute>,
     /// Where the link comes from and what the phone knows of the PC's sealed calls (#226).
     lan: LanPin,
+}
+
+/// Without the code, which must not end up in a log.
+impl fmt::Debug for Link {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Link")
+            .field("base", &self.base)
+            .field("relay", &self.relay)
+            .field("lan", &self.lan)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The sealed-calls pin of a link (#226, `lan.rs`).
@@ -304,6 +317,29 @@ mod tests {
         assert_eq!(link.base, "http://192.168.1.105:47801/");
         assert_eq!(link.code, CODE);
         assert_eq!(link.info().host, "192.168.1.105:47801");
+    }
+
+    /// Logged by mistake, these say nothing that opens the PC (#457).
+    #[test]
+    fn secrets_are_not_in_debug_output() {
+        let key = sealed::new_key();
+        let id = "0a".repeat(16);
+        let route = RelayRoute {
+            url: format!("https://relay.example/d/{id}"),
+            key: key.clone(),
+        };
+        let link = Link::parse(&format!("http://192.168.1.105:47801/#{CODE}")).unwrap();
+        let request = sealed::Request {
+            at: 1,
+            path: "/api/join".into(),
+            code: CODE.into(),
+            body: "secret".into(),
+        };
+        let shown = format!("{:?} {request:?}", link.with_relay(Some(route)));
+        assert!(shown.contains("192.168.1.105") && shown.contains("/api/join"));
+        for secret in [CODE, key.as_str(), id.as_str(), "secret"] {
+            assert!(!shown.contains(secret), "{shown}");
+        }
     }
 
     #[test]

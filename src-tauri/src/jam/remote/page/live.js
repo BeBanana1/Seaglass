@@ -16,6 +16,9 @@ function showJoin(error) {
   closeEvents();
   dragging.position = false;
   dragging.volume = false;
+  // Maybe another account when it connects again (#457).
+  playlistsLoaded = false;
+  $("playlists").replaceChildren();
   $("remote").hidden = true;
   $("join").hidden = false;
   updateAppLink();
@@ -47,6 +50,7 @@ async function join(candidate) {
   $("remote").hidden = false;
   updateAppLink();
   openEvents();
+  if (!$("pane-playlists").hidden) loadPlaylists();
 }
 
 /** Bumped on every close: a stream asked for before it is not opened. */

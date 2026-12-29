@@ -1,14 +1,14 @@
 // --- Lyrics (gitea#448) ----------------------------------------------------------------
 // Lyrics of the current track only, requested from the host. Synchronized: the current
 // line follows the position, derived from the track's start point (`startedAt`, host time,
-// corrected by the clock offset received with the lyrics) or from the paused position.
+// corrected by the clock offset) or from the paused position.
 
 /** Number of the latest request: what an older one brings, an error included, is ignored. */
 let lyricsAsked = 0;
 /** Track whose lyrics are shown (`null` panel closed), timestamped lines. */
 let lyricsTrack = null;
 let lyricsLines = [];
-/** Host time minus this phone's time, in ms. */
+/** Host time minus this phone's time, in ms: learned when joining, then with the lyrics. */
 let clockOffset = 0;
 let lyricsTimer = null;
 let currentLine = -1;
