@@ -262,6 +262,12 @@ impl Game {
         (self.results.len() + usize::from(self.phase == Phase::Guess)).max(1)
     }
 
+    /// Tracks drawn since the start of the game, from 1: unlike the round's number, it also moves
+    /// when the round gets another track (`replace_track`).
+    pub fn dealt(&self) -> usize {
+        self.next
+    }
+
     pub fn rounds(&self) -> usize {
         self.rounds
     }

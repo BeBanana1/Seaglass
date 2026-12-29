@@ -189,7 +189,7 @@ impl Player {
     pub(super) async fn seek_engine(&mut self, secs: f64) {
         if self.engine_op(Op::Seek(secs)).await {
             self.log_seek(secs);
-            self.listen.moved(now_ms());
+            self.listen.moved(secs, now_ms());
             self.state.time_pos = secs;
             self.persist_position = true;
             self.state_changed = true;

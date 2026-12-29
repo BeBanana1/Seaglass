@@ -191,7 +191,9 @@ fn a_replaced_track_is_answered_again() {
     let title = game.track().unwrap().title.clone();
     game.answer("lea", None, Answer::Text { text: title })
         .unwrap();
+    assert_eq!((game.round_number(), game.dealt()), (1, 1));
     assert!(game.replace_track(&mut rng));
+    assert_eq!((game.round_number(), game.dealt()), (1, 2));
     assert!(game.players().views().iter().all(|p| !p.answered));
 
     let title = game.track().unwrap().title.clone();

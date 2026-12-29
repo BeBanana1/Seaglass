@@ -71,6 +71,9 @@ class NowPlayingWidget : AppWidgetProvider() {
         private var cover: Bitmap? = null
         private var coverUri: Uri? = null
 
+        /** Last artwork that did not load: not asked of the session's loader again. */
+        private var failedUri: Uri? = null
+
         /** Main thread. `force`: widget added or system asking for the display again. */
         internal fun refresh(context: Context, force: Boolean = false) {
             val manager = AppWidgetManager.getInstance(context) ?: return
@@ -151,11 +154,13 @@ class NowPlayingWidget : AppWidgetProvider() {
 
         /**
          * Artwork through the session's image loader (the notification's, which keeps the
-         * last image: no second download), in memory only.
+         * last image: no second download), in memory only. That loader keeps a failure like an
+         * image, until another artwork comes (Media3's `CacheBitmapLoader`, which the session
+         * puts around any loader it is given): the next tries go around it (#461).
          */
         @OptIn(UnstableApi::class)
         private fun loadCover(context: Context, uri: Uri) {
-            val loader = PlaybackService.current?.bitmapLoader
+            val loader = PlaybackService.current?.bitmapLoader?.takeIf { uri != failedUri }
                 ?: DataSourceBitmapLoader.Builder(context).build()
             val future = try {
                 loader.loadBitmap(uri)
@@ -181,7 +186,10 @@ class NowPlayingWidget : AppWidgetProvider() {
 
         /** Not loaded (offline...): the next redraw tries again (#458), nothing is drawn now. */
         private fun coverFailed(uri: Uri) {
-            Playback.onMain { if (uri == coverUri) coverUri = null }
+            Playback.onMain {
+                failedUri = uri
+                if (uri == coverUri) coverUri = null
+            }
         }
 
         /** An image that is too heavy would make the launcher refuse the update. */

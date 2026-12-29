@@ -16,6 +16,10 @@ const MAX_THRESHOLD: f64 = 240.0;
 const MAX_STEP: f64 = 6.0;
 /// What the position may gain on the clock, both being read a little late.
 const CLOCK_MARGIN: f64 = 1.0;
+/// How far before the place asked for playback may start again after a move.
+const LANDING: f64 = 0.5;
+/// Seconds after which a move that is not seen in the positions is forgotten.
+const LOST_MOVE: f64 = 10.0;
 /// Back to the start (repeat One, "Previous" after 3 s): new listen.
 const RESTART_BELOW: f64 = 5.0;
 
@@ -25,6 +29,9 @@ pub struct ListenTracker {
     last_pos: f64,
     /// When `last_pos` came, or playback was moved since, in ms.
     last_at: i64,
+    /// Where playback was moved, until a position comes from there: those still on their way are
+    /// from before.
+    moved_to: Option<f64>,
     listened: f64,
     counted: bool,
     announced: bool,
@@ -50,15 +57,34 @@ impl ListenTracker {
             };
             return None;
         }
-        let step = pos - self.last_pos;
         let elapsed = now.saturating_sub(self.last_at) as f64 / 1000.0;
-        self.last_at = now;
-        if step < 0.0 && pos < RESTART_BELOW && self.last_pos - pos > RESTART_BELOW {
+        let reach = elapsed + CLOCK_MARGIN;
+        let heard = match self.moved_to {
+            None => {
+                self.last_at = now;
+                let step = pos - self.last_pos;
+                if step <= MAX_STEP.max(reach) {
+                    step
+                } else {
+                    0.0
+                }
+            }
+            // Counted from there, not from the place left (#461).
+            Some(to) => {
+                let landed = (-LANDING..=reach).contains(&(pos - to));
+                if landed || elapsed > LOST_MOVE {
+                    self.moved_to = None;
+                    self.last_at = now;
+                }
+                if landed { pos - to } else { 0.0 }
+            }
+        };
+        if pos < RESTART_BELOW && self.last_pos - pos > RESTART_BELOW {
             self.listened = 0.0;
             self.counted = false;
             self.announced = false;
-        } else if step > 0.0 && step <= MAX_STEP.max(elapsed + CLOCK_MARGIN) {
-            self.listened += step;
+        } else {
+            self.listened += heard.max(0.0);
         }
         self.last_pos = pos;
         if self.counted || duration <= MIN_DURATION {
@@ -71,9 +97,10 @@ impl ListenTracker {
         None
     }
 
-    /// Playback was moved, or the track loaded again elsewhere: the time spent before that, paused
-    /// for example, does not make the jump a listen.
-    pub fn moved(&mut self, now: i64) {
+    /// Playback was moved to `to`, or the track loaded again there: neither the time spent before
+    /// that, paused for example, nor the wait until it plays makes the jump a listen.
+    pub fn moved(&mut self, to: f64, now: i64) {
+        self.moved_to = Some(to);
         self.last_at = now;
     }
 
@@ -155,9 +182,60 @@ mod tests {
     fn a_jump_after_a_pause_does_not_count() {
         let mut tracker = ListenTracker::default();
         tracker.on_position(T, 100.0, 1.0, 0);
-        tracker.moved(60_000);
+        tracker.moved(51.0, 60_000);
         assert_eq!(tracker.on_position(T, 100.0, 51.0, 60_200), None);
         assert_eq!(tracker.listened(), 0.0);
+    }
+
+    /// The network is slow to give the place asked for: the wait is not listening (#461).
+    #[test]
+    fn a_jump_that_takes_long_to_play_does_not_count() {
+        let mut tracker = ListenTracker::default();
+        tracker.on_position(T, 200.0, 1.0, 0);
+        tracker.moved(51.0, 1_000);
+        // Still on its way when playback was moved.
+        tracker.on_position(T, 200.0, 1.5, 1_100);
+        tracker.on_position(T, 200.0, 51.0, 61_000);
+        assert_eq!(tracker.listened(), 0.0);
+        tracker.on_position(T, 200.0, 53.0, 63_000);
+        assert_eq!(tracker.listened(), 2.0);
+    }
+
+    /// Each jump is short enough to pass for playback (#461), the last one is still opening when
+    /// the position of the one before comes.
+    #[test]
+    fn short_jumps_in_a_row_do_not_count() {
+        let mut tracker = ListenTracker::default();
+        tracker.on_position(T, 200.0, 10.0, 0);
+        for i in 1..=20 {
+            let to = 10.0 + f64::from(i) * 5.0;
+            let now = i64::from(i) * 300;
+            tracker.moved(to, now);
+            tracker.on_position(T, 200.0, to - 4.9, now + 50);
+            tracker.on_position(T, 200.0, to, now + 100);
+        }
+        assert!(tracker.listened() < 0.5, "{}", tracker.listened());
+    }
+
+    /// Back to the start, by a move or not: a new listen.
+    #[test]
+    fn a_move_back_to_the_start_counts_again() {
+        let mut tracker = ListenTracker::default();
+        assert_eq!(play(&mut tracker, 200.0, 0.0, 150.0, 1.0), 1);
+        tracker.moved(0.0, tracker.last_at);
+        assert_eq!(play(&mut tracker, 200.0, 0.0, 150.0, 1.0), 1);
+    }
+
+    /// A move the engine makes elsewhere does not stop the count.
+    #[test]
+    fn a_move_never_seen_is_forgotten() {
+        let mut tracker = ListenTracker::default();
+        tracker.on_position(T, 200.0, 0.0, 0);
+        tracker.moved(150.0, 0);
+        let counted = (1..=140)
+            .filter_map(|s| tracker.on_position(T, 200.0, 20.0 + s as f64, s * 1000))
+            .count();
+        assert_eq!(counted, 1);
     }
 
     #[test]

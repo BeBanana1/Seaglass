@@ -102,6 +102,7 @@ pub trait Backend: Send + Sync + 'static {
         key: String,
         name: Option<String>,
         round: usize,
+        dealt: Option<usize>,
         answer: Answer,
     ) -> impl Future<Output = Result<Result<u32, Refusal>, String>> + Send;
     /// The guests' additions changed: the host's UI shows the names in the queue.

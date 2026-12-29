@@ -36,12 +36,14 @@ async fn game(duration: f64) -> Rig {
     rig
 }
 
-async fn guest_answers(rig: &mut Rig) -> Result<u32, Refusal> {
+/// Léa answers for the `dealt`th track of the game.
+async fn guest_answers(rig: &mut Rig, dealt: Option<usize>) -> Result<u32, Refusal> {
     let (reply, answered) = oneshot::channel();
     rig.cmd(Cmd::BlindTest(BlindCmd::GuestAnswer {
         key: "lea".into(),
         name: None,
         round: 1,
+        dealt,
         answer: Answer::Pass,
         reply,
     }))
@@ -54,11 +56,18 @@ async fn guest_answers(rig: &mut Rig) -> Result<u32, Refusal> {
 async fn a_replaced_track_is_answered_again() {
     let mut rig = game(LENGTH).await;
     let first = rig.player.queue.current();
-    assert_eq!(guest_answers(&mut rig).await, Ok(1));
-    assert_eq!(guest_answers(&mut rig).await, Err(Refusal::Duplicate));
+    assert_eq!(guest_answers(&mut rig, Some(1)).await, Ok(1));
+    let again = guest_answers(&mut rig, Some(1)).await;
+    assert_eq!(again, Err(Refusal::Duplicate));
     rig.resolve_with(Err(unresolved(false))).await;
     assert_ne!(rig.player.queue.current(), first);
-    assert_eq!(guest_answers(&mut rig).await, Ok(1));
+    // Sent before the page knew (#461): its choice was one of the former track's.
+    let late = guest_answers(&mut rig, Some(1)).await;
+    assert_eq!(late, Err(Refusal::Closed));
+    assert_eq!(guest_answers(&mut rig, Some(2)).await, Ok(1));
+    // A page that does not say it.
+    let again = guest_answers(&mut rig, None).await;
+    assert_eq!(again, Err(Refusal::Duplicate));
 }
 
 /// The track ends before its clip does (#455): same as the end of a clip.

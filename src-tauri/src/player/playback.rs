@@ -222,7 +222,7 @@ impl Player {
                 self.opening_pause = None;
                 self.file_open = false;
                 self.log_loaded(stream.session, track.album.id, start);
-                self.listen.moved(now_ms());
+                self.listen.moved(start, now_ms());
                 // The engine emits nothing if it was not paused: the state is set here.
                 self.state.paused = false;
                 self.state.duration = f64::from(track.duration);

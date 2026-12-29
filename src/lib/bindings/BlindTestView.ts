@@ -10,7 +10,12 @@ import type { BlindRoundResult } from "./BlindRoundResult";
  * State of the game sent to the UI (`blind-test`). The current round's track is only in
  * it once revealed (`result`).
  */
-export type BlindTestView = { title: string, mode: BlindMode, phase: BlindPhase, round: number, rounds: number, score: number, maxScore: number, streak: number, bestStreak: number, clipStart: number, clipLength: number, choices: Array<BlindChoice>, 
+export type BlindTestView = { title: string, mode: BlindMode, phase: BlindPhase, round: number, 
+/**
+ * Moves with each track to guess, also when the round's was replaced: what was shown,
+ * typed or answered for the former one is over.
+ */
+dealt: number, rounds: number, score: number, maxScore: number, streak: number, bestStreak: number, clipStart: number, clipLength: number, choices: Array<BlindChoice>, 
 /**
  * Revealed rounds, the last one being the current round once revealed.
  */

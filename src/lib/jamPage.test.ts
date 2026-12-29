@@ -62,18 +62,24 @@ describe("vote to skip on the guests' page (#431)", () => {
 
 type Game = {
   round: number;
+  /** Missing from a host up to 0.7.0. */
+  dealt?: number;
   phase: "guess" | "revealed";
-  mode: "choices";
+  mode: "choices" | "typing";
   choices: { title: string }[];
   players: { id: number; answered: boolean }[];
 };
 
 /** Page of player 1, whose answers the host takes. `shown`: each time the round was drawn, the
- *  titles offered, or "sent" once answered. */
+ *  titles offered ("" when typing), or "sent" once answered. */
 function gamePage() {
   const shown: string[] = [];
+  const sent: object[] = [];
   const node = { hidden: false, textContent: "", replaceChildren: () => {} };
-  const api = () => Promise.resolve({ player: 1 });
+  const api = (_: string, body: object) => {
+    sent.push(body);
+    return Promise.resolve({ player: 1 });
+  };
   const t = { game: "", gameRound: () => "" };
   const storage = { setItem: () => {} };
   // The last declaration of a function wins: what draws is replaced.
@@ -85,52 +91,100 @@ function gamePage() {
     function showCountdown() {}
     function renderBoard() {}
     function gamePlay(game, answered) {
-      shown.push(answered ? "sent" : game.choices.map((c) => c.title).join());
+      const titles = game.choices.map((c) => c.title).join();
+      shown.push(game.phase === "revealed" ? "revealed" : answered ? "sent" : titles);
       return [];
     }
     return { render, sendAnswer };`,
   );
   const { render, sendAnswer } = make({ pathname: "/" }, storage, () => node, t, api, shown) as {
-    render: (game: Game) => void;
-    sendAnswer: (round: number, answer: object, block: object) => Promise<void>;
+    render: (game: Game | null) => void;
+    sendAnswer: (game: Game, answer: object, block: object) => Promise<void>;
   };
-  const answer = (round: number) =>
-    sendAnswer(round, { choice: 0 }, { disabled: false, querySelectorAll: () => [] });
-  return { shown, render, answer };
+  const answer = (game: Game) =>
+    sendAnswer(game, { choice: 0 }, { disabled: false, querySelectorAll: () => [] });
+  return { shown, sent, render, answer };
 }
 
-function round(titles: string, answered: boolean, number = 1): Game {
+/** `dealt`th track of the game, for round 1 unless said otherwise. */
+function track(dealt: number, titles: string, answered = false, more: Partial<Game> = {}): Game {
   return {
-    round: number,
+    round: 1,
+    dealt,
     phase: "guess",
-    mode: "choices",
-    choices: titles.split(",").map((title) => ({ title })),
+    mode: titles ? "choices" : "typing",
+    choices: titles ? titles.split(",").map((title) => ({ title })) : [],
     players: [{ id: 1, answered }],
+    ...more,
   };
 }
 
 describe("blind test on the guests' page", () => {
   it("draws the round once, then once it is answered", async () => {
     const guest = gamePage();
-    guest.render(round("a,b", false));
-    guest.render(round("a,b", false));
-    await guest.answer(1);
+    guest.render(track(1, "a,b"));
+    guest.render(track(1, "a,b"));
+    await guest.answer(track(1, "a,b"));
     // Pushed before the host had the answer, then after.
-    guest.render(round("a,b", false));
-    guest.render(round("a,b", true));
+    guest.render(track(1, "a,b"));
+    guest.render(track(1, "a,b", true));
     expect(guest.shown).toEqual(["a,b", "sent"]);
-    guest.render(round("c,d", false, 2));
-    expect(guest.shown).toEqual(["a,b", "sent", "c,d"]);
+    guest.render(track(1, "", false, { phase: "revealed" }));
+    guest.render(track(2, "c,d", false, { round: 2 }));
+    expect(guest.shown).toEqual(["a,b", "sent", "revealed", "c,d"]);
   });
 
-  it("asks again when the host replaces the track of the round (#455)", async () => {
+  // The host's word that it had the answer may never come: the next state is already about the
+  // other track (#461).
+  for (const [mode, before, after] of [
+    ["choices", "a,b", "c,d"],
+    ["typing", "", ""],
+  ]) {
+    it(`asks again when the host replaces the track of the round (#455): ${mode}`, async () => {
+      const guest = gamePage();
+      guest.render(track(1, before));
+      await guest.answer(track(1, before));
+      guest.render(track(2, after));
+      expect(guest.shown).toEqual([before, "sent", after]);
+
+      await guest.answer(track(2, after));
+      guest.render(track(2, after, true));
+      guest.render(track(3, after));
+      expect(guest.shown).toEqual([before, "sent", after, "sent", after]);
+    });
+  }
+
+  it("asks again when the track is replaced while the answer is on its way (#461)", async () => {
     const guest = gamePage();
-    guest.render(round("a,b", false));
-    guest.render(round("c,d", false));
+    guest.render(track(1, "a,b"));
+    const answered = guest.answer(track(1, "a,b"));
+    guest.render(track(2, "c,d"));
+    await answered;
     expect(guest.shown).toEqual(["a,b", "c,d"]);
-    await guest.answer(1);
-    guest.render(round("c,d", true));
-    guest.render(round("e,f", false));
-    expect(guest.shown).toEqual(["a,b", "c,d", "sent", "e,f"]);
+    // The host can tell which one it was for.
+    expect(guest.sent).toEqual([{ round: 1, dealt: 1, name: undefined, choice: 0 }]);
+  });
+
+  it("asks in the first round of the next game", async () => {
+    const guest = gamePage();
+    guest.render(track(1, "a,b"));
+    await guest.answer(track(1, "a,b"));
+    guest.render(track(1, "", false, { phase: "revealed" }));
+    guest.render(track(1, "c,d"));
+    expect(guest.shown).toEqual(["a,b", "sent", "revealed", "c,d"]);
+  });
+
+  it("follows a host that only gives the round", async () => {
+    const old = (round: number, titles: string, answered = false): Game => {
+      const { dealt: _, ...game } = track(0, titles, answered, { round });
+      return game;
+    };
+    const guest = gamePage();
+    guest.render(old(1, "a,b"));
+    await guest.answer(old(1, "a,b"));
+    guest.render(old(1, "a,b", true));
+    guest.render(old(2, "c,d"));
+    guest.render(old(2, "e,f"));
+    expect(guest.shown).toEqual(["a,b", "sent", "c,d", "e,f"]);
   });
 });

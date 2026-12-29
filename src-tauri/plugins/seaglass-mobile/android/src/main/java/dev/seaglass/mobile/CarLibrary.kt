@@ -123,11 +123,18 @@ internal object CarLibrary {
         pageSize: Int,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         val appContext = context.applicationContext
-        if (page > 0) {
-            val list = synchronized(this) { lists[parent] }
-            if (list != null) {
-                return Futures.immediateFuture(LibraryResult.ofItemList(slice(list, page, pageSize), null))
+        // Forgotten as soon as it is asked for again: a page asked for meanwhile, or after a
+        // failure, does not come from the former one.
+        val list = synchronized(this) {
+            if (page > 0) {
+                lists[parent]
+            } else {
+                lists.remove(parent)
+                null
             }
+        }
+        if (list != null) {
+            return Futures.immediateFuture(LibraryResult.ofItemList(slice(list, page, pageSize), null))
         }
         val future = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
         lateinit var request: String
@@ -271,6 +278,7 @@ internal object CarLibrary {
             pendingBrowse.clear()
             plays = pendingPlay.values.toList()
             pendingPlay.clear()
+            lists.clear()
         }
         for (entry in browses) {
             main.removeCallbacks(entry.timeout)

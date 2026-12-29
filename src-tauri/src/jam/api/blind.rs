@@ -18,6 +18,9 @@ const MAX_ANSWER_CHARS: usize = 200;
 #[serde(rename_all = "camelCase")]
 struct AnswerBody {
     round: usize,
+    /// Track of the round (`GuestBlind::dealt`), missing from a page older than #461.
+    #[serde(default)]
+    dealt: Option<usize>,
     #[serde(default)]
     name: Option<String>,
     #[serde(default)]
@@ -27,7 +30,7 @@ struct AnswerBody {
 }
 
 impl Core {
-    /// `POST api/blind-answer {guest, name?, round, text | choice}`: empty = skip.
+    /// `POST api/blind-answer {guest, name?, round, dealt?, text | choice}`: empty = skip.
     pub(super) async fn blind_answer<B: Backend>(
         &self,
         body: &[u8],
@@ -50,7 +53,7 @@ impl Core {
         };
         let name = body.name.as_deref().and_then(sanitize_name);
         let result = backend
-            .blind_answer(key.to_owned(), name.clone(), body.round, answer)
+            .blind_answer(key.to_owned(), name.clone(), body.round, body.dealt, answer)
             .await;
         match result {
             Ok(Ok(player)) => {

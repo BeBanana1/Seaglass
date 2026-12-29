@@ -203,6 +203,8 @@ pub struct GuestBlind {
     pub mode: Mode,
     pub phase: Phase,
     pub round: usize,
+    /// Moves with each track to guess (`BlindTestView::dealt`), for the page to ask again.
+    pub dealt: usize,
     pub rounds: usize,
     pub clip_start: f64,
     pub clip_length: f64,
@@ -238,6 +240,7 @@ impl GuestBlind {
             mode: view.mode,
             phase: view.phase,
             round: view.round,
+            dealt: view.dealt,
             rounds: view.rounds,
             clip_start: view.clip_start,
             clip_length: view.clip_length,
