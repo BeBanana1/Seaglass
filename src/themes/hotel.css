@@ -1,14 +1,8 @@
 /* Grand hotel theme (gitea#339): pastel, symmetrical comedy, the antipode of Acidwave.
    Tokens (powder pink, burgundy, double frames) are in app.css; here, what tokens cannot
    express: cartouche labels like hotel signage, track numbers as
-   medallions, home sections numbered as chapters, concierge key for the
-   settings, centered "Now playing".
+   medallions, home sections numbered as chapters, centered "Now playing".
    Per-component-class overrides (higher specificity than Svelte's scoped styles). */
-
-:root[data-theme="hotel"] {
-  /* Concierge key: ring, shaft, two teeth (mask, takes the text color). */
-  --gh-key: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7' cy='12' r='4'/%3E%3Cpath d='M11 12h11M18 12v3M21 12v4'/%3E%3C/svg%3E");
-}
 
 /* Signs: spaced capitals. */
 :root[data-theme="hotel"] h1 {
@@ -69,23 +63,6 @@
   color: var(--accent-contrast);
   background: var(--accent);
   box-shadow: none;
-}
-
-/* The concierge key before "Settings", at the bottom of the sidebar. */
-:root[data-theme="hotel"] .sidebar-nav button.settings {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-:root[data-theme="hotel"] .sidebar-nav button.settings::before {
-  content: "";
-  flex: none;
-  width: 18px;
-  height: 18px;
-  background: currentColor;
-  -webkit-mask: var(--gh-key) center / contain no-repeat;
-  mask: var(--gh-key) center / contain no-repeat;
 }
 
 :root[data-theme="hotel"] .tabs button.active {

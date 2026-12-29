@@ -266,16 +266,25 @@
         </div>
       {/if}
     {:else}
-      <div class="actions">
-        {#if shell.signedIn}
-          <button class="search-hint" onclick={() => togglePalette()}>
-            {t.common.searchHint} <kbd>{platform.mac ? shortcutLabel("palette") : "Ctrl K"}</kbd>
-          </button>
-        {/if}
-        <button onclick={() => openSettings()} title={t.common.settingsHint}>
-          {t.common.nav.settings}
+      <!-- The only way in for the search (#467): the palette, whose last row opens the page. -->
+      {#if shell.signedIn}
+        <button class="search-hint" aria-haspopup="dialog" onclick={() => togglePalette()}>
+          <Icon name="search" size={16} />
+          <span>{t.common.searchHint}</span>
+          <kbd>{platform.mac ? shortcutLabel("palette") : "Ctrl K"}</kbd>
         </button>
-        <button onclick={() => openSettings("about")}>{t.common.about}</button>
+      {/if}
+      <div class="actions">
+        <button
+          class="icon-action"
+          class:active={route.name === "settings"}
+          onclick={() => openSettings()}
+          aria-label={t.common.nav.settings}
+          aria-current={route.name === "settings" ? "page" : undefined}
+          title={t.common.settingsHint}
+        >
+          <Icon name="settings" size={18} />
+        </button>
       </div>
     {/if}
   </header>
@@ -481,11 +490,22 @@
   .icon-action {
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
     color: var(--text-muted);
     background: var(--bg-raised);
+  }
+
+  /* The page it opens is shown: a ring, not the color alone. */
+  .icon-action.active {
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+
+  .shell.mobile .icon-action {
+    width: 36px;
+    height: 36px;
   }
 
   .shell.mobile .actions {
@@ -497,6 +517,22 @@
     align-items: center;
     justify-content: space-between;
     padding: 4px 8px;
+  }
+
+  /* Desktop: the search in the middle of the window, whatever the width of its neighbors. A wide
+     wordmark in a narrow window pushes it aside rather than going under it. */
+  .shell:not(.mobile) header {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, min(460px, 40vw)) minmax(
+        max-content,
+        1fr
+      );
+    gap: 16px;
+  }
+
+  .shell:not(.mobile) .actions {
+    grid-column: 3;
+    justify-self: end;
   }
 
   .left {
@@ -643,11 +679,25 @@
   .search-hint {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 5px 8px 5px 14px;
+    gap: 10px;
+    min-width: 0;
+    padding: 5px 10px 5px 14px;
     border: 1px solid var(--border);
     border-radius: 999px;
+    color: var(--text-muted);
     background: var(--bg-raised);
+  }
+
+  .search-hint:hover {
+    color: var(--text);
+  }
+
+  .search-hint span {
+    flex: 1;
+    overflow: hidden;
+    text-align: left;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   kbd {
@@ -737,6 +787,7 @@
   }
 
   :global([data-theme="studio"]) .back,
+  :global([data-theme="studio"]) .icon-action,
   :global([data-theme="studio"]) .search-hint,
   :global([data-theme="studio"]) kbd {
     border-radius: 0;

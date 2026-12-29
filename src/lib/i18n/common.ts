@@ -8,7 +8,6 @@ export const fr = {
   nav: {
     home: "Accueil",
     feed: "Fil d'actualité",
-    search: "Recherche",
     library: "Bibliothèque",
     settings: "Réglages",
   },
@@ -24,7 +23,6 @@ export const fr = {
   backHint: "Retour (Alt+←)",
   searchHint: "Rechercher",
   settingsHint: "Réglages (Ctrl+,)",
-  about: "À propos",
   logout: "Se déconnecter",
   loading: "Chargement…",
   /** Opened without its session (#310). */
@@ -57,7 +55,6 @@ export const en: typeof fr = {
   nav: {
     home: "Home",
     feed: "Feed",
-    search: "Search",
     library: "Library",
     settings: "Settings",
   },
@@ -72,7 +69,6 @@ export const en: typeof fr = {
   backHint: "Back (Alt+←)",
   searchHint: "Search",
   settingsHint: "Settings (Ctrl+,)",
-  about: "About",
   logout: "Sign out",
   loading: "Loading…",
   offline: "TIDAL cannot be reached: showing saved pages. Retrying automatically.",
