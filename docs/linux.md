@@ -55,6 +55,12 @@ the time of the call. A resizable window with equal minimum and maximum sizes op
 and follows each change (`set_size_constraints` first, then `set_size`). In exchange, tao shows the
 resize cursor on its 5 px border, where dragging does nothing.
 
+The position read is that of the content (`position`), not the outer one: WSLg's window manager
+reports a frame around this window without decorations (32 to 59 px), so the outer position is not
+the one that was set. Checked with the real app on X11 in WSLg (2026-12-29): lyrics above in the
+corner (112 → 196 px, up by exactly 84 px, and back), below higher on the screen, same place once
+reopened. On Wayland only the size was checked, with the GTK window above.
+
 On Wayland an app does not choose its position: the window can only grow downwards, so the lyrics
 always open below (`on_wayland`). This is the case of the AppImage too: linuxdeploy's GTK hook has
 its `GDK_BACKEND=x11` line commented out.

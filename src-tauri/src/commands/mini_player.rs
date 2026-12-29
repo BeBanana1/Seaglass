@@ -211,7 +211,7 @@ fn show_lyrics(mini: &WebviewWindow, open: bool) -> tauri::Result<()> {
         return Ok(());
     }
     let scale = mini.scale_factor()?;
-    let (x, y) = controls(mini.outer_position()?, *lyrics, scale);
+    let (x, y) = controls(position(&mini.as_ref().window())?, *lyrics, scale);
     let next = open.then(|| side_at(mini.app_handle(), (x, y), scale));
     // The page first: it attaches the controls to the edge that stays, so that they do not jump
     // when the window changes.
@@ -247,17 +247,22 @@ fn reshape(mini: &WebviewWindow, (x, y): (i32, i32), size: LogicalSize<f64>) -> 
 #[cfg(not(windows))]
 fn reshape(mini: &WebviewWindow, (x, y): (i32, i32), size: LogicalSize<f64>) -> tauri::Result<()> {
     let to = PhysicalPosition::new(x, y);
-    // macOS: after the size in any case, it keeps the bottom left corner of the window. X11: only
-    // when needed, some window managers do not report the position they were given.
-    let moves = cfg!(target_os = "macos") || mini.outer_position()? != to;
     if HELD_BY_LIMITS {
         mini.set_size_constraints(limits(size.height))?;
     }
     mini.set_size(size)?;
-    if moves {
-        mini.set_position(to)?;
+    // Always, and after the size: macOS keeps the bottom left corner of the window.
+    mini.set_position(to)
+}
+
+/// Position of the window, as `set_position` takes it. Linux: that of its content, the same without
+/// decorations; the outer one counts a frame that the window manager may report all the same (WSLg).
+fn position(mini: &tauri::Window) -> tauri::Result<PhysicalPosition<i32>> {
+    if cfg!(target_os = "linux") {
+        mini.inner_position()
+    } else {
+        mini.outer_position()
     }
-    Ok(())
 }
 
 /// Top left corner of the controls in a window at this position.
@@ -279,8 +284,7 @@ pub fn open_in_background(app: &AppHandle) {
 /// position is kept, off the main thread, and the main window comes back.
 pub(crate) fn on_close_requested(window: &tauri::Window) {
     let app = window.app_handle();
-    let position = window.outer_position();
-    let (scale, kept) = (window.scale_factor(), app.clone());
+    let (position, scale, kept) = (position(window), window.scale_factor(), app.clone());
     tauri::async_runtime::spawn_blocking(move || remember_position(&kept, position, scale));
     tray::reveal_main(app);
 }
@@ -290,7 +294,8 @@ pub(crate) fn on_close_requested(window: &tauri::Window) {
 /// process ends after this.
 pub(crate) fn on_exit(app: &AppHandle) {
     if let Some(mini) = app.get_webview_window(LABEL) {
-        remember_position(app, mini.outer_position(), mini.scale_factor());
+        let window = mini.as_ref().window();
+        remember_position(app, position(&window), window.scale_factor());
     }
 }
 
