@@ -80,3 +80,37 @@ async fn the_phone_and_the_computer_converge() {
     assert!(tracks(&phone).is_empty());
     assert_eq!(tracks(&pc).len(), 2_302);
 }
+
+/// Once one of them changed accounts, the two devices exchange nothing: what was cleared when the
+/// former account left does not come back (#456). Under the same account again, all of it goes.
+#[tokio::test]
+async fn two_accounts_exchange_nothing() {
+    let (addr, site) = start().await;
+    site.owner.set_features(false, true);
+    let pc = Arc::clone(site.remote.history());
+    pc.set_owner(1).unwrap();
+    listen(&pc, 1, 1_000);
+    let phone = Arc::new(Store::in_memory().unwrap());
+    phone.set_owner(1).unwrap();
+    let link = crate::handoff::Link::parse(&format!("http://{addr}/#AB23CDEF45GH")).unwrap();
+    assert_eq!(sync(&link, &phone).await.unwrap(), 1);
+
+    // The computer changes accounts first.
+    pc.hand_over(2, &[], ("ui", &())).unwrap();
+    listen(&pc, 2, 2_000);
+    listen(&phone, 3, 3_000);
+    assert!(sync(&link, &phone).await.is_err());
+    assert_eq!((tracks(&pc), tracks(&phone)), (vec![2], vec![1, 3]));
+
+    phone.hand_over(2, &[], ("ui", &())).unwrap();
+    listen(&phone, 4, 4_000);
+    assert_eq!(sync(&link, &phone).await.unwrap(), 1);
+    assert_eq!((tracks(&pc), tracks(&phone)), (vec![2, 4], vec![2, 4]));
+
+    // A phone of an older version: as before.
+    let body =
+        r#"{"device":"0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d","since":0,"plays":{"plays":[]}}"#;
+    let (status, answer) = post(addr, "/api/plays/sync", body).await;
+    assert_eq!(status, 200);
+    assert!(!answer.contains("otherAccount"), "{answer}");
+}

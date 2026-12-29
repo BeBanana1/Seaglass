@@ -114,6 +114,10 @@ pub async fn import_playlist(
         }
     };
     let cancelled = || GENERATION.load(Ordering::SeqCst) != generation;
+    // While the list was read: the progress bar is another import's by now.
+    if cancelled() {
+        return Err(tr("import annulé", "import cancelled").into());
+    }
     progress(0);
     let matched = match_all(&state.tidal, listing.entries, &progress, &cancelled).await?;
     Ok(ImportPreview {

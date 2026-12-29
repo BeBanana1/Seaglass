@@ -34,7 +34,7 @@ pub const BATCH: usize = 1_000;
 const PLAY_COLUMNS: &str = "p.id, p.device, p.track_id, p.album_id, p.source, p.played_at,
     p.artist_id, p.artist, p.duration";
 const KEY_DEVICE: &str = "device.id";
-const KEY_STATE: &str = "history.sync";
+pub(super) const KEY_STATE: &str = "history.sync";
 
 /// A play as it travels.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
