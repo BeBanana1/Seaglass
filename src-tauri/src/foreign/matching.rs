@@ -283,6 +283,20 @@ mod tests {
         field.version = Some("Live".into());
         assert_eq!(verdict(&field, &song("Song (Live)")), Some(true));
         assert_eq!(verdict(&field, &song("Song")), Some(false));
+        // Spotify's suffix, TIDAL's field.
+        for name in [
+            "Unplugged",
+            "Acapella",
+            "Slowed",
+            "Sped Up",
+            "Karaoke",
+            "Démo",
+        ] {
+            field.version = Some(name.into());
+            let wanted = song(&format!("Song - {name}"));
+            assert_eq!(verdict(&field, &wanted), Some(true), "{name}");
+            assert_eq!(verdict(&plain, &wanted), Some(false), "{name}");
+        }
         field.version = Some("Remastered 2011".into());
         assert_eq!(verdict(&field, &song("Song")), Some(true));
     }

@@ -36,8 +36,13 @@ const KINDS: [(&str, &str); 23] = [
 /// Kinds of recording named by the decorations of `title` and by `version`, TIDAL's own field.
 /// Never by the title itself: "Live Forever" is not a live version.
 pub fn kinds(title: &str, version: Option<&str>) -> BTreeSet<&'static str> {
-    let named = format!("{} {}", decorations(title), version.unwrap_or_default());
-    let named = format!(" {} ", words(&fold(&named)));
+    let version = version.unwrap_or_default();
+    kinds_in(&format!("{} {version}", decorations(title)))
+}
+
+/// Kinds of recording named by `text`, already known to be a decoration.
+pub fn kinds_in(text: &str) -> BTreeSet<&'static str> {
+    let named = format!(" {} ", words(&fold(text)));
     KINDS
         .iter()
         .filter(|(word, _)| named.contains(&format!(" {word} ")))
@@ -48,6 +53,7 @@ pub fn kinds(title: &str, version: Option<&str>) -> BTreeSet<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::foreign::strip_decorations;
 
     fn named(title: &str) -> Vec<&'static str> {
         kinds(title, None).into_iter().collect()
@@ -70,8 +76,30 @@ mod tests {
             assert_eq!(named(title), [kind], "{title}");
         }
         assert_eq!(named("Song - Live Acoustic"), ["acoustic", "live"]);
+        // The brackets of a guest may hold the version, or be inside those of the version.
+        assert_eq!(named("Song (feat. X (Live))"), ["live"]);
+        assert_eq!(named("Song (DJ X [feat. Live] Remix)"), ["remix"]);
         assert_eq!(kinds("Song", Some("Live")), kinds("Song (Live)", None));
         assert_eq!(kinds("Song (Live)", Some("Live")).len(), 1);
+    }
+
+    /// Each word of `KINDS` is read after a "-" too, and leaves the title bare.
+    #[test]
+    fn every_kind_is_a_suffix() {
+        for (word, kind) in KINDS {
+            let title = format!("Song - {}", word.to_uppercase());
+            assert_eq!(named(&title), [kind], "{title}");
+            assert_eq!(strip_decorations(&title), "Song", "{title}");
+        }
+        for (title, kind) in [
+            ("Song - Démo", "demo"),
+            ("Song - Re-Recorded", "re-recorded"),
+            ("Song - Acústico", "acoustic"),
+            ("Song - Taylor's Version", "re-recorded"),
+        ] {
+            assert_eq!(named(title), [kind], "{title}");
+            assert_eq!(strip_decorations(title), "Song", "{title}");
+        }
     }
 
     #[test]
