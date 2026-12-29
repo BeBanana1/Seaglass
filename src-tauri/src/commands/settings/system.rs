@@ -9,6 +9,7 @@ use tauri_plugin_autostart::ManagerExt;
 use super::super::CmdResult;
 #[cfg(desktop)]
 use super::super::err;
+use crate::player::ExclusiveSupport;
 
 /// The app's platform, so the UI picks its layout (touch on Android), its keys (⌘ on macOS, #371)
 /// and hides settings that do not apply. Decided at compile time.
@@ -57,10 +58,10 @@ pub async fn discord_available() -> CmdResult<bool> {
     Ok(false)
 }
 
-/// True if exclusive mode can be offered (gitea#245): mpv on Windows only (gitea#17).
+/// Outputs that exclusive mode can be offered for (gitea#245, gitea#17, #371).
 #[tauri::command]
-pub async fn exclusive_available() -> CmdResult<bool> {
-    Ok(crate::player::exclusive_supported())
+pub async fn exclusive_support() -> CmdResult<ExclusiveSupport> {
+    Ok(ExclusiveSupport::here())
 }
 
 /// Turns the launch at startup on or off, then returns the state read back.

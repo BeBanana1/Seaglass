@@ -1,23 +1,69 @@
-//! WASAPI exclusive mode (gitea#245): the engine opens the device for itself alone.
-//! Normalization is suspended (no filter set); the software volume stays available,
+//! Exclusive mode (WASAPI gitea#245, CoreAudio #371): the engine opens the device for itself
+//! alone. Normalization is suspended (no filter set); the software volume stays available,
 //! and the signal path then says the signal is no longer bit-perfect.
+
+use serde::Serialize;
 
 use super::actor::Player;
 use crate::engine::Op;
 use crate::i18n::{tr, trf};
+use crate::mpv::device::AUTO;
 
-/// Can the engine open an output in exclusive mode? mpv on Windows only: Media3
-/// has no usable exclusive mode, and on Linux (gitea#17) neither PipeWire nor PulseAudio
-/// offers it through mpv (direct ALSA on `hw:` is still to be studied).
-pub fn supported() -> bool {
-    cfg!(all(desktop, windows))
+/// Outputs the engine can open in exclusive mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub enum ExclusiveSupport {
+    /// None: Media3 has no usable exclusive mode, and on Linux (gitea#17) neither PipeWire nor
+    /// PulseAudio offers it through mpv (direct ALSA on `hw:` is still to be studied).
+    Unavailable,
+    /// Any, the system's default one included (Windows).
+    AnyDevice,
+    /// One chosen in Settings only (macOS, #371): as soon as a device is reserved, macOS makes
+    /// another one its default, where mpv would go on at the next change of format.
+    ChosenDevice,
+}
+
+impl ExclusiveSupport {
+    pub fn here() -> Self {
+        if cfg!(windows) {
+            Self::AnyDevice
+        } else if cfg!(target_os = "macos") {
+            Self::ChosenDevice
+        } else {
+            Self::Unavailable
+        }
+    }
+
+    /// `device`: value of mpv's `audio-device`.
+    pub(super) fn allows(self, device: &str) -> bool {
+        match self {
+            Self::Unavailable => false,
+            Self::AnyDevice => true,
+            Self::ChosenDevice => device != AUTO,
+        }
+    }
 }
 
 impl Player {
-    /// Setting changed: applied live (mpv reopens the output, a tiny gap is normal). The caller
-    /// (`set_sound`) then removes normalization from the current track, or puts it back.
-    pub(super) async fn set_exclusive(&mut self, on: bool) {
-        let on = on && supported();
+    /// Setting changed. The caller (`set_sound`) then removes normalization from the current
+    /// track, or puts it back.
+    pub(super) async fn set_exclusive(&mut self, wanted: bool) {
+        self.exclusive_wanted = wanted;
+        self.apply_exclusive(self.exclusive_here()).await;
+    }
+
+    /// Asked for, and possible on the output in use.
+    pub(super) fn exclusive_here(&self) -> bool {
+        self.exclusive_wanted && self.exclusive_support.allows(self.output.applied())
+    }
+
+    /// Applied live: mpv reopens the output, a tiny gap is normal.
+    pub(super) async fn apply_exclusive(&mut self, on: bool) {
         if on == self.state.exclusive {
             return;
         }
@@ -50,6 +96,11 @@ impl Player {
         }
         self.state.paused = true;
         let message = match self.output.describe().name {
+            // Some DACs refuse 24 bits in mpv's exclusive mode there (mpv#4478, #371).
+            Some(name) if cfg!(target_os = "macos") => trf!(
+                "Impossible d'ouvrir « {name} » en mode exclusif : une autre application l'utilise peut-être, ou il refuse le format de ce titre",
+                "Cannot open “{name}” in exclusive mode: another application may be using it, or it refuses the format of this track"
+            ),
             Some(name) => trf!(
                 "Impossible d'ouvrir « {name} » en mode exclusif : une autre application l'utilise peut-être",
                 "Cannot open “{name}” in exclusive mode: another application may be using it"

@@ -53,6 +53,9 @@ export const fr = {
     "Seaglass ouvre la sortie audio pour lui seul, sans passer par le mixeur de Windows : " +
     "le flux arrive intact si le périphérique accepte son format. Les autres applications " +
     "n'ont plus de son pendant la lecture, et la normalisation est suspendue.",
+  exclusiveNeedsDevice:
+    "Choisissez d'abord un périphérique ci-dessus : ce mode ne peut pas suivre la sortie par " +
+    "défaut du système.",
   systemDefault: "Par défaut du système",
   deviceUnplugged: "débranché",
   devicesLoading: "Recherche des périphériques…",
@@ -187,6 +190,8 @@ export const en: typeof fr = {
     "Seaglass opens the audio output for itself, bypassing the Windows mixer: the stream " +
     "arrives untouched if the device accepts its format. Other apps are silent during " +
     "playback, and normalization is suspended.",
+  exclusiveNeedsDevice:
+    "Choose a device above first: this mode cannot follow the system's default output.",
   systemDefault: "System default",
   deviceUnplugged: "unplugged",
   devicesLoading: "Looking for devices…",

@@ -20,7 +20,7 @@
   const playback = $derived(s.playback);
   const normalization = $derived(playback?.normalization ?? null);
   /** Exclusive mode (gitea#245): normalization is suspended, its choices grayed out. */
-  const exclusive = $derived(playback?.exclusive === true);
+  const exclusive = $derived(s.exclusive);
 
   function setNormalization(mode: Normalization) {
     void s.savePlayback({ normalization: mode });

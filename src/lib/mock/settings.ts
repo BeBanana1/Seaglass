@@ -257,7 +257,7 @@ export const settingsHandlers: Handlers = {
   autostart_enabled: () => autostart,
   discord_available: () => true,
   lastfm_available: () => true,
-  exclusive_available: () => true,
+  exclusive_support: () => (params.get("platform") === "macos" ? "chosenDevice" : "anyDevice"),
   global_shortcuts_status: () => ({
     available: true,
     failed: ui.globalShortcuts.enabled && params.get("hotkeys") === "taken" ? ["playPause"] : [],

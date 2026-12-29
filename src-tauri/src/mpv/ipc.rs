@@ -99,6 +99,12 @@ async fn observe(handle: &MpvHandle, limit: Duration) -> Result<()> {
                 .command(vec![json!("observe_property"), json!(id), json!(name)])
                 .await?;
         }
+        // The only sign that CoreAudio did not reserve a device (`exclusive::refused`).
+        if cfg!(target_os = "macos") {
+            handle
+                .command(vec![json!("request_log_messages"), json!("warn")])
+                .await?;
+        }
         Ok(())
     };
     tokio::time::timeout(limit, all).await.map_err(|_| {

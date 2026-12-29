@@ -34,6 +34,7 @@ use tokio::sync::{mpsc, watch};
 use super::actor::{Cmd, Parts, Player, Slot};
 use super::command::Unresolved;
 use super::emit::Outlet;
+use super::exclusive::ExclusiveSupport;
 use super::output::Output;
 use super::settings::PlaybackSettings;
 use super::takeover::Takeover;
@@ -94,6 +95,14 @@ impl Rig {
     }
 
     fn with(change: impl FnOnce(&mut PlaybackSettings)) -> Self {
+        Self::supporting(ExclusiveSupport::AnyDevice, change)
+    }
+
+    /// Same, on a system that offers exclusive mode for these outputs.
+    fn supporting(
+        exclusive_support: ExclusiveSupport,
+        change: impl FnOnce(&mut PlaybackSettings),
+    ) -> Self {
         let mut settings = PlaybackSettings::default();
         change(&mut settings);
         let (tx, cmds) = mpsc::channel(64);
@@ -112,7 +121,7 @@ impl Rig {
             tx,
             engine: Ok(engine.clone()),
             mpv_issue: None,
-            exclusive: settings.exclusive,
+            exclusive_support,
             launch: Launch {
                 conf: Default::default(),
                 process: Default::default(),

@@ -51,6 +51,8 @@ export const fr = {
     exclusive: "Mode exclusif (activer ou désactiver)",
     exclusiveOn: "Mode exclusif activé",
     exclusiveOff: "Mode exclusif désactivé",
+    exclusiveNeedsDevice:
+      "Mode exclusif : choisissez d'abord un périphérique de sortie dans Réglages › Lecture",
     sleepMinutes: (minutes: number) => `Minuteur : pause dans ${minutes} min`,
     sleepEndOfTrack: "Minuteur : pause à la fin du titre",
     sleepEndOfContext: {
@@ -118,6 +120,7 @@ export const en: typeof fr = {
     exclusive: "Exclusive mode (turn on or off)",
     exclusiveOn: "Exclusive mode on",
     exclusiveOff: "Exclusive mode off",
+    exclusiveNeedsDevice: "Exclusive mode: choose an output device in Settings › Playback first",
     sleepMinutes: (minutes: number) => `Sleep timer: pause in ${minutes} min`,
     sleepEndOfTrack: "Sleep timer: pause at the end of the track",
     sleepEndOfContext: {

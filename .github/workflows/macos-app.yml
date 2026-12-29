@@ -32,6 +32,7 @@ on:
       - "src-tauri/tauri.conf.json"
       - "src-tauri/tauri.macos.conf.json"
       - "src-tauri/mpv/**"
+      - "src-tauri/src/mpv/exclusive.rs"
       - "src-tauri/src/mpv/process.rs"
       - "src-tauri/src/mpv/lifeline.rs"
       - "src-tauri/Info.plist"

@@ -3,7 +3,7 @@
 // An action added here appears in the palette; its shortcut, if it has one, is declared
 // in `shortcut` (displayed text) and recognized in `shortcuts.ts` and `app/windowEvents.ts`.
 
-import { commands, type Repeat, type Theme } from "./ipc";
+import { commands, type ExclusiveSupport, type Repeat, type Theme } from "./ipc";
 import { t } from "./i18n.svelte";
 import { platform } from "./platform.svelte";
 import { shortcutLabel } from "./shortcuts";
@@ -65,12 +65,12 @@ export function setActionContext(ctx: ActionContext) {
   context = ctx;
 }
 
-/** Exclusive mode possible on this machine (read once, desktop only). */
-let exclusiveAvailable = false;
+/** Outputs that exclusive mode can open on this machine (read once, desktop only). */
+let exclusiveSupport: ExclusiveSupport = "unavailable";
 
 export async function initActions() {
   if (platform.mobile) return;
-  exclusiveAvailable = await commands.exclusiveAvailable().catch(() => false);
+  exclusiveSupport = await commands.exclusiveSupport().catch(() => "unavailable" as const);
 }
 
 const desktop = () => !platform.mobile;
@@ -108,6 +108,10 @@ const SLEEP_MINUTES = [15, 30, 60];
 
 async function toggleExclusive() {
   const settings = await commands.playbackSettings();
+  if (exclusiveSupport === "chosenDevice" && !settings.audioDevice) {
+    pushToast({ level: "info", message: t.palette.actions.exclusiveNeedsDevice });
+    return;
+  }
   const exclusive = !settings.exclusive;
   await commands.setPlaybackSettings({ ...settings, exclusive });
   playbackSettingsChanged.count++;
@@ -313,8 +317,8 @@ export const ACTIONS: Action[] = [
     id: "play.exclusive",
     group: "playback",
     label: () => a().exclusive,
-    keywords: ["exclusive", "wasapi", "bit-perfect"],
-    available: () => session() && desktop() && exclusiveAvailable,
+    keywords: ["exclusive", "wasapi", "coreaudio", "bit-perfect"],
+    available: () => session() && desktop() && exclusiveSupport !== "unavailable",
     run: toggleExclusive,
   },
   ...SLEEP_MINUTES.map((minutes): Action => ({

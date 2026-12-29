@@ -8,7 +8,7 @@ Status: released from the version after 0.6.0 on, for Apple silicon, as a disk i
 |---|---|---|
 | Audio output | `--ao=coreaudio`, `coreaudio/` entries of mpv's device list (`mpv/device.rs`) | a FLAC track (16-bit / 44.1 kHz, shared) played by a tester; choosing a device not tried |
 | Default device name | unknown (`system_default_id` returns `None`), as on Linux | as is |
-| Exclusive mode | not offered (`player/exclusive.rs`) | step 4 |
+| Exclusive mode | on a device chosen in Settings only (see "Exclusive mode") | tried in the CI on virtual devices; no DAC, nobody has listened to it |
 | mpv | bundled in `Contents/Helpers/mpv/` (see below); `PATH` otherwise, enough from a terminal only: an app opened from the Finder does not have Homebrew's folder there | tried in the CI |
 | Stopping mpv on a crash | mpv quits when the connection held by the app closes (`mpv/lifeline.rs`): neither Job Object nor `prctl` here | tried in the CI (`kill -9`) |
 | mpv IPC | Unix socket in the temporary folder, with a short name (see below) | tested in the CI |
@@ -45,6 +45,17 @@ Status: released from the version after 0.6.0 on, for Apple silicon, as a disk i
 - **mpv would do it too**: it takes the media keys and publishes itself by default. `input-media-keys=no` and `media-controls=no` in `mpv/seaglass.conf`.
 - **App Nap** slows down an app that is hidden and silent, and the sound comes from another process: the next track could load late. An `NSProcessInfo` activity is held during playback, without keeping the Mac awake: the audio output already does.
 - **Notifications**: macOS asks the user the first time, when the setting is turned on, then remembers. If they refuse, the setting stays on and the log says why nothing shows. The page to open is the notification's identifier (JSON of `LinkTarget`), so that a click works after the app was closed too. **`UNUserNotificationCenter` stops a process that is not in a bundle**: with `tauri dev`, `available` keeps away from it and nothing shows.
+
+## Exclusive mode
+
+mpv's `--audio-exclusive` goes to its `coreaudio_exclusive` output, which reserves the device ("hog mode") and sets it to the rate of the track. Tried with the bundled mpv 0.42.0 on GitHub's macOS 15, on virtual devices (2026-12-29): 44.1 then 96 kHz, turned on and off without losing the position, device given back with its former rate on stop and on quit. Two things differ from Windows:
+
+- **Never on the system's default output** (`ExclusiveSupport::ChosenDevice`). As soon as a device is reserved, macOS makes another one its default, and gives it back when it is released. With `audio-device=auto`, mpv opens the output again at the next track of another format, and the music went on **on the other device**. So the mode waits for a device chosen in Settings; with "System default", or when the chosen device is unplugged, playback is shared. When both change, the operations are ordered so that the default output is not reserved even for a moment (`apply_output_device`). Following the default output ourselves was ruled out: macOS moves it on its own while the device is held, which cannot be told from a choice of the user.
+- **A device held by another app does not fail** (`Event::ExclusiveRefused`). mpv only warns (`failed to set hogmode`) and plays on: the position moves, nothing is heard. The app asks for mpv's warnings over IPC (`request_log_messages`, macOS only), recognizes that one (`mpv/exclusive.rs`) and stops as on Windows. `scripts/macos-smoke.sh` checks that the bundled mpv still says it.
+
+Other apps are not silenced as on Windows: macOS sends their sound to its new default output.
+
+**Known limits**: some DACs refuse 24 bits in this mode, mpv not knowing their format ([mpv#4478](https://github.com/mpv-player/mpv/issues/4478)): playback stops with the error message. mpv writes 32-bit floats when the device mixes, which hold 24 bits exactly; it does not say what depth the device itself was set to, so a 16-bit DAC would still be shown as bit-perfect. To try with a tester: the built-in speakers, headphones, a DAC.
 
 ## The bundled mpv
 

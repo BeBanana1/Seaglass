@@ -327,6 +327,9 @@ impl Player {
                 }
             }
             Event::Ended(end) => self.on_end_file(end).await,
+            // Said of the output just opened: not while a file opens, nor once back in shared mode.
+            Event::ExclusiveRefused if current && s.exclusive => self.on_exclusive_failed().await,
+            Event::ExclusiveRefused => {}
             Event::Stopped => self.on_engine_stopped().await,
         }
     }

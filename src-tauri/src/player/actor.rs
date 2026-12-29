@@ -14,6 +14,7 @@ use tokio::sync::mpsc;
 use super::blind::BlindTest;
 use super::emit::Outlet;
 use super::eq::Equalizer;
+use super::exclusive::ExclusiveSupport;
 use super::listen::ListenTracker;
 use super::network::NetworkRetry;
 use super::next_slot::NextSlot;
@@ -112,6 +113,10 @@ pub(super) struct Player {
     pub(super) equalizer: Equalizer,
     /// Chosen output device, mpv's list and fallback (gitea#79).
     pub(super) output: Output,
+    /// Outputs that exclusive mode can open here, and the setting: `state.exclusive` says whether
+    /// it applies to the output in use (`exclusive.rs`).
+    pub(super) exclusive_support: ExclusiveSupport,
+    pub(super) exclusive_wanted: bool,
     /// Pause when the device in use goes away (gitea#348).
     pub(super) pause_on_unplug: bool,
     /// Audio settings kept per output device (gitea#416).
@@ -155,7 +160,7 @@ pub(super) struct Parts {
     pub(super) tx: mpsc::Sender<Cmd>,
     pub(super) engine: Result<ActiveEngine, String>,
     pub(super) mpv_issue: Option<MpvIssue>,
-    pub(super) exclusive: bool,
+    pub(super) exclusive_support: ExclusiveSupport,
     pub(super) launch: Launch,
     pub(super) events_tx: mpsc::Sender<Event>,
     pub(super) server: Option<ManifestServer>,
@@ -191,7 +196,8 @@ pub fn spawn(
             .await
             .unwrap_or_else(|_| (PlaybackSettings::default(), Vec::new(), Ok(None), Ok(None)));
         let output = Output::new(settings.audio_device.clone());
-        let exclusive = super::exclusive::supported() && settings.exclusive;
+        let exclusive_support = ExclusiveSupport::here();
+        let exclusive = settings.exclusive && exclusive_support.allows(output.applied());
         let mut engine = launch
             .start(
                 settings.cache_size,
@@ -225,7 +231,7 @@ pub fn spawn(
             tx: actor_tx,
             engine,
             mpv_issue,
-            exclusive,
+            exclusive_support,
             launch,
             events_tx,
             server,
@@ -255,6 +261,8 @@ impl Player {
         rng: StdRng,
     ) -> Self {
         let equalizer = Equalizer::new(settings.equalizer.clone());
+        let exclusive =
+            settings.exclusive && parts.exclusive_support.allows(parts.output.applied());
         Self {
             outlet: parts.outlet,
             tidal: parts.tidal,
@@ -270,7 +278,7 @@ impl Player {
             undo_queue: None,
             state: PlayerState {
                 idle: true,
-                exclusive: parts.exclusive,
+                exclusive,
                 mpv_issue: parts.mpv_issue,
                 equalizer: equalizer.applied_name(),
                 ..PlayerState::default()
@@ -300,9 +308,11 @@ impl Player {
             hires_upgrade: settings.hires_upgrade,
             hires_answers: HashMap::new(),
             offer_req: 0,
-            normalizer: Normalizer::new(settings.normalization, parts.exclusive),
+            normalizer: Normalizer::new(settings.normalization, exclusive),
             equalizer,
             output: parts.output,
+            exclusive_support: parts.exclusive_support,
+            exclusive_wanted: settings.exclusive,
             pause_on_unplug: settings.pause_on_unplug,
             profiles: Profiles::new(settings.device_profiles, stored_profiles),
             sleep_deadline: None,

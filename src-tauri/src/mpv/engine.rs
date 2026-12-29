@@ -320,6 +320,7 @@ pub fn translate(ev: MpvEvent) -> Option<Event> {
                 return None;
             }
         }),
+        MpvEvent::ExclusiveRefused => Event::ExclusiveRefused,
         MpvEvent::Disconnected => Event::Stopped,
         MpvEvent::StartFile(id) => Event::Started(id),
         MpvEvent::FiltersRebuilt => return None,

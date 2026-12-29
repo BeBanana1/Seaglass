@@ -85,6 +85,11 @@ impl Output {
         }
     }
 
+    /// Current value of `audio-device`.
+    pub(super) fn applied(&self) -> &str {
+        &self.applied
+    }
+
     pub(super) fn devices(&self) -> AudioDevices {
         AudioDevices {
             devices: self.list.clone().unwrap_or_default(),
@@ -235,7 +240,20 @@ impl Player {
         let (changed, transition) = self.output.update();
         if let Some(value) = changed {
             tracing::info!("audio output: {value}");
+            // Exclusive mode may not be possible on both outputs (#371): the system's default one
+            // is never opened with it, not even between the two operations.
+            let exclusive = self.exclusive_here();
+            let normalized = self.normalizer.effective();
+            if !exclusive {
+                self.apply_exclusive(false).await;
+            }
             self.engine_op(Op::OutputDevice(value)).await;
+            if exclusive {
+                self.apply_exclusive(true).await;
+            }
+            if self.normalizer.effective() != normalized {
+                self.refresh_filters().await;
+            }
         }
         if announce && let Some(fallback) = transition {
             let name = self.output.chosen_name();
