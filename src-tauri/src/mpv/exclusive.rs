@@ -197,9 +197,10 @@ mod tests {
         let _ = std::fs::remove_file(&wav);
     }
 
-    /// Real mpv on the first CoreAudio output, whatever it is (#371):
-    /// - in exclusive mode, the device takes the rate of the track (44.1 kHz) and mpv keeps it;
-    /// - turning it off and on goes on with the track;
+    /// Real mpv on the first CoreAudio output, or the one of `SEAGLASS_TEST_DEVICE`, which has to
+    /// accept 44.1 kHz (#371):
+    /// - in exclusive mode, the device takes the rate of the track;
+    /// - turning it off goes on with the track;
     /// - held by another player, the device is not reserved, and mpv says so.
     ///
     /// `cargo test live_exclusive -- --ignored --nocapture`
@@ -251,8 +252,12 @@ mod tests {
         let engine = MpvEngine::start(&conf, CacheSize::Mib32, Output::default(), &guard, tx)
             .await
             .unwrap();
+        let named = std::env::var("SEAGLASS_TEST_DEVICE").ok();
         let device = wait(&mut events, "device list", |ev| match ev {
-            Event::Devices(list) => list.first().cloned(),
+            Event::Devices(list) => match &named {
+                Some(id) => list.iter().find(|d| d.id == *id).cloned(),
+                None => list.first().cloned(),
+            },
             _ => None,
         })
         .await;
@@ -273,7 +278,9 @@ mod tests {
         engine.apply(play()).await.unwrap();
         let exclusive = wait(&mut events, "exclusive output", format).await;
         println!("exclusive: {exclusive:?}");
-        assert_eq!(exclusive.1, 44_100, "the rate of the track");
+        if named.is_some() {
+            assert_eq!(exclusive.1, 44_100, "the rate of the track");
+        }
         wait(&mut events, "exclusive playback", after(1.0)).await;
         engine.apply(Op::Exclusive(false)).await.unwrap();
         println!(

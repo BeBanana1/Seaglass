@@ -49,9 +49,9 @@ echo "==> audio devices seen by mpv"
 echo "==> exclusive mode"
 # A device held by a first player is not reserved for the second one, which plays on without any
 # sound. The app only knows it from these words of mpv's log (`mpv/exclusive.rs`): a new mpv could
-# change them.
+# change them. On the first device: the runner's last one, "Null Audio Device", cannot be opened.
 helper="$app/Contents/Helpers/mpv/mpv"
-output=$("$helper" --no-config --audio-device=help | sed -n "s/^ *'\(coreaudio\/[^']*\)'.*/\1/p" | tail -1)
+output=$("$helper" --no-config --audio-device=help | sed -n "s/^ *'\(coreaudio\/[^']*\)'.*/\1/p" | head -1)
 reserve() {
     "$helper" --no-config --no-terminal --ao=coreaudio --audio-exclusive=yes "--audio-device=$output" \
         --loop-file=inf "--log-file=$out/exclusive-$1.log" /System/Library/Sounds/Submarine.aiff &
