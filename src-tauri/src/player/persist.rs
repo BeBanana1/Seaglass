@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc;
 
+use super::account::queue_is_for;
 use super::actor::{Cmd, Player};
 use crate::store::Play;
 use crate::tidal::models::{AlbumSummary, Track, TrackId};
@@ -100,11 +101,15 @@ impl Player {
             return;
         }
         let tidal = Arc::clone(&self.tidal);
-        let tx = self.tx.clone();
+        let (tx, store) = (self.tx.clone(), self.store.clone());
         tokio::spawn(async move {
             match tidal.current_session().await {
-                Ok(Some(_)) => {
-                    let _ = tx.send(Cmd::ResumeOnLaunch).await;
+                Ok(Some(session)) => {
+                    if queue_is_for(store, session.user_id).await {
+                        let _ = tx.send(Cmd::ResumeOnLaunch).await;
+                    } else {
+                        tracing::info!("no resume at launch: queue of another account");
+                    }
                 }
                 Ok(None) => tracing::info!("no resume at launch: no session"),
                 Err(e) => tracing::warn!("no resume at launch: {e}"),

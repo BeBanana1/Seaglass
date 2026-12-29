@@ -1,7 +1,10 @@
 //! Another account signs in (#408): what plays and the queue were the former one's.
 
+use std::sync::Arc;
+
 use super::actor::{Cmd, Opening, Player};
 use crate::engine::Op;
+use crate::store::Store;
 
 impl Player {
     /// Stops, empties the queue with its history, and saves it at once: `done` runs after the
@@ -9,6 +12,8 @@ impl Player {
     pub(super) async fn forget_account(&mut self, done: impl FnOnce() + Send + 'static) {
         self.end_blind_test().await;
         self.log_forget();
+        // The same track played next is another listen, to announce and count again.
+        self.listen = Default::default();
         // Answers and tries on their way are for the former queue. Paused, nothing loading anymore.
         self.cancel_connection_retry();
         self.preload_req += 1;
@@ -53,6 +58,15 @@ impl Player {
         tracing::info!("queue emptied for another account");
         self.save_now(done);
     }
+}
+
+/// Whether the restored queue is `user`'s. Not when the app was closed in the middle of another
+/// account's sign-in: it is about to be emptied.
+pub(super) async fn queue_is_for(store: Option<Arc<Store>>, user: u64) -> bool {
+    let Some(store) = store else { return true };
+    let ours = tokio::task::spawn_blocking(move || store.is_for(user)).await;
+    // Unreadable: as before the account was noted.
+    ours.is_ok_and(|ours| ours.unwrap_or(true))
 }
 
 /// Asks the player to forget the former account, and waits until it is saved.

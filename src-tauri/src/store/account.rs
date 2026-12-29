@@ -14,12 +14,18 @@ impl Store {
         self.get_setting(KEY_OWNER)
     }
 
+    /// Whether the kept data is `user`'s, or nobody's yet.
+    pub fn is_for(&self, user: u64) -> Result<bool> {
+        Ok(self.owner()?.is_none_or(|owner| owner == user))
+    }
+
     pub fn set_owner(&self, user: u64) -> Result<()> {
         self.set_setting(KEY_OWNER, &user)
     }
 
-    /// `user` takes over from another account: the listening history, the custom smart playlists
-    /// and the settings `forgotten` go, `(key, value)` is saved. All or nothing: an interrupted
+    /// `user` takes over from another account: the listening history, the listens waiting for a
+    /// scrobbling service, the custom smart playlists and the settings `forgotten` go, `(key, value)`
+    /// is saved. All or nothing: an interrupted
     /// clearing starts again at the next launch, since the owner is still the former one.
     pub fn hand_over(
         &self,
@@ -34,7 +40,7 @@ impl Store {
         let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
         let tx = db.conn.transaction()?;
         tx.execute_batch(plays::CLEAR)?;
-        tx.execute("DELETE FROM smart_lists", [])?;
+        tx.execute_batch("DELETE FROM smart_lists; DELETE FROM scrobbles;")?;
         for key in forgotten {
             tx.execute("DELETE FROM kv WHERE key = ?1", [key])?;
         }
@@ -65,8 +71,10 @@ mod tests {
     #[test]
     fn another_account_starts_without_the_listens_and_smart_playlists() {
         let store = Store::in_memory().unwrap();
-        assert_eq!(store.owner().unwrap(), None);
+        assert!(store.owner().unwrap().is_none() && store.is_for(1).unwrap());
         store.set_owner(1).unwrap();
+        assert!(store.is_for(1).unwrap() && !store.is_for(2).unwrap());
+        store.queue_scrobble("lastfm", "{}").unwrap();
         store.set_setting("mine", &"a").unwrap();
         store.set_setting("device", &"b").unwrap();
         play(&store, 1, 10, 1_000);
@@ -90,5 +98,6 @@ mod tests {
         assert_eq!(store.get_setting::<String>("device").unwrap().unwrap(), "b");
         assert!(store.played_track_ids().unwrap().is_empty());
         assert!(store.custom_smart_lists().unwrap().is_empty());
+        assert_eq!(store.scrobble_count("lastfm").unwrap(), 0);
     }
 }

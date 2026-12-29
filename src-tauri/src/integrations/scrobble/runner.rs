@@ -16,6 +16,7 @@ use crate::store::Store;
 use crate::tidal::models::Track;
 
 mod credentials;
+mod leaving;
 mod loading;
 const MIN_BACKOFF: Duration = Duration::from_secs(30);
 const MAX_BACKOFF: Duration = Duration::from_secs(30 * 60);
@@ -178,7 +179,7 @@ impl<B: Backend> Channel<B> {
             // Whose listens wait in the queue: asked now if not read yet (keyring locked at
             // launch).
             let owner = if unread {
-                credentials::load::<B>().map(|saved| saved.map(|(_, user)| user))
+                leaving::load::<B>(store.as_deref()).map(|saved| saved.map(|(_, user)| user))
             } else {
                 Ok(known)
             };
@@ -187,7 +188,11 @@ impl<B: Backend> Channel<B> {
                 None => Ok(()),
             };
             let save = || credentials::save::<B>(token, saved_user.clone());
-            keep_account(owner, &saved_user, clear, save, credentials::forget::<B>)
+            keep_account(owner, &saved_user, clear, save, credentials::forget::<B>)?;
+            if let Some(store) = &store {
+                leaving::replaced(store, B::SERVICE);
+            }
+            Ok(())
         })
         .await?;
         tracing::info!("{} connected", B::NAME);

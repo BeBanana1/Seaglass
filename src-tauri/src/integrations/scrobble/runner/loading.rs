@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use tokio::sync::watch;
 
-use super::{Account, Backend, Channel, blocking, credentials};
+use super::{Account, Backend, Channel, blocking, leaving};
 
 /// New attempts after a failure, on top of the one at each sign-in. Few of them: each may show
 /// the system's unlock prompt.
@@ -125,7 +125,8 @@ impl<B: Backend> Channel<B> {
                 if !self.loading.is_unknown() {
                     return;
                 }
-                match blocking(credentials::load::<B>).await {
+                let store = self.store.get().cloned();
+                match blocking(move || leaving::load::<B>(store.as_deref())).await {
                     Ok(saved) => {
                         if self.loading.adopt(&self.account, saved)
                             && let Err(e) = self.clear_queue().await

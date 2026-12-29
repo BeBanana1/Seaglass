@@ -118,6 +118,35 @@ describe("Shell.start", () => {
     expect(ui.settings.theme).toBe("studio");
   });
 
+  it("restores a session on settings read after it (#408)", async () => {
+    const shell = new Shell();
+    mocks.authStatus.mockResolvedValue(session);
+    ui.settings.pins = [{ kind: "likedTracks" }];
+    const read = pending<typeof ui.settings>();
+    mocks.uiSettings.mockReturnValueOnce(read.promise);
+    const starting = shell.start(null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shell.signedIn || shell.ready).toBe(false);
+    read.resolve({ ...ui.settings, pins: [], sorts: [] });
+    await starting;
+    expect(shell.session).toEqual(session);
+    expect(ui.settings.pins).toEqual([]);
+  });
+
+  it("drops a restore if signed out while its settings are read", async () => {
+    const shell = new Shell();
+    mocks.authStatus.mockResolvedValue(session);
+    const read = pending<typeof ui.settings>();
+    mocks.uiSettings.mockReturnValueOnce(read.promise);
+    await shell.start(copy);
+    await vi.advanceTimersByTimeAsync(0);
+    await shell.logout();
+    read.resolve(ui.settings);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shell.session).toBeNull();
+    expect(shell.signedIn).toBe(false);
+  });
+
   it("signs in even if the settings cannot be read", async () => {
     const shell = new Shell();
     mocks.uiSettings.mockRejectedValueOnce("database locked");

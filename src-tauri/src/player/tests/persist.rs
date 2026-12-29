@@ -3,6 +3,7 @@
 use std::time::Instant;
 
 use super::*;
+use crate::player::account::queue_is_for;
 use crate::player::queue::{Repeat, ShuffleMode};
 use crate::player::sleep::SleepRequest;
 use crate::store::Store;
@@ -151,4 +152,30 @@ async fn a_late_stream_does_not_start_for_another_account() {
     .await;
     assert!(rig.ops().is_empty());
     assert_eq!(rig.shown(), None);
+}
+
+/// The same track, started just as early by both accounts, is announced for each of them.
+#[tokio::test]
+async fn the_same_track_is_a_new_listen_for_another_account() {
+    let (mut rig, _store) = stored(&[1]).await;
+    let (reply, done) = tokio::sync::oneshot::channel();
+    rig.cmd(Cmd::ForgetAccount(reply)).await;
+    done.await.unwrap();
+    rig.forget();
+    rig.pick(&[1], 0).await;
+    rig.resolve().await;
+    rig.opened().await;
+    rig.at(1.0).await;
+    assert_eq!(rig.emitted.take("scrobble-now").len(), 1);
+}
+
+/// Closed in the middle of another account's sign-in: the queue is not resumed at launch.
+#[tokio::test]
+async fn the_queue_of_another_account_does_not_resume() {
+    let store = Arc::new(Store::in_memory().unwrap());
+    assert!(queue_is_for(None, 2).await);
+    assert!(queue_is_for(Some(Arc::clone(&store)), 2).await);
+    store.set_owner(1).unwrap();
+    assert!(queue_is_for(Some(Arc::clone(&store)), 1).await);
+    assert!(!queue_is_for(Some(store), 2).await);
 }

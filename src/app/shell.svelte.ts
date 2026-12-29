@@ -84,14 +84,15 @@ export class Shell {
     const account = this.#account;
     try {
       const restored = await commands.authStatus();
+      // Closed in the middle of a sign-in, the app only clears what the former account left now: read
+      // before the page opens, as in `signIn`.
+      if (restored && account === this.#account) await readAccountSettings();
       if (account !== this.#account) return;
       this.restoreError = null;
       this.#restoreDelay = 5_000;
       if (restored) {
         this.session = restored;
         this.resuming = false;
-        // Closed in the middle of a sign-in, the app only clears what the former account left now.
-        void readAccountSettings();
       } else if (this.resuming) {
         this.loseSession();
       }

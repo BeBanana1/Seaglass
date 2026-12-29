@@ -6,6 +6,8 @@
 //! playlists, queue with its history, Last.fm and ListenBrainz accounts. The copies of the lists
 //! (`snapshots`) go at each sign-out and sign-in.
 
+use std::sync::Arc;
+
 use super::play_stats::blocking;
 use super::{AppState, CmdResult, err, play_history, search_history, settings, shortcuts};
 use crate::integrations::scrobble::{lastfm, listenbrainz};
@@ -37,11 +39,10 @@ pub(super) async fn claim(state: &AppState, user: u64) {
 /// Whose data is kept: `user`'s from now on if nobody is known, as on the first launch of a version
 /// that notes it.
 fn belongs_to_another(store: &Store, user: u64) -> crate::store::Result<bool> {
-    let owner = store.owner()?;
-    if owner.is_none() {
+    if store.owner()?.is_none() {
         store.set_owner(user)?;
     }
-    Ok(owner.is_some_and(|owner| owner != user))
+    Ok(!store.is_for(user)?)
 }
 
 async fn clear_former(state: &AppState, user: u64) -> CmdResult<()> {
@@ -52,12 +53,13 @@ async fn clear_former(state: &AppState, user: u64) -> CmdResult<()> {
     if let Err(e) = crate::player::forget_account(&state.player).await {
         tracing::warn!("queue of the former account not emptied: {e}");
     }
-    if let Err(e) = lastfm::disconnect().await {
-        tracing::warn!("Last.fm account of the former account still connected: {e}");
-    }
-    if let Err(e) = listenbrainz::disconnect().await {
-        tracing::warn!("ListenBrainz account of the former account still connected: {e}");
-    }
+    // Both, even if the first one fails. A locked keyring is not an error here: keeping the former
+    // owner for it would clear the data of the new one at each launch.
+    let left = (
+        lastfm::leave(Arc::clone(&store)).await,
+        listenbrainz::leave(Arc::clone(&store)).await,
+    );
+    left.0.and(left.1)?;
     // Neither a change of the settings nor an import of the history in the middle.
     let _settings = settings::UI_SETTINGS_LOCK.lock().await;
     let _history = play_history::REWRITE_LOCK.lock().await;
