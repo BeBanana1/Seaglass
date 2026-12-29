@@ -218,6 +218,14 @@
   });
 
   const route = $derived(current());
+
+  /** Where the name in the header leads (#484): signed out, there is no home page. */
+  const brandTarget = $derived(shell.signedIn ? t.common.nav.home : t.common.signInPage);
+
+  // gitea#399: on April 1st, the version is written in Roman numerals.
+  const version = $derived(
+    `v${eggs.date === "aprilFools" ? romanVersion(__APP_VERSION__) : __APP_VERSION__}`,
+  );
 </script>
 
 <svelte:window
@@ -254,11 +262,32 @@
       {/if}
       <!-- Name and version on the same baseline, centered together on the buttons (gitea#183). -->
       <span class="wordmark">
-        <span class="brand display">Seaglass<EggMark /></span>
-        <!-- gitea#399: on April 1st, the version is written in Roman numerals. -->
-        <span class="version mono">
-          v{eggs.date === "aprilFools" ? romanVersion(__APP_VERSION__) : __APP_VERSION__}
-        </span>
+        <!-- Shortcuts to Home and About (#484). Plain text on the sign-in page, which the name would
+             lead to, and on Android, where two targets do not fit in the bar. -->
+        {#if !platform.mobile && (shell.signedIn || route.name === "settings")}
+          <button
+            class="brand display"
+            onclick={shell.goHome}
+            aria-label={t.common.brandLabel(brandTarget)}
+            title={brandTarget}
+          >
+            Seaglass<EggMark />
+          </button>
+        {:else}
+          <span class="brand display">Seaglass<EggMark /></span>
+        {/if}
+        {#if platform.mobile}
+          <span class="version mono">{version}</span>
+        {:else}
+          <button
+            class="version mono"
+            onclick={() => openSettings("about")}
+            aria-label={t.common.versionLabel(version)}
+            title={t.common.versionHint}
+          >
+            {version}
+          </button>
+        {/if}
         {#if eggs.date === "groundhog"}<span class="version mono egg-note">
             {t.eggs.groundhog}
           </span>{/if}
@@ -683,8 +712,30 @@
   }
 
   .version {
+    position: relative;
     font-size: 11px;
     color: var(--text-muted);
+  }
+
+  /* Same look as the text they replace (#484). */
+  .wordmark button {
+    padding: 0;
+  }
+
+  /* Easier to aim at than the text alone. `::after` belongs to the themes. */
+  .wordmark button::before {
+    content: "";
+    position: absolute;
+    inset: -6px -5px;
+  }
+
+  /* Not the color: some themes fill the name with a gradient. */
+  button.brand:hover {
+    opacity: 0.8;
+  }
+
+  button.version:hover {
+    color: var(--text);
   }
 
   .actions {
