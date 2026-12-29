@@ -2,7 +2,7 @@
   // Next track in the player bar (#444): one line under the artists, or a block with its cover next
   // to the current track where the column has room. The bar holds both, the width of its left column
   // (the `now` container of `PlayerBar`) shows one.
-  import { coverSmall, fullTitle } from "../lib/format";
+  import { artistNames, coverSmall, fullTitle } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
   import type { NextInBar } from "../lib/nextInBar";
   import Icon from "./Icon.svelte";
@@ -20,13 +20,10 @@
   } = $props();
 
   const title = $derived(fullTitle(next.track));
-  const artists = $derived(next.track.artists.map((a) => a.name).join(", "));
+  const artists = $derived(artistNames(next.track));
+  const name = $derived(artists ? `${title} – ${artists}` : title);
   /** Whole text, for the tooltip and screen readers: the icon says "next" to the eye only. */
-  const text = $derived(
-    next.suggested
-      ? t.player.suggestedInBar(`${title} – ${artists}`)
-      : t.player.nextInBar(`${title} – ${artists}`),
-  );
+  const text = $derived(next.suggested ? t.player.suggestedInBar(name) : t.player.nextInBar(name));
 </script>
 
 {#if block}
@@ -38,13 +35,15 @@
     <span class="next-text">
       <span class="next-label">{next.suggested ? t.player.suggestion : t.player.upNext}</span>
       <span class="next-title">{title}</span>
-      <span class="next-artists">{artists}</span>
+      {#if artists}<span class="next-artists">{artists}</span>{/if}
     </span>
   </button>
 {:else}
   <button class="next-track" onclick={onOpen} title={text} aria-label={text}>
     <Icon name={next.suggested ? "sparkle" : "next"} size={12} />
-    <span class="next-line"><span class="next-title">{title}</span> – {artists}</span>
+    <span class="next-line">
+      <span class="next-title">{title}</span>{artists ? ` – ${artists}` : ""}
+    </span>
   </button>
 {/if}
 
@@ -67,11 +66,14 @@
     padding: 0;
   }
 
+  /* Never shrinks: next to a long current title it lost as much of its width as the title did, but
+     its cover cannot give any, so its text vanished. The cap leaves the title the larger share. */
   .next-block {
     display: none;
+    flex-shrink: 0;
     align-items: center;
     gap: 10px;
-    max-width: 45%;
+    max-width: 42%;
     margin-left: 4px;
     padding: 0 0 0 16px;
     border-left: 1px solid var(--border);
