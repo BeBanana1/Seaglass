@@ -7,22 +7,21 @@ import {
   type GlobalShortcuts,
   type HomeSection,
   type Motion,
+  type NowPlayingPanel,
   type Pin,
   type Theme,
   type TrackSort,
   type UiSettings,
 } from "../ipc";
 import { motionReduced } from "../motion";
+import { platform } from "../platform.svelte";
 import { toggleFavorite } from "../themes";
-
-/** Side panels of the "Now playing" view: queue, lyrics, or both side by side (wide window
- *  only, gitea#119; elsewhere "both" shows the lyrics). */
-export type NowPlayingPanel = "queue" | "lyrics" | "both" | null;
 
 export const ui = $state<{
   settings: UiSettings;
-  /** Panel open in the "Now playing" view (remembered for the session). */
-  nowPlayingPanel: NowPlayingPanel;
+  /** Panel open in the "Now playing" view, `null` for none: the saved one on desktop (#473), for
+   *  as long as the view is open on Android. */
+  nowPlayingPanel: NowPlayingPanel | null;
 }>({
   settings: {
     theme: "seaglass",
@@ -44,6 +43,7 @@ export const ui = $state<{
     releaseNotifications: false,
     remoteVolumeKeys: false,
     showNextTrack: false,
+    nowPlayingPanel: null,
   },
   nowPlayingPanel: null,
 });
@@ -115,6 +115,8 @@ export async function initUi() {
     unread = true;
     console.warn("interface settings", e);
   }
+  // Android: "Now playing" always opens on the cover, which a panel would replace.
+  if (!platform.mobile) ui.nowPlayingPanel = ui.settings.nowPlayingPanel;
   apply();
   reducedMotion?.addEventListener("change", applyMotion);
 }
@@ -279,6 +281,14 @@ export function setEasterEggs(easterEggs: boolean) {
 /** The next track in the player bar (#444, desktop). */
 export function setShowNextTrack(showNextTrack: boolean) {
   return updateUiSettings({ showNextTrack });
+}
+
+/** Opens or closes the panels of "Now playing", which come back at the next launch (#473, desktop).
+ *  A refused save only means that they will not. */
+export async function setNowPlayingPanel(nowPlayingPanel: NowPlayingPanel | null) {
+  ui.nowPlayingPanel = nowPlayingPanel;
+  if (platform.mobile) return;
+  await updateUiSettings({ nowPlayingPanel }).catch((e) => console.warn("panel not saved", e));
 }
 
 /** Content filter (gitea#368), applied by the backend to the lists loaded afterwards. */

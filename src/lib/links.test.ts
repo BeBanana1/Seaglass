@@ -15,10 +15,19 @@ vi.mock("./ipc", () => ({
 vi.mock("./stores/nav.svelte", () => ({ go: mocks.go }));
 vi.mock("./stores/toasts.svelte", () => ({ pushToast: mocks.pushToast }));
 
-const { openSharedLink, openTidalLink } = await import("./links");
+const { isWebLink, openSharedLink, openTidalLink } = await import("./links");
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+describe("isWebLink", () => {
+  it("tells an address from a search", () => {
+    expect(isWebLink("https://tidal.com/album/1")).toBe(true);
+    expect(isWebLink("  HTTP://example.com")).toBe(true);
+    expect(isWebLink("https")).toBe(false);
+    expect(isWebLink("tidal https://tidal.com/album/1")).toBe(false);
+  });
 });
 
 describe("openTidalLink", () => {

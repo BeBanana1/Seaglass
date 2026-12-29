@@ -30,7 +30,8 @@ const LYRIC_VERSES = [
 
 function mockLyrics(trackId: number): Lyrics | null {
   const mode = params.get("lyrics");
-  if (mode === "none") return null;
+  // `?lyrics=some`: one track in two has some (#473).
+  if (mode === "none" || (mode === "some" && trackId % 2 === 0)) return null;
   const lines = [...LYRIC_VERSES, LYRIC_VERSES[1]].flat();
   if (mode === "plain") {
     return { trackId, provider: "MUSIXMATCH", rtl: false, text: { kind: "plain", lines } };

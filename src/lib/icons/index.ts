@@ -23,7 +23,13 @@ const sets: Record<IconFamily, RawIconMap> = {
   bold: boldIcons,
 };
 
-const SOLID_ONLY: readonly string[] = ["play", "pause", "sparkle"] satisfies SolidOnlyIcon[];
+const SOLID_ONLY: readonly string[] = [
+  "next",
+  "pause",
+  "play",
+  "previous",
+  "sparkle",
+] satisfies SolidOnlyIcon[];
 
 /** Drawn solid (`fill`) whatever the theme. */
 export function isSolidOnly(name: IconName): name is SolidOnlyIcon {

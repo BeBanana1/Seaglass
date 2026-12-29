@@ -8,6 +8,7 @@
   import { setAlbumColor } from "../lib/albumColor";
   import { followPosition, initPlayer, player } from "../lib/stores/player.svelte";
   import { initLikes, loadLikes } from "../lib/stores/likes.svelte";
+  import { initQueue } from "../lib/stores/queue.svelte";
   import { initUi } from "../lib/stores/ui.svelte";
   import { initLanguage, t } from "../lib/i18n.svelte";
   import { coverSmall, fullTitle } from "../lib/format";
@@ -15,6 +16,7 @@
   import Icon from "../components/Icon.svelte";
   import LikeButton from "../components/LikeButton.svelte";
   import Lyrics from "../components/Lyrics.svelte";
+  import SuggestionMark from "../components/SuggestionMark.svelte";
 
   let onTop = $state(true);
   let ratio = $state(0);
@@ -44,7 +46,7 @@
       if (alive && !changed) placeLyrics(side);
     })();
     void (async () => {
-      await Promise.all([initLanguage(), initUi(), initPlayer(), initLikes()]);
+      await Promise.all([initLanguage(), initUi(), initPlayer(), initQueue(), initLikes()]);
       if (!alive) return;
       void loadLikes();
       const top = await commands.miniPlayerOnTop().catch(() => true);
@@ -108,7 +110,7 @@
           {#if track}
             <span class="title" data-tauri-drag-region>{fullTitle(track)}</span>
             <span class="artist" data-tauri-drag-region>
-              {track.artists.map((a) => a.name).join(", ")}
+              <SuggestionMark />{track.artists.map((a) => a.name).join(", ")}
             </span>
           {:else}
             <span class="artist" data-tauri-drag-region>{t.player.nothingPlaying}</span>

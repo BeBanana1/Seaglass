@@ -8,18 +8,19 @@
   import { feed } from "../lib/stores/feed.svelte";
   import Icon from "./Icon.svelte";
 
-  type EntryKey = keyof typeof t.common.nav;
-
-  const entries: { key: EntryKey; route: Route; match: Route["name"][] }[] = [
+  // The settings and the search are in the header (#466, #467).
+  const entries: {
+    key: "home" | "feed" | "library";
+    route: Route;
+    match: Route["name"][];
+  }[] = [
     { key: "home", route: { name: "home" }, match: ["home"] },
     { key: "feed", route: { name: "feed" }, match: ["feed"] },
-    { key: "search", route: { name: "search" }, match: ["search"] },
     {
       key: "library",
       route: { name: "library", tab: "playlists" },
       match: ["library", "stats", "recap", "smart", "customSmart", "folder"],
     },
-    { key: "settings", route: { name: "settings", section: "appearance" }, match: ["settings"] },
   ];
 
   const route = $derived(current());
@@ -53,13 +54,14 @@
 
 <nav class="sidebar-nav">
   {#each entries as entry (entry.key)}
+    {@const active = entry.match.includes(route.name)}
     <button
-      class:active={entry.match.includes(route.name)}
-      class:settings={entry.route.name === "settings"}
-      aria-current={entry.match.includes(route.name) && !pinCurrent ? "page" : undefined}
+      class:active
+      aria-current={active && !pinCurrent ? "page" : undefined}
       onclick={() => replace(entry.route)}
     >
-      {t.common.nav[entry.key]}
+      <Icon name={entry.key} size={18} filled={active} />
+      <span class="nav-label">{t.common.nav[entry.key]}</span>
       {#if entry.key === "feed" && feed.unseen > 0}
         <!-- The bare number reads as "Feed 1": a screen reader gets "1 new" instead. -->
         <span class="nav-badge" title={t.views.feed.unseen(feed.unseen)}>
@@ -120,6 +122,17 @@
     background: var(--bg-hover);
   }
 
+  nav > button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .nav-label {
+    flex: 1;
+    min-width: 0;
+  }
+
   button.active {
     color: var(--text);
     background: var(--bg-raised);
@@ -127,7 +140,7 @@
 
   /* Feed news not yet seen (gitea#415). */
   .nav-badge {
-    float: right;
+    flex: none;
     min-width: 18px;
     padding: 1px 6px;
     box-sizing: border-box;
@@ -140,12 +153,7 @@
     background: var(--accent);
   }
 
-  /* Settings at the bottom of the bar, away from the catalog navigation. */
-  button.settings {
-    margin-top: auto;
-  }
-
-  /* The pins scroll on their own: the bar keeps Settings at the bottom. */
+  /* The pins scroll on their own: the entries stay in view. */
   .pins {
     display: flex;
     flex-direction: column;

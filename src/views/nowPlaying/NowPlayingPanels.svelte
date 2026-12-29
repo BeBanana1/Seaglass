@@ -45,6 +45,7 @@
               compact
               actions={false}
               note={i === suggestedAt ? t.player.suggestion : undefined}
+              noteIcon="sparkle"
               onPlay={() => onPlayUpNext(i, next)}
             />
           {/each}

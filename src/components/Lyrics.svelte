@@ -2,8 +2,9 @@
   // Lyrics of the current track (gitea#5). Timestamped: the current line follows the
   // interpolated position (like the progress bar) and stays centered; click = go to the line.
   // Without timestamps: plain text.
-  import { commands, type Lyrics, type TrackId } from "../lib/ipc";
-  import { followPosition, player } from "../lib/stores/player.svelte";
+  import { commands } from "../lib/ipc";
+  import { followLyrics, lyrics as store, lyricsTrack } from "../lib/stores/lyrics.svelte";
+  import { followPosition } from "../lib/stores/player.svelte";
   import {
     followRemotePosition,
     remoteControl,
@@ -21,37 +22,21 @@
   /** Time during which automatic following pauses after a manual scroll. */
   const MANUAL_SCROLL_PAUSE_MS = 4000;
 
-  let lyrics = $state<Lyrics | null>(null);
-  let status = $state<"loading" | "ready" | "error">("loading");
   let active = $state(-1);
   let scroller = $state<HTMLElement>();
   let manualUntil = 0;
 
-  const trackId = $derived(
-    remoteControl.isComputer ? (remoteControl.view?.now?.id ?? null) : player.currentTrackId,
-  );
+  followLyrics();
+  const trackId = $derived(lyricsTrack());
+  const lyrics = $derived(store.found);
+  const status = $derived(store.status);
   const synced = $derived(lyrics?.text.kind === "synced" ? lyrics.text.lines : null);
 
-  // One request per track; a response that arrives after a track change is ignored.
-  let requested: TrackId | null = null;
+  // Another track: nothing left of the place reached in the one before.
   $effect(() => {
-    const id = trackId;
-    requested = id;
-    lyrics = null;
+    void trackId;
     active = -1;
     manualUntil = 0;
-    if (id === null) return;
-    status = "loading";
-    commands.lyrics(id).then(
-      (l) => {
-        if (requested !== id) return;
-        lyrics = l;
-        status = "ready";
-      },
-      () => {
-        if (requested === id) status = "error";
-      },
-    );
   });
 
   /** Last line started at `ms` (binary search), -1 before the first. */

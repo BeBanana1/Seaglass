@@ -28,7 +28,9 @@ const {
   setAccent,
   setContentFilter,
   toggleFavoriteTheme,
+  setNowPlayingPanel,
 } = await import("./ui.svelte");
+const { platform } = await import("../platform.svelte");
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const sent = (call: number) => mocks.setUiSettings.mock.calls[call][0] as UiSettings;
@@ -124,6 +126,49 @@ describe("settings that could not be read at launch (#350)", () => {
     };
     expect(mocks.setUiSettings).toHaveBeenLastCalledWith(all);
     expect(ui.settings).toEqual(all);
+  });
+});
+
+describe("panels of Now playing (#473)", () => {
+  beforeEach(() => {
+    const root = { dataset: {}, style: { setProperty() {}, removeProperty() {} } };
+    vi.stubGlobal("document", { documentElement: root });
+    ui.nowPlayingPanel = null;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    platform.mobile = false;
+  });
+
+  it("come back at launch on desktop, not on Android", async () => {
+    const saved: UiSettings = { ...ui.settings, nowPlayingPanel: "lyrics" };
+    mocks.uiSettings.mockResolvedValue(saved);
+    platform.mobile = true;
+    await initUi();
+    expect(ui.nowPlayingPanel).toBe(null);
+    platform.mobile = false;
+    await initUi();
+    expect(ui.nowPlayingPanel).toBe("lyrics");
+  });
+
+  it("are saved when opened or closed on desktop, not on Android", async () => {
+    await setNowPlayingPanel("both");
+    expect(sent(0).nowPlayingPanel).toBe("both");
+    await setNowPlayingPanel(null);
+    expect(sent(1).nowPlayingPanel).toBe(null);
+    platform.mobile = true;
+    await setNowPlayingPanel("queue");
+    expect(ui.nowPlayingPanel).toBe("queue");
+    expect(mocks.setUiSettings).toHaveBeenCalledTimes(2);
+  });
+
+  it("open even if the choice cannot be saved", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mocks.setUiSettings.mockRejectedValueOnce("locked");
+    await setNowPlayingPanel("lyrics");
+    expect(ui.nowPlayingPanel).toBe("lyrics");
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
 

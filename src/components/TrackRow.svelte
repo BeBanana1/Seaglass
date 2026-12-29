@@ -11,7 +11,7 @@
   } from "../lib/stores/menu.svelte";
   import { trackMenu } from "../lib/trackMenu";
   import { enqueueTrack } from "../lib/enqueueTrack";
-  import Icon from "./Icon.svelte";
+  import Icon, { type IconName } from "./Icon.svelte";
   import LaterRowButton from "./LaterRowButton.svelte";
   import LikeButton from "./LikeButton.svelte";
   import NowBars from "./NowBars.svelte";
@@ -39,6 +39,7 @@
     addedBy,
     laterButton = false,
     note,
+    noteIcon,
     place,
     selected = false,
     selecting = false,
@@ -75,6 +76,7 @@
     laterButton?: boolean;
     /** Short note under the artists (listen count from the statistics, gitea#326). */
     note?: string;
+    noteIcon?: IconName;
     /** Place in a list whose rows are not all in the page (#345), for screen readers. */
     place?: { index: number; of: number };
     /** Track checked in the multiple selection (gitea#332). */
@@ -236,7 +238,9 @@
               </button>{:else}<span>{artist.name}</span>{/if}{/each}{/if}
       </span>{/if}
     {#if addedBy}<span class="added-by">{t.jam.addedBy(addedBy)}</span>{/if}
-    {#if note}<span class="note">{note}</span>{/if}
+    {#if note}<span class="note">
+        {#if noteIcon}<Icon name={noteIcon} size={12} />{/if}{note}
+      </span>{/if}
   </div>
   {#if !compact && !platform.mobile}
     <span class="album">
@@ -491,6 +495,9 @@
   }
 
   .note {
+    display: flex;
+    align-items: center;
+    gap: 4px;
     font-size: 12px;
     color: var(--text-muted);
   }

@@ -30,22 +30,20 @@ import info from "@phosphor-icons/core/assets/light/info-light.svg?raw";
 import jam from "@phosphor-icons/core/assets/light/users-light.svg?raw";
 import library from "@phosphor-icons/core/assets/light/books-light.svg?raw";
 import link from "@phosphor-icons/core/assets/light/link-light.svg?raw";
-import lyrics from "@phosphor-icons/core/assets/light/microphone-light.svg?raw";
+import lyrics from "@phosphor-icons/core/assets/light/chat-centered-text-light.svg?raw";
 import miniPlayer from "@phosphor-icons/core/assets/light/picture-in-picture-light.svg?raw";
 import moon from "@phosphor-icons/core/assets/light/moon-light.svg?raw";
 import more from "@phosphor-icons/core/assets/light/dots-three-light.svg?raw";
-import next from "@phosphor-icons/core/assets/light/skip-forward-light.svg?raw";
 import pin from "@phosphor-icons/core/assets/light/push-pin-light.svg?raw";
 import playlistAdd from "@phosphor-icons/core/assets/light/list-plus-light.svg?raw";
 import playNext from "@phosphor-icons/core/assets/light/queue-light.svg?raw";
-import previous from "@phosphor-icons/core/assets/light/skip-back-light.svg?raw";
 import queue from "@phosphor-icons/core/assets/light/playlist-light.svg?raw";
 import quiz from "@phosphor-icons/core/assets/light/question-light.svg?raw";
 import radio from "@phosphor-icons/core/assets/light/broadcast-light.svg?raw";
 import remove from "@phosphor-icons/core/assets/light/minus-light.svg?raw";
 import repeat from "@phosphor-icons/core/assets/light/repeat-light.svg?raw";
 import search from "@phosphor-icons/core/assets/light/magnifying-glass-light.svg?raw";
-import settings from "@phosphor-icons/core/assets/light/sliders-horizontal-light.svg?raw";
+import settings from "@phosphor-icons/core/assets/light/gear-six-light.svg?raw";
 import shuffle from "@phosphor-icons/core/assets/light/shuffle-light.svg?raw";
 import sort from "@phosphor-icons/core/assets/light/sort-ascending-light.svg?raw";
 import star from "@phosphor-icons/core/assets/light/star-light.svg?raw";
@@ -89,11 +87,9 @@ export const lightIcons: RawIconMap = {
   miniPlayer,
   moon,
   more,
-  next,
   pin,
   playlistAdd,
   playNext,
-  previous,
   queue,
   quiz,
   radio,

@@ -152,6 +152,23 @@ pub struct UiSettings {
     pub remote_volume_keys: bool,
     /// Desktop (#444): the next track under the current one in the player bar. Off by default.
     pub show_next_track: bool,
+    /// Desktop (#473): panels open in "Now playing", as they were left. None by default.
+    pub now_playing_panel: Option<NowPlayingPanel>,
+}
+
+/// Side panels of "Now playing"; `Both` side by side in a wide window only (gitea#119), elsewhere it
+/// shows the lyrics.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub enum NowPlayingPanel {
+    Queue,
+    Lyrics,
+    Both,
 }
 
 /// `System` follows the system's "reduce animations" (`prefers-reduced-motion`).
@@ -549,6 +566,28 @@ mod tests {
     }
 
     /// Settings saved before the customizable home page stay readable.
+    #[test]
+    fn no_panel_of_now_playing_until_one_was_opened() {
+        let panel = |json: &str| {
+            let read: UiSettings = serde_json::from_str(json).unwrap();
+            let kept = serde_json::to_string(&read).unwrap();
+            assert_eq!(serde_json::from_str::<UiSettings>(&kept).unwrap(), read);
+            read.now_playing_panel
+        };
+        assert_eq!(panel("{}"), None);
+        assert_eq!(panel(r#"{"nowPlayingPanel":null}"#), None);
+        for (name, expected) in [
+            ("queue", NowPlayingPanel::Queue),
+            ("lyrics", NowPlayingPanel::Lyrics),
+            ("both", NowPlayingPanel::Both),
+        ] {
+            assert_eq!(
+                panel(&format!(r#"{{"nowPlayingPanel":"{name}"}}"#)),
+                Some(expected)
+            );
+        }
+    }
+
     #[test]
     fn home_layout_defaults_and_round_trips() {
         let s: UiSettings = serde_json::from_str(r#"{"theme":"atelier"}"#).unwrap();

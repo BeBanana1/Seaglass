@@ -14,7 +14,7 @@ use crate::i18n::trf;
 #[cfg(not(all(test, desktop)))]
 use crate::integrations::scrobble;
 use crate::store::Store;
-use crate::tidal::models::{RadioSeed, Track};
+use crate::tidal::models::{RadioSeed, Track, TrackId};
 
 /// Minimum interval between two events that only change `time_pos` (~4 Hz).
 const TIME_EMIT_INTERVAL: Duration = Duration::from_millis(250);
@@ -108,6 +108,7 @@ impl Player {
             radio: queue.radio().and_then(|id| self.tidal.cache.get(id)),
             source: self.play_source(),
             suggested_now: queue.suggestion_playing(),
+            suggested_from: self.suggested_from(),
             suggested_next,
         }
     }
@@ -117,23 +118,38 @@ impl Player {
     fn play_source(&self) -> Option<PlaySource> {
         let queue = self.main_queue();
         match queue.radio_playing() {
-            Some(seed) => self.tidal.cache.get(seed).map(|track| PlaySource::Radio {
-                seed: RadioSeed::Track,
-                id: seed.0,
-                title: trf!("Radio de {}", "{} radio", track.title),
-            }),
+            Some(seed) => self.radio_source(seed),
             None => queue.source().cloned(),
         }
+    }
+
+    /// "Suggested while playing" (#476): the list the current suggestion was made for.
+    fn suggested_from(&self) -> Option<PlaySource> {
+        let queue = self.main_queue();
+        match queue.radio() {
+            Some(seed) if queue.suggested_here() => self.radio_source(seed),
+            _ => queue.suggested_from().cloned(),
+        }
+    }
+
+    /// The automatic radio of the track `seed`.
+    fn radio_source(&self, seed: TrackId) -> Option<PlaySource> {
+        self.tidal.cache.get(seed).map(|track| PlaySource::Radio {
+            seed: RadioSeed::Track,
+            id: seed.0,
+            title: trf!("Radio de {}", "{} radio", track.title),
+        })
     }
 
     pub(super) fn emit(&mut self) {
         let playing = self.blind.is_some();
         let queue = self.main_queue();
         let (shuffle, repeat) = (queue.shuffle(), queue.repeat());
-        let suggests = queue.takes_suggestions().then(|| queue.suggests());
+        let (suggestions, only_for) = (queue.suggests(), queue.suggestions_only_for());
         let s = &mut self.state;
         s.shuffle = shuffle;
-        s.suggestions = suggests;
+        s.suggestions = suggestions;
+        s.suggestions_only_for = only_for;
         s.repeat = repeat;
         // Blind test: Previous replays the clip, Next skips the round.
         s.has_previous = playing || self.queue.has_previous();

@@ -60,6 +60,11 @@
   color: var(--accent);
 }
 
+/* Straight, for the corners cut by `--control-clip` to show. */
+:root[data-theme="onboard"] .search-hint {
+  border-radius: 0;
+}
+
 :root[data-theme="onboard"] .badge {
   border-radius: 0;
   color: #0b0c0b;

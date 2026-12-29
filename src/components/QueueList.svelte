@@ -13,6 +13,7 @@
   import { eggs } from "../lib/eggs/eggs.svelte";
   import { keyboardMove, Reorder } from "../lib/reorder.svelte";
   import { sameButton, type RowButtons } from "../lib/rowFocus";
+  import { suggestionPlaying } from "../lib/suggestions";
   import { touchReorder } from "../lib/touch-reorder";
   import { platform } from "../lib/platform.svelte";
   import { guestOf } from "../lib/stores/jam.svelte";
@@ -204,7 +205,8 @@
         active
         compact
         actions={false}
-        note={!isRemote && queue.view.suggestedNow ? t.player.suggestion : undefined}
+        note={suggestionPlaying() ? t.player.suggestion : undefined}
+        noteIcon="sparkle"
       />
     </div>
   {/if}
@@ -276,6 +278,7 @@
           compact
           actions={suggested}
           note={suggested ? t.player.suggestion : undefined}
+          noteIcon="sparkle"
           onPlay={() => play("upcoming", i, track)}
           onRemove={suggested ? () => removeSuggestion(track) : undefined}
         />

@@ -80,16 +80,20 @@ test("a setting changes from the Settings page", async () => {
   assert.equal(await english.getAttribute("aria-checked"), "true");
 });
 
-test("a search returns results", async () => {
-  for (const button of await app.$$("nav button")) {
-    if ((await button.getText()) === "Search") {
-      await button.click();
-      break;
-    }
-  }
+test("a search from the header returns results", async () => {
+  await (await app.$("header .search-hint")).click();
+  const palette = await app.$(".palette-input");
+  await palette.waitForDisplayed();
+  await palette.setValue("tide");
+  // The results push the last row down: click once they are there.
+  await until(
+    async () => (await texts(".palette-list .palette-section")).length > 0,
+    "no result in the palette",
+  );
+  await (await app.$(".palette-row.all")).click();
   const input = await app.$('main input[type="search"]');
   await input.waitForDisplayed();
-  await input.setValue("tide");
+  assert.equal(await input.getValue(), "tide");
   await until(
     async () => (await texts("main .row .title")).some((t) => t.startsWith("Sea Glass")),
     "no track in the search results",

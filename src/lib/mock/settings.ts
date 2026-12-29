@@ -53,6 +53,7 @@ export let ui: UiSettings = {
   jam: params.get("jam") !== "off",
   releaseNotifications: false,
   remoteVolumeKeys: false,
+  nowPlayingPanel: null,
   // `?nexttrack=1`: the next track in the player bar (#444).
   showNextTrack: params.has("nexttrack"),
 };

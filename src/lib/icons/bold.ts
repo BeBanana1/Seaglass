@@ -30,22 +30,20 @@ import info from "@phosphor-icons/core/assets/bold/info-bold.svg?raw";
 import jam from "@phosphor-icons/core/assets/bold/users-bold.svg?raw";
 import library from "@phosphor-icons/core/assets/bold/books-bold.svg?raw";
 import link from "@phosphor-icons/core/assets/bold/link-bold.svg?raw";
-import lyrics from "@phosphor-icons/core/assets/bold/microphone-bold.svg?raw";
+import lyrics from "@phosphor-icons/core/assets/bold/chat-centered-text-bold.svg?raw";
 import miniPlayer from "@phosphor-icons/core/assets/bold/picture-in-picture-bold.svg?raw";
 import moon from "@phosphor-icons/core/assets/bold/moon-bold.svg?raw";
 import more from "@phosphor-icons/core/assets/bold/dots-three-bold.svg?raw";
-import next from "@phosphor-icons/core/assets/bold/skip-forward-bold.svg?raw";
 import pin from "@phosphor-icons/core/assets/bold/push-pin-bold.svg?raw";
 import playlistAdd from "@phosphor-icons/core/assets/bold/list-plus-bold.svg?raw";
 import playNext from "@phosphor-icons/core/assets/bold/queue-bold.svg?raw";
-import previous from "@phosphor-icons/core/assets/bold/skip-back-bold.svg?raw";
 import queue from "@phosphor-icons/core/assets/bold/playlist-bold.svg?raw";
 import quiz from "@phosphor-icons/core/assets/bold/question-bold.svg?raw";
 import radio from "@phosphor-icons/core/assets/bold/broadcast-bold.svg?raw";
 import remove from "@phosphor-icons/core/assets/bold/minus-bold.svg?raw";
 import repeat from "@phosphor-icons/core/assets/bold/repeat-bold.svg?raw";
 import search from "@phosphor-icons/core/assets/bold/magnifying-glass-bold.svg?raw";
-import settings from "@phosphor-icons/core/assets/bold/sliders-horizontal-bold.svg?raw";
+import settings from "@phosphor-icons/core/assets/bold/gear-six-bold.svg?raw";
 import shuffle from "@phosphor-icons/core/assets/bold/shuffle-bold.svg?raw";
 import sort from "@phosphor-icons/core/assets/bold/sort-ascending-bold.svg?raw";
 import star from "@phosphor-icons/core/assets/bold/star-bold.svg?raw";
@@ -89,11 +87,9 @@ export const boldIcons: RawIconMap = {
   miniPlayer,
   moon,
   more,
-  next,
   pin,
   playlistAdd,
   playNext,
-  previous,
   queue,
   quiz,
   radio,

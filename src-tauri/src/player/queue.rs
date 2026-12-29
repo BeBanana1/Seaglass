@@ -73,6 +73,10 @@ pub struct Queue {
     /// (`migrate_suggests`).
     #[serde(default)]
     suggests_in_order: bool,
+    /// The choice made for the album, mix or radio that plays, and for it only (#475): it goes away
+    /// with it. An older version ignores it, and plays the list without suggestions.
+    #[serde(default)]
+    suggests_here: Option<bool>,
     /// Track whose radio extends the exhausted queue (gitea#78); cleared by a new context.
     #[serde(default)]
     radio: Option<TrackId>,
@@ -131,10 +135,11 @@ impl Queue {
             self.suggestions.same_list(&tracks);
         } else {
             self.suggestions = Suggestions::new_list();
+            self.suggests_here = None;
         }
         self.source = source;
         if let Some(on) = shuffle {
-            // An album takes suggestions once shuffled, counted from the track that starts here.
+            // An album may get suggestions once shuffled, counted from the track that starts here.
             self.change_shuffle(on);
         }
         self.order = (0..tracks.len()).collect();
@@ -153,7 +158,8 @@ impl Queue {
 
     /// On: Fisher-Yates over the other tracks, current track first.
     /// Off: original order, cursor put back on the current track.
-    /// Suggestions go on the same way, except on an album, which takes some only when shuffled.
+    /// Suggestions go on the same way, except on an album without a choice of its own, which follows
+    /// the general one only when shuffled.
     pub fn set_shuffle(&mut self, on: bool, rng: &mut impl Rng) {
         if on == self.shuffle {
             return;
@@ -174,9 +180,9 @@ impl Queue {
 
     /// Turns the choice itself on or off, the play order being drawn by the caller.
     fn change_shuffle(&mut self, on: bool) {
-        let took_suggestions = self.takes_suggestions();
+        let suggested = self.suggests();
         self.shuffle = on;
-        if self.takes_suggestions() != took_suggestions {
+        if self.suggests() != suggested {
             self.suggestions.restart();
         }
     }
@@ -261,6 +267,7 @@ impl Queue {
         self.pos = 0;
         self.radio = None;
         self.source = None;
+        self.suggests_here = None;
         self.suggestions = Suggestions::default();
         self.detach_history();
         if let Some(cur) = &mut self.current
@@ -293,6 +300,13 @@ impl Queue {
         self.current
             .filter(|c| c.in_context())
             .and(self.source.as_ref())
+    }
+
+    /// Source of the list the current track was suggested for (#476). `None` if it is not a
+    /// suggestion, if the list has no source, or if it was suggested for an earlier list: the one
+    /// that plays now has nothing to do with it.
+    pub fn suggested_from(&self) -> Option<&PlaySource> {
+        self.source.as_ref().filter(|_| self.suggested_here())
     }
 
     /// Starting track of the automatic radio when the current track comes from it (gitea#78, gitea#124).
@@ -338,6 +352,7 @@ impl Queue {
         self.pos = 0;
         self.radio = Some(seed);
         self.source = None;
+        self.suggests_here = None;
         self.suggestions = Suggestions::new_list();
         self.detach_history();
         self.current = Some(Entry::from_context(seed, 0));
@@ -615,7 +630,7 @@ mod check;
 mod entry;
 mod suggest;
 
-pub use suggest::{Offered, Wanted};
+pub use suggest::{Offered, SuggestionsFor, Wanted};
 
 #[cfg(test)]
 mod tests;

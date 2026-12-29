@@ -43,6 +43,20 @@ struct Reserve {
     asked: Option<TrackId>,
 }
 
+/// List whose suggestions are a choice of its own (#475).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub enum SuggestionsFor {
+    Album,
+    Mix,
+    Radio,
+}
+
 /// What to ask TIDAL for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wanted {
@@ -125,32 +139,50 @@ impl Queue {
         self.current.is_some_and(Entry::suggested)
     }
 
-    /// Suggestions were chosen, for this list or for the next one that takes some.
+    /// The current track is a suggestion of the list that plays, not of an earlier one that
+    /// Previous went back to.
+    pub fn suggested_here(&self) -> bool {
+        self.current
+            .is_some_and(|c| c.suggested() && self.suggestions.given.contains(&c.id))
+    }
+
+    /// Suggestions are on for the list that plays: its own choice if it has one, otherwise the
+    /// general one.
     pub fn suggests(&self) -> bool {
-        self.suggests
+        match self.suggestions_only_for() {
+            Some(_) => self.suggests_here == Some(true),
+            None => self.suggests,
+        }
     }
 
-    /// Mixes and radios take none: they are suggestions already. Nor does an album played in
-    /// order (#438): the choice outlives the list, and one made for a playlist would later put a
-    /// foreign track between two tracks that follow each other.
-    pub fn takes_suggestions(&self) -> bool {
-        self.radio.is_none()
-            && match &self.source {
-                Some(PlaySource::Mix { .. } | PlaySource::Radio { .. }) => false,
-                Some(PlaySource::Album { .. }) => self.shuffle,
-                _ => true,
+    /// The choice counts for this list only (#475), and it starts without suggestions. Mixes and
+    /// radios are suggestions already, and the tracks of an album played in order follow each
+    /// other (#438): the general choice, which outlives the list, was not made for them. A
+    /// shuffled album is a list like any other, unless it was given its own choice before.
+    pub fn suggestions_only_for(&self) -> Option<SuggestionsFor> {
+        if self.radio.is_some() {
+            return Some(SuggestionsFor::Radio);
+        }
+        match &self.source {
+            Some(PlaySource::Mix { .. }) => Some(SuggestionsFor::Mix),
+            Some(PlaySource::Radio { .. }) => Some(SuggestionsFor::Radio),
+            Some(PlaySource::Album { .. }) if !self.shuffle || self.suggests_here.is_some() => {
+                Some(SuggestionsFor::Album)
             }
+            _ => None,
+        }
     }
 
-    fn mixes_suggestions(&self) -> bool {
-        self.suggests && self.takes_suggestions()
-    }
-
-    /// Turns suggestions on or off. Off, the pending one goes away: returns `true` if there was
+    /// Turns suggestions on or off, for this list only or for all those without a choice of their
+    /// own (`suggestions_only_for`). Off, the pending one goes away: returns `true` if there was
     /// one.
     pub fn set_suggests(&mut self, on: bool) -> bool {
-        self.suggests = on;
-        self.suggests_in_order = on;
+        if self.suggestions_only_for().is_some() {
+            self.suggests_here = Some(on);
+        } else {
+            self.suggests = on;
+            self.suggests_in_order = on;
+        }
         if on {
             return false;
         }
@@ -170,7 +202,7 @@ impl Queue {
 
     /// A suggestion can come right after the current track, as far as the queue is concerned.
     fn has_room_for_a_suggestion(&self) -> bool {
-        self.mixes_suggestions()
+        self.suggests()
             && self.repeat != Repeat::One
             && self.manual.is_empty()
             && self.current.is_some_and(Entry::in_context)
@@ -291,9 +323,9 @@ impl Queue {
 
     /// Previous leaves the suggestion `id`: it can be pending again. Otherwise it is recalled
     /// through the manual queue like any other track: when the user's tracks would now play before
-    /// it, or when no suggestion is expected here (turned off, album in order, other list).
+    /// it, or when no suggestion is expected here (turned off, other list).
     pub(super) fn takes_back(&self, id: TrackId) -> bool {
-        self.mixes_suggestions()
+        self.suggests()
             && self.manual.is_empty()
             && self.suggestions.pending.is_none()
             && self.suggestions.given.contains(&id)
@@ -535,36 +567,118 @@ mod tests {
         assert!(!q.wants_suggestion(EVERY), "nothing follows");
         q.set_repeat(Repeat::All);
         assert!(q.wants_suggestion(EVERY));
+    }
 
-        for source in [
-            PlaySource::Mix {
-                id: "a".into(),
-                title: "Mix".into(),
-            },
-            PlaySource::Radio {
-                seed: RadioSeed::Track,
-                id: 1,
-                title: "Radio".into(),
-            },
-        ] {
-            let mut q = shuffled(Some(source));
-            q.advance();
-            q.advance();
-            assert!(!q.wants_suggestion(EVERY));
-            assert!(!q.takes_suggestions());
+    fn mix() -> PlaySource {
+        PlaySource::Mix {
+            id: "a".into(),
+            title: "Mix".into(),
         }
+    }
+
+    fn radio() -> PlaySource {
+        PlaySource::Radio {
+            seed: RadioSeed::Track,
+            id: 1,
+            title: "Radio".into(),
+        }
+    }
+
+    /// A mix, a radio and an album in order start without suggestions, whatever the general choice,
+    /// and turning them on there changes nothing elsewhere (#475).
+    #[test]
+    fn some_lists_have_a_choice_of_their_own() {
+        for (source, only) in [
+            (mix(), SuggestionsFor::Mix),
+            (radio(), SuggestionsFor::Radio),
+            (album(), SuggestionsFor::Album),
+        ] {
+            for general in [false, true] {
+                let mut q = Queue::default();
+                q.set_suggests(general);
+                q.set_context(ids(0..8), 0, Some(source.clone()), &mut rng());
+                assert_eq!(q.suggestions_only_for(), Some(only));
+                assert!(!q.suggests(), "{only:?}, {general}");
+                assert_eq!(q.ask_for_suggestions(EVERY, true), None);
+                q.advance();
+                q.advance();
+                assert!(!q.wants_suggestion(EVERY));
+
+                q.set_suggests(true);
+                assert!(suggest(&mut q, EVERY, 100..101));
+                // The same list from another track, shuffled or not: still its choice.
+                q.set_context(ids(0..8), 1, Some(source.clone()), &mut rng());
+                for shuffle in [true, false] {
+                    q.set_shuffle(shuffle, &mut rng());
+                    assert!(q.suggests());
+                    assert_eq!(q.suggestions_only_for(), Some(only));
+                    assert_eq!(q.suggestion(), Some(TrackId(100)));
+                }
+
+                // Any other list, of the same kind or not, starts from the general choice.
+                let mut next = q.clone();
+                next.set_context(ids(20..28), 0, None, &mut rng());
+                assert_eq!(next.suggestions_only_for(), None);
+                assert_eq!(next.suggests(), general);
+                next.set_context(ids(0..8), 0, Some(source.clone()), &mut rng());
+                assert!(!next.suggests(), "chosen again each time");
+                assert!(q.clear_upcoming());
+                assert_eq!(q.suggests(), general);
+                assert_eq!(q.suggests_here, None);
+            }
+        }
+    }
+
+    /// Turned off on a shuffled album that was given its own choice: the general one is not
+    /// touched, nor does it come back with shuffle.
+    #[test]
+    fn an_album_keeps_its_choice_when_shuffle_changes() {
+        let mut q = in_order(Some(album()));
+        q.set_suggests(true);
+        q.set_suggests(false);
+        q.set_shuffle(true, &mut rng());
+        assert!(!q.suggests());
+        assert_eq!(q.suggestions_only_for(), Some(SuggestionsFor::Album));
+        q.set_context(ids(20..28), 0, None, &mut rng());
+        assert!(q.suggests());
+
+        // Shuffled from the start, it is a list like any other: the choice is the general one.
+        let mut q = shuffled(Some(album()));
+        assert_eq!(q.suggestions_only_for(), None);
+        q.set_suggests(false);
+        q.set_context(ids(20..28), 0, None, &mut rng());
+        assert!(!q.suggests());
+    }
+
+    #[test]
+    fn a_suggestion_knows_the_list_it_was_made_for() {
+        let mut q = in_order(Some(album()));
+        q.set_suggests(true);
+        q.advance();
+        q.advance();
+        assert!(suggest(&mut q, EVERY, 100..101));
+        assert_eq!(q.suggested_from(), None, "a track of the album plays");
+        q.advance();
+        assert_eq!(q.suggested_from(), Some(&album()));
+        assert_eq!(q.source(), None);
+
+        // Another list starts, and Previous goes back to it: not suggested for that one.
+        q.set_context(ids(20..28), 0, Some(mix()), &mut rng());
+        assert_eq!(q.previous(), Some(TrackId(100)));
+        assert!(q.suggestion_playing());
+        assert_eq!(q.suggested_from(), None);
     }
 
     /// #438: shuffle no longer matters, except on an album, whose tracks follow each other.
     #[test]
-    fn a_list_played_in_order_takes_some_unless_it_is_an_album() {
+    fn a_list_played_in_order_gets_some_unless_it_is_an_album() {
         let playlist = PlaySource::Playlist {
             uuid: "abc".into(),
             title: "Road".into(),
         };
         for source in [None, Some(playlist)] {
             let mut q = in_order(source);
-            assert!(q.takes_suggestions());
+            assert!(q.suggests());
             q.advance();
             q.advance();
             assert!(suggest(&mut q, EVERY, 100..101));
@@ -574,16 +688,17 @@ mod tests {
         let mut q = in_order(Some(album()));
         q.advance();
         q.advance();
-        assert!(!q.takes_suggestions());
+        assert!(!q.suggests());
         assert!(!suggest(&mut q, EVERY, 100..101));
         assert_eq!(q.ask_for_suggestions(EVERY, true), None);
         // Shuffled, it is a list like any other, and the count starts there.
         q.set_shuffle(true, &mut rng());
-        assert!(q.takes_suggestions());
+        assert!(q.suggests());
         assert!(!q.wants_suggestion(EVERY));
         assert!(suggest(&mut q, 1, 100..101));
         q.set_shuffle(false, &mut rng());
         assert_eq!(q.suggestion(), None);
+        q.set_context(ids(20..28), 0, None, &mut rng());
         assert!(q.suggests(), "for the next list");
     }
 
@@ -859,10 +974,6 @@ mod tests {
     /// it is recalled like any other track.
     #[test]
     fn previous_does_not_suggest_it_elsewhere() {
-        let mix = PlaySource::Mix {
-            id: "a".into(),
-            title: "Mix".into(),
-        };
         let left = |change: &dyn Fn(&mut Queue)| {
             let (mut q, _) = pending();
             q.advance();
@@ -881,7 +992,7 @@ mod tests {
         left(&|q| assert!(!q.set_suggests(false)));
         left(&|q| assert!(q.clear_upcoming()));
         left(&|q| {
-            q.set_context(ids(20..25), 0, Some(mix.clone()), &mut rng());
+            q.set_context(ids(20..25), 0, Some(mix()), &mut rng());
         });
         let mut q = left(&|q| {
             q.set_context(ids(20..25), 0, None, &mut rng());
@@ -1109,18 +1220,24 @@ mod tests {
         assert!(suggest(&mut q, EVERY, 100..101));
     }
 
-    /// Automatic radio: its tracks are suggestions already, whatever list they follow.
+    /// Automatic radio: its tracks are suggestions already, whatever list they follow and the
+    /// choice made for it.
     #[test]
-    fn a_radio_after_the_list_takes_none() {
-        let mut q = Queue::default();
-        q.set_suggests(true);
-        q.set_shuffle(true, &mut rng());
-        q.set_context(ids(0..1), 0, None, &mut rng());
-        assert!(q.takes_suggestions());
-        assert!(q.extend_with_radio(TrackId(0), &ids(20..28)));
-        assert!(!q.takes_suggestions());
-        q.advance();
-        assert!(!q.wants_suggestion(1));
+    fn a_radio_after_the_list_starts_without() {
+        for source in [None, Some(album())] {
+            let mut q = in_order(source);
+            q.set_context(ids(0..1), 0, q.source.clone(), &mut rng());
+            q.set_suggests(true);
+            assert!(q.suggests());
+            assert!(q.extend_with_radio(TrackId(0), &ids(20..28)));
+            assert!(!q.suggests());
+            assert_eq!(q.suggestions_only_for(), Some(SuggestionsFor::Radio));
+            q.advance();
+            assert!(!q.wants_suggestion(1));
+            // Its own choice, like any radio.
+            q.set_suggests(true);
+            assert!(q.wants_suggestion(1));
+        }
     }
 
     /// A device on an older version must still take the queue over (gitea#414).
@@ -1151,6 +1268,27 @@ mod tests {
         assert!(!back.suggestion_playing());
         assert_eq!(back.suggestion(), None);
         assert!(!back.suggests(), "a plain shuffle until chosen otherwise");
+    }
+
+    /// The choice of an album is saved with it, and a version that does not know it plays the album
+    /// without suggestions (#475).
+    #[test]
+    fn the_choice_of_a_list_is_saved_with_it() {
+        let mut q = in_order(Some(album()));
+        q.set_suggests(false);
+        q.set_suggests(true);
+        let written = serde_json::to_value(&q).unwrap();
+        assert_eq!(written["suggests"], true, "the general choice");
+        let mut back: Queue = serde_json::from_value(written.clone()).unwrap();
+        assert!(back.sanitize_restored());
+        assert_eq!(back, q);
+
+        let mut older = written;
+        older.as_object_mut().unwrap().remove("suggests_here");
+        let mut older: Queue = serde_json::from_value(older).unwrap();
+        assert!(older.sanitize_restored());
+        assert!(!older.suggests());
+        assert!(!q.emptied().suggests_here.is_some(), "another account");
     }
 
     #[test]

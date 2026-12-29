@@ -23,6 +23,7 @@
   import type { Route } from "../lib/stores/nav.svelte";
   import { t } from "../lib/i18n.svelte";
   import Icon, { type IconName } from "../components/Icon.svelte";
+  import SuggestionMark from "../components/SuggestionMark.svelte";
 
   /** `onOpen`: leaves drive mode and opens the pin's page. */
   let { onClose, onOpen }: { onClose: () => void; onOpen: (route: Route) => void } = $props();
@@ -133,8 +134,7 @@
         class="drive-mode"
         class:on={s.suggestions}
         onclick={toggleSuggestions}
-        aria-disabled={s.suggestions === null}
-        aria-label={suggestionsLabel(s.suggestions)}
+        aria-label={suggestionsLabel(s)}
       >
         <Icon name="sparkle" size={26} />
       </button>
@@ -157,7 +157,7 @@
     <span class="drive-meta">
       <span class="drive-track">{track ? fullTitle(track) : t.drive.nothing}</span>
       {#if track}<span class="drive-artist">
-          {track.artists.map((a) => a.name).join(", ")}
+          <SuggestionMark size={16} />{track.artists.map((a) => a.name).join(", ")}
         </span>{/if}
     </span>
   </div>
@@ -258,10 +258,6 @@
 
   .drive-mode.on {
     color: var(--accent);
-  }
-
-  .drive-mode[aria-disabled="true"] {
-    opacity: 0.35;
   }
 
   .drive-title {
