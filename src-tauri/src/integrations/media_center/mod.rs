@@ -52,6 +52,13 @@ impl View {
             _ => position,
         }
     }
+
+    /// Whether a jump in the track makes sense: something plays, and its length is known.
+    fn seekable(&self) -> bool {
+        self.media
+            .as_ref()
+            .is_some_and(|media| media.duration > 0.0)
+    }
 }
 
 /// Last view sent, and when.
@@ -206,8 +213,12 @@ mod tests {
         let mut view = Tracker::default().next(&playing(270.0), start).unwrap();
         assert_eq!(view.shown_position(4.0), 274.0);
         assert_eq!(view.shown_position(10.0), 276.0);
+        assert!(view.seekable());
         view.media.as_mut().unwrap().duration = 0.0;
         assert_eq!(view.shown_position(10.0), 280.0);
+        assert!(!view.seekable());
+        view.media = None;
+        assert!(!view.seekable());
     }
 
     #[test]

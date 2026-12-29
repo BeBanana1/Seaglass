@@ -82,9 +82,14 @@
     if (sleep)
       entries.push("separator", { label: p.sleepOff, icon: "close", action: () => set(null) });
     const rect = button.getBoundingClientRect();
-    // In the bottom bar, the menu opens above the button (realigned if it overflows).
-    const y = rect.top > innerHeight / 2 ? rect.top - 4 : rect.bottom + 4;
-    openMenu({ x: rect.left, y, entries, from: button });
+    // In the bottom bar, there is no room below: above the button.
+    openMenu({
+      x: rect.left,
+      y: rect.bottom + 4,
+      aboveY: rect.top - 4,
+      entries,
+      from: button,
+    });
   }
 </script>
 

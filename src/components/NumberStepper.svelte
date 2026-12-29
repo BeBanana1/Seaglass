@@ -32,12 +32,15 @@
     if (saving) return;
     saving = true;
     let saved = value;
-    while (draft !== saved) {
-      saved = draft;
-      await onchange(saved);
+    try {
+      while (draft !== saved) {
+        saved = draft;
+        await onchange(saved);
+      }
+    } finally {
+      saving = false;
+      draft = null;
     }
-    saving = false;
-    draft = null;
   }
 
   function onTyped(e: Event) {

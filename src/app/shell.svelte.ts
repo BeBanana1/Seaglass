@@ -10,6 +10,7 @@ import { clearFeed } from "../lib/stores/feed.svelte";
 import { clearFolders, closeFolderPicker } from "../lib/stores/folders.svelte";
 import { clearLibrary } from "../lib/stores/library.svelte";
 import { clearLibraryCounts } from "../lib/stores/libraryCounts.svelte";
+import { blindTest } from "../lib/stores/blindTest.svelte";
 import { closeJamDialog } from "../lib/stores/jam.svelte";
 import { closeMenu } from "../lib/stores/menu.svelte";
 import { closePalette } from "../lib/stores/palette.svelte";
@@ -36,6 +37,7 @@ export function clearSessionStores() {
   clearLibraryCounts();
   clearHome();
   clearSearchCache();
+  blindTest.pool = null;
 }
 
 const readAccountSettings = () =>
@@ -52,7 +54,8 @@ export class Shell {
   nowPlayingOpen = $state(false);
   /** Driving mode (gitea#193, Android): full screen above everything else. */
   driveOpen = $state(false);
-  /** "Now playing" opened from the Android notification (gitea#240): the page below is any page. */
+  /** "Now playing" opened from the Android notification (gitea#240): the page below is any page.
+   *  Cleared by `App.svelte` as soon as the view closes, whatever closes it. */
   nowPlayingFromOutside = false;
   /** Android: hides the mini player and the navigation while typing. */
   readonly typing = new Typing();
@@ -65,6 +68,8 @@ export class Shell {
   #restoreDelay = 5_000;
   /** Changes at each sign-in and sign-out: the answer of a restore asked before is worth nothing. */
   #account = 0;
+  /** Sign-out asked for, not answered yet: a second click adds nothing (#460). */
+  #leaving = false;
 
   /** At launch: on the copy of the home if there is one, the session following in the background
    *  (#310), otherwise once the session is restored. */
@@ -132,15 +137,19 @@ export class Shell {
   };
 
   logout = async () => {
+    if (this.#leaving) return;
+    this.#leaving = true;
     // Before the answer: a restore finding no session meanwhile is not a session lost (#310).
     this.#dropRestore();
     try {
       await commands.logout();
+      this.endSession();
     } catch (e) {
+      pushToast({ level: "error", message: String(e) });
       if (this.resuming) void this.restoreSession();
-      throw e;
+    } finally {
+      this.#leaving = false;
     }
-    this.endSession();
   };
 
   /** Signed out or session lost: no panel of the account stays above the sign-in (#271). */

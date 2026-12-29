@@ -49,7 +49,10 @@
   }
 
   function rename(e: Event) {
-    const name = (e.currentTarget as HTMLInputElement).value.trim();
+    const input = e.currentTarget as HTMLInputElement;
+    const name = input.value.trim();
+    // Refused or trimmed: the field shows the name kept.
+    input.value = name || profile.name;
     if (name && name !== profile.name) save({ name });
   }
 </script>

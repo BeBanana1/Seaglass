@@ -46,6 +46,24 @@ describe("pressed", () => {
     expect(pressed(keys("ArrowLeft"), true)).toBeNull();
     expect(pressed(keys("constructor", ["ctrl"]), false)).toBeNull();
   });
+
+  it("leaves the same key with one more modifier to others (#460)", () => {
+    // The default global shortcuts of the volume, and AltGr on Windows.
+    expect(pressed(keys("ArrowUp", ["ctrl", "alt"]), false)).toBeNull();
+    expect(pressed(keys("ArrowLeft", ["ctrl", "alt"]), false)).toBeNull();
+    expect(pressed(keys("ArrowUp", ["ctrl", "shift"]), false)).toBeNull();
+    expect(pressed(keys("ArrowLeft", ["alt", "shift"]), false)).toBeNull();
+    expect(pressed(keys("A", ["ctrl", "shift"]), false)).toBeNull();
+    expect(pressed(keys("K", ["ctrl", "shift"]), false)).toBeNull();
+    expect(pressed(keys("M", ["ctrl", "shift"]), false)).toBeNull();
+    expect(pressed(keys("ArrowLeft", ["meta", "shift"]), true)).toBeNull();
+    expect(pressed(keys("m", ["meta", "ctrl", "shift"]), true)).toBeNull();
+  });
+
+  it("accepts Shift for what some layouts only write with it", () => {
+    expect(pressed(keys("0", ["ctrl", "shift"]), false)).toBe("zoomReset");
+    expect(pressed(keys("+", ["meta", "shift"]), true)).toBe("zoomIn");
+  });
 });
 
 describe("shortcutLabel", () => {

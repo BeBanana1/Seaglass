@@ -150,13 +150,6 @@
     if (creating) creating = false;
     else closePlaylistPicker();
   }
-
-  function onKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      dismiss();
-    }
-  }
 </script>
 
 {#if picker.request}
@@ -172,7 +165,6 @@
       aria-labelledby="picker-title"
       use:modal={dismiss}
       tabindex="-1"
-      onkeydown={onKeydown}
     >
       <header>
         <div>

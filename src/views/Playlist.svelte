@@ -76,9 +76,13 @@
     return () => clearTimeout(timer);
   });
 
-  // Tracks added or removed: reload in place (filter and sort kept).
+  // Tracks added or removed: reload in place (filter and sort kept). Not for a change made before
+  // the page was opened, which reads the playlist anyway.
+  let known = playlistChanges.revision;
   $effect(() => {
-    void playlistChanges.revision;
+    const { revision } = playlistChanges;
+    if (revision === known) return;
+    known = revision;
     if (playlistChanges.uuid === untrack(() => uuid)) untrack(() => load(uuid));
   });
 

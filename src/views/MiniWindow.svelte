@@ -4,6 +4,7 @@
   // closes the window, and shows the main window again when it closes.
   import { onMount } from "svelte";
   import { commands } from "../lib/ipc";
+  import { setAlbumColor } from "../lib/albumColor";
   import { followPosition, initPlayer, player } from "../lib/stores/player.svelte";
   import { initLikes, loadLikes } from "../lib/stores/likes.svelte";
   import { initUi } from "../lib/stores/ui.svelte";
@@ -37,7 +38,7 @@
   // Color of the current cover, picked up by the themes (`--album`), as in the app.
   $effect(() => {
     const color = player.currentTrack?.album.color;
-    if (color) document.documentElement.style.setProperty("--album", color);
+    setAlbumColor(color);
   });
 
   // Frame loop only while playing (gitea#88).

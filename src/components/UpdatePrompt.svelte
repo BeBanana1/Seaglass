@@ -35,7 +35,10 @@
         dismissed = false;
       })
       .then(keep);
-    commands.updateStatus().then((u) => (update ??= u));
+    commands.updateStatus().then(
+      (u) => mounted && (update ??= u),
+      () => {},
+    );
     return () => {
       mounted = false;
       unlisten.forEach((u) => u());

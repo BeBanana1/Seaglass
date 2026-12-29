@@ -12,13 +12,6 @@
   $effect(() => {
     if (jam.dialogOpen) requestAnimationFrame(() => dialog?.focus());
   });
-
-  function onKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      closeJamDialog();
-    }
-  }
 </script>
 
 {#if jam.dialogOpen}
@@ -31,7 +24,6 @@
       aria-labelledby="jam-dialog-title"
       use:modal={closeJamDialog}
       tabindex="-1"
-      onkeydown={onKeydown}
       bind:this={dialog}
     >
       <header>

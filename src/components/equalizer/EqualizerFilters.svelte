@@ -25,19 +25,27 @@
     });
   }
 
-  /** Entered value clamped to its bounds; `null` if the field is not a number. */
-  function clampInput(e: Event, [min, max]: readonly [number, number]): number | null {
-    const value = (e.currentTarget as HTMLInputElement).valueAsNumber;
-    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : null;
+  /** Entered value clamped to its bounds; `null` if the field is not a number. The field shows what
+   *  is kept, `current` in that case: Svelte does not write a value that stays the same again. */
+  function clampInput(
+    e: Event,
+    [min, max]: readonly [number, number],
+    current: number | null,
+  ): number | null {
+    const input = e.currentTarget as HTMLInputElement;
+    const typed = input.valueAsNumber;
+    const value = Number.isFinite(typed) ? Math.min(max, Math.max(min, typed)) : null;
+    input.value = String(value ?? current ?? "");
+    return value;
   }
 
   function setNumber(index: number, key: keyof typeof RANGES, e: Event) {
-    const value = clampInput(e, RANGES[key]);
+    const value = clampInput(e, RANGES[key], profile.filters[index][key]);
     if (value !== null) updateFilter(index, { [key]: value });
   }
 
   function setPreamp(e: Event) {
-    const value = clampInput(e, RANGES.gain);
+    const value = clampInput(e, RANGES.gain, profile.preamp);
     if (value !== null) onchange({ preamp: value });
   }
 

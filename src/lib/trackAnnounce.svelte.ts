@@ -10,6 +10,8 @@ import { takeTrackChange } from "./trackChange";
 /** Text of the polite live region (`TrackAnnouncer.svelte`). */
 export const trackAnnounce = $state({ text: "" });
 
+let pending: ReturnType<typeof setTimeout> | undefined;
+
 export function noteTrack(previous: TrackId | null, track: Track | null, blindTest: boolean) {
   if (!track || !takeTrackChange(previous, track.id, blindTest)) return;
   const text = t.player.nowPlayingAnnounce(
@@ -19,5 +21,6 @@ export function noteTrack(previous: TrackId | null, track: Track | null, blindTe
   // Emptied first: the same text twice in a row (back to the previous track) would otherwise
   // leave the region unchanged, and nothing would be read.
   trackAnnounce.text = "";
-  setTimeout(() => (trackAnnounce.text = text), 50);
+  clearTimeout(pending);
+  pending = setTimeout(() => (trackAnnounce.text = text), 50);
 }

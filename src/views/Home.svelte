@@ -45,10 +45,12 @@
   async function change(next: HomeSection[]) {
     const previous = home.rows;
     home.rows = next;
+    const shown = home.rows;
     try {
       await saveHomeLayout(next);
     } catch (e) {
-      home.rows = previous;
+      // Changed or read again since: that is not to be undone.
+      if (home.rows === shown) home.rows = previous;
       pushToast({ level: "error", message: String(e) });
     }
   }

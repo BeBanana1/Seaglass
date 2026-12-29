@@ -145,7 +145,9 @@
   }
 
   async function move(from: number, to: number) {
-    keepFocus(from, to);
+    // Another change of the queue may come first: the focus waits for the row to be in its place.
+    const id = manualTracks[from]?.id;
+    keepFocus(from, to, () => manualTracks[to]?.id === id);
     try {
       await commands.moveInQueue(from, to);
     } catch (e) {

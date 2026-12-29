@@ -88,12 +88,6 @@
     if (confirming) confirming = false;
     else onClose();
   }
-
-  function onKeydown(event: KeyboardEvent) {
-    if (event.key !== "Escape") return;
-    event.stopPropagation();
-    dismiss();
-  }
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
@@ -105,7 +99,6 @@
     aria-labelledby="playlist-editor-title"
     use:modal={dismiss}
     tabindex="-1"
-    onkeydown={onKeydown}
     bind:this={dialog}
   >
     <header>

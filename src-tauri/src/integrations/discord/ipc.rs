@@ -57,13 +57,15 @@ pub type Pipe = tokio::net::windows::named_pipe::NamedPipeClient;
 #[cfg(unix)]
 pub type Pipe = tokio::net::UnixStream;
 
-/// First Discord pipe that answers (0 to 9: several clients may be running). A pipe that
-/// opens but fails the handshake (a stale socket, a client still starting) does not end the
-/// scan (#269).
+/// Several clients may be running, each with its own pipe.
+const PIPES: std::ops::Range<u8> = 0..10;
+
+/// First Discord pipe that answers. A pipe that opens but fails the handshake (a stale socket, a
+/// client still starting) does not end the scan (#269).
 pub async fn open(client_id: &str) -> Result<Connection<Pipe>, IpcError> {
     let mut last = IpcError::Closed;
-    for i in 0..10 {
-        match open_pipe(i).await {
+    for address in addresses() {
+        match open_pipe(&address).await {
             Ok(pipe) => match Connection::handshake(pipe, client_id).await {
                 Ok(conn) => return Ok(conn),
                 Err(e) => last = e,
@@ -75,17 +77,39 @@ pub async fn open(client_id: &str) -> Result<Connection<Pipe>, IpcError> {
 }
 
 #[cfg(windows)]
-async fn open_pipe(i: u8) -> std::io::Result<Pipe> {
-    tokio::net::windows::named_pipe::ClientOptions::new().open(format!(r"\\.\pipe\discord-ipc-{i}"))
+fn addresses() -> Vec<String> {
+    PIPES
+        .map(|i| format!(r"\\.\pipe\discord-ipc-{i}"))
+        .collect()
 }
 
 #[cfg(unix)]
-async fn open_pipe(i: u8) -> std::io::Result<Pipe> {
+fn addresses() -> Vec<String> {
     let dir = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]
         .iter()
         .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
         .unwrap_or_else(|| "/tmp".to_owned());
-    Pipe::connect(format!("{dir}/discord-ipc-{i}")).await
+    sockets(&dir)
+}
+
+/// Sockets of a Discord installed as usual, then from Flatpak and Snap, whose sandbox gives them a
+/// directory of their own in `dir` (#459).
+#[cfg(any(unix, test))]
+fn sockets(dir: &str) -> Vec<String> {
+    ["", "app/com.discordapp.Discord/", "snap.discord/"]
+        .iter()
+        .flat_map(|sandbox| PIPES.map(move |i| format!("{dir}/{sandbox}discord-ipc-{i}")))
+        .collect()
+}
+
+#[cfg(windows)]
+async fn open_pipe(address: &str) -> std::io::Result<Pipe> {
+    tokio::net::windows::named_pipe::ClientOptions::new().open(address)
+}
+
+#[cfg(unix)]
+async fn open_pipe(address: &str) -> std::io::Result<Pipe> {
+    Pipe::connect(address).await
 }
 
 impl<S: AsyncRead + AsyncWrite + Send + 'static> Connection<S> {
@@ -242,6 +266,18 @@ mod tests {
         assert_eq!(set.payload["args"]["pid"], std::process::id());
         assert_eq!(pong.op, OP_PONG);
         assert_eq!(pong.payload, json!({ "x": 1 }));
+    }
+
+    #[test]
+    fn looks_into_the_sandboxes_after_the_usual_place() {
+        let sockets = sockets("/run/user/1000");
+        assert_eq!(sockets.len(), 30);
+        assert_eq!(sockets[0], "/run/user/1000/discord-ipc-0");
+        assert_eq!(
+            sockets[10],
+            "/run/user/1000/app/com.discordapp.Discord/discord-ipc-0"
+        );
+        assert_eq!(sockets[29], "/run/user/1000/snap.discord/discord-ipc-9");
     }
 
     #[tokio::test]

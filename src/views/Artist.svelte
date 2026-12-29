@@ -17,20 +17,22 @@
 
   $effect(() => {
     const target = id;
+    let left = false;
     page = null;
     error = null;
     extra = null;
     bioOpen = false;
     commands
       .artist(target)
-      .then((p) => target === id && (page = p))
+      .then((p) => !left && (page = p))
       .catch((e) => {
-        if (target === id) error = String(e);
+        if (!left) error = String(e);
       });
     commands
       .artistExtra(target)
-      .then((x) => target === id && (extra = x))
+      .then((x) => !left && (extra = x))
       .catch(() => {});
+    return () => (left = true);
   });
 
   const asItems = (albums: ArtistPage["albums"]): MediaItem[] =>

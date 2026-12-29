@@ -7,6 +7,7 @@
     skipNext,
     skipPrevious,
   } from "../lib/stores/remoteControl.svelte";
+  import { pushToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
   import { eggs } from "../lib/eggs/eggs.svelte";
@@ -34,16 +35,19 @@
   const hasNext = $derived(isRemote ? !!rv?.hasNext : s.hasNext);
   const size = $derived(large ? 24 : 18);
 
+  const failed = (e: unknown) => pushToast({ level: "error", message: String(e) });
   const toggleShuffle = () =>
-    isRemote ? sendRemote({ kind: "shuffle", enabled: !shuffle }) : commands.setShuffle(!shuffle);
+    isRemote
+      ? sendRemote({ kind: "shuffle", enabled: !shuffle })
+      : commands.setShuffle(!shuffle).catch(failed);
   const togglePlay = () =>
     isRemote
       ? sendRemote({ kind: "setPaused", paused: !(rv?.paused ?? true) })
-      : commands.togglePause();
+      : commands.togglePause().catch(failed);
   const cycleRepeat = () =>
     isRemote
       ? sendRemote({ kind: "repeat", mode: nextRepeat[repeat] })
-      : commands.setRepeat(nextRepeat[s.repeat]);
+      : commands.setRepeat(nextRepeat[s.repeat]).catch(failed);
 </script>
 
 <div class="transport" class:large>

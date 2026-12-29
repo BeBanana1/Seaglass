@@ -1,0 +1,5 @@
+- Windows: a position chosen in the system's media controls is now followed, and these no longer keep showing the last track once nothing is loaded (#459).
+- Linux: a notification of a new release no longer gets lost after the session bus was restarted, and a click on it always opens the release (#459).
+- Linux: the Discord presence also finds a Discord installed from Flatpak or Snap (#459).
+- macOS: going back quickly to the previous album no longer leaves the system's player without a cover, and a cover it cannot read no longer risks closing the app (#459).
+- Desktop: changing any setting no longer turns the global shortcuts off and on again, which could miss a key pressed at that moment (#459).

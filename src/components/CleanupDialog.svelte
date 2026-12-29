@@ -102,12 +102,6 @@
   function dismiss() {
     if (!busy) onClose();
   }
-
-  function onKeydown(event: KeyboardEvent) {
-    if (event.key !== "Escape" || busy) return;
-    event.stopPropagation();
-    dismiss();
-  }
 </script>
 
 {#snippet rows(items: CleanupItem[])}
@@ -142,7 +136,6 @@
     aria-labelledby="cleanup-title"
     use:modal={dismiss}
     tabindex="-1"
-    onkeydown={onKeydown}
     bind:this={dialog}
   >
     <header>

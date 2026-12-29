@@ -4,7 +4,7 @@
   // answers.
   import { commands, type BlindMode, type BlindRoundResult } from "../lib/ipc";
   import { t } from "../lib/i18n.svelte";
-  import { blindTest } from "../lib/stores/blindTest.svelte";
+  import { blindTest, roundChoice } from "../lib/stores/blindTest.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { jam } from "../lib/stores/jam.svelte";
   import Icon from "../components/Icon.svelte";
@@ -49,7 +49,7 @@
       withJam = view.party.jam;
       hostPlays = view.party.hostPlays;
     }
-    const count = Math.min(rounds, pool.trackIds.length);
+    const count = Math.min(roundChoice(rounds, pool.trackIds.length), pool.trackIds.length);
     const together = withJam && jamRunning;
     run(() =>
       commands.blindTestStart(

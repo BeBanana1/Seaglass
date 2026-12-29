@@ -10,6 +10,7 @@
     type PeriodKind,
     type RuleKind,
   } from "../lib/smartRules";
+  import { typedInteger } from "../lib/typedInteger";
   import Icon from "./Icon.svelte";
 
   let {
@@ -35,34 +36,38 @@
     onChange({ ...rule, period: defaultPeriod(kind) });
   }
 
+  /** Applies an entered number, if it is within bounds. Once the entry is over (`clamp`), it is
+   *  brought back to them, and the field shows what is kept, `current` if there is no number in it:
+   *  Svelte does not write a value that stays the same again (#460). */
   function applyInt(
-    raw: string,
+    input: HTMLInputElement,
     min: number,
     max: number,
     clamp: boolean,
+    current: number,
     apply: (n: number) => void,
   ) {
-    const val = Math.round(Number(raw));
-    if (!Number.isFinite(val)) return;
-    if (clamp) apply(Math.max(min, Math.min(max, val)));
-    else if (val >= min && val <= max) apply(val);
+    const kept = typedInteger(input.value, min, max);
+    if (clamp) input.value = String(kept ?? current);
+    else if (kept !== Math.round(input.valueAsNumber)) return;
+    if (kept !== null) apply(kept);
   }
 
-  function setPeriodValue(period: SmartPeriod, raw: string, clamp: boolean) {
+  function setPeriodValue(period: SmartPeriod, input: HTMLInputElement, clamp: boolean) {
     if (rule.kind !== "playCount" && rule.kind !== "liked") return;
     switch (period.kind) {
       case "lastDays":
-        applyInt(raw, 1, 3650, clamp, (days) =>
+        applyInt(input, 1, 3650, clamp, period.days, (days) =>
           onChange({ ...rule, period: { kind: "lastDays", days } }),
         );
         break;
       case "lastMonths":
-        applyInt(raw, 1, 120, clamp, (months) =>
+        applyInt(input, 1, 120, clamp, period.months, (months) =>
           onChange({ ...rule, period: { kind: "lastMonths", months } }),
         );
         break;
       case "year":
-        applyInt(raw, 1970, 2100, clamp, (year) =>
+        applyInt(input, 1970, 2100, clamp, period.year, (year) =>
           onChange({ ...rule, period: { kind: "year", year } }),
         );
         break;
@@ -106,20 +111,12 @@
           max={100000}
           value={rule.count}
           oninput={(ev) =>
-            applyInt(
-              (ev.currentTarget as HTMLInputElement).value,
-              minCount,
-              100000,
-              false,
-              (count) => onChange({ ...rule, count }),
+            applyInt(ev.currentTarget, minCount, 100000, false, rule.count, (count) =>
+              onChange({ ...rule, count }),
             )}
           onchange={(ev) =>
-            applyInt(
-              (ev.currentTarget as HTMLInputElement).value,
-              minCount,
-              100000,
-              true,
-              (count) => onChange({ ...rule, count }),
+            applyInt(ev.currentTarget, minCount, 100000, true, rule.count, (count) =>
+              onChange({ ...rule, count }),
             )}
         />
         <span class="unit">{e.times}</span>
@@ -149,10 +146,8 @@
               : period.kind === "lastMonths"
                 ? period.months
                 : period.year}
-            oninput={(ev) =>
-              setPeriodValue(period, (ev.currentTarget as HTMLInputElement).value, false)}
-            onchange={(ev) =>
-              setPeriodValue(period, (ev.currentTarget as HTMLInputElement).value, true)}
+            oninput={(ev) => setPeriodValue(period, ev.currentTarget, false)}
+            onchange={(ev) => setPeriodValue(period, ev.currentTarget, true)}
           />
           {#if period.kind === "lastDays"}
             <span class="unit">{e.daysUnit}</span>
@@ -170,11 +165,11 @@
           max={120}
           value={rule.months}
           oninput={(ev) =>
-            applyInt((ev.currentTarget as HTMLInputElement).value, 1, 120, false, (months) =>
+            applyInt(ev.currentTarget, 1, 120, false, rule.months, (months) =>
               onChange({ kind: "notPlayedFor", months }),
             )}
           onchange={(ev) =>
-            applyInt((ev.currentTarget as HTMLInputElement).value, 1, 120, true, (months) =>
+            applyInt(ev.currentTarget, 1, 120, true, rule.months, (months) =>
               onChange({ kind: "notPlayedFor", months }),
             )}
         />
@@ -205,10 +200,8 @@
               : period.kind === "lastMonths"
                 ? period.months
                 : period.year}
-            oninput={(ev) =>
-              setPeriodValue(period, (ev.currentTarget as HTMLInputElement).value, false)}
-            onchange={(ev) =>
-              setPeriodValue(period, (ev.currentTarget as HTMLInputElement).value, true)}
+            oninput={(ev) => setPeriodValue(period, ev.currentTarget, false)}
+            onchange={(ev) => setPeriodValue(period, ev.currentTarget, true)}
           />
           {#if period.kind === "lastDays"}
             <span class="unit">{e.daysUnit}</span>

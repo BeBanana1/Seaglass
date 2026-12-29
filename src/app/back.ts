@@ -27,10 +27,11 @@ export function closeTop(shell: Shell) {
   if (menu.open) closeMenu();
   // Every dialog, the last opened first (#416).
   else if (canDismissDialog()) dismissDialog();
-  else if (shell.driveOpen) shell.driveOpen = false;
   // Lyrics or queue in full screen (gitea#173): Back first returns to "Now playing".
   else if (shell.nowPlayingOpen && ui.nowPlayingPanel) ui.nowPlayingPanel = null;
   else if (shell.nowPlayingOpen) shell.closeNowPlaying();
+  // Under "Now playing" when both are open.
+  else if (shell.driveOpen) shell.driveOpen = false;
   // Multiple selection (gitea#332): Back clears it before leaving the page.
   else if (selection.count > 0) selection.clear();
   else if (listSearch.active) exitListSearch();

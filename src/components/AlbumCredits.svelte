@@ -86,7 +86,7 @@
         {#each credits as group (group.role)}
           <dt>{creditRole(group.role)}</dt>
           <dd>
-            {#each group.contributors as person, i (person.name)}
+            {#each group.contributors as person, i (`${i}-${person.name}`)}
               {@const where = trackList(person.tracks)}
               {#if i > 0}{", "}{/if}{#if person.artistId !== null}
                 {@const id = person.artistId}

@@ -47,6 +47,7 @@
       s.normalization,
       s.exclusive,
       s.equalizer,
+      s.output,
     );
     try {
       await copyCard(current, s.stream, verdict);

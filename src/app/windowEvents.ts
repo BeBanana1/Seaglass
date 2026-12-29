@@ -5,11 +5,9 @@ import type { Shell } from "./shell.svelte";
 import { commands, type MenuAction } from "../lib/ipc";
 import { runAction } from "../lib/actions";
 import { togglePalette } from "../lib/stores/palette.svelte";
-import { trackInfo } from "../lib/stores/trackInfo.svelte";
-import { menu } from "../lib/stores/menu.svelte";
-import { picker } from "../lib/stores/playlistPicker.svelte";
+import { closeMenu, menu } from "../lib/stores/menu.svelte";
 import { platform } from "../lib/platform.svelte";
-import { dialogOpen } from "../lib/modal";
+import { canDismissDialog, dialogOpen, dismissDialog } from "../lib/modal";
 import { pressed } from "../lib/shortcuts";
 import { appWindow, setFullscreen } from "../lib/stores/window.svelte";
 import { openTidalLink } from "../lib/links";
@@ -37,22 +35,35 @@ export function onFocusChange(shell: Shell, e: FocusEvent) {
   shell.typing.focused = isTextField(e.type === "focusin" ? e.target : e.relatedTarget);
 }
 
+/** Esc closes what is on top, as Android's Back (`back.ts`), wherever the focus is. The menu stops
+ *  the key when it has the focus, as do the fields that give it a meaning of their own. */
+export function onEscape(shell: Shell) {
+  if (menu.open) closeMenu();
+  // It may refuse, while it is busy: nothing under it closes instead (#460).
+  else if (canDismissDialog()) dismissDialog();
+  // Window full screen (gitea#131), separate from "Now playing"; Esc leaves it first, like a
+  // video, then closes the view on the second press.
+  else if (appWindow.fullscreen) setFullscreen(false);
+  else if (shell.nowPlayingOpen) shell.nowPlayingOpen = false;
+  else if (shell.driveOpen) shell.driveOpen = false;
+  else selection.clear();
+}
+
+/** What Space already does something with: pressing it, opening it, following it. */
+const TAKES_SPACE =
+  'button, select, summary, a[href], [role="button"], [role^="menuitem"], [role="option"]';
+
 export function onKeydown(shell: Shell, e: KeyboardEvent) {
   const target = e.target instanceof Element ? e.target : null;
   const typing = target?.closest("input, textarea, [contenteditable]") != null;
   const shortcut = pressed(e);
-  // Window full screen (gitea#131), separate from "Now playing"; Esc leaves it first, like a
-  // video, then closes the view on the second press.
   if (shortcut === "fullscreen" && !platform.mobile) {
     e.preventDefault();
     runAction("window.fullscreen");
     return;
   }
   if (e.key === "Escape") {
-    if (appWindow.fullscreen) setFullscreen(false);
-    else if (shell.nowPlayingOpen) shell.nowPlayingOpen = false;
-    // Dialogs, the palette and the menu handle their own Esc.
-    else if (!menu.open && !picker.request && !trackInfo.track) selection.clear();
+    onEscape(shell);
     return;
   }
   // Interface size (gitea#337), as in a browser; Android has its own setting.
@@ -85,11 +96,17 @@ export function onKeydown(shell: Shell, e: KeyboardEvent) {
   } else if (e.key === "/" && !typing && !dialogOpen()) {
     e.preventDefault();
     runAction("go.search");
-  } else if (shortcut === "selectAll" && !typing && !shell.nowPlayingOpen && !menu.open) {
+  } else if (
+    shortcut === "selectAll" &&
+    !typing &&
+    !shell.nowPlayingOpen &&
+    !menu.open &&
+    !dialogOpen()
+  ) {
     // Multiple selection (gitea#332): the whole shown (filtered) list; without a track list on
-    // the page, Ctrl+A keeps its usual meaning.
+    // the page, or behind a dialog, Ctrl+A keeps its usual meaning.
     if (selection.selectAll()) e.preventDefault();
-  } else if (e.key === " " && !typing && !target?.closest("button, select")) {
+  } else if (e.key === " " && !typing && !target?.closest(TAKES_SPACE)) {
     // Space presses the focused button and opens the focused list (#412).
     e.preventDefault();
     // Not through `runAction`: with no track loaded, Space still goes to the backend.

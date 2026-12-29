@@ -15,6 +15,7 @@ const { home } = await import("../lib/stores/home.svelte");
 const { toasts } = await import("../lib/stores/toasts.svelte");
 const { canGoBack, current, go } = await import("../lib/stores/nav.svelte");
 const { ui } = await import("../lib/stores/ui.svelte");
+const { blindTest } = await import("../lib/stores/blindTest.svelte");
 
 const session: SessionInfo = { userId: 1, countryCode: "CH" };
 const copy = {
@@ -177,9 +178,37 @@ describe("Shell.start", () => {
     await vi.advanceTimersByTimeAsync(0);
     mocks.logout.mockRejectedValue("keyring");
     mocks.authStatus.mockResolvedValue(session);
-    await expect(shell.logout()).rejects.toBe("keyring");
+    await shell.logout();
+    // The button only waits for the answer: the reason is said here (#460).
+    expect(toasts.items.map((toast) => toast.message)).toEqual(["keyring"]);
     await vi.advanceTimersByTimeAsync(0);
     expect(shell.session).toEqual(session);
+  });
+
+  it("signs out once for two clicks, and again after a failure (#460)", async () => {
+    const shell = new Shell();
+    mocks.authStatus.mockResolvedValue(session);
+    await shell.start(null);
+    const logout = pending<void>();
+    mocks.logout.mockReturnValueOnce(logout.promise);
+    const leaving = shell.logout();
+    await shell.logout();
+    expect(mocks.logout).toHaveBeenCalledTimes(1);
+    logout.reject("keyring");
+    await leaving;
+    expect(shell.signedIn).toBe(true);
+    await shell.logout();
+    expect(mocks.logout).toHaveBeenCalledTimes(2);
+    expect(shell.signedIn).toBe(false);
+  });
+
+  it("offers the tracks of the next account, not of this one, in the blind test (#460)", async () => {
+    const shell = new Shell();
+    mocks.authStatus.mockResolvedValue(session);
+    await shell.start(null);
+    blindTest.pool = { title: "Mix", trackIds: [1, 2, 3, 4] };
+    await shell.logout();
+    expect(blindTest.pool).toBeNull();
   });
 
   it("stops trying to restore the session once signed out", async () => {

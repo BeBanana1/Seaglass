@@ -76,4 +76,16 @@ describe("Android Back over a dialog (#416)", () => {
     expect(left).toEqual(["jam"]);
     expect(s.driveOpen && s.nowPlayingOpen).toBe(true);
   });
+
+  it("closes Now playing before the driving screen under it (#460)", () => {
+    const s = shell();
+    s.driveOpen = true;
+    s.nowPlayingOpen = true;
+    s.closeNowPlaying = () => (s.nowPlayingOpen = false);
+    closeTop(s);
+    expect([s.nowPlayingOpen, s.driveOpen]).toEqual([false, true]);
+    closeTop(s);
+    expect(s.driveOpen).toBe(false);
+    expect(current().name).toBe("stats");
+  });
 });

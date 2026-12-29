@@ -3,7 +3,7 @@
 // Shift+Tab inside it, and gives focus back to what had it before the dialog opened (the button
 // that opened it), when it closes. A dialog that does not move focus inside by itself gets it on
 // the dialog element, so that a screen reader announces it and Tab starts from it. It also says how
-// to leave the dialog, for Android's Back (#416).
+// to leave the dialog, for Esc (`app/windowEvents.ts`) and Android's Back (`app/back.ts`, #416).
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -52,9 +52,10 @@ function focusables(node: HTMLElement): HTMLElement[] {
   );
 }
 
-/** `dismiss` is what Esc does in this dialog: Android's Back does the same (`app/back.ts`). Asked for
- *  every time, so that a new dialog cannot forget it; `null`, for as long as the dialog is open, when
- *  `back.ts` closes it itself. */
+/** `dismiss` is what Esc and Android's Back do in this dialog, which has no handler of its own: its
+ *  focus may be on the page, once the focused button is disabled (#460). Asked for every time, so that
+ *  a new dialog cannot forget it; `null`, for as long as the dialog is open, for the views that
+ *  `windowEvents.ts` and `back.ts` close themselves. */
 export function modal(node: HTMLElement, dismiss: (() => void) | null) {
   let latest = dismiss;
   const unstack = dismiss && stackDialog(() => latest?.());
