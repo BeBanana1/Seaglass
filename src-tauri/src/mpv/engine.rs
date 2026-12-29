@@ -264,7 +264,7 @@ pub fn commands(op: &Op) -> Vec<Value> {
             load(url, "replace", file_options(*start, filters)),
             set("pause", json!(false)),
         ],
-        Op::Preload { url, filters } => vec![load(url, "append", file_options(0.0, filters))],
+        Op::Preload { url, filters, .. } => vec![load(url, "append", file_options(0.0, filters))],
         // Everything but the entry being played: with `playlist-remove 1`, a removal just as
         // mpv moves to entry 1 would cut the track it had started (#289).
         Op::RemoveNext => vec![json!(["playlist-clear"])],
@@ -367,6 +367,7 @@ mod tests {
         let preload = Op::Preload {
             url: "u".into(),
             filters: gain(Some(-3.0)),
+            media: None,
         };
         assert_eq!(
             commands(&preload),
@@ -380,6 +381,7 @@ mod tests {
         let plain = Op::Preload {
             url: "u".into(),
             filters: gain(None),
+            media: None,
         };
         assert_eq!(
             commands(&plain),
@@ -570,6 +572,7 @@ mod tests {
             .apply(Op::Preload {
                 url: url(&b),
                 filters: Filters::default(),
+                media: None,
             })
             .await
             .unwrap();
@@ -730,6 +733,7 @@ mod tests {
             Op::Preload {
                 url: url(1),
                 filters,
+                media: None,
             },
         ] {
             engine.apply(op).await.unwrap();

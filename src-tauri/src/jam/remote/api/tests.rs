@@ -8,6 +8,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 
 use super::*;
+use crate::handoff::Link;
 use crate::jam::guard::{COMMANDS_PER_MINUTE, MAX_FAILURES};
 use crate::jam::remote::RemoteSite;
 use crate::jam::server::serve_site;
@@ -126,9 +127,16 @@ fn playlist() -> PlaylistSummary {
     }
 }
 
-async fn start() -> (SocketAddr, Arc<RemoteSite<FakeRemote>>) {
+/// A free address, unknown to the links whatever test had it before.
+async fn listen() -> (TcpListener, SocketAddr) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
+    Link::new_address(addr);
+    (listener, addr)
+}
+
+async fn start() -> (SocketAddr, Arc<RemoteSite<FakeRemote>>) {
+    let (listener, addr) = listen().await;
     let site = Arc::new(RemoteSite {
         owner: Arc::new(Owner::new(CODE.into())),
         remote: FakeRemote::default(),

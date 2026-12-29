@@ -5,7 +5,7 @@ use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use tokio::net::UdpSocket;
+use tokio::net::{TcpSocket, UdpSocket};
 
 use super::handoff::start_with;
 use super::*;
@@ -24,10 +24,14 @@ async fn finder_of(owner: &Arc<Owner>, port: u16) -> SocketAddrV4 {
     addr
 }
 
-/// An address of the PC where nobody listens anymore.
-async fn left_address() -> SocketAddr {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    listener.local_addr().unwrap()
+/// An address of the PC where nobody listens anymore, reserved as long as its socket lives: another
+/// test given the same port would answer there (#452).
+fn left_address() -> (SocketAddr, TcpSocket) {
+    let reserved = TcpSocket::new_v4().unwrap();
+    reserved.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let addr = reserved.local_addr().unwrap();
+    Link::new_address(addr);
+    (addr, reserved)
 }
 
 fn link(addr: SocketAddr) -> Link {
@@ -44,7 +48,8 @@ async fn next(link: &Link) -> Result<Vec<u8>, RemoteError> {
 #[tokio::test]
 async fn the_link_follows_the_pc_to_its_new_address() {
     let (addr, site) = start_with(true, true).await;
-    let old = link(left_address().await);
+    let (left, _reserved) = left_address();
+    let old = link(left);
     old.search_at(finder_of(&site.owner, addr.port()).await);
     let copy = old.clone();
 
@@ -105,7 +110,9 @@ async fn a_pc_reached_since_launch_is_looked_for_too() {
             // Not shared by the copies on Windows.
             socket.set_nonblocking(true).unwrap();
         }
-        let old = link(socket.local_addr().unwrap());
+        let same_address = socket.local_addr().unwrap();
+        Link::new_address(same_address);
+        let old = link(same_address);
         let pc = Arc::new(RemoteSite {
             owner: Arc::new(Owner::new(CODE.into())),
             remote: FakeRemote::default(),
@@ -136,7 +143,8 @@ async fn a_pc_reached_since_launch_is_looked_for_too() {
 #[tokio::test]
 async fn a_new_link_is_made_at_the_address_found() {
     let (addr, site) = start_with(true, true).await;
-    let typed = link(left_address().await);
+    let (left, _reserved) = left_address();
+    let typed = link(left);
     typed.search_at(finder_of(&site.owner, addr.port()).await);
     let made = typed.check_new().await.unwrap();
     assert_eq!(made.info().host, addr.to_string());
@@ -148,7 +156,8 @@ async fn a_new_link_is_made_at_the_address_found() {
 #[tokio::test]
 async fn a_new_link_searches_right_after_a_vain_search() {
     let (addr, site) = start_with(true, true).await;
-    let old = link(left_address().await);
+    let (left, _reserved) = left_address();
+    let old = link(left);
     let silent = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
     let SocketAddr::V4(nobody) = silent.local_addr().unwrap() else {
         panic!("IPv4 only");
@@ -172,7 +181,8 @@ async fn a_new_link_searches_right_after_a_vain_search() {
 #[tokio::test]
 async fn a_phone_out_of_time_still_finds_its_pc() {
     let (addr, site) = start_with(true, true).await;
-    let old = link(left_address().await);
+    let (left, _reserved) = left_address();
+    let old = link(left);
     old.search_at(finder_of(&site.owner, addr.port()).await);
     old.skew_clock(-3_600_000);
     next(&old).await.unwrap();
@@ -186,7 +196,8 @@ async fn the_link_does_not_move_without_a_sealed_answer() {
     let (_, site) = start_with(true, true).await;
     // The finder names a port where somebody answers in clear.
     let (other, seen) = super::lan::older_pc().await;
-    let old = link(left_address().await);
+    let (left, _reserved) = left_address();
+    let old = link(left);
     old.search_at(finder_of(&site.owner, other.port()).await);
     let base = old.info().host;
     assert_eq!(next(&old).await, Err(RemoteError::Unreachable));
@@ -292,7 +303,8 @@ async fn live_pc_is_found() {
 #[tokio::test]
 #[ignore = "real network: the phone's side"]
 async fn live_phone_finds_the_pc() {
-    let old = link(left_address().await);
+    let (left, _reserved) = left_address();
+    let old = link(left);
     old.search_at(SocketAddrV4::new(
         Ipv4Addr::BROADCAST,
         crate::jam::remote::PORT,

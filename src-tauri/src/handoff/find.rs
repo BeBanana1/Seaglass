@@ -128,7 +128,11 @@ impl Link {
     /// permission: the calls made by the user do (`local_network::ask`).
     pub(crate) async fn find(&self) -> Option<Self> {
         let targets = self.search_targets();
-        if targets.is_empty() || local_network::missing().await {
+        if targets.is_empty() {
+            return None;
+        }
+        if local_network::missing().await {
+            tracing::debug!("Handoff: computer not searched for, no access to the local network");
             return None;
         }
         let _alone = SEARCHING.lock().await;
@@ -138,6 +142,7 @@ impl Link {
             return Some(here);
         }
         if self.just_searched() {
+            tracing::debug!("Handoff: computer not searched for again, just done in vain");
             return None;
         }
         let Some(found) = self.search(&targets).await else {
@@ -194,7 +199,10 @@ impl Link {
                 tracing::info!("Handoff: the computer's new address refused the check ({status})");
                 None
             }
-            Err(_) => None,
+            Err(_) => {
+                tracing::info!("Handoff: the computer's new address does not answer sealed calls");
+                None
+            }
         }
     }
 
@@ -232,6 +240,23 @@ impl Link {
             .lock()
             .unwrap()
             .insert(self.base.clone(), finder);
+    }
+
+    /// Tests: the system just gave `addr` to one of them. What the process keeps of that address
+    /// comes from another test, which had it before (#452).
+    #[cfg(test)]
+    pub(crate) fn new_address(addr: std::net::SocketAddr) {
+        let known = format!("http://{addr}/");
+        Self::forget_peer(&known);
+        MOVED
+            .lock()
+            .unwrap()
+            .retain(|(base, _), to| *base != known && *to != known);
+        IN_VAIN
+            .lock()
+            .unwrap()
+            .retain(|(base, _), _| *base != known);
+        tests::FINDERS.lock().unwrap().remove(&known);
     }
 }
 

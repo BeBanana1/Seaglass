@@ -12,6 +12,7 @@ use super::settings::HiresUpgrade;
 use super::upgrade;
 use crate::engine::{End, Engine, Event, Op};
 use crate::i18n::{tr, trf};
+use crate::integrations::MediaInfo;
 use crate::tidal::models::{AudioQuality, Stream, StreamSource, StreamUse, Track, TrackId};
 
 /// The next track is preloaded when less than this is left on the current one.
@@ -239,7 +240,14 @@ impl Player {
                         log_stream("preloading", &track, &stream);
                         let gain = self.normalizer.preloaded(stream.gain);
                         let filters = self.filters(gain);
-                        if self.engine_op(Op::Preload { url, filters }).await {
+                        // The notification must not give the answer of a blind test away.
+                        let media = self.blind.is_none().then(|| MediaInfo::of(&track));
+                        let op = Op::Preload {
+                            url,
+                            filters,
+                            media,
+                        };
+                        if self.engine_op(op).await {
                             self.next = NextSlot::Loaded((track, stream.format, stream.session));
                         }
                     }

@@ -12,14 +12,13 @@
 //!   `playlists/{uuid}` as `If-None-Match`. Title and description: POST v1
 //!   `playlists/{uuid}` (gitea#201).
 //! - Batch writes of the multiple selection (gitea#332): `batch.rs`. "Replace" of a clean-up
-//!   (gitea#382): `replace.rs`.
+//!   (gitea#382): `replace.rs`. A change whose answer was lost (#450): `lost.rs`.
 
 use reqwest::Method;
 use serde::Deserialize;
 
 use super::api::{API_V1, API_V2, Call};
-use super::models::{PlaylistSummary, TrackId};
-use super::raw::RawPage;
+use super::models::{ListOp, ListVersion, PlaylistSummary, TrackId};
 use super::versions;
 use super::{Result, TidalClient, TidalError};
 
@@ -50,11 +49,12 @@ macro_rules! retry_stale {
 // After the macro: `batch` and `replace` use it.
 mod batch;
 mod favorites;
+pub(super) mod lost;
 mod replace;
 
-pub(super) use replace::Unfinished;
+use lost::{Answer, Failed, answer};
 
-/// ETag reads while waiting for an up-to-date replica (`fresh_etag`, `settle`).
+/// ETag reads while waiting for an up-to-date replica (`fresh_version`, `settle`).
 const VERSION_ATTEMPTS: usize = 6;
 const VERSION_DELAY: std::time::Duration = std::time::Duration::from_millis(250);
 
@@ -123,7 +123,7 @@ impl TidalClient {
         // Each addition changes the ETag: it is read again before each request.
         let (resp, etag) = retry_stale!(
             async {
-                let etag = self.fresh_etag(uuid).await?;
+                let etag = self.fresh_version(uuid).await?.etag;
                 self.write_raw(Method::POST, API_V1, &path, &[], Some(&form), Some(&etag))
                     .await
                     .map(|r| (r, etag))
@@ -139,6 +139,16 @@ impl TidalClient {
     /// `onDupes=ADD`: the track comes back even if it is elsewhere in the playlist.
     /// Returns `false` if nothing was added.
     pub async fn insert_in_playlist(&self, uuid: &str, index: usize, id: TrackId) -> Result<bool> {
+        Ok(self.send_insertion(uuid, index, id).await?)
+    }
+
+    /// Like `insert_in_playlist`, looked up if its answer is lost (#450).
+    pub(super) async fn send_insertion(
+        &self,
+        uuid: &str,
+        index: usize,
+        id: TrackId,
+    ) -> std::result::Result<bool, Failed> {
         self.playlists.remove(uuid);
         let path = format!("playlists/{uuid}/items");
         let form = [
@@ -147,18 +157,34 @@ impl TidalClient {
             ("onDupes", "ADD".to_owned()),
             ("toIndex", index.to_string()),
         ];
-        let (resp, etag) = retry_stale!(
+        let (sent, version) = retry_stale!(
             async {
-                let etag = self.fresh_etag(uuid).await?;
-                self.write_raw(Method::POST, API_V1, &path, &[], Some(&form), Some(&etag))
-                    .await
-                    .map(|r| (r, etag))
+                let version = self.fresh_version(uuid).await?;
+                let etag = Some(version.etag.as_str());
+                let sent = self
+                    .write_raw(Method::POST, API_V1, &path, &[], Some(&form), etag)
+                    .await;
+                answer(sent).map(|sent| (sent, version))
             }
             .await
         )?;
-        self.settle(uuid, &etag).await;
-        let resp: RawAdded = resp.json().await.map_err(|e| super::json_error(&path, e))?;
-        Ok(!resp.added_item_ids.is_empty())
+        let cause = match sent {
+            Answer::Received(resp) => {
+                self.settle(uuid, &version.etag).await;
+                match resp.json::<RawAdded>().await {
+                    Ok(added) => return Ok(!added.added_item_ids.is_empty()),
+                    // Accepted, without knowing whether the track was added.
+                    Err(e) => super::json_error(&path, e),
+                }
+            }
+            Answer::Lost(cause) => cause,
+        };
+        let op = ListOp::Insert {
+            index,
+            track_id: id,
+        };
+        self.look_up(uuid, &[op], version, cause).await?;
+        Ok(true)
     }
 
     /// Removes the track at this position (0 = first), after checking that it is indeed
@@ -169,18 +195,7 @@ impl TidalClient {
         index: usize,
         expected: TrackId,
     ) -> Result<()> {
-        let path = format!("playlists/{uuid}/items/{index}");
-        let etag = retry_stale!(
-            async {
-                let etag = self.checked_etag(uuid, index, expected).await?;
-                self.write_raw(Method::DELETE, API_V1, &path, &[], None, Some(&etag))
-                    .await
-                    .map(|_| etag)
-            }
-            .await
-        )?;
-        self.settle(uuid, &etag).await;
-        Ok(())
+        Ok(self.send_removal(uuid, &[(index, expected)]).await?)
     }
 
     /// Moves track `from` so that it ends up at position `to` (gitea#201): POST v1
@@ -197,7 +212,7 @@ impl TidalClient {
         let form = [("toIndex", to.to_string())];
         let etag = retry_stale!(
             async {
-                let etag = self.checked_etag(uuid, from, expected).await?;
+                let etag = self.checked_version(uuid, &[(from, expected)]).await?.etag;
                 self.write_raw(Method::POST, API_V1, &path, &[], Some(&form), Some(&etag))
                     .await
                     .map(|_| etag)
@@ -219,7 +234,7 @@ impl TidalClient {
         ];
         let etag = retry_stale!(
             async {
-                let etag = self.fresh_etag(uuid).await?;
+                let etag = self.fresh_version(uuid).await?.etag;
                 self.write_raw(Method::POST, API_V1, &path, &[], Some(&form), Some(&etag))
                     .await
                     .map(|_| etag)
@@ -230,33 +245,13 @@ impl TidalClient {
         Ok(())
     }
 
-    /// Kept copy cleared, then the playlist's ETag, after checking that the track at `index`
-    /// is indeed `expected`. ETag read before the check: a change between the two gives a
-    /// 412.
-    async fn checked_etag(&self, uuid: &str, index: usize, expected: TrackId) -> Result<String> {
-        self.playlists.remove(uuid);
-        let etag = self.fresh_etag(uuid).await?;
-        let query = [("offset", index.to_string()), ("limit", "1".to_owned())];
-        let page: RawPage<RawItem> = self.get(&format!("playlists/{uuid}/items"), &query).await?;
-        if page.items.first().map(|i| i.item.id) != Some(expected) {
-            return Err(TidalError::Conflict(
-                crate::i18n::tr(
-                    "la playlist a changé, rouvrez-la avant de la modifier",
-                    "the playlist has changed, reopen it before editing it",
-                )
-                .into(),
-            ));
-        }
-        Ok(etag)
-    }
-
-    /// ETag to send with a change: never older than the last version seen after one of the
+    /// Version whose ETag goes with a change: never older than the last version seen after one of the
     /// app's writes (`versions.rs`); a replica lagging behind is read again.
-    async fn fresh_etag(&self, uuid: &str) -> Result<String> {
+    async fn fresh_version(&self, uuid: &str) -> Result<ListVersion> {
         for _ in 0..VERSION_ATTEMPTS {
-            let etag = self.playlist_etag(uuid).await?;
-            if !self.versions.is_stale(uuid, &etag) {
-                return Ok(etag);
+            let version = self.playlist_version(uuid).await?;
+            if !self.versions.is_stale(uuid, &version.etag) {
+                return Ok(version);
             }
             tracing::debug!("ETag behind the last write, read again");
             tokio::time::sleep(VERSION_DELAY).await;
@@ -271,9 +266,9 @@ impl TidalClient {
     /// next change does not start from an older state.
     async fn settle(&self, uuid: &str, before: &str) {
         for _ in 0..VERSION_ATTEMPTS {
-            match self.playlist_etag(uuid).await {
-                Ok(after) if versions::is_newer(&after, before) => {
-                    self.versions.note(uuid, &after);
+            match self.playlist_version(uuid).await {
+                Ok(after) if versions::is_newer(&after.etag, before) => {
+                    self.versions.note(uuid, &after.etag);
                     return;
                 }
                 Ok(_) => tokio::time::sleep(VERSION_DELAY).await,
@@ -286,15 +281,26 @@ impl TidalClient {
         tracing::debug!("new playlist version not visible yet");
     }
 
-    /// Current version of the playlist, required by every change.
-    pub(super) async fn playlist_etag(&self, uuid: &str) -> Result<String> {
+    /// Current version of the playlist, whose ETag is required by every change. The number of
+    /// tracks comes in the same answer, so it is the one of that ETag.
+    pub(super) async fn playlist_version(&self, uuid: &str) -> Result<ListVersion> {
         let path = format!("playlists/{uuid}");
         let resp = self.call(&Call::get(API_V1, &path, &[])).await?;
-        resp.headers()
+        let etag = resp
+            .headers()
             .get(reqwest::header::ETAG)
             .and_then(|v| v.to_str().ok())
             .map(str::to_owned)
-            .ok_or_else(|| TidalError::Decode(format!("{path}: no ETag")))
+            .ok_or_else(|| TidalError::Decode(format!("{path}: no ETag")))?;
+        // Only of use when an answer is lost (`lost.rs`): a change can do without it.
+        let count = match resp.json::<RawSize>().await {
+            Ok(size) => size.count(),
+            Err(e) => {
+                tracing::debug!("size of the playlist not read: {}", e.without_url());
+                None
+            }
+        };
+        Ok(ListVersion { etag, count })
     }
 
     /// Write; a refused ETag (412) becomes `TidalError::Conflict`.
@@ -348,6 +354,17 @@ fn after_adding(added: usize, total: usize, cause: TidalError) -> TidalError {
     }
 }
 
+/// The tracks are no longer where they were read.
+fn playlist_changed() -> TidalError {
+    TidalError::Conflict(
+        crate::i18n::tr(
+            "la playlist a changé, rouvrez-la avant de la modifier",
+            "the playlist has changed, reopen it before editing it",
+        )
+        .into(),
+    )
+}
+
 fn stale_to_conflict(e: TidalError) -> TidalError {
     match e {
         TidalError::Api { status: 412, .. } => TidalError::Conflict(
@@ -376,6 +393,21 @@ struct RawCreatedPlaylist {
 struct RawAdded {
     #[serde(default)]
     added_item_ids: Vec<u64>,
+}
+
+/// `playlists/{uuid}`: only its size.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawSize {
+    number_of_tracks: Option<u32>,
+    #[serde(default)]
+    number_of_videos: u32,
+}
+
+impl RawSize {
+    fn count(&self) -> Option<u32> {
+        self.number_of_tracks?.checked_add(self.number_of_videos)
+    }
 }
 
 #[derive(Deserialize)]

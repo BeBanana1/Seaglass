@@ -398,8 +398,8 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("the application failed to launch")
         .run(|_app, _event| {
-            // Tauri quits without running destructors: last save of the queue (gitea#260), then mpv is
-            // stopped. A postponed update ("Later") is installed at this point.
+            // Tauri quits without running destructors: last save of the queue (gitea#260), mpv stopped,
+            // online Jam closed (#449). A postponed update ("Later") is installed at this point.
             // Quitting with the mini player open (gitea#384): its position is kept while the window
             // still exists.
             #[cfg(desktop)]
@@ -408,8 +408,7 @@ pub fn run() {
             }
             #[cfg(desktop)]
             if let RunEvent::Exit = _event {
-                flush_player(_app);
-                _app.state::<Arc<ProcessGuard>>().kill();
+                put_away(_app, &_app.state::<Arc<ProcessGuard>>());
                 _app.state::<UpdateState>().install_on_exit();
             }
             // Click on the Dock icon (#371) with no window on screen: closed, minimized, or the app
@@ -427,12 +426,16 @@ pub fn run() {
         });
 }
 
-/// Saves the queue and the position at once before the app quits (gitea#260).
+/// Before the process ends: queue and position saved at once (gitea#260), mpv stopped, and the
+/// relay told that the online Jam is over (#449), which goes on meanwhile. Blocking.
 #[cfg(desktop)]
-pub(crate) fn flush_player(app: &tauri::AppHandle) {
+pub(crate) fn put_away(app: &tauri::AppHandle, mpv: &ProcessGuard) {
+    let jam = app.state::<jam::JamState>().quit();
     if let Some(state) = app.try_state::<AppState>() {
         player::flush_blocking(&state.player);
     }
+    mpv.kill();
+    jam.wait();
 }
 
 /// Desktop plugins and window behavior.

@@ -36,6 +36,7 @@ use super::output::Output;
 use super::settings::PlaybackSettings;
 use super::takeover::Takeover;
 use crate::engine::{End, Event, Filters, Op};
+use crate::integrations::MediaInfo;
 use crate::jam::testing::track;
 use crate::tidal::TidalClient;
 use crate::tidal::models::{
@@ -348,6 +349,7 @@ fn preload(id: u64) -> Op {
     Op::Preload {
         url: url(id),
         filters: Filters::default(),
+        media: Some(MediaInfo::of(&track(id))),
     }
 }
 

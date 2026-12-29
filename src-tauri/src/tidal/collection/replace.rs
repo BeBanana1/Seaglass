@@ -6,15 +6,77 @@
 use reqwest::Method;
 
 use super::super::api::API_V1;
+use super::super::cleanup::ops;
 use super::super::models::{ListOp, TrackId};
-use super::super::{Result, TidalClient, TidalError};
+use super::super::{TidalClient, TidalError};
+use super::lost::{Answer, Failed, Left, Stopped, answer};
 // `retry_stale!` uses the last three.
 use super::{STALE_ATTEMPTS, STALE_DELAY, stale_to_conflict};
 
-/// Operation stopped by an error, with what is left to do to finish it.
-pub struct Unfinished {
-    pub error: TidalError,
-    pub rest: ListOp,
+/// A replacement, and the changes it is made of.
+#[derive(Debug, Clone, Copy)]
+struct Replacement {
+    index: usize,
+    old: TrackId,
+    new: TrackId,
+}
+
+/// How far a replacement went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    /// Only the old track is there.
+    Before,
+    /// Both are, the new one first.
+    Both,
+    /// Only the new one is.
+    Done,
+}
+
+impl Replacement {
+    fn whole(self) -> ListOp {
+        ListOp::Replace {
+            index: self.index,
+            track_id: self.old,
+            with: self.new,
+        }
+    }
+
+    fn insertion(self) -> ListOp {
+        ListOp::Insert {
+            index: self.index,
+            track_id: self.new,
+        }
+    }
+
+    /// The old track, just after the new one.
+    fn removal(self) -> ListOp {
+        ListOp::Remove {
+            index: self.index.saturating_add(1),
+            track_id: self.old,
+        }
+    }
+
+    fn taking_back(self) -> ListOp {
+        ops::inverse(self.insertion())
+    }
+
+    fn left(self, stage: Stage) -> Left {
+        let (undo, rest) = match stage {
+            Stage::Before => (None, Some(self.whole())),
+            Stage::Both => (Some(self.taking_back()), Some(self.removal())),
+            // Whole, so that an old track that cannot come back leaves the new one there.
+            Stage::Done => (Some(ops::inverse(self.whole())), None),
+        };
+        Left {
+            undo: undo.into_iter().collect(),
+            rest: rest.into_iter().collect(),
+        }
+    }
+
+    /// Stopped by the outcome of `sent`, which leads to the stage `made`, or leaves it at `not`.
+    fn stopped(self, failed: Failed, sent: ListOp, made: Stage, not: Stage) -> Stopped {
+        Stopped::new(failed, vec![sent], self.left(made), self.left(not))
+    }
 }
 
 /// What to do once the old track could not be removed.
@@ -49,60 +111,65 @@ impl TidalClient {
         index: usize,
         track_id: TrackId,
         with: TrackId,
-    ) -> std::result::Result<bool, Unfinished> {
-        let whole = |error| Unfinished {
-            error,
-            rest: ListOp::Replace {
-                index,
-                track_id,
-                with,
-            },
+    ) -> std::result::Result<bool, Stopped> {
+        let change = Replacement {
+            index,
+            old: track_id,
+            new: with,
         };
         let old = index.checked_add(1).ok_or_else(|| {
-            whole(TidalError::Conflict(
+            let error = TidalError::Conflict(
                 crate::i18n::tr(
                     "position trop grande dans la playlist",
                     "playlist position too large",
                 )
                 .into(),
-            ))
+            );
+            Stopped::at(error, change.left(Stage::Before))
         })?;
         // The new track first: a failure never loses the old one.
-        if !self
-            .insert_checked(uuid, index, with)
-            .await
-            .map_err(whole)?
-        {
-            return Ok(false);
+        match self.insert_checked(uuid, index, with).await {
+            Ok(true) => {}
+            Ok(false) => return Ok(false),
+            Err(failed) => {
+                return Err(change.stopped(failed, change.insertion(), Stage::Both, Stage::Before));
+            }
         }
-        let Err(error) = self.remove_from_playlist(uuid, old, track_id).await else {
-            return Ok(true);
+        let error = match self.send_removal(uuid, &[(old, track_id)]).await {
+            Ok(()) => return Ok(true),
+            Err(Failed::NotMade(error)) => error,
+            // The old track may be gone: the new one stays (#427).
+            Err(failed) => {
+                return Err(change.stopped(failed, change.removal(), Stage::Done, Stage::Both));
+            }
         };
         let refused = matches!(error, TidalError::Conflict(_));
-        // Time for the replicas to know about a removal whose answer was lost.
+        // Time for the replicas to know about what was just written.
         tokio::time::sleep(STALE_DELAY).await;
-        match self
-            .settle_replace(uuid, index, track_id, with, refused)
-            .await
-        {
+        match self.settle_replace(uuid, change, refused).await {
             Ok(After::Done) => {
-                tracing::info!("replacement done, its answer was lost: {error}");
+                tracing::info!("replacement done all the same: {error}");
                 Ok(true)
             }
-            Ok(After::TakeBack) => Err(whole(error)),
+            Ok(After::TakeBack) => Err(Stopped::at(error, change.left(Stage::Before))),
             Ok(After::LeaveAlone) => {
-                tracing::warn!("playlist changed during a replacement, new track left in it");
-                Err(whole(error))
+                tracing::warn!(
+                    "playlist changed during a replacement, new track left in it: {error}"
+                );
+                Err(Stopped::changed())
             }
-            Err(e) => {
-                tracing::warn!("playlist unreadable after a replacement, both tracks left: {e}");
-                Err(Unfinished {
-                    error,
-                    rest: ListOp::Remove {
-                        index: old,
-                        track_id,
-                    },
-                })
+            // What to tell the user: nothing can go on from there.
+            Err(Failed::Changed) => {
+                tracing::warn!("playlist changed while a replacement was taken back: {error}");
+                Err(Stopped::changed())
+            }
+            Err(failed) => {
+                tracing::warn!("new track not taken back after a replacement: {failed:?}");
+                let mut stopped =
+                    change.stopped(failed, change.taking_back(), Stage::Before, Stage::Both);
+                // What stopped the replacement in the first place.
+                stopped.error = error;
+                Err(stopped)
             }
         }
     }
@@ -112,26 +179,35 @@ impl TidalClient {
     async fn settle_replace(
         &self,
         uuid: &str,
-        index: usize,
-        old: TrackId,
-        new: TrackId,
+        change: Replacement,
         refused: bool,
-    ) -> Result<After> {
+    ) -> std::result::Result<After, Failed> {
+        let index = change.index;
         let path = format!("playlists/{uuid}/items/{index}");
-        let (after, etag) = retry_stale!(
+        let (after, sent, version) = retry_stale!(
             async {
-                let (etag, now) = self.etag_and_tracks(uuid, index, index + 1).await?;
-                let after = after_failed_removal(&now, new, old, refused);
-                if after == After::TakeBack {
-                    self.write_raw(Method::DELETE, API_V1, &path, &[], None, Some(&etag))
-                        .await?;
-                }
-                Ok((after, etag))
+                let (version, now) = self.version_and_tracks(uuid, index, index + 1).await?;
+                let after = after_failed_removal(&now, change.new, change.old, refused);
+                let sent = if after == After::TakeBack {
+                    let etag = Some(version.etag.as_str());
+                    let sent = self
+                        .write_raw(Method::DELETE, API_V1, &path, &[], None, etag)
+                        .await;
+                    Some(answer(sent)?)
+                } else {
+                    None
+                };
+                Ok((after, sent, version))
             }
             .await
         )?;
-        if after == After::TakeBack {
-            self.settle(uuid, &etag).await;
+        match sent {
+            Some(Answer::Received(_)) => self.settle(uuid, &version.etag).await,
+            Some(Answer::Lost(cause)) => {
+                self.look_up(uuid, &[change.taking_back()], version, cause)
+                    .await?;
+            }
+            None => {}
         }
         Ok(after)
     }

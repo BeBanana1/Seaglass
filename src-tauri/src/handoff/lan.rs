@@ -361,6 +361,12 @@ impl Link {
         }
     }
 
+    /// Tests: see [`Link::new_address`].
+    #[cfg(test)]
+    pub(super) fn forget_peer(base: &str) {
+        PEERS.lock().unwrap().remove(base);
+    }
+
     /// Tests: the phone's clock `ms` away from the PC's as far as this link knows.
     #[cfg(test)]
     pub(crate) fn skew_clock(&self, ms: i64) {

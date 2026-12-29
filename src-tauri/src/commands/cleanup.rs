@@ -7,9 +7,19 @@ use super::catalog::check_playlist_uuid;
 use super::collection::{MAX_ADD, emit_likes};
 use super::{AppState, CmdResult, err};
 use crate::i18n::trf;
-use crate::tidal::models::{CleanupReport, ListOp, ListOpsResult};
+use crate::tidal::models::{CleanupReport, ListOp, ListOpsResult, ListPlan};
 
 const MAX_OP_INDEX: usize = 100_000;
+
+fn check_plan(plan: &ListPlan) -> CmdResult<()> {
+    check_ops(&plan.ops)?;
+    if let Some(unsure) = &plan.unsure {
+        for ops in [&unsure.sent, &unsure.if_made, &unsure.if_not] {
+            check_ops(ops)?;
+        }
+    }
+    Ok(())
+}
 
 fn check_ops(ops: &[ListOp]) -> CmdResult<()> {
     if ops.len() > MAX_ADD {
@@ -55,17 +65,18 @@ pub async fn clean_playlist(
     state.tidal.clean_playlist(&uuid, ops).await.map_err(err)
 }
 
-/// Undoes a cleanup: `ops` = the `undo` returned by `clean_playlist`, applied as is.
+/// Undoes a cleanup or the removal of several tracks: `plan` = their `undo`, or the `rest` of an
+/// undo stopped by an error.
 #[tauri::command]
 pub async fn undo_playlist_cleanup(
     state: State<'_, AppState>,
     uuid: String,
-    ops: Vec<ListOp>,
+    plan: ListPlan,
 ) -> CmdResult<ListOpsResult> {
     check_playlist_uuid(&uuid)?;
-    check_ops(&ops)?;
+    check_plan(&plan)?;
     super::snapshots::forget_playlist(&state, &uuid);
-    Ok(state.tidal.apply_playlist_ops(&uuid, &ops).await)
+    Ok(state.tidal.apply_playlist_plan(&uuid, plan).await)
 }
 
 /// Duplicates and unavailable tracks of the liked tracks.

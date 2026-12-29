@@ -34,6 +34,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use crate::player::{PlayerState, Repeat};
+use crate::tidal::models::Track;
 
 const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -181,6 +182,28 @@ pub struct MediaInfo {
     pub duration: f64,
 }
 
+impl MediaInfo {
+    /// `track` as the system shows it, with TIDAL's duration.
+    pub fn of(track: &Track) -> Self {
+        Self {
+            track_id: track.id.0,
+            title: match &track.version {
+                Some(v) => format!("{} ({v})", track.title),
+                None => track.title.clone(),
+            },
+            artist: track
+                .artists
+                .iter()
+                .map(|a| a.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
+            album: track.album.title.clone(),
+            cover_url: track.album.cover_url.clone(),
+            duration: f64::from(track.duration),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlaybackStatus {
     Stopped,
@@ -204,25 +227,12 @@ pub struct NowPlaying {
 
 impl NowPlaying {
     pub fn from_player(s: &PlayerState) -> Self {
-        let media = s.track.as_ref().map(|t| MediaInfo {
-            track_id: t.id.0,
-            title: match &t.version {
-                Some(v) => format!("{} ({v})", t.title),
-                None => t.title.clone(),
-            },
-            artist: t
-                .artists
-                .iter()
-                .map(|a| a.name.as_str())
-                .collect::<Vec<_>>()
-                .join(", "),
-            album: t.album.title.clone(),
-            cover_url: t.album.cover_url.clone(),
-            duration: if s.duration > 0.0 {
-                s.duration
-            } else {
-                f64::from(t.duration)
-            },
+        let media = s.track.as_ref().map(|t| {
+            let mut media = MediaInfo::of(t);
+            if s.duration > 0.0 {
+                media.duration = s.duration;
+            }
+            media
         });
         // A restored track (paused, mpv idle) stays "paused": the media keys can then start
         // playback again.

@@ -1,0 +1,1 @@
+- Playlists: a change whose answer was lost (connection cut at the wrong moment) is looked up before going on, so that "Continue" no longer makes it twice and "Undo" no longer leaves it out (#450).

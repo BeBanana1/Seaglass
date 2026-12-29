@@ -321,6 +321,7 @@ pub(crate) mod tests {
                 gain: Some(-12.0),
                 eq: None,
             },
+            media: None,
         };
         for c in commands(&play).into_iter().chain(commands(&preload)) {
             cmd(c).await;

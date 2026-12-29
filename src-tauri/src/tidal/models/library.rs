@@ -149,12 +149,72 @@ pub struct ListOpsResult {
     pub applied: usize,
     /// Skipped operations: a track the service refuses to add back (removed from the catalog).
     pub skipped: usize,
-    /// Operations that undo the applied ones, in the order to apply them.
-    pub undo: Vec<ListOp>,
-    /// After an error, the operations left to apply, the failed one first: sent again as they
-    /// are, they go on from there (#402).
-    pub rest: Vec<ListOp>,
+    /// What undoes the applied operations, and the one stopped by an error as far as it went.
+    /// `None`: nothing to undo.
+    pub undo: Option<ListPlan>,
+    /// After an error, what is left to apply, the failed operation first: sent again as it is, it
+    /// goes on from there (#402). `None`: nothing, or the list changed elsewhere.
+    pub rest: Option<ListPlan>,
     pub error: Option<String>,
+}
+
+/// Operations to apply to a list, in this order.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub struct ListPlan {
+    /// A change to look up before them.
+    pub unsure: Option<Unsure>,
+    pub ops: Vec<ListOp>,
+}
+
+impl ListPlan {
+    /// `None` without anything to do.
+    pub fn of(ops: Vec<ListOp>) -> Option<Self> {
+        (!ops.is_empty()).then_some(Self { unsure: None, ops })
+    }
+}
+
+/// A playlist at one moment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub struct ListVersion {
+    /// Moves with every change.
+    pub etag: String,
+    /// Tracks and videos in it; `None` if the service did not say.
+    pub count: Option<u32>,
+}
+
+/// A playlist change whose answer was lost, with a playlist that could not be read again either:
+/// made or not (#450). Kept as it was sent, to look it up later.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub struct Unsure {
+    /// Sent in a single request.
+    pub sent: Vec<ListOp>,
+    /// The playlist it was sent for.
+    pub version: ListVersion,
+    /// What to do first if it was made.
+    pub if_made: Vec<ListOp>,
+    /// How many operations of the plan it then turns out to have done already. None when undoing:
+    /// it was not among the ones to undo.
+    pub done_if_made: usize,
+    /// What to do first if it was not.
+    pub if_not: Vec<ListOp>,
 }
 
 /// What can be added to favorites (gitea#4, gitea#81), mixes included (gitea#204).

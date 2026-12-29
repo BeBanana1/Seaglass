@@ -62,6 +62,9 @@ const SEARCH_LIMIT: u32 = 30;
 /// The relay has this long to be told that the Jam is over: beyond, it waits for a resume that
 /// will not come and closes the Jam itself.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
+/// Same when the app quits (#449), where the user waits for it.
+#[cfg_attr(mobile, allow(dead_code))]
+const QUIT_TIMEOUT: Duration = Duration::from_secs(1);
 /// Event to the host's UI: `GuestsUpdate` (names on the tracks, guests).
 const GUESTS_EVENT: &str = "jam-guests";
 /// Event to the host's UI: `JamStatus` (relay connection, address changed).
@@ -354,29 +357,70 @@ impl JamState {
 
     /// Stops the Jam: port closed, or Jam closed on the relay (#410), code invalid.
     pub fn stop(&self) {
-        let Some(running) = self.0.lock().ok().and_then(|mut s| s.take()) else {
-            return;
-        };
+        if let Some(task) = self.end() {
+            tauri::async_runtime::spawn(closed(task, CLOSE_TIMEOUT));
+        }
+    }
+
+    /// Same when the app quits (#449): the relay is being told while the rest is put away, then
+    /// [`Closing::wait`] gives it the time left.
+    #[cfg_attr(mobile, allow(dead_code))]
+    pub fn quit(&self) -> Closing {
+        Closing(self.end().map(|task| closing(task, QUIT_TIMEOUT)))
+    }
+
+    /// Ends the running Jam. An online one is told to close: returns its task, over once the relay
+    /// has answered.
+    fn end(&self) -> Option<JoinHandle<()>> {
+        let running = self.0.lock().ok()?.take()?;
         tracing::info!("Jam stopped");
         let Running {
-            info,
-            mut task,
-            stop,
-            ..
+            info, task, stop, ..
         } = running;
         if info.lock().is_ok_and(|info| info.mode == JamMode::Local) {
             task.abort();
-            return;
+            return None;
         }
         stop.send_replace(true);
-        tauri::async_runtime::spawn(async move {
-            if tokio::time::timeout(CLOSE_TIMEOUT, &mut task)
-                .await
-                .is_err()
-            {
-                task.abort();
-            }
-        });
+        Some(task)
+    }
+}
+
+/// Waits for the end of `task` for `limit` at most, then ends it. `false`: it was not over.
+async fn closed(mut task: JoinHandle<()>, limit: Duration) -> bool {
+    let over = tokio::time::timeout(limit, &mut task).await.is_ok();
+    if !over {
+        task.abort();
+    }
+    over
+}
+
+/// Follows the end of `task` from the runtime: the thread that quits may be one of its own, where
+/// blocking on a future panics.
+#[cfg_attr(mobile, allow(dead_code))]
+fn closing(task: JoinHandle<()>, limit: Duration) -> std::sync::mpsc::Receiver<bool> {
+    let (over, wait) = std::sync::mpsc::channel();
+    tauri::async_runtime::spawn(async move {
+        let _ = over.send(closed(task, limit).await);
+    });
+    wait
+}
+
+/// A Jam being closed on the relay while the app quits; nothing without an online Jam.
+#[cfg_attr(mobile, allow(dead_code))]
+#[must_use = "the process may end before the relay is told"]
+pub struct Closing(Option<std::sync::mpsc::Receiver<bool>>);
+
+impl Closing {
+    /// Blocks until the relay was told, `QUIT_TIMEOUT` after the start at most: beyond, it closes
+    /// the Jam itself in the end.
+    #[cfg_attr(mobile, allow(dead_code))]
+    pub fn wait(self) {
+        if let Some(over) = self.0
+            && over.recv_timeout(QUIT_TIMEOUT) != Ok(true)
+        {
+            tracing::warn!("Jam not closed on the relay before quitting");
+        }
     }
 }
 
@@ -475,6 +519,31 @@ mod tests {
         assert!(svg.starts_with("<svg"));
         assert!(svg.contains("#ffffff"));
         assert!(!svg.contains("<?xml"));
+    }
+
+    /// Quitting (#449) waits for the relay to be told, not for one that does not answer. Without
+    /// `JamState`: dropping one in a test would pull in the notification area code, and the
+    /// Windows test binary no longer starts (comctl32 v6).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn quitting_waits_for_the_relay_but_not_for_long() {
+        let wait = |task, limit| {
+            let start = std::time::Instant::now();
+            let over = closing(task, limit).recv_timeout(Duration::from_secs(5));
+            (over, start.elapsed())
+        };
+        let told = tokio::spawn(tokio::time::sleep(Duration::from_millis(50)));
+        let (over, took) = wait(told, Duration::from_secs(5));
+        assert_eq!(over, Ok(true));
+        assert!(took >= Duration::from_millis(40) && took < Duration::from_secs(4));
+
+        let silent = tokio::spawn(std::future::pending());
+        let task = silent.abort_handle();
+        let (over, took) = wait(silent, Duration::from_millis(50));
+        assert_eq!(over, Ok(false));
+        assert!(took < Duration::from_secs(4));
+        while !task.is_finished() {
+            tokio::task::yield_now().await;
+        }
     }
 
     fn online() -> JamInfo {
