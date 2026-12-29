@@ -82,4 +82,8 @@ releaseNotifications: boolean,
 /**
  * Android (#192): hardware volume buttons adjust the linked PC's volume while the app is open.
  */
-remoteVolumeKeys: boolean, };
+remoteVolumeKeys: boolean, 
+/**
+ * Desktop (#444): the next track under the current one in the player bar. Off by default.
+ */
+showNextTrack: boolean, };

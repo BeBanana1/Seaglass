@@ -53,6 +53,8 @@ export let ui: UiSettings = {
   jam: params.get("jam") !== "off",
   releaseNotifications: false,
   remoteVolumeKeys: false,
+  // `?nexttrack=1`: the next track in the player bar (#444).
+  showNextTrack: params.has("nexttrack"),
 };
 
 /** Website demo (#28): the appearance choices are kept between visits, in the browser. */
@@ -64,6 +66,7 @@ const DEMO_UI_FIELDS = [
   "language",
   "motion",
   "zoom",
+  "showNextTrack",
 ] as const;
 if (__DEMO__) {
   try {

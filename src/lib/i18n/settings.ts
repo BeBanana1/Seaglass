@@ -28,6 +28,9 @@ export const fr = {
     "Fonds animés, fondus et transitions. « Système » suit le réglage « réduire les " +
     "animations » de l'appareil.",
   motions: { system: "Système", reduced: "Réduites", full: "Complètes" },
+  nextTrack: "Titre suivant dans la barre de lecture",
+  nextTrackHint:
+    "Affiché sous le titre en cours, si la fenêtre est assez large. Un clic dessus ouvre la file d'attente.",
   eggs: "Clins d'œil",
   eggsHint: "Petites surprises discrètes selon la date ou certaines recherches. Jamais de son.",
   theme: "Thème",
@@ -91,6 +94,9 @@ export const en: typeof fr = {
     'Animated backdrops, fades and transitions. "System" follows the device\'s ' +
     '"reduce motion" setting.',
   motions: { system: "System", reduced: "Reduced", full: "Full" },
+  nextTrack: "Next track in the player bar",
+  nextTrackHint:
+    "Shown under the current track when the window is wide enough. A click on it opens the queue.",
   eggs: "Easter eggs",
   eggsHint: "Small, discreet surprises on certain dates or searches. Never any sound.",
   theme: "Theme",
