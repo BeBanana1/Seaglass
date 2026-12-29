@@ -56,6 +56,8 @@ export let ui: UiSettings = {
   nowPlayingPanel: null,
   // `?nexttrack=1`: the next track in the player bar (#444).
   showNextTrack: params.has("nexttrack"),
+  // `?sidebarcover=1`: the cover of the current track in the sidebar (#470).
+  sidebarCover: params.has("sidebarcover"),
 };
 
 /** Website demo (#28): the appearance choices are kept between visits, in the browser. */
@@ -69,6 +71,7 @@ const DEMO_UI_FIELDS = [
   ["motion", "motion"],
   ["zoom", "zoom"],
   ["showNextTrack", "nexttrack"],
+  ["sidebarCover", "sidebarcover"],
 ] as const;
 if (__DEMO__) {
   try {

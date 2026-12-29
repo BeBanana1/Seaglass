@@ -152,6 +152,9 @@ pub struct UiSettings {
     pub remote_volume_keys: bool,
     /// Desktop (#444): the next track under the current one in the player bar. Off by default.
     pub show_next_track: bool,
+    /// Desktop (#470): the cover of the current track at the bottom of the sidebar, rather than in the
+    /// player bar. Off by default.
+    pub sidebar_cover: bool,
     /// Desktop (#473): panels open in "Now playing", as they were left. None by default.
     pub now_playing_panel: Option<NowPlayingPanel>,
 }

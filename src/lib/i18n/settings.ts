@@ -32,6 +32,10 @@ export const fr = {
   nextTrackHint:
     "Sous le titre en cours, ou à côté avec sa pochette dans une grande fenêtre. Masqué si la " +
     "fenêtre est trop étroite. Un clic dessus ouvre la file d'attente.",
+  sidebarCover: "Pochette dans la barre latérale",
+  sidebarCoverHint:
+    "La pochette du titre en cours, en grand en bas de la barre latérale plutôt que dans la barre " +
+    "de lecture. Elle y revient si la fenêtre n'est pas assez haute.",
   eggs: "Clins d'œil",
   eggsHint: "Petites surprises discrètes selon la date ou certaines recherches. Jamais de son.",
   theme: "Thème",
@@ -99,6 +103,10 @@ export const en: typeof fr = {
   nextTrackHint:
     "Under the current track, or next to it with its cover in a large window. Hidden when the " +
     "window is too narrow. A click on it opens the queue.",
+  sidebarCover: "Cover in the sidebar",
+  sidebarCoverHint:
+    "The cover of the current track, larger, at the bottom of the sidebar instead of in the " +
+    "player bar. It goes back there when the window is not tall enough.",
   eggs: "Easter eggs",
   eggsHint: "Small, discreet surprises on certain dates or searches. Never any sound.",
   theme: "Theme",

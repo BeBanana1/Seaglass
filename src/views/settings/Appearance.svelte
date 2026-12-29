@@ -1,4 +1,4 @@
-<!-- Settings › Appearance: language, theme, motion, next track, easter eggs, zoom, theme gallery. -->
+<!-- Settings › Appearance: language, theme, motion, next track, sidebar cover, easter eggs, zoom, theme gallery. -->
 <script lang="ts">
   import type { LanguagePref } from "../../lib/ipc";
   import {
@@ -7,6 +7,7 @@
     setEasterEggs,
     setMotion,
     setShowNextTrack,
+    setSidebarCover,
     setZoom,
     ui,
     ZOOM_LEVELS,
@@ -88,6 +89,24 @@
         aria-checked={ui.settings.showNextTrack}
         aria-label={t.settings.nextTrack}
         onclick={() => setShowNextTrack(!ui.settings.showNextTrack).catch(fail)}
+      >
+        <span class="knob"></span>
+      </button>
+    </label>
+  </div>
+  <div class="group">
+    <label class="setting-row">
+      <span class="text">
+        <span class="setting-label">{t.settings.sidebarCover}</span>
+        <span class="hint">{t.settings.sidebarCoverHint}</span>
+      </span>
+      <button
+        class="setting-switch"
+        class:on={ui.settings.sidebarCover}
+        role="switch"
+        aria-checked={ui.settings.sidebarCover}
+        aria-label={t.settings.sidebarCover}
+        onclick={() => setSidebarCover(!ui.settings.sidebarCover).catch(fail)}
       >
         <span class="knob"></span>
       </button>

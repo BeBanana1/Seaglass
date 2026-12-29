@@ -30,6 +30,11 @@
   background-repeat: no-repeat;
 }
 
+/* The cover at the bottom of the sidebar (#470) stays clear of the fan in the corner. */
+:root[data-theme="artdeco"] .sidebar-cover {
+  margin-bottom: 4px;
+}
+
 /* Titles: spaced geometric capitals. */
 :root[data-theme="artdeco"] :is(h1, .hero .title) {
   text-transform: uppercase;

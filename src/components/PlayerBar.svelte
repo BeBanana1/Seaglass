@@ -22,12 +22,15 @@
 
   let {
     signedIn,
+    coverElsewhere,
     queueOpen,
     onToggleQueue,
     onOpenNowPlaying,
   }: {
     /** Signed out, playback can still be stopped; what opens a page of the account is off. */
     signedIn: boolean;
+    /** The sidebar shows the cover (#470): the title and the artists take its place. */
+    coverElsewhere: boolean;
     queueOpen: boolean;
     onToggleQueue: () => void;
     onOpenNowPlaying: () => void;
@@ -52,15 +55,17 @@
   <footer class="panel">
     <div class="now">
       {#if track}
-        <button
-          class="cover"
-          onclick={onOpenNowPlaying}
-          disabled={!signedIn}
-          title={t.player.openNowPlaying}
-        >
-          {#if track.album.coverUrl}<img src={coverSmall(track.album)} alt="" />{/if}
-          <span class="expand"><Icon name="add" size={14} /></span>
-        </button>
+        {#if !coverElsewhere}
+          <button
+            class="cover"
+            onclick={onOpenNowPlaying}
+            disabled={!signedIn}
+            title={t.player.openNowPlaying}
+          >
+            {#if track.album.coverUrl}<img src={coverSmall(track.album)} alt="" />{/if}
+            <span class="expand"><Icon name="add" size={14} /></span>
+          </button>
+        {/if}
         <div class="meta">
           {#if signedIn && track.album.id > 0}
             <button

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import { events } from "./lib/ipc";
   import { initPlayer, player } from "./lib/stores/player.svelte";
   import { initQueue } from "./lib/stores/queue.svelte";
@@ -21,6 +22,8 @@
   import { platform } from "./lib/platform.svelte";
   import { shortcutLabel } from "./lib/shortcuts";
   import { setAlbumColor } from "./lib/albumColor";
+  import { coverLarge } from "./lib/format";
+  import { coverInSidebar, SIDEBAR_COVER_ROOM } from "./lib/sidebarCover";
   import { initWindow } from "./lib/stores/window.svelte";
   import { initBackButton } from "./lib/backButton";
   import { back, canGoBack, current, go, openSettings } from "./lib/stores/nav.svelte";
@@ -174,6 +177,21 @@
     setAlbumColor(color);
   });
 
+  // Desktop: the cover is in the sidebar or in the player bar, never in both (#470).
+  const roomForCover = new MediaQuery(SIDEBAR_COVER_ROOM);
+  const sidebarAlbum = $derived.by(() => {
+    const album = player.currentTrack?.album;
+    if (!album) return null;
+    const inSidebar = coverInSidebar({
+      wanted: ui.settings.sidebarCover,
+      roomy: roomForCover.current,
+      signedIn: shell.signedIn,
+      blindTest: player.state.blindTest,
+      coverUrl: coverLarge(album),
+    });
+    return inSidebar ? album : null;
+  });
+
   // Animated backgrounds (Acidwave) only move during playback.
   $effect(() => {
     document.documentElement.dataset.playing = String(player.playing);
@@ -294,7 +312,11 @@
     class:with-nav={shell.signedIn && !platform.mobile}
     class:with-queue={shell.queueOpen && shell.signedIn && !platform.mobile}
   >
-    {#if shell.signedIn && !platform.mobile}<div class="panel nav"><Sidebar /></div>{/if}
+    {#if shell.signedIn && !platform.mobile}
+      <div class="panel nav">
+        <Sidebar coverAlbum={sidebarAlbum} onOpenNowPlaying={() => (shell.nowPlayingOpen = true)} />
+      </div>
+    {/if}
     <main class="panel" bind:this={main}>
       {#if shell.resuming && shell.restoreError}
         <p class="offline" role="status" title={shell.restoreError}>{t.common.offline}</p>
@@ -366,6 +388,7 @@
     <div class="player">
       <PlayerBar
         signedIn={shell.signedIn}
+        coverElsewhere={sidebarAlbum !== null}
         queueOpen={shell.queueOpen}
         onToggleQueue={() => {
           if (shell.signedIn) shell.queueOpen = !shell.queueOpen;

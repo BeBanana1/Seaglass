@@ -89,6 +89,11 @@ remoteVolumeKeys: boolean,
  */
 showNextTrack: boolean, 
 /**
+ * Desktop (#470): the cover of the current track at the bottom of the sidebar, rather than in the
+ * player bar. Off by default.
+ */
+sidebarCover: boolean, 
+/**
  * Desktop (#473): panels open in "Now playing", as they were left. None by default.
  */
 nowPlayingPanel: NowPlayingPanel | null, };

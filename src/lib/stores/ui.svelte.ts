@@ -43,6 +43,7 @@ export const ui = $state<{
     releaseNotifications: false,
     remoteVolumeKeys: false,
     showNextTrack: false,
+    sidebarCover: false,
     nowPlayingPanel: null,
   },
   nowPlayingPanel: null,
@@ -281,6 +282,11 @@ export function setEasterEggs(easterEggs: boolean) {
 /** The next track in the player bar (#444, desktop). */
 export function setShowNextTrack(showNextTrack: boolean) {
   return updateUiSettings({ showNextTrack });
+}
+
+/** The cover of the current track in the sidebar rather than in the player bar (#470, desktop). */
+export function setSidebarCover(sidebarCover: boolean) {
+  return updateUiSettings({ sidebarCover });
 }
 
 /** Opens or closes the panels of "Now playing", which come back at the next launch (#473, desktop).

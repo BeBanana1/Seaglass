@@ -28,12 +28,13 @@ const MAX_LEN: usize = 256 * 1024;
 /// Playback keys tied to the machine: never exported nor imported.
 const PLAYBACK_LOCAL: [&str; 2] = ["audioDevice", "exclusive"];
 /// Desktop-only settings (Android: ignored on import).
-const UI_DESKTOP: [&str; 6] = [
+const UI_DESKTOP: [&str; 7] = [
     "closeAction",
     "discord",
     "zoom",
     "globalShortcuts",
     "showNextTrack",
+    "sidebarCover",
     "nowPlayingPanel",
 ];
 /// Android-only settings (desktop: ignored on import).
@@ -366,5 +367,23 @@ mod tests {
                 .applied
                 .contains(&"ui.remoteVolumeKeys".into())
         );
+    }
+
+    /// #470: off in settings saved before it, and only imported where there is a sidebar.
+    #[test]
+    fn the_sidebar_cover_is_off_by_default_and_desktop_only() {
+        let d = (UiSettings::default(), PlaybackSettings::default());
+        assert!(!d.0.sidebar_cover);
+        let text = backup(
+            serde_json::json!({ "sidebarCover": true }),
+            serde_json::json!({}),
+        );
+        let (desktop_ui, _, report) = import(&text, &d.0, &d.1, true).unwrap();
+        assert!(desktop_ui.sidebar_cover);
+        assert!(report.applied.contains(&"ui.sidebarCover".into()));
+
+        let (android_ui, _, report) = import(&text, &d.0, &d.1, false).unwrap();
+        assert!(!android_ui.sidebar_cover);
+        assert!(report.ignored.contains(&"ui.sidebarCover".into()));
     }
 }

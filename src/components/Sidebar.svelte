@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Pin } from "../lib/ipc";
+  import type { AlbumRef, Pin } from "../lib/ipc";
   import { current, replace, type Route } from "../lib/stores/nav.svelte";
   import { pinKey, togglePin, ui } from "../lib/stores/ui.svelte";
   import { pinLabel, pinRoute, pinTab } from "../lib/pins";
@@ -7,6 +7,16 @@
   import { t } from "../lib/i18n.svelte";
   import { feed } from "../lib/stores/feed.svelte";
   import Icon from "./Icon.svelte";
+  import SidebarCover from "./SidebarCover.svelte";
+
+  let {
+    coverAlbum,
+    onOpenNowPlaying,
+  }: {
+    /** Album whose cover shows at the bottom (#470); `null`: the player bar has it. */
+    coverAlbum: AlbumRef | null;
+    onOpenNowPlaying: () => void;
+  } = $props();
 
   // The settings and the search are in the header (#466, #467).
   const entries: {
@@ -96,6 +106,7 @@
       </div>
     {/if}
   {/each}
+  {#if coverAlbum}<SidebarCover album={coverAlbum} {onOpenNowPlaying} />{/if}
 </nav>
 
 <style>
