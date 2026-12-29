@@ -176,6 +176,26 @@ export async function sendRemote(action: RemoteAction): Promise<boolean> {
   }
 }
 
+/** Next and Previous, for whatever plays: this device, or the linked computer it controls. A refusal
+ *  is told by a toast. */
+export async function skipNext(): Promise<void> {
+  if (remoteControl.isComputer) await sendRemote({ kind: "next" });
+  else await locally(commands.next());
+}
+
+export async function skipPrevious(): Promise<void> {
+  if (remoteControl.isComputer) await sendRemote({ kind: "previous" });
+  else await locally(commands.previous());
+}
+
+async function locally(command: Promise<unknown>) {
+  try {
+    await command;
+  } catch (e) {
+    pushToast({ level: "error", message: String(e) });
+  }
+}
+
 export function estimatedRemotePosition(now: number): number {
   const v = remoteControl.view;
   if (!v) return 0;

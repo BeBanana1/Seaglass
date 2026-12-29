@@ -5,10 +5,17 @@
   // the page, 4 times per second with a timer (24% of a core during playback on the S21),
   // on every screen refresh with a compositor animation (98%). The
   // position is read in "Now playing", as in the TIDAL app.
+  // A swipe to the left or right changes track (#439).
   import { commands } from "../lib/ipc";
   import { player } from "../lib/stores/player.svelte";
   import { handoff, openDeviceMenu } from "../lib/stores/handoff.svelte";
-  import { remoteControl, sendRemote } from "../lib/stores/remoteControl.svelte";
+  import {
+    remoteControl,
+    sendRemote,
+    skipNext,
+    skipPrevious,
+  } from "../lib/stores/remoteControl.svelte";
+  import { swipe } from "../lib/swipe";
   import { coverSmall, fullTitle } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
@@ -34,15 +41,19 @@
     if (isRemote) void sendRemote({ kind: "setPaused", paused: !(rv?.paused ?? true) });
     else void commands.togglePause();
   }
-
-  function nextTrack() {
-    if (isRemote) void sendRemote({ kind: "next" });
-    else void commands.next();
-  }
 </script>
 
 {#if track}
-  <div class="mini-player panel" class:remote={isRemote}>
+  <div
+    class="mini-player panel swipeable"
+    class:remote={isRemote}
+    use:swipe={{
+      enabled: true,
+      left: hasNext ? skipNext : undefined,
+      right: skipPrevious,
+      after: "through",
+    }}
+  >
     <button class="mini-open" onclick={onOpenNowPlaying} aria-label={t.player.openNowPlaying}>
       <span class="mini-cover">
         {#if track.album.coverUrl}<img src={coverSmall(track.album)} alt="" />{/if}
@@ -81,7 +92,7 @@
         <Icon name={playing ? "pause" : "play"} size={24} filled />
       {/if}
     </button>
-    <button class="mini-next" onclick={nextTrack} disabled={!hasNext} aria-label={t.player.next}>
+    <button class="mini-next" onclick={skipNext} disabled={!hasNext} aria-label={t.player.next}>
       <Icon name="next" size={20} />
     </button>
   </div>
@@ -147,6 +158,19 @@
     min-width: 0;
     padding: 0;
     text-align: left;
+  }
+
+  /* The cover and the title follow the finger (`--swipe-x`, set by `swipe`), not the buttons. */
+  .mini-player.swipeable {
+    touch-action: pan-y;
+  }
+
+  :global(:root:not([data-motion="reduced"])) .mini-player.swipeable .mini-open {
+    translate: var(--swipe-x, none);
+  }
+
+  .mini-player:global(.swipe-release) .mini-open {
+    transition: translate 180ms ease;
   }
 
   .mini-cover {

@@ -7,7 +7,12 @@
   import { commands, type Pin, type PlaySource } from "../lib/ipc";
   import { player } from "../lib/stores/player.svelte";
   import { queue } from "../lib/stores/queue.svelte";
-  import { remoteControl, sendRemote } from "../lib/stores/remoteControl.svelte";
+  import {
+    remoteControl,
+    sendRemote,
+    skipNext,
+    skipPrevious,
+  } from "../lib/stores/remoteControl.svelte";
   import { MAX_DRIVE_TILES, movePin, pinKey, togglePin, ui } from "../lib/stores/ui.svelte";
   import { openMenu } from "../lib/stores/menu.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
@@ -41,12 +46,10 @@
     isRemote
       ? void sendRemote({ kind: "shuffle", enabled: !shuffle })
       : void commands.setShuffle(!shuffle);
-  const prev = () => (isRemote ? void sendRemote({ kind: "previous" }) : void commands.previous());
   const togglePlay = () =>
     isRemote
       ? void sendRemote({ kind: "setPaused", paused: !(rv?.paused ?? true) })
       : void commands.togglePause();
-  const next = () => (isRemote ? void sendRemote({ kind: "next" }) : void commands.next());
 
   onMount(() => {
     void commands.keepScreenOn(true).catch(() => {});
@@ -159,7 +162,7 @@
   </div>
 
   <div class="drive-transport">
-    <button onclick={prev} disabled={!track} aria-label={t.player.previous}>
+    <button onclick={skipPrevious} disabled={!track} aria-label={t.player.previous}>
       <Icon name="previous" size={36} />
     </button>
     <button
@@ -174,7 +177,7 @@
         <Icon name={playing ? "pause" : "play"} size={44} filled />
       {/if}
     </button>
-    <button onclick={next} disabled={!hasNext} aria-label={t.player.next}>
+    <button onclick={skipNext} disabled={!hasNext} aria-label={t.player.next}>
       <Icon name="next" size={36} />
     </button>
   </div>

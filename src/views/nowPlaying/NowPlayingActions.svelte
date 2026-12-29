@@ -2,7 +2,7 @@
   // Action row in "Now playing": like, playlist, radio, info, menu, Jam, handoff, suggestions,
   // sleep timer.
   import { untrack } from "svelte";
-  import { commands, type Track } from "../../lib/ipc";
+  import type { Track } from "../../lib/ipc";
   import { fullTitle, signalVerdict } from "../../lib/format";
   import { copyCard } from "../../lib/shareCard";
   import { t } from "../../lib/i18n.svelte";
@@ -15,7 +15,7 @@
   import { openTrackInfo } from "../../lib/stores/trackInfo.svelte";
   import { jam, jamAvailable, openJamDialog } from "../../lib/stores/jam.svelte";
   import { handoff, loadLinkedComputer, openDeviceMenu } from "../../lib/stores/handoff.svelte";
-  import { remoteControl, sendRemote } from "../../lib/stores/remoteControl.svelte";
+  import { remoteControl, skipNext } from "../../lib/stores/remoteControl.svelte";
   import { closeMenu, menu, openMenu } from "../../lib/stores/menu.svelte";
   import Icon from "../../components/Icon.svelte";
   import LikeButton from "../../components/LikeButton.svelte";
@@ -63,10 +63,7 @@
     const entries = trackMenu(current, {
       queueable: false,
       // The blocked track (or the blocked artist's) is the one playing: skip it.
-      onBlocked: () =>
-        (remoteControl.isComputer ? sendRemote({ kind: "next" }) : commands.next()).catch((e) =>
-          pushToast({ level: "error", message: String(e) }),
-        ),
+      onBlocked: skipNext,
       // Desktop only for now: Android has no outgoing share sheet yet (gitea#518).
       onShareImage: platform.mobile ? undefined : () => shareImage(current),
     });

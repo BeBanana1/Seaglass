@@ -9,7 +9,8 @@
   import { player } from "../../lib/stores/player.svelte";
   import { platform } from "../../lib/platform.svelte";
   import { queue } from "../../lib/stores/queue.svelte";
-  import { remoteControl } from "../../lib/stores/remoteControl.svelte";
+  import { remoteControl, skipNext, skipPrevious } from "../../lib/stores/remoteControl.svelte";
+  import { swipe } from "../../lib/swipe";
   import Icon from "../../components/Icon.svelte";
   import Progress from "../../components/Progress.svelte";
   import SignalPath from "../../components/SignalPath.svelte";
@@ -37,11 +38,21 @@
   /** Other hi-res edition actually played (gitea#111). */
   const edition = $derived(stream?.hiresEdition ?? null);
   const from = $derived(isRemote ? null : playedFrom(queue.view.source));
+  const hasNext = $derived(isRemote ? !!remoteControl.view?.hasNext : player.state.hasNext);
   let deviceBadge = $state<HTMLButtonElement>();
 </script>
 
 <div class="layout">
-  <div class="art">
+  <!-- Android (#439): the cover swiped to the left or right changes track, like the buttons. -->
+  <div
+    class="art"
+    use:swipe={{
+      enabled: platform.mobile,
+      left: hasNext ? skipNext : undefined,
+      right: skipPrevious,
+      after: "through",
+    }}
+  >
     {#if track.album.coverUrl}
       <img src={coverLarge(track.album)} alt="" />
     {/if}
@@ -153,6 +164,16 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  /* The cover follows the finger (`--swipe-x`, set by `swipe`); `translate`, because themes use
+     `transform`. */
+  :global(:root[data-platform="android"]:not([data-motion="reduced"])) .art {
+    translate: var(--swipe-x, none);
+  }
+
+  .art:global(.swipe-release) {
+    transition: translate 180ms ease;
   }
 
   .info {
