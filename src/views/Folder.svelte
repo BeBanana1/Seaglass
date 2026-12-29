@@ -1,7 +1,7 @@
 <script lang="ts">
   // Playlist folder (gitea#331): its playlists as cards, Rename and Delete.
   // The playlists come from the library (Playlists tab), filtered by the folder.
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import type { MediaItem } from "../lib/ipc";
   import { library, loadLibrary } from "../lib/stores/library.svelte";
   import {
@@ -30,10 +30,17 @@
     void loadFolders();
   });
 
+  /** The page shows another folder, or is closed: an answer about `target` no longer concerns it
+   *  (#415). */
+  let closed = false;
+  onDestroy(() => (closed = true));
+  const left = (target: string) => closed || target !== id;
+
   $effect(() => {
     void id;
     renaming = false;
     confirming = false;
+    busy = false;
   });
 
   const folder = $derived(folderById(id));
@@ -62,16 +69,22 @@
       renaming = false;
       return;
     }
+    const target = folder.id;
     busy = true;
-    if (await renameFolder(folder.id, clean)) renaming = false;
+    const renamed = await renameFolder(target, clean);
+    if (left(target)) return;
+    if (renamed) renaming = false;
     busy = false;
   }
 
   async function remove() {
     if (!folder || busy) return;
+    const target = folder.id;
     busy = true;
-    if (await deleteFolder(folder.id)) back();
+    const deleted = await deleteFolder(target);
+    if (left(target)) return;
     busy = false;
+    if (deleted) back();
   }
 
   function onKeydown(e: KeyboardEvent) {

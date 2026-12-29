@@ -1,6 +1,8 @@
 <script lang="ts">
   // Edit one of your playlists (gitea#201): title, description, or deletion after
-  // confirmation. The parent applies the result (`onSaved`, `onDeleted`).
+  // confirmation. The parent applies the result (`onSaved`, `onDeleted`), to the playlist it is
+  // given: the dialog can be closed before the answer, and another page or editor opened (#415).
+  import { onDestroy } from "svelte";
   import { commands, type PlaylistSummary } from "../lib/ipc";
   import { t } from "../lib/i18n.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
@@ -16,8 +18,8 @@
   }: {
     playlist: PlaylistSummary;
     onClose: () => void;
-    onSaved: (title: string, description: string) => void;
-    onDeleted: () => void;
+    onSaved: (uuid: string, title: string, description: string) => void;
+    onDeleted: (uuid: string, title: string) => void;
     /** Opens "Clean up" (gitea#382) in place of this dialog. */
     onCleanup: () => void;
   } = $props();
@@ -32,6 +34,10 @@
   let busy = $state(false);
   let titleInput = $state<HTMLInputElement>();
   let dialog = $state<HTMLElement>();
+
+  /** Closed before the answer: `onClose` would close the editor opened since. */
+  let closed = false;
+  onDestroy(() => (closed = true));
 
   $effect(() => {
     requestAnimationFrame(() => titleInput?.focus());
@@ -48,10 +54,12 @@
     const nextTitle = title.trim();
     const nextDescription = description.trim();
     if (!nextTitle || busy) return;
+    const { uuid } = playlist;
     busy = true;
     try {
-      await commands.editPlaylist(playlist.uuid, nextTitle, nextDescription);
-      onSaved(nextTitle, nextDescription);
+      await commands.editPlaylist(uuid, nextTitle, nextDescription);
+      onSaved(uuid, nextTitle, nextDescription);
+      if (!closed) onClose();
     } catch (err) {
       pushToast({ level: "error", message: String(err) });
     } finally {
@@ -61,22 +69,30 @@
 
   async function remove() {
     if (busy) return;
+    // Read before the request: `playlist` is the page's, which may show another one afterwards.
+    const { uuid, title: name } = playlist;
     busy = true;
     try {
-      await commands.deletePlaylist(playlist.uuid);
-      pushToast({ level: "info", message: t.views.playlistEdit.deleted(playlist.title) });
-      onDeleted();
+      await commands.deletePlaylist(uuid);
+      pushToast({ level: "info", message: t.views.playlistEdit.deleted(name) });
+      onDeleted(uuid, name);
+      if (!closed) onClose();
     } catch (err) {
       pushToast({ level: "error", message: String(err) });
       busy = false;
     }
   }
 
+  /** Esc, and Back on Android: leaves the confirmation first. */
+  function dismiss() {
+    if (confirming) confirming = false;
+    else onClose();
+  }
+
   function onKeydown(event: KeyboardEvent) {
     if (event.key !== "Escape") return;
     event.stopPropagation();
-    if (confirming) confirming = false;
-    else onClose();
+    dismiss();
   }
 </script>
 
@@ -87,7 +103,7 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="playlist-editor-title"
-    use:modal
+    use:modal={dismiss}
     tabindex="-1"
     onkeydown={onKeydown}
     bind:this={dialog}

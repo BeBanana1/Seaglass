@@ -132,11 +132,16 @@
     }
   }
 
+  /** Esc, and Back on Android: leaves the confirmation first. */
+  function dismiss() {
+    if (confirming) confirming = false;
+    else onClose();
+  }
+
   function onKeydown(event: KeyboardEvent) {
     if (event.key !== "Escape") return;
     event.stopPropagation();
-    if (confirming) confirming = false;
-    else onClose();
+    dismiss();
   }
 </script>
 
@@ -147,7 +152,7 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="smart-editor-title"
-    use:modal
+    use:modal={dismiss}
     tabindex="-1"
     onkeydown={onKeydown}
     bind:this={dialog}

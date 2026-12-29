@@ -11,13 +11,17 @@
     folderPicker,
     folders,
     movePlaylists,
+    type FolderPickerRequest,
   } from "../lib/stores/folders.svelte";
   import Icon from "./Icon.svelte";
   import { modal } from "../lib/modal";
 
   let creating = $state(false);
   let newName = $state("");
-  let busy = $state(false);
+  /** Opening whose request is under way: as in `PlaylistPicker`, another one is not held by it nor
+   *  closed with it (#415). */
+  let working = $state.raw<FolderPickerRequest | null>(null);
+  const busy = $derived(working !== null && working === folderPicker.request);
   let nameInput = $state<HTMLInputElement>();
   let dialog = $state<HTMLDivElement>();
 
@@ -45,12 +49,16 @@
     folderPicker.request ? (folderOf(folderPicker.request.uuids[0])?.id ?? null) : null,
   );
 
+  function answered(request: FolderPickerRequest, done: boolean) {
+    if (working === request) working = null;
+    if (done && folderPicker.request === request) closeFolderPicker();
+  }
+
   async function moveTo(folderId: string | null) {
     const request = folderPicker.request;
     if (!request || busy) return;
-    busy = true;
-    if (await movePlaylists(request.uuids, folderId)) closeFolderPicker();
-    busy = false;
+    working = request;
+    answered(request, await movePlaylists(request.uuids, folderId));
   }
 
   async function create(e: SubmitEvent) {
@@ -58,16 +66,20 @@
     const request = folderPicker.request;
     const name = newName.trim();
     if (!request || !name || busy) return;
-    busy = true;
-    if (await createFolder(name, request.uuids)) closeFolderPicker();
-    busy = false;
+    working = request;
+    answered(request, (await createFolder(name, request.uuids)) !== null);
+  }
+
+  /** Esc, and Back on Android: leaves the new folder's form first. */
+  function dismiss() {
+    if (creating && !noFolder) creating = false;
+    else closeFolderPicker();
   }
 
   function onKeydown(e: KeyboardEvent) {
     if (e.key === "Escape") {
       e.stopPropagation();
-      if (creating && !noFolder) creating = false;
-      else closeFolderPicker();
+      dismiss();
     }
   }
 </script>
@@ -80,7 +92,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="folder-picker-title"
-      use:modal
+      use:modal={dismiss}
       tabindex="-1"
       bind:this={dialog}
       onkeydown={onKeydown}

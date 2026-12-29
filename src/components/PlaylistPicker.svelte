@@ -9,6 +9,7 @@
     closePlaylistPicker,
     notePlaylistChange,
     picker,
+    type PickerRequest,
   } from "../lib/stores/playlistPicker.svelte";
   import { folders, loadFolders } from "../lib/stores/folders.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
@@ -20,7 +21,10 @@
   let query = $state("");
   let creating = $state(false);
   let newTitle = $state("");
-  let busy = $state(false);
+  /** Opening whose request is under way: the dialog may be closed and opened again meanwhile, for
+   *  other tracks, and that one neither waits for it nor closes with it (#415). */
+  let working = $state.raw<PickerRequest | null>(null);
+  const busy = $derived(working !== null && working === picker.request);
   let filterInput = $state<HTMLInputElement>();
   let titleInput = $state<HTMLInputElement>();
 
@@ -88,15 +92,19 @@
     refreshLibrary("playlists");
   }
 
-  function done(uuid: string) {
+  function done(request: PickerRequest, uuid: string) {
     changed(uuid);
-    closePlaylistPicker();
+    if (picker.request === request) closePlaylistPicker();
+  }
+
+  function answered(request: PickerRequest) {
+    if (working === request) working = null;
   }
 
   async function add(playlist: PlaylistSummary) {
     const request = picker.request;
     if (!request || busy) return;
-    busy = true;
+    working = request;
     try {
       const added = await commands.addToPlaylist(playlist.uuid, request.trackIds);
       const skipped = request.trackIds.length - added;
@@ -108,13 +116,13 @@
             ? p.addedOne(playlist.title)
             : p.addedMany(added, playlist.title, skipped);
       pushToast({ level: "info", message });
-      done(playlist.uuid);
+      done(request, playlist.uuid);
     } catch (e) {
       pushToast({ level: "error", message: String(e) });
       // Some of the tracks may have gone in before the failure (#294).
       changed(playlist.uuid);
     } finally {
-      busy = false;
+      answered(request);
     }
   }
 
@@ -123,25 +131,30 @@
     const request = picker.request;
     const title = newTitle.trim();
     if (!request || !title || busy) return;
-    busy = true;
+    working = request;
     try {
       const uuid = await commands.createPlaylist(title, request.trackIds);
       pushToast({ level: "info", message: t.library.picker.created(title) });
-      done(uuid);
+      done(request, uuid);
     } catch (e) {
       pushToast({ level: "error", message: String(e) });
       // The playlist may exist, without all its tracks.
       changed();
     } finally {
-      busy = false;
+      answered(request);
     }
+  }
+
+  /** Esc, and Back on Android: leaves the new playlist's form first. */
+  function dismiss() {
+    if (creating) creating = false;
+    else closePlaylistPicker();
   }
 
   function onKeydown(e: KeyboardEvent) {
     if (e.key === "Escape") {
       e.stopPropagation();
-      if (creating) creating = false;
-      else closePlaylistPicker();
+      dismiss();
     }
   }
 </script>
@@ -157,7 +170,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="picker-title"
-      use:modal
+      use:modal={dismiss}
       tabindex="-1"
       onkeydown={onKeydown}
     >

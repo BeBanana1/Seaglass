@@ -130,7 +130,7 @@
   role="dialog"
   aria-modal="true"
   aria-label={t.views.nowPlaying.title}
-  use:modal
+  use:modal={null}
 >
   <Backdrop context="nowplaying" />
   <!-- gitea#399, #11: hand-picked soundtrack (backend list), the view goes widescreen. The bars stay

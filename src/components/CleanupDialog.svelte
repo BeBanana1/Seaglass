@@ -87,10 +87,15 @@
     return item.searched ? c.noReplacement : c.notSearched;
   }
 
+  /** Esc, and Back on Android: not while the changes are being applied. */
+  function dismiss() {
+    if (!busy) onClose();
+  }
+
   function onKeydown(event: KeyboardEvent) {
     if (event.key !== "Escape" || busy) return;
     event.stopPropagation();
-    onClose();
+    dismiss();
   }
 </script>
 
@@ -124,7 +129,7 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="cleanup-title"
-    use:modal
+    use:modal={dismiss}
     tabindex="-1"
     onkeydown={onKeydown}
     bind:this={dialog}
