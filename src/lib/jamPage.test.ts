@@ -3,12 +3,11 @@ import source from "../../src-tauri/src/jam/page/live.js?raw";
 
 // The guests' page is made of classic scripts (`src-tauri/src/jam/page/`), served by the app and by
 // the relay: `live.js` only declares functions, and is run here with what one of them needs.
-type State = { now: { id: number } | null; skip?: { votes: number } };
+type State = { now: { id: number } | null; skip?: { votes: number; play?: number } };
 
-/** `voted`: track the page voted for, as kept by the browser. */
-function page(voted: number | null) {
-  const kept = new Map<string, string>();
-  if (voted) kept.set("seaglass-jam-skip", String(voted));
+/** `voted`: what the page voted for, as kept by the browser. */
+function page(voted: string) {
+  const kept = new Map([["seaglass-jam-skip", voted]]);
   const sessionStorage = {
     getItem: (key: string) => kept.get(key) ?? null,
     removeItem: (key: string) => kept.delete(key),
@@ -19,36 +18,43 @@ function page(voted: number | null) {
   );
   const { forgetOldVote, votedFor } = make(sessionStorage) as {
     forgetOldVote: (state: State) => void;
-    votedFor: () => number | null;
+    votedFor: () => string | null;
   };
   return {
     kept,
-    /** The host's state arrives: the track still voted for, if any. */
-    receives(state: State) {
+    /** The host's state arrives: is the vote still there? */
+    holds(state: State) {
       forgetOldVote(state);
-      return votedFor();
+      return votedFor() !== null;
     },
   };
 }
 
 describe("vote to skip on the guests' page (#431)", () => {
-  let guest: ReturnType<typeof page>;
-  beforeEach(() => (guest = page(7)));
-
-  it("holds while the host counts it", () => {
-    expect(guest.receives({ now: { id: 7 }, skip: { votes: 1 } })).toBe(7);
+  it("holds for the play it was made for", () => {
+    const guest = page("7:41");
+    expect(guest.holds({ now: { id: 7 }, skip: { votes: 1, play: 41 } })).toBe(true);
+    // Sent before the vote was counted, arrived after.
+    expect(guest.holds({ now: { id: 7 }, skip: { votes: 0, play: 41 } })).toBe(true);
     // Votes turned off for a moment, or nothing playing.
-    expect(guest.receives({ now: { id: 7 } })).toBe(7);
-    expect(guest.receives({ now: null })).toBe(7);
+    expect(guest.holds({ now: { id: 7 } })).toBe(true);
+    expect(guest.holds({ now: null })).toBe(true);
   });
 
   it("is over once another track plays", () => {
-    expect(guest.receives({ now: { id: 8 }, skip: { votes: 0 } })).toBeNull();
+    const guest = page("7:41");
+    expect(guest.holds({ now: { id: 8 }, skip: { votes: 0, play: 52 } })).toBe(false);
     expect(guest.kept.size).toBe(0);
-    expect(guest.receives({ now: { id: 7 }, skip: { votes: 0 } })).toBeNull();
   });
 
-  it("is over when the track plays again, even if the page slept meanwhile", () => {
-    expect(guest.receives({ now: { id: 7 }, skip: { votes: 0 } })).toBeNull();
+  it("is over when the track plays again, even if the page slept and others voted", () => {
+    expect(page("7:41").holds({ now: { id: 7 }, skip: { votes: 2, play: 63 } })).toBe(false);
+  });
+
+  it("with a host up to 0.7.0, is over once another track is seen", () => {
+    const guest = page("7:");
+    expect(guest.holds({ now: { id: 7 }, skip: { votes: 1 } })).toBe(true);
+    expect(guest.holds({ now: { id: 8 }, skip: { votes: 0 } })).toBe(false);
+    expect(guest.holds({ now: { id: 7 }, skip: { votes: 0 } })).toBe(false);
   });
 });

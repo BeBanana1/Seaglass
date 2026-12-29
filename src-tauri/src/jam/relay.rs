@@ -298,6 +298,11 @@ async fn session<B: Backend>(
         }
         ToHost::Request { .. } => return Err(unreachable_relay()),
     }
+    // Stopped meanwhile: closed at once, without the state nor anything else.
+    if *stop.borrow() {
+        close(&mut sink, &mut stream).await;
+        return Ok(End::Closed);
+    }
 
     let (replies, mut outbox) = mpsc::channel::<FromHost>(64);
     let slots = Arc::new(Semaphore::new(MAX_INFLIGHT_REQUESTS));
@@ -680,7 +685,8 @@ mod tests {
             }
         ));
         emit(&mut relay, &ready(addr, true)).await;
-        assert_eq!(last_words(&mut relay).await.last(), Some(&FromHost::Close));
+        // Not the state first: there is no one left to read it.
+        assert_eq!(last_words(&mut relay).await, [FromHost::Close]);
         drop(relay);
         ends(task).await;
         assert_eq!(events.lock().unwrap().last(), Some(&lost), "nothing after");

@@ -294,10 +294,16 @@ async fn guests_vote_to_skip_the_current_track() {
         ..JamRules::default()
     });
     let state: Value = serde_json::from_str(&core.state_json(&fake).await.unwrap()).unwrap();
-    assert_eq!(state["skip"], json!({ "votes": 0, "needed": 3 }));
+    let play = &state["skip"]["play"];
+    assert!(play.is_u64());
+    assert_eq!(
+        state["skip"],
+        json!({ "votes": 0, "needed": 3, "play": play })
+    );
 
     let (status, body) = call(&core, &fake, "/api/skip", vote(LEA, 7), IP).await;
     assert_eq!((status, body["votes"].as_u64()), (200, Some(1)));
+    assert_eq!(&body["play"], play, "the page knows what it voted for");
     // Same guest: counted once. Through the relay, the shared address does not count.
     assert_eq!(
         call(&core, &fake, "/api/skip", vote(LEA, 7), IP).await.1["votes"],
