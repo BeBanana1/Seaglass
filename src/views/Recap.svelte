@@ -21,8 +21,8 @@
 
   let periods = $state<RecapPeriod[] | null>(null);
   let mode = $state<Mode>("month");
-  // Index in `shown`, from the most recent (0) to the oldest.
-  let index = $state(0);
+  // Asked for in `shown`, from the most recent (0) to the oldest.
+  let asked = $state(0);
   let recap = $state<Recap | null>(null);
   let error = $state<string | null>(null);
 
@@ -48,16 +48,18 @@
   $effect(() => watchHistory(() => version++));
 
   const shown = $derived((periods ?? []).filter((p) => (mode === "year") === (p.month === null)));
+  // Fewer periods than before, once read again: the oldest one left.
+  const index = $derived(Math.max(0, Math.min(asked, shown.length - 1)));
   const period = $derived<RecapPeriod | undefined>(shown[index]);
 
   $effect(() => {
-    const asked = period;
+    const wanted = period;
     void version;
-    if (!asked) return;
+    if (!wanted) return;
     let stale = false;
     error = null;
     commands
-      .recap(asked.year, asked.month)
+      .recap(wanted.year, wanted.month)
       .then((r) => {
         if (!stale) recap = r;
       })
@@ -73,7 +75,7 @@
     const year = period?.year;
     mode = next;
     recap = null;
-    index = Math.max(
+    asked = Math.max(
       0,
       shown.findIndex((p) => p.year === year),
     );
@@ -83,7 +85,7 @@
     const next = index + delta;
     if (next < 0 || next >= shown.length) return;
     recap = null;
-    index = next;
+    asked = next;
   }
 
   function label(p: RecapPeriod): string {

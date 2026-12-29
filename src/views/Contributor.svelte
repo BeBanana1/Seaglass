@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { commands, type ArtistSummary, type Contribution, type PlaySource } from "../lib/ipc";
   import { creditRole } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
@@ -18,6 +19,11 @@
   let error = $state<string | null>(null);
   let loadingMore = $state(false);
 
+  /** Page closed: `id` keeps its last value, and no message may come out of it. */
+  let closed = false;
+  onDestroy(() => (closed = true));
+  const left = (target: number) => closed || target !== id;
+
   $effect(() => {
     const target = id;
     artist = null;
@@ -28,14 +34,14 @@
     commands
       .contributor(target, 0)
       .then((p) => {
-        if (target !== id) return;
+        if (left(target)) return;
         artist = p.artist;
         total = p.total;
         contributions = p.tracks;
         nextOffset = p.nextOffset;
       })
       .catch((e) => {
-        if (target === id) error = String(e);
+        if (!left(target)) error = String(e);
       });
   });
 
@@ -45,13 +51,13 @@
     loadingMore = true;
     try {
       const p = await commands.contributor(target, nextOffset);
-      if (target !== id) return;
+      if (left(target)) return;
       contributions = [...contributions, ...p.tracks];
       nextOffset = p.nextOffset;
     } catch (e) {
-      if (target === id) pushToast({ level: "error", message: String(e) });
+      if (!left(target)) pushToast({ level: "error", message: String(e) });
     } finally {
-      if (target === id) loadingMore = false;
+      if (!left(target)) loadingMore = false;
     }
   }
 

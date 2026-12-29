@@ -91,7 +91,7 @@
     {clipLoading ? t.blindTest.loading : clipOver ? t.blindTest.clipOver : t.blindTest.listening}
   </p>
   <div class="clip-bar" aria-hidden="true"><span style:width="{clip * 100}%"></span></div>
-  <button class="secondary" onclick={() => onrun(() => commands.blindTestReplay())}>
+  <button class="secondary" disabled={busy} onclick={() => onrun(() => commands.blindTestReplay())}>
     <Icon name="repeat" size={16} />
     {t.blindTest.replay}
   </button>

@@ -2,10 +2,8 @@
   // Blind test setup form (gitea#434): mode, round count, and Jam party options.
   import type { BlindMode } from "../../lib/ipc";
   import { t } from "../../lib/i18n.svelte";
-  import type { BlindPool } from "../../lib/stores/blindTest.svelte";
+  import { roundChoice, roundChoices, type BlindPool } from "../../lib/stores/blindTest.svelte";
   import Icon from "../../components/Icon.svelte";
-
-  const ROUND_OPTIONS = [5, 10, 20];
 
   let {
     pool,
@@ -27,9 +25,8 @@
     onstart: () => void;
   } = $props();
 
-  const roundChoices = $derived(
-    ROUND_OPTIONS.filter((n, i) => i === 0 || n <= pool.trackIds.length),
-  );
+  const choices = $derived(roundChoices(pool.trackIds.length));
+  const chosen = $derived(roundChoice(rounds, pool.trackIds.length));
 </script>
 
 <div class="setup">
@@ -59,8 +56,8 @@
   <fieldset>
     <legend>{t.blindTest.rounds}</legend>
     <div class="segmented">
-      {#each roundChoices as n (n)}
-        <button class:on={rounds === n} aria-pressed={rounds === n} onclick={() => (rounds = n)}>
+      {#each choices as n (n)}
+        <button class:on={chosen === n} aria-pressed={chosen === n} onclick={() => (rounds = n)}>
           {Math.min(n, pool.trackIds.length)}
         </button>
       {/each}

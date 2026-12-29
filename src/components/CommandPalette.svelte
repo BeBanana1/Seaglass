@@ -13,6 +13,7 @@
   } from "../lib/actions";
   import { rank } from "../lib/palette";
   import { artistNames, coverSmall, fullTitle, mediaSubtitle } from "../lib/format";
+  import { modal } from "../lib/modal";
   import { closePalette, palette } from "../lib/stores/palette.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
@@ -46,13 +47,11 @@
   let actions = $state.raw<{ action: Action; label: string; keywords?: string[] }[]>([]);
   let results = $state.raw<SearchResults | null>(null);
   let searching = $state(false);
-  let previousFocus: HTMLElement | null = null;
   let request = 0;
 
   $effect(() => {
     if (!palette.open) return;
     untrack(() => {
-      previousFocus = document.activeElement as HTMLElement | null;
       query = "";
       results = null;
       active = 0;
@@ -63,7 +62,6 @@
       }));
     });
     void tick().then(() => input?.focus());
-    return () => previousFocus?.focus?.();
   });
 
   // Content: the `search` command 300 ms after the last keystroke; a response that arrives
@@ -173,10 +171,6 @@
 
   function onKeydown(e: KeyboardEvent) {
     switch (e.key) {
-      case "Escape":
-        e.stopPropagation();
-        closePalette();
-        break;
       case "ArrowDown":
         e.preventDefault();
         move(1);
@@ -200,7 +194,13 @@
 {#if palette.open}
   <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
   <div class="palette-backdrop" onclick={(e) => e.target === e.currentTarget && closePalette()}>
-    <div class="command-palette" role="dialog" aria-modal="true" aria-label={t.palette.label}>
+    <div
+      class="command-palette"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t.palette.label}
+      use:modal={closePalette}
+    >
       <input
         bind:this={input}
         bind:value={query}

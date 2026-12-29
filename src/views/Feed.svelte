@@ -11,18 +11,19 @@
 
   const DAY_MS = 24 * 60 * 60 * 1000;
 
-  /** Releases grouped: today, the last 7 days, then by month. */
+  /** Releases grouped: today, the last 7 days, then by month. One group per label, even if the
+   *  service leaves an item without a date between two others. */
   const groups = $derived.by(() => {
-    const out: { label: string; items: FeedItem[] }[] = [];
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    const byLabel = new Map<string, FeedItem[]>();
     for (const item of items ?? []) {
       const label = groupLabel(item.occurredAt, today.getTime());
-      const last = out[out.length - 1];
-      if (last?.label === label) last.items.push(item);
-      else out.push({ label, items: [item] });
+      const group = byLabel.get(label);
+      if (group) group.push(item);
+      else byLabel.set(label, [item]);
     }
-    return out;
+    return Array.from(byLabel, ([label, items]) => ({ label, items }));
   });
 
   const unseen = $derived((items ?? []).filter((i) => !i.seen).length);

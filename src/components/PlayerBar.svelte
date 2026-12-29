@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { commands } from "../lib/ipc";
   import { player } from "../lib/stores/player.svelte";
   import { queue } from "../lib/stores/queue.svelte";
   import { ui } from "../lib/stores/ui.svelte";
   import { coverSmall, fullTitle } from "../lib/format";
   import { go } from "../lib/stores/nav.svelte";
-  import { open } from "../lib/actions";
+  import { open, runAction } from "../lib/actions";
   import { t } from "../lib/i18n.svelte";
   import { nextInBar } from "../lib/nextInBar";
   import HiresOffer from "./HiresOffer.svelte";
@@ -21,10 +20,17 @@
   import Volume from "./Volume.svelte";
 
   let {
+    signedIn,
     queueOpen,
     onToggleQueue,
     onOpenNowPlaying,
-  }: { queueOpen: boolean; onToggleQueue: () => void; onOpenNowPlaying: () => void } = $props();
+  }: {
+    /** Signed out, playback can still be stopped; what opens a page of the account is off. */
+    signedIn: boolean;
+    queueOpen: boolean;
+    onToggleQueue: () => void;
+    onOpenNowPlaying: () => void;
+  } = $props();
 
   const track = $derived(player.currentTrack);
 
@@ -37,89 +43,106 @@
   );
 </script>
 
-<footer class="panel">
+<!-- The banners are beside the bar, not in it: some themes cut the corners of a `.panel`
+     (`clip-path`), with everything that goes past its edges (#460). -->
+<div class="player-bar">
   <HiresOffer />
   <MpvIssue />
-  <div class="now">
-    {#if track}
-      <button class="cover" onclick={onOpenNowPlaying} title={t.player.openNowPlaying}>
-        {#if track.album.coverUrl}<img src={coverSmall(track.album)} alt="" />{/if}
-        <span class="expand"><Icon name="add" size={14} /></span>
-      </button>
-      <div class="meta">
-        {#if track.album.id > 0}
-          <button
-            class="title link"
-            onclick={() => go({ name: "album", id: track.album.id })}
-            title={track.album.title}
-          >
-            {fullTitle(track)}
-          </button>
-        {:else}
-          <span class="title">{fullTitle(track)}</span>
-        {/if}
-        <span class="sub">
-          <!-- Artists without a page have no id (0), sometimes several on one track (#348). -->
-          {#each track.artists as artist, i (`${i}-${artist.id}`)}
-            {#if i > 0},&nbsp;{/if}{#if artist.id > 0}<button
-                class="link"
-                onclick={() => go({ name: "artist", id: artist.id })}
-              >
-                {artist.name}
-              </button>{:else}<span>{artist.name}</span>{/if}
-          {/each}
-        </span>
-        {#if next}<NextInBar {next} onOpen={onToggleQueue} />{/if}
-      </div>
-      <LikeButton {track} />
-      {#if next}<NextInBar {next} block onOpen={onToggleQueue} />{/if}
-    {:else if player.state.blindTest}
-      <button
-        class="cover blind"
-        onclick={() => open({ name: "blindTest" })}
-        title={t.blindTest.inProgress}
-      >
-        <Icon name="game" size={22} />
-      </button>
-      <div class="meta">
-        <button class="title link" onclick={() => open({ name: "blindTest" })}>
-          {t.blindTest.inProgress}
+  <footer class="panel">
+    <div class="now">
+      {#if track}
+        <button class="cover" onclick={onOpenNowPlaying} title={t.player.openNowPlaying}>
+          {#if track.album.coverUrl}<img src={coverSmall(track.album)} alt="" />{/if}
+          <span class="expand"><Icon name="add" size={14} /></span>
         </button>
-      </div>
-    {:else}
-      <span class="sub">{t.player.nothingPlaying}</span>
-    {/if}
-  </div>
+        <div class="meta">
+          {#if track.album.id > 0}
+            <button
+              class="title link"
+              onclick={() => go({ name: "album", id: track.album.id })}
+              title={track.album.title}
+            >
+              {fullTitle(track)}
+            </button>
+          {:else}
+            <span class="title">{fullTitle(track)}</span>
+          {/if}
+          <span class="sub">
+            <!-- Artists without a page have no id (0), sometimes several on one track (#348). -->
+            {#each track.artists as artist, i (`${i}-${artist.id}`)}
+              {#if i > 0},&nbsp;{/if}{#if artist.id > 0}<button
+                  class="link"
+                  onclick={() => go({ name: "artist", id: artist.id })}
+                >
+                  {artist.name}
+                </button>{:else}<span>{artist.name}</span>{/if}
+            {/each}
+          </span>
+          {#if next}<NextInBar {next} onOpen={onToggleQueue} />{/if}
+        </div>
+        <LikeButton {track} />
+        {#if next}<NextInBar {next} block onOpen={onToggleQueue} />{/if}
+      {:else if player.state.blindTest}
+        <button
+          class="cover blind"
+          onclick={() => open({ name: "blindTest" })}
+          title={t.blindTest.inProgress}
+        >
+          <Icon name="game" size={22} />
+        </button>
+        <div class="meta">
+          <button class="title link" onclick={() => open({ name: "blindTest" })}>
+            {t.blindTest.inProgress}
+          </button>
+        </div>
+      {:else}
+        <span class="sub">{t.player.nothingPlaying}</span>
+      {/if}
+    </div>
 
-  <div class="center">
-    <Transport />
-    <Progress />
-  </div>
+    <div class="center">
+      <Transport />
+      <Progress />
+    </div>
 
-  <div class="right">
-    {#if ui.settings.theme === "studio"}
-      <div class="signal-full"><SignalPath dense /></div>
-    {/if}
-    <button class="signal-chip" onclick={onOpenNowPlaying} title={t.player.signalPath}>
-      <SignalPath compact />
-    </button>
-    <SuggestionsButton />
-    <SleepTimer />
-    <Volume />
-    <button
-      class="toggle mini"
-      onclick={() => commands.openMiniPlayer()}
-      title={t.player.miniPlayer}
-    >
-      <Icon name="miniPlayer" />
-    </button>
-    <button class="toggle" class:on={queueOpen} onclick={onToggleQueue} title={t.player.queue}>
-      <Icon name="queue" />
-    </button>
-  </div>
-</footer>
+    <div class="right">
+      {#if ui.settings.theme === "studio"}
+        <div class="signal-full"><SignalPath dense /></div>
+      {/if}
+      <button class="signal-chip" onclick={onOpenNowPlaying} title={t.player.signalPath}>
+        <SignalPath compact />
+      </button>
+      <SuggestionsButton />
+      <SleepTimer />
+      <Volume />
+      <button
+        class="toggle mini"
+        onclick={() => runAction("window.mini")}
+        disabled={!signedIn}
+        title={t.player.miniPlayer}
+      >
+        <Icon name="miniPlayer" />
+      </button>
+      <button
+        class="toggle"
+        class:on={queueOpen}
+        onclick={onToggleQueue}
+        disabled={!signedIn}
+        aria-pressed={queueOpen}
+        title={t.player.queue}
+      >
+        <Icon name="queue" />
+      </button>
+    </div>
+  </footer>
+</div>
 
 <style>
+  .player-bar {
+    position: relative;
+    height: 100%;
+  }
+
   footer {
     position: relative;
     display: grid;
@@ -245,8 +268,12 @@
     color: var(--text-muted);
   }
 
-  .toggle:hover {
+  .toggle:hover:not(:disabled) {
     color: var(--text);
+  }
+
+  .toggle:disabled {
+    opacity: 0.4;
   }
 
   .toggle.on {

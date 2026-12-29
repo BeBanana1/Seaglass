@@ -81,7 +81,7 @@
     <h1>{title}</h1>
     {#if meta}<div class="meta">{@render meta()}</div>{/if}
     {#if description}<p class="description">{description}</p>{/if}
-    {#if trackIds.length > 0 || favorite || later || onEdit || external}
+    {#if trackIds.length > 0 || favorite || later || pin || onEdit || onRadio || external}
       <div class="actions">
         {#if trackIds.length > 0}
           <button class="primary" onclick={() => play(false)}>

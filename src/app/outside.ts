@@ -16,6 +16,7 @@ import { handoff } from "../lib/stores/handoff.svelte";
 async function openFromNotification(shell: Shell) {
   if (!(await commands.takeNowPlayingRequest().catch(() => false))) return;
   if (shell.signedIn && player.state.track) {
+    shell.driveOpen = false;
     shell.nowPlayingOpen = true;
     shell.nowPlayingFromOutside = true;
   }

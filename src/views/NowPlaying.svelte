@@ -26,7 +26,14 @@
   import NowPlayingSheet from "./nowPlaying/NowPlayingSheet.svelte";
   import NowPlayingTrack from "./nowPlaying/NowPlayingTrack.svelte";
 
-  let { onClose }: { onClose: () => void } = $props();
+  let {
+    onClose,
+    onNavigate,
+  }: {
+    onClose: () => void;
+    /** A page was opened from here: the view only leaves its place to it. */
+    onNavigate: () => void;
+  } = $props();
 
   const isRemote = $derived(remoteControl.isComputer);
   const current = $derived(isRemote ? remoteControl.currentTrack : player.currentTrack);
@@ -100,7 +107,7 @@
     if (platform.mobile) ui.nowPlayingPanel = null;
   });
   $effect(() => {
-    if (nav.stack !== stackAtOpen) onClose();
+    if (nav.stack !== stackAtOpen) onNavigate();
   });
 
   // Android (#191): fade in a top scrim once the cover view scrolls under `.top-actions`.

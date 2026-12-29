@@ -128,7 +128,16 @@
     return FIRST_ROWS;
   });
   const keys = $derived(rowKeys(tracks));
-  const whole = $derived(tracks.length <= WHOLE_UP_TO);
+  // Once past `WHOLE_UP_TO`, a list that a removal shortens stays as it is shown: starting again
+  // from the first rows, the page would lose its scroll position (#460).
+  let windowed = $derived.by(() => {
+    void shownAs;
+    return false;
+  });
+  $effect.pre(() => {
+    if (!windowed && tracks.length > WHOLE_UP_TO) windowed = true;
+  });
+  const whole = $derived(!windowed && tracks.length <= WHOLE_UP_TO);
   const chunks = $derived(chunkCount(whole ? Math.min(tracks.length, rendered) : tracks.length));
 
   $effect(() => {

@@ -12,16 +12,7 @@
     document.body.appendChild(node);
     return { destroy: () => node.remove() };
   }
-
-  function onKey(e: KeyboardEvent) {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      onClose();
-    }
-  }
 </script>
-
-<svelte:window onkeydowncapture={onKey} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div

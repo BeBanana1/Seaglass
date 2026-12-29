@@ -161,11 +161,11 @@
       }
       stopDownloadListener = unlisten;
       const result = await commands.scanComputerLink();
-      if (!alive) return;
       if (result.status === "linked") {
+        // Even if the page was left meanwhile: Rust did link it (#460).
         handoff.linked = result.link;
         pushToast({ level: "info", message: t.handoff.linked });
-      } else if (result.status === "retryable") {
+      } else if (alive && result.status === "retryable") {
         pushToast({
           level: "error",
           message: result.message,

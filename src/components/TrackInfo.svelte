@@ -80,13 +80,6 @@
     closeTrackInfo();
     go({ name: "contributor", id });
   }
-
-  function onKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      closeTrackInfo();
-    }
-  }
 </script>
 
 {#snippet format(f: StreamFormat)}
@@ -114,7 +107,6 @@
       aria-labelledby="track-info-title"
       use:modal={closeTrackInfo}
       tabindex="-1"
-      onkeydown={onKeydown}
       bind:this={dialog}
     >
       <header>
@@ -226,7 +218,7 @@
                 {#each info.credits as group (group.role)}
                   <dt>{creditRole(group.role)}</dt>
                   <dd>
-                    {#each group.contributors as person, i (person.name)}
+                    {#each group.contributors as person, i (`${i}-${person.name}`)}
                       {#if i > 0}{", "}{/if}{#if person.artistId !== null}
                         {@const id = person.artistId}
                         <button class="link credit-artist" onclick={() => openContributor(id)}>

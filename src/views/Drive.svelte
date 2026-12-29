@@ -18,6 +18,7 @@
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { coverSmall, fullTitle } from "../lib/format";
   import { suggestionsLabel, toggleSuggestions } from "../lib/suggestions";
+  import { modal } from "../lib/modal";
   import { pinLabel, pinRoute, playPin } from "../lib/pins";
   import type { Route } from "../lib/stores/nav.svelte";
   import { t } from "../lib/i18n.svelte";
@@ -120,7 +121,7 @@
   }
 </script>
 
-<div class="drive">
+<div class="drive" role="dialog" aria-modal="true" aria-label={t.drive.open} use:modal={null}>
   <div class="drive-top">
     <button class="drive-close" onclick={onClose} aria-label={t.drive.close}>
       <Icon name="close" size={26} />

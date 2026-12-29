@@ -52,14 +52,15 @@
   }
 
   $effect(() => {
-    const target = source;
+    let left = false;
     view = null;
     error = null;
-    load(target)
-      .then((v) => target === source && (view = v))
+    load(source)
+      .then((v) => !left && (view = v))
       .catch((e) => {
-        if (target === source) error = String(e);
+        if (!left) error = String(e);
       });
+    return () => (left = true);
   });
 
   const playSource = $derived<PlaySource | undefined>(

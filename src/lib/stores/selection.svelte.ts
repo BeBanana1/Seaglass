@@ -141,6 +141,8 @@ class Selection {
   clear() {
     for (const id of this.#ids) this.#cell(id).on = false;
     this.#ids.clear();
+    // Those of the next list are created with it (`#take`).
+    this.#cells.clear();
     this.count = 0;
     this.owner = null;
     this.#anchor = null;

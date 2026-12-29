@@ -75,13 +75,6 @@
     if (creating && !noFolder) creating = false;
     else closeFolderPicker();
   }
-
-  function onKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      dismiss();
-    }
-  }
 </script>
 
 {#if folderPicker.request}
@@ -95,7 +88,6 @@
       use:modal={dismiss}
       tabindex="-1"
       bind:this={dialog}
-      onkeydown={onKeydown}
     >
       <header>
         <div>

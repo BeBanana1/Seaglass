@@ -7,6 +7,7 @@
     remoteControl,
     sendRemote,
   } from "../lib/stores/remoteControl.svelte";
+  import { pushToast } from "../lib/stores/toasts.svelte";
   import { formatTime } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
   import { eggs } from "../lib/eggs/eggs.svelte";
@@ -95,10 +96,9 @@
     else dragging = null;
   }
 
-  // Another track starts while an arrow is held: it led to a position of the one before.
+  // Another track starts while the bar or an arrow is held: it led to a position of the one before.
   $effect(() => {
     void trackId;
-    if (!arrows.held) return;
     arrows.forget();
     dragging = null;
   });
@@ -113,7 +113,7 @@
       const ok = await sendRemote({ kind: "seek", seconds: value });
       if (!ok) clearPending();
     } else {
-      await commands.seek(value);
+      await commands.seek(value).catch((e) => pushToast({ level: "error", message: String(e) }));
     }
   }
 </script>

@@ -26,6 +26,8 @@
 
   $effect(() => {
     const target = id;
+    // Another album, or the page left: nothing more is asked for this one.
+    let left = false;
     page = null;
     error = null;
     twin = null;
@@ -33,28 +35,29 @@
     commands
       .album(target)
       .then((p) => {
-        if (target !== id) return;
+        if (left) return;
         page = p;
         commands
           .albumRelated(target)
-          .then((r) => target === id && (related = r))
+          .then((r) => !left && (related = r))
           // Optional rows: absent on error (logged on the Rust side).
           .catch((e) => {
-            if (target === id) console.warn("other versions:", e);
+            if (!left) console.warn("other versions:", e);
           });
         if (!p.album.hires) {
           commands
             .hiresTwinAlbum(target)
-            .then((found) => target === id && (twin = found))
+            .then((found) => !left && (twin = found))
             // Just a suggestion: an error blocks nothing, it stays in the logs.
             .catch((e) => {
-              if (target === id) console.warn("hi-res album:", e);
+              if (!left) console.warn("hi-res album:", e);
             });
         }
       })
       .catch((e) => {
-        if (target === id) error = String(e);
+        if (!left) error = String(e);
       });
+    return () => (left = true);
   });
 
   const asItems = (albums: AlbumSummary[]): MediaItem[] =>

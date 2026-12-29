@@ -1,0 +1,10 @@
+- Desktop: in the Alloy, Cyberpunk and Title Sequence themes, the offer to switch to the hi-res edition and the message about an mpv that cannot start are visible again (#460).
+- Esc always closes what is on top, one thing at a time, wherever the focus is: it did nothing in a dialog while it was working, or closed the view under it (#460).
+- Following a link in "Now playing" opened from the notification or the taskbar now opens that page, instead of the album or playlist being played (#460).
+- Android: opening the player from the notification leaves the driving screen, and Back closes the player before it (#460).
+- Desktop: a shortcut with one more key held (Ctrl+Alt+↑, Ctrl+Shift+A) no longer runs the one without it: the global volume shortcuts changed the volume twice (#460).
+- Signing out: an error is now shown, two clicks count as one, and the blind test no longer keeps the list chosen with the previous account (#460).
+- Blind test: the number of rounds offered matches the list chosen (#460).
+- Long lists: removing tracks no longer sends a list that gets under 500 tracks back to the top (#460).
+- An empty smart playlist can be pinned, and a computer linked while you leave the settings page stays linked (#460).
+- Many smaller fixes: releases without a date, credits naming someone twice, focus after closing the command palette, progress bar held while the track changes, values out of range in the equalizer and in smart playlists, late error messages of a page already left (#460).

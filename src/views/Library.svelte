@@ -93,6 +93,8 @@
 
   $effect(() => {
     void tab;
+    // Asked for on another tab, whose list is not on screen anymore.
+    cleaning = false;
     slow = false;
     const timer = setTimeout(() => (slow = true), LOADING_DELAY_MS);
     // Untracked: they read and write `loading`, so a failed read would start again at once, for ever.

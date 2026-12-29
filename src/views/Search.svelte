@@ -49,7 +49,10 @@
   /** Query already kept in the history, so it is not sent again on every click. */
   let noted = "";
 
+  let closed = false;
+
   onDestroy(() => {
+    closed = true;
     clearTimeout(typingTimer);
     seq++;
   });
@@ -73,11 +76,18 @@
     );
   }
 
+  /** Opens the page of a TIDAL link (gitea#203), which then leaves the field: coming back would find
+   *  an address without results. `false`: not a link. */
+  async function openLink(text: string): Promise<boolean> {
+    if (!(await openTidalLink(text))) return false;
+    if (saved.query.trim() === text.trim()) saved.query = "";
+    return true;
+  }
+
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     clearTimeout(typingTimer);
-    // A TIDAL link opens its page instead of being searched (gitea#203).
-    if (await openTidalLink(saved.query)) return;
+    if ((await openLink(saved.query)) || closed) return;
     // Results already there for this query: Enter only keeps it.
     if (saved.results && saved.searched === saved.query.trim() && !error) {
       remember(saved.query);
@@ -170,7 +180,7 @@
       oninput={typed}
       onpaste={(e) => {
         const text = e.clipboardData?.getData("text/plain");
-        if (text) void openTidalLink(text);
+        if (text) void openLink(text);
       }}
       autocomplete="off"
       spellcheck="false"

@@ -82,4 +82,15 @@ describe("selection", () => {
     selection.prune(a, a.ids);
     expect(selection.owner).toBeNull();
   });
+
+  it("starts from nothing on another list with the same tracks (#460)", () => {
+    const a = list([1, 2]);
+    const b = list([2, 3]);
+    selection.toggle(a, 2);
+    selection.clear();
+    expect(selection.isSelected(a, 2)).toBe(false);
+    selection.toggle(b, 3);
+    expect([selection.isSelected(b, 2), selection.isSelected(b, 3)]).toEqual([false, true]);
+    expect(selection.tracks().map((t) => t.id)).toEqual([3]);
+  });
 });

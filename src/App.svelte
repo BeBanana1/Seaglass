@@ -20,6 +20,7 @@
   import { openTrackInfo } from "./lib/stores/trackInfo.svelte";
   import { platform } from "./lib/platform.svelte";
   import { shortcutLabel } from "./lib/shortcuts";
+  import { setAlbumColor } from "./lib/albumColor";
   import { initWindow } from "./lib/stores/window.svelte";
   import { initBackButton } from "./lib/backButton";
   import { back, canGoBack, current, go, openSettings } from "./lib/stores/nav.svelte";
@@ -170,7 +171,7 @@
   const albumColor = $derived(player.currentTrack?.album.color);
   $effect(() => {
     const color = albumColor;
-    if (color) document.documentElement.style.setProperty("--album", color);
+    setAlbumColor(color);
   });
 
   // Animated backgrounds (Acidwave) only move during playback.
@@ -355,6 +356,7 @@
   {:else}
     <div class="player">
       <PlayerBar
+        signedIn={shell.signedIn}
         queueOpen={shell.queueOpen}
         onToggleQueue={() => {
           if (shell.signedIn) shell.queueOpen = !shell.queueOpen;
@@ -368,7 +370,9 @@
 </div>
 
 {#if shell.nowPlayingOpen && shell.signedIn}
-  <NowPlaying onClose={shell.closeNowPlaying} />
+  <!-- Not `closeNowPlaying` after a link: opened from the notification, it would put the page the
+       track plays from over the one just asked for (#460). -->
+  <NowPlaying onClose={shell.closeNowPlaying} onNavigate={() => (shell.nowPlayingOpen = false)} />
 {/if}
 {#if shell.driveOpen && shell.signedIn && platform.mobile}
   <Drive
