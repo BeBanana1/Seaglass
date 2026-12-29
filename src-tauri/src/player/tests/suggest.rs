@@ -133,6 +133,31 @@ async fn it_plays_gaplessly_after_the_third_track() {
     assert_eq!(rig.toasts(), [""; 0]);
 }
 
+/// "Shuffle" on the page of the album that plays in order: what was heard until then does not
+/// count.
+#[tokio::test]
+async fn an_album_shuffled_from_its_page_starts_the_count_again() {
+    let mut rig = Rig::new();
+    rig.cmd(Cmd::SetSuggestions(true)).await;
+    let album = Some(PlaySource::Album {
+        id: 1,
+        title: "Tidewater".into(),
+    });
+    pick(&mut rig, 1, album.clone()).await;
+    rig.cmd(Cmd::PlayTracks {
+        ids: (1..=8).map(TrackId).collect(),
+        start: 0,
+        shuffle: Some(true),
+        source: album,
+    })
+    .await;
+    arrives(&mut rig, Ok(&[20])).await;
+    rig.cmd(Cmd::Next).await;
+    assert_eq!(pending(&rig), None, "on the second track");
+    rig.cmd(Cmd::Next).await;
+    assert_eq!(pending(&rig), Some(20));
+}
+
 /// Next pressed again and again, no track ever loaded (#437).
 #[tokio::test]
 async fn skipping_quickly_brings_them_too() {

@@ -25,15 +25,17 @@ impl Player {
                 shuffle,
                 source,
             } => {
-                if let Some(on) = shuffle {
-                    self.queue.set_shuffle(on, &mut self.rng);
-                }
                 let start = if shuffle == Some(true) && !ids.is_empty() {
                     self.rng.random_range(0..ids.len())
                 } else {
                     start
                 };
                 let started = self.queue.set_context(ids, start, source, &mut self.rng);
+                // After the list: an album takes suggestions once shuffled, counted from the track
+                // that starts here, not from the one that played.
+                if let Some(on) = shuffle {
+                    self.queue.set_shuffle(on, &mut self.rng);
+                }
                 if let Some(id) = started {
                     self.on_queue_changed().await;
                     self.load_current(id, 0.0);
