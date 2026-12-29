@@ -81,6 +81,16 @@ impl Player {
         }
     }
 
+    /// The radio on its way is not wanted anymore.
+    pub(super) fn cancel_radio(&mut self) {
+        self.radio.req += 1;
+        self.radio.pending = false;
+        self.radio.waiting = None;
+        if let Some(task) = self.radio_task.take() {
+            task.abort();
+        }
+    }
+
     /// End of the queue reached (last track finished or refused, nothing preloaded): playback
     /// goes on when the radio arrives, if it is on its way.
     pub(super) fn on_queue_end(&mut self, end: QueueEnd) {

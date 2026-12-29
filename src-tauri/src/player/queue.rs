@@ -250,6 +250,16 @@ impl Queue {
         true
     }
 
+    /// An empty queue, history included, with the same repeat and shuffle (#408).
+    pub fn emptied(&self) -> Self {
+        Self {
+            repeat: self.repeat,
+            shuffle: self.shuffle,
+            suggests: self.suggests,
+            ..Self::default()
+        }
+    }
+
     /// Track whose radio extends the queue, if there is one (UI separator).
     pub fn radio(&self) -> Option<TrackId> {
         self.radio

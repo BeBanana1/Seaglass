@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomeSection, SessionInfo } from "../lib/ipc";
 
-const mocks = vi.hoisted(() => ({ authStatus: vi.fn(), logout: vi.fn() }));
+const mocks = vi.hoisted(() => ({ authStatus: vi.fn(), logout: vi.fn(), uiSettings: vi.fn() }));
 
 vi.mock("../lib/ipc", async (original) => ({
   ...(await original<typeof import("../lib/ipc")>()),
@@ -14,6 +14,7 @@ const { Shell } = await import("./shell.svelte");
 const { home } = await import("../lib/stores/home.svelte");
 const { toasts } = await import("../lib/stores/toasts.svelte");
 const { canGoBack, current, go } = await import("../lib/stores/nav.svelte");
+const { ui } = await import("../lib/stores/ui.svelte");
 
 const session: SessionInfo = { userId: 1, countryCode: "CH" };
 const copy = {
@@ -33,6 +34,7 @@ describe("Shell.start", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.resetAllMocks();
+    mocks.uiSettings.mockImplementation(async () => ui.settings);
     toasts.items = [];
   });
   afterEach(() => vi.useRealTimers());
@@ -95,6 +97,32 @@ describe("Shell.start", () => {
     await shell.logout();
     expect(current()).toEqual({ name: "home" });
     expect(canGoBack()).toBe(false);
+  });
+
+  it("opens on the settings of the account that signs in (#408)", async () => {
+    const shell = new Shell();
+    mocks.authStatus.mockResolvedValue(null);
+    await shell.start(null);
+    ui.settings.pins = [{ kind: "likedTracks" }];
+    ui.settings.theme = "studio";
+    // Cleared by the backend; the theme, changed here meanwhile, is not read again.
+    const cleared = { ...ui.settings, pins: [], sorts: [], theme: "seaglass" };
+    const read = pending<typeof cleared>();
+    mocks.uiSettings.mockReturnValueOnce(read.promise);
+    const signing = shell.signIn(session);
+    expect(shell.signedIn).toBe(false);
+    read.resolve(cleared);
+    await signing;
+    expect(shell.signedIn).toBe(true);
+    expect(ui.settings.pins).toEqual([]);
+    expect(ui.settings.theme).toBe("studio");
+  });
+
+  it("signs in even if the settings cannot be read", async () => {
+    const shell = new Shell();
+    mocks.uiSettings.mockRejectedValueOnce("database locked");
+    await shell.signIn(session);
+    expect(shell.session).toEqual(session);
   });
 
   it("does not call a voluntary sign-out a lost session", async () => {

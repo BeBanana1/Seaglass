@@ -157,12 +157,17 @@ impl Player {
         }));
     }
 
-    /// Shutdown save (gitea#260): everything pending, and the position even if unchanged. Waits
-    /// for the previous write, then its own, before answering.
-    pub(super) fn flush(&mut self, reply: std::sync::mpsc::Sender<()>) {
+    /// Shutdown save (gitea#260): everything pending, and the position even if unchanged.
+    pub(super) fn flush(&mut self, done: impl FnOnce() + Send + 'static) {
         if self.state.track.is_some() {
             self.persist_position = true;
         }
+        self.save_now(done);
+    }
+
+    /// Writes everything pending without waiting for the next save. Waits for the previous
+    /// write, then its own, before `done`.
+    pub(super) fn save_now(&mut self, done: impl FnOnce() + Send + 'static) {
         let previous = self.last_write.take();
         let write = self.write();
         // The current listen ends here and is queued for TIDAL's play log (#34).
@@ -177,7 +182,7 @@ impl Player {
             if let Some(playlog) = playlog {
                 playlog.await;
             }
-            let _ = reply.send(());
+            done();
         });
     }
 

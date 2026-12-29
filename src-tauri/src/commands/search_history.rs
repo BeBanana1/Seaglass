@@ -2,14 +2,14 @@
 //! (`search.history`). The UI searches while typing (gitea#248): it only records a query
 //! (`note_search_history`) once it is retained (Enter, click in the results),
 //! otherwise every typed prefix would end up in the list.
-//! Cleared at sign-out (it belongs to the signed-in person).
+//! Cleared when another account signs in (`account.rs`, #408): it belongs to the signed-in person.
 
 use tauri::State;
 
 use super::{AppState, CmdResult, err};
 use crate::store::Store;
 
-const KEY: &str = "search.history";
+pub(super) const KEY: &str = "search.history";
 
 /// Number of queries kept; beyond it, the oldest is forgotten.
 pub const MAX_ENTRIES: usize = 20;
@@ -51,18 +51,6 @@ fn save(store: Option<&Store>, history: &[String]) -> CmdResult<()> {
     match store {
         Some(store) => store.set_setting(KEY, &history).map_err(err),
         None => Ok(()),
-    }
-}
-
-/// Sign-out: the previous person's history disappears.
-pub(super) async fn clear(state: &AppState) {
-    let Some(store) = state.store.clone() else {
-        return;
-    };
-    match tokio::task::spawn_blocking(move || save(Some(&store), &[])).await {
-        Ok(Ok(())) => {}
-        Ok(Err(e)) => tracing::warn!("search history not cleared: {e}"),
-        Err(e) => tracing::warn!("search history clear failed: {e}"),
     }
 }
 

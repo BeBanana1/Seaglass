@@ -86,6 +86,12 @@ impl Player {
                     self.undo_queue = Some(before);
                 }
             }
+            Cmd::ForgetAccount(reply) => {
+                let done = move || {
+                    let _ = reply.send(());
+                };
+                self.forget_account(done).await;
+            }
             Cmd::RestoreQueue(reply) => {
                 let restored = self.restore_queue().await;
                 let _ = reply.send(restored);
@@ -178,7 +184,9 @@ impl Player {
                 let state = blind::public_state(&self.state, self.masks_track());
                 let _ = reply.send(state.into_owned());
             }
-            Cmd::Flush(reply) => self.flush(reply),
+            Cmd::Flush(reply) => self.flush(move || {
+                let _ = reply.send(());
+            }),
             Cmd::GetQueue(reply) => {
                 let _ = reply.send(self.queue_view());
             }

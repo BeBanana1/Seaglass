@@ -44,6 +44,9 @@ pub enum Cmd {
     },
     /// Clears the manual queue and the rest of the context; the current track goes on.
     ClearQueue,
+    /// Another account signed in (#408): stops and empties the queue with its history. Answers
+    /// once it is saved.
+    ForgetAccount(oneshot::Sender<()>),
     /// Undoes the last "Clear queue" or track removal (gitea#349); answers `false` if the queue
     /// changed since.
     RestoreQueue(oneshot::Sender<bool>),

@@ -18,7 +18,11 @@ const LOGIN_WINDOW: &str = "login";
 
 #[tauri::command]
 pub async fn auth_status(state: State<'_, AppState>) -> CmdResult<Option<SessionInfo>> {
-    state.tidal.current_session().await.map_err(err)
+    let session = state.tidal.current_session().await.map_err(err)?;
+    if let Some(session) = &session {
+        super::account::claim(&state, session.user_id).await;
+    }
+    Ok(session)
 }
 
 /// Opens the TIDAL sign-in page and intercepts the final redirect to retrieve the
@@ -41,6 +45,7 @@ async fn finish_login(
         .complete_login(challenge, code)
         .await
         .map_err(err)?;
+    super::account::claim(state, session.user_id).await;
     // Copies of a previous account's lists (gitea#181): never shown to this one.
     super::snapshots::clear(state).await;
     crate::integrations::notify_car_library_changed("root");
@@ -210,9 +215,8 @@ async fn login_page(app: &AppHandle, url: Url) -> CmdResult<Option<String>> {
 pub async fn logout(app: AppHandle, state: State<'_, AppState>) -> CmdResult<()> {
     state.tidal.logout().await.map_err(err)?;
     clear_login_data(&app);
+    // The rest of what belongs to the account waits for another one to sign in (#408).
     super::snapshots::clear(&state).await;
-    super::search_history::clear(&state).await;
-    super::play_history::clear(&state).await;
     crate::integrations::notify_car_library_changed("root");
     Ok(())
 }

@@ -300,8 +300,8 @@
       {:else if !shell.signedIn}
         <Login
           restoreError={shell.restoreError}
-          onLogin={(s) => {
-            shell.signIn(s);
+          onLogin={async (s) => {
+            await shell.signIn(s);
             if (platform.mobile) void openShared(shell);
           }}
         />

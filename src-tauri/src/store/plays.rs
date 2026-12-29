@@ -47,6 +47,11 @@ pub(super) const SCHEMA: &str = "
     );
 ";
 
+pub(super) const CLEAR: &str = "
+    DELETE FROM plays; DELETE FROM played_tracks; DELETE FROM played_albums;
+    DELETE FROM played_artists;
+";
+
 // `plays_track` (on `track_id` alone) is a prefix of `plays_track_at`: dropped (#269).
 const INDEXES: &str = "
     CREATE INDEX IF NOT EXISTS plays_album ON plays (album_id, id);
@@ -208,10 +213,7 @@ impl Store {
     pub fn clear_plays(&self) -> Result<()> {
         let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
         let tx = db.conn.transaction()?;
-        tx.execute_batch(
-            "DELETE FROM plays; DELETE FROM played_tracks; DELETE FROM played_albums;
-             DELETE FROM played_artists;",
-        )?;
+        tx.execute_batch(CLEAR)?;
         tx.commit()?;
         Ok(())
     }
