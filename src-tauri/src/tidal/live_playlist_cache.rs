@@ -38,6 +38,13 @@ async fn live_playlist_etag() {
     println!("other playlist {other}: ETag {a:?} then {b:?}, lastUpdated {a_updated:?}");
     assert!(a.is_some(), "no ETag on another user's playlist");
     assert_eq!(a, b, "unstable ETag without modification");
+    // The pages of tracks have the same one, which tells whether they go with the header (#456).
+    let path = format!("playlists/{other}/tracks");
+    let tracks = client
+        .get_list::<serde_json::Value>(&path, &[], 5, 5)
+        .await
+        .unwrap();
+    assert_eq!(tracks.revision, a, "tracks and header of another version");
 
     // Timings: full read then revalidation of the account's largest playlist.
     let library = client.library_playlists().await.unwrap().items;

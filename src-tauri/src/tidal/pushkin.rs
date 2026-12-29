@@ -8,9 +8,10 @@
 //!
 //! The connection follows playback, not the sign-in: it opens when playback starts and
 //! closes a while after it stops (a notification only matters while playing, and the
-//! socket needs a ping every 2 s). The URL is never logged, nor any error that could hold
+//! socket needs a ping every 2 s), or at once when the account changes (`follow.rs`). The URL is never logged, nor any error that could hold
 //! it.
 
+mod follow;
 mod lifecycle;
 
 use std::sync::Arc;
@@ -29,7 +30,7 @@ use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 use super::api::API_V1;
 use super::models::PlaybackTaken;
 use super::{Result, TidalClient, TidalError};
-use lifecycle::Lifecycle;
+use follow::{Follow, Heard};
 
 /// The server drops a connection after 5 s without traffic (measured, no close frame).
 const PING_INTERVAL: Duration = Duration::from_secs(2);
@@ -232,22 +233,25 @@ enum End {
     /// Lost or asked by the server: connect again.
     Lost,
     Reconnect,
+    /// It was the connection of another account (#456).
+    AccountChanged,
     /// The player is gone.
     Shutdown,
 }
 
 async fn run(
     tidal: Arc<TidalClient>,
-    mut control: mpsc::UnboundedReceiver<Playback>,
+    control: mpsc::UnboundedReceiver<Playback>,
     taken: mpsc::Sender<PlaybackTaken>,
 ) {
-    let mut life = Lifecycle::default();
+    let mut follow = Follow::new(&tidal, control);
     let mut backoff = MIN_BACKOFF;
     loop {
-        while !life.wanted(Instant::now()) {
-            match control.recv().await {
-                Some(playback) => life.on(playback, Instant::now()),
-                None => return,
+        // Seen before connecting: a change from here on makes the socket the former account's.
+        follow.account_changed();
+        while !follow.life.wanted(Instant::now()) {
+            if follow.next().await.is_none() {
+                return;
             }
             // Nothing to connect for in between: the next playback starts over.
             backoff = MIN_BACKOFF;
@@ -255,12 +259,12 @@ async fn run(
         let socket = match connect(&tidal).await {
             Ok(socket) => socket,
             Err(Failure::SignedOut) => {
-                life.give_up();
+                follow.life.give_up();
                 continue;
             }
             Err(Failure::Retry(reason)) => {
                 tracing::debug!("Pushkin: not connected ({reason}), retry in {backoff:?}");
-                if !wait(backoff, &mut life, &mut control).await {
+                if !follow.wait(backoff).await {
                     return;
                 }
                 backoff = (backoff * 2).min(MAX_BACKOFF);
@@ -269,7 +273,7 @@ async fn run(
         };
         tracing::debug!("Pushkin: connected");
         let connected_at = Instant::now();
-        match connection(socket, &mut life, &mut control, &taken).await {
+        match connection(socket, &mut follow, &taken).await {
             End::Done => {
                 tracing::debug!("Pushkin: closed, nothing playing");
                 backoff = MIN_BACKOFF;
@@ -278,10 +282,14 @@ async fn run(
                 tracing::debug!("Pushkin: reconnection asked");
                 backoff = MIN_BACKOFF;
             }
+            End::AccountChanged => {
+                tracing::debug!("Pushkin: closed, the account changed");
+                backoff = MIN_BACKOFF;
+            }
             End::Lost => {
                 backoff = backoff_after_loss(backoff, connected_at.elapsed());
                 tracing::debug!("Pushkin: connection lost, retry in {backoff:?}");
-                if !wait(backoff, &mut life, &mut control).await {
+                if !follow.wait(backoff).await {
                     return;
                 }
                 backoff = (backoff * 2).min(MAX_BACKOFF);
@@ -301,35 +309,9 @@ fn backoff_after_loss(backoff: Duration, lived: Duration) -> Duration {
     }
 }
 
-/// Waits `delay` while following the player; `false` if it is gone. The user starting playback
-/// cuts it short: the other device must hear of it now, not in a minute (#290).
-async fn wait(
-    delay: Duration,
-    life: &mut Lifecycle,
-    control: &mut mpsc::UnboundedReceiver<Playback>,
-) -> bool {
-    let deadline = Instant::now() + delay;
-    loop {
-        tokio::select! {
-            () = tokio::time::sleep_until(deadline) => return true,
-            playback = control.recv() => match playback {
-                Some(playback) => {
-                    let claimed = matches!(playback, Playback::Claim);
-                    life.on(playback, Instant::now());
-                    if claimed {
-                        return true;
-                    }
-                }
-                None => return false,
-            },
-        }
-    }
-}
-
 async fn connection(
     socket: Socket,
-    life: &mut Lifecycle,
-    control: &mut mpsc::UnboundedReceiver<Playback>,
+    follow: &mut Follow,
     taken: &mpsc::Sender<PlaybackTaken>,
 ) -> End {
     let (mut sink, mut stream) = socket.split();
@@ -337,22 +319,27 @@ async fn connection(
     ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut last_seen = Instant::now();
     let end = loop {
+        // Before the claim: it would go out on the former account's connection.
+        if follow.account_changed() {
+            break End::AccountChanged;
+        }
         let now = Instant::now();
-        if !life.wanted(now) {
+        if !follow.life.wanted(now) {
             break End::Done;
         }
-        if life.take_claim(now) {
+        if follow.life.take_claim(now) {
             let message = Message::Text(user_action(now_ms()).into());
             if !sent(&mut sink, message).await {
-                life.keep_claim();
+                follow.life.keep_claim();
                 break End::Lost;
             }
             tracing::debug!("Pushkin: USER_ACTION sent");
         }
-        let linger = life.lingers_until();
+        let linger = follow.life.lingers_until();
         tokio::select! {
-            playback = control.recv() => match playback {
-                Some(playback) => life.on(playback, Instant::now()),
+            heard = follow.next() => match heard {
+                Some(Heard::AccountChanged) => break End::AccountChanged,
+                Some(_) => {}
                 None => break End::Shutdown,
             },
             incoming = stream.next() => {
@@ -361,7 +348,7 @@ async fn connection(
                 match message {
                     Message::Text(text) => match parse(&text) {
                         Incoming::Taken(event) => {
-                            if life.ignores_notification(Instant::now()) {
+                            if follow.life.ignores_notification(Instant::now()) {
                                 tracing::debug!("Pushkin: notification right after our claim, ignored");
                             } else {
                                 let _ = taken.try_send(event);
@@ -384,7 +371,7 @@ async fn connection(
             () = sleep_until(linger), if linger.is_some() => {}
         }
     };
-    if matches!(end, End::Done | End::Reconnect | End::Shutdown) {
+    if !matches!(end, End::Lost) {
         let _ = sent(&mut sink, Message::Close(None)).await;
     }
     end
@@ -427,20 +414,58 @@ mod tests {
         assert_eq!(backoff_after_loss(long, Duration::from_secs(5)), long);
     }
 
+    /// Client end of a WebSocket, and what the server received on it until it closed.
+    async fn socket() -> (Socket, tokio::task::JoinHandle<Vec<Message>>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
+            let mut received = Vec::new();
+            while let Some(Ok(message)) = ws.next().await {
+                received.push(message);
+            }
+            received
+        });
+        let (socket, _) = tokio_tungstenite::connect_async(format!("ws://{addr}"))
+            .await
+            .unwrap();
+        (socket, server)
+    }
+
+    /// Signing out closes the connection at once instead of lingering, and nothing goes out on it
+    /// anymore (#456).
     #[tokio::test]
-    async fn starting_playback_cuts_the_wait() {
-        let (tx, mut control) = mpsc::unbounded_channel();
-        let mut life = Lifecycle::default();
-        let short = Duration::from_millis(100);
-        tx.send(Playback::Playing).unwrap();
-        let waiting = wait(MAX_BACKOFF, &mut life, &mut control);
-        assert!(tokio::time::timeout(short, waiting).await.is_err());
-        tx.send(Playback::Claim).unwrap();
-        let waiting = wait(MAX_BACKOFF, &mut life, &mut control);
-        assert_eq!(tokio::time::timeout(short, waiting).await, Ok(true));
-        assert!(life.take_claim(Instant::now()));
-        drop(tx);
-        assert!(!wait(MAX_BACKOFF, &mut life, &mut control).await);
+    async fn the_connection_of_the_former_account_is_closed() {
+        let actions = |received: &[Message]| received.iter().filter(|m| m.is_text()).count();
+        let limit = Duration::from_secs(5);
+        let (taken, _taken_rx) = mpsc::channel(1);
+
+        // While it lingers, after a claim that did go out.
+        let (mut follow, ends) = follow::tests::follow();
+        let (client, server) = socket().await;
+        ends.player.send(Playback::Claim).unwrap();
+        follow.next().await;
+        ends.player.send(Playback::Stopped).unwrap();
+        let running = connection(client, &mut follow, &taken);
+        let (end, ()) = tokio::join!(tokio::time::timeout(limit, running), async {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            ends.change_account();
+        });
+        assert!(matches!(end, Ok(End::AccountChanged)));
+        let received = server.await.unwrap();
+        assert_eq!(actions(&received), 1);
+        assert!(received.last().unwrap().is_close());
+
+        // Changed while it was connecting, with a claim waiting for it.
+        let (mut follow, ends) = follow::tests::follow();
+        let (client, server) = socket().await;
+        ends.player.send(Playback::Claim).unwrap();
+        follow.next().await;
+        ends.change_account();
+        let end = tokio::time::timeout(limit, connection(client, &mut follow, &taken)).await;
+        assert!(matches!(end, Ok(End::AccountChanged)));
+        assert_eq!(actions(&server.await.unwrap()), 0);
     }
 
     #[test]

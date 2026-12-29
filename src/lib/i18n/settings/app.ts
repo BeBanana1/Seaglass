@@ -168,7 +168,8 @@ export const fr = {
     `Bibliothèque exportée : ${num(tracks)} titre${tracks > 1 ? "s" : ""} liké${tracks > 1 ? "s" : ""}, ${num(playlists)} playlist${playlists > 1 ? "s" : ""}, ${num(plays)} écoute${plays > 1 ? "s" : ""}`,
   exportFailed: (titles: string[]) =>
     `Playlists illisibles, laissées de côté : ${titles.join(", ")}`,
-  exportTruncated: "Une liste dépasse 10 000 éléments : seuls les plus récents sont exportés.",
+  exportTruncated:
+    "Une liste ou une playlist dépasse 10 000 éléments : le reste n'est pas exporté.",
 
   backup: "Sauvegarde des réglages",
   backupHint:
@@ -380,7 +381,7 @@ export const en: typeof fr = {
   exportDone: (playlists: number, tracks: number, plays: number) =>
     `Library exported: ${num(tracks)} liked track${tracks > 1 ? "s" : ""}, ${num(playlists)} playlist${playlists > 1 ? "s" : ""}, ${num(plays)} play${plays > 1 ? "s" : ""}`,
   exportFailed: (titles: string[]) => `Unreadable playlists, skipped: ${titles.join(", ")}`,
-  exportTruncated: "A list has more than 10,000 items: only the most recent are exported.",
+  exportTruncated: "A list or a playlist has more than 10,000 items: the rest is not exported.",
 
   backup: "Settings backup",
   backupHint:

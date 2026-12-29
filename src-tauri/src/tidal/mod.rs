@@ -132,6 +132,18 @@ pub enum TidalError {
         total: usize,
         cause: Box<TidalError>,
     },
+    /// A folder is created with its first playlists, the others are moved there: that failed, and
+    /// the folder exists (#456).
+    #[error("{}", trf!(
+        "dossier « {} » créé, mais toutes les playlists n'y sont pas : {}",
+        "folder “{}” created, but not all the playlists are in it: {}",
+        .name,
+        .cause
+    ))]
+    PartlyFiled {
+        name: String,
+        cause: Box<TidalError>,
+    },
     #[error("{}", trf!(
         "flux protégé par DRM ({}), lecture impossible",
         "DRM-protected stream ({}), cannot play",
@@ -172,6 +184,12 @@ impl TidalError {
             Self::Shared(e) => e.is_network(),
             _ => false,
         }
+    }
+
+    /// Rate limit, server error or network failure: the same request may work in a moment.
+    pub fn is_for_now(&self) -> bool {
+        self.is_network()
+            || matches!(self, Self::Api { status, .. } if *status == 429 || *status >= 500)
     }
 
     /// Whether a change that failed with this error may have been made all the same (#450): it

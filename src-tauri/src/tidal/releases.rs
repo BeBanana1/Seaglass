@@ -12,11 +12,11 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use super::Result;
 use super::api::TidalClient;
 use super::date::date_ms;
 use super::models::{AlbumSummary, FeedItem, MediaItem};
 use super::raw::{RawAlbumFull, RawPage};
+use super::{Result, TidalError};
 
 /// Releases kept: those of the last 90 days (the feed goes back about 3 months).
 const WINDOW_DAYS: i64 = 90;
@@ -28,6 +28,9 @@ const PER_LIST: u32 = 10;
 const PARALLEL: usize = 3;
 /// Lifetime of the copy: the feed is requested on every visit and every 6 h.
 const TTL: Duration = Duration::from_secs(30 * 60);
+/// The same when some artists could not be read (#456). Not zero: one of them in error would mean
+/// two requests per followed artist at each visit, when TIDAL may already be limiting us (#37).
+const PARTIAL_TTL: Duration = Duration::from_secs(2 * 60);
 
 /// Last releases read, per account.
 #[derive(Default)]
@@ -38,7 +41,7 @@ pub(super) struct ReleasesCache {
 
 struct Cached {
     user: u64,
-    at: Instant,
+    until: Instant,
     albums: Vec<AlbumSummary>,
 }
 
@@ -46,14 +49,14 @@ impl ReleasesCache {
     fn get(&self, user: u64) -> Option<Vec<AlbumSummary>> {
         let guard = self.cached.lock().ok()?;
         let cached = guard.as_ref()?;
-        (cached.user == user && cached.at.elapsed() < TTL).then(|| cached.albums.clone())
+        (cached.user == user && Instant::now() < cached.until).then(|| cached.albums.clone())
     }
 
-    fn put(&self, user: u64, albums: Vec<AlbumSummary>) {
+    fn put(&self, user: u64, albums: Vec<AlbumSummary>, ttl: Duration) {
         if let Ok(mut guard) = self.cached.lock() {
             *guard = Some(Cached {
                 user,
-                at: Instant::now(),
+                until: Instant::now() + ttl,
                 albums,
             });
         }
@@ -87,9 +90,11 @@ impl TidalClient {
         if let Some(albums) = self.releases.get(user) {
             return Ok(albums);
         }
+        let since = self.account_mark();
         let artists = self.favorite_artists().await?;
         let ids: Vec<u64> = artists.items.iter().map(|a| a.id).collect();
         let mut albums = Vec::new();
+        let (mut unread, mut last_error) = (0, None);
         for chunk in ids.chunks(PARALLEL) {
             let mut set = tokio::task::JoinSet::new();
             for &id in chunk {
@@ -99,13 +104,30 @@ impl TidalClient {
             while let Some(joined) = set.join_next().await {
                 match joined {
                     Ok((_, Ok(list))) => albums.extend(list),
+                    // Gone from the catalog: nothing more to read, now or later.
+                    Ok((id, Err(TidalError::Api { status: 404, .. }))) => {
+                        tracing::debug!("artist {id} is not in the catalog anymore");
+                    }
                     // An unreadable artist does not prevent showing the others.
-                    Ok((id, Err(e))) => tracing::warn!("releases of artist {id}: {e}"),
-                    Err(e) => tracing::debug!("task interrupted: {e}"),
+                    Ok((id, Err(e))) => {
+                        tracing::warn!("releases of artist {id}: {e}");
+                        unread += 1;
+                        last_error = Some(e);
+                    }
+                    Err(e) => {
+                        tracing::debug!("task interrupted: {e}");
+                        unread += 1;
+                    }
                 }
             }
         }
-        self.releases.put(user, albums.clone());
+        match last_error {
+            Some(e) if unread == ids.len() => return Err(e),
+            _ => {}
+        }
+        let ttl = if unread == 0 { TTL } else { PARTIAL_TTL };
+        self.for_account(since, || self.releases.put(user, albums.clone(), ttl))
+            .await;
         Ok(albums)
     }
 

@@ -11,6 +11,7 @@ use reqwest::Method;
 use super::super::api::API_V1;
 use super::super::cleanup::ops;
 use super::super::models::{LikeTarget, ListOp, ListOpsResult, ListPlan, ListVersion, TrackId};
+use super::super::paging::try_join_bounded;
 use super::super::raw::RawPage;
 use super::super::{Result, TidalClient, TidalError};
 use super::lost::{Answer, Failed, Stopped, answer};
@@ -22,6 +23,8 @@ use super::{RawItem, STALE_ATTEMPTS, STALE_DELAY, playlist_changed, stale_to_con
 const CHUNK: usize = 100;
 /// Tracks read per page to check positions before a removal.
 const PAGE: usize = 100;
+/// Of these pages, how many are read at once.
+const PARALLEL: usize = 4;
 
 impl TidalClient {
     /// Adds or removes several tracks from the favorites. Tracks already in the requested
@@ -124,8 +127,8 @@ impl TidalClient {
     }
 
     /// Kept copy cleared, then the playlist's version and its tracks from position `first` to
-    /// `last` at least, read in pages (fewer if the playlist ends before). Version read first: a
-    /// change between the two gives a 412.
+    /// `last` at least (fewer if the playlist ends before). Version read first: a change between
+    /// the two gives a 412.
     pub(super) async fn version_and_tracks(
         &self,
         uuid: &str,
@@ -134,6 +137,12 @@ impl TidalClient {
     ) -> Result<(ListVersion, Vec<TrackId>)> {
         self.playlists.remove(uuid);
         let version = self.fresh_version(uuid).await?;
+        let found = self.tracks_between(uuid, first, last).await?;
+        Ok((version, found))
+    }
+
+    /// Tracks from position `first` to `last`, read in pages; fewer if the playlist ends before.
+    async fn tracks_between(&self, uuid: &str, first: usize, last: usize) -> Result<Vec<TrackId>> {
         let path = format!("playlists/{uuid}/items");
         let mut found: Vec<TrackId> = Vec::new();
         let mut offset = first;
@@ -147,26 +156,48 @@ impl TidalClient {
             offset += page.items.len();
             found.extend(page.items.into_iter().map(|i| i.item.id));
         }
-        Ok((version, found))
+        Ok(found)
     }
 
     /// Kept copy cleared, then the playlist's version, after checking that each track is indeed at
-    /// its position (sorted, at least one).
+    /// its position (sorted). Only what is around these positions is read (#456).
     pub(super) async fn checked_version(
         &self,
         uuid: &str,
         items: &[(usize, TrackId)],
     ) -> Result<ListVersion> {
-        let (Some(first), Some(last)) = (items.first(), items.last()) else {
-            return self.fresh_version(uuid).await;
-        };
-        let (version, found) = self.version_and_tracks(uuid, first.0, last.0).await?;
-        let at = |index: usize| found.get(index - first.0).copied();
-        if items.iter().any(|(index, id)| at(*index) != Some(*id)) {
-            return Err(playlist_changed());
+        self.playlists.remove(uuid);
+        let version = self.fresh_version(uuid).await?;
+        // Futures built in a loop (see `paging.rs`: inference of `Send`).
+        let mut checks = Vec::new();
+        for group in groups(items) {
+            checks.push(async move {
+                let (Some(first), Some(last)) = (group.first(), group.last()) else {
+                    return Ok(());
+                };
+                let found = self.tracks_between(uuid, first.0, last.0).await?;
+                let at = |index: usize| found.get(index - first.0).copied();
+                if group.iter().any(|(index, id)| at(*index) != Some(*id)) {
+                    return Err(playlist_changed());
+                }
+                Ok(())
+            });
         }
+        try_join_bounded(checks, PARALLEL).await?;
         Ok(version)
     }
+}
+
+/// Splits positions (sorted) into groups that fit in one page each.
+fn groups(items: &[(usize, TrackId)]) -> impl Iterator<Item = &[(usize, TrackId)]> {
+    let mut left = items;
+    std::iter::from_fn(move || {
+        let start = left.first()?.0;
+        let fits = left.partition_point(|(index, _)| index - start < PAGE);
+        let (group, rest) = left.split_at(fits);
+        left = rest;
+        Some(group)
+    })
 }
 
 /// Removal of `items` (sorted by position), from the last to the first. Undone from the first to
@@ -227,6 +258,29 @@ mod tests {
         [(2, 12), (5, 15), (7, 17), (9, 19)]
             .map(|(index, id)| (index, TrackId(id)))
             .to_vec()
+    }
+
+    #[test]
+    fn far_positions_are_checked_apart() {
+        let positions = |of: &[usize]| -> Vec<(usize, TrackId)> {
+            of.iter().map(|&i| (i, TrackId(i as u64))).collect()
+        };
+        let split = |of: &[usize]| -> Vec<Vec<usize>> {
+            groups(&positions(of))
+                .map(|g| g.iter().map(|(i, _)| *i).collect())
+                .collect()
+        };
+        assert!(split(&[]).is_empty());
+        assert_eq!(split(&[7]), [[7]]);
+        // The first page starts at the first position, not at a multiple of its size.
+        assert_eq!(split(&[50, 149, 150]), [vec![50, 149], vec![150]]);
+        assert_eq!(
+            split(&[0, 3, 5_000, 9_999]),
+            [vec![0, 3], vec![5_000], vec![9_999]]
+        );
+        let side_by_side: Vec<usize> = (0..250).collect();
+        let sizes: Vec<usize> = split(&side_by_side).iter().map(Vec::len).collect();
+        assert_eq!(sizes, [100, 100, 50]);
     }
 
     #[test]

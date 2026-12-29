@@ -8,17 +8,21 @@
 //! whether the playlist changed since (`playlist_since`). Pages also survive a restart,
 //! in the database (`commands::snapshots`, gitea#181), and come back here through
 //! `restore_playlist`.
+//!
+//! Right after a change, a replica may still answer with the version before (`versions.rs`), for
+//! the header as for the tracks, whose pages carry the same ETag (checked on 2026-12-29): a page is
+//! only kept if neither is behind (#456).
 
 use std::sync::Mutex;
 
 use super::api::{API_V1, Call, TidalClient};
 use super::catalog::{MAX_TRACKS, PAGE_SIZE};
-use super::models::PlaylistPage;
 #[cfg(desktop)]
 use super::models::TrackEntry;
+use super::models::{LibraryList, PlaylistPage};
 use super::raw::{self, RawPlaylist, RawTrack};
 use super::request::etag;
-use super::{Result, TidalError};
+use super::{Result, TidalError, versions};
 
 /// Most playlists kept.
 const MAX_PLAYLISTS: usize = 20;
@@ -71,12 +75,9 @@ impl TidalClient {
         let cached = self.playlists.get(uuid);
         if known.is_none() && cached.is_none() {
             // Nothing to revalidate: header and tracks in parallel.
-            let tracks_path = format!("playlists/{uuid}/tracks");
-            let ((head, etag), tracks) = tokio::try_join!(
-                self.playlist_head(uuid),
-                self.get_all::<RawTrack>(&tracks_path, &[], PAGE_SIZE, MAX_TRACKS),
-            )?;
-            return Ok(Some(self.keep(uuid, head, etag, tracks, since).await));
+            let (head, tracks) =
+                tokio::try_join!(self.playlist_head(uuid), self.playlist_list(uuid),)?;
+            return Ok(Some(self.keep(uuid, head, tracks, since).await?));
         }
         let (head, etag) = self.playlist_head(uuid).await?;
         if etag.is_some() && etag.as_deref() == known {
@@ -91,50 +92,94 @@ impl TidalClient {
             self.cache.insert_all(page.tracks.iter().map(|e| &e.track));
             return Ok(Some(page));
         }
-        let tracks_path = format!("playlists/{uuid}/tracks");
-        let tracks = self
-            .get_all::<RawTrack>(&tracks_path, &[], PAGE_SIZE, MAX_TRACKS)
-            .await?;
-        Ok(Some(self.keep(uuid, head, etag, tracks, since).await))
+        let tracks = self.playlist_list(uuid).await?;
+        Ok(Some(self.keep(uuid, (head, etag), tracks, since).await?))
     }
 
-    /// Tracks of a playlist in order, for the library export (gitea#330): the kept copy if it is
-    /// up to date, otherwise a read that does not replace the kept pages (an export of 200
-    /// playlists would flush the cache of the 20 last opened).
+    /// Tracks of a playlist in order, for the library export (gitea#330), and whether some are
+    /// missing past the loading cap: the kept copy if it is up to date, otherwise a read that does
+    /// not replace the kept pages (an export of 200 playlists would flush the cache of the 20 last
+    /// opened).
     #[cfg(desktop)]
-    pub async fn playlist_tracks(&self, uuid: &str) -> Result<Vec<TrackEntry>> {
+    pub async fn playlist_tracks(&self, uuid: &str) -> Result<(Vec<TrackEntry>, bool)> {
         if self.playlists.get(uuid).is_some() {
-            return Ok(self.playlist(uuid).await?.tracks);
+            let page = self.playlist(uuid).await?;
+            let announced = page.playlist.number_of_tracks.unwrap_or(0) as usize;
+            let truncated = page.tracks.len() >= MAX_TRACKS && announced > page.tracks.len();
+            return Ok((page.tracks, truncated));
         }
-        let tracks_path = format!("playlists/{uuid}/tracks");
-        let tracks = self
-            .get_all::<RawTrack>(&tracks_path, &[], PAGE_SIZE, MAX_TRACKS)
-            .await?;
-        Ok(raw::playlist_entries(tracks))
+        let list = self.playlist_list(uuid).await?;
+        Ok((raw::playlist_entries(list.items), list.truncated))
     }
 
-    /// Header of the playlist and its ETag.
+    /// Header of the playlist and its ETag. No ETag if it is older than the last change made here,
+    /// even after a few reads: such a header says nothing of the playlist as it is now.
     async fn playlist_head(&self, uuid: &str) -> Result<(RawPlaylist, Option<String>)> {
         let path = format!("playlists/{uuid}");
-        let resp = self.call(&Call::get(API_V1, &path, &[])).await?;
-        let etag = etag(&resp);
-        let head = resp.json().await.map_err(|e| super::json_error(&path, e))?;
-        Ok((head, etag))
+        let mut attempt = 1;
+        loop {
+            let resp = self.call(&Call::get(API_V1, &path, &[])).await?;
+            let etag = etag(&resp);
+            let head = resp.json().await.map_err(|e| super::json_error(&path, e))?;
+            match etag {
+                Some(etag) if self.versions.is_stale(uuid, &etag) => {
+                    tracing::debug!("playlist behind the last change, read again ({attempt})");
+                    if attempt == versions::ATTEMPTS {
+                        return Ok((head, None));
+                    }
+                }
+                etag => return Ok((head, etag)),
+            }
+            attempt += 1;
+            tokio::time::sleep(versions::DELAY).await;
+        }
+    }
+
+    /// Tracks of the playlist, with their ETag as `revision`.
+    async fn playlist_list(&self, uuid: &str) -> Result<LibraryList<RawTrack>> {
+        let path = format!("playlists/{uuid}/tracks");
+        self.get_list(&path, &[], PAGE_SIZE, MAX_TRACKS).await
+    }
+
+    /// `tracks`, read again while they are behind the header (`etag`): the two come from different
+    /// replicas. Still behind after a few reads: returned as they are.
+    async fn catch_up(
+        &self,
+        uuid: &str,
+        etag: Option<&str>,
+        mut tracks: LibraryList<RawTrack>,
+    ) -> Result<LibraryList<RawTrack>> {
+        let path = format!("playlists/{uuid}/tracks");
+        for _ in 1..versions::ATTEMPTS {
+            if !is_behind(&tracks, etag) {
+                break;
+            }
+            tracing::debug!("tracks behind their playlist, read again");
+            tokio::time::sleep(versions::DELAY).await;
+            // The same version again does not have to be downloaded.
+            let known = tracks.revision.as_deref();
+            let read = self
+                .get_list_since(&path, &[], PAGE_SIZE, MAX_TRACKS, known)
+                .await?;
+            tracks = read.unwrap_or(tracks);
+        }
+        Ok(tracks)
     }
 
     async fn keep(
         &self,
         uuid: &str,
-        head: RawPlaylist,
-        etag: Option<String>,
-        tracks: Vec<RawTrack>,
+        (head, etag): (RawPlaylist, Option<String>),
+        tracks: LibraryList<RawTrack>,
         since: u64,
-    ) -> PlaylistPage {
+    ) -> Result<PlaylistPage> {
+        let tracks = self.catch_up(uuid, etag.as_deref(), tracks).await?;
         let user = self.user_id().await.ok();
+        let revision = etag.filter(|etag| !is_behind(&tracks, Some(etag)));
         let page = PlaylistPage {
             playlist: head.into_summary(user),
-            tracks: self.remember_entries(raw::playlist_entries(tracks)),
-            revision: etag,
+            tracks: self.remember_entries(raw::playlist_entries(tracks.items)),
+            revision,
         };
         // Without an ETag, nothing would tell whether the copy is still right.
         if page.revision.is_some() {
@@ -143,8 +188,16 @@ impl TidalClient {
         } else {
             self.playlists.remove(uuid);
         }
-        page
+        Ok(page)
     }
+}
+
+/// The tracks are those of an earlier version than `etag`, the header's.
+fn is_behind(tracks: &LibraryList<RawTrack>, etag: Option<&str>) -> bool {
+    let (Some(revision), Some(etag)) = (tracks.revision.as_deref(), etag) else {
+        return false;
+    };
+    versions::is_older(revision, etag)
 }
 
 /// Last pages read, the most recent first.
@@ -252,6 +305,23 @@ pub(crate) mod tests {
     fn uuids(cache: &PlaylistCache) -> Vec<String> {
         let entries = cache.entries.lock().unwrap();
         entries.iter().map(|(u, _)| u.clone()).collect()
+    }
+
+    #[test]
+    fn tracks_behind_their_header_are_told() {
+        let read = |revision: Option<&str>| LibraryList {
+            items: Vec::<RawTrack>::new(),
+            truncated: false,
+            total: None,
+            revision: revision.map(str::to_owned),
+        };
+        let etag = Some("\"20\"");
+        assert!(is_behind(&read(Some("\"10\"")), etag));
+        assert!(!is_behind(&read(Some("\"20\"")), etag));
+        // Changed between the two reads: the next header will differ, and all is read again.
+        assert!(!is_behind(&read(Some("\"30\"")), etag));
+        assert!(!is_behind(&read(None), etag));
+        assert!(!is_behind(&read(Some("\"10\"")), None));
     }
 
     #[test]

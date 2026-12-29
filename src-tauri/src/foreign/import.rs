@@ -187,7 +187,7 @@ where
     let mut attempt = 0;
     loop {
         match call().await {
-            Err(e) if attempt < RETRIES && for_now(&e) && !cancelled() => {
+            Err(e) if attempt < RETRIES && e.is_for_now() && !cancelled() => {
                 attempt += 1;
                 tokio::time::sleep(pause * attempt).await;
                 if cancelled() {
@@ -197,12 +197,6 @@ where
             other => return other,
         }
     }
-}
-
-/// Rate limit, server error or network failure: the same request may work in a moment.
-fn for_now(e: &TidalError) -> bool {
-    e.is_network()
-        || matches!(e, TidalError::Api { status, .. } if *status == 429 || *status >= 500)
 }
 
 #[cfg(test)]

@@ -66,7 +66,7 @@ pub struct ExportReport {
     pub plays: usize,
     /// Titles of unreadable playlists (deleted, unavailable), left aside.
     pub failed: Vec<String>,
-    /// At least one list is cut at the loading cap.
+    /// At least one list, or the tracks of a playlist, is cut at the loading cap.
     pub truncated: bool,
 }
 
@@ -112,13 +112,17 @@ pub async fn export_library(app: AppHandle, state: State<'_, AppState>) -> CmdRe
     let total = playlists.items.len();
     let mut exported = Vec::with_capacity(total);
     let mut failed = Vec::new();
+    let mut cut = false;
     emit(&app, 0, total);
     for (i, summary) in playlists.items.into_iter().enumerate() {
         if CANCELLED.load(Ordering::SeqCst) {
             return Err(tr("Export annulé", "Export cancelled").into());
         }
         match tidal.playlist_tracks(&summary.uuid).await {
-            Ok(tracks) => exported.push(PlaylistExport { summary, tracks }),
+            Ok((tracks, truncated)) => {
+                cut |= truncated;
+                exported.push(PlaylistExport { summary, tracks });
+            }
             Err(e) => {
                 tracing::warn!("export: playlist {} unreadable: {e}", summary.uuid);
                 failed.push(summary.title);
@@ -141,7 +145,8 @@ pub async fn export_library(app: AppHandle, state: State<'_, AppState>) -> CmdRe
         library.tracks.truncated
             || library.albums.truncated
             || library.artists.truncated
-            || playlists.truncated,
+            || playlists.truncated
+            || cut,
     );
 
     let now = Utc::now();

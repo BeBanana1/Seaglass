@@ -66,39 +66,46 @@ impl TidalClient {
         }
         let since = self.account_mark();
         let isrc = match &track.isrc {
-            Some(isrc) => isrc.clone(),
+            Some(isrc) => Some(isrc.clone()),
             // Track restored from an earlier version (no ISRC): it is asked for again.
             None => {
                 let raw: RawTrack = self.get(&format!("tracks/{}", track.id), &[]).await?;
-                match raw.into_track().and_then(|t| t.isrc) {
-                    Some(isrc) => isrc,
-                    None => {
-                        self.for_account(since, || self.hires.insert(track.id, None))
-                            .await;
-                        return Ok(None);
-                    }
-                }
+                raw.into_track().and_then(|t| t.isrc)
             }
         };
-        // The fallback's discography (gitea#55) loads at the same time: a track with no
-        // hi-res edition at all does not wait for the two requests one after the other.
-        let params = [("isrc", isrc.clone()), ("limit", "50".into())];
-        let lookup = self.get::<RawPage<RawTrack>>("tracks", &params);
-        let (page, ()) = tokio::join!(lookup, self.prefetch_twin_albums(track));
-        let page = page?;
-        let candidates = page
-            .items
-            .into_iter()
-            .filter(RawTrack::streamable)
-            .filter_map(RawTrack::into_track);
-        let edition = match pick_edition(track, &isrc, candidates) {
+        let found = match isrc {
+            Some(isrc) => {
+                // The fallback's discography (gitea#55) loads at the same time: a track with no
+                // hi-res edition at all does not wait for the two requests one after the other.
+                let (found, ()) = tokio::join!(
+                    self.same_isrc(track, isrc),
+                    self.prefetch_twin_albums(track)
+                );
+                found?
+            }
+            None => None,
+        };
+        let edition = match found {
             Some(found) => Some(found),
-            // Hi-res master published separately, under other ISRCs (gitea#55).
+            // Hi-res master published separately, under other ISRCs (gitea#55), or a track TIDAL
+            // gives no ISRC for (#456).
             None => self.twin_edition(track).await?,
         };
         self.for_account(since, || self.hires.insert(track.id, edition.clone()))
             .await;
         Ok(edition)
+    }
+
+    /// Hi-res edition among the tracks with this ISRC.
+    async fn same_isrc(&self, track: &Track, isrc: String) -> Result<Option<Track>> {
+        let params = [("isrc", isrc.clone()), ("limit", "50".into())];
+        let page = self.get::<RawPage<RawTrack>>("tracks", &params).await?;
+        let candidates = page
+            .items
+            .into_iter()
+            .filter(RawTrack::streamable)
+            .filter_map(RawTrack::into_track);
+        Ok(pick_edition(track, &isrc, candidates))
     }
 }
 
