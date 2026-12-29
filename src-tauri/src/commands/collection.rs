@@ -5,7 +5,7 @@ use tauri::{AppHandle, Emitter, State};
 use super::catalog::{bad_playlist_id, is_mix_id, is_uuid};
 use super::{AppState, CmdResult, err};
 use crate::i18n::{tr, trf};
-use crate::tidal::models::{LikeTarget, LikedIds, PlaylistSummary, TrackId};
+use crate::tidal::models::{LikeTarget, LikedIds, ListOpsResult, PlaylistSummary, TrackId};
 
 const MAX_TITLE_LEN: usize = 200;
 const MAX_DESCRIPTION_LEN: usize = 2_000;
@@ -76,34 +76,18 @@ fn playlist_items(uuid: &str, items: &[PlaylistItem]) -> Result<Vec<(usize, Trac
 }
 
 /// Removes several tracks from a playlist (gitea#332); everything is refused if one of them is no longer
-/// at its position.
+/// at its position. Returns what was removed, undone by `undo_playlist_cleanup` (#402).
 #[tauri::command]
 pub async fn remove_many_from_playlist(
     state: State<'_, AppState>,
     uuid: String,
     items: Vec<PlaylistItem>,
-) -> CmdResult<()> {
+) -> CmdResult<ListOpsResult> {
     let items = playlist_items(&uuid, &items)?;
     super::snapshots::forget_playlist(&state, &uuid);
     state
         .tidal
         .remove_many_from_playlist(&uuid, &items)
-        .await
-        .map_err(err)
-}
-
-/// Undoes a batch removal: each track returns to its position; returns the number restored.
-#[tauri::command]
-pub async fn restore_many_to_playlist(
-    state: State<'_, AppState>,
-    uuid: String,
-    items: Vec<PlaylistItem>,
-) -> CmdResult<usize> {
-    let items = playlist_items(&uuid, &items)?;
-    super::snapshots::forget_playlist(&state, &uuid);
-    state
-        .tidal
-        .restore_many_to_playlist(&uuid, &items)
         .await
         .map_err(err)
 }

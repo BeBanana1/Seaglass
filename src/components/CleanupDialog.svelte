@@ -5,6 +5,7 @@
   import { onMount } from "svelte";
   import type { CleanupItem, CleanupReport, ListOp, ListOpsResult } from "../lib/ipc";
   import { artistNames, fullTitle } from "../lib/format";
+  import { undoListChanges } from "../lib/listChanges";
   import { t } from "../lib/i18n.svelte";
   import { pushToast, pushUndoToast } from "../lib/stores/toasts.svelte";
   import Icon from "./Icon.svelte";
@@ -61,7 +62,7 @@
       const result = await apply(ops);
       if (result.error)
         pushToast({ level: "error", message: c.partial(result.applied, result.error) });
-      if (result.applied > 0) pushUndoToast(c.done(result.applied), () => void revert(result.undo));
+      if (result.applied > 0) pushUndoToast(c.done(result.applied), () => revert(result.undo));
     } catch (e) {
       pushToast({ level: "error", message: String(e) });
     }
@@ -71,16 +72,9 @@
   }
 
   // The dialog is already closed: `undo` and `onChanged` come from the parent.
-  async function revert(ops: ListOp[]) {
-    try {
-      const result = await undo(ops);
-      if (result.error)
-        pushToast({ level: "error", message: c.partial(result.applied, result.error) });
-      else pushToast({ level: "info", message: c.undone(result.applied, result.skipped) });
-    } catch (e) {
-      pushToast({ level: "error", message: String(e) });
-    }
-    onChanged();
+  function revert(ops: ListOp[]) {
+    const { undone: done, partlyUndone: stopped } = c;
+    void undoListChanges(ops, { run: undo, changed: onChanged, done, stopped });
   }
 
   function detail(item: CleanupItem): string {

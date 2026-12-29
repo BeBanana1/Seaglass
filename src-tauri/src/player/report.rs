@@ -245,6 +245,12 @@ impl Player {
         self.send_logs(ended);
     }
 
+    /// Another account signed in (#408): the listen of the former one ends without a report, which
+    /// would go to the new one.
+    pub(super) fn log_forget(&mut self) {
+        let _ = self.playlog.close(now_ms());
+    }
+
     /// Playback goes to another device: the listen ends, and resuming here opens a new one.
     pub(super) fn log_hand_off(&mut self, paused: bool) {
         let ended = self.playlog.hand_off(paused, now_ms(), playlog::new_uuid);

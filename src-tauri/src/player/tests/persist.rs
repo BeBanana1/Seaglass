@@ -3,6 +3,9 @@
 use std::time::Instant;
 
 use super::*;
+use crate::player::account::queue_is_for;
+use crate::player::queue::{Repeat, ShuffleMode};
+use crate::player::sleep::SleepRequest;
 use crate::store::Store;
 
 /// Playing `ids`, with a store in memory.
@@ -83,4 +86,96 @@ async fn a_track_is_announced_once_then_counted_at_half_its_length() {
     let announced = rig.emitted.take("scrobble-now");
     assert_eq!(announced.len(), 1);
     assert_eq!(announced[0]["id"], 2);
+}
+
+/// Another account signs in while the former one's queue plays (#408).
+#[tokio::test]
+async fn another_account_starts_with_an_empty_queue() {
+    let (mut rig, store) = stored(&[1, 2, 3]).await;
+    rig.cmd(Cmd::SetShuffleMode(ShuffleMode::On)).await;
+    rig.cmd(Cmd::SetRepeat(Repeat::All)).await;
+    rig.cmd(Cmd::SetVolume(40)).await;
+    rig.cmd(Cmd::Next).await;
+    rig.resolve().await;
+    rig.opened().await;
+    rig.at(NEAR_END).await;
+    rig.resolve_next().await;
+    rig.cmd(Cmd::SetSleepTimer(Some(SleepRequest::EndOfTrack)))
+        .await;
+    save(&mut rig).await;
+    rig.forget();
+
+    let (reply, done) = tokio::sync::oneshot::channel();
+    rig.cmd(Cmd::ForgetAccount(reply)).await;
+    done.await.unwrap();
+    assert!(rig.ops().contains(&Op::Stop));
+    let state = &rig.player.state;
+    assert!(state.paused && !state.loading);
+    assert!(!state.has_next && !state.has_previous);
+    assert_eq!((state.time_pos, state.duration), (0.0, 0.0));
+    assert_eq!(state.sleep, None);
+    assert_eq!((state.shuffle, state.repeat), (true, Repeat::All));
+    assert_eq!(rig.shown(), None);
+    // Nothing left to play, nor to go back to.
+    for cmd in [Cmd::TogglePause, Cmd::Next, Cmd::Previous] {
+        rig.cmd(cmd).await;
+    }
+    let (reply, undone) = tokio::sync::oneshot::channel();
+    rig.cmd(Cmd::RestoreQueue(reply)).await;
+    assert!(!undone.await.unwrap());
+    assert!(!rig.player.state.loading);
+
+    // Saved before the answer: a crash right after does not bring the queue back.
+    let saved = store.load_player().unwrap().unwrap();
+    assert_eq!(saved.queue, rig.player.queue);
+    assert_eq!((saved.position, saved.tracks.len()), (0.0, 0));
+    assert_eq!(store.load_volume().unwrap(), Some(rig.player.state.volume));
+}
+
+/// The answer to a load of the former account comes after the change.
+#[tokio::test]
+async fn a_late_stream_does_not_start_for_another_account() {
+    let mut rig = Rig::new();
+    rig.pick(&[1, 2], 0).await;
+    let (request, slot) = rig.asked_current().await;
+    let (reply, done) = tokio::sync::oneshot::channel();
+    rig.cmd(Cmd::ForgetAccount(reply)).await;
+    done.await.unwrap();
+    assert!(rig.player.state.paused && !rig.player.state.loading);
+    rig.ops();
+    let late = Ok(Box::new((track(1), stream(TrackId(1)))));
+    rig.cmd(Cmd::Resolved {
+        request,
+        slot,
+        result: late,
+    })
+    .await;
+    assert!(rig.ops().is_empty());
+    assert_eq!(rig.shown(), None);
+}
+
+/// The same track, started just as early by both accounts, is announced for each of them.
+#[tokio::test]
+async fn the_same_track_is_a_new_listen_for_another_account() {
+    let (mut rig, _store) = stored(&[1]).await;
+    let (reply, done) = tokio::sync::oneshot::channel();
+    rig.cmd(Cmd::ForgetAccount(reply)).await;
+    done.await.unwrap();
+    rig.forget();
+    rig.pick(&[1], 0).await;
+    rig.resolve().await;
+    rig.opened().await;
+    rig.at(1.0).await;
+    assert_eq!(rig.emitted.take("scrobble-now").len(), 1);
+}
+
+/// Closed in the middle of another account's sign-in: the queue is not resumed at launch.
+#[tokio::test]
+async fn the_queue_of_another_account_does_not_resume() {
+    let store = Arc::new(Store::in_memory().unwrap());
+    assert!(queue_is_for(None, 2).await);
+    assert!(queue_is_for(Some(Arc::clone(&store)), 2).await);
+    store.set_owner(1).unwrap();
+    assert!(queue_is_for(Some(Arc::clone(&store)), 1).await);
+    assert!(!queue_is_for(Some(store), 2).await);
 }

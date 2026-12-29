@@ -3,7 +3,7 @@
 
 import type { LaterKind } from "../cardOrder";
 import { commands, events, type LikedIds, type LikeTarget } from "../ipc";
-import { library, loadLibrary } from "./library.svelte";
+import { refreshLibrary } from "./library.svelte";
 import { pushToast, pushUndoToast } from "./toasts.svelte";
 import { t } from "../i18n.svelte";
 
@@ -87,26 +87,49 @@ export function clearLater() {
   later.kind = "all";
 }
 
+/** Writes in progress, by key: each one gives the state it leaves. */
+const writes = new Map<string, Promise<boolean>>();
+
 /**
  * Adds or removes; the state changes when the backend confirms (`later` event), then the
- * "Save for later" tab is reloaded if it was already loaded.
+ * "Save for later" tab is read again. Nothing while a change of the same item is still being
+ * sent.
  */
 export async function toggleLater(target: LikeTarget) {
   if (target.kind === "mix") return;
+  if (!writes.has(key(target))) await setLater(target, !isSavedForLater(target));
+}
+
+function setLater(target: LikeTarget, saved: boolean): Promise<boolean> {
   const k = key(target);
-  if (later.pending.has(k)) return;
-  const saved = !isSavedForLater(target);
+  const write = sendLater(target, k, saved).finally(() => writes.delete(k));
+  writes.set(k, write);
+  return write;
+}
+
+async function sendLater(target: LikeTarget, k: string, saved: boolean): Promise<boolean> {
+  const asked = account;
   later.pending = new Set(later.pending).add(k);
   try {
     await commands.setSavedForLater(target, saved);
     if (saved) pushToast({ level: "info", message: t.library.later.saved });
-    else pushUndoToast(t.library.later.removed, () => void toggleLater(target));
-    if (library.later.items) loadLibrary("later", true);
+    else pushUndoToast(t.library.later.removed, () => void restoreLater(target, asked));
+    refreshLibrary("later");
+    return saved;
   } catch (e) {
     pushToast({ level: "error", message: String(e) });
+    return !saved;
   } finally {
     const pending = new Set(later.pending);
     pending.delete(k);
     later.pending = pending;
   }
+}
+
+/** "Undo" of a removal: puts the item back unless it already is (#426), like the favorites. */
+async function restoreLater(target: LikeTarget, asked: number) {
+  const k = key(target);
+  let saved = isSavedForLater(target);
+  for (let write = writes.get(k); write; write = writes.get(k)) saved = await write;
+  if (!saved && asked === account) await setLater(target, true);
 }

@@ -156,3 +156,8 @@ pub async fn disconnect() -> Result<Status, String> {
     CHANNEL.disconnect().await?;
     Ok(status().await)
 }
+
+/// Another TIDAL account signed in (`Channel::leave`).
+pub async fn leave(store: Arc<Store>) -> Result<(), String> {
+    CHANNEL.leave(store).await
+}

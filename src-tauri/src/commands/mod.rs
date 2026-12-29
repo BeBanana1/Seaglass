@@ -1,5 +1,6 @@
 //! Tauri commands: they validate the input then delegate to `tidal` or send a `Cmd`.
 
+mod account;
 pub mod auth;
 pub mod blind_test;
 pub mod blocks;

@@ -253,6 +253,12 @@ pub async fn disconnect() -> Result<LastFmStatus, String> {
     Ok(status().await)
 }
 
+/// Another TIDAL account signed in (`Channel::leave`).
+pub async fn leave(store: Arc<Store>) -> Result<(), String> {
+    clear_pending();
+    CHANNEL.leave(store).await
+}
+
 fn clear_pending() {
     if let Ok(mut pending) = PENDING_AUTH.lock() {
         *pending = None;

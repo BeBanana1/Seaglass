@@ -5,6 +5,7 @@
 //! follow it, already handled. The inverse of an applied sequence is the inverse of each
 //! operation, from the last to the first: the positions are exact there.
 
+use crate::i18n::tr;
 use crate::tidal::models::ListOp;
 
 /// Changes chosen at most, like `MAX_ADD` for an add.
@@ -22,14 +23,17 @@ pub fn index(op: &ListOp) -> usize {
 /// one position each, from the last to the first.
 pub fn forward(mut ops: Vec<ListOp>) -> Result<Vec<ListOp>, &'static str> {
     if ops.len() > MAX_OPS {
-        return Err("too many changes");
+        return Err(tr("trop de changements", "too many changes"));
     }
     if ops.iter().any(|op| matches!(op, ListOp::Insert { .. })) {
-        return Err("unexpected operation");
+        return Err(tr("changement inattendu", "unexpected change"));
     }
     ops.sort_by_key(|op| std::cmp::Reverse(index(op)));
     if ops.windows(2).any(|w| index(&w[0]) == index(&w[1])) {
-        return Err("two changes at the same position");
+        return Err(tr(
+            "deux changements à la même position",
+            "two changes at the same position",
+        ));
     }
     Ok(ops)
 }
@@ -84,6 +88,11 @@ impl Skips {
         let i = index(&op);
         let shift = self.inserts.iter().filter(|&&k| k < i).count();
         with_index(op, i.saturating_sub(shift))
+    }
+
+    /// What is left of a list stopped by an error, adjusted to be applied from there.
+    pub fn rest(&self, left: &[ListOp]) -> Vec<ListOp> {
+        left.iter().map(|&op| self.adjust(op)).collect()
     }
 
     /// `op` (original position) was skipped.
@@ -207,6 +216,36 @@ mod tests {
             vec![10, 30, 99, 50, 60],
             "the rest goes back to its place"
         );
+    }
+
+    #[test]
+    fn a_stopped_undo_goes_on_from_the_rest() {
+        let original = vec![10, 20, 30, 40, 50, 60];
+        let ops = forward(vec![
+            remove(1, 20),
+            remove(2, 30),
+            replace(3, 40, 99),
+            remove(4, 50),
+            remove(5, 60),
+        ])
+        .unwrap();
+        let mut applied = original.clone();
+        apply(&mut applied, &ops);
+        let undo = undo(&ops);
+        // 20 cannot come back, and the connection is lost after `done` operations.
+        for done in 1..undo.len() {
+            let mut list = applied.clone();
+            let mut skips = Skips::default();
+            for op in &undo[..done] {
+                match skips.adjust(*op) {
+                    ListOp::Insert { track_id, .. } if track_id.0 == 20 => skips.note(op),
+                    adjusted => apply(&mut list, &[adjusted]),
+                }
+            }
+            let rest = skips.rest(&undo[done..]);
+            undo_with_gone(&mut list, &rest, &[20]);
+            assert_eq!(list, vec![10, 30, 40, 50, 60], "stopped after {done}");
+        }
     }
 
     #[test]

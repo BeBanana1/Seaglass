@@ -216,6 +216,16 @@ async function readAgain() {
   apply();
 }
 
+/** After a sign-in: another account's pins and sorts were cleared by the backend (#408). Those held
+ *  here would go back with the next save, which sends the whole settings. */
+export function reloadAccountSettings(): Promise<void> {
+  return serializeUiSave(async () => {
+    const { pins, sorts } = await commands.uiSettings();
+    ui.settings.pins = pins;
+    ui.settings.sorts = sorts;
+  });
+}
+
 /** Interface animations (gitea#351), applied right away. */
 export async function setMotion(motion: Motion) {
   if (motion === ui.settings.motion) return;

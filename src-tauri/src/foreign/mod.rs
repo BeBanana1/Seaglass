@@ -20,6 +20,7 @@ mod links;
 mod matching;
 mod meta;
 pub mod playlists;
+mod version;
 
 use std::sync::OnceLock;
 use std::time::Duration;

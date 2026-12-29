@@ -489,12 +489,10 @@ export const commands = {
   /** `index`: position in the playlist (0 = first); refused if another track is there. */
   removeFromPlaylist: (uuid: string, index: number, trackId: TrackId) =>
     invoke<void>("remove_from_playlist", { uuid, index, trackId }),
-  /** Removes several positions (gitea#332); everything is refused if one has changed. */
+  /** Removes several positions (gitea#332); everything is refused if one has changed. A failure
+   *  halfway comes in the result, with what was removed (#402). */
   removeManyFromPlaylist: (uuid: string, items: PlaylistItem[]) =>
-    invoke<void>("remove_many_from_playlist", { uuid, items }),
-  /** Undoes a batch removal; returns the number of tracks put back. */
-  restoreManyToPlaylist: (uuid: string, items: PlaylistItem[]) =>
-    invoke<number>("restore_many_to_playlist", { uuid, items }),
+    invoke<ListOpsResult>("remove_many_from_playlist", { uuid, items }),
   /** Puts a removed track back at its position (undo, gitea#349); `false` if nothing was added. */
   restoreToPlaylist: (uuid: string, index: number, trackId: TrackId) =>
     invoke<boolean>("restore_to_playlist", { uuid, index, trackId }),
@@ -521,7 +519,8 @@ export const commands = {
   /** Applies the chosen changes (positions of the report, in any order). */
   cleanPlaylist: (uuid: string, ops: ListOp[]) =>
     invoke<ListOpsResult>("clean_playlist", { uuid, ops }),
-  /** Undoes: `ops` = the `undo` of the cleanup. */
+  /** Undoes: `ops` = the `undo` of the cleanup or of the removal of several tracks, or the `rest`
+   *  of an undo stopped by an error. */
   undoPlaylistCleanup: (uuid: string, ops: ListOp[]) =>
     invoke<ListOpsResult>("undo_playlist_cleanup", { uuid, ops }),
   /** Duplicates and unavailable tracks among the liked tracks (gitea#382). */

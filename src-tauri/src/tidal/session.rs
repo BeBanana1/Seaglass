@@ -442,7 +442,7 @@ mod tests {
 
         let client = TidalClient::with(ClientCredentials::none()).unwrap();
         let since = client.account_mark();
-        let fill = || client.likes.load(LikedIds::default());
+        let fill = || client.likes.load(LikedIds::default(), None);
         assert!(client.for_account(since, fill).await.is_some());
         assert!(client.likes.get().is_some());
 

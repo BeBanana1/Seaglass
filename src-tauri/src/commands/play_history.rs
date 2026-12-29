@@ -1,6 +1,7 @@
 //! Local listening history (gitea#202): the "Played in Seaglass" section of the home page, most
 //! played albums for "Featured", clearing. Plays are recorded by the actor
-//! (`player/listen.rs`); nothing is sent to TIDAL.
+//! (`player/listen.rs`); nothing is sent to TIDAL. Cleared when another account signs in
+//! (`account.rs`, #408), not at sign-out.
 
 use serde::Serialize;
 use tauri::State;
@@ -96,17 +97,4 @@ pub(super) async fn home_row(state: &AppState) -> Option<HomeRow> {
         items: albums.into_iter().map(MediaItem::Album).collect(),
         rewind: None,
     })
-}
-
-/// Sign-out: the previous person's history disappears.
-pub(super) async fn clear(state: &AppState) {
-    let Some(store) = state.store.clone() else {
-        return;
-    };
-    let _guard = REWRITE_LOCK.lock().await;
-    match tokio::task::spawn_blocking(move || store.clear_plays()).await {
-        Ok(Ok(())) => {}
-        Ok(Err(e)) => tracing::warn!("listening history not cleared: {e}"),
-        Err(e) => tracing::warn!("listening history clear failed: {e}"),
-    }
 }

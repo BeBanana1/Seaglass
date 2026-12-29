@@ -14,13 +14,14 @@
 //! Only the identifiers come from this API: tracks, albums, artists and playlists are read
 //! again through the v1 API, like the rest of the app (the track cache is used first).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use reqwest::Method;
 use serde::Deserialize;
 
 use super::api::{Call, OPEN_API};
 use super::date::timestamp_ms;
+use super::likes::FIRST_READS;
 use super::models::{
     AlbumSummary, ArtistSummary, LaterItem, LibraryList, LikeTarget, LikedIds, PlaylistSummary,
     TrackEntry, TrackId,
@@ -52,6 +53,14 @@ pub(super) struct LaterEntry {
     pub added_at: Option<i64>,
 }
 
+/// Artists read by identifier.
+#[derive(Debug, Default)]
+pub struct ArtistsRead {
+    pub found: HashMap<u64, ArtistSummary>,
+    /// Refused or unreadable, without being gone from the catalog: another read may give them.
+    pub unread: HashSet<u64>,
+}
+
 impl TidalClient {
     /// Identifiers of the list, loaded on the first call then kept up to date.
     pub async fn later_ids(&self) -> Result<LikedIds> {
@@ -59,13 +68,17 @@ impl TidalClient {
             return Ok(ids);
         }
         let _guard = self.later_lock.lock().await;
-        if let Some(ids) = self.later.get() {
-            return Ok(ids);
+        for last in FIRST_READS {
+            if let Some(ids) = self.later.get() {
+                return Ok(ids);
+            }
+            let since = self.account_mark();
+            let mark = self.later.mark();
+            let (entries, _) = self.later_entries().await?;
+            let mark = (!last).then_some(mark);
+            self.for_account(since, || self.later.load(ids_of(&entries), mark))
+                .await;
         }
-        let since = self.account_mark();
-        let (entries, _) = self.later_entries().await?;
-        self.for_account(since, || self.later.load(ids_of(&entries)))
-            .await;
         Ok(self.later.get().unwrap_or_default())
     }
 
@@ -73,8 +86,9 @@ impl TidalClient {
     /// omitted.
     pub async fn save_for_later(&self) -> Result<LibraryList<LaterItem>> {
         let since = self.account_mark();
+        let mark = self.later.mark();
         let (entries, truncated) = self.later_entries().await?;
-        self.for_account(since, || self.later.load(ids_of(&entries)))
+        self.for_account(since, || self.later.load(ids_of(&entries), Some(mark)))
             .await;
         let items = self.resolve(&entries).await?;
         Ok(LibraryList {
@@ -157,18 +171,18 @@ impl TidalClient {
             self.artists_by_id(&artists),
             self.later_playlists(&playlists),
         )?;
-        Ok(assemble(entries, tracks, albums, artists, playlists))
+        Ok(assemble(entries, tracks, albums, artists.found, playlists))
     }
 
     async fn later_tracks(&self, ids: &[TrackId]) -> Result<HashMap<TrackId, TrackEntry>> {
         let mut futures = Vec::new();
         for &id in ids {
-            futures.push(async move { gone_as_none(self.track(id).await) });
+            futures.push(async move { looked_up(self.track(id).await) });
         }
         let found = try_join_bounded(futures, PARALLEL).await?;
         Ok(found
             .into_iter()
-            .flatten()
+            .filter_map(Lookup::found)
             .map(|track| {
                 let entry = TrackEntry {
                     track,
@@ -205,21 +219,26 @@ impl TidalClient {
 
     /// Artists by identifier ("Save for later", photos for the listening statistics, gitea#326);
     /// an artist that disappeared is absent from the result.
-    pub async fn artists_by_id(&self, ids: &[u64]) -> Result<HashMap<u64, ArtistSummary>> {
+    pub async fn artists_by_id(&self, ids: &[u64]) -> Result<ArtistsRead> {
         let mut futures = Vec::new();
         for &id in ids {
             let path = format!("artists/{id}");
-            futures.push(async move { gone_as_none(self.get::<RawArtistFull>(&path, &[]).await) });
+            futures.push(async move { looked_up(self.get::<RawArtistFull>(&path, &[]).await) });
         }
-        let found = try_join_bounded(futures, PARALLEL).await?;
-        Ok(found
-            .into_iter()
-            .flatten()
-            .map(|raw| {
-                let artist: ArtistSummary = raw.into();
-                (artist.id, artist)
-            })
-            .collect())
+        let mut read = ArtistsRead::default();
+        for (&id, artist) in ids.iter().zip(try_join_bounded(futures, PARALLEL).await?) {
+            match artist {
+                Lookup::Found(raw) => {
+                    let artist: ArtistSummary = raw.into();
+                    read.found.insert(artist.id, artist);
+                }
+                Lookup::Gone => {}
+                Lookup::Unreadable => {
+                    read.unread.insert(id);
+                }
+            }
+        }
+        Ok(read)
     }
 
     async fn later_playlists(&self, uuids: &[&str]) -> Result<HashMap<String, PlaylistSummary>> {
@@ -227,12 +246,12 @@ impl TidalClient {
         let mut futures = Vec::new();
         for uuid in uuids {
             let path = format!("playlists/{uuid}");
-            futures.push(async move { gone_as_none(self.get::<RawPlaylist>(&path, &[]).await) });
+            futures.push(async move { looked_up(self.get::<RawPlaylist>(&path, &[]).await) });
         }
         let found = try_join_bounded(futures, PARALLEL).await?;
         Ok(found
             .into_iter()
-            .flatten()
+            .filter_map(Lookup::found)
             .map(|raw| {
                 let playlist = raw.into_summary(user);
                 (playlist.uuid.clone(), playlist)
@@ -241,17 +260,40 @@ impl TidalClient {
     }
 }
 
-/// An item that is not found or unreadable (removed from the catalog) is omitted; a
-/// network or session error fails the whole list.
-fn gone_as_none<T>(result: Result<T>) -> Result<Option<T>> {
+/// Item asked by its identifier.
+#[derive(Debug, PartialEq)]
+enum Lookup<T> {
+    Found(T),
+    /// Removed from the catalog.
+    Gone,
+    /// Refused or in an unknown form: left out of the list, but it still exists.
+    Unreadable,
+}
+
+impl<T> Lookup<T> {
+    fn found(self) -> Option<T> {
+        match self {
+            Self::Found(value) => Some(value),
+            Self::Gone | Self::Unreadable => None,
+        }
+    }
+}
+
+/// An item that is not found or unreadable is omitted; a network or session error fails the whole
+/// list, and so do a timeout (408) and a rate limit (429), which say nothing of the item (#409).
+fn looked_up<T>(result: Result<T>) -> Result<Lookup<T>> {
     match result {
-        Ok(value) => Ok(Some(value)),
-        Err(TidalError::Api { status, .. }) if (400..500).contains(&status) && status != 401 => {
-            Ok(None)
+        Ok(value) => Ok(Lookup::Found(value)),
+        Err(TidalError::Api { status: 404, .. }) => Ok(Lookup::Gone),
+        Err(TidalError::Api { status, message })
+            if (400..500).contains(&status) && !matches!(status, 401 | 408 | 429) =>
+        {
+            tracing::debug!("item refused ({status}): {message}");
+            Ok(Lookup::Unreadable)
         }
         Err(TidalError::Decode(e)) => {
-            tracing::debug!("\"Save for later\" item unreadable: {e}");
-            Ok(None)
+            tracing::debug!("item unreadable: {e}");
+            Ok(Lookup::Unreadable)
         }
         Err(e) => Err(e),
     }
@@ -468,9 +510,24 @@ mod tests {
             status,
             message: String::new(),
         };
-        assert!(matches!(gone_as_none::<()>(Err(api(404))), Ok(None)));
-        assert!(gone_as_none::<()>(Err(api(401))).is_err());
-        assert!(gone_as_none::<()>(Err(api(500))).is_err());
-        assert!(gone_as_none::<()>(Err(TidalError::NotLoggedIn)).is_err());
+        let read = |error| looked_up::<()>(Err(error));
+        assert_eq!(read(api(404)).unwrap(), Lookup::Gone);
+        for error in [api(403), TidalError::Decode("no id".into())] {
+            assert_eq!(read(error).unwrap(), Lookup::Unreadable);
+        }
+        assert!(read(api(401)).is_err());
+        assert!(read(api(500)).is_err());
+        assert!(read(TidalError::NotLoggedIn).is_err());
+    }
+
+    /// Taken for a track removed from the catalog, a rate limit left items out of the list and
+    /// stored artists without a picture for good (#409).
+    #[test]
+    fn a_rate_limit_or_a_timeout_says_nothing_of_the_item() {
+        for status in [408, 429] {
+            let message = String::new();
+            let read = looked_up::<()>(Err(TidalError::Api { status, message }));
+            assert!(read.is_err(), "{status}");
+        }
     }
 }

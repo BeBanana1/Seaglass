@@ -2,7 +2,7 @@
 // albums, playlists and mixes, "Follow" button of artists.
 
 import { commands, events, type LikedIds, type LikeTarget, type Track, type TrackId } from "../ipc";
-import { library, loadLibrary } from "./library.svelte";
+import { refreshLibrary } from "./library.svelte";
 import { pushToast, pushUndoToast } from "./toasts.svelte";
 import { t } from "../i18n.svelte";
 
@@ -90,30 +90,52 @@ export function clearLikes() {
 /** Library tab that lists this kind of favorite. */
 const TABS = { album: "albums", artist: "artists", playlist: "playlists", mix: "mixes" } as const;
 
+/** Writes in progress, by `targetKey`: each one gives the state it leaves. */
+const writes = new Map<string, Promise<boolean>>();
+
 /**
  * Adds to or removes from favorites; the state changes when the backend confirms (`likes`
- * event), then the matching library tab is reloaded if it was already loaded.
+ * event), then the matching library tab is read again. Nothing while a change of the same item
+ * is still being sent.
  */
 export async function toggleFavorite(target: LikeTarget) {
+  if (!writes.has(targetKey(target))) await setFavorite(target, !isFavorite(target));
+}
+
+function setFavorite(target: LikeTarget, liked: boolean): Promise<boolean> {
   const key = targetKey(target);
-  if (likes.pending.has(key)) return;
-  const liked = !isFavorite(target);
+  const write = sendFavorite(target, key, liked).finally(() => writes.delete(key));
+  writes.set(key, write);
+  return write;
+}
+
+async function sendFavorite(target: LikeTarget, key: string, liked: boolean): Promise<boolean> {
+  const asked = account;
   likes.pending = new Set(likes.pending).add(key);
   try {
     await commands.setLiked(target, liked);
     // Removal (gitea#349): undoable in one click; the restored favorite gets a new date.
-    if (!liked) pushUndoToast(t.common.unliked, () => void toggleFavorite(target));
-    if (target.kind !== "track") {
-      const tab = TABS[target.kind];
-      if (library[tab].items) loadLibrary(tab, true);
-    }
+    if (!liked) pushUndoToast(t.common.unliked, () => void restoreFavorite(target, asked));
+    if (target.kind !== "track") refreshLibrary(TABS[target.kind]);
+    return liked;
   } catch (e) {
     pushToast({ level: "error", message: String(e) });
+    return !liked;
   } finally {
     const pending = new Set(likes.pending);
     pending.delete(key);
     likes.pending = pending;
   }
+}
+
+/** "Undo" of a removal: puts the favorite back unless something else already did, a click on the
+ *  heart for example (#426). `asked`: the account it was removed from. */
+async function restoreFavorite(target: LikeTarget, asked: number) {
+  const key = targetKey(target);
+  let liked = isFavorite(target);
+  // The change still being sent decides: its answer says where things stand.
+  for (let write = writes.get(key); write; write = writes.get(key)) liked = await write;
+  if (!liked && asked === account) await setFavorite(target, true);
 }
 
 export function toggleLike(track: Track) {

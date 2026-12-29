@@ -30,7 +30,7 @@ use sorts::{ListSort, TrackSort};
 use toggles::DefaultOn;
 use zoom::Zoom;
 
-const KEY_UI: &str = "ui.settings";
+pub(super) const KEY_UI: &str = "ui.settings";
 
 pub(super) static UI_SETTINGS_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
@@ -220,6 +220,14 @@ pub(crate) fn load_from(store: Option<&Store>) -> UiSettings {
 fn try_load(store: &Store) -> crate::store::Result<UiSettings> {
     let mut settings: UiSettings = store.load_fields(KEY_UI, |_| {})?;
     settings.migrate_accent();
+    Ok(settings)
+}
+
+/// The settings without what belongs to an account (#408): its pins, and the sorts of its lists.
+pub(super) fn without_account(store: &Store) -> crate::store::Result<UiSettings> {
+    let mut settings = try_load(store)?;
+    settings.pins.clear();
+    settings.sorts.clear();
     Ok(settings)
 }
 

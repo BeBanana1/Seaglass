@@ -15,6 +15,7 @@ use std::collections::HashMap;
 
 use super::api::TidalClient;
 use super::catalog::{MAX_TRACKS, PAGE_SIZE};
+use super::collection::Unfinished;
 use super::models::{
     CleanupItem, CleanupReport, LikeTarget, ListOp, ListOpsResult, Track, TrackId,
 };
@@ -148,14 +149,17 @@ impl TidalClient {
     pub async fn apply_playlist_ops(&self, uuid: &str, list: &[ListOp]) -> ListOpsResult {
         let mut applied = Vec::new();
         let mut skips = ops::Skips::default();
+        let mut rest = Vec::new();
         let mut error = None;
-        for &op in list {
+        for (i, &op) in list.iter().enumerate() {
             let adjusted = skips.adjust(op);
             match self.apply_playlist_op(uuid, adjusted).await {
                 Ok(true) => applied.push(adjusted),
                 Ok(false) => skips.note(&op),
-                Err(e) => {
-                    error = Some(e.to_string());
+                Err(stopped) => {
+                    rest.push(stopped.rest);
+                    rest.extend(skips.rest(&list[i + 1..]));
+                    error = Some(stopped.error.to_string());
                     break;
                 }
             }
@@ -164,44 +168,40 @@ impl TidalClient {
             applied: applied.len(),
             skipped: skips.count,
             undo: ops::undo(&applied),
+            rest,
             error,
         }
     }
 
     /// `false`: track refused by the service, nothing changed.
-    async fn apply_playlist_op(&self, uuid: &str, op: ListOp) -> Result<bool> {
-        match op {
+    async fn apply_playlist_op(
+        &self,
+        uuid: &str,
+        op: ListOp,
+    ) -> std::result::Result<bool, Unfinished> {
+        let result = match op {
             ListOp::Remove { index, track_id } => self
                 .remove_from_playlist(uuid, index, track_id)
                 .await
                 .map(|()| true),
             ListOp::Insert { index, track_id } => self.insert_checked(uuid, index, track_id).await,
-            // The replacement first: a failure never loses the original track.
             ListOp::Replace {
                 index,
                 track_id,
                 with,
-            } => {
-                let shifted = index
-                    .checked_add(1)
-                    .ok_or_else(|| TidalError::Conflict("playlist position overflow".into()))?;
-                if !self.insert_checked(uuid, index, with).await? {
-                    return Ok(false);
-                }
-                if let Err(e) = self.remove_from_playlist(uuid, shifted, track_id).await {
-                    if let Err(undo) = self.remove_from_playlist(uuid, index, with).await {
-                        tracing::warn!("replacement added then not removed: {undo}");
-                    }
-                    return Err(e);
-                }
-                Ok(true)
-            }
-        }
+            } => return self.replace_in_playlist(uuid, index, track_id, with).await,
+        };
+        result.map_err(|error| Unfinished { error, rest: op })
     }
 
     /// `false` if the service refuses the track: not found (removed from the catalog, 404) or
     /// nothing added.
-    async fn insert_checked(&self, uuid: &str, index: usize, id: TrackId) -> Result<bool> {
+    pub(super) async fn insert_checked(
+        &self,
+        uuid: &str,
+        index: usize,
+        id: TrackId,
+    ) -> Result<bool> {
         refused_as_false(self.insert_in_playlist(uuid, index, id).await)
     }
 
@@ -210,12 +210,14 @@ impl TidalClient {
     pub async fn apply_liked_ops(&self, list: &[ListOp]) -> ListOpsResult {
         let mut applied = Vec::new();
         let mut skipped = 0;
+        let mut rest = Vec::new();
         let mut error = None;
-        for &op in list {
+        for (i, &op) in list.iter().enumerate() {
             match self.apply_liked_op(op).await {
                 Ok(true) => applied.push(op),
                 Ok(false) => skipped += 1,
                 Err(e) => {
+                    rest = list[i..].to_vec();
                     error = Some(e.to_string());
                     break;
                 }
@@ -225,6 +227,7 @@ impl TidalClient {
             applied: applied.len(),
             skipped,
             undo: ops::undo(&applied),
+            rest,
             error,
         }
     }

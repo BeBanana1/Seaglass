@@ -1,7 +1,10 @@
 //! Picks the TIDAL tracks and albums that match a link from another service (gitea#229). Pure logic,
 //! tested: a stable sort keeps TIDAL's order on equal scores.
 
+use std::collections::BTreeSet;
+
 use super::meta::{Wanted, first_artist, strip_decorations};
+use super::version::kinds;
 use crate::text::{fold, lower, words};
 use crate::tidal::models::{AlbumSummary, ArtistRef, Track};
 
@@ -22,6 +25,8 @@ struct Target {
     /// wanted title without accents says nothing: its source may have dropped them, TIDAL's order
     /// is kept.
     accented: Option<String>,
+    /// Live, instrumental, remix… (#403).
+    version: BTreeSet<&'static str>,
     artist: Option<String>,
     album: Option<String>,
     duration: Option<u32>,
@@ -34,6 +39,7 @@ impl Target {
         Self {
             accented: (written != title).then_some(written),
             title,
+            version: kinds(&wanted.title, None),
             artist: wanted.artist.as_deref().and_then(|a| {
                 let artist = normalize(first_artist(a));
                 (!artist.is_empty()).then_some(artist)
@@ -62,6 +68,10 @@ impl Target {
             .is_some_and(|wanted| words(&lower(&strip_decorations(found))) == *wanted)
     }
 
+    fn same_version(&self, found: &Track) -> bool {
+        kinds(&found.title, found.version.as_deref()) == self.version
+    }
+
     fn artist_score(&self, found: &[ArtistRef]) -> u32 {
         let Some(wanted) = &self.artist else {
             return 0;
@@ -78,8 +88,8 @@ impl Target {
     }
 }
 
-/// Tracks of a search ranked by likeness to the wanted track; only those whose name is alike are
-/// kept, if there are any.
+/// Tracks of a search ranked by likeness to the wanted track: title and artist, then the same version
+/// (#403), then length and album. Only those whose name is alike are kept, if there are any.
 pub fn rank_tracks(mut tracks: Vec<Track>, wanted: &Wanted) -> Vec<Track> {
     let target = Target::new(wanted);
     tracks.sort_by_cached_key(|t| {
@@ -87,11 +97,14 @@ pub fn rank_tracks(mut tracks: Vec<Track>, wanted: &Wanted) -> Vec<Track> {
             .album
             .as_ref()
             .is_some_and(|a| normalize(&t.album.title) == *a);
-        let score = target.title_score(&t.title)
-            + target.artist_score(&t.artists)
-            + u32::from(target.same_duration(t.duration) == Some(true))
-            + u32::from(album);
-        std::cmp::Reverse((score, target.same_accents(&t.title)))
+        let name = target.title_score(&t.title) + target.artist_score(&t.artists);
+        let edition = u32::from(target.same_duration(t.duration) == Some(true)) + u32::from(album);
+        std::cmp::Reverse((
+            name,
+            target.same_version(t),
+            edition,
+            target.same_accents(&t.title),
+        ))
     });
     keep_alike(&mut tracks, |t| target.title_score(&t.title) > 0);
     tracks
@@ -106,8 +119,8 @@ fn keep_alike<T>(found: &mut Vec<T>, alike: impl Fn(&T) -> bool) {
 }
 
 /// What the best candidate of a search is worth for an import (gitea#328): `None` if its name is not
-/// like the wanted track's (nothing found), `Some(true)` if title, artist and duration (when known)
-/// agree, `Some(false)` if it is doubtful.
+/// like the wanted track's (nothing found), `Some(true)` if title, version, artist and duration (when
+/// known) agree, `Some(false)` if it is doubtful.
 pub fn verdict(track: &Track, wanted: &Wanted) -> Option<bool> {
     let target = Target::new(wanted);
     let title = target.title_score(&track.title);
@@ -116,7 +129,7 @@ pub fn verdict(track: &Track, wanted: &Wanted) -> Option<bool> {
     }
     let artist = wanted.artist.is_none() || target.artist_score(&track.artists) > 0;
     let duration = target.same_duration(track.duration).unwrap_or(true);
-    Some(title == 4 && artist && duration)
+    Some(title == 4 && target.same_version(track) && artist && duration)
 }
 
 /// Editions of the same ISRC: the one from the link's album first, compilations last.
@@ -242,6 +255,73 @@ mod tests {
         assert_eq!(verdict(&unrelated, &wanted), None);
     }
 
+    fn song(title: &str) -> Wanted {
+        Wanted {
+            title: title.into(),
+            artist: Some("X".into()),
+            ..Wanted::default()
+        }
+    }
+
+    /// Same artist, no known length: only the version tells them apart (#403).
+    #[test]
+    fn another_version_is_doubtful() {
+        let plain = track(1, "Song", "X", "Y", 200);
+        for title in [
+            "Song - Instrumental",
+            "Song (Instrumental)",
+            "Song - Live",
+            "Song (Live)",
+            "Song (DJ X Remix)",
+        ] {
+            let version = track(2, title, "X", "Y", 200);
+            assert_eq!(verdict(&plain, &song(title)), Some(false), "{title}");
+            assert_eq!(verdict(&version, &song("Song")), Some(false), "{title}");
+            assert_eq!(verdict(&version, &song(title)), Some(true), "{title}");
+        }
+        let mut field = track(3, "Song", "X", "Y", 200);
+        field.version = Some("Live".into());
+        assert_eq!(verdict(&field, &song("Song (Live)")), Some(true));
+        assert_eq!(verdict(&field, &song("Song")), Some(false));
+        // Spotify's suffix, TIDAL's field.
+        for name in [
+            "Unplugged",
+            "Acapella",
+            "Slowed",
+            "Sped Up",
+            "Karaoke",
+            "Démo",
+        ] {
+            field.version = Some(name.into());
+            let wanted = song(&format!("Song - {name}"));
+            assert_eq!(verdict(&field, &wanted), Some(true), "{name}");
+            assert_eq!(verdict(&plain, &wanted), Some(false), "{name}");
+        }
+        field.version = Some("Remastered 2011".into());
+        assert_eq!(verdict(&field, &song("Song")), Some(true));
+    }
+
+    #[test]
+    fn the_same_version_comes_before_the_same_length() {
+        let found = || {
+            vec![
+                track(1, "Song", "X", "Y", 200),
+                track(2, "Song (Live)", "X", "Z", 260),
+                track(3, "Song (Live)", "Somebody", "Y", 200),
+            ]
+        };
+        let wanted = |title: &str| Wanted {
+            album: Some("Y".into()),
+            duration: Some(200),
+            ..song(title)
+        };
+        assert_eq!(
+            ids(&rank_tracks(found(), &wanted("Song - Live"))),
+            [2, 1, 3]
+        );
+        assert_eq!(ids(&rank_tracks(found(), &wanted("Song"))), [1, 2, 3]);
+    }
+
     #[test]
     fn accents_do_not_matter() {
         let wanted = |title: &str, artist: &str| Wanted {
@@ -270,7 +350,7 @@ mod tests {
         };
         let found = vec![
             track(1, "Pêche", "X", "Y", 1),
-            track(2, "Péché (Live)", "X", "Y", 1),
+            track(2, "Péché (Remastered)", "X", "Y", 1),
         ];
         assert_eq!(ids(&rank_tracks(found, &wanted)), vec![2, 1]);
         // Accents dropped by the source: TIDAL's order, not the version written without them.

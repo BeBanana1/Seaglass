@@ -4,6 +4,7 @@ use reqwest::Method;
 use serde::Deserialize;
 
 use super::super::api::{API_V1, API_V2};
+use super::super::likes::FIRST_READS;
 use super::super::models::{LikeTarget, LikedIds, TrackId};
 use super::super::{Result, TidalClient};
 
@@ -14,19 +15,23 @@ impl TidalClient {
             return Ok(ids);
         }
         let _guard = self.likes_lock.lock().await;
-        if let Some(ids) = self.likes.get() {
-            return Ok(ids);
+        for last in FIRST_READS {
+            if let Some(ids) = self.likes.get() {
+                return Ok(ids);
+            }
+            let since = self.account_mark();
+            let mark = self.likes.mark();
+            let user = self.user_id().await?;
+            let path = format!("users/{user}/favorites/ids");
+            let (raw, mixes) = tokio::try_join!(
+                self.get::<RawFavoriteIds>(&path, &[]),
+                self.favorite_mix_ids(),
+            )?;
+            let mut ids = raw.into_ids();
+            ids.mixes = mixes;
+            let mark = (!last).then_some(mark);
+            self.for_account(since, || self.likes.load(ids, mark)).await;
         }
-        let since = self.account_mark();
-        let user = self.user_id().await?;
-        let path = format!("users/{user}/favorites/ids");
-        let (raw, mixes) = tokio::try_join!(
-            self.get::<RawFavoriteIds>(&path, &[]),
-            self.favorite_mix_ids(),
-        )?;
-        let mut ids = raw.into_ids();
-        ids.mixes = mixes;
-        self.for_account(since, || self.likes.load(ids)).await;
         Ok(self.likes.get().unwrap_or_default())
     }
 

@@ -9,7 +9,7 @@
 use reqwest::Method;
 
 use super::super::api::API_V1;
-use super::super::models::{LikeTarget, TrackId};
+use super::super::models::{LikeTarget, ListOp, ListOpsResult, TrackId};
 use super::super::raw::RawPage;
 use super::super::{Result, TidalClient, TidalError};
 // `retry_stale!` uses the last three.
@@ -54,45 +54,64 @@ impl TidalClient {
 
     /// Removes several tracks from a playlist, designated by their position (0 = first) and
     /// the track expected at that position: everything is refused if one of them has changed.
+    /// A failure after a first batch gives what was removed, so that it can be undone (#402).
     pub async fn remove_many_from_playlist(
         &self,
         uuid: &str,
         items: &[(usize, TrackId)],
-    ) -> Result<()> {
+    ) -> Result<ListOpsResult> {
         let mut items = items.to_vec();
         items.sort_unstable_by_key(|(index, _)| *index);
         items.dedup_by_key(|(index, _)| *index);
+        // Each batch checks its own positions: with several of them, all are checked before
+        // the first removal.
+        if items.len() > CHUNK {
+            self.checked_etag_many(uuid, &items).await?;
+        }
         // From bottom to top, in batches: a removed batch does not shift the positions of the
         // following batches, higher up in the playlist.
+        let mut left = items.len();
         for chunk in items.rchunks(CHUNK) {
-            let indices: Vec<String> = chunk.iter().map(|(i, _)| i.to_string()).collect();
-            let path = format!("playlists/{uuid}/items/{}", indices.join(","));
-            let etag = retry_stale!(
-                async {
-                    let etag = self.checked_etag_many(uuid, chunk).await?;
-                    self.write_raw(Method::DELETE, API_V1, &path, &[], None, Some(&etag))
-                        .await
-                        .map(|_| etag)
-                }
-                .await
-            )?;
-            self.settle(uuid, &etag).await;
+            match self.remove_chunk(uuid, chunk).await {
+                Ok(()) => left -= chunk.len(),
+                Err(e) if left == items.len() => return Err(e),
+                Err(e) => return Ok(removal(&items, left, Some(e.to_string()))),
+            }
         }
+        Ok(removal(&items, 0, None))
+    }
+
+    async fn remove_chunk(&self, uuid: &str, chunk: &[(usize, TrackId)]) -> Result<()> {
+        let indices: Vec<String> = chunk.iter().map(|(i, _)| i.to_string()).collect();
+        let path = format!("playlists/{uuid}/items/{}", indices.join(","));
+        let etag = retry_stale!(
+            async {
+                let etag = self.checked_etag_many(uuid, chunk).await?;
+                self.write_raw(Method::DELETE, API_V1, &path, &[], None, Some(&etag))
+                    .await
+                    .map(|_| etag)
+            }
+            .await
+        )?;
+        self.settle(uuid, &etag).await;
         Ok(())
     }
 
-    /// Like `checked_etag`, for several sorted positions: the tracks are read again in
-    /// pages between the first and the last position.
-    async fn checked_etag_many(&self, uuid: &str, items: &[(usize, TrackId)]) -> Result<String> {
+    /// Kept copy cleared, then the playlist's ETag and its tracks from position `first` to
+    /// `last` at least, read in pages (fewer if the playlist ends before). ETag read first: a
+    /// change between the two gives a 412.
+    pub(super) async fn etag_and_tracks(
+        &self,
+        uuid: &str,
+        first: usize,
+        last: usize,
+    ) -> Result<(String, Vec<TrackId>)> {
         self.playlists.remove(uuid);
         let etag = self.fresh_etag(uuid).await?;
-        let (Some(first), Some(last)) = (items.first(), items.last()) else {
-            return Ok(etag);
-        };
         let path = format!("playlists/{uuid}/items");
         let mut found: Vec<TrackId> = Vec::new();
-        let mut offset = first.0;
-        while offset <= last.0 {
+        let mut offset = first;
+        while offset <= last {
             let query = [("offset", offset.to_string()), ("limit", PAGE.to_string())];
             let page: RawPage<RawItem> = self.get(&path, &query).await?;
             if page.items.is_empty() {
@@ -101,6 +120,15 @@ impl TidalClient {
             offset += page.items.len();
             found.extend(page.items.into_iter().map(|i| i.item.id));
         }
+        Ok((etag, found))
+    }
+
+    /// Like `checked_etag`, for several sorted positions (at least one).
+    async fn checked_etag_many(&self, uuid: &str, items: &[(usize, TrackId)]) -> Result<String> {
+        let (Some(first), Some(last)) = (items.first(), items.last()) else {
+            return self.fresh_etag(uuid).await;
+        };
+        let (etag, found) = self.etag_and_tracks(uuid, first.0, last.0).await?;
         let at = |index: usize| found.get(index - first.0).copied();
         if items.iter().any(|(index, id)| at(*index) != Some(*id)) {
             return Err(TidalError::Conflict(
@@ -113,24 +141,26 @@ impl TidalClient {
         }
         Ok(etag)
     }
+}
 
-    /// Undo of a batch removal: each track goes back to its position, from the
-    /// smallest to the largest (each put-back restores the positions of the following ones).
-    /// Returns the number of tracks put back.
-    pub async fn restore_many_to_playlist(
-        &self,
-        uuid: &str,
-        items: &[(usize, TrackId)],
-    ) -> Result<usize> {
-        let mut items = items.to_vec();
-        items.sort_unstable_by_key(|(index, _)| *index);
-        let mut restored = 0;
-        for (index, id) in items {
-            if self.insert_in_playlist(uuid, index, id).await? {
-                restored += 1;
-            }
-        }
-        Ok(restored)
+/// Result of a removal of `items` (sorted by position) from the last to the first, stopped with
+/// `left` of them still there. The undo goes from the smallest position to the largest: each
+/// track put back restores the positions of the following ones.
+fn removal(items: &[(usize, TrackId)], left: usize, error: Option<String>) -> ListOpsResult {
+    let (left, removed) = items.split_at(left);
+    ListOpsResult {
+        applied: removed.len(),
+        skipped: 0,
+        undo: removed
+            .iter()
+            .map(|&(index, track_id)| ListOp::Insert { index, track_id })
+            .collect(),
+        rest: left
+            .iter()
+            .rev()
+            .map(|&(index, track_id)| ListOp::Remove { index, track_id })
+            .collect(),
+        error,
     }
 }
 
@@ -139,4 +169,35 @@ fn join(ids: &[TrackId]) -> String {
         .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join(",")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_removal_stopped_halfway_gives_what_was_removed() {
+        let items: Vec<(usize, TrackId)> = [(2, 12), (5, 15), (7, 17), (9, 19)]
+            .map(|(index, id)| (index, TrackId(id)))
+            .to_vec();
+        let insert = |index, id| ListOp::Insert {
+            index,
+            track_id: TrackId(id),
+        };
+        let remove = |index, id| ListOp::Remove {
+            index,
+            track_id: TrackId(id),
+        };
+        let whole = removal(&items, 0, None);
+        assert_eq!((whole.applied, whole.error), (4, None));
+        assert_eq!(whole.undo[0], insert(2, 12), "from the first position");
+        assert!(whole.rest.is_empty());
+
+        // The first batch, at the end of the playlist, went through.
+        let half = removal(&items, 2, Some("offline".into()));
+        assert_eq!(half.applied, 2);
+        assert_eq!(half.undo, [insert(7, 17), insert(9, 19)]);
+        assert_eq!(half.rest, [remove(5, 15), remove(2, 12)]);
+        assert_eq!(half.error.as_deref(), Some("offline"));
+    }
 }

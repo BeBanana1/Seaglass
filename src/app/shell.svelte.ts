@@ -22,6 +22,7 @@ import { remoteControl, selectPhone } from "../lib/stores/remoteControl.svelte";
 import { pushToast } from "../lib/stores/toasts.svelte";
 import { t } from "../lib/i18n.svelte";
 import { current, go, resetNav } from "../lib/stores/nav.svelte";
+import { reloadAccountSettings } from "../lib/stores/ui.svelte";
 import { Typing } from "./typing.svelte";
 
 /** Clears all per-account frontend stores and view caches on sign-out or session loss. */
@@ -36,6 +37,9 @@ export function clearSessionStores() {
   clearHome();
   clearSearchCache();
 }
+
+const readAccountSettings = () =>
+  reloadAccountSettings().catch((e) => console.warn("interface settings", e));
 
 export class Shell {
   /** Session the backend answered with. What only asks whether to show the app reads `signedIn`. */
@@ -80,6 +84,9 @@ export class Shell {
     const account = this.#account;
     try {
       const restored = await commands.authStatus();
+      // Closed in the middle of a sign-in, the app only clears what the former account left now: read
+      // before the page opens, as in `signIn`.
+      if (restored && account === this.#account) await readAccountSettings();
       if (account !== this.#account) return;
       this.restoreError = null;
       this.#restoreDelay = 5_000;
@@ -110,7 +117,12 @@ export class Shell {
     this.session = session;
   }
 
-  signIn = (s: SessionInfo) => this.#changeAccount(s);
+  /** The page opens on this account's settings, not on what another one left (#408). */
+  signIn = async (s: SessionInfo) => {
+    this.#dropRestore();
+    await readAccountSettings();
+    this.#changeAccount(s);
+  };
 
   /** TIDAL refused the stored session: sign-in needed (gitea#259). */
   loseSession = () => {

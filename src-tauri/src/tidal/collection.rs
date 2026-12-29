@@ -11,7 +11,8 @@
 //!   `…/items/{index}`, POST `…/items/{index}` (`toIndex`, move, gitea#201), with the ETag of
 //!   `playlists/{uuid}` as `If-None-Match`. Title and description: POST v1
 //!   `playlists/{uuid}` (gitea#201).
-//! - Batch writes of the multiple selection (gitea#332): `batch.rs`.
+//! - Batch writes of the multiple selection (gitea#332): `batch.rs`. "Replace" of a clean-up
+//!   (gitea#382): `replace.rs`.
 
 use reqwest::Method;
 use serde::Deserialize;
@@ -46,9 +47,12 @@ macro_rules! retry_stale {
     }};
 }
 
-// After the macro: `batch` uses it.
+// After the macro: `batch` and `replace` use it.
 mod batch;
 mod favorites;
+mod replace;
+
+pub(super) use replace::Unfinished;
 
 /// ETag reads while waiting for an up-to-date replica (`fresh_etag`, `settle`).
 const VERSION_ATTEMPTS: usize = 6;

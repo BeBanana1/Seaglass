@@ -1,5 +1,6 @@
 //! Player: a single actor owns the queue and the state; everything goes through `Cmd`.
 
+mod account;
 pub mod actor;
 pub mod autoeq;
 pub mod blind;
@@ -35,6 +36,7 @@ pub(crate) mod tests;
 mod upgrade;
 pub mod volume;
 
+pub use account::forget_account;
 pub use actor::{Cmd, spawn};
 pub use exclusive::supported as exclusive_supported;
 pub use handoff::Handoff;

@@ -8,7 +8,7 @@
   let {
     onLogin,
     restoreError = null,
-  }: { onLogin: (s: SessionInfo) => void; restoreError?: string | null } = $props();
+  }: { onLogin: (s: SessionInfo) => Promise<void>; restoreError?: string | null } = $props();
 
   let pending = $state(false);
   let error = $state<string | null>(null);

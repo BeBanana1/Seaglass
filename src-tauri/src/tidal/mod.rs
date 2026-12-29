@@ -64,6 +64,7 @@ mod versions;
 
 pub use api::TidalClient;
 pub use catalog::LIBRARY_MAX;
+pub use later::ArtistsRead;
 /// Generic helper (no TIDAL format): reused by the playlist import (gitea#328).
 pub(crate) use paging::try_join_bounded;
 

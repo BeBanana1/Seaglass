@@ -22,6 +22,7 @@ use crate::player::queue::Queue;
 use crate::player::volume::Volume;
 use crate::tidal::models::{Track, TrackId};
 
+mod account;
 mod fields;
 mod formats;
 mod moments;
