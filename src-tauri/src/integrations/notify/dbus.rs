@@ -79,6 +79,9 @@ pub async fn show(app: &AppHandle, notice: Notice) -> zbus::Result<()> {
         let wait = async {
             loop {
                 tokio::select! {
+                    // A click also closes the notification: when both signals are already there, the
+                    // click is read first instead of one of the two at random (#429).
+                    biased;
                     Some(msg) = invoked.next() => {
                         if let Ok((nid, key)) = msg.body().deserialize::<(u32, String)>()
                             && nid == id
