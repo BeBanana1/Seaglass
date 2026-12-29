@@ -1,0 +1,1 @@
+- Desktop: the player bar can show the next track, under the current one or next to it with its cover in a large window; a click on it opens the queue. Off by default, in Settings › Appearance (#444).

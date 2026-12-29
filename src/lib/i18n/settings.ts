@@ -30,7 +30,8 @@ export const fr = {
   motions: { system: "Système", reduced: "Réduites", full: "Complètes" },
   nextTrack: "Titre suivant dans la barre de lecture",
   nextTrackHint:
-    "Affiché sous le titre en cours, si la fenêtre est assez large. Un clic dessus ouvre la file d'attente.",
+    "Sous le titre en cours, ou à côté avec sa pochette dans une grande fenêtre. Masqué si la " +
+    "fenêtre est trop étroite. Un clic dessus ouvre la file d'attente.",
   eggs: "Clins d'œil",
   eggsHint: "Petites surprises discrètes selon la date ou certaines recherches. Jamais de son.",
   theme: "Thème",
@@ -96,7 +97,8 @@ export const en: typeof fr = {
   motions: { system: "System", reduced: "Reduced", full: "Full" },
   nextTrack: "Next track in the player bar",
   nextTrackHint:
-    "Shown under the current track when the window is wide enough. A click on it opens the queue.",
+    "Under the current track, or next to it with its cover in a large window. Hidden when the " +
+    "window is too narrow. A click on it opens the queue.",
   eggs: "Easter eggs",
   eggsHint: "Small, discreet surprises on certain dates or searches. Never any sound.",
   theme: "Theme",
