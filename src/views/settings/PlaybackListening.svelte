@@ -5,7 +5,7 @@
   import { setContentFilter, ui } from "../../lib/stores/ui.svelte";
   import { t } from "../../lib/i18n.svelte";
   import { platform } from "../../lib/platform.svelte";
-  import { MAX_SUGGESTION_INTERVAL, MIN_SUGGESTION_INTERVAL } from "../../lib/shuffle";
+  import { MAX_SUGGESTION_INTERVAL, MIN_SUGGESTION_INTERVAL } from "../../lib/suggestions";
   import EqualizerSettings from "../../components/EqualizerSettings.svelte";
   import BlockedList from "../../components/BlockedList.svelte";
   import NumberStepper from "../../components/NumberStepper.svelte";
@@ -23,25 +23,21 @@
   const exclusive = $derived(playback?.exclusive === true);
 
   function setNormalization(mode: Normalization) {
-    if (playback && mode !== playback.normalization)
-      s.savePlayback({ ...playback, normalization: mode });
+    void s.savePlayback({ normalization: mode });
   }
 
-  async function setEqualizer(equalizer: EqSettings) {
-    if (playback) await s.savePlayback({ ...playback, equalizer });
-  }
+  const setEqualizer = (equalizer: EqSettings) => s.savePlayback({ equalizer });
 
   function toggleResumeOnLaunch() {
-    if (playback) s.savePlayback({ ...playback, resumeOnLaunch: !playback.resumeOnLaunch });
+    if (playback) void s.savePlayback({ resumeOnLaunch: !playback.resumeOnLaunch });
   }
 
   function toggleAutoRadio() {
-    if (playback) s.savePlayback({ ...playback, autoRadio: !playback.autoRadio });
+    if (playback) void s.savePlayback({ autoRadio: !playback.autoRadio });
   }
 
-  async function setSuggestionInterval(suggestionInterval: number) {
-    if (playback) await s.savePlayback({ ...playback, suggestionInterval });
-  }
+  const setSuggestionInterval = (suggestionInterval: number) =>
+    s.savePlayback({ suggestionInterval });
 
   async function toggleHideExplicit() {
     try {
@@ -100,12 +96,12 @@
     <EqualizerSettings settings={playback.equalizer} onchange={setEqualizer} />
   </div>
 {/if}
-<!-- Suggestions mixed into a shuffled list (#379): how often (#394), the player's shuffle button
-     turns them on. -->
+<!-- Suggestions mixed into a list (#379): how often (#394), a button of the player turns them on
+     (#438). -->
 {#if playback}
   <div class="group">
-    <h2>{t.settings.shuffleSuggestions}</h2>
-    <p class="hint">{t.settings.shuffleSuggestionsHint}</p>
+    <h2>{t.settings.suggestions}</h2>
+    <p class="hint">{t.settings.suggestionsHint}</p>
     <div class="setting-row">
       <span class="setting-label">{t.settings.suggestionInterval}</span>
       <NumberStepper

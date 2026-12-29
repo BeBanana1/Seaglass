@@ -4,7 +4,7 @@
 //!   `order`: play order (indices into `context`); `pos`: cursor in `order`.
 //! - `manual`: manual queue, takes priority over the context; Previous also puts back at
 //!   its head the track left when the cursor cannot bring it back (see `Entry`).
-//! - `suggestions`: tracks from outside the context mixed into a shuffle (`queue/suggest.rs`).
+//! - `suggestions`: tracks from outside the context mixed into it (`queue/suggest.rs`).
 //! - `history`: previous tracks, independent of shuffle.
 //! - `Repeat::One` is handled by mpv (`loop-file=inf`): the queue ignores it.
 
@@ -39,21 +39,6 @@ pub enum Repeat {
     One,
 }
 
-/// Positions of the shuffle button (#390).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-#[cfg_attr(
-    test,
-    derive(ts_rs::TS),
-    ts(export, export_to = "../../src/lib/bindings/")
-)]
-pub enum ShuffleMode {
-    Off,
-    On,
-    /// Shuffle, with suggested tracks mixed in (#379).
-    Suggestions,
-}
-
 /// Part of the queue shown by the UI (`QueueView`), for "Play from the queue" (gitea#167).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -80,17 +65,21 @@ pub struct Queue {
     current: Option<Entry>,
     repeat: Repeat,
     shuffle: bool,
-    /// The shuffle was last chosen with suggestions, from the player (#390). Kept while shuffle
-    /// is off: turned on from elsewhere, it comes back the same.
+    /// Suggested tracks are mixed into the list, a choice made from the player (#390) that
+    /// outlives it. Up to 0.7.0, which reads this field as well, only while shuffling.
     #[serde(default)]
     suggests: bool,
+    /// Written along with `suggests` since #438, where shuffle no longer matters
+    /// (`migrate_suggests`).
+    #[serde(default)]
+    suggests_in_order: bool,
     /// Track whose radio extends the exhausted queue (gitea#78); cleared by a new context.
     #[serde(default)]
     radio: Option<TrackId>,
     /// Where the context comes from (gitea#124); cleared with it.
     #[serde(default)]
     source: Option<PlaySource>,
-    /// Suggested tracks mixed into the shuffle (#379); start again with a new context.
+    /// Suggested tracks mixed into the list (#379); start again with another one.
     #[serde(default)]
     suggestions: Suggestions,
 }
@@ -125,8 +114,12 @@ impl Queue {
         self.push_history();
         self.detach_history();
         self.radio = None;
+        if source.is_some() && source == self.source {
+            self.suggestions.same_list(&tracks);
+        } else {
+            self.suggestions = Suggestions::new_list();
+        }
         self.source = source;
-        self.suggestions = Suggestions::new_list();
         self.order = (0..tracks.len()).collect();
         self.context = tracks;
         if self.shuffle {
@@ -134,6 +127,7 @@ impl Queue {
         } else {
             self.pos = start;
         }
+        self.drop_suggestion_past_the_end();
         // The tracks recalled by Previous belonged to the previous navigation.
         self.manual.retain(|e| e.queued_by_user());
         self.current = Some(Entry::from_context(id, start));
@@ -142,12 +136,16 @@ impl Queue {
 
     /// On: Fisher-Yates over the other tracks, current track first.
     /// Off: original order, cursor put back on the current track.
+    /// Suggestions go on the same way, except on an album, which takes some only when shuffled.
     pub fn set_shuffle(&mut self, on: bool, rng: &mut impl Rng) {
         if on == self.shuffle {
             return;
         }
+        let took_suggestions = self.takes_suggestions();
         self.shuffle = on;
-        self.suggestions.restart();
+        if self.takes_suggestions() != took_suggestions {
+            self.suggestions.restart();
+        }
         let Some(&head) = self.order.get(self.pos) else {
             return;
         };
@@ -157,6 +155,7 @@ impl Queue {
             self.order = (0..self.context.len()).collect();
             self.pos = head;
         }
+        self.drop_suggestion_past_the_end();
         self.drop_recalled_ahead();
     }
 
@@ -256,6 +255,7 @@ impl Queue {
             repeat: self.repeat,
             shuffle: self.shuffle,
             suggests: self.suggests,
+            suggests_in_order: self.suggests_in_order,
             ..Self::default()
         }
     }
@@ -592,5 +592,8 @@ impl Queue {
 mod check;
 mod entry;
 mod suggest;
+
+pub use suggest::{Offered, Wanted};
+
 #[cfg(test)]
 mod tests;

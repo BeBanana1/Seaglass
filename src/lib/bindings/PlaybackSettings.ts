@@ -41,7 +41,7 @@ exclusive: boolean,
  */
 autoRadio: boolean, 
 /**
- * Shuffle with suggestions (#379): how often one plays (#394).
+ * Suggestions mixed into a list (#379): how often one plays (#394).
  */
 suggestionInterval: SuggestionInterval, 
 /**

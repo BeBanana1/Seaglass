@@ -26,7 +26,7 @@ use super::queue::Queue;
 use super::radio::AutoRadio;
 use super::settings::{HiresUpgrade, PlaybackSettings};
 use super::state::PlayerState;
-use super::suggest::ShuffleSuggestions;
+use super::suggest::SuggestionRequests;
 use super::takeover::Takeover;
 use crate::engine::{self, ActiveEngine, Event, Launch};
 use crate::integrations::Observers;
@@ -116,8 +116,8 @@ pub(super) struct Player {
     pub(super) sleep_deadline: Option<Instant>,
     /// Automatic radio at the end of the queue (gitea#78).
     pub(super) radio: AutoRadio,
-    /// Suggestions mixed into a shuffled list (#379).
-    pub(super) suggestions: ShuffleSuggestions,
+    /// Suggestions mixed into the list (#379).
+    pub(super) suggestions: SuggestionRequests,
     pub(super) queue_dirty: bool,
     pub(super) persist_queue: bool,
     pub(super) persist_position: bool,
@@ -302,7 +302,7 @@ impl Player {
             profiles: Profiles::new(settings.device_profiles, stored_profiles),
             sleep_deadline: None,
             radio: AutoRadio::new(settings.auto_radio),
-            suggestions: ShuffleSuggestions::new(settings.suggestion_interval),
+            suggestions: SuggestionRequests::new(settings.suggestion_interval),
             queue_dirty: true,
             persist_queue: false,
             persist_position: false,
@@ -339,6 +339,7 @@ impl Player {
                     self.check_stall().await;
                 }
             }
+            self.keep_suggesting();
             self.emit();
             self.sync_takeover();
         }
@@ -375,15 +376,16 @@ impl Player {
         self.pin_queue_tracks();
         // Queue changed: a radio may be asked for again.
         self.radio.asked = None;
-        self.cancel_suggestion_request();
     }
 
     /// Shields the queue's tracks from eviction from the bounded cache (gitea#90): `queue_view`
     /// and the save read them back from it.
     pub(super) fn pin_queue_tracks(&self) {
         let mut ids = self.queue.referenced_ids();
+        ids.extend(self.queue.suggestion_reserve());
         if let Some(blind) = &self.blind {
             ids.extend(blind.saved.referenced_ids());
+            ids.extend(blind.saved.suggestion_reserve());
         }
         self.tidal.cache.set_pinned(ids);
     }

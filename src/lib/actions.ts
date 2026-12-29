@@ -7,7 +7,7 @@ import { commands, type Repeat, type Theme } from "./ipc";
 import { t } from "./i18n.svelte";
 import { platform } from "./platform.svelte";
 import { shortcutLabel } from "./shortcuts";
-import { suggesting } from "./shuffle";
+import { toggleSuggestions } from "./suggestions";
 import { THEME_INFO } from "./themes";
 import { player, stepVolume } from "./stores/player.svelte";
 import { sleepScope } from "./stores/queue.svelte";
@@ -262,11 +262,11 @@ export const ACTIONS: Action[] = [
   {
     id: "play.shuffleSuggestions",
     group: "playback",
-    label: () => (suggesting(player.state) ? a().suggestionsOff : a().suggestionsOn),
-    keywords: ["shuffle", "melanger", "suggestions", "smart"],
-    // A mix or a radio takes none (#394).
-    available: () => session() && player.state.shuffleSuggestions !== null,
-    run: () => commands.setShuffleMode(suggesting(player.state) ? "on" : "suggestions"),
+    label: () => (player.state.suggestions ? a().suggestionsOff : a().suggestionsOn),
+    keywords: ["suggestions", "smart", "similar", "proches"],
+    // A mix, a radio or an album played in order takes none (#394, #438).
+    available: () => session() && player.state.suggestions !== null,
+    run: toggleSuggestions,
   },
   {
     id: "play.repeat",

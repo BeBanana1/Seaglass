@@ -92,7 +92,6 @@ import type { RemoteControlSnapshot } from "./bindings/RemoteControlSnapshot";
 import type { RemoteStatus } from "./bindings/RemoteStatus";
 import type { RemoteView } from "./bindings/RemoteView";
 import type { Repeat } from "./bindings/Repeat";
-import type { ShuffleMode } from "./bindings/ShuffleMode";
 import type { ScanComputerResult } from "./bindings/ScanComputerResult";
 import type { SearchResults } from "./bindings/SearchResults";
 import type { SessionInfo } from "./bindings/SessionInfo";
@@ -241,7 +240,6 @@ export type { RemoteControlSnapshot } from "./bindings/RemoteControlSnapshot";
 export type { RemoteStatus } from "./bindings/RemoteStatus";
 export type { RemoteView } from "./bindings/RemoteView";
 export type { Repeat } from "./bindings/Repeat";
-export type { ShuffleMode } from "./bindings/ShuffleMode";
 export type { SuggestionInterval } from "./bindings/SuggestionInterval";
 export type { ScanComputerResult } from "./bindings/ScanComputerResult";
 export type { SearchResults } from "./bindings/SearchResults";
@@ -597,8 +595,8 @@ export const commands = {
   togglePause: () => invoke<void>("toggle_pause"),
   seek: (seconds: number) => invoke<void>("seek", { seconds }),
   setShuffle: (enabled: boolean) => invoke<void>("set_shuffle", { enabled }),
-  /** Shuffle button of the player, which also chooses the suggestions (#390). */
-  setShuffleMode: (mode: ShuffleMode) => invoke<void>("set_shuffle_mode", { mode }),
+  /** Suggested tracks mixed into the list, shuffled or not (#438). */
+  setSuggestions: (enabled: boolean) => invoke<void>("set_suggestions", { enabled }),
   setRepeat: (mode: Repeat) => invoke<void>("set_repeat", { mode }),
   /** 0 to 100; restores the sound if it was muted (except at 0). */
   setVolume: (volume: number) => invoke<void>("set_volume", { volume }),

@@ -45,7 +45,7 @@ pub struct PlaybackSettings {
     pub exclusive: bool,
     /// End of queue: carry on with the last track's radio (gitea#78). Off by default.
     pub auto_radio: bool,
-    /// Shuffle with suggestions (#379): how often one plays (#394).
+    /// Suggestions mixed into a list (#379): how often one plays (#394).
     pub suggestion_interval: SuggestionInterval,
     /// Desktop: pause when the output device in use disappears (headset unplugged, gitea#348). On
     /// by default.

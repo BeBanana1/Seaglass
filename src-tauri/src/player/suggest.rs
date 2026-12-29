@@ -1,41 +1,48 @@
-//! Suggestions mixed into a shuffled list (#379), chosen on the shuffle button (#390): asks
-//! TIDAL for tracks when one is due, those that go with the whole playlist (#390) or the radio of
-//! the current track. When it is, which track is kept and what becomes of it is up to the queue
+//! Suggestions mixed into a list (#379): asks TIDAL for tracks ahead of time (#437), those that go
+//! with the whole playlist (#390) or the radio of the current track, and places one as soon as it
+//! is due. When it is, which track is kept and what becomes of it is up to the queue
 //! (`queue/suggest.rs`).
 
 use std::collections::HashSet;
 
 use super::actor::{Cmd, Player};
-use super::queue::ShuffleMode;
+use super::queue::{Offered, Wanted};
 use super::settings::SuggestionInterval;
 use super::sleep::SleepState;
+use crate::content::ContentFilter;
 use crate::tidal::cache::TrackCache;
 use crate::tidal::models::{RadioSeed, Track, TrackId};
 use crate::tidal::{self, TidalError};
 
-/// Nothing is asked for before this position: tracks skipped one after the other cost no request.
+/// Once a list has started, nothing more is asked for before this position: tracks skipped one
+/// after the other cost no request.
 const ASK_FROM: f64 = 5.0;
 
 #[derive(Debug, Default)]
-pub(super) struct ShuffleSuggestions {
+pub(super) struct SuggestionRequests {
     pub(super) every: SuggestionInterval,
     /// Counter against stale responses.
     pub(super) req: u64,
-    /// Track during which suggestions were already requested: a single request as long as the queue does not
-    /// change, even on failure.
-    pub(super) asked: Option<TrackId>,
 }
 
-impl ShuffleSuggestions {
+impl SuggestionRequests {
     pub(super) fn new(every: SuggestionInterval) -> Self {
-        Self {
-            every,
-            ..Self::default()
-        }
+        Self { every, req: 0 }
     }
 }
 
 impl Player {
+    /// To call after each command and engine event: places a suggestion right after the current
+    /// track if one is due, then asks for more if some will be missing. A track still loading
+    /// counts, so that skipping quickly brings suggestions too (#437); not a queue restored
+    /// paused.
+    pub(super) fn keep_suggesting(&mut self) {
+        if (self.loaded || self.state.loading) && self.takes_suggestion() {
+            self.place_suggestion();
+            self.ask_for_suggestions();
+        }
+    }
+
     /// A suggestion may still be placed after the current track. Once the next track is on its
     /// way to the engine, it stays: a suggestion waits for the track after it rather than
     /// putting the gapless transition at risk.
@@ -50,22 +57,33 @@ impl Player {
             )
     }
 
-    pub(super) fn maybe_request_suggestion(&mut self) {
-        if self.state.time_pos < ASK_FROM || !self.takes_suggestion() {
-            return;
+    fn place_suggestion(&mut self) {
+        let every = self.suggestions.every.tracks();
+        // Offered a while ago: the content filter or the blocked artists may have changed since.
+        // One the cache no longer knows could not be shown.
+        let filter = ContentFilter::current();
+        let allowed = |id| {
+            let track = self.tidal.cache.get(id);
+            track.is_some_and(|t| filter.allows_track(&t) && self.tidal.still_allows(&t))
+        };
+        if self.queue.suggest(every, allowed, &mut self.rng) {
+            tracing::info!("suggestion placed after {:?}", self.queue.current());
+            // The user did not touch the queue: what they just removed can still be put back.
+            let undo = self.undo_queue.take();
+            self.mark_queue_dirty();
+            self.undo_queue = undo;
         }
-        let Some(seed) = self.queue.current() else {
+    }
+
+    fn ask_for_suggestions(&mut self) {
+        let heard = self.loaded && !self.is_opening() && self.state.time_pos >= ASK_FROM;
+        let every = self.suggestions.every.tracks();
+        let Some(Wanted { seed, playlist }) = self.queue.ask_for_suggestions(every, heard) else {
             return;
         };
-        let every = self.suggestions.every.tracks();
-        if self.suggestions.asked == Some(seed) || !self.queue.wants_suggestion(every) {
-            return;
-        }
-        self.suggestions.asked = Some(seed);
         self.suggestions.req += 1;
         let (tidal, tx, request) = (self.tidal.clone(), self.tx.clone(), self.suggestions.req);
         let excluded = self.queue.not_to_suggest();
-        let playlist = self.queue.playlist().map(str::to_owned);
         let handle = tauri::async_runtime::spawn(async move {
             // The content filter (gitea#368) also applies to suggestions.
             let new =
@@ -96,70 +114,51 @@ impl Player {
         }
     }
 
-    /// The queue changed, or none is due anymore: the request on its way is of no use, and the
-    /// current track may ask again.
-    pub(super) fn cancel_suggestion_request(&mut self) {
-        self.suggestions.req += 1;
-        self.suggestions.asked = None;
-        if let Some(h) = self.suggestion_task.take() {
-            h.abort();
-        }
-    }
-
-    /// Without an answer, the shuffle just goes on: the next track asks again.
+    /// Without an answer, the list just goes on: a later track asks again.
     pub(super) fn on_suggestions_resolved(
         &mut self,
         request: u64,
         seed: TrackId,
-        result: Result<Vec<TrackId>, String>,
+        result: Result<Offered, String>,
     ) {
         if request != self.suggestions.req {
             return;
         }
-        let tracks = match result {
-            Ok(tracks) => tracks,
-            Err(e) => {
-                tracing::warn!("suggestions from {seed} unavailable: {e}");
-                return;
+        match result {
+            // `keep_suggesting` places one right after this if it is due.
+            Ok(offered) => {
+                if self.main_queue_mut().offer_suggestions(seed, offered) {
+                    self.pin_queue_tracks();
+                }
             }
-        };
-        let every = self.suggestions.every.tracks();
-        if self.takes_suggestion() && self.queue.suggest(every, seed, &tracks, &mut self.rng) {
-            tracing::info!("suggestion placed after {seed}");
-            // The user did not touch the queue: what they just removed can still be put back.
-            let undo = self.undo_queue.take();
-            self.mark_queue_dirty();
-            self.undo_queue = undo;
+            Err(e) => tracing::warn!("suggestions from {seed} unavailable: {e}"),
         }
     }
 
-    /// Shuffle button of the player (#390). On a mix or a radio, which take no suggestions, the
-    /// choice made before stays for the next list.
-    pub(super) async fn set_shuffle_mode(&mut self, mode: ShuffleMode) {
-        let on = mode != ShuffleMode::Off;
-        let queue = match &mut self.blind {
-            Some(b) => &mut b.saved,
-            None => &mut self.queue,
-        };
-        let chooses = on && queue.takes_suggestions();
-        let reordered = on != queue.shuffle();
-        queue.set_shuffle(on, &mut self.rng);
-        let dropped = chooses && queue.set_suggests(mode == ShuffleMode::Suggestions);
-        if reordered || dropped {
+    /// The request on its way, if any, is no longer wanted.
+    pub(super) fn cancel_suggestions(&mut self) {
+        self.suggestions.req += 1;
+        if let Some(task) = self.suggestion_task.take() {
+            task.abort();
+        }
+    }
+
+    /// Suggestions button of the player (#438). On a list that takes none, the choice made before
+    /// stays for the next one.
+    pub(super) async fn set_suggestions(&mut self, on: bool) {
+        let queue = self.main_queue_mut();
+        if !queue.takes_suggestions() || queue.suggests() == on {
+            return;
+        }
+        let dropped = queue.set_suggests(on);
+        if !on {
+            self.cancel_suggestions();
+        }
+        if dropped {
             self.on_queue_changed().await;
         } else {
             // What plays next is the same: a track already loaded stays.
             self.mark_queue_dirty();
-        }
-    }
-
-    /// Setting changed: a shorter interval can make one due during the current track. As long as
-    /// one still is, the request on its way goes on: going through several numbers in a row does
-    /// not send one each time.
-    pub(super) fn set_suggestion_interval(&mut self, every: SuggestionInterval) {
-        self.suggestions.every = every;
-        if self.suggestions.asked.is_some() && !self.queue.wants_suggestion(every.tracks()) {
-            self.cancel_suggestion_request();
         }
     }
 }
@@ -169,14 +168,22 @@ impl Player {
 async fn first_with_tracks(
     for_playlist: impl Future<Output = tidal::Result<Vec<TrackId>>>,
     radio: impl Future<Output = tidal::Result<Vec<TrackId>>>,
-) -> tidal::Result<Vec<TrackId>> {
+) -> tidal::Result<Offered> {
     match for_playlist.await {
-        Ok(tracks) if !tracks.is_empty() => return Ok(tracks),
+        Ok(tracks) if !tracks.is_empty() => {
+            return Ok(Offered {
+                tracks,
+                radio: false,
+            });
+        }
         Ok(_) => {}
         Err(e) if radio_would_fail(&e) => return Err(e),
         Err(e) => tracing::warn!("no suggestions for the playlist, radio instead: {e}"),
     }
-    radio.await
+    Ok(Offered {
+        tracks: radio.await?,
+        radio: true,
+    })
 }
 
 /// The error is not about the playlist: no network, no session, or too many requests already.
@@ -193,18 +200,18 @@ fn radio_would_fail(e: &TidalError) -> bool {
 }
 
 /// Tracks of `offered` that are neither excluded nor another edition of an excluded track (same
-/// ISRC, which the queue does not know).
+/// ISRC, which the queue does not know), nor of a track before them.
 fn new_recordings(
     offered: Vec<Track>,
     excluded: &HashSet<TrackId>,
     cache: &TrackCache,
 ) -> Vec<TrackId> {
     let isrcs: HashSet<&str> = offered.iter().filter_map(|t| t.isrc.as_deref()).collect();
-    let known = cache.isrcs_among(excluded.iter().copied(), &isrcs);
+    let mut known = cache.isrcs_among(excluded.iter().copied(), &isrcs);
     offered
         .iter()
         .filter(|t| !excluded.contains(&t.id))
-        .filter(|t| t.isrc.as_deref().is_none_or(|isrc| !known.contains(isrc)))
+        .filter(|t| t.isrc.as_deref().is_none_or(|isrc| known.insert(isrc)))
         .map(|t| t.id)
         .collect()
 }
@@ -233,10 +240,12 @@ mod tests {
             with_isrc(11, Some("A")),
             with_isrc(12, Some("B")),
             with_isrc(13, None),
+            with_isrc(14, Some("B")),
+            with_isrc(15, None),
         ];
         assert_eq!(
             new_recordings(offered, &excluded, &cache),
-            [TrackId(12), TrackId(13)]
+            [TrackId(12), TrackId(13), TrackId(15)]
         );
     }
 
@@ -250,23 +259,27 @@ mod tests {
     #[tokio::test]
     async fn the_radio_is_only_asked_when_the_playlist_gives_nothing() {
         let ids = |ids: &[u64]| ids.iter().copied().map(TrackId).collect::<Vec<_>>();
+        let offered = |tracks: &[u64], radio| Offered {
+            tracks: ids(tracks),
+            radio,
+        };
         let asked = std::cell::Cell::new(false);
         let radio = || async {
             asked.set(true);
             Ok(ids(&[2]))
         };
         let given = first_with_tracks(async { Ok(ids(&[1])) }, radio()).await;
-        assert_eq!(given.unwrap(), ids(&[1]));
+        assert_eq!(given.unwrap(), offered(&[1], false));
         assert!(!asked.get());
 
         let given = first_with_tracks(async { Ok(vec![]) }, radio()).await;
-        assert_eq!(given.unwrap(), ids(&[2]));
+        assert_eq!(given.unwrap(), offered(&[2], true));
         assert!(asked.take());
 
         // An answer about this playlist only.
         for e in [TidalError::Decode("refused".into()), api(404), api(500)] {
             let given = first_with_tracks(async { Err(e) }, radio()).await;
-            assert_eq!(given.unwrap(), ids(&[2]));
+            assert_eq!(given.unwrap(), offered(&[2], true));
             assert!(asked.take());
         }
         // The radio would fail as well: it is left alone.
