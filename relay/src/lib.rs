@@ -12,6 +12,9 @@
 //! **Request bodies** are read by the handlers themselves (`read_body`), only once the
 //! rate limit and the target (Jam, device) have been checked: an `axum` body extractor
 //! would buffer the whole body before any check, and the container only has 128 MiB.
+//!
+//! **Request heads** (address and headers) are bounded too, by `limit_head`: the HTTP server
+//! accepts up to about 400 KiB of them, and holds them as long as the call.
 
 mod device;
 pub mod devices;
@@ -27,8 +30,10 @@ use std::time::{Duration, Instant};
 
 use axum::Router;
 use axum::body::{Body, Bytes};
-use axum::extract::DefaultBodyLimit;
-use axum::http::HeaderMap;
+use axum::extract::{DefaultBodyLimit, Request};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
@@ -51,6 +56,9 @@ pub fn version() -> String {
     )
 }
 
+/// Address and headers of a request, all together. A browser sends about 1 KiB; the rest is
+/// room for the cookies of a parent domain.
+const MAX_HEAD: usize = 16 * 1024;
 /// Body of a guest request (like the local Jam).
 const MAX_BODY: usize = 2 * 1024;
 /// Message from the host (state of 20 tracks, answer with 30 results).
@@ -77,6 +85,9 @@ pub(crate) const DEVICE_MAX_UPLOAD_KIB: usize = MAX_DEVICE_BODY / 1024;
 /// (frame, then the answer's body), 4 slots × 2 × 4 MiB; what idle connections keep, 2
 /// `KEPT_SLOTS` × (8 + 4 MiB) and 200 × 2 `KEPT_MESSAGE`, about 37 MiB; 20 Jams with 256 KiB
 /// host messages, about 10 MiB; the process itself, about 5 MiB. About 115 MiB in all.
+/// Guest calls come on top: about 35 KiB each while the host has not answered, so about 4 MiB
+/// for a Jam with its 128 calls waiting (measured on 2026-12-29). Before `MAX_HEAD`, heads of
+/// 370 KiB made it 93 MiB.
 const DEVICE_READ_SLOTS: usize = 4;
 /// A WebSocket keeps the capacity of its largest message, in each direction, until it closes
 /// (tungstenite reuses its buffers). Past this length, the connection takes one of the
@@ -211,6 +222,29 @@ impl Relay {
     }
 }
 
+/// Length of a request's address and headers, separators left out.
+fn head_length(request: &Request) -> usize {
+    let target = request
+        .uri()
+        .path_and_query()
+        .map_or(0, |t| t.as_str().len());
+    let headers = request.headers().iter();
+    target
+        + headers
+            .map(|(k, v)| k.as_str().len() + v.len())
+            .sum::<usize>()
+}
+
+/// Refuses a request whose head is over `MAX_HEAD`, before any handler. The connection closes:
+/// kept open, it would hold on to the memory of that head.
+async fn limit_head(request: Request, next: Next) -> Response {
+    if head_length(&request) <= MAX_HEAD {
+        return next.run(request).await;
+    }
+    let close = [(header::CONNECTION, HeaderValue::from_static("close"))];
+    (StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE, close).into_response()
+}
+
 /// Declared `Content-Length`, `None` if absent or unreadable.
 fn content_length(headers: &HeaderMap) -> Option<usize> {
     headers
@@ -276,6 +310,7 @@ pub async fn serve(listener: TcpListener, config: Config) -> std::io::Result<()>
         // Bodies are read by `read_body` with their own limit: this one only covers a
         // future route that would use an `axum` body extractor.
         .layer(DefaultBodyLimit::max(MAX_BODY))
+        .layer(middleware::from_fn(limit_head))
         .with_state(relay);
     axum::serve(
         listener,

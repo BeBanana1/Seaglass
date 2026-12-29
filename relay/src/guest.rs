@@ -27,6 +27,13 @@ const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
                    img-src https://resources.tidal.com; connect-src 'self'; \
                    base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
+/// Name of an API call (`blind-answer`), and code as typed by a guest: the Jam's own is 32
+/// characters at most, spaces and dashes do not count (`limits::code_matches`). Both go into
+/// the message to the host, whose app closes the connection on a message over 256 KiB: without
+/// a limit, a single guest could cut the Jam for everyone.
+const MAX_CALL: usize = 32;
+const MAX_CODE: usize = 64;
+
 const ENDED: &str = "Cette Jam est terminée. / This Jam has ended.";
 
 fn reply(status: StatusCode, content_type: &'static str, body: impl Into<String>) -> Response {
@@ -107,6 +114,15 @@ pub async fn api(
     let Some(jam) = relay.jams.get(&id) else {
         return error(StatusCode::NOT_FOUND, "ended");
     };
+    if call.len() > MAX_CALL {
+        return reply(StatusCode::NOT_FOUND, "text/plain; charset=utf-8", "");
+    }
+    let code = headers.get("x-jam-code").and_then(|v| v.to_str().ok());
+    // Never the Jam's code: same answer as the host's to a wrong one.
+    if code.is_some_and(|code| code.len() > MAX_CODE) {
+        return error(StatusCode::UNAUTHORIZED, "code");
+    }
+    let code = code.map(str::to_owned);
     let body = match read_body(body, &headers, MAX_BODY).await {
         Ok(body) => body,
         Err(BodyError::TooLarge) => return error(StatusCode::PAYLOAD_TOO_LARGE, "too_large"),
@@ -115,10 +131,8 @@ pub async fn api(
     let Some(body) = into_text(body) else {
         return error(StatusCode::BAD_REQUEST, "body");
     };
-    let code = headers
-        .get("x-jam-code")
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_owned);
+    // Not held while the host answers.
+    drop(headers);
     match jam.forward(ip, format!("/api/{call}"), code, body).await {
         Ok(answer) => {
             let status = StatusCode::from_u16(answer.status).unwrap_or(StatusCode::BAD_GATEWAY);

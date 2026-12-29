@@ -416,3 +416,53 @@ async fn an_invalid_code_opens_no_jam() {
     let (_socket, ready) = hello_from(addr, "192.0.2.1", CODE, None).await;
     assert!(matches!(ready, ToHost::Ready { .. }));
 }
+
+/// Raw request with `extra` header lines: status, or `None` if the relay hung up without one.
+async fn status_of(addr: SocketAddr, target: &str, extra: &str) -> Option<u16> {
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    let head = format!(
+        "POST {target} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n{extra}Content-Length: 2\r\n\r\n{{}}"
+    );
+    s.write_all(head.as_bytes()).await.unwrap();
+    let mut out = Vec::new();
+    // A connection closed with unread bytes may end with a reset, after the answer.
+    let _ = tokio::time::timeout(Duration::from_secs(5), s.read_to_end(&mut out)).await;
+    String::from_utf8_lossy(&out).get(9..12)?.parse().ok()
+}
+
+#[tokio::test]
+async fn a_guest_cannot_send_the_host_a_message_it_refuses() {
+    let addr = start(|_| {}).await;
+    let (mut socket, id, _, _) = host(addr, None).await;
+    let api = format!("/j/{id}/api/state");
+    // The host refuses a message over 256 KiB by closing the connection: none of these may
+    // reach it, whatever the relay answers.
+    let long = |n: usize| format!("X-Jam-Code: {}\r\n", "A".repeat(n));
+    assert_eq!(status_of(addr, &api, &long(300_000)).await, Some(431));
+    assert_eq!(status_of(addr, &api, &long(1_000)).await, Some(401));
+    let call = format!("/j/{id}/api/{}", "a".repeat(10_000));
+    assert_eq!(status_of(addr, &call, "").await, Some(404));
+    let many: String = (0..20)
+        .map(|i| format!("X-{i}: {}\r\n", "a".repeat(1_000)))
+        .collect();
+    assert_eq!(status_of(addr, &api, &many).await, Some(431));
+
+    // Room for the cookies of a parent domain: past the limit on heads, refused by the route.
+    let cookies = format!("Cookie: {}\r\n", "a".repeat(10_000));
+    assert_eq!(status_of(addr, "/healthz", &cookies).await, Some(405));
+
+    // The first request the host gets is the valid one.
+    let guest = tokio::spawn(async move { http(addr, "POST", &api, CODE, "{}").await.0 });
+    let ToHost::Request { rid, code, .. } = receive(&mut socket).await else {
+        panic!("expected a request");
+    };
+    assert_eq!(code.as_deref(), Some(CODE));
+    let body = "{}".to_owned();
+    let answer = FromHost::Response {
+        rid,
+        status: 200,
+        body,
+    };
+    send(&mut socket, &answer).await;
+    assert_eq!(guest.await.unwrap(), 200);
+}
