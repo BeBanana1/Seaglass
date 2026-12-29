@@ -171,7 +171,9 @@ async fn stream_events(
         .map_err(|_| RemoteError::Unreachable)?;
     match response.status().as_u16() {
         200 => {}
-        401 => return Err(RemoteError::CodeRefused),
+        // The single-use token, not the code: too old (the phone slept in between) or forgotten by
+        // the PC, which restarted. Tried again (#457): `POST /api/state` says if the code is refused.
+        401 => return Err(RemoteError::Unreachable),
         404 => return Err(RemoteError::RemoteDisabled),
         429 => return Err(RemoteError::RateLimited),
         _ => return Err(RemoteError::Unreachable),

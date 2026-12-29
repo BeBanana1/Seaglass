@@ -118,10 +118,10 @@ async fn session(
     tracing::info!("Device {} disconnected", short(&id));
 }
 
-/// Control frames a PC may have sent since it connected `open` ago. The app sends 2 every 20 s
-/// (its ping, its answer to the relay's), which pile up unread while nothing is awaited: the
-/// allowance follows the age of the connection, at twice that pace, so that a tunnel idle for
-/// days is not cut on its first call.
+/// Control frames a PC may have sent since it connected `open` ago. The app sends 1 every 20 s, its
+/// answer to the relay's ping (2 up to 0.7.0, with a ping of its own), which pile up unread while
+/// nothing is awaited: the allowance follows the age of the connection, at twice the pace of the
+/// older versions, so that a tunnel idle for days is not cut on its first call.
 fn control_frames_allowed(open: Duration) -> u64 {
     64 + open.as_secs() / 5
 }
@@ -138,7 +138,8 @@ struct Kept<'a> {
 impl<'a> Kept<'a> {
     /// A message of `length` bytes went through, in either direction.
     fn carried(&mut self, relay: &'a Relay, length: usize) {
-        if length <= KEPT_MESSAGE {
+        // Once it is ending, nothing puts that off.
+        if length <= KEPT_MESSAGE || self.ending() {
             return;
         }
         if self.slot.is_none() {
@@ -152,8 +153,10 @@ impl<'a> Kept<'a> {
         self.close_at = Some(Instant::now() + pause);
     }
 
-    /// Without a slot, the connection only lives until the answer to the large call.
-    fn ends_with_the_answer(&self) -> bool {
+    /// Without a slot, the connection takes no new call after a large message, and only lives until
+    /// the calls it already sent are answered (#457): another one may be on its way with the large
+    /// one.
+    fn ending(&self) -> bool {
         self.close_at.is_some() && self.slot.is_none()
     }
 
@@ -188,8 +191,10 @@ async fn run(
     device: &Device,
 ) {
     let opened = Instant::now();
-    let mut ping = tokio::time::interval(PING_INTERVAL);
+    let mut ping = crate::pings(PING_INTERVAL);
     let mut slot = None;
+    // Calls sent to the PC and still awaited: the others may be waiting in `outbox`.
+    let mut sent = Vec::new();
     let mut reading_since = opened;
     let mut control_frames = 0u64;
     let mut kept = Kept::default();
@@ -197,8 +202,14 @@ async fn run(
         // Before the check: a waiter leaving in between still wakes this turn. No `enable()`: tokio
         // guarantees `notify_waiters()` to a `Notified` that exists, even not polled yet.
         let cleared = device.waiters_cleared().notified();
-        let waiting = device.awaits_answer();
-        if slot.is_some() && !waiting {
+        let ending = kept.ending();
+        let waiting = if ending {
+            device.keep_awaited(&mut sent);
+            !sent.is_empty()
+        } else {
+            device.awaits_answer()
+        };
+        if (slot.is_some() || ending) && !waiting {
             return;
         }
         let close_at = kept.deadline(waiting);
@@ -228,9 +239,6 @@ async fn run(
                             drop(text);
                             device.respond(rid, Reply { status, body });
                         }
-                        if kept.ends_with_the_answer() {
-                            return;
-                        }
                     }
                     Message::Ping(_) | Message::Pong(_) => {
                         control_frames += 1;
@@ -242,8 +250,12 @@ async fn run(
                     Message::Binary(_) | Message::Close(_) => return,
                 }
             }
-            outgoing = outbox.recv() => {
+            outgoing = outbox.recv(), if !ending => {
                 let Some(message) = outgoing else { return };
+                if let ToDevice::Request { rid, .. } = &message {
+                    device.keep_awaited(&mut sent);
+                    sent.push(*rid);
+                }
                 let Some(length) = send(sink, message).await else { return };
                 kept.carried(relay, length);
             }
@@ -387,25 +399,25 @@ mod tests {
         let mut kept: Vec<_> = (0..=crate::KEPT_SLOTS).map(|_| Kept::default()).collect();
         for kept in &mut kept {
             kept.carried(&relay, KEPT_MESSAGE);
-            assert!(!kept.ends_with_the_answer());
+            assert!(!kept.ending());
             assert_eq!(kept.deadline(false), None);
             kept.carried(&relay, KEPT_MESSAGE + 1);
         }
         let last = kept.pop().unwrap();
         // With a slot: closed once idle, never during a call.
         for kept in &kept {
-            assert!(!kept.ends_with_the_answer());
+            assert!(!kept.ending());
             assert_eq!(kept.deadline(true), None);
             assert_eq!(kept.deadline(false), Some(Instant::now() + KEPT_IDLE));
         }
         // Without one: closed with the answer, or when it is too late for one.
-        assert!(last.ends_with_the_answer());
+        assert!(last.ending());
         assert_eq!(last.deadline(true), Some(Instant::now() + timeout));
         // A closed connection gives its slot back.
         kept.pop();
         let mut next = Kept::default();
         next.carried(&relay, KEPT_MESSAGE + 1);
-        assert!(!next.ends_with_the_answer());
+        assert!(!next.ending());
     }
 
     #[test]

@@ -78,7 +78,12 @@ async fn session(
     let Some(FromHost::Hello { code, resume }) = hello else {
         return;
     };
-    let (jam, is_resume) = match open(&relay, &code, resume, ip) {
+    let Opened {
+        jam,
+        mut outbox,
+        generation,
+        resumed,
+    } = match open(&relay, &code, resume, ip) {
         Ok(opened) => opened,
         Err(message) => {
             let message = message.to_owned();
@@ -86,18 +91,17 @@ async fn session(
             return;
         }
     };
-    let (mut outbox, generation) = jam.attach(code, ip);
     tracing::info!(
         "Jam {}: host {} ({} open)",
         short(&jam.id),
-        if is_resume { "resumed" } else { "connected" },
+        if resumed { "resumed" } else { "connected" },
         relay.jams.len()
     );
     let ready = ToHost::Ready {
         id: jam.id.clone(),
         secret: jam.secret().to_owned(),
         url: format!("{}/j/{}/", relay.config.public_url, jam.id),
-        resumed: is_resume,
+        resumed,
     };
     let end = if send(&mut sink, &ready).await {
         run(&mut sink, &mut stream, &mut outbox, &jam).await
@@ -113,14 +117,24 @@ async fn session(
     }
 }
 
-/// The Jam to resume (`true`), otherwise a new one. A resume refused by the per-address limit
-/// does not open a new Jam: the host tries again, and keeps its address and its QR code.
+/// A host's Jam, with its connection attached.
+struct Opened {
+    jam: Arc<Jam>,
+    outbox: tokio::sync::mpsc::Receiver<ToHost>,
+    /// `Jam::attach`'s number of this connection.
+    generation: u64,
+    resumed: bool,
+}
+
+/// The Jam to resume, otherwise a new one: a Jam that expires while it is resumed is one that is
+/// not there anymore. A resume refused by the per-address limit does not open a new Jam: the host
+/// tries again, and keeps its address and its QR code.
 fn open(
     relay: &Relay,
     code: &str,
     resume: Option<Resume>,
     ip: std::net::IpAddr,
-) -> Result<(Arc<Jam>, bool), &'static str> {
+) -> Result<Opened, &'static str> {
     if !is_code(code) {
         return Err("invalid code");
     }
@@ -130,17 +144,30 @@ fn open(
             .jams
             .resume(&id, &secret, ip, per_address)
             .map_err(refusal)?
+        && let Some((outbox, generation)) = jam.attach(code.to_owned(), ip)
     {
-        return Ok((jam, true));
+        return Ok(Opened {
+            jam,
+            outbox,
+            generation,
+            resumed: true,
+        });
     }
     if !Relay::allow(&relay.creations, ip) {
         return Err("too many Jams created from this address");
     }
-    relay
+    let jam = relay
         .jams
         .create(code.to_owned(), ip, relay.config.max_jams, per_address)
-        .map(|jam| (jam, false))
-        .map_err(refusal)
+        .map_err(refusal)?;
+    // Just created: nothing has closed it.
+    let (outbox, generation) = jam.attach(code.to_owned(), ip).ok_or("Jam expired")?;
+    Ok(Opened {
+        jam,
+        outbox,
+        generation,
+        resumed: false,
+    })
 }
 
 /// How a host connection ended.
@@ -159,7 +186,7 @@ async fn run(
     outbox: &mut tokio::sync::mpsc::Receiver<ToHost>,
     jam: &Jam,
 ) -> End {
-    let mut ping = tokio::time::interval(PING_INTERVAL);
+    let mut ping = crate::pings(PING_INTERVAL);
     let mut last_seen = tokio::time::Instant::now();
     loop {
         tokio::select! {

@@ -8,6 +8,8 @@
 //! soon as it takes them. A credential store that cannot be **read** is an error, never
 //! "no value": a new code would otherwise be drawn and every phone silently unpaired.
 
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::trf;
@@ -20,7 +22,7 @@ const VAULT_USER: &str = "remote-link";
 
 /// The remote's settings, as the commands use them. The SQLite record has the same shape,
 /// with `code` and `tunnel` empty unless the credential store refused them.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RemoteSettings {
     /// Remote turned on.
     pub enabled: bool,
@@ -33,6 +35,16 @@ pub struct RemoteSettings {
     /// it is turned on, the key changed with the code and at each "Link a phone" (#62).
     #[serde(default)]
     pub tunnel: Option<TunnelSettings>,
+}
+
+/// Without the code nor the tunnel, which must not end up in a log.
+impl fmt::Debug for RemoteSettings {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RemoteSettings")
+            .field("enabled", &self.enabled)
+            .field("handoff", &self.handoff)
+            .finish_non_exhaustive()
+    }
 }
 
 impl RemoteSettings {
@@ -221,6 +233,17 @@ mod tests {
             handoff: true,
             code: Some(remote::new_code()),
             tunnel: Some(TunnelSettings::new()),
+        }
+    }
+
+    #[test]
+    fn secrets_are_not_in_debug_output() {
+        let settings = full();
+        let shown = format!("{settings:?} {:?}", settings.tunnel);
+        let tunnel = settings.tunnel.unwrap();
+        let code = settings.code.unwrap();
+        for secret in [&code, &tunnel.id, &tunnel.secret, &tunnel.key] {
+            assert!(!shown.contains(secret.as_str()), "{shown}");
         }
     }
 

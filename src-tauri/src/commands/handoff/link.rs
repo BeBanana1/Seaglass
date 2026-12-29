@@ -11,6 +11,7 @@ use std::sync::{
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::super::{AppState, CmdResult, err};
+use crate::handoff::remote::RemoteControlState;
 use crate::handoff::{self, Link, LinkInfo};
 use crate::i18n::{self, Lang, tr};
 use crate::store::Store;
@@ -387,12 +388,20 @@ async fn link_with(app: &AppHandle, link: Link) -> CmdResult<LinkInfo> {
     handoff::local_network::ask(app).await;
     let link = link.check_new().await?;
     handoff::save(&link).await?;
+    // Controlled from here right now: the remote goes on with the new link (#457), or it would keep
+    // calling the former computer, or this one with its old code.
+    let remote = app.state::<RemoteControlState>();
+    if remote.is_computer()
+        && let Some(link) = handoff::load().await?
+    {
+        remote.select_computer(app, link, None);
+    }
     // Path through the relay (gitea#430), learned here on the local network.
     let route = link.fetch_relay().await.unwrap_or_else(|e| {
         tracing::info!("Linked computer without a path through the relay ({e})");
         None
     });
-    handoff::save_relay(route.clone()).await?;
+    handoff::save_relay(&link, route.clone()).await?;
     let info = link.with_relay(route).info();
     if let Some(store) = app.state::<AppState>().store.clone() {
         let host = info.host.clone();

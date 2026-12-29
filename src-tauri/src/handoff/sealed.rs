@@ -28,6 +28,8 @@ use serde::{Deserialize, Serialize};
 pub const MAX_SKEW_MS: i64 = 5 * 60 * 1000;
 /// Request nonces remembered at most (well beyond 120 calls per minute over 10 min).
 const MAX_SEEN: usize = 4_096;
+/// Nonces of requests refused for their date remembered at most.
+const MAX_STALE: usize = 1_024;
 
 pub type NonceBytes = [u8; NONCE_LEN];
 
@@ -131,7 +133,7 @@ fn response_aad(tunnel: &str, request: &NonceBytes) -> Vec<u8> {
 }
 
 /// Request from the phone, in clear inside the packet.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Request {
     /// Milliseconds since the Unix epoch.
     pub at: i64,
@@ -140,6 +142,16 @@ pub struct Request {
     /// Owner code: the PC checks it as on the local network.
     pub code: String,
     pub body: String,
+}
+
+/// Without the code nor the body, which must not end up in a log.
+impl std::fmt::Debug for Request {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Request")
+            .field("at", &self.at)
+            .field("path", &self.path)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Response from the PC, in clear inside the packet.
@@ -364,12 +376,25 @@ pub enum Refused {
 pub struct Replay {
     seen: HashMap<NonceBytes, i64>,
     order: VecDeque<NonceBytes>,
+    /// Requests refused for their date, oldest first. Apart, so that they never push out the ones
+    /// above, which must not be served twice.
+    stale: VecDeque<NonceBytes>,
 }
 
 impl Replay {
     /// Accepts the request dated `at`, with nonce `nonce`, which is remembered, or says why not.
+    ///
+    /// A request is [`Refused::Stale`] only once (#457): that answer gives the PC's time, and a
+    /// phone that follows it sends another request, with another nonce.
     pub fn check(&mut self, nonce: NonceBytes, at: i64, now: i64) -> Result<(), Refused> {
         if at.abs_diff(now) > MAX_SKEW_MS as u64 {
+            if self.seen.contains_key(&nonce) || self.stale.contains(&nonce) {
+                return Err(Refused::Seen);
+            }
+            while self.stale.len() >= MAX_STALE {
+                self.stale.pop_front();
+            }
+            self.stale.push_back(nonce);
             return Err(Refused::Stale);
         }
         // Nonces that left the window are no longer needed: a request that old would be refused by
@@ -595,5 +620,29 @@ mod tests {
             assert_eq!(replay.check(nonce, now, now), Ok(()));
         }
         assert!(replay.seen.len() <= MAX_SEEN + 1);
+    }
+
+    #[test]
+    fn the_pc_clock_is_given_once_per_request() {
+        let mut replay = Replay::default();
+        let now = 10_000_000;
+        let late = now - MAX_SKEW_MS - 1;
+        assert_eq!(replay.check(test_nonce(1), late, now), Err(Refused::Stale));
+        assert_eq!(replay.check(test_nonce(1), late, now), Err(Refused::Seen));
+        assert_eq!(replay.check(test_nonce(2), late, now), Err(Refused::Stale));
+        // Served, then replayed once too old.
+        assert_eq!(replay.check(test_nonce(3), now, now), Ok(()));
+        assert_eq!(
+            replay.check(test_nonce(3), now, now + MAX_SKEW_MS + 1),
+            Err(Refused::Seen)
+        );
+        // Refused ones do not push out those served.
+        for i in 0..(MAX_STALE as u32 + 10) {
+            let mut nonce = test_nonce(9);
+            nonce[..4].copy_from_slice(&i.to_le_bytes());
+            assert_eq!(replay.check(nonce, late, now), Err(Refused::Stale));
+        }
+        assert_eq!(replay.stale.len(), MAX_STALE);
+        assert_eq!(replay.check(test_nonce(3), now, now), Err(Refused::Seen));
     }
 }

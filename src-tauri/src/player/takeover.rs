@@ -83,6 +83,7 @@ impl Player {
             | Cmd::AnswerHiresOffer(true)
             | Cmd::BlindTest(BlindCmd::Start { .. }) => true,
             Cmd::TogglePause => self.toggle_plays(),
+            Cmd::SkipTrack { id, .. } => self.plays(*id),
             _ => false,
         };
         if claims {

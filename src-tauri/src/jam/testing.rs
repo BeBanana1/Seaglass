@@ -1,6 +1,8 @@
 //! Fake player for the Jam tests (local server and relay).
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+
+use tokio::sync::Notify;
 
 use super::api::{Backend, Hits, Snapshot};
 use super::guests::Guests;
@@ -25,6 +27,10 @@ pub struct Fake {
     pub lyrics_calls: Mutex<Vec<u64>>,
     /// Tracks skipped by the guests' vote (gitea#433).
     pub skips: Mutex<usize>,
+    /// What the next skips answer instead of being done (#457).
+    pub skip_fails: Mutex<Vec<Result<bool, String>>>,
+    /// The state only answers once this is notified (#457).
+    pub slow_state: Mutex<Option<Arc<Notify>>>,
 }
 
 /// Answer received by the fake player: key, first name, round, answer.
@@ -168,11 +174,19 @@ impl Backend for Fake {
         self.volume.lock().unwrap().set_level(level);
         Ok(())
     }
-    async fn skip_by_vote(&self) -> Result<(), String> {
+    async fn skip_by_vote(&self, track: TrackId) -> Result<bool, String> {
+        if let Some(answer) = self.skip_fails.lock().unwrap().pop() {
+            return answer;
+        }
+        assert_eq!(self.now.lock().unwrap().unwrap_or(Some(7)), Some(track.0));
         *self.skips.lock().unwrap() += 1;
-        Ok(())
+        Ok(true)
     }
     async fn state(&self) -> Result<Snapshot, String> {
+        let slow = self.slow_state.lock().unwrap().take();
+        if let Some(ready) = slow {
+            ready.notified().await;
+        }
         let added = self.added.lock().unwrap();
         let now = self.now.lock().unwrap().unwrap_or(Some(7));
         Ok(Snapshot {

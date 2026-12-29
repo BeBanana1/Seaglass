@@ -102,7 +102,12 @@ impl Player {
                 }
                 None => tracing::debug!("queue changed since it was shown: track {} ignored", id.0),
             },
-            Cmd::Next => self.skip_next().await,
+            Cmd::Next => {
+                self.skip_next().await;
+            }
+            Cmd::SkipTrack { id, skipped } => {
+                let _ = skipped.send(self.skip_track(id).await);
+            }
             Cmd::Previous => self.previous().await,
             Cmd::TogglePause => self.toggle_pause().await,
             Cmd::SetPaused(paused) => self.set_paused(paused).await,

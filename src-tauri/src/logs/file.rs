@@ -32,8 +32,8 @@ struct Sink {
 }
 
 impl Sink {
-    /// `rotate`, or the same file for a while longer if that fails.
-    fn rotate(&mut self) {
+    /// `rotate`, or the same file for a while longer if that fails (false).
+    fn rotate(&mut self) -> bool {
         // Close the current handle first: Windows refuses renaming an open file.
         self.file = None;
         match rotate(&self.dir) {
@@ -41,6 +41,7 @@ impl Sink {
                 self.file = Some(file);
                 self.written = 0;
                 self.rotate_at = MAX_BYTES;
+                true
             }
             Err(_) => {
                 self.file = (self.written < GIVE_UP_BYTES)
@@ -53,6 +54,7 @@ impl Sink {
                     })
                     .flatten();
                 self.rotate_at = self.written + RETRY_BYTES;
+                false
             }
         }
     }
@@ -86,19 +88,27 @@ impl Drop for WritingGuard {
     }
 }
 
-/// Opens this launch's log; until then, only the standard output receives the lines.
-pub fn open(dir: &Path) -> io::Result<()> {
+/// Opens this launch's log; until then, only the standard output receives the lines. Returns the
+/// name of the file where the previous launch's lines are: its log, if it could not be put aside
+/// (#457, an antivirus holding it), goes on with this launch's.
+pub fn open(dir: &Path) -> io::Result<&'static str> {
     fs::create_dir_all(dir)?;
-    let file = rotate(dir)?;
+    let current = dir.join(LOG_FILE);
+    let mut opened = Sink {
+        dir: dir.to_owned(),
+        file: None,
+        written: fs::metadata(&current).map_or(0, |m| m.len()),
+        rotate_at: MAX_BYTES,
+    };
+    let previous = if opened.rotate() {
+        OLD_LOG_FILE
+    } else {
+        LOG_FILE
+    };
     if let Ok(mut sink) = SINK.lock() {
-        *sink = Some(Sink {
-            dir: dir.to_owned(),
-            file: Some(file),
-            written: 0,
-            rotate_at: MAX_BYTES,
-        });
+        *sink = Some(opened);
     }
-    Ok(())
+    Ok(previous)
 }
 
 /// `seaglass.log` becomes `seaglass.old.log` (replaced), then an empty log is opened.
@@ -444,9 +454,18 @@ mod tests {
             .unwrap();
         let first = fs::read_to_string(dir.join(LOG_FILE)).unwrap();
         assert_eq!(first, "lecture de https://cdn/x.flac?…\n");
-        open(&dir).unwrap();
+        assert_eq!(open(&dir).unwrap(), OLD_LOG_FILE);
         assert_eq!(fs::read_to_string(dir.join(OLD_LOG_FILE)).unwrap(), first);
         assert_eq!(fs::read_to_string(dir.join(LOG_FILE)).unwrap(), "");
+        // The old log is held (a folder with something in it cannot be replaced): the launch still
+        // has a log, after the previous one's (#457).
+        FileWriter.write_all(b"before\n").unwrap();
+        fs::remove_file(dir.join(OLD_LOG_FILE)).unwrap();
+        fs::create_dir_all(dir.join(OLD_LOG_FILE).join("x")).unwrap();
+        assert_eq!(open(&dir).unwrap(), LOG_FILE);
+        FileWriter.write_all(b"after\n").unwrap();
+        let log = fs::read_to_string(dir.join(LOG_FILE)).unwrap();
+        assert_eq!(log, "before\nafter\n");
         if let Ok(mut sink) = SINK.lock() {
             *sink = None;
         }

@@ -8,8 +8,8 @@
 //!
 //! Kept apart from the interface settings (`relay.settings`): `set_ui_settings` receives
 //! the UI's whole object and would bypass the address validation. Not exported by the
-//! settings backup (gitea#352). A change applies to the next Jam, and to the tunnel at its next
-//! opening.
+//! settings backup (gitea#352). A change applies to the next Jam, and to the tunnel at once
+//! (`RemoteState::relay_changed`, #457).
 
 use std::sync::{Arc, RwLock};
 use std::time::Duration;

@@ -91,12 +91,22 @@ pub(crate) const DEVICE_MAX_UPLOAD_KIB: usize = MAX_DEVICE_BODY / 1024;
 const DEVICE_READ_SLOTS: usize = 4;
 /// A WebSocket keeps the capacity of its largest message, in each direction, until it closes
 /// (tungstenite reuses its buffers). Past this length, the connection takes one of the
-/// `KEPT_SLOTS` and closes once idle; without one, it closes with the answer (`device::Kept`).
+/// `KEPT_SLOTS` and closes once idle; without one, it closes with the answers to the calls it
+/// already sent (`device::Kept`).
 const KEPT_MESSAGE: usize = 32 * 1024;
 const KEPT_SLOTS: usize = 2;
 /// Read buffer of a WebSocket, allocated with it (128 KiB by default: 28 MiB for 220 idle
 /// connections).
 const READ_BUFFER: usize = 16 * 1024;
+
+/// Ticks for a WebSocket's pings, the first one after `period`: the connection has just proved
+/// itself. A tick that comes late (computer asleep, long send) pushes back the next ones instead of
+/// being followed by all those missed.
+fn pings(period: Duration) -> tokio::time::Interval {
+    let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+    ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    ticks
+}
 /// Concurrent WebSocket upgrades waiting for their initial `Hello` frame.
 const PRE_HELLO_SLOTS: usize = 8;
 /// WebSocket upgrades per address per minute.

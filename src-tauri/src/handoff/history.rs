@@ -179,14 +179,7 @@ pub async fn sync_now(app: &AppHandle, force: bool) -> Result<Option<i64>, Strin
     if force {
         super::local_network::ask(app).await;
     }
-    // Link from before gitea#430 or PC without a tunnel until now: ask for the relay route (local
-    // network only; without an answer, the next sync will try again).
-    if link.relay().is_none()
-        && let Ok(Some(route)) = link.fetch_relay().await
-    {
-        super::save_relay(Some(route.clone())).await?;
-        link = link.with_relay(Some(route));
-    }
+    // Before any call to the PC (#457): the statistics ask for a sync each time they are opened.
     let Ok(_guard) = RUNNING.try_lock() else {
         // A sync is already running: it is enough.
         return Ok(blocking(&store, Store::sync_state).await?.synced_at);
@@ -194,6 +187,14 @@ pub async fn sync_now(app: &AppHandle, force: bool) -> Result<Option<i64>, Strin
     let last = blocking(&store, Store::sync_state).await?.synced_at;
     if !force && last.is_some_and(|at| now_ms() - at < MIN_INTERVAL_MS) {
         return Ok(last);
+    }
+    // Link from before gitea#430 or PC without a tunnel until now: ask for the relay route (local
+    // network only; without an answer, the next sync will try again).
+    if link.relay().is_none()
+        && let Ok(Some(route)) = link.fetch_relay().await
+    {
+        super::save_relay(&link, Some(route.clone())).await?;
+        link = link.with_relay(Some(route));
     }
     let received = sync(&link, &store).await?;
     if received > 0 {

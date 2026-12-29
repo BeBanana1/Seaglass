@@ -90,8 +90,9 @@ pub trait Backend: Send + Sync + 'static {
     fn set_paused(&self, paused: bool) -> impl Future<Output = Result<(), String>> + Send;
     /// Volume asked by a guest (gitea#449), already brought down to the host's cap.
     fn set_volume(&self, level: u8) -> impl Future<Output = Result<(), String>> + Send;
-    /// Skips the current track: the guests voted for it (gitea#433). The host is told.
-    fn skip_by_vote(&self) -> impl Future<Output = Result<(), String>> + Send;
+    /// Skips `track`, which the guests voted for (gitea#433); the host is told. False if it was
+    /// not skipped: no longer the current track, or nothing after it.
+    fn skip_by_vote(&self, track: TrackId) -> impl Future<Output = Result<bool, String>> + Send;
     fn state(&self) -> impl Future<Output = Result<Snapshot, String>> + Send;
     /// Lyrics of a track (gitea#448), `None` if it has none.
     fn lyrics(&self, id: TrackId) -> impl Future<Output = Result<Option<Lyrics>, String>> + Send;
@@ -174,7 +175,8 @@ impl Core {
         self.rules.lock().map(|r| *r).unwrap_or_default()
     }
 
-    /// The host's choice, pushed at once to open pages (their buttons and messages change).
+    /// The host's choice, pushed at once to open pages (their buttons and messages change). A lower
+    /// vote threshold may already be reached: see [`Core::apply_votes`].
     pub fn set_rules(&self, rules: JamRules) {
         if let Ok(mut current) = self.rules.lock() {
             *current = rules.sanitized();
@@ -214,19 +216,35 @@ impl Core {
     /// Bans a guest (their waiting tracks are removed) or lets them back in; false if the
     /// guest does not exist.
     pub async fn set_banned<B: Backend>(&self, id: u32, banned: bool, backend: &B) -> bool {
-        let ids = {
+        let key = {
             let Ok(mut guests) = self.guests.lock() else {
                 return false;
             };
             let Some(key) = guests.members.set_banned(id, banned, self.ban_ips) else {
                 return false;
             };
-            let ids = if banned {
-                guests.take_all(&key)
-            } else {
-                Vec::new()
-            };
             backend.guests_changed(&guests);
+            key
+        };
+        if banned {
+            self.remove_all(&key, backend).await;
+        }
+        self.refresh.notify_one();
+        true
+    }
+
+    /// Removes the waiting tracks of a guest who has just been banned, with those of an addition
+    /// already past its checks (#457): it holds the turn until its tracks are noted.
+    async fn remove_all<B: Backend>(&self, key: &str, backend: &B) {
+        let _turn = self.add_turn.lock().await;
+        let ids = {
+            let Ok(mut guests) = self.guests.lock() else {
+                return;
+            };
+            let ids = guests.take_all(key);
+            if !ids.is_empty() {
+                backend.guests_changed(&guests);
+            }
             ids
         };
         if !ids.is_empty()
@@ -234,8 +252,6 @@ impl Core {
         {
             tracing::warn!("Jam: {e}");
         }
-        self.refresh.notify_one();
-        true
     }
 
     fn is_banned(&self, key: &str, ip: IpAddr) -> bool {
@@ -339,7 +355,9 @@ impl Core {
                 if !self.allow(ip, &key, Action::State) {
                     return Response::error(429, "slow");
                 }
-                Response::json(200, &serde_json::json!({ "ok": true }))
+                // This device's time dates what the state gives (end of a blind test round, start
+                // of the track): the guest's clock may be off (#457).
+                Response::json(200, &serde_json::json!({ "ok": true, "now": now_ms() }))
             }
             "/api/state" => {
                 if !self.allow(ip, &key, Action::State) {

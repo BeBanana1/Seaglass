@@ -5,6 +5,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 
 use serde_json::{Value, json};
+use tokio::sync::Notify;
 
 use super::Core;
 use crate::jam::rules::JamRules;
@@ -520,4 +521,110 @@ async fn guests_answer_the_blind_test() {
     search(&core, &fake).await;
     let (status, body) = add(&core, &fake, 1, LEA, IP).await;
     assert_eq!((status, body["error"].as_str()), (403, Some("game")));
+}
+
+/// What the host decides while an addition waits for the player still counts for it (#457).
+#[tokio::test]
+async fn the_host_decides_until_the_tracks_are_added() {
+    for (change, kind) in [("ban", "banned"), ("close", "closed"), ("albums", "albums")] {
+        let (core, fake) = (core(JamRules::default(), false), Fake::default());
+        search(&core, &fake).await;
+        assert_eq!(add(&core, &fake, 1, LEA, IP).await.0, 200);
+        let lea = core.members()[0].id;
+
+        let ready = Arc::new(Notify::new());
+        *fake.slow_state.lock().unwrap() = Some(Arc::clone(&ready));
+        let album = json!({ "albumId": 40, "guest": LEA });
+        let adding = call(&core, &fake, "/api/add-album", album, IP);
+        let deciding = async {
+            match change {
+                // Takes effect at once, then waits for the addition to end.
+                "ban" => {
+                    tokio::join!(core.set_banned(lea, true, &fake), async {
+                        ready.notify_one();
+                    });
+                }
+                "close" => core.set_adds_open(false),
+                _ => core.set_rules(JamRules {
+                    albums: false,
+                    ..JamRules::default()
+                }),
+            }
+            ready.notify_one();
+        };
+        let ((status, body), ()) = tokio::join!(adding, deciding);
+        assert_eq!((status, body["error"].as_str()), (403, Some(kind)));
+        let left = if change == "ban" { vec![] } else { vec![1] };
+        assert_eq!(*fake.added.lock().unwrap(), left, "{change}");
+    }
+}
+
+/// The player did not skip the track (#457): the vote that failed can be cast again.
+#[tokio::test]
+async fn a_skip_that_failed_can_be_voted_again() {
+    let rules = JamRules {
+        skip_vote: true,
+        skip_votes: 2,
+        ..JamRules::default()
+    };
+    let (core, fake) = (core(rules, true), Fake::default());
+    let vote = |guest: &str| json!({ "guest": guest, "trackId": 7 });
+    assert_eq!(call(&core, &fake, "/api/skip", vote(LEA), IP).await.0, 200);
+    // Last out: an error, then a track the player no longer plays.
+    *fake.skip_fails.lock().unwrap() = vec![Ok(false), Err("player stopped".into())];
+    let max = || call(&core, &fake, "/api/skip", vote(MAX), OTHER_IP);
+    assert_eq!(max().await.0, 502);
+    let (status, body) = max().await;
+    assert_eq!((status, &body["skipped"]), (200, &json!(false)));
+    assert_eq!(*fake.skips.lock().unwrap(), 0);
+    // That one was counted: up to the next guest.
+    const ZOE: &str = "cccccccccccccccccccccccccccccccc";
+    let ip = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 22));
+    let (_, body) = call(&core, &fake, "/api/skip", vote(ZOE), ip).await;
+    assert_eq!(
+        (&body["votes"], &body["skipped"]),
+        (&json!(3), &json!(true))
+    );
+    assert_eq!(*fake.skips.lock().unwrap(), 1);
+}
+
+/// The host asks for fewer votes than there are already (#457): no need for another one.
+#[tokio::test]
+async fn a_lower_threshold_counts_the_votes_already_cast() {
+    let rules = |skip_vote: bool, skip_votes: u8| JamRules {
+        skip_vote,
+        skip_votes,
+        ..JamRules::default()
+    };
+    let (core, fake) = (core(rules(true, 5), false), Fake::default());
+    for guest in [LEA, MAX] {
+        let vote = json!({ "guest": guest, "trackId": 7 });
+        assert_eq!(call(&core, &fake, "/api/skip", vote, IP).await.0, 200);
+    }
+    for (rules, skips) in [
+        (rules(true, 3), 0),
+        (rules(false, 2), 0),
+        (rules(true, 2), 1),
+        // Already skipped: once.
+        (rules(true, 2), 1),
+    ] {
+        core.set_rules(rules);
+        core.apply_votes(&fake).await;
+        assert_eq!(*fake.skips.lock().unwrap(), skips);
+    }
+
+    // Another track plays: these votes were not for it.
+    *fake.now.lock().unwrap() = Some(Some(8));
+    core.apply_votes(&fake).await;
+    assert_eq!(*fake.skips.lock().unwrap(), 1);
+}
+
+/// The guests' clocks may be off (#457): joining gives them this device's time.
+#[tokio::test]
+async fn joining_gives_the_time() {
+    let (core, fake) = (core(JamRules::default(), false), Fake::default());
+    let before = crate::jam::testing::now_ms();
+    let (_, body) = call(&core, &fake, "/api/join", json!({}), IP).await;
+    assert_eq!(body["ok"], true);
+    assert!(body["now"].as_i64().unwrap() >= before);
 }

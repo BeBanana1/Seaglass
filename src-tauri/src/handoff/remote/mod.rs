@@ -163,7 +163,8 @@ impl RemoteControlState {
         let host = link.here().info().host;
         let snap = match self.inner.lock() {
             Ok(mut inner) => {
-                // Keep the active watch stream intact when already targeting this computer.
+                // Keep the active watch stream intact when already targeting this computer, with this
+                // code: after a new one (#457), the former link would only be refused.
                 if initial.is_none()
                     && inner.snapshot.target == PlaybackTarget::Computer
                     && inner.snapshot.connection != RemoteConnection::Error
@@ -171,7 +172,7 @@ impl RemoteControlState {
                     && inner
                         .link
                         .as_ref()
-                        .is_some_and(|l| l.here().info().host == host)
+                        .is_some_and(|l| l.code == link.code && l.here().info().host == host)
                 {
                     return inner.snapshot.clone();
                 }

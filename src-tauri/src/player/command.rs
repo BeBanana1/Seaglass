@@ -57,6 +57,12 @@ pub enum Cmd {
         id: TrackId,
     },
     Next,
+    /// Next, only if `id` is still the current track: the Jam guests voted to skip that one (#457).
+    /// Answers whether it was skipped.
+    SkipTrack {
+        id: TrackId,
+        skipped: oneshot::Sender<bool>,
+    },
     Previous,
     TogglePause,
     Seek(f64),

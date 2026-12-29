@@ -117,7 +117,8 @@ pub struct Owner {
     pairing_until: Mutex<Option<Instant>>,
     /// Sealed calls from the linked phone on the local network (#220).
     lan: lan::Lan,
-    /// Bumped by a new code: the open state streams close (#270).
+    /// Bumped by a new code (#270) or the remote control turned off (#457): the open state streams
+    /// close.
     revoked: watch::Sender<u64>,
 }
 
@@ -137,7 +138,7 @@ impl Owner {
         }
     }
 
-    /// Signal of [`Self::set_code`], for the open state streams.
+    /// Signal of [`Self::close_streams`], for the open state streams.
     pub fn revocations(&self) -> watch::Receiver<u64> {
         self.revoked.subscribe()
     }
@@ -158,10 +159,20 @@ impl Owner {
             .is_some_and(|until| Instant::now() < until)
     }
 
-    /// What the server serves: the remote control, handoffs, or both.
+    /// What the server serves: the remote control, handoffs, or both. Without the remote control,
+    /// nothing of the playback leaves this PC anymore, on the streams already open either (#457).
     pub fn set_features(&self, remote: bool, handoff: bool) {
-        self.remote.store(remote, Ordering::Relaxed);
+        let served = self.remote.swap(remote, Ordering::Relaxed);
         self.handoff.store(handoff, Ordering::Relaxed);
+        if served && !remote {
+            self.lan.forget_tokens();
+            self.close_streams();
+        }
+    }
+
+    fn close_streams(&self) {
+        self.revoked
+            .send_modify(|generation| *generation = generation.wrapping_add(1));
     }
 
     /// When a `watch` change channel wakes `push_loop` on real player updates, skip the
@@ -213,8 +224,7 @@ impl Owner {
             *current = code;
         }
         self.lan.forget();
-        self.revoked
-            .send_modify(|generation| *generation = generation.wrapping_add(1));
+        self.close_streams();
     }
 
     /// Blocked address or wrong code (counted as a failed attempt): the error answer.

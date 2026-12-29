@@ -1,0 +1,8 @@
+- Jam: a vote to skip that arrives just as the track ends no longer skips the next one, a vote that failed can be cast again, and asking for fewer votes counts those already cast (#457).
+- Jam: excluding a guest, closing additions or refusing albums now also stops what a guest was adding at that moment (#457).
+- Jam: on the guests' page, the lyrics follow the track change at once and close when the Jam ends, and the blind test countdown is right on a phone whose clock is off (#457).
+- Desktop: turning the remote control off now also disconnects the pages and phones already following the player (#457).
+- Desktop: changing the relay in the settings applies to handoffs at once. Phones already linked must be linked again to reach the computer away from home (#457).
+- Desktop: calls copied from the local network and sent again are now limited, and block the device that sends them (#457).
+- Android: linking another computer, or unlinking one, is safer if the app is closed in the middle, and the remote control goes on with the new computer or code at once (#457).
+- When the log of the previous launch cannot be put aside, the app still keeps a log and reports crashes (#457).

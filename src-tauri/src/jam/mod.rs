@@ -170,6 +170,8 @@ struct Running {
     stop: watch::Sender<bool>,
 }
 
+type Parts = (Arc<Mutex<JamInfo>>, Arc<Core>, Arc<AppBackend>);
+
 fn status_of(info: &Mutex<JamInfo>, core: &Core) -> Option<JamStatus> {
     Some(JamStatus {
         info: info.lock().ok()?.clone(),
@@ -207,11 +209,22 @@ impl JamState {
     }
 
     /// The host's rules (gitea#222, gitea#288), applied to the running Jam if there is one.
-    pub fn set_rules(&self, rules: JamRules) -> Option<JamStatus> {
+    pub async fn set_rules(&self, rules: JamRules) -> Option<JamStatus> {
+        let (info, core, backend) = self.parts()?;
+        core.set_rules(rules);
+        core.apply_votes(backend.as_ref()).await;
+        status_of(&info, &core)
+    }
+
+    /// The running Jam, to act on it without holding the lock.
+    fn parts(&self) -> Option<Parts> {
         let slot = self.0.lock().ok()?;
         let running = slot.as_ref()?;
-        running.core.set_rules(rules);
-        status_of(&running.info, &running.core)
+        Some((
+            Arc::clone(&running.info),
+            Arc::clone(&running.core),
+            Arc::clone(&running.backend),
+        ))
     }
 
     /// Suspends or reopens the guests' additions (gitea#288).
@@ -224,15 +237,7 @@ impl JamState {
 
     /// Bans a guest (their pending tracks are removed) or lets them back in (gitea#288).
     pub async fn set_guest_banned(&self, id: u32, banned: bool) -> Option<JamStatus> {
-        let (info, core, backend) = {
-            let slot = self.0.lock().ok()?;
-            let running = slot.as_ref()?;
-            (
-                Arc::clone(&running.info),
-                Arc::clone(&running.core),
-                Arc::clone(&running.backend),
-            )
-        };
+        let (info, core, backend) = self.parts()?;
         core.set_banned(id, banned, backend.as_ref()).await;
         status_of(&info, &core)
     }

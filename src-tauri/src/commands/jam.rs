@@ -5,6 +5,7 @@ use tauri::{AppHandle, State};
 
 use super::{AppState, CmdResult, err};
 use crate::jam::relay_settings::{self, RelayChange, RelayView};
+use crate::jam::remote::RemoteState;
 use crate::jam::{JamMode, JamRules, JamState, JamStatus};
 use crate::store::Store;
 
@@ -51,13 +52,16 @@ pub async fn relay_settings() -> CmdResult<RelayView> {
 }
 
 /// Changes relay (address checked by `/healthz`), goes back to the compiled-in one or turns it off.
-/// Applies to the next Jam, and to the handoff tunnel on its next opening.
+/// Applies to the next Jam, and to the handoff tunnel at once.
 #[tauri::command]
 pub async fn set_relay_settings(
     state: State<'_, AppState>,
+    remote: State<'_, RemoteState>,
     change: RelayChange,
 ) -> CmdResult<RelayView> {
-    relay_settings::update(state.store.clone(), change).await
+    let view = relay_settings::update(state.store.clone(), change).await?;
+    remote.relay_changed();
+    Ok(view)
 }
 
 /// Starts the Jam (or returns the one that is running): address and code to give to the guests.
@@ -102,7 +106,7 @@ pub async fn set_jam_rules(
             .map_err(err)?
             .map_err(err)?;
     }
-    Ok(jam.set_rules(rules))
+    Ok(jam.set_rules(rules).await)
 }
 
 /// Suspends (`false`) or reopens guest additions, for the duration of the Jam (gitea#288).

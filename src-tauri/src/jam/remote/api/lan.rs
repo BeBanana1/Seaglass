@@ -11,8 +11,11 @@
 //! - `X-Jam-Lan` carries the key's id, checked first (a wrong one counts as a wrong code),
 //!   so a large body (handoff, history) is only read for the right key.
 //! - A request dated more than 5 min away is refused with the PC's time (409 `clock`): the
-//!   phone retries once with the offset rather than losing the remote. A nonce already seen
-//!   is refused (409 `replay`).
+//!   phone retries once with the offset rather than losing the remote, and the same request
+//!   gets no second one (#457). A nonce already seen is refused (409 `replay`).
+//! - Opening a request costs before anything is known of it: each address has its own limit
+//!   (#457), apart from the owner's, which someone replaying packets would otherwise use up. A
+//!   replayed one also counts as a wrong code.
 //! - The state stream (`GET /api/events`) cannot carry a header: the phone asks for a
 //!   single-use token through a sealed `api/events/token`, valid [`TOKEN_TTL`].
 //!
@@ -26,6 +29,7 @@ use std::time::{Duration, Instant};
 use super::{Owner, Remote};
 use crate::handoff::sealed::{self, Found, LanKey, MAX_SKEW_MS, NonceBytes, Refused, Replay};
 use crate::jam::clock::now_ms;
+use crate::jam::guard::Action;
 use crate::jam::http::Response;
 use crate::jam::server::SEALED_PATH;
 
@@ -79,9 +83,8 @@ impl Tokens {
 }
 
 /// Questions of the phones looking for this PC (#388), oldest first: each is answered once,
-/// even refused for its date. [`Replay`] forgets those, since a request that old is refused
-/// anyway; here the refusal is itself an answer, which a recorded question must not get again.
-/// Only the holders of the code can add one.
+/// even refused for its date, since that refusal is itself an answer, which a recorded question
+/// must not get again. Only the holders of the code can add one.
 #[derive(Default)]
 struct Finds(VecDeque<NonceBytes>);
 
@@ -117,6 +120,13 @@ impl Lan {
         }
     }
 
+    /// No stream asked for before now can be opened.
+    pub(super) fn forget_tokens(&self) {
+        if let Ok(mut tokens) = self.tokens.lock() {
+            tokens.0.clear();
+        }
+    }
+
     /// A new code (#270): nothing of the old one's is kept.
     pub(super) fn forget(&self) {
         if let Ok(mut cached) = self.key.lock() {
@@ -128,9 +138,7 @@ impl Lan {
         if let Ok(mut finds) = self.finds.lock() {
             *finds = Finds::default();
         }
-        if let Ok(mut tokens) = self.tokens.lock() {
-            tokens.0.clear();
-        }
+        self.forget_tokens();
     }
 }
 
@@ -192,6 +200,13 @@ impl Owner {
         }
     }
 
+    /// One more sealed call from `ip`, before opening it (#457).
+    pub(in crate::jam::remote) fn allow_sealed(&self, ip: IpAddr) -> bool {
+        self.limits
+            .lock()
+            .is_ok_and(|mut l| l.allow_address(ip, Action::Sealed, Instant::now()))
+    }
+
     /// A large sealed body is only read for the right key, and only with handoffs on (the
     /// remote control's calls are small).
     pub fn large_sealed(&self, ip: IpAddr, key_id: Option<&str>) -> bool {
@@ -211,6 +226,9 @@ impl Owner {
             Ok(key) => key,
             Err(response) => return response,
         };
+        if !self.allow_sealed(ip) {
+            return Response::error(429, "slow");
+        }
         // Right key id, unreadable packet: damaged, modified on the way, or forged by someone
         // who read the id (in clear) off the network. Counted as a failed attempt (#270), or
         // anyone could make the PC read and try to open bodies without limit.
@@ -241,7 +259,12 @@ impl Owner {
                     sealed::seal_lan_response(&key, &nonce, &answer),
                 );
             }
-            Err(Refused::Seen) => return Response::error(409, "replay"),
+            // Never the phone, which draws a nonce per request: someone sending again what they
+            // read off the network.
+            Err(Refused::Seen) => {
+                self.record_failure(ip);
+                return Response::error(409, "replay");
+            }
         }
         let served = if request.path == SEALED_PATH {
             Response::not_found()

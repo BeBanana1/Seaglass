@@ -142,16 +142,20 @@ impl Jam {
     /// and its number. A connection still attached is replaced (gitea#253): its sender
     /// goes away, which ends it, and its pending requests fail right away
     /// (the guest page retries) instead of waiting for an answer that will not come.
-    pub fn attach(&self, code: String, host_ip: IpAddr) -> (mpsc::Receiver<ToHost>, u64) {
+    ///
+    /// `None` if the Jam is closed: it may have expired since it was found (`Registry::sweep`), and
+    /// its host would then serve a Jam that no guest can reach (#457).
+    pub fn attach(&self, code: String, host_ip: IpAddr) -> Option<(mpsc::Receiver<ToHost>, u64)> {
         let (tx, rx) = mpsc::channel(HOST_QUEUE);
         let mut inner = self.lock();
+        inner.state.as_ref()?;
         inner.code = code;
         inner.host_ip = host_ip;
         inner.pending.clear();
         inner.host = Some(tx);
         inner.host_gen += 1;
         inner.disconnected_at = None;
-        (rx, inner.host_gen)
+        Some((rx, inner.host_gen))
     }
 
     /// Connection `generation` is closed: pending requests fail.
@@ -422,7 +426,7 @@ mod tests {
         let resumed = |secret: &str| registry.resume(&jam.id, secret, IP, 3).unwrap().is_some();
         assert!(!resumed("faux"));
         assert!(resumed(jam.secret()));
-        let (_rx, generation) = jam.attach("AB23CD".into(), IP);
+        let (_rx, generation) = jam.attach("AB23CD".into(), IP).unwrap();
         assert!(!resumed("faux"));
         assert!(resumed(jam.secret()));
         jam.detach(generation + 1);
@@ -435,7 +439,7 @@ mod tests {
     async fn a_new_host_connection_replaces_the_old_one() {
         let registry = Registry::default();
         let jam = registry.create("AB23CD".into(), IP, 5, 3).unwrap();
-        let (mut old, old_gen) = jam.attach("AB23CD".into(), IP);
+        let (mut old, old_gen) = jam.attach("AB23CD".into(), IP).unwrap();
         // A request is waiting on the old connection, which will no longer answer.
         let waiting = {
             let jam = Arc::clone(&jam);
@@ -446,7 +450,7 @@ mod tests {
         };
         assert!(matches!(old.recv().await, Some(ToHost::Request { .. })));
 
-        let (mut new, new_gen) = jam.attach("AB23CD".into(), OTHER);
+        let (mut new, new_gen) = jam.attach("AB23CD".into(), OTHER).unwrap();
         // It fails right away, and the old connection sees its queue close.
         assert_eq!(waiting.await.unwrap(), Err(ForwardError::Offline));
         assert!(old.recv().await.is_none());
@@ -481,7 +485,7 @@ mod tests {
         // Another address keeps its slots.
         assert!(registry.create("C".into(), OTHER, 10, 2).is_ok());
         // The host coming back from another address (resume) frees a slot of the old one.
-        let _rx = first.attach("A".into(), OTHER);
+        let _rx = first.attach("A".into(), OTHER).unwrap();
         assert!(registry.create("D".into(), IP, 10, 2).is_ok());
         assert_eq!(
             registry.create("E".into(), OTHER, 10, 2).err(),
@@ -516,7 +520,7 @@ mod tests {
         let registry = Registry::default();
         let jam = registry.create("AB23CD".into(), IP, 5, 3).unwrap();
         // Connected, but takes nothing from its queue.
-        let (_rx, _) = jam.attach("AB23CD".into(), IP);
+        let (_rx, _) = jam.attach("AB23CD".into(), IP).unwrap();
         let call = || jam.forward(IP, "/api/join".into(), None, String::new());
         let waiting = futures_util::future::join_all((0..HOST_QUEUE).map(|_| call())).await;
         assert!(waiting.iter().all(|r| *r == Err(ForwardError::Busy)));
@@ -531,7 +535,7 @@ mod tests {
     fn sweep_closes_abandoned_jams() {
         let registry = Registry::default();
         let jam = registry.create("AB23CD".into(), IP, 5, 3).unwrap();
-        let (_rx, _) = jam.attach("AB23CD".into(), IP);
+        let (_rx, _) = jam.attach("AB23CD".into(), IP).unwrap();
         let events = jam.subscribe().unwrap();
         let grace = Duration::from_secs(120);
         let life = Duration::from_secs(3600);
@@ -542,12 +546,24 @@ mod tests {
         assert!(events.has_changed().is_err());
     }
 
+    /// Found by its host, then expired before the connection is attached.
+    #[test]
+    fn a_jam_that_expired_meanwhile_is_not_resumed() {
+        let registry = Registry::default();
+        let jam = registry.create("AB23CD".into(), IP, 5, 3).unwrap();
+        let found = registry.resume(&jam.id, jam.secret(), IP, 3).unwrap();
+        let life = Duration::from_secs(3600);
+        registry.sweep(Instant::now() + life, life, life);
+        assert!(found.unwrap().attach("AB23CD".into(), IP).is_none());
+        assert!(!jam.host_online());
+    }
+
     #[test]
     fn only_the_current_connection_of_the_host_ends_the_jam() {
         let registry = Registry::default();
         let jam = registry.create("AB23CD".into(), IP, 5, 1).unwrap();
-        let (_old, old_gen) = jam.attach("AB23CD".into(), IP);
-        let (_new, new_gen) = jam.attach("AB23CD".into(), IP);
+        let (_old, old_gen) = jam.attach("AB23CD".into(), IP).unwrap();
+        let (_new, new_gen) = jam.attach("AB23CD".into(), IP).unwrap();
         registry.end(&jam, old_gen);
         assert!(registry.get(&jam.id).is_some());
         assert!(jam.host_online());
@@ -601,7 +617,7 @@ mod tests {
                 .await,
             Err(ForwardError::Offline)
         );
-        let (mut rx, _) = jam.attach("AB23CD".into(), IP);
+        let (mut rx, _) = jam.attach("AB23CD".into(), IP).unwrap();
         let host = Arc::clone(&jam);
         tokio::spawn(async move {
             if let Some(ToHost::Request { rid, client, .. }) = rx.recv().await {
@@ -627,7 +643,7 @@ mod tests {
         let registry = Registry::default();
         let jam = registry.create("AB23CD".into(), IP, 5, 3).unwrap();
         // The host stays connected (`rx` is kept) but never answers.
-        let (mut rx, _) = jam.attach("AB23CD".into(), IP);
+        let (mut rx, _) = jam.attach("AB23CD".into(), IP).unwrap();
         let call = {
             let jam = Arc::clone(&jam);
             tokio::spawn(async move {

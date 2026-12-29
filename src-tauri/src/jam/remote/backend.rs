@@ -121,7 +121,7 @@ impl Remote for AppRemote {
         let history = self
             .history
             .clone()
-            .ok_or_else(|| "historique indisponible".to_owned())?;
+            .ok_or_else(|| "no listening history".to_owned())?;
         tokio::task::spawn_blocking(move || {
             let (response, added) = crate::handoff::history::answer(&history.store, &request)
                 .map_err(|e| e.to_string())?;

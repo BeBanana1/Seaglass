@@ -14,6 +14,11 @@ use crate::i18n::tr;
 use crate::jam::remote::{self, RemoteState, RemoteStatus, TunnelSettings};
 use stored::{Keyring, RemoteSettings};
 
+/// One change at a time (#457): each reads the kept settings, acts on the server, then keeps them.
+/// Two switches flipped together would otherwise each start from the same settings, and the last one
+/// saved would bring back what the other had changed.
+static CHANGING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// Kept settings, read off the async threads (the credential store blocks).
 async fn load(state: &AppState) -> CmdResult<RemoteSettings> {
     let store = state.store.clone();
@@ -47,14 +52,17 @@ fn history(app: &AppHandle, state: &AppState) -> Option<remote::History> {
     })
 }
 
-/// Applies and keeps `settings`: the server serves what is on, and stops if nothing is.
-/// The kept code is used, or a new one is drawn.
+/// Makes `change` to the kept settings, applies and keeps them: the server serves what is on, and
+/// stops if nothing is. The kept code is used, or a new one is drawn.
 async fn apply(
     app: &AppHandle,
     state: &AppState,
     remote: &RemoteState,
-    mut settings: RemoteSettings,
+    change: impl FnOnce(&mut RemoteSettings),
 ) -> CmdResult<Option<RemoteStatus>> {
+    let _turn = CHANGING.lock().await;
+    let mut settings = load(state).await?;
+    change(&mut settings);
     let code = settings.code.clone().unwrap_or_else(remote::new_code);
     let tunnel = settings.tunnel.clone().unwrap_or_else(TunnelSettings::new);
     let status = remote
@@ -81,11 +89,7 @@ pub async fn start_remote(
     state: State<'_, AppState>,
     remote: State<'_, RemoteState>,
 ) -> CmdResult<Option<RemoteStatus>> {
-    let settings = RemoteSettings {
-        enabled: true,
-        ..load(&state).await?
-    };
-    apply(&app, &state, &remote, settings).await
+    apply(&app, &state, &remote, |s| s.enabled = true).await
 }
 
 /// Turns the remote off; the server stays if handoffs are accepted, the code stays for
@@ -96,11 +100,7 @@ pub async fn stop_remote(
     state: State<'_, AppState>,
     remote: State<'_, RemoteState>,
 ) -> CmdResult<Option<RemoteStatus>> {
-    let settings = RemoteSettings {
-        enabled: false,
-        ..load(&state).await?
-    };
-    apply(&app, &state, &remote, settings).await
+    apply(&app, &state, &remote, |s| s.enabled = false).await
 }
 
 /// "Accept transfers" (gitea#414): the linked phone can take the PC's playback or hand it
@@ -112,11 +112,7 @@ pub async fn set_handoff_accepted(
     state: State<'_, AppState>,
     remote: State<'_, RemoteState>,
 ) -> CmdResult<Option<RemoteStatus>> {
-    let settings = RemoteSettings {
-        handoff: enabled,
-        ..load(&state).await?
-    };
-    apply(&app, &state, &remote, settings).await
+    apply(&app, &state, &remote, |s| s.handoff = enabled).await
 }
 
 /// The same tunnel identity with a new key: phones holding the old one no longer get
@@ -134,6 +130,7 @@ pub async fn renew_remote_code(
     state: State<'_, AppState>,
     remote: State<'_, RemoteState>,
 ) -> CmdResult<Option<RemoteStatus>> {
+    let _turn = CHANGING.lock().await;
     let code = remote::new_code();
     let previous = load(&state).await?;
     // New tunnel key too (gitea#430): an unlinked phone no longer gets through the relay.
@@ -155,6 +152,7 @@ pub async fn open_handoff_pairing(
     state: State<'_, AppState>,
     remote: State<'_, RemoteState>,
 ) -> CmdResult<Option<RemoteStatus>> {
+    let _turn = CHANGING.lock().await;
     let previous = load(&state).await?;
     if !previous.handoff {
         return Err(tr(
@@ -179,6 +177,7 @@ pub fn restore(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
+        let _turn = CHANGING.lock().await;
         let mut settings = match load(&state).await {
             Ok(settings) => settings,
             Err(e) => {

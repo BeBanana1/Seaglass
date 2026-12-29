@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use super::{Backend, Core, backend_error};
 use crate::jam::guard::Action;
 use crate::jam::http::Response;
+use crate::tidal::models::TrackId;
 
 /// Votes for the current track, forgotten when the track changes.
 #[derive(Debug, Default)]
@@ -53,6 +54,34 @@ impl SkipVotes {
     pub fn count(&mut self, track: u64) -> (usize, u32) {
         self.sync(track);
         (self.keys.len(), self.play)
+    }
+
+    /// Track whose votes already reach `needed`, lowered since they were cast (#457): to skip, only
+    /// once.
+    fn reached(&mut self, needed: u8) -> Option<u64> {
+        let reached = !self.passed && !self.keys.is_empty();
+        if !reached || self.keys.len() < usize::from(needed) {
+            return None;
+        }
+        self.passed = true;
+        self.track
+    }
+
+    /// `track` was not skipped after all: the next vote may try again.
+    fn not_skipped(&mut self, track: u64) {
+        if self.track == Some(track) {
+            self.passed = false;
+        }
+    }
+
+    /// Takes back the vote of `key`, answered with an error: its guest will vote again.
+    fn withdraw(&mut self, track: u64, key: &str, ip: Option<IpAddr>) {
+        if self.track == Some(track)
+            && self.keys.remove(key)
+            && let Some(ip) = ip
+        {
+            self.ips.remove(&ip);
+        }
     }
 
     /// Counts the vote of `key` (and of its address, if `ip`) for `track`. A second vote by
@@ -149,21 +178,67 @@ impl Core {
             }
             Err(_) => return Response::error(502, "backend"),
         };
-        if tally.pass
-            && let Err(e) = backend.skip_by_vote().await
-        {
-            return backend_error(&e);
-        }
+        let skipped = match tally.pass {
+            true => self.pass_vote(body.track_id, backend).await,
+            false => Ok(false),
+        };
+        let skipped = match skipped {
+            Ok(skipped) => skipped,
+            Err(e) => {
+                if let Ok(mut votes) = self.skip_votes.lock() {
+                    votes.withdraw(body.track_id, key, ip);
+                }
+                return backend_error(&e);
+            }
+        };
         self.refresh.notify_one();
         Response::json(
             200,
             &serde_json::json!({
                 "votes": tally.votes,
                 "needed": rules.skip_votes,
-                "skipped": tally.pass,
+                "skipped": skipped,
                 "play": play,
             }),
         )
+    }
+
+    /// Skips `track`, whose votes reached the threshold; true if it was skipped.
+    async fn pass_vote<B: Backend>(&self, track: u64, backend: &B) -> Result<bool, String> {
+        let skipped = backend.skip_by_vote(TrackId(track)).await;
+        if !matches!(skipped, Ok(true))
+            && let Ok(mut votes) = self.skip_votes.lock()
+        {
+            votes.not_skipped(track);
+        }
+        skipped
+    }
+
+    /// After a change of rules: the current track is skipped if its votes are now enough.
+    pub async fn apply_votes<B: Backend>(&self, backend: &B) {
+        let rules = self.rules();
+        if !rules.skip_vote {
+            return;
+        }
+        let snapshot = match backend.state().await {
+            Ok(snapshot) => snapshot,
+            Err(e) => return tracing::warn!("Jam: {e}"),
+        };
+        let Some(now) = snapshot.now.as_ref().map(|t| t.id.0) else {
+            return;
+        };
+        if snapshot.jam_game().is_some() {
+            return;
+        }
+        let track = self.skip_votes.lock().ok().and_then(|mut votes| {
+            votes.sync(now);
+            votes.reached(rules.skip_votes)
+        });
+        let Some(track) = track else { return };
+        if let Err(e) = self.pass_vote(track, backend).await {
+            tracing::warn!("Jam: {e}");
+        }
+        self.refresh.notify_one();
     }
 }
 

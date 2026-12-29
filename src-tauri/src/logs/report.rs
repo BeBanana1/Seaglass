@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::file::{OLD_LOG_FILE, redact, tail};
+use super::file::{redact, tail};
 
 /// Written at the time of the crash; this name is reused by `CrashLog.kt`.
 pub const CRASH_FILE: &str = "crash.txt";
@@ -74,14 +74,14 @@ fn utc(time: SystemTime) -> String {
 }
 
 /// At startup, after the log rotation: true if the previous launch crashed,
-/// its report then being in `last-crash.txt`.
-pub fn collect(dir: &Path, system_exit: Option<&str>) -> bool {
+/// its report then being in `last-crash.txt`. `log`: name of the file with that launch's lines.
+pub fn collect(dir: &Path, system_exit: Option<&str>, log: &str) -> bool {
     let crash_path = dir.join(CRASH_FILE);
     let crash = fs::read_to_string(&crash_path).ok();
     if crash.is_none() && system_exit.is_none() {
         return false;
     }
-    let log = tail(&dir.join(OLD_LOG_FILE), TAIL_LINES);
+    let log = tail(&dir.join(log), TAIL_LINES);
     let report = build(crash.as_deref(), system_exit, log.as_deref());
     if let Err(e) = fs::write(dir.join(REPORT_FILE), report) {
         tracing::warn!("crash report not saved: {e}");
@@ -126,6 +126,7 @@ pub fn last(dir: &Path) -> Option<String> {
 mod tests {
     use std::time::Duration;
 
+    use super::super::file::OLD_LOG_FILE;
     use super::*;
 
     #[test]
@@ -151,17 +152,17 @@ mod tests {
     fn collect_moves_crash_into_report() {
         let dir = std::env::temp_dir().join(format!("seaglass-crash-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
-        assert!(!collect(&dir, None));
+        assert!(!collect(&dir, None, OLD_LOG_FILE));
         fs::write(dir.join(CRASH_FILE), "boom").unwrap();
         fs::write(dir.join(OLD_LOG_FILE), "avant\n").unwrap();
-        assert!(collect(&dir, None));
+        assert!(collect(&dir, None, OLD_LOG_FILE));
         assert!(!dir.join(CRASH_FILE).exists());
         let report = last(&dir).unwrap();
         assert!(
             report.contains("boom") && report.contains("avant"),
             "{report}"
         );
-        assert!(!collect(&dir, None));
+        assert!(!collect(&dir, None, OLD_LOG_FILE));
         fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -87,8 +87,15 @@ impl Backend for AppBackend {
             .map_err(|_| stopped())
     }
 
-    async fn skip_by_vote(&self) -> Result<(), String> {
-        self.player.send(Cmd::Next).await.map_err(|_| stopped())?;
+    async fn skip_by_vote(&self, track: TrackId) -> Result<bool, String> {
+        let (skipped, answer) = oneshot::channel();
+        self.player
+            .send(Cmd::SkipTrack { id: track, skipped })
+            .await
+            .map_err(|_| stopped())?;
+        if !answer.await.map_err(|_| stopped())? {
+            return Ok(false);
+        }
         tracing::info!("Jam: track skipped by the guests' vote");
         #[derive(Clone, Serialize)]
         struct Toast {
@@ -105,7 +112,7 @@ impl Backend for AppBackend {
         if let Err(e) = self.app.emit("toast", toast) {
             tracing::warn!("Jam: {e}");
         }
-        Ok(())
+        Ok(true)
     }
 
     async fn state(&self) -> Result<Snapshot, String> {

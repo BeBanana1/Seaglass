@@ -67,6 +67,28 @@ async fn a_queue_row_is_played_only_if_it_is_still_that_track() {
     assert_eq!(rig.shown(), Some(3));
 }
 
+/// The guests' vote (#457) skips the track they voted for, never the one that follows it.
+#[tokio::test]
+async fn a_vote_skips_only_the_track_it_was_for() {
+    async fn skip(rig: &mut Rig, id: u64) -> bool {
+        let (skipped, answer) = oneshot::channel();
+        let id = TrackId(id);
+        rig.cmd(Cmd::SkipTrack { id, skipped }).await;
+        answer.await.unwrap()
+    }
+    let mut rig = Rig::playing(&[1, 2]).await;
+    // The host changed track while the last vote was on its way.
+    rig.cmd(Cmd::Next).await;
+    assert!(!skip(&mut rig, 1).await);
+    rig.resolve().await;
+    assert_eq!(rig.shown(), Some(2));
+    assert!(!skip(&mut rig, 2).await, "nothing after it");
+    rig.cmd(Cmd::AddToQueue(TrackId(3))).await;
+    assert!(skip(&mut rig, 2).await);
+    rig.resolve().await;
+    assert_eq!(rig.shown(), Some(3));
+}
+
 #[tokio::test]
 async fn previous_restarts_the_track_then_goes_back() {
     let mut rig = Rig::playing(&[1, 2]).await;

@@ -401,6 +401,37 @@ async fn events_push_the_player_state() {
 #[tokio::test]
 async fn a_new_code_closes_the_state_streams() {
     let (addr, site) = start().await;
+    let stream = open_stream(addr).await;
+    site.owner.set_code("ZZ23CDEF45GH".into());
+    assert!(closes(stream).await, "the stream stayed open");
+}
+
+/// So does turning the remote control off (#457), handoffs still on: the PC's state stays there.
+#[tokio::test]
+async fn turning_the_remote_off_closes_the_state_streams() {
+    let (addr, site) = start().await;
+    let token = post(addr, "/api/events/token", "").await.1;
+    let token: serde_json::Value = serde_json::from_str(&token).unwrap();
+    let token = token["token"].as_str().unwrap();
+    let events = format!("/api/events?token={token}");
+
+    let stream = open_stream(addr).await;
+    site.owner.set_features(true, true);
+    site.owner.set_features(false, true);
+    assert!(closes(stream).await, "the stream stayed open");
+    for path in [events.as_str(), &format!("/api/events?code={CODE}")] {
+        assert_eq!(call(addr, "GET", path, "", "").await.0, 404);
+    }
+    // Back on: what was asked for before is worth nothing.
+    site.owner.set_features(true, true);
+    assert_eq!(call(addr, "GET", &events, "", "").await.0, 401);
+    drop(open_stream(addr).await);
+}
+
+type Lines = tokio::io::Lines<BufReader<TcpStream>>;
+
+/// State stream that has received its first state.
+async fn open_stream(addr: SocketAddr) -> Lines {
     let mut s = TcpStream::connect(addr).await.unwrap();
     let req = format!("GET /api/events?code={CODE} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
     s.write_all(req.as_bytes()).await.unwrap();
@@ -412,15 +443,16 @@ async fn a_new_code_closes_the_state_streams() {
             .unwrap()
             .unwrap();
         if line.starts_with("data: ") {
-            break;
+            return lines;
         }
     }
-    site.owner.set_code("ZZ23CDEF45GH".into());
-    let ended = tokio::time::timeout(Duration::from_secs(5), async {
-        while let Ok(Some(_)) = lines.next_line().await {}
-    })
-    .await;
-    assert!(ended.is_ok(), "the stream stayed open");
+}
+
+async fn closes(mut lines: Lines) -> bool {
+    let ended = async { while let Ok(Some(_)) = lines.next_line().await {} };
+    tokio::time::timeout(Duration::from_secs(5), ended)
+        .await
+        .is_ok()
 }
 
 #[tokio::test]

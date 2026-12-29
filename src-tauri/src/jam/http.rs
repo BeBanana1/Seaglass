@@ -130,7 +130,8 @@ pub fn parse_head(raw: &[u8]) -> Option<Head> {
     };
     let target = first.next()?;
     let version = first.next()?;
-    if !target.starts_with('/') || !version.starts_with("HTTP/1.") {
+    let known = matches!(version, "HTTP/1.0" | "HTTP/1.1") && first.next().is_none();
+    if !known || !target.starts_with('/') {
         return None;
     }
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
@@ -316,6 +317,15 @@ mod tests {
         assert!(parse_head(b"GET\r\n\r\n").is_none());
         assert!(parse_head(b"GET relative HTTP/1.1\r\n\r\n").is_none());
         assert!(parse_head(b"GET / SPDY\r\n\r\n").is_none());
+        for line in [
+            "GET / HTTP/1.2",
+            "GET / HTTP/1.1 x",
+            "GET / HTTP/1.1 ",
+            "GET  / HTTP/1.1",
+        ] {
+            let head = format!("{line}\r\nHost: 127.0.0.1\r\n\r\n");
+            assert!(parse_head(head.as_bytes()).is_none(), "{line}");
+        }
         assert!(
             parse_head(b"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: x\r\n\r\n")
                 .is_none()

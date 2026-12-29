@@ -8,6 +8,7 @@
 //! 0.4.85). Beyond that, the relay opens a new Jam: the address changes and the UI is told.
 //! Stopped by the host, the Jam is closed on the relay instead of waiting there (#410).
 
+use std::fmt;
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 use std::time::Duration;
@@ -35,11 +36,19 @@ const MAX_BACKOFF: Duration = Duration::from_secs(30);
 const MAX_RELAY_MESSAGE: usize = 256 * 1024;
 const MAX_INFLIGHT_REQUESTS: usize = 32;
 
-#[derive(Debug, Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct RelayConfig {
     /// `wss://…/host` (or `ws://` for a local test relay).
     pub url: String,
     pub key: String,
+}
+
+impl fmt::Debug for RelayConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RelayConfig")
+            .field("url", &self.url)
+            .finish_non_exhaustive()
+    }
 }
 
 impl RelayConfig {
@@ -102,6 +111,15 @@ where
             Ok(Some(Ok(_))) => {}
         }
     }
+}
+
+/// Ticks of a connection that has just opened, the first one after `period`. One that comes late
+/// (computer asleep, long send) pushes back the next ones instead of being followed by all those
+/// missed.
+pub(super) fn ticks(period: Duration) -> tokio::time::Interval {
+    let mut ticks = tokio::time::interval_at(Instant::now() + period, period);
+    ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    ticks
 }
 
 /// What the connection announces to `JamState` (address, state for the UI).
@@ -307,7 +325,7 @@ async fn session<B: Backend>(
     let (replies, mut outbox) = mpsc::channel::<FromHost>(64);
     let slots = Arc::new(Semaphore::new(MAX_INFLIGHT_REQUESTS));
     let mut push = tokio::time::interval(PUSH_INTERVAL);
-    let mut ping = tokio::time::interval(PING_INTERVAL);
+    let mut ping = ticks(PING_INTERVAL);
     let mut last_seen = Instant::now();
     let mut last_state = String::new();
     if let Some(rx) = changes.as_mut() {
@@ -576,7 +594,7 @@ mod tests {
             match receive(&mut relay).await {
                 FromHost::Response { rid, status, body } => {
                     assert_eq!((rid, status), (7, 200));
-                    assert_eq!(body, r#"{"ok":true}"#);
+                    assert!(body.contains(r#""ok":true"#), "{body}");
                     answered = true;
                 }
                 FromHost::State { data } => {
