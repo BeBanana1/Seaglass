@@ -175,20 +175,25 @@ Step "website -> $dest"
 $ssh = Split-SshDestination $dest
 if ($ssh) {
     $sshHost, $remotePath = $ssh
-    # One tar stream per group over a single ssh connection each. Through cmd: Windows
-    # PowerShell 5.1 would re-encode the binary stream between two native programs. Windows'
-    # own tar (#271): a GNU tar found first in `PATH` (Git, MSYS2) reads `G:\…` as a remote
-    # host.
-    foreach ($group in @($assets, $pages)) {
-        $list = Join-Path $env:TEMP "seaglass-site-files-$PID.txt"
-        try {
-            [IO.File]::WriteAllLines($list, [string[]]$group)
-            cmd /c "`"%SystemRoot%\System32\tar.exe`" -C `"$dist`" -cf - -T `"$list`" | ssh $sshHost `"mkdir -p '$remotePath' && tar -C '$remotePath' -xf -`""
-            $code = $LASTEXITCODE
-        } finally {
-            Remove-Item $list -ErrorAction SilentlyContinue
+    # One archive per group, sent over a single ssh connection each. Written to a file first, both
+    # before anything is sent (#423): piped into ssh, a tar that could not read a file went
+    # unnoticed, and pages could go online without it. Windows' own tar (#271): a GNU tar found
+    # first in `PATH` (Git, MSYS2) reads `G:\…` as a remote host.
+    $list = Join-Path $env:TEMP "seaglass-site-files-$PID.txt"
+    $archives = @('assets', 'pages' | ForEach-Object { Join-Path $env:TEMP "seaglass-site-$_-$PID.tar" })
+    try {
+        foreach ($i in 0, 1) {
+            [IO.File]::WriteAllLines($list, [string[]]@($assets, $pages)[$i])
+            & "$env:SystemRoot\System32\tar.exe" -C $dist -cf $archives[$i] -T $list
+            if ($LASTEXITCODE -ne 0) { Fail "could not read every file of $dist, nothing was sent" }
         }
-        if ($code -ne 0) { Fail "copy to the server failed" }
+        foreach ($archive in $archives) {
+            # Through cmd: Windows PowerShell 5.1 has no `<`, and would re-encode a binary stream.
+            cmd /c "ssh $sshHost `"mkdir -p '$remotePath' && tar -C '$remotePath' -xf -`" < `"$archive`""
+            if ($LASTEXITCODE -ne 0) { Fail "copy to the server failed" }
+        }
+    } finally {
+        Remove-Item (@($list) + $archives) -ErrorAction SilentlyContinue
     }
     ssh -n $sshHost "find '$remotePath' -type d -exec chmod 755 {} + && find '$remotePath' -type f -exec chmod 644 {} +"
     if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
