@@ -144,10 +144,18 @@ async fn download(url: &str) -> Result<Vec<u8>, String> {
     let text = |e: reqwest::Error| e.to_string();
     let answer = http_client()?.get(url).send().await.map_err(text)?;
     let mut answer = answer.error_for_status().map_err(text)?;
+    let too_large = || "too large".to_owned();
+    if answer
+        .content_length()
+        .is_some_and(|n| n > MAX_COVER as u64)
+    {
+        return Err(too_large());
+    }
+    // The length may not be announced.
     let mut image = Vec::new();
     while let Some(chunk) = answer.chunk().await.map_err(text)? {
         if image.len() + chunk.len() > MAX_COVER {
-            return Err("too large".to_owned());
+            return Err(too_large());
         }
         image.extend_from_slice(&chunk);
     }
@@ -282,7 +290,9 @@ fn artwork(image: &[u8]) -> Option<Retained<MPMediaItemArtwork>> {
         let image: Option<Retained<AnyObject>> = msg_send![image, initWithData: &*data];
         let image = image?;
         let size: NSSize = msg_send![&*image, size];
-        if size.width <= 0.0 || size.height <= 0.0 {
+        // Said this way round, a size that is not a number is refused too.
+        let drawable = size.width > 0.0 && size.height > 0.0;
+        if !drawable {
             return None;
         }
         let handler = RcBlock::new(move |_: NSSize| Retained::autorelease_return(image.clone()));

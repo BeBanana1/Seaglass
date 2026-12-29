@@ -37,9 +37,9 @@
   // On their own: `player.state` changes 4 times per second, these two almost never.
   const repeat = $derived(player.state.repeat);
   const blindTest = $derived(player.state.blindTest);
-  /** Next track (#444), if the setting shows it. */
+  /** Next track (#444), if the setting shows it. A click on it opens the queue. */
   const next = $derived(
-    ui.settings.showNextTrack ? nextInBar(queue.view, repeat, blindTest) : null,
+    signedIn && ui.settings.showNextTrack ? nextInBar(queue.view, repeat, blindTest) : null,
   );
 </script>
 
@@ -51,12 +51,17 @@
   <footer class="panel">
     <div class="now">
       {#if track}
-        <button class="cover" onclick={onOpenNowPlaying} title={t.player.openNowPlaying}>
+        <button
+          class="cover"
+          onclick={onOpenNowPlaying}
+          disabled={!signedIn}
+          title={t.player.openNowPlaying}
+        >
           {#if track.album.coverUrl}<img src={coverSmall(track.album)} alt="" />{/if}
           <span class="expand"><Icon name="add" size={14} /></span>
         </button>
         <div class="meta">
-          {#if track.album.id > 0}
+          {#if signedIn && track.album.id > 0}
             <button
               class="title link"
               onclick={() => go({ name: "album", id: track.album.id })}
@@ -70,7 +75,7 @@
           <span class="sub">
             <!-- Artists without a page have no id (0), sometimes several on one track (#348). -->
             {#each track.artists as artist, i (`${i}-${artist.id}`)}
-              {#if i > 0},&nbsp;{/if}{#if artist.id > 0}<button
+              {#if i > 0},&nbsp;{/if}{#if signedIn && artist.id > 0}<button
                   class="link"
                   onclick={() => go({ name: "artist", id: artist.id })}
                 >
@@ -109,7 +114,12 @@
       {#if ui.settings.theme === "studio"}
         <div class="signal-full"><SignalPath dense /></div>
       {/if}
-      <button class="signal-chip" onclick={onOpenNowPlaying} title={t.player.signalPath}>
+      <button
+        class="signal-chip"
+        onclick={onOpenNowPlaying}
+        disabled={!signedIn}
+        title={t.player.signalPath}
+      >
         <SignalPath compact />
       </button>
       <SuggestionsButton />
@@ -187,7 +197,7 @@
     transition: transform 0.3s;
   }
 
-  .cover:hover img {
+  .cover:hover:not(:disabled) img {
     transform: scale(1.06);
   }
 
@@ -206,7 +216,7 @@
     transition: opacity var(--motion-fast);
   }
 
-  .cover:hover .expand {
+  .cover:hover:not(:disabled) .expand {
     opacity: 1;
   }
 

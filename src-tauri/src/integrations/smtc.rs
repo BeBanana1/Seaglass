@@ -205,10 +205,10 @@ impl Session {
     fn set_media(&self, media: Option<&MediaInfo>) -> windows::core::Result<()> {
         let updater = self.smtc.DisplayUpdater()?;
         let Some(m) = media else {
-            // Only what is being prepared is cleared, type included: without `Update`, Windows keeps
-            // showing the last track (#459).
+            // Only what is being prepared is cleared: without `Update`, Windows keeps showing the
+            // last track (#459). The type goes too, and stays so: with `Music`, it would show a
+            // track without a title.
             updater.ClearAll()?;
-            updater.SetType(MediaPlaybackType::Music)?;
             return updater.Update();
         };
         updater.SetType(MediaPlaybackType::Music)?;

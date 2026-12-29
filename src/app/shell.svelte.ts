@@ -54,7 +54,8 @@ export class Shell {
   nowPlayingOpen = $state(false);
   /** Driving mode (gitea#193, Android): full screen above everything else. */
   driveOpen = $state(false);
-  /** "Now playing" opened from the Android notification (gitea#240): the page below is any page. */
+  /** "Now playing" opened from the Android notification (gitea#240): the page below is any page.
+   *  Cleared by `App.svelte` as soon as the view closes, whatever closes it. */
   nowPlayingFromOutside = false;
   /** Android: hides the mini player and the navigation while typing. */
   readonly typing = new Typing();
