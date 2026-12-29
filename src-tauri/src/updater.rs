@@ -202,15 +202,13 @@ async fn check(
         .updater_builder()
         .endpoints(vec![url])
         .map_err(|e| e.to_string())?;
-    // The installer closes the app through `std::process::exit`: the queue must be saved
-    // (gitea#260) and mpv stopped before.
+    // The installer closes the app through `std::process::exit`: what an exit does (queue saved,
+    // gitea#260, mpv stopped, Jam closed, #449) must be done before. Nothing is left to do of it
+    // when the update is installed on exit.
     let mpv = Arc::clone(mpv);
     let handle = app.clone();
     let updater = builder
-        .on_before_exit(move || {
-            crate::flush_player(&handle);
-            mpv.kill();
-        })
+        .on_before_exit(move || crate::put_away(&handle, &mpv))
         .build()
         .map_err(|e| e.to_string())?;
 
