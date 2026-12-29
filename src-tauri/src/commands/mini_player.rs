@@ -1,17 +1,28 @@
 //! Desktop mini player (gitea#384): a small borderless window, optionally always on top,
 //! that replaces the main window while it is open. It loads the same UI, which recognizes
 //! itself by its window label and only displays `player-state` and sends the player
-//! commands. The position and "always on top" are kept in the SQLite
+//! commands. The position, "always on top" and the lyrics area are kept in the SQLite
 //! settings, read and written off the async workers and the main thread (#269).
+//!
+//! The lyrics (#477) make the window taller, on the side where there is room (`placement.rs`): the
+//! controls stay where they are on the screen, and their position is the one kept.
 //!
 //! Closing the mini player (its button, Alt+F4) shows the main window again; showing the
 //! main window again (notification area, relaunching the app) closes the mini player
 //! (`tray::show_main`). The two are never visible together.
 
-use std::sync::{Mutex, PoisonError};
+mod placement;
+
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, LogicalSize, LogicalUnit, Manager, PhysicalPosition, PixelUnit, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder, WindowSizeConstraints,
+};
+
+pub use placement::LyricsSide;
+use placement::{Area, WIDTH, corner, height, offset, screen_of, side};
 
 use super::{AppState, CmdResult, err};
 use crate::integrations::tray;
@@ -19,25 +30,30 @@ use crate::integrations::tray;
 /// Window label, used by `capabilities/mini.json` and the UI.
 pub const LABEL: &str = "mini";
 const KEY: &str = "mini_player";
-/// Logical window size: the mini player's UI is drawn for it.
-const WIDTH: f64 = 360.0;
-const HEIGHT: f64 = 112.0;
-/// Gap from the screen's bottom right corner on first open (above the
-/// taskbar).
-const MARGIN_X: f64 = 24.0;
-const MARGIN_Y: f64 = 72.0;
-/// Top strip of the window that must stay on a screen so that it can be grabbed.
-const GRIP: i32 = 40;
+/// Side of the lyrics, sent to the page.
+const LYRICS_EVENT: &str = "mini-player-lyrics";
+/// GTK ignores the size given to a window that is not resizable, and opens it 200 px tall (#477).
+/// There, the window is resizable between two equal limits, on X11 and on Wayland.
+const HELD_BY_LIMITS: bool = cfg!(target_os = "linux");
 
 /// Serializes the read-modify-save of the prefs: the position and "always on top" are saved
 /// from different threads (#269).
 static PREFS: Mutex<()> = Mutex::new(());
 
+/// Lyrics open in the window, `None` while they are closed.
+static LYRICS: Mutex<Option<LyricsSide>> = Mutex::new(None);
+
+fn lyrics() -> MutexGuard<'static, Option<LyricsSide>> {
+    LYRICS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct MiniPrefs {
     on_top: bool,
-    /// Top left corner in physical pixels, `None` before the first close.
+    /// Lyrics area open (#477).
+    lyrics: bool,
+    /// Top left corner of the controls in physical pixels, `None` before the first close.
     position: Option<(i32, i32)>,
 }
 
@@ -46,49 +62,10 @@ impl Default for MiniPrefs {
         // Always on top by default: that is the expected use of a mini player.
         Self {
             on_top: true,
+            lyrics: false,
             position: None,
         }
     }
-}
-
-/// Rectangle of a screen in physical pixels.
-#[derive(Debug, Clone, Copy)]
-struct Area {
-    x: i32,
-    y: i32,
-    w: i32,
-    h: i32,
-}
-
-impl Area {
-    fn of(monitor: &Monitor) -> Self {
-        let (p, s) = (monitor.position(), monitor.size());
-        Self {
-            x: p.x,
-            y: p.y,
-            w: i32::try_from(s.width).unwrap_or(i32::MAX),
-            h: i32::try_from(s.height).unwrap_or(i32::MAX),
-        }
-    }
-
-    fn contains(self, x: i32, y: i32) -> bool {
-        x >= self.x && x < self.x + self.w && y >= self.y && y < self.y + self.h
-    }
-}
-
-/// Position kept only if the top of the window lands on a screen: an unplugged screen,
-/// or a minimized window (-32000 on Windows), would leave it out of view.
-/// Pure logic, tested.
-fn reachable(pos: (i32, i32), screens: &[Area]) -> bool {
-    let (x, y) = (pos.0.saturating_add(GRIP), pos.1.saturating_add(GRIP / 2));
-    screens.iter().any(|s| s.contains(x, y))
-}
-
-/// Bottom right corner of the screen, in physical pixels. Pure logic, tested.
-fn corner(screen: Area, scale: f64) -> (i32, i32) {
-    let w = ((WIDTH + MARGIN_X) * scale).round() as i32;
-    let h = ((HEIGHT + MARGIN_Y) * scale).round() as i32;
-    (screen.x + screen.w - w, screen.y + screen.h - h)
 }
 
 fn load(app: &AppHandle) -> MiniPrefs {
@@ -129,19 +106,57 @@ fn save(app: &AppHandle, prefs: &MiniPrefs) {
     }
 }
 
-/// Window position on open: the kept one if it is still on a screen,
-/// otherwise the bottom right corner of the main window's screen.
-fn place(app: &AppHandle, saved: Option<(i32, i32)>) -> Option<(i32, i32)> {
+/// Position of the controls on open, and the scale of their screen: the kept one if it is still
+/// on a screen, otherwise the bottom right corner of the main window's screen.
+fn place(app: &AppHandle, saved: Option<(i32, i32)>) -> Option<((i32, i32), f64)> {
     let monitors = app.available_monitors().ok()?;
     let screens: Vec<Area> = monitors.iter().map(Area::of).collect();
-    if let Some(pos) = saved.filter(|p| reachable(*p, &screens)) {
-        return Some(pos);
+    if let Some((pos, i)) = saved.and_then(|p| Some((p, screen_of(p, &screens)?))) {
+        return Some((pos, monitors[i].scale_factor()));
     }
     let monitor = app
         .get_webview_window("main")
         .and_then(|main| main.current_monitor().ok().flatten())
         .or_else(|| app.primary_monitor().ok().flatten())?;
-    Some(corner(Area::of(&monitor), monitor.scale_factor()))
+    let scale = monitor.scale_factor();
+    Some((corner(Area::of(&monitor), scale), scale))
+}
+
+/// Side on which the lyrics open around controls at this position.
+fn side_at(app: &AppHandle, controls: (i32, i32), scale: f64) -> LyricsSide {
+    if grows_downwards_only() {
+        return LyricsSide::Below;
+    }
+    let monitors = app.available_monitors().unwrap_or_default();
+    let screens: Vec<Area> = monitors.iter().map(Area::of).collect();
+    screen_of(controls, &screens).map_or(LyricsSide::Below, |i| {
+        side(controls.1, Area::usable(&monitors[i]), scale)
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn grows_downwards_only() -> bool {
+    let var = |name| std::env::var(name).ok();
+    placement::on_wayland(
+        var("GDK_BACKEND").as_deref(),
+        var("WAYLAND_DISPLAY").as_deref(),
+    )
+}
+
+#[cfg(not(target_os = "linux"))]
+fn grows_downwards_only() -> bool {
+    false
+}
+
+/// The same minimum and maximum: see `HELD_BY_LIMITS`.
+fn limits(height: f64) -> WindowSizeConstraints {
+    let px = |v| Some(PixelUnit::Logical(LogicalUnit::new(v)));
+    WindowSizeConstraints {
+        min_width: px(WIDTH),
+        max_width: px(WIDTH),
+        min_height: px(height),
+        max_height: px(height),
+    }
 }
 
 /// Opens the mini player (or brings it to the front) and hides the main window. Call it
@@ -155,17 +170,28 @@ async fn open(app: &AppHandle) -> tauri::Result<()> {
         mini.set_focus()?;
     } else {
         let prefs = read(app).await;
-        let mini = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::default())
+        let placed = place(app, prefs.position);
+        let open = prefs.lyrics.then(|| {
+            placed.map_or(LyricsSide::Below, |(controls, scale)| {
+                side_at(app, controls, scale)
+            })
+        });
+        // Before the window: its page asks for it as soon as it loads.
+        *lyrics() = open;
+        let mut mini = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::default())
             .title("Seaglass")
-            .inner_size(WIDTH, HEIGHT)
-            .resizable(false)
+            .inner_size(WIDTH, height(open))
+            .resizable(HELD_BY_LIMITS)
             .maximizable(false)
             .decorations(false)
             .always_on_top(prefs.on_top)
-            .visible(false)
-            .build()?;
-        if let Some((x, y)) = place(app, prefs.position) {
-            mini.set_position(PhysicalPosition::new(x, y))?;
+            .visible(false);
+        if HELD_BY_LIMITS {
+            mini = mini.inner_size_constraints(limits(height(open)));
+        }
+        let mini = mini.build()?;
+        if let Some(((x, y), scale)) = placed {
+            mini.set_position(PhysicalPosition::new(x, y - offset(open, scale)))?;
         }
         mini.show()?;
         mini.set_focus()?;
@@ -175,6 +201,68 @@ async fn open(app: &AppHandle) -> tauri::Result<()> {
         crate::integrations::page_visibility::sync(&main);
     }
     Ok(())
+}
+
+/// Opens or closes the lyrics around the controls, which do not move on the screen. On the main
+/// thread, so that nothing comes between the size and the position.
+fn show_lyrics(mini: &WebviewWindow, open: bool) -> tauri::Result<()> {
+    let mut lyrics = lyrics();
+    if lyrics.is_some() == open {
+        return Ok(());
+    }
+    let scale = mini.scale_factor()?;
+    let (x, y) = controls(mini.outer_position()?, *lyrics, scale);
+    let next = open.then(|| side_at(mini.app_handle(), (x, y), scale));
+    // The page first: it attaches the controls to the edge that stays, so that they do not jump
+    // when the window changes.
+    mini.emit_to(LABEL, LYRICS_EVENT, next)?;
+    // What the page now shows, even if the window did not follow: the button must still work.
+    *lyrics = next;
+    let size = LogicalSize::new(WIDTH, height(next));
+    reshape(mini, (x, y - offset(next, scale)), size)
+}
+
+/// One `SetWindowPos` for both: with `set_size` then `set_position`, closing the lyrics above showed
+/// the smaller window at its former place for a frame.
+#[cfg(windows)]
+fn reshape(mini: &WebviewWindow, (x, y): (i32, i32), size: LogicalSize<f64>) -> tauri::Result<()> {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetWindowPos,
+    };
+
+    let size = size.to_physical::<i32>(mini.scale_factor()?);
+    // The shadow of a window without decorations counts in its outer size.
+    let (outer, inner) = (
+        mini.outer_size()?.cast::<i32>(),
+        mini.inner_size()?.cast::<i32>(),
+    );
+    let w = size.width + outer.width - inner.width;
+    let h = size.height + outer.height - inner.height;
+    let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER;
+    // SAFETY: plain call on the window's own thread, with the handle Tauri just gave.
+    unsafe { SetWindowPos(mini.hwnd()?, None, x, y, w, h, flags) }
+        .map_err(|e| tauri::Error::Io(e.into()))
+}
+
+#[cfg(not(windows))]
+fn reshape(mini: &WebviewWindow, (x, y): (i32, i32), size: LogicalSize<f64>) -> tauri::Result<()> {
+    let to = PhysicalPosition::new(x, y);
+    // macOS: after the size in any case, it keeps the bottom left corner of the window. X11: only
+    // when needed, some window managers do not report the position they were given.
+    let moves = cfg!(target_os = "macos") || mini.outer_position()? != to;
+    if HELD_BY_LIMITS {
+        mini.set_size_constraints(limits(size.height))?;
+    }
+    mini.set_size(size)?;
+    if moves {
+        mini.set_position(to)?;
+    }
+    Ok(())
+}
+
+/// Top left corner of the controls in a window at this position.
+fn controls(window: PhysicalPosition<i32>, lyrics: Option<LyricsSide>, scale: f64) -> (i32, i32) {
+    (window.x, window.y + offset(lyrics, scale))
 }
 
 /// Opening from the notification area menu, which runs on the main thread.
@@ -191,8 +279,9 @@ pub fn open_in_background(app: &AppHandle) {
 /// position is kept, off the main thread, and the main window comes back.
 pub(crate) fn on_close_requested(window: &tauri::Window) {
     let app = window.app_handle();
-    let (position, kept) = (window.outer_position(), app.clone());
-    tauri::async_runtime::spawn_blocking(move || remember_position(&kept, position));
+    let position = window.outer_position();
+    let (scale, kept) = (window.scale_factor(), app.clone());
+    tauri::async_runtime::spawn_blocking(move || remember_position(&kept, position, scale));
     tray::reveal_main(app);
 }
 
@@ -201,15 +290,20 @@ pub(crate) fn on_close_requested(window: &tauri::Window) {
 /// process ends after this.
 pub(crate) fn on_exit(app: &AppHandle) {
     if let Some(mini) = app.get_webview_window(LABEL) {
-        remember_position(app, mini.outer_position());
+        remember_position(app, mini.outer_position(), mini.scale_factor());
     }
 }
 
-fn remember_position(app: &AppHandle, position: tauri::Result<PhysicalPosition<i32>>) {
-    let Ok(p) = position else {
+fn remember_position(
+    app: &AppHandle,
+    position: tauri::Result<PhysicalPosition<i32>>,
+    scale: tauri::Result<f64>,
+) {
+    let (Ok(position), Ok(scale)) = (position, scale) else {
         return;
     };
-    update(app, |prefs| prefs.position = Some((p.x, p.y)));
+    let controls = controls(position, *lyrics(), scale);
+    update(app, |prefs| prefs.position = Some(controls));
 }
 
 #[tauri::command]
@@ -241,54 +335,53 @@ pub async fn set_mini_player_on_top(app: AppHandle, on_top: bool) -> CmdResult<b
     Ok(on_top)
 }
 
+/// Lyrics area of the window: its side, `null` while closed.
+#[tauri::command]
+pub async fn mini_player_lyrics() -> CmdResult<Option<LyricsSide>> {
+    Ok(*lyrics())
+}
+
+/// Opens or closes the lyrics area; its side comes back through `mini-player-lyrics`.
+#[tauri::command]
+pub async fn set_mini_player_lyrics(app: AppHandle, open: bool) -> CmdResult<()> {
+    if let Some(mini) = app.get_webview_window(LABEL) {
+        let window = mini.clone();
+        mini.run_on_main_thread(move || {
+            if let Err(e) = show_lyrics(&window, open) {
+                tracing::warn!("mini player lyrics not shown: {e}");
+            }
+        })
+        .map_err(err)?;
+    }
+    tauri::async_runtime::spawn_blocking(move || update(&app, |prefs| prefs.lyrics = open))
+        .await
+        .map_err(err)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const LEFT: Area = Area {
-        x: -1920,
-        y: 0,
-        w: 1920,
-        h: 1080,
-    };
-    const MAIN: Area = Area {
-        x: 0,
-        y: 0,
-        w: 2560,
-        h: 1440,
-    };
-
     #[test]
-    fn saved_position_must_stay_on_a_screen() {
-        assert!(reachable((100, 100), &[MAIN]));
-        assert!(reachable((-1000, 500), &[LEFT, MAIN]));
-        // Left screen unplugged: the window would be out of view.
-        assert!(!reachable((-1000, 500), &[MAIN]));
-        // Window minimized on Windows.
-        assert!(!reachable((-32000, -32000), &[LEFT, MAIN]));
-        // Only a bit of the right edge shows: too little to grab.
-        assert!(!reachable((2550, 100), &[MAIN]));
-        assert!(!reachable((i32::MAX, i32::MAX), &[MAIN]));
-    }
-
-    #[test]
-    fn first_opening_goes_to_the_bottom_right_corner() {
-        assert_eq!(corner(MAIN, 1.0), (2560 - 384, 1440 - 184));
-        assert_eq!(corner(MAIN, 1.5), (2560 - 576, 1440 - 276));
-        assert_eq!(corner(LEFT, 1.0), (-1920 + 1920 - 384, 1080 - 184));
+    fn the_position_kept_is_that_of_the_controls() {
+        let window = PhysicalPosition::new(300, 500);
+        assert_eq!(controls(window, None, 1.5), (300, 500));
+        assert_eq!(controls(window, Some(LyricsSide::Below), 1.5), (300, 500));
+        assert_eq!(controls(window, Some(LyricsSide::Above), 1.5), (300, 626));
     }
 
     #[test]
     fn prefs_default_to_on_top_and_survive_missing_fields() {
         let prefs: MiniPrefs = serde_json::from_str("{}").unwrap();
         assert_eq!(prefs, MiniPrefs::default());
-        assert!(prefs.on_top);
+        assert!(prefs.on_top && !prefs.lyrics);
         let prefs: MiniPrefs =
             serde_json::from_str(r#"{"onTop":false,"position":[10,20]}"#).unwrap();
         assert_eq!(
             prefs,
             MiniPrefs {
                 on_top: false,
+                lyrics: false,
                 position: Some((10, 20))
             }
         );

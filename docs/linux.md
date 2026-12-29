@@ -46,6 +46,19 @@ goes through the user's browser, like `tidalapi`'s PKCE flow:
 The choice comes from Rust (`login_method`, `Browser` on Linux); the screen is
 `views/Login.svelte`. Preview: `?loggedout&browserLogin=1`.
 
+## Mini player
+
+The window is not `resizable(false)` here (`HELD_BY_LIMITS`, #477). Tried on GTK 3.24.41 with a
+WebKitGTK view, created the way tao does it, on X11 and on Wayland (WSLg): GTK opens such a window
+at 360 × 200 whatever the size asked for, and ignores every later `resize`, even made resizable for
+the time of the call. A resizable window with equal minimum and maximum sizes opens at 360 × 112
+and follows each change (`set_size_constraints` first, then `set_size`). In exchange, tao shows the
+resize cursor on its 5 px border, where dragging does nothing.
+
+On Wayland an app does not choose its position: the window can only grow downwards, so the lyrics
+always open below (`on_wayland`). This is the case of the AppImage too: linuxdeploy's GTK hook has
+its `GDK_BACKEND=x11` line commented out.
+
 ## Building and testing in WSL
 
 WSLg provides the display (Wayland/X) and a PulseAudio server (`PULSE_SERVER`) that outputs to

@@ -381,6 +381,10 @@ pub fn run() {
             #[cfg(desktop)]
             commands::mini_player::set_mini_player_on_top,
             #[cfg(desktop)]
+            commands::mini_player::mini_player_lyrics,
+            #[cfg(desktop)]
+            commands::mini_player::set_mini_player_lyrics,
+            #[cfg(desktop)]
             updater::update_status,
             #[cfg(desktop)]
             updater::updates_available,
