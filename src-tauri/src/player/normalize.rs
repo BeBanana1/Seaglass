@@ -12,7 +12,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::actor::Player;
 use crate::tidal::models::ReplayGain;
 
 /// Bounds of the applied gain, in dB: beyond them, an API value would be suspect.
@@ -107,26 +106,6 @@ impl Normalizer {
 
     pub(super) fn current_gain(&self) -> Option<f64> {
         gain_db(self.effective(), &self.current)
-    }
-}
-
-impl Player {
-    /// New setting: applied right away to the current track, and the preloaded next one is
-    /// removed so it is reloaded with its gain.
-    pub(super) async fn set_normalization(&mut self, mode: Normalization) {
-        let before = self.normalizer.effective();
-        self.normalizer.mode = mode;
-        self.note_device_profile();
-        self.on_normalization_changed(before).await;
-    }
-
-    /// Reapplies the gain if the effective normalization changed (setting, or switching to
-    /// exclusive mode and back).
-    pub(super) async fn on_normalization_changed(&mut self, before: Normalization) {
-        if self.normalizer.effective() == before {
-            return;
-        }
-        self.refresh_filters().await;
     }
 }
 
@@ -277,7 +256,9 @@ pub(crate) mod tests {
         let mut mpv =
             crate::mpv::process::spawn(&conf, CacheSize::Mib32, None, false, &pipe).unwrap();
         let (events_tx, mut events) = tokio::sync::mpsc::channel(256);
-        let handle = crate::mpv::ipc::connect(events_tx, &pipe).await.unwrap();
+        let handle = crate::mpv::ipc::connect(events_tx, &pipe, || false)
+            .await
+            .unwrap();
         let cmd = |c: Value| {
             let handle = handle.clone();
             async move { handle.command(c).await.unwrap() }

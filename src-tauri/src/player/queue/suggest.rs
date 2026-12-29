@@ -386,6 +386,48 @@ mod tests {
         (q, order)
     }
 
+    /// The same list started again shuffled (#455): what follows the first track is drawn for
+    /// that order only, where the last track of the list is not the last one played.
+    #[test]
+    fn a_list_started_again_shuffled_keeps_its_suggestion() {
+        let playlist = || {
+            Some(PlaySource::Playlist {
+                uuid: "abc".into(),
+                title: "Road".into(),
+            })
+        };
+        let start = |shuffled, on| {
+            let mut q = in_order(playlist());
+            q.advance();
+            q.advance();
+            q.set_shuffle(shuffled, &mut rng());
+            assert!(suggest(&mut q, EVERY, 100..101));
+            q.set_context_shuffled(ids(0..8), 7, playlist(), Some(on), &mut rng());
+            assert_eq!(q.shuffle(), on);
+            q
+        };
+        let q = start(false, true);
+        assert_eq!(q.suggestion(), Some(TrackId(100)));
+        assert_eq!(q.current(), Some(TrackId(7)));
+        assert_eq!(q.play_order(100).len(), 9, "the list and its suggestion");
+        // In order, nothing follows the last track.
+        assert_eq!(start(true, false).suggestion(), None);
+    }
+
+    /// An album takes suggestions once shuffled, counted from the track that starts.
+    #[test]
+    fn an_album_started_shuffled_counts_from_its_first_track() {
+        let mut q = in_order(Some(album()));
+        q.advance();
+        q.advance();
+        q.set_context_shuffled(ids(0..8), 0, Some(album()), Some(true), &mut rng());
+        assert!(!q.wants_suggestion(EVERY));
+        q.advance();
+        assert!(!q.wants_suggestion(EVERY));
+        q.advance();
+        assert!(q.wants_suggestion(EVERY));
+    }
+
     #[test]
     fn one_is_due_after_three_tracks_of_the_list() {
         let mut q = shuffled(None);

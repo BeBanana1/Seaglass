@@ -110,6 +110,19 @@ impl Queue {
         source: Option<PlaySource>,
         rng: &mut impl Rng,
     ) -> Option<TrackId> {
+        self.set_context_shuffled(tracks, start, source, None, rng)
+    }
+
+    /// Same, with shuffle turned on or off (`None`: as it was) before the play order is drawn:
+    /// a pending suggestion is kept or dropped for that order only (#455).
+    pub fn set_context_shuffled(
+        &mut self,
+        tracks: Vec<TrackId>,
+        start: usize,
+        source: Option<PlaySource>,
+        shuffle: Option<bool>,
+        rng: &mut impl Rng,
+    ) -> Option<TrackId> {
         let id = *tracks.get(start)?;
         self.push_history();
         self.detach_history();
@@ -120,6 +133,10 @@ impl Queue {
             self.suggestions = Suggestions::new_list();
         }
         self.source = source;
+        if let Some(on) = shuffle {
+            // An album takes suggestions once shuffled, counted from the track that starts here.
+            self.change_shuffle(on);
+        }
         self.order = (0..tracks.len()).collect();
         self.context = tracks;
         if self.shuffle {
@@ -141,11 +158,7 @@ impl Queue {
         if on == self.shuffle {
             return;
         }
-        let took_suggestions = self.takes_suggestions();
-        self.shuffle = on;
-        if self.takes_suggestions() != took_suggestions {
-            self.suggestions.restart();
-        }
+        self.change_shuffle(on);
         let Some(&head) = self.order.get(self.pos) else {
             return;
         };
@@ -157,6 +170,15 @@ impl Queue {
         }
         self.drop_suggestion_past_the_end();
         self.drop_recalled_ahead();
+    }
+
+    /// Turns the choice itself on or off, the play order being drawn by the caller.
+    fn change_shuffle(&mut self, on: bool) {
+        let took_suggestions = self.takes_suggestions();
+        self.shuffle = on;
+        if self.takes_suggestions() != took_suggestions {
+            self.suggestions.restart();
+        }
     }
 
     /// Repeat All leads the cursor to every track of the context, those behind it included.

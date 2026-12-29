@@ -373,6 +373,7 @@ impl Player {
         // Resolutions on their way for the game are ignored when they arrive.
         self.load_req += 1;
         self.preload_req += 1;
+        self.offer_req += 1;
         self.pending_start = None;
         if let Some(h) = self.resolve_task.take() {
             h.abort();
@@ -393,8 +394,10 @@ impl Player {
         s.duration = track.as_ref().map_or(0.0, |t| f64::from(t.duration));
         s.track = track;
         s.time_pos = blind.saved_position;
+        s.cached = 0.0;
         s.paused = true;
         s.loading = false;
+        s.buffering = false;
         s.ended = false;
         s.stream = None;
         s.hires_offer = None;

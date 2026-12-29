@@ -82,7 +82,7 @@ impl Player {
             | Cmd::ResumeOnLaunch
             | Cmd::AnswerHiresOffer(true)
             | Cmd::BlindTest(BlindCmd::Start { .. }) => true,
-            Cmd::TogglePause => !self.playing(),
+            Cmd::TogglePause => self.toggle_plays(),
             _ => false,
         };
         if claims {
@@ -95,11 +95,12 @@ impl Player {
         self.takeover.sync(playing);
     }
 
-    /// Another client of the account started playing: pause, once. While nothing plays
-    /// here (already paused, handed off), the notification changes nothing.
+    /// Another client of the account started playing: pause, once, also what is only about to
+    /// play (#455). While nothing plays here (already paused, handed off), the notification
+    /// changes nothing.
     pub(super) async fn on_playback_taken(&mut self, taken: PlaybackTaken) {
         self.takeover.claim = false;
-        if !self.playing() {
+        if !self.will_play() {
             tracing::debug!("playback taken by another client, nothing playing here");
             return;
         }

@@ -60,3 +60,28 @@ async fn another_device_that_plays_pauses_this_one() {
     assert_eq!(rig.ops(), []);
     assert_eq!(rig.toasts(), [""; 0]);
 }
+
+/// What was only about to play would have started over the other device (#455).
+#[tokio::test]
+async fn another_device_that_plays_stops_what_is_about_to_play() {
+    let mut loading = Rig::playing(&[1, 2]).await;
+    loading.cmd(Cmd::Next).await;
+    let mut retrying = Rig::playing(&[1]).await;
+    retrying.event(Event::Ended(End::Network(None))).await;
+    let mut radio = Rig::with(|s| s.auto_radio = true).play(&[1]).await;
+    radio.at(NEAR_END).await;
+    radio.ended().await;
+
+    for (what, mut rig) in [("load", loading), ("try", retrying), ("radio", radio)] {
+        rig.forget();
+        taken(&mut rig).await;
+        assert!(!rig.player.will_play(), "{what}");
+        assert!(rig.player.state.paused, "{what}");
+        assert_eq!(rig.toasts(), ["info"], "{what}");
+        let ops = rig.ops();
+        assert!(
+            matches!(ops[..], [Op::Interrupt { paused: true, .. }]),
+            "{what}: {ops:?}"
+        );
+    }
+}

@@ -8,6 +8,7 @@ use tokio::sync::mpsc;
 
 use super::account::queue_is_for;
 use super::actor::{Cmd, Player};
+use super::report::now_ms;
 use crate::store::Play;
 use crate::tidal::models::{AlbumSummary, Track, TrackId};
 
@@ -177,7 +178,9 @@ impl Player {
         let write = self.write();
         // The current listen ends here and is queued for TIDAL's play log (#34).
         let playlog = self.log_close_for_exit();
-        tokio::spawn(async move {
+        // Kept for the next save to wait for it (#455): the app may well go on after this one
+        // (another account signed in, the app hidden on Android).
+        self.last_write = Some(tokio::spawn(async move {
             if let Some(previous) = previous {
                 let _ = previous.await;
             }
@@ -188,7 +191,7 @@ impl Player {
                 playlog.await;
             }
             done();
-        });
+        }));
     }
 
     /// Write of what is marked to be saved, to be run outside the actor; `None` without a
@@ -251,7 +254,7 @@ impl Player {
         };
         let counted = self
             .listen
-            .on_position(track.id, duration, self.state.time_pos);
+            .on_position(track.id, duration, self.state.time_pos, now_ms());
         // Start of the track announced to scrobbling services (gitea#431, #154) once it really plays.
         if !self.state.paused && self.listen.announce(track.id) {
             self.outlet.now_playing(track);

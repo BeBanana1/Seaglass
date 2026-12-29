@@ -13,7 +13,8 @@ function loadPlayer() {
     player = null;
   }
 }
-/** Round this page has just answered, before the host confirms it. */
+/** Round this page has just answered, before the host confirms it: from then on the host alone
+ *  says it, and may ask again when the round gets another track (#455). */
 let answeredRound = 0;
 /** Key of what is shown in `#game-play`: rebuilt only when it changes (otherwise the
  *  input in progress would be erased on every pushed state). */
@@ -53,8 +54,10 @@ function renderGame(game) {
   $("game-title").textContent = game.title ? `${t.game} · ${game.title}` : t.game;
   $("game-round").textContent = t.gameRound(game.round, game.rounds);
   const me = game.players.find((p) => p.id === player);
+  if (me?.answered) answeredRound = 0;
   const answered = answeredRound === game.round || Boolean(me?.answered);
-  const key = `${game.round}:${game.phase}:${answered}`;
+  // The choices too: the round's track may be replaced, unlike its number.
+  const key = JSON.stringify([game.round, game.phase, answered, game.choices]);
   if (key !== playKey) {
     playKey = key;
     $("game-play").replaceChildren(...gamePlay(game, answered));

@@ -74,10 +74,28 @@ impl Player {
         }
     }
 
-    /// Play asked (button, media key) on a finished clip: it starts again from the beginning.
+    /// The round's track was read to its end: the revealed one, or a track shorter than the clip
+    /// (#455), which stops as it would have after `CLIP_LENGTH`. Nothing follows either way.
+    pub(in crate::player) async fn on_blind_track_ended(&mut self) {
+        // It does what a sleep timer at the end of the track asked for.
+        if self.sleeps_at_end_of_track() {
+            self.state.sleep = None;
+        }
+        self.state.paused = true;
+        self.state_changed = true;
+        self.engine_op(Op::SetPaused(true)).await;
+        if self.masks_track() {
+            self.start_reveal_countdown();
+        }
+    }
+
+    /// Play asked (button, media key) on a finished clip, or on one that is not in the engine
+    /// (track shorter than the clip, load cancelled): it starts again from the beginning.
     pub(super) fn blind_wants_replay(&self) -> bool {
         self.blind.as_ref().is_some_and(|b| {
-            b.game.hides_track() && self.state.paused && self.state.time_pos >= b.game.clip_end()
+            let heard = self.state.paused && self.state.time_pos >= b.game.clip_end();
+            let gone = !self.loaded && !self.state.loading;
+            b.game.hides_track() && (heard || gone)
         })
     }
 
@@ -87,8 +105,11 @@ impl Player {
         };
         let (start, id) = (blind.game.clip_start(), blind.game.track().map(|t| t.id));
         if self.loaded {
-            self.state.time_pos = start;
-            self.engine_op(Op::Seek(start)).await;
+            // Not open yet: it starts there anyway, and mpv would refuse the seek (#455).
+            if self.file_open {
+                self.state.time_pos = start;
+                self.engine_op(Op::Seek(start)).await;
+            }
             self.engine_op(Op::SetPaused(false)).await;
         } else if let Some(id) = id
             && !self.state.loading

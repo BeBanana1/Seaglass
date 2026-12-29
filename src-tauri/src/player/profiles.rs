@@ -220,11 +220,10 @@ impl Player {
             self.persist_volume = true;
             self.apply_volume().await;
         }
-        self.set_normalization(profile.normalization).await;
         let mut equalizer = self.equalizer.settings.clone();
         equalizer.apply_device_choice(profile.equalizer);
-        self.set_equalizer(equalizer.clone()).await;
-        self.set_exclusive(profile.exclusive).await;
+        self.set_sound(profile.normalization, equalizer.clone(), profile.exclusive)
+            .await;
         if profile.normalization == current.normalization
             && profile.exclusive == current.exclusive
             && profile.equalizer == current.equalizer

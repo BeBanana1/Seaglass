@@ -14,8 +14,8 @@ pub fn supported() -> bool {
 }
 
 impl Player {
-    /// Setting changed: applied live (mpv reopens the output, a tiny gap is normal),
-    /// then normalization is removed from or restored on the current track.
+    /// Setting changed: applied live (mpv reopens the output, a tiny gap is normal). The caller
+    /// (`set_sound`) then removes normalization from the current track, or puts it back.
     pub(super) async fn set_exclusive(&mut self, on: bool) {
         let on = on && supported();
         if on == self.state.exclusive {
@@ -23,11 +23,8 @@ impl Player {
         }
         tracing::info!("exclusive mode: {on}");
         self.state.exclusive = on;
-        self.note_device_profile();
-        self.engine_op(Op::Exclusive(on)).await;
-        let before = self.normalizer.effective();
         self.normalizer.bypass = on;
-        self.on_normalization_changed(before).await;
+        self.engine_op(Op::Exclusive(on)).await;
     }
 
     /// The output does not open in exclusive mode (device already taken by another app, or

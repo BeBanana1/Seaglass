@@ -372,12 +372,13 @@ impl Game {
     }
 
     /// The current round's track cannot be played: another one replaces it, without counting
-    /// a round. False if none is left: the game stops there.
+    /// a round, and everyone answers again (#455). False if none is left: the game stops there.
     pub fn replace_track(&mut self, rng: &mut impl Rng) -> bool {
         if self.phase != Phase::Guess {
             return false;
         }
         if self.deal(rng) {
+            self.players.clear_pending();
             return true;
         }
         self.rounds = self.results.len();

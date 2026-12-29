@@ -183,6 +183,27 @@ const JAM: Party = Party {
     host_plays: true,
 };
 
+/// The answers were for the track that could not be played (#455).
+#[test]
+fn a_replaced_track_is_answered_again() {
+    let mut rng = rng();
+    let mut game = Game::new(pool(6), Mode::Typing, 3, JAM, &mut rng).unwrap();
+    let title = game.track().unwrap().title.clone();
+    game.answer("lea", None, Answer::Text { text: title })
+        .unwrap();
+    assert!(game.replace_track(&mut rng));
+    assert!(game.players().views().iter().all(|p| !p.answered));
+
+    let title = game.track().unwrap().title.clone();
+    let host = Answer::Text { text: title };
+    game.answer(HOST_KEY, None, host).unwrap();
+    assert!(game.hides_track(), "Léa has to answer again");
+    assert_eq!(game.answer("lea", None, Answer::Pass), Ok(1));
+    let r = game.results().last().unwrap();
+    assert_eq!(r.points, 3, "the bonus goes to the first right one here");
+    assert_eq!(r.players.iter().map(|p| p.points).sum::<u32>(), 3);
+}
+
 #[test]
 fn with_guests_the_round_waits_for_everyone() {
     let mut rng = rng();

@@ -36,9 +36,11 @@ async fn stopped_for_good_nothing_plays_any_more() {
     rig.resolve().await;
     rig.opened().await;
     rig.at(43.0).await;
+    rig.event(Event::Idle(false)).await;
     rig.event(Event::Buffering(true)).await;
     rig.event(Event::Stopped).await;
     assert!(rig.player.state.paused);
+    assert!(rig.player.state.idle, "no output is open anymore (#455)");
     let status = NowPlaying::from_player(&rig.player.state).status;
     assert_eq!(status, PlaybackStatus::Paused);
     assert_eq!(rig.player.state.time_pos, 43.0);

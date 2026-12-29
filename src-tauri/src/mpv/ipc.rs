@@ -56,11 +56,33 @@ impl MpvHandle {
         });
         Self { tx }
     }
+
+    /// Accepts or refuses each command in turn, as `answers` says.
+    #[cfg(test)]
+    pub fn answering<const N: usize>(answers: [bool; N]) -> Self {
+        let (tx, mut rx) = mpsc::channel::<Request>(32);
+        tokio::spawn(async move {
+            for accepted in answers {
+                let Some(req) = rx.recv().await else { return };
+                let _ = req.reply.send(if accepted {
+                    Ok(Value::Null)
+                } else {
+                    Err(MpvError::Command("refused".into()))
+                });
+            }
+        });
+        Self { tx }
+    }
 }
 
 /// Connects to mpv's pipe (which mpv takes a moment to create), then observes the properties.
-pub async fn connect(events_tx: mpsc::Sender<MpvEvent>, pipe_name: &str) -> Result<MpvHandle> {
-    let pipe = open_pipe(pipe_name).await?;
+/// Gives up at once when `exited` says that mpv stopped (#455): no pipe will come.
+pub async fn connect(
+    events_tx: mpsc::Sender<MpvEvent>,
+    pipe_name: &str,
+    exited: impl Fn() -> bool,
+) -> Result<MpvHandle> {
+    let pipe = open_pipe(pipe_name, exited).await?;
     let (tx, rx) = mpsc::channel(32);
     tokio::spawn(io_task(pipe, rx, events_tx));
     let handle = MpvHandle { tx };
@@ -98,12 +120,18 @@ async fn open(name: &str) -> std::io::Result<Pipe> {
     Pipe::connect(name).await
 }
 
-async fn open_pipe(name: &str) -> Result<Pipe> {
+async fn open_pipe(name: &str, exited: impl Fn() -> bool) -> Result<Pipe> {
     let mut last_err = None;
     for _ in 0..CONNECT_ATTEMPTS {
+        // Asked before the attempt, which is then the last one.
+        let exited = exited();
         match open(name).await {
             Ok(pipe) => return Ok(pipe),
             Err(e) => last_err = Some(e),
+        }
+        if exited {
+            tracing::warn!("mpv stopped before its pipe opened");
+            break;
         }
         tokio::time::sleep(CONNECT_DELAY).await;
     }

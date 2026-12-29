@@ -59,9 +59,16 @@ impl Player {
         let mut ids = vec![current];
         ids.extend(self.queue.manual());
         ids.extend(self.queue.upcoming_context(UPCOMING_TRACKS));
+        // Not loaded, where Play would start: the end of a queue that is over would end again at
+        // once over there (#455).
+        let position = if self.loaded {
+            self.state.time_pos
+        } else {
+            self.resume_position()
+        };
         let handoff = Handoff {
             queue: self.queue.clone(),
-            position: self.state.time_pos,
+            position,
             tracks: self.tidal.cache.get_many(ids),
         };
         let was_paused = self.state.paused;

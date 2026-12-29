@@ -186,7 +186,9 @@ mod tests {
             crate::mpv::process::spawn(&conf, CacheSize::Mib32, None, false, &pipe).unwrap();
         let (events_tx, mut events_rx) = tokio::sync::mpsc::channel(256);
         tokio::spawn(async move { while events_rx.recv().await.is_some() {} });
-        let handle = crate::mpv::ipc::connect(events_tx, &pipe).await.unwrap();
+        let handle = crate::mpv::ipc::connect(events_tx, &pipe, || false)
+            .await
+            .unwrap();
 
         let get = |name: &'static str| {
             let handle = handle.clone();

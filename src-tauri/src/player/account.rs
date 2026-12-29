@@ -50,6 +50,7 @@ impl Player {
         state.time_pos = 0.0;
         state.duration = 0.0;
         state.cached = 0.0;
+        state.buffering = false;
         state.ended = false;
         self.persist_position = true;
         // Last: they look at the queue and at the track.

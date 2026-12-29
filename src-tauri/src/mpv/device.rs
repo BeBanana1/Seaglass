@@ -421,7 +421,9 @@ mod tests {
         let mut mpv =
             crate::mpv::process::spawn(&conf, CacheSize::Mib32, Some(bogus), false, &pipe).unwrap();
         let (events_tx, mut events) = tokio::sync::mpsc::channel(256);
-        let handle = crate::mpv::ipc::connect(events_tx, &pipe).await.unwrap();
+        let handle = crate::mpv::ipc::connect(events_tx, &pipe, || false)
+            .await
+            .unwrap();
         let cmd = |c: Vec<Value>| {
             let handle = handle.clone();
             async move { handle.command(c).await }

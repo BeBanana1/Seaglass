@@ -71,7 +71,8 @@ pub(super) struct Player {
     /// Counters that invalidate resolutions gone stale.
     pub(super) load_req: u64,
     pub(super) preload_req: u64,
-    /// Latest seek target while the current track is still resolving.
+    /// Latest seek target while the current track is still resolving or its file still opens
+    /// (`holds_seek`).
     pub(super) pending_start: Option<f64>,
     pub(super) resolve_task: Option<tauri::async_runtime::JoinHandle<()>>,
     pub(super) preload_task: Option<tauri::async_runtime::JoinHandle<()>>,
@@ -85,6 +86,9 @@ pub(super) struct Player {
     pub(super) opening: Opening,
     /// Last pause reported while opening, applied once the file is open (`on_opened`).
     pub(super) opening_pause: Option<bool>,
+    /// The engine can seek in the file of the last `Op::Play` (`Event::Loaded`): later than the
+    /// barrier above, which a file that only starts already lifts (#455).
+    pub(super) file_open: bool,
     pub(super) preloading: bool,
     /// Track preloaded as entry 1 of the engine.
     pub(super) next: NextSlot<(Track, StreamFormat, PlaybackSession)>,
@@ -286,6 +290,7 @@ impl Player {
             loaded: false,
             opening: Opening::Idle,
             opening_pause: None,
+            file_open: false,
             preloading: false,
             next: NextSlot::default(),
             retried: None,

@@ -110,6 +110,24 @@ async fn play_after_the_end_of_the_queue_starts_where_the_user_moved_to() {
     assert!(!rig.player.state.waits_for_play());
 }
 
+async fn handed_off(rig: &mut Rig) -> f64 {
+    let (tx, rx) = oneshot::channel();
+    rig.cmd(Cmd::TakeHandoff(tx)).await;
+    rx.await.unwrap().unwrap().position
+}
+
+/// At its end over there too, the track would end again at once (#455).
+#[tokio::test]
+async fn a_queue_that_is_over_is_handed_off_at_the_start_of_its_last_track() {
+    let mut rig = Rig::playing(&[1]).await;
+    rig.at(LENGTH - 0.5).await;
+    assert_eq!(handed_off(&mut rig).await, LENGTH - 0.5, "still playing");
+
+    let mut rig = Rig::playing(&[1]).await;
+    rig.ended().await;
+    assert_eq!(handed_off(&mut rig).await, 0.0);
+}
+
 /// The engine closes the file (#435): the length shown, and the one the play log ends at, hold.
 #[tokio::test]
 async fn an_unavailable_duration_changes_nothing() {

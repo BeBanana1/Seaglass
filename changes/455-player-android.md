@@ -1,0 +1,15 @@
+- An error of the track playing until then no longer skips the one you just started (#455).
+- Automatic radio: pausing while it is on its way now holds, instead of the music starting by itself a moment later (#455).
+- When another device starts playing on your account, a track that was about to start here no longer starts over it (#455).
+- Desktop: a track that is still loading no longer starts on the speakers when the headphones are unplugged (#455).
+- Desktop: moving in a track right after starting it now goes where you asked (#455).
+- Desktop: changing output with its own settings for each device no longer mixes the settings of the two, nor cuts the sound several times (#455).
+- Desktop: when mpv cannot start, the error shows at once (#455).
+- Blind test: a track shorter than its clip, or one that ends once revealed, no longer upsets the game, and when a track that cannot be played is replaced, everyone answers again (#455).
+- A queue that is over, continued on another device, starts its last track over instead of ending at once (#455).
+- Listening history: a track heard with the phone asleep now counts (#455).
+- Android: paused during a connection loss, or while a track was loading, playback can be resumed from the notification and the earbuds for 10 minutes, as after any pause (#458).
+- Android: the notification and the car no longer show repeat as off when it is on (#458).
+- Android: the widget asks again for a cover it could not load (#458).
+- Android Auto: long pinned playlists scroll without being read from TIDAL again at each page (#458).
+- Android: signing out reports an error if the sign-in could not be erased from the phone (#458).

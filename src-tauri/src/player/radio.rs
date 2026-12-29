@@ -37,7 +37,13 @@ impl AutoRadio {
         }
     }
 
-    /// Playback started again before the answer: the radio will not start by itself (#289).
+    /// Playback stopped at the end of the queue and goes on by itself when the radio arrives.
+    pub(super) fn is_waiting(&self) -> bool {
+        self.waiting.is_some()
+    }
+
+    /// Playback started again before the answer (#289), or was paused (#455): the radio will not
+    /// start by itself.
     pub(super) fn stop_waiting(&mut self) {
         self.waiting = None;
     }
@@ -94,10 +100,6 @@ impl Player {
     /// End of the queue reached (last track finished or refused, nothing preloaded): playback
     /// goes on when the radio arrives, if it is on its way.
     pub(super) fn on_queue_end(&mut self, end: QueueEnd) {
-        // Blind test (gitea#434): the revealed track played to the end, the next round waits.
-        if self.blind.is_some() {
-            return;
-        }
         self.maybe_request_radio();
         if self.radio.pending {
             self.radio.waiting = Some(end);
