@@ -734,12 +734,17 @@ async fn live_import_playlists() {
         );
         for m in matched.iter().filter(|m| !m.sure) {
             println!(
-                "  {} / {:?} → {:?}",
+                "  {} / {:?} ({:?} s) → {:?}",
                 m.entry.wanted.title,
                 m.entry.wanted.artist,
-                m.track
-                    .as_ref()
-                    .map(|t| format!("{} / {} ({} s)", t.title, t.artists[0].name, t.duration))
+                m.entry.wanted.duration,
+                m.track.as_ref().map(|t| format!(
+                    "{} [{}] / {} ({} s)",
+                    t.title,
+                    t.version.as_deref().unwrap_or_default(),
+                    t.artists[0].name,
+                    t.duration
+                ))
             );
         }
         assert!(
@@ -787,6 +792,41 @@ async fn live_import_without_accents() {
         );
     }
     assert!(matched.iter().all(|m| m.sure));
+}
+
+/// `cargo test live_import_versions -- --ignored --nocapture`: other recordings of a title (#403),
+/// read only. TIDAL names them in its `version` field.
+#[tokio::test]
+#[ignore = "network and TIDAL session required"]
+async fn live_import_versions() {
+    use crate::foreign::{import::match_all, playlists::Entry};
+
+    let client = client().await;
+    let wanted = [
+        ("Smells Like Teen Spirit", "Nirvana", ""),
+        ("Smells Like Teen Spirit - Live", "Nirvana", "Live"),
+        ("Lose Yourself - Instrumental", "Eminem", "Instrumental"),
+        ("Midnight City - Eric Prydz Remix", "M83", "Remix"),
+        ("Creep (Acoustic)", "Radiohead", "Acoustic"),
+    ];
+    let entries = wanted.map(|(title, artist, _)| {
+        let mut entry = Entry::default();
+        entry.wanted.title = title.into();
+        entry.wanted.artist = Some(artist.into());
+        entry
+    });
+    let matched = match_all(&client, entries.into(), &|_| {}, &|| false)
+        .await
+        .unwrap();
+    for (m, (title, _, version)) in matched.iter().zip(wanted) {
+        let track = m.track.as_ref().unwrap();
+        println!(
+            "{title} → {} / {:?}, sure: {}",
+            track.title, track.version, m.sure
+        );
+        let found = track.version.as_deref().unwrap_or_default();
+        assert!(m.sure && found.contains(version), "{title}");
+    }
 }
 
 /// `cargo test live_search_without_accents -- --ignored --nocapture`: order of the tracks for

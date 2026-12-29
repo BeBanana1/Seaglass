@@ -1,6 +1,8 @@
 //! What the public pages and APIs of other services say about a track or an album (gitea#229): reading
 //! `<meta>` tags, cleaning up YouTube titles. Pure logic, tested.
 
+use super::version;
+
 /// Track or album looked up on TIDAL by its name (no known ISRC or barcode).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Wanted {
@@ -103,14 +105,24 @@ pub fn youtube(title: &str, author: &str) -> Wanted {
     }
     // Here the "-" separates the artist from the title: no version cut before reading it.
     let cleaned = strip_brackets(title);
+    // The version stays with the title: "(Live)" is not "(Official Video)" (#403).
+    let versioned = |plain: String| {
+        // Without the "-" of the artist, or the whole title would be a version suffix.
+        let title = title.replacen(" - ", " ", 1);
+        let kinds: Vec<_> = version::kinds(&title, None).into_iter().collect();
+        if kinds.is_empty() {
+            return plain;
+        }
+        format!("{plain} ({})", kinds.join(" "))
+    };
     match cleaned.split_once(" - ") {
         Some((artist, song)) => Wanted {
-            title: strip_decorations(song),
+            title: versioned(strip_decorations(song)),
             artist: Some(artist.trim().to_owned()),
             ..Wanted::default()
         },
         None => Wanted {
-            title: cleaned,
+            title: versioned(cleaned),
             artist: Some(author.trim_end_matches("VEVO").trim().to_owned())
                 .filter(|a| !a.is_empty()),
             ..Wanted::default()
@@ -157,6 +169,14 @@ pub fn strip_decorations(title: &str) -> String {
 
 /// Cuts at the first "-" followed by a version word; "Hey - You" stays whole.
 fn strip_version_suffix(title: &str) -> String {
+    match version_suffix(title) {
+        Some(i) => title[..i].trim().to_owned(),
+        None => title.to_owned(),
+    }
+}
+
+/// Where the first " - " followed by a version word is.
+fn version_suffix(title: &str) -> Option<usize> {
     let mut from = 0;
     while let Some(i) = title[from..].find(" - ").map(|i| i + from) {
         let suffix = title[i + 3..].to_lowercase();
@@ -164,25 +184,53 @@ fn strip_version_suffix(title: &str) -> String {
             .split(|c: char| !c.is_alphanumeric())
             .any(|w| VERSION_WORDS.contains(&w));
         if versioned && i > 0 {
-            return title[..i].trim().to_owned();
+            return Some(i);
         }
         from = i + 3;
     }
-    title.to_owned()
+    None
+}
+
+/// What `strip_decorations` removes and may name a version: brackets, except guests, and the suffix
+/// after "-".
+pub fn decorations(title: &str) -> String {
+    let (plain, mut found) = split_brackets(title);
+    found.retain(|text| {
+        let first = text.split_whitespace().next().unwrap_or_default();
+        !["feat.", "feat", "ft.", "ft", "featuring", "with"]
+            .contains(&first.to_lowercase().as_str())
+    });
+    if let Some(i) = version_suffix(&plain) {
+        found.push(plain[i + 3..].to_owned());
+    }
+    found.join(" ")
+}
+
+/// Text outside parentheses and brackets, then the text of each of them.
+fn split_brackets(title: &str) -> (String, Vec<String>) {
+    let (mut out, mut inside) = (String::new(), Vec::new());
+    let mut depth = 0u32;
+    for c in title.chars() {
+        match c {
+            '(' | '[' => {
+                depth += 1;
+                inside.push(String::new());
+            }
+            ')' | ']' => depth = depth.saturating_sub(1),
+            _ if depth == 0 => out.push(c),
+            _ => {
+                if let Some(text) = inside.last_mut() {
+                    text.push(c);
+                }
+            }
+        }
+    }
+    (out, inside)
 }
 
 /// Title without what is between parentheses or brackets, nor a final "ft. …" / "feat. …".
 fn strip_brackets(title: &str) -> String {
-    let mut out = String::new();
-    let mut depth = 0u32;
-    for c in title.chars() {
-        match c {
-            '(' | '[' => depth += 1,
-            ')' | ']' => depth = depth.saturating_sub(1),
-            _ if depth == 0 => out.push(c),
-            _ => {}
-        }
-    }
+    let (mut out, _) = split_brackets(title);
     // `to_ascii_lowercase` keeps the length in bytes: the index found holds for `out` (gitea#262), which
     // `to_lowercase` does not guarantee ("İ" grows longer, for example).
     let lower = out.to_ascii_lowercase();
@@ -246,6 +294,10 @@ mod tests {
         let live = youtube("Nirvana - Lithium Live", "NirvanaVEVO");
         assert_eq!(live.artist.as_deref(), Some("Nirvana"));
         assert_eq!(live.title, "Lithium Live");
+        // In brackets it names the version: looked for as the title alone, then compared.
+        let live = youtube("Nirvana - Lithium (Live at Reading) [4K]", "NirvanaVEVO");
+        assert_eq!(live.title, "Lithium (live)");
+        assert_eq!(live.query(), "Lithium Nirvana");
 
         let bare = youtube("Creep [Remastered]", "RadioheadVEVO");
         assert_eq!(bare.query(), "Creep Radiohead");
