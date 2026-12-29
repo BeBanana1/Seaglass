@@ -18,7 +18,7 @@ use super::Link;
 use crate::commands::AppState;
 use crate::commands::settings::pins::is_uuid;
 use crate::i18n::tr;
-use crate::store::{Outgoing, PlayBatch, SYNC_BATCH, Store, SyncState};
+use crate::store::{PlayBatch, SYNC_BATCH, Store, SyncState};
 
 /// Event emitted when received listens were added (their number as the payload).
 pub const EVENT: &str = "history-synced";
@@ -82,8 +82,14 @@ impl SyncRequest {
 /// listens added here.
 pub fn answer(store: &Store, request: &SyncRequest) -> crate::store::Result<(SyncResponse, usize)> {
     let own = store.device_id()?;
-    let accounts = store.owner()?.zip(request.account);
-    if accounts.is_some_and(|(own, theirs)| own != theirs) {
+    let answered = store.answer_plays(
+        request.account,
+        &request.plays,
+        &request.device,
+        request.since,
+        SYNC_BATCH,
+    )?;
+    let Some((added, outbox)) = answered else {
         let refused = SyncResponse {
             device: own,
             cursor: request.since,
@@ -92,10 +98,7 @@ pub fn answer(store: &Store, request: &SyncRequest) -> crate::store::Result<(Syn
             plays: PlayBatch::default(),
         };
         return Ok((refused, 0));
-    }
-    let added = store.merge_plays(&request.plays, &own)?;
-    let outbox =
-        store.outgoing_plays(request.since, Outgoing::Except(&request.device), SYNC_BATCH)?;
+    };
     Ok((
         SyncResponse {
             device: own,
@@ -128,14 +131,10 @@ pub async fn sync(link: &Link, store: &Arc<Store>) -> Result<usize, String> {
     let mut received = 0;
     for _ in 0..MAX_ROUNDS {
         let pushed = state.pushed;
-        let (outbox, owner) = blocking(store, move |s| {
-            let outbox = s.outgoing_plays(pushed, Outgoing::Own, SYNC_BATCH)?;
-            Ok((outbox, s.owner()?))
-        })
-        .await?;
-        if owner != account {
+        let outbox = blocking(store, move |s| s.plays_to_send(account, pushed, SYNC_BATCH));
+        let Some(outbox) = outbox.await? else {
             return account_left(received);
-        }
+        };
         let request = SyncRequest {
             device: own.clone(),
             since: state.pulled,
@@ -185,17 +184,9 @@ pub async fn sync(link: &Link, store: &Arc<Store>) -> Result<usize, String> {
         if done {
             state.synced_at = Some(now_ms());
         }
-        let (own_id, saved) = (own.clone(), state.clone());
-        let added = blocking(store, move |s| {
-            if s.owner()? != account {
-                return Ok(None);
-            }
-            let added = s.merge_plays(&plays, &own_id)?;
-            s.set_sync_state(&saved)?;
-            Ok(Some(added))
-        })
-        .await?;
-        let Some(added) = added else {
+        let saved = state.clone();
+        let added = blocking(store, move |s| s.receive_plays(account, &plays, &saved));
+        let Some(added) = added.await? else {
             return account_left(received);
         };
         received += added;

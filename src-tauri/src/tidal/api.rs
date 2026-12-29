@@ -123,6 +123,12 @@ impl TidalClient {
         client
     }
 
+    /// `track` is in the cache, as if already read.
+    #[cfg(all(test, desktop))]
+    pub(crate) fn already_read(&self, track: &Track) {
+        self.cache.insert_all([track]);
+    }
+
     /// Metadata of a track, from the cache if possible.
     pub async fn track(&self, id: TrackId) -> Result<Track> {
         if let Some(track) = self.cache.get(id) {

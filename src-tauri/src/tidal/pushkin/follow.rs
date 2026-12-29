@@ -21,6 +21,17 @@ pub(super) enum Heard {
     SignedIn,
 }
 
+/// Why `Follow::wait` ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Waited {
+    /// The delay is over, or the user started playback.
+    Over,
+    /// Another session, or none anymore: what failed until now says nothing of it.
+    OtherSession,
+    /// The player is gone.
+    Shutdown,
+}
+
 pub(super) struct Follow {
     pub life: Lifecycle,
     control: mpsc::UnboundedReceiver<Playback>,
@@ -79,18 +90,20 @@ impl Follow {
         changed
     }
 
-    /// Waits `delay` before a new connection; `false` if the player is gone. The user starting
-    /// playback cuts it short: the other device must hear of it now, not in a minute (#290). So
-    /// does another account: there is nothing left to connect for.
-    pub(super) async fn wait(&mut self, delay: Duration) -> bool {
+    /// Waits `delay` before a new connection. The user starting playback cuts it short: the other
+    /// device must hear of it now, not in a minute (#290). So does another account, since there is
+    /// nothing left to connect for, and a session opened meanwhile, as when the stored one is
+    /// restored after an offline launch (#456).
+    pub(super) async fn wait(&mut self, delay: Duration) -> Waited {
         let deadline = Instant::now() + delay;
         loop {
             tokio::select! {
-                () = tokio::time::sleep_until(deadline) => return true,
+                () = tokio::time::sleep_until(deadline) => return Waited::Over,
                 heard = self.next() => match heard {
-                    Some(Heard::Playback(Playback::Claim) | Heard::AccountChanged) => return true,
-                    Some(_) => {}
-                    None => return false,
+                    Some(Heard::Playback(Playback::Claim)) => return Waited::Over,
+                    Some(Heard::AccountChanged | Heard::SignedIn) => return Waited::OtherSession,
+                    Some(Heard::Playback(_)) => {}
+                    None => return Waited::Shutdown,
                 },
             }
         }
@@ -143,10 +156,29 @@ pub(super) mod tests {
         );
         ends.player.send(Playback::Claim).unwrap();
         let waited = tokio::time::timeout(SHORT, follow.wait(LONG)).await;
-        assert_eq!(waited, Ok(true));
+        assert_eq!(waited, Ok(Waited::Over));
         assert!(follow.life.take_claim(Instant::now()));
         drop(ends);
-        assert!(!follow.wait(LONG).await);
+        assert_eq!(follow.wait(LONG).await, Waited::Shutdown);
+    }
+
+    /// Launched offline: the stored session is restored while the connection waits to be tried
+    /// again, and the track that plays is listened to at once.
+    #[tokio::test]
+    async fn a_session_opened_cuts_the_wait() {
+        let (mut follow, ends) = follow();
+        ends.player.send(Playback::Playing).unwrap();
+        follow.next().await;
+        ends.sign_in();
+        let waited = tokio::time::timeout(SHORT, follow.wait(LONG)).await;
+        assert_eq!(waited, Ok(Waited::OtherSession));
+        assert!(follow.life.wanted(Instant::now()));
+        // Once only: the next failure waits for its whole delay.
+        assert!(
+            tokio::time::timeout(SHORT, follow.wait(LONG))
+                .await
+                .is_err()
+        );
     }
 
     /// A Play that could not be sent yet does not pause the devices of the next account.
@@ -157,7 +189,7 @@ pub(super) mod tests {
         assert_eq!(follow.next().await, Some(Heard::Playback(Playback::Claim)));
         ends.change_account();
         let waited = tokio::time::timeout(SHORT, follow.wait(LONG)).await;
-        assert_eq!(waited, Ok(true));
+        assert_eq!(waited, Ok(Waited::OtherSession));
         assert!(!follow.life.wanted(Instant::now()));
         assert!(!follow.life.take_claim(Instant::now()));
     }

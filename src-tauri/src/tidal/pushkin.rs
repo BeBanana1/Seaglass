@@ -30,7 +30,7 @@ use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 use super::api::API_V1;
 use super::models::PlaybackTaken;
 use super::{Result, TidalClient, TidalError};
-use follow::{Follow, Heard};
+use follow::{Follow, Heard, Waited};
 
 /// The server drops a connection after 5 s without traffic (measured, no close frame).
 const PING_INTERVAL: Duration = Duration::from_secs(2);
@@ -264,10 +264,10 @@ async fn run(
             }
             Err(Failure::Retry(reason)) => {
                 tracing::debug!("Pushkin: not connected ({reason}), retry in {backoff:?}");
-                if !follow.wait(backoff).await {
+                let Some(next) = pause(&mut follow, backoff).await else {
                     return;
-                }
-                backoff = (backoff * 2).min(MAX_BACKOFF);
+                };
+                backoff = next;
                 continue;
             }
         };
@@ -289,13 +289,23 @@ async fn run(
             End::Lost => {
                 backoff = backoff_after_loss(backoff, connected_at.elapsed());
                 tracing::debug!("Pushkin: connection lost, retry in {backoff:?}");
-                if !follow.wait(backoff).await {
+                let Some(next) = pause(&mut follow, backoff).await else {
                     return;
-                }
-                backoff = (backoff * 2).min(MAX_BACKOFF);
+                };
+                backoff = next;
             }
             End::Shutdown => return,
         }
+    }
+}
+
+/// Waits `backoff` before the next try; returns the wait after that one, `None` once the player is
+/// gone.
+async fn pause(follow: &mut Follow, backoff: Duration) -> Option<Duration> {
+    match follow.wait(backoff).await {
+        Waited::Over => Some((backoff * 2).min(MAX_BACKOFF)),
+        Waited::OtherSession => Some(MIN_BACKOFF),
+        Waited::Shutdown => None,
     }
 }
 

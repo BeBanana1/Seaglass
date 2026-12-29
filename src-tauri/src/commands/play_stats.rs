@@ -162,8 +162,8 @@ pub(super) async fn complete(
 }
 
 /// Completes the tracks of old plays outside the ranking (duration, for the listening
-/// time). A track not found stays unknown. `false` if it stopped before the end, offline or without
-/// a session: the next visit goes on with what is left.
+/// time). A track not found stays unknown. `false` if TIDAL did not answer for some of them (offline,
+/// no session, too many requests): the next visit goes on with what is left.
 async fn backfill(tidal: &Arc<TidalClient>, store: &Arc<Store>) -> bool {
     let ids = match blocking(store, |s| s.unknown_tracks(BACKFILL_LIMIT)).await {
         Ok(ids) => ids,
@@ -174,14 +174,15 @@ async fn backfill(tidal: &Arc<TidalClient>, store: &Arc<Store>) -> bool {
     };
     let (mut completed, mut finished) = (0, true);
     for batch in ids.chunks(BACKFILL_BATCH) {
-        let read = fetch_all(tidal, batch).await;
-        if read.unanswered == batch.len() {
-            finished = false;
-            break;
-        }
-        completed += read.tracks.len();
-        if let Err(e) = blocking(store, move |s| s.save_played_tracks(&read.tracks)).await {
+        let Fetched { tracks, unanswered } = fetch_all(tidal, batch).await;
+        completed += tracks.len();
+        if let Err(e) = blocking(store, move |s| s.save_played_tracks(&tracks)).await {
             tracing::warn!("history tracks not completed: {e}");
+        }
+        finished &= unanswered == 0;
+        // Not only when none answered: the tracks already in memory do without TIDAL.
+        if unanswered * 2 > batch.len() {
+            break;
         }
     }
     tracing::info!(
@@ -326,6 +327,14 @@ mod tests {
         store.merge_plays(&received, "this").unwrap();
         assert_eq!(fetch_all(&tidal, &[TrackId(1)]).await.unanswered, 1);
         assert!(!backfill(&tidal, &store).await);
+
+        // One already in memory is completed, which says nothing of the other.
+        let received = r#"{"plays":[{"device":"other","trackId":2,"playedAt":2000}]}"#;
+        let received = serde_json::from_str(received).unwrap();
+        store.merge_plays(&received, "this").unwrap();
+        tidal.already_read(&crate::jam::testing::track(2));
+        assert!(!backfill(&tidal, &store).await);
+        assert_eq!(store.unknown_tracks(10).unwrap(), [TrackId(1)]);
     }
 
     #[test]

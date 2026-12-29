@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use super::{BATCH, PLAY_COLUMNS, PlayBatch, SyncPlay, read_play, records};
+use super::{BATCH, PLAY_COLUMNS, PlayBatch, SyncPlay, insert_plays, read_play, records};
 use crate::store::plays::prune;
 use crate::store::{Result, Store, StoreError, formats};
 
@@ -43,13 +43,16 @@ impl Store {
             // Only the records of these plays: another write may prune those no play uses yet.
             let track_ids: BTreeSet<u64> = plays.iter().map(|p| p.track_id).collect();
             let album_ids: BTreeSet<u64> = plays.iter().filter_map(|p| p.album_id).collect();
-            batches.push(self.insert_plays(
+            let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
+            let tx = db.conn.transaction()?;
+            batches.push(insert_plays(
+                &tx,
                 plays.iter(),
                 track_ids.iter().filter_map(|id| tracks.get(id).copied()),
                 album_ids.iter().filter_map(|id| albums.get(id).copied()),
                 &own,
-                false,
             )?);
+            tx.commit()?;
         }
         let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
         let tx = db.conn.transaction()?;
@@ -74,8 +77,8 @@ impl Store {
 mod tests {
     use super::super::super::plays::MAX_PLAYS;
     use super::super::super::plays::tests::{fill, play};
+    use super::super::Outgoing;
     use super::*;
-    use crate::store::Outgoing;
 
     #[test]
     fn a_restored_play_keeps_its_device() {

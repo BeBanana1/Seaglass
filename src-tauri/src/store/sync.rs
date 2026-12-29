@@ -12,12 +12,14 @@
 use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
 
+#[cfg(test)]
+use super::StoreError;
 use super::formats::{self, PlayFormat};
 use super::plays::prune;
-use super::{Result, Store, StoreError};
+use super::{Result, Store};
 use crate::player::source::PlaySource;
 use crate::tidal::models::{AlbumSummary, Track};
 
@@ -25,6 +27,7 @@ use crate::tidal::models::{AlbumSummary, Track};
 mod backup;
 #[cfg(desktop)]
 pub use backup::Restored;
+mod exchange;
 mod received;
 pub use received::sanitize_track;
 
@@ -129,143 +132,157 @@ impl Store {
     pub fn sync_state(&self) -> Result<SyncState> {
         Ok(self.get_setting(KEY_STATE)?.unwrap_or_default())
     }
+}
 
+/// Whatever the account, for the tests: the app goes through `exchange`.
+#[cfg(test)]
+impl Store {
     pub fn set_sync_state(&self, state: &SyncState) -> Result<()> {
         self.set_setting(KEY_STATE, state)
     }
 
-    /// The `limit` plays after `after` (by id), with their records.
     pub fn outgoing_plays(&self, after: i64, filter: Outgoing, limit: usize) -> Result<Outbox> {
         let own = self.device_id()?;
         let db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
-        let conn = &db.conn;
-        let (sql, except) = match filter {
-            Outgoing::Own => ("p.device IS NULL", ""),
-            Outgoing::Except(device) => ("(p.device IS NULL OR p.device <> ?3)", device),
-        };
-        let sql = format!(
-            "SELECT {PLAY_COLUMNS}, {}
-             FROM plays p WHERE p.id > ?1 AND {sql} ORDER BY p.id LIMIT ?2",
-            formats::COLUMNS
-        );
-        let mut stmt = conn.prepare(&sql)?;
-        let map = |r: &rusqlite::Row| read_play(r, &own);
-        let rows: Vec<(i64, SyncPlay)> = match filter {
-            Outgoing::Own => stmt
-                .query_map(params![after, limit as i64], map)?
-                .collect::<rusqlite::Result<_>>()?,
-            Outgoing::Except(_) => stmt
-                .query_map(params![after, limit as i64, except], map)?
-                .collect::<rusqlite::Result<_>>()?,
-        };
-        let more = rows.len() == limit;
-        // Nothing to send: the rows dropped by the filter are skipped too.
-        let cursor = match rows.last() {
-            Some((id, _)) => *id,
-            None => conn
-                .query_row("SELECT MAX(id) FROM plays", [], |r| {
-                    r.get::<_, Option<i64>>(0)
-                })?
-                .unwrap_or(0)
-                .max(after),
-        };
-        let plays: Vec<SyncPlay> = rows.into_iter().map(|(_, p)| p).collect();
-        Ok(Outbox {
-            batch: records(conn, plays)?,
-            cursor,
-            more,
-        })
+        outgoing(&db.conn, &own, after, filter, limit)
     }
 
-    /// Adds the received plays missing here; returns how many. Plays that came from `own` (this
-    /// device) are ignored: if one is missing, it was deleted here.
     pub fn merge_plays(&self, batch: &PlayBatch, own: &str) -> Result<usize> {
-        self.insert_plays(
-            batch.plays.iter().filter(|p| p.device != own),
-            batch.tracks.iter(),
-            batch.albums.iter(),
-            own,
-            true,
-        )
-        .map(|(added, _)| added)
-    }
-
-    /// Adds the plays missing here, with their records, which do not replace those from here. With
-    /// `pruned`, the oldest plays beyond the limit then go, maybe some of these. Returns how many
-    /// were added and their ids, which no other play shares: they are added in one transaction.
-    fn insert_plays<'a>(
-        &self,
-        plays: impl Iterator<Item = &'a SyncPlay>,
-        tracks: impl Iterator<Item = &'a Track>,
-        albums: impl Iterator<Item = &'a AlbumSummary>,
-        own: &str,
-        pruned: bool,
-    ) -> Result<(usize, RangeInclusive<i64>)> {
         let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
         let tx = db.conn.transaction()?;
-        let mut added = 0;
-        let (mut first, mut last) = (None, 0);
-        {
-            let insert_sql = format!(
-                "INSERT INTO plays
-                     (track_id, album_id, source, played_at, artist_id, artist, duration,
-                      device, {})
-                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13
-                 WHERE NOT EXISTS
-                     (SELECT 1 FROM plays WHERE track_id = ?1 AND played_at = ?4)",
-                formats::COLUMNS
-            );
-            let mut insert_play = tx.prepare(&insert_sql)?;
-            for play in plays {
-                let source = play
-                    .source
-                    .as_ref()
-                    .map(serde_json::to_string)
-                    .transpose()?;
-                let (quality, codec, bit_depth, sample_rate, bit_perfect) =
-                    formats::values(play.format.as_ref());
-                let inserted = insert_play.execute(params![
-                    play.track_id as i64,
-                    play.album_id.map(|id| id as i64),
-                    source,
-                    play.played_at,
-                    play.artist_id.map(|id| id as i64),
-                    play.artist,
-                    play.duration,
-                    (play.device != own).then_some(&play.device),
-                    quality,
-                    codec,
-                    bit_depth,
-                    sample_rate,
-                    bit_perfect,
-                ])?;
-                if inserted > 0 {
-                    last = tx.last_insert_rowid();
-                    first.get_or_insert(last);
-                    added += inserted;
-                }
-            }
-        }
-        if added > 0 {
-            // A record from here is at least as recent: kept.
-            let mut insert_track =
-                tx.prepare("INSERT OR IGNORE INTO played_tracks (id, json) VALUES (?1, ?2)")?;
-            for track in tracks {
-                insert_track.execute(params![track.id.0 as i64, serde_json::to_string(track)?])?;
-            }
-            let mut insert_album =
-                tx.prepare("INSERT OR IGNORE INTO played_albums (id, json) VALUES (?1, ?2)")?;
-            for album in albums {
-                insert_album.execute(params![album.id as i64, serde_json::to_string(album)?])?;
-            }
-            if pruned {
-                prune(&tx)?;
-            }
-        }
+        let added = merge(&tx, batch, own)?;
         tx.commit()?;
-        // None added: an empty range.
-        Ok((added, first.unwrap_or(1)..=last))
+        Ok(added)
     }
+}
+
+/// The `limit` plays after `after` (by id), with their records.
+fn outgoing(
+    conn: &Connection,
+    own: &str,
+    after: i64,
+    filter: Outgoing,
+    limit: usize,
+) -> Result<Outbox> {
+    let (sql, except) = match filter {
+        Outgoing::Own => ("p.device IS NULL", ""),
+        Outgoing::Except(device) => ("(p.device IS NULL OR p.device <> ?3)", device),
+    };
+    let sql = format!(
+        "SELECT {PLAY_COLUMNS}, {}
+         FROM plays p WHERE p.id > ?1 AND {sql} ORDER BY p.id LIMIT ?2",
+        formats::COLUMNS
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let map = |r: &rusqlite::Row| read_play(r, own);
+    let rows: Vec<(i64, SyncPlay)> = match filter {
+        Outgoing::Own => stmt
+            .query_map(params![after, limit as i64], map)?
+            .collect::<rusqlite::Result<_>>()?,
+        Outgoing::Except(_) => stmt
+            .query_map(params![after, limit as i64, except], map)?
+            .collect::<rusqlite::Result<_>>()?,
+    };
+    let more = rows.len() == limit;
+    // Nothing to send: the rows dropped by the filter are skipped too.
+    let cursor = match rows.last() {
+        Some((id, _)) => *id,
+        None => conn
+            .query_row("SELECT MAX(id) FROM plays", [], |r| {
+                r.get::<_, Option<i64>>(0)
+            })?
+            .unwrap_or(0)
+            .max(after),
+    };
+    let plays: Vec<SyncPlay> = rows.into_iter().map(|(_, p)| p).collect();
+    Ok(Outbox {
+        batch: records(conn, plays)?,
+        cursor,
+        more,
+    })
+}
+
+/// Adds the received plays missing here; returns how many. Plays that came from `own` (this
+/// device) are ignored: if one is missing, it was deleted here.
+fn merge(tx: &Transaction, batch: &PlayBatch, own: &str) -> Result<usize> {
+    let (added, _) = insert_plays(
+        tx,
+        batch.plays.iter().filter(|p| p.device != own),
+        batch.tracks.iter(),
+        batch.albums.iter(),
+        own,
+    )?;
+    if added > 0 {
+        prune(tx)?;
+    }
+    Ok(added)
+}
+
+/// Adds the plays missing here, with their records, which do not replace those from here. Returns
+/// how many were added and their ids, which no other play shares: they are added in one
+/// transaction.
+fn insert_plays<'a>(
+    tx: &Transaction,
+    plays: impl Iterator<Item = &'a SyncPlay>,
+    tracks: impl Iterator<Item = &'a Track>,
+    albums: impl Iterator<Item = &'a AlbumSummary>,
+    own: &str,
+) -> Result<(usize, RangeInclusive<i64>)> {
+    let mut added = 0;
+    let (mut first, mut last) = (None, 0);
+    let mut insert_play = tx.prepare(&format!(
+        "INSERT INTO plays
+             (track_id, album_id, source, played_at, artist_id, artist, duration,
+              device, {})
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13
+         WHERE NOT EXISTS
+             (SELECT 1 FROM plays WHERE track_id = ?1 AND played_at = ?4)",
+        formats::COLUMNS
+    ))?;
+    for play in plays {
+        let source = play
+            .source
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()?;
+        let (quality, codec, bit_depth, sample_rate, bit_perfect) =
+            formats::values(play.format.as_ref());
+        let inserted = insert_play.execute(params![
+            play.track_id as i64,
+            play.album_id.map(|id| id as i64),
+            source,
+            play.played_at,
+            play.artist_id.map(|id| id as i64),
+            play.artist,
+            play.duration,
+            (play.device != own).then_some(&play.device),
+            quality,
+            codec,
+            bit_depth,
+            sample_rate,
+            bit_perfect,
+        ])?;
+        if inserted > 0 {
+            last = tx.last_insert_rowid();
+            first.get_or_insert(last);
+            added += inserted;
+        }
+    }
+    if added > 0 {
+        // A record from here is at least as recent: kept.
+        let mut insert_track =
+            tx.prepare("INSERT OR IGNORE INTO played_tracks (id, json) VALUES (?1, ?2)")?;
+        for track in tracks {
+            insert_track.execute(params![track.id.0 as i64, serde_json::to_string(track)?])?;
+        }
+        let mut insert_album =
+            tx.prepare("INSERT OR IGNORE INTO played_albums (id, json) VALUES (?1, ?2)")?;
+        for album in albums {
+            insert_album.execute(params![album.id as i64, serde_json::to_string(album)?])?;
+        }
+    }
+    // None added: an empty range.
+    Ok((added, first.unwrap_or(1)..=last))
 }
 
 /// A row of `PLAY_COLUMNS` and `formats::COLUMNS`, with its id; `own` stands for this device.

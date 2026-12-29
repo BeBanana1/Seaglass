@@ -45,6 +45,11 @@ async fn live_playlist_etag() {
         .await
         .unwrap();
     assert_eq!(tracks.revision, a, "tracks and header of another version");
+    // Asked again with it, they are not downloaded (`catch_up`).
+    let since = client
+        .get_list_since::<serde_json::Value>(&path, &[], 5, 5, a.as_deref())
+        .await;
+    assert!(matches!(since, Ok(None)), "tracks read again: {since:?}");
 
     // Timings: full read then revalidation of the account's largest playlist.
     let library = client.library_playlists().await.unwrap().items;

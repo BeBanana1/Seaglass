@@ -1,12 +1,22 @@
 //! Account the kept data belongs to (#408). What is tied to an account is cleared when another one
 //! signs in, and only then: signing out and in again with the same account loses nothing.
 
-use rusqlite::params;
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
 use super::{Result, Store, StoreError, plays, sync};
 
 const KEY_OWNER: &str = "account.user";
+
+/// `Store::owner`, for a transaction that must not end under another account.
+pub(super) fn owner_in(conn: &Connection) -> Result<Option<u64>> {
+    let json: Option<String> = conn
+        .query_row("SELECT value FROM kv WHERE key = ?1", [KEY_OWNER], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    Ok(json.map(|j| serde_json::from_str(&j)).transpose()?)
+}
 
 impl Store {
     /// User whose data is kept here; `None` before the first session of a version that notes it.

@@ -60,7 +60,12 @@ pub(crate) async fn custom_smart_tracks(
     )
     .map_err(err)?;
     let followed: HashSet<u64> = ids.artists.into_iter().collect();
-    let liked_ids: HashSet<TrackId> = ids.tracks.into_iter().collect();
+    // Read for the followed artists alone, they are left aside: they also have the unavailable tracks,
+    // which the list of liked tracks does not, and "liked" would depend on another rule (#456).
+    let liked_ids: HashSet<TrackId> = match need {
+        LikedNeed::Ids => ids.tracks.into_iter().collect(),
+        LikedNeed::Tracks | LikedNeed::Nothing => HashSet::new(),
+    };
 
     let (periods, history) = blocking(store, move |s| {
         let mut periods = Vec::with_capacity(period_keys.len());
