@@ -56,6 +56,7 @@ import type { LinkTarget } from "./bindings/LinkTarget";
 import type { LinkedComputer } from "./bindings/LinkedComputer";
 import type { ListOp } from "./bindings/ListOp";
 import type { ListOpsResult } from "./bindings/ListOpsResult";
+import type { ListPlan } from "./bindings/ListPlan";
 import type { ListSort } from "./bindings/ListSort";
 import type { ListenBrainzStatus } from "./bindings/ListenBrainzStatus";
 import type { LoginMethod } from "./bindings/LoginMethod";
@@ -195,6 +196,7 @@ export type { LinkTarget } from "./bindings/LinkTarget";
 export type { LinkedComputer } from "./bindings/LinkedComputer";
 export type { ListOp } from "./bindings/ListOp";
 export type { ListOpsResult } from "./bindings/ListOpsResult";
+export type { ListPlan } from "./bindings/ListPlan";
 export type { ListSort } from "./bindings/ListSort";
 export type { ListenBrainzStatus } from "./bindings/ListenBrainzStatus";
 export type { LoginMethod } from "./bindings/LoginMethod";
@@ -516,8 +518,8 @@ export const commands = {
     invoke<ListOpsResult>("clean_playlist", { uuid, ops }),
   /** Undoes: `ops` = the `undo` of the cleanup or of the removal of several tracks, or the `rest`
    *  of an undo stopped by an error. */
-  undoPlaylistCleanup: (uuid: string, ops: ListOp[]) =>
-    invoke<ListOpsResult>("undo_playlist_cleanup", { uuid, ops }),
+  undoPlaylistCleanup: (uuid: string, plan: ListPlan) =>
+    invoke<ListOpsResult>("undo_playlist_cleanup", { uuid, plan }),
   /** Duplicates and unavailable tracks among the liked tracks (gitea#382). */
   likedCleanup: () => invoke<CleanupReport>("liked_cleanup"),
   /** Applies changes to the liked tracks, or undoes them; the `likes` event follows. */

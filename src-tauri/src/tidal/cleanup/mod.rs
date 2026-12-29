@@ -15,9 +15,9 @@ use std::collections::HashMap;
 
 use super::api::TidalClient;
 use super::catalog::{MAX_TRACKS, PAGE_SIZE};
-use super::collection::Unfinished;
+use super::collection::lost::{self, Failed, Fate, Stopped};
 use super::models::{
-    CleanupItem, CleanupReport, LikeTarget, ListOp, ListOpsResult, Track, TrackId,
+    CleanupItem, CleanupReport, LikeTarget, ListOp, ListOpsResult, ListPlan, Track, TrackId,
 };
 use super::paging::try_join_bounded;
 use super::raw::{RawFavorite, RawPage, RawTrack};
@@ -143,33 +143,60 @@ impl TidalClient {
         Ok(self.apply_playlist_ops(uuid, &list).await)
     }
 
+    /// Applies `plan`, the `undo` or the `rest` of a previous result. A change in doubt is looked
+    /// up first: without knowing whether it was made, everything stays to be done (#450).
+    pub async fn apply_playlist_plan(&self, uuid: &str, plan: ListPlan) -> ListOpsResult {
+        let ListPlan { unsure, ops } = plan;
+        let Some(unsure) = unsure else {
+            return self.apply_playlist_ops(uuid, &ops).await;
+        };
+        let stopped = |error: TidalError, rest| ListOpsResult {
+            rest,
+            error: Some(error.to_string()),
+            ..Default::default()
+        };
+        let made = match self.fate(uuid, &unsure.sent, &unsure.etag).await {
+            Ok(Fate::Made) => true,
+            Ok(Fate::NotMade) => false,
+            // The positions of `ops` no longer hold.
+            Ok(Fate::Changed) => return stopped(Failed::Changed.into(), None),
+            Err(e) => {
+                let plan = ListPlan {
+                    unsure: Some(unsure),
+                    ops,
+                };
+                return stopped(e, Some(plan));
+            }
+        };
+        tracing::info!("change in doubt looked up: made = {made}");
+        let (ops, done) = lost::resolved(unsure, ops, made);
+        let mut result = self.apply_playlist_ops(uuid, &ops).await;
+        result.applied += done;
+        result
+    }
+
     /// Applies `list` to the playlist in the given order, until the first error. A track
     /// that the service refuses to add (removed from the catalog) is skipped, and the following
     /// positions are adjusted (`ops::Skips`).
     pub async fn apply_playlist_ops(&self, uuid: &str, list: &[ListOp]) -> ListOpsResult {
         let mut applied = Vec::new();
         let mut skips = ops::Skips::default();
-        let mut rest = Vec::new();
-        let mut error = None;
         for (i, &op) in list.iter().enumerate() {
             let adjusted = skips.adjust(op);
             match self.apply_playlist_op(uuid, adjusted).await {
                 Ok(true) => applied.push(adjusted),
                 Ok(false) => skips.note(&op),
                 Err(stopped) => {
-                    rest.push(stopped.rest);
-                    rest.extend(skips.rest(&list[i + 1..]));
-                    error = Some(stopped.error.to_string());
-                    break;
+                    let rest = skips.rest(&list[i + 1..]);
+                    return stopped.result(applied.len(), skips.count, ops::undo(&applied), rest);
                 }
             }
         }
         ListOpsResult {
             applied: applied.len(),
             skipped: skips.count,
-            undo: ops::undo(&applied),
-            rest,
-            error,
+            undo: ListPlan::of(ops::undo(&applied)),
+            ..Default::default()
         }
     }
 
@@ -178,10 +205,10 @@ impl TidalClient {
         &self,
         uuid: &str,
         op: ListOp,
-    ) -> std::result::Result<bool, Unfinished> {
+    ) -> std::result::Result<bool, Stopped> {
         let result = match op {
             ListOp::Remove { index, track_id } => self
-                .remove_from_playlist(uuid, index, track_id)
+                .send_removal(uuid, &[(index, track_id)])
                 .await
                 .map(|()| true),
             ListOp::Insert { index, track_id } => self.insert_checked(uuid, index, track_id).await,
@@ -191,7 +218,7 @@ impl TidalClient {
                 with,
             } => return self.replace_in_playlist(uuid, index, track_id, with).await,
         };
-        result.map_err(|error| Unfinished { error, rest: op })
+        result.map_err(|failed| Stopped::single(failed, vec![op]))
     }
 
     /// `false` if the service refuses the track: not found (removed from the catalog, 404) or
@@ -201,8 +228,11 @@ impl TidalClient {
         uuid: &str,
         index: usize,
         id: TrackId,
-    ) -> Result<bool> {
-        refused_as_false(self.insert_in_playlist(uuid, index, id).await)
+    ) -> std::result::Result<bool, Failed> {
+        match self.send_insertion(uuid, index, id).await {
+            Err(Failed::NotMade(TidalError::Api { status: 404, .. })) => Ok(false),
+            other => other,
+        }
     }
 
     /// Applies `list` to the liked tracks (positions ignored), until the first error. A
@@ -226,8 +256,8 @@ impl TidalClient {
         ListOpsResult {
             applied: applied.len(),
             skipped,
-            undo: ops::undo(&applied),
-            rest,
+            undo: ListPlan::of(ops::undo(&applied)),
+            rest: ListPlan::of(rest),
             error,
         }
     }

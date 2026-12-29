@@ -7,6 +7,7 @@ import type {
   CleanupReport,
   ListOp,
   ListOpsResult,
+  ListPlan,
   PlaylistFolder,
   PlaylistPage,
   PlaylistSummary,
@@ -89,13 +90,16 @@ function cleanupReport(tracks: Track[]): CleanupReport {
     : { scanned: tracks.length, items: [] };
 }
 
+const listPlan = (ops: ListOp[]): ListPlan | null =>
+  ops.length > 0 ? { unsure: null, ops } : null;
+
 /** Nothing changes: everything is reported applied, and undoable (one track "does not come back"). */
 function cleanupResult(ops: ListOp[], undoing: boolean): ListOpsResult {
   return {
     applied: ops.length,
     skipped: undoing ? 1 : 0,
-    undo: undoing ? [] : [...ops].reverse(),
-    rest: [],
+    undo: undoing ? null : listPlan([...ops].reverse()),
+    rest: null,
     error: null,
   };
 }
@@ -156,8 +160,8 @@ function restoreMany(uuid: string, ops: ListOp[]): ListOpsResult {
   return {
     applied: stop - skipped,
     skipped,
-    undo: [],
-    rest,
+    undo: null,
+    rest: listPlan(rest),
     error: rest.length > 0 ? "connexion perdue" : null,
   };
 }
@@ -210,10 +214,10 @@ export const playlistsHandlers: Handlers = {
   },
   playlist_cleanup: ({ uuid }) => cleanupReport(ownPage(String(uuid))?.tracks ?? []),
   clean_playlist: ({ ops }) => cleanupResult(ops as ListOp[], false),
-  undo_playlist_cleanup: ({ uuid, ops }) =>
+  undo_playlist_cleanup: ({ uuid, plan }) =>
     removedMany.length > 0
-      ? restoreMany(String(uuid), ops as ListOp[])
-      : cleanupResult(ops as ListOp[], true),
+      ? restoreMany(String(uuid), (plan as ListPlan).ops)
+      : cleanupResult((plan as ListPlan).ops, true),
   liked_cleanup: () => cleanupReport(fx.library.tracks),
   clean_liked: ({ ops }) =>
     cleanupResult(
@@ -256,8 +260,8 @@ export const playlistsHandlers: Handlers = {
     return {
       applied: removed.length,
       skipped: 0,
-      undo: [...removed].reverse().map((i) => ({ op: "insert", ...i })),
-      rest: list.slice(removed.length).map((i) => ({ op: "remove", ...i })),
+      undo: listPlan([...removed].reverse().map((i) => ({ op: "insert", ...i }))),
+      rest: listPlan(list.slice(removed.length).map((i) => ({ op: "remove", ...i }))),
       error: removed.length < list.length ? "connexion perdue" : null,
     } satisfies ListOpsResult;
   },

@@ -408,7 +408,9 @@ async fn check_batch_remove(client: &TidalClient, uuid: &str, ids: &[TrackId]) -
     if after != [ids[1], ids[3], ids[5]] {
         return Err(format!("batch removal: {after:?}"));
     }
-    let restored = client.apply_playlist_ops(uuid, &removed.undo).await;
+    let restored = client
+        .apply_playlist_plan(uuid, removed.undo.clone().unwrap_or_default())
+        .await;
     let after = tracks().await?;
     println!("restore: {restored:?}, {after:?}");
     if restored.applied != 3 || after != ids {

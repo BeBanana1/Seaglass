@@ -150,6 +150,7 @@ export const fr = {
     apply: (n: number) => `Appliquer (${num(n)})`,
     applying: "Application…",
     done: (n: number) => `${num(n)} ${n > 1 ? "changements appliqués" : "changement appliqué"}`,
+    unsure: "Le dernier changement a peut-être été fait, au moins en partie",
     partial: (n: number, error: string) =>
       `${num(n)} ${n > 1 ? "changements appliqués" : "changement appliqué"}, puis : ${error}`,
     undone: (n: number, skipped: number) =>
@@ -485,6 +486,7 @@ export const en: typeof fr = {
     apply: (n: number) => `Apply (${num(n)})`,
     applying: "Applying…",
     done: (n: number) => `${num(n)} ${n === 1 ? "change" : "changes"} applied`,
+    unsure: "The last change may have gone through, at least in part",
     partial: (n: number, error: string) =>
       `${num(n)} ${n === 1 ? "change" : "changes"} applied, then: ${error}`,
     undone: (n: number, skipped: number) =>

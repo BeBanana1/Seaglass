@@ -226,25 +226,30 @@ async fn check_apply(client: &TidalClient, uuid: &str) {
         index: 0,
         track_id: UNAVAILABLE,
     }];
-    undo.extend(done.undo.iter().map(|op| match *op {
-        ListOp::Remove { index, track_id } => ListOp::Remove {
-            index: index + 1,
-            track_id,
-        },
-        ListOp::Insert { index, track_id } => ListOp::Insert {
-            index: index + 1,
-            track_id,
-        },
-        ListOp::Replace {
-            index,
-            track_id,
-            with,
-        } => ListOp::Replace {
-            index: index + 1,
-            track_id,
-            with,
-        },
-    }));
+    undo.extend(
+        done.undo
+            .iter()
+            .flat_map(|plan| &plan.ops)
+            .map(|op| match *op {
+                ListOp::Remove { index, track_id } => ListOp::Remove {
+                    index: index + 1,
+                    track_id,
+                },
+                ListOp::Insert { index, track_id } => ListOp::Insert {
+                    index: index + 1,
+                    track_id,
+                },
+                ListOp::Replace {
+                    index,
+                    track_id,
+                    with,
+                } => ListOp::Replace {
+                    index: index + 1,
+                    track_id,
+                    with,
+                },
+            }),
+    );
     let start = Instant::now();
     let undone = client.apply_playlist_ops(uuid, &undo).await;
     println!("undo: {undone:?} in {:?}", start.elapsed());

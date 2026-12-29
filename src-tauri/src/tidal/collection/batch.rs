@@ -9,11 +9,13 @@
 use reqwest::Method;
 
 use super::super::api::API_V1;
-use super::super::models::{LikeTarget, ListOp, ListOpsResult, TrackId};
+use super::super::cleanup::ops;
+use super::super::models::{LikeTarget, ListOp, ListOpsResult, ListPlan, TrackId};
 use super::super::raw::RawPage;
 use super::super::{Result, TidalClient, TidalError};
-// `retry_stale!` uses the last three.
-use super::{RawItem, STALE_ATTEMPTS, STALE_DELAY, stale_to_conflict};
+use super::lost::{Answer, Failed, Stopped, answer};
+// `retry_stale!` uses `TidalError` and the last three.
+use super::{RawItem, STALE_ATTEMPTS, STALE_DELAY, playlist_changed, stale_to_conflict};
 
 /// Tracks per request (favorites, removed positions): the id ends up in the path or
 /// the form, so we stay far from URL limits.
@@ -66,35 +68,59 @@ impl TidalClient {
         // Each batch checks its own positions: with several of them, all are checked before
         // the first removal.
         if items.len() > CHUNK {
-            self.checked_etag_many(uuid, &items).await?;
+            self.checked_etag(uuid, &items).await?;
         }
         // From bottom to top, in batches: a removed batch does not shift the positions of the
         // following batches, higher up in the playlist.
         let mut left = items.len();
         for chunk in items.rchunks(CHUNK) {
-            match self.remove_chunk(uuid, chunk).await {
-                Ok(()) => left -= chunk.len(),
-                Err(e) if left == items.len() => return Err(e),
-                Err(e) => return Ok(removal(&items, left, Some(e.to_string()))),
+            let failed = match self.send_removal(uuid, chunk).await {
+                Ok(()) => {
+                    left -= chunk.len();
+                    continue;
+                }
+                Err(failed) => failed,
+            };
+            // Nothing removed, for sure.
+            if left == items.len() && !matches!(failed, Failed::Unsure { .. }) {
+                return Err(failed.into());
             }
+            return Ok(stopped_removal(&items, left, chunk.len(), failed));
         }
-        Ok(removal(&items, 0, None))
+        Ok(ListOpsResult {
+            applied: items.len(),
+            undo: ListPlan::of(ops::undo(&removals(&items))),
+            ..Default::default()
+        })
     }
 
-    async fn remove_chunk(&self, uuid: &str, chunk: &[(usize, TrackId)]) -> Result<()> {
-        let indices: Vec<String> = chunk.iter().map(|(i, _)| i.to_string()).collect();
+    /// Removes in one request the tracks at these positions (sorted), after checking them; looked
+    /// up if its answer is lost (#450).
+    pub(in crate::tidal) async fn send_removal(
+        &self,
+        uuid: &str,
+        items: &[(usize, TrackId)],
+    ) -> std::result::Result<(), Failed> {
+        let indices: Vec<String> = items.iter().map(|(i, _)| i.to_string()).collect();
         let path = format!("playlists/{uuid}/items/{}", indices.join(","));
-        let etag = retry_stale!(
+        let (sent, etag) = retry_stale!(
             async {
-                let etag = self.checked_etag_many(uuid, chunk).await?;
-                self.write_raw(Method::DELETE, API_V1, &path, &[], None, Some(&etag))
-                    .await
-                    .map(|_| etag)
+                let etag = self.checked_etag(uuid, items).await?;
+                answer(
+                    self.write_raw(Method::DELETE, API_V1, &path, &[], None, Some(&etag))
+                        .await,
+                )
+                .map(|sent| (sent, etag))
             }
             .await
         )?;
-        self.settle(uuid, &etag).await;
-        Ok(())
+        match sent {
+            Answer::Received(_) => {
+                self.settle(uuid, &etag).await;
+                Ok(())
+            }
+            Answer::Lost(cause) => self.look_up(uuid, &removals(items), etag, cause).await,
+        }
     }
 
     /// Kept copy cleared, then the playlist's ETag and its tracks from position `first` to
@@ -112,7 +138,8 @@ impl TidalClient {
         let mut found: Vec<TrackId> = Vec::new();
         let mut offset = first;
         while offset <= last {
-            let query = [("offset", offset.to_string()), ("limit", PAGE.to_string())];
+            let limit = PAGE.min(last - offset + 1);
+            let query = [("offset", offset.to_string()), ("limit", limit.to_string())];
             let page: RawPage<RawItem> = self.get(&path, &query).await?;
             if page.items.is_empty() {
                 break;
@@ -123,45 +150,51 @@ impl TidalClient {
         Ok((etag, found))
     }
 
-    /// Like `checked_etag`, for several sorted positions (at least one).
-    async fn checked_etag_many(&self, uuid: &str, items: &[(usize, TrackId)]) -> Result<String> {
+    /// Kept copy cleared, then the playlist's ETag, after checking that each track is indeed at
+    /// its position (sorted, at least one).
+    pub(super) async fn checked_etag(
+        &self,
+        uuid: &str,
+        items: &[(usize, TrackId)],
+    ) -> Result<String> {
         let (Some(first), Some(last)) = (items.first(), items.last()) else {
             return self.fresh_etag(uuid).await;
         };
         let (etag, found) = self.etag_and_tracks(uuid, first.0, last.0).await?;
         let at = |index: usize| found.get(index - first.0).copied();
         if items.iter().any(|(index, id)| at(*index) != Some(*id)) {
-            return Err(TidalError::Conflict(
-                crate::i18n::tr(
-                    "la playlist a changé, rouvrez-la avant de la modifier",
-                    "the playlist has changed, reopen it before editing it",
-                )
-                .into(),
-            ));
+            return Err(playlist_changed());
         }
         Ok(etag)
     }
 }
 
+/// Removal of `items` (sorted by position), from the last to the first. Undone from the first to
+/// the last: each track put back restores the positions of the following ones.
+fn removals(items: &[(usize, TrackId)]) -> Vec<ListOp> {
+    items
+        .iter()
+        .rev()
+        .map(|&(index, track_id)| ListOp::Remove { index, track_id })
+        .collect()
+}
+
 /// Result of a removal of `items` (sorted by position) from the last to the first, stopped with
-/// `left` of them still there. The undo goes from the smallest position to the largest: each
-/// track put back restores the positions of the following ones.
-fn removal(items: &[(usize, TrackId)], left: usize, error: Option<String>) -> ListOpsResult {
+/// `left` of them still there, or `left - batch`: `failed` is the outcome of the last batch sent.
+fn stopped_removal(
+    items: &[(usize, TrackId)],
+    left: usize,
+    batch: usize,
+    failed: Failed,
+) -> ListOpsResult {
     let (left, removed) = items.split_at(left);
-    ListOpsResult {
-        applied: removed.len(),
-        skipped: 0,
-        undo: removed
-            .iter()
-            .map(|&(index, track_id)| ListOp::Insert { index, track_id })
-            .collect(),
-        rest: left
-            .iter()
-            .rev()
-            .map(|&(index, track_id)| ListOp::Remove { index, track_id })
-            .collect(),
-        error,
-    }
+    let (rest, sent) = left.split_at(left.len().saturating_sub(batch));
+    Stopped::single(failed, removals(sent)).result(
+        removed.len(),
+        0,
+        ops::undo(&removals(removed)),
+        removals(rest),
+    )
 }
 
 fn join(ids: &[TrackId]) -> String {
@@ -173,31 +206,69 @@ fn join(ids: &[TrackId]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::super::lost::resolved;
     use super::*;
+
+    fn insert(index: usize, id: u64) -> ListOp {
+        ListOp::Insert {
+            index,
+            track_id: TrackId(id),
+        }
+    }
+
+    fn remove(index: usize, id: u64) -> ListOp {
+        ListOp::Remove {
+            index,
+            track_id: TrackId(id),
+        }
+    }
+
+    fn picked() -> Vec<(usize, TrackId)> {
+        [(2, 12), (5, 15), (7, 17), (9, 19)]
+            .map(|(index, id)| (index, TrackId(id)))
+            .to_vec()
+    }
+
+    #[test]
+    fn a_removal_is_undone_from_the_first_position() {
+        let undo = ops::undo(&removals(&picked()));
+        assert_eq!(
+            undo,
+            [insert(2, 12), insert(5, 15), insert(7, 17), insert(9, 19)]
+        );
+    }
 
     #[test]
     fn a_removal_stopped_halfway_gives_what_was_removed() {
-        let items: Vec<(usize, TrackId)> = [(2, 12), (5, 15), (7, 17), (9, 19)]
-            .map(|(index, id)| (index, TrackId(id)))
-            .to_vec();
-        let insert = |index, id| ListOp::Insert {
-            index,
-            track_id: TrackId(id),
-        };
-        let remove = |index, id| ListOp::Remove {
-            index,
-            track_id: TrackId(id),
-        };
-        let whole = removal(&items, 0, None);
-        assert_eq!((whole.applied, whole.error), (4, None));
-        assert_eq!(whole.undo[0], insert(2, 12), "from the first position");
-        assert!(whole.rest.is_empty());
-
         // The first batch, at the end of the playlist, went through.
-        let half = removal(&items, 2, Some("offline".into()));
+        let failed = Failed::NotMade(TidalError::Decode("offline".into()));
+        let half = stopped_removal(&picked(), 2, 1, failed);
         assert_eq!(half.applied, 2);
-        assert_eq!(half.undo, [insert(7, 17), insert(9, 19)]);
-        assert_eq!(half.rest, [remove(5, 15), remove(2, 12)]);
-        assert_eq!(half.error.as_deref(), Some("offline"));
+        assert_eq!(half.undo, ListPlan::of(vec![insert(7, 17), insert(9, 19)]));
+        assert_eq!(half.rest, ListPlan::of(vec![remove(5, 15), remove(2, 12)]));
+        assert!(half.error.unwrap().contains("offline"));
+    }
+
+    /// The tracks of a batch whose answer was lost come back with the others if they were
+    /// removed, at positions that hold in both cases (#450).
+    #[test]
+    fn a_batch_in_doubt_is_part_of_the_undo() {
+        let unsure = || Failed::Unsure {
+            etag: "\"1\"".into(),
+            cause: TidalError::Decode("cut".into()),
+        };
+        let half = stopped_removal(&picked(), 3, 2, unsure());
+        assert_eq!(half.applied, 1);
+        let undo = half.undo.unwrap();
+        let doubt = undo.unsure.unwrap();
+        assert_eq!(doubt.sent, [remove(7, 17), remove(5, 15)]);
+        let made = resolved(doubt.clone(), undo.ops.clone(), true).0;
+        assert_eq!(made, [insert(5, 15), insert(7, 17), insert(9, 19)]);
+        assert_eq!(resolved(doubt, undo.ops, false).0, [insert(9, 19)]);
+
+        // The first and only batch: something to undo all the same.
+        let only = stopped_removal(&picked(), 4, 4, unsure());
+        assert_eq!(only.applied, 0);
+        assert_eq!(only.undo.unwrap().unsure.unwrap().if_made.len(), 4);
     }
 }

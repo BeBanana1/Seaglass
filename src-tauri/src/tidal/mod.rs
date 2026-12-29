@@ -173,6 +173,16 @@ impl TidalError {
             _ => false,
         }
     }
+
+    /// Whether a change that failed with this error may have been made all the same (#450): it
+    /// was sent, and its answer never came, or came from a server in trouble.
+    pub(super) fn leaves_doubt(&self) -> bool {
+        match self {
+            Self::Http(e) => !(e.is_connect() || e.is_builder()),
+            Self::Api { status, .. } => *status >= 500,
+            _ => false,
+        }
+    }
 }
 
 /// What follows a complete message: nothing without a detail, as for a proxy's page.
@@ -233,7 +243,9 @@ mod tests {
             .send()
             .await
             .expect_err("nothing listens on port 9");
-        assert!(TidalError::from(refused).is_network());
+        let refused = TidalError::from(refused);
+        assert!(refused.is_network());
+        assert!(!refused.leaves_doubt(), "never sent");
         let timeout = client
             .get("http://127.0.0.1:9/")
             .timeout(Duration::from_millis(1))
@@ -248,11 +260,18 @@ mod tests {
             message: "not found".into(),
         };
         assert!(!api.is_network());
+        assert!(!api.leaves_doubt());
+        let gateway = TidalError::Api {
+            status: 504,
+            message: String::new(),
+        };
+        assert!(gateway.leaves_doubt());
         let unavailable = TidalError::AuthUnavailable {
             status: 403,
             message: String::new(),
         };
         assert!(unavailable.is_network());
+        assert!(!unavailable.leaves_doubt(), "no token to send it with");
         assert!(unavailable.to_string().ends_with("(403)"));
         let unavailable = TidalError::AuthUnavailable {
             status: 503,

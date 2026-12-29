@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { commands, type ListOp, type PlaylistPage, type TrackId } from "../lib/ipc";
+  import { commands, type ListPlan, type PlaylistPage, type TrackId } from "../lib/ipc";
   import { formatLongDuration, fullTitle, playlistSubtitle } from "../lib/format";
   import { undoListChanges } from "../lib/listChanges";
   import {
@@ -148,12 +148,15 @@
       const result = await commands.removeManyFromPlaylist(playlist, items);
       if (result.error) pushToast({ level: "error", message: text.removedPartly(result.error) });
       const undo = {
-        run: (ops: ListOp[]) => commands.undoPlaylistCleanup(playlist, ops),
+        run: (plan: ListPlan) => commands.undoPlaylistCleanup(playlist, plan),
         changed: () => notePlaylistChange(playlist),
         done: (n: number, skipped: number) => (skipped > 0 ? text.restored(n, skipped) : null),
         stopped: text.restoredPartly,
       };
-      pushUndoToast(text.removed(result.applied), () => void undoListChanges(result.undo, undo));
+      const plan = result.undo;
+      // No removal that is sure, but one whose answer was lost (#450).
+      const removed = result.applied > 0 ? text.removed(result.applied) : text.removedUnsure;
+      if (plan) pushUndoToast(removed, () => void undoListChanges(plan, undo));
     } catch (e) {
       pushToast({ level: "error", message: String(e) });
     }
@@ -299,7 +302,7 @@
         positions
         load={() => commands.playlistCleanup(target)}
         apply={(ops) => commands.cleanPlaylist(target, ops)}
-        undo={(ops) => commands.undoPlaylistCleanup(target, ops)}
+        undo={(plan) => commands.undoPlaylistCleanup(target, plan)}
         onClose={() => (cleaning = false)}
         onChanged={() => notePlaylistChange(target)}
       />

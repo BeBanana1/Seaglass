@@ -3,7 +3,7 @@
   // the changes (duplicates, unavailable tracks and their replacements) with each one's
   // operation; you check, you apply, and a toast offers "Undo".
   import { onDestroy, onMount } from "svelte";
-  import type { CleanupItem, CleanupReport, ListOp, ListOpsResult } from "../lib/ipc";
+  import type { CleanupItem, CleanupReport, ListOp, ListOpsResult, ListPlan } from "../lib/ipc";
   import { artistNames, fullTitle } from "../lib/format";
   import { undoListChanges } from "../lib/listChanges";
   import { t } from "../lib/i18n.svelte";
@@ -25,7 +25,7 @@
     positions: boolean;
     load: () => Promise<CleanupReport>;
     apply: (ops: ListOp[]) => Promise<ListOpsResult>;
-    undo: (ops: ListOp[]) => Promise<ListOpsResult>;
+    undo: (plan: ListPlan) => Promise<ListOpsResult>;
     onClose: () => void;
     /** The list (may have) changed: to be read again. */
     onChanged: () => void;
@@ -66,8 +66,14 @@
     try {
       const result = await apply(ops);
       if (result.error)
-        pushToast({ level: "error", message: c.partial(result.applied, result.error) });
-      if (result.applied > 0) pushUndoToast(c.done(result.applied), () => revert(result.undo));
+        pushToast({
+          level: "error",
+          message: result.applied > 0 ? c.partial(result.applied, result.error) : result.error,
+        });
+      const { undo } = result;
+      // Something to undo without a change that is sure: the answer of the first was lost (#450).
+      if (undo)
+        pushUndoToast(result.applied > 0 ? c.done(result.applied) : c.unsure, () => revert(undo));
     } catch (e) {
       pushToast({ level: "error", message: String(e) });
     }
@@ -77,9 +83,9 @@
   }
 
   // The dialog is already closed: `undo` and `onChanged` come from the parent.
-  function revert(ops: ListOp[]) {
+  function revert(plan: ListPlan) {
     const { undone: done, partlyUndone: stopped } = c;
-    void undoListChanges(ops, { run: undo, changed: onChanged, done, stopped });
+    void undoListChanges(plan, { run: undo, changed: onChanged, done, stopped });
   }
 
   function detail(item: CleanupItem): string {

@@ -185,7 +185,7 @@
       positions={false}
       load={commands.likedCleanup}
       apply={commands.cleanLiked}
-      undo={commands.cleanLiked}
+      undo={(plan) => commands.cleanLiked(plan.ops)}
       onClose={() => (cleaning = false)}
       onChanged={() => loadLibrary("tracks", true)}
     />
