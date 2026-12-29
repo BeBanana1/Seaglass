@@ -241,7 +241,14 @@ internal object Playback {
                 if (play && PlaybackService.current == null) startService()
             }
             "seek" -> p.seekTo(millis(args.position))
-            "loop" -> p.repeatMode = if (args.on == true) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+            "loop" -> {
+                val mode = if (args.on == true) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+                if (p.repeatMode != mode) {
+                    p.repeatMode = mode
+                    // ExoPlayer just told the session its own: the queue's again.
+                    remote?.modesChanged()
+                }
+            }
             "volume" -> {
                 level = (args.level ?: 100).coerceIn(0, 100)
                 muted = args.muted == true

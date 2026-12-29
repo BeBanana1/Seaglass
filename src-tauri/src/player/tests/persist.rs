@@ -134,6 +134,17 @@ async fn another_account_starts_with_an_empty_queue() {
     assert_eq!(store.load_volume().unwrap(), Some(rig.player.state.volume));
 }
 
+/// The next save waits for it (#455): the app goes on after this one.
+#[tokio::test]
+async fn a_save_asked_for_is_waited_for_like_any_other() {
+    let (mut rig, _store) = stored(&[1]).await;
+    let (reply, done) = std::sync::mpsc::channel();
+    rig.cmd(Cmd::Flush(reply)).await;
+    let write = rig.player.last_write.take();
+    write.expect("the write was let go").await.unwrap();
+    done.try_recv().expect("it ends once everything is written");
+}
+
 /// The answer to a load of the former account comes after the change.
 #[tokio::test]
 async fn a_late_stream_does_not_start_for_another_account() {

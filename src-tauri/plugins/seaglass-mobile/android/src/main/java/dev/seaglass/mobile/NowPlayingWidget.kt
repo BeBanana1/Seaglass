@@ -25,7 +25,10 @@ internal data class WidgetState(
     val artist: String? = null,
     val artwork: Uri? = null,
     val playing: Boolean = false,
-)
+) {
+    /** A track to show, rather than the invitation to open the app. */
+    val known: Boolean get() = live && title != null
+}
 
 /**
  * Home screen widget (gitea#329): artwork, title, artist, Previous / Play-pause / Next. The
@@ -68,6 +71,9 @@ class NowPlayingWidget : AppWidgetProvider() {
         private var cover: Bitmap? = null
         private var coverUri: Uri? = null
 
+        /** Last artwork that did not load: not asked of the session's loader again. */
+        private var failedUri: Uri? = null
+
         /** Main thread. `force`: widget added or system asking for the display again. */
         internal fun refresh(context: Context, force: Boolean = false) {
             val manager = AppWidgetManager.getInstance(context) ?: return
@@ -83,10 +89,12 @@ class NowPlayingWidget : AppWidgetProvider() {
             if (!force && state == shown && ids.contentEquals(shownIds)) return
             shown = state
             shownIds = ids
-            if (state.artwork != coverUri) {
+            // Only an artwork that is shown is loaded and kept (#458).
+            val artwork = state.artwork.takeIf { state.known }
+            if (artwork != coverUri) {
                 cover = null
-                coverUri = state.artwork
-                state.artwork?.let { loadCover(context, it) }
+                coverUri = artwork
+                artwork?.let { loadCover(context, it) }
             }
             try {
                 manager.updateAppWidget(ids, views(context, state))
@@ -104,7 +112,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             views.setOnClickPendingIntent(R.id.widget_root, open)
-            val known = state.live && state.title != null
+            val known = state.known
             views.setTextViewText(
                 R.id.widget_title,
                 if (known) state.title else context.getString(R.string.widget_idle_title),
@@ -146,22 +154,24 @@ class NowPlayingWidget : AppWidgetProvider() {
 
         /**
          * Artwork through the session's image loader (the notification's, which keeps the
-         * last image: no second download), in memory only.
+         * last image: no second download), in memory only. That loader keeps a failure like an
+         * image, until another artwork comes (Media3's `CacheBitmapLoader`, which the session
+         * puts around any loader it is given): the next tries go around it (#461).
          */
         @OptIn(UnstableApi::class)
         private fun loadCover(context: Context, uri: Uri) {
-            val loader = PlaybackService.current?.bitmapLoader
+            val loader = PlaybackService.current?.bitmapLoader?.takeIf { uri != failedUri }
                 ?: DataSourceBitmapLoader.Builder(context).build()
             val future = try {
                 loader.loadBitmap(uri)
             } catch (e: RuntimeException) {
-                return
+                return coverFailed(uri)
             }
             future.addListener({
                 val bitmap = try {
                     future.get()
                 } catch (e: Exception) {
-                    return@addListener
+                    return@addListener coverFailed(uri)
                 }
                 // Scaled on the loader's thread, not the main one (#276): the artwork is the
                 // 640 px cover of the notification.
@@ -172,6 +182,14 @@ class NowPlayingWidget : AppWidgetProvider() {
                     refresh(context, force = true)
                 }
             }, Executor(Runnable::run))
+        }
+
+        /** Not loaded (offline...): the next redraw tries again (#458), nothing is drawn now. */
+        private fun coverFailed(uri: Uri) {
+            Playback.onMain {
+                failedUri = uri
+                if (uri == coverUri) coverUri = null
+            }
         }
 
         /** An image that is too heavy would make the launcher refuse the update. */

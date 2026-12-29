@@ -176,6 +176,10 @@ impl PlayLogTracker {
         if let Some(handed) = &mut self.handed {
             handed.next.start = to;
         }
+        // Loaded, not heard yet: it starts there.
+        if let Some(pending) = &mut self.pending {
+            pending.start = to;
+        }
         let Some(open) = &mut self.open else { return };
         let from = open.last_pos;
         open.action(false, from, now);
@@ -275,6 +279,19 @@ mod tests {
         t.position(0.0, 100.0, true, 10, || "x".into());
         assert_eq!(t.loaded(session("b", 2), SRC, 0.0, 20), None);
         assert_eq!(t.close(30), None);
+    }
+
+    /// Moved while the file was opening (#455): the listen starts where it is heard.
+    #[test]
+    fn a_seek_before_the_first_sound_moves_the_start() {
+        let mut t = PlayLogTracker::default();
+        t.loaded(session("a", 1), SRC, 0.0, 0);
+        t.seek(60.0, 100);
+        t.position(60.0, 200.0, false, 1_000, || "x".into());
+        t.position(70.0, 200.0, false, 11_000, || "x".into());
+        let log = t.close(11_000).unwrap();
+        assert_eq!((log.start_position, log.end_position), (60.0, 70.0));
+        assert!(log.actions.is_empty());
     }
 
     #[test]

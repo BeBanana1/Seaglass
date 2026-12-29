@@ -3,6 +3,7 @@
 
 use super::actor::Player;
 use super::queue::Repeat;
+use super::report::now_ms;
 use crate::engine::Op;
 use crate::mpv::CacheSize;
 
@@ -40,7 +41,8 @@ impl Player {
     /// After a restore, the track is not in the engine yet: it is loaded at the saved
     /// position. While a try after a lost connection is pending, the button shows Pause:
     /// it cancels the try (#238). While the track is being resolved, it shows Pause too: it
-    /// cancels the load (#269).
+    /// cancels the load (#269). While the automatic radio is awaited, it shows Play as soon as
+    /// the engine says it is idle: the last track plays again (#289).
     pub(super) async fn toggle_pause(&mut self) {
         if self.network.pending() {
             self.cancel_connection_retry().await;
@@ -48,14 +50,17 @@ impl Player {
             self.engine_op(Op::TogglePause).await;
         } else if self.state.loading {
             self.cancel_load().await;
+        } else if self.radio.is_waiting() && !self.state.idle {
+            self.cancel_radio_wait().await;
         } else if let Some(id) = self.queue.current() {
             self.load_current(id, self.resume_position());
         }
     }
 
     /// Media keys: Play starts a restored track (or tries a lost connection again at once),
-    /// Pause does nothing when nothing is loaded, except cancel a pending try or load. Play
-    /// while the track is being resolved leaves the resolution going (#269).
+    /// Pause does nothing when nothing is loaded, except cancel a pending try or load, or the
+    /// wait for the automatic radio (#455). Play while the track is being resolved leaves the
+    /// resolution going (#269).
     pub(super) async fn set_paused(&mut self, paused: bool) {
         if self.network.pending() {
             if paused {
@@ -71,14 +76,18 @@ impl Player {
             if paused {
                 self.cancel_load().await;
             }
-        } else if !paused && let Some(id) = self.queue.current() {
+        } else if paused {
+            if self.radio.is_waiting() {
+                self.cancel_radio_wait().await;
+            }
+        } else if let Some(id) = self.queue.current() {
             self.load_current(id, self.resume_position());
         }
     }
 
     /// Where Play loads a track the engine does not have: its position, or its start once it was
     /// heard to the end (last track of the queue): there, it would end again at once.
-    fn resume_position(&self) -> f64 {
+    pub(super) fn resume_position(&self) -> f64 {
         let (position, duration) = (self.state.time_pos, self.state.duration);
         if self.state.ended || (duration > 0.0 && position > duration - AT_END) {
             0.0
@@ -106,6 +115,29 @@ impl Player {
         self.interrupt_engine(true).await;
     }
 
+    /// Pause while the automatic radio is awaited (#455): it will only extend the queue. Nothing
+    /// plays anymore, but the engine is told: on Android it still means to (`playWhenReady`).
+    async fn cancel_radio_wait(&mut self) {
+        self.radio.stop_waiting();
+        self.state.paused = true;
+        self.state_changed = true;
+        self.interrupt_engine(true).await;
+    }
+
+    /// Something plays here, or will without anyone asking: a track being resolved, a try after a
+    /// lost connection, the automatic radio on its way (#455).
+    pub(super) fn will_play(&self) -> bool {
+        (self.loaded && !self.state.paused)
+            || self.state.loading
+            || self.network.pending()
+            || self.radio.is_waiting()
+    }
+
+    /// `toggle_pause` would start playback rather than stop it.
+    pub(super) fn toggle_plays(&self) -> bool {
+        !self.will_play() || (self.radio.is_waiting() && self.state.idle)
+    }
+
     /// Silences the engine at the current position, the track to be loaded there again: by a
     /// later try, or by Play (`paused`).
     pub(super) async fn interrupt_engine(&mut self, paused: bool) {
@@ -124,13 +156,13 @@ impl Player {
             secs = secs.min(self.state.duration);
         }
         self.network.forget_episode();
-        if self.loaded {
-            self.log_seek(secs);
-            if self.engine_op(Op::Seek(secs)).await {
-                self.state.time_pos = secs;
-                self.persist_position = true;
-                self.state_changed = true;
-            }
+        if self.loaded && self.holds_seek() {
+            self.pending_start = Some(secs);
+            self.state.time_pos = secs;
+            self.persist_position = true;
+            self.state_changed = true;
+        } else if self.loaded {
+            self.seek_engine(secs).await;
         } else {
             self.state.time_pos = secs;
             // Otherwise Play would start the last track over (`resume_position`). Still nothing
@@ -142,6 +174,23 @@ impl Player {
             if self.state.loading {
                 self.pending_start = Some(secs);
             }
+            self.persist_position = true;
+            self.state_changed = true;
+        }
+    }
+
+    /// mpv refuses a seek until it has opened the file, or applies it to the one it replaces
+    /// (#455): it waits for `Event::Loaded`. Media3 takes it while it opens.
+    fn holds_seek(&self) -> bool {
+        !cfg!(mobile) && !self.file_open
+    }
+
+    /// Seeks in the loaded track.
+    pub(super) async fn seek_engine(&mut self, secs: f64) {
+        if self.engine_op(Op::Seek(secs)).await {
+            self.log_seek(secs);
+            self.listen.moved(secs, now_ms());
+            self.state.time_pos = secs;
             self.persist_position = true;
             self.state_changed = true;
         }

@@ -30,12 +30,9 @@ impl Player {
                 } else {
                     start
                 };
-                let started = self.queue.set_context(ids, start, source, &mut self.rng);
-                // After the list: an album takes suggestions once shuffled, counted from the track
-                // that starts here, not from the one that played.
-                if let Some(on) = shuffle {
-                    self.queue.set_shuffle(on, &mut self.rng);
-                }
+                let started =
+                    self.queue
+                        .set_context_shuffled(ids, start, source, shuffle, &mut self.rng);
                 if let Some(id) = started {
                     self.on_queue_changed().await;
                     self.load_current(id, 0.0);
@@ -168,9 +165,12 @@ impl Player {
                 // for the current output before a change of output applies the next
                 // one's profile.
                 self.set_device_profiles(settings.device_profiles);
-                self.set_normalization(settings.normalization).await;
-                self.set_equalizer(settings.equalizer).await;
-                self.set_exclusive(settings.exclusive).await;
+                self.set_sound(
+                    settings.normalization,
+                    settings.equalizer,
+                    settings.exclusive,
+                )
+                .await;
                 self.set_audio_device(settings.audio_device).await;
             }
             Cmd::PreviewEqGains { profile, gains } => self.preview_eq_gains(profile, &gains).await,
@@ -259,8 +259,11 @@ impl Player {
         match ev {
             // Position and duration only hold for a loaded track: before that, they would
             // overwrite the restored position or that of the track being resolved. Right after
-            // `Op::Play`, those still in the channel are the replaced file's (#269).
-            Event::Position(t) if current => self.on_position(t).await,
+            // `Op::Play`, those still in the channel are the replaced file's (#269). While a seek
+            // waits for the file to open, playback is not there yet.
+            Event::Position(t) if current && self.pending_start.is_none() => {
+                self.on_position(t).await
+            }
             Event::Progress { position, cached } if current => {
                 s.set_cached(cached);
                 self.on_position(position).await;
@@ -311,7 +314,11 @@ impl Player {
                 }
                 if self.loaded {
                     self.failures = 0;
+                    self.file_open = true;
                     self.blind_on_loaded();
+                    if let Some(secs) = self.pending_start.take() {
+                        self.seek_engine(secs).await;
+                    }
                 }
             }
             Event::Ended(end) => self.on_end_file(end).await,

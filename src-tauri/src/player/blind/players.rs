@@ -177,6 +177,14 @@ impl Players {
         !self.list.is_empty() && self.list.iter().all(|c| c.pending.is_some())
     }
 
+    /// The round got another track: the answers were for the former one (#455).
+    pub fn clear_pending(&mut self) {
+        self.order.clear();
+        for c in &mut self.list {
+            c.pending = None;
+        }
+    }
+
     /// Reveal: points (bonus to the first who found the title if `bonus`), scores and
     /// streaks; a player without an answer loses their streak. The answers are forgotten.
     pub fn settle(&mut self, bonus: bool) -> Vec<PlayerResult> {

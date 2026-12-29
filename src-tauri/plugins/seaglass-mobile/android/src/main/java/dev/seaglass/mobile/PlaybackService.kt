@@ -80,9 +80,13 @@ class PlaybackService : MediaLibraryService() {
         super.onUpdateNotification(session, startInForegroundRequired || hold)
     }
 
-    /** A track is loaded and ready: same states in which Media3 keeps the foreground. */
-    private fun resumable(player: Player): Boolean = player.mediaItemCount > 0 &&
-        (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING)
+    /**
+     * Play would go on with something. An idle player counts as long as it holds an entry
+     * (#458): that is what a lost connection, or a pause while a track loads, leaves there
+     * (`interrupt` in `Playback`).
+     */
+    private fun resumable(player: Player): Boolean =
+        player.mediaItemCount > 0 && player.playbackState != Player.STATE_ENDED
 
     override fun onCreate() {
         super.onCreate()

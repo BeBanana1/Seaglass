@@ -460,27 +460,23 @@ async fn guests_answer_the_blind_test() {
     *fake.blind.lock().unwrap() = Some(crate::jam::testing::blind_game(true));
     let state: Value = serde_json::from_str(&core.state_json(&fake).await.unwrap()).unwrap();
     assert_eq!(state["blind"]["round"], 2);
+    assert_eq!(state["blind"]["dealt"], 3);
     assert_eq!(state["blind"]["last"], Value::Null);
     assert_eq!(state["adds"], false, "ajouts suspendus pendant la partie");
 
-    // Stale round, then right round, then duplicate.
-    assert_eq!(
-        call(
-            &core,
-            &fake,
-            "/api/blind-answer",
-            answer(LEA, 1, json!({ "text": "x" })),
-            IP
-        )
-        .await
-        .0,
-        409
-    );
+    // Stale round, track replaced since (#461), then right round, then duplicate.
+    for stale in [
+        answer(LEA, 1, json!({ "text": "x" })),
+        answer(LEA, 2, json!({ "text": "x", "dealt": 2 })),
+    ] {
+        let (status, body) = call(&core, &fake, "/api/blind-answer", stale, IP).await;
+        assert_eq!((status, body["error"].as_str()), (409, Some("round")));
+    }
     let (status, body) = call(
         &core,
         &fake,
         "/api/blind-answer",
-        answer(LEA, 2, json!({ "text": "  One More Time  " })),
+        answer(LEA, 2, json!({ "text": "  One More Time  ", "dealt": 3 })),
         IP,
     )
     .await;

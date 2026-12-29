@@ -152,6 +152,7 @@ impl Backend for AppBackend {
         key: String,
         name: Option<String>,
         round: usize,
+        dealt: Option<usize>,
         answer: Answer,
     ) -> Result<Result<u32, Refusal>, String> {
         let (reply, rx) = oneshot::channel();
@@ -159,6 +160,7 @@ impl Backend for AppBackend {
             key,
             name,
             round,
+            dealt,
             answer,
             reply,
         };

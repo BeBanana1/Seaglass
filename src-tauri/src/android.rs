@@ -96,28 +96,30 @@ pub fn keep_alive(app: &AppHandle, event: &RunEvent) {
         // Emitted after each batch of events, including those of the new activity (creation,
         // resume) and the wakeup above: nothing to do as long as the window is not lost.
         RunEvent::MainEventsCleared => {
-            let Ok(mut lost) = WINDOW_LOST.lock() else {
+            // Read, then released (#458): building the window can bring another event here.
+            let lost = WINDOW_LOST.lock().ok().and_then(|lost| *lost);
+            let Some(at) = lost.filter(|at| at.elapsed() >= REBUILD_DELAY) else {
                 return;
             };
-            if !lost.is_some_and(|at| at.elapsed() >= REBUILD_DELAY) {
-                return;
-            }
-            if app.get_webview_window("main").is_some() {
-                set_activity(true);
-                *lost = None;
-                return;
-            }
-            let Some(config) = app.config().app.windows.first() else {
-                return;
-            };
-            // Fails as long as no new activity is waiting for a window: retried on the next
-            // batch, with no log.
-            if let Ok(builder) = WebviewWindowBuilder::from_config(app, config)
-                && builder.build().is_ok()
-            {
+            if app.get_webview_window("main").is_none() {
+                let Some(config) = app.config().app.windows.first() else {
+                    return;
+                };
+                // Fails as long as no new activity is waiting for a window: retried on the next
+                // batch, with no log.
+                let built = WebviewWindowBuilder::from_config(app, config)
+                    .is_ok_and(|builder| builder.build().is_ok());
+                if !built {
+                    return;
+                }
                 tracing::info!("activity recreated: main window rebuilt");
-                set_activity(true);
+            }
+            // Unless it was lost again meanwhile: that one still has to be rebuilt.
+            if let Ok(mut lost) = WINDOW_LOST.lock()
+                && *lost == Some(at)
+            {
                 *lost = None;
+                set_activity(true);
             }
         }
         _ => {}

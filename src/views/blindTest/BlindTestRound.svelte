@@ -44,15 +44,14 @@
     if (text.trim()) answer({ kind: "text", text });
   }
 
-  // New round: input cleared and focused.
-  let lastRoundShown = 0;
+  // New track to guess (next round, or this one's replaced): input cleared and focused.
+  let lastDealt = 0;
   $effect(() => {
-    const round = view.round;
-    if (round && round !== lastRoundShown) {
-      lastRoundShown = round;
-      text = "";
-      tick().then(() => input?.focus());
-    } else if (!round) lastRoundShown = 0;
+    const dealt = view.dealt;
+    if (dealt === lastDealt) return;
+    lastDealt = dealt;
+    text = "";
+    tick().then(() => input?.focus());
   });
 
   // Countdown to the automatic reveal, together.

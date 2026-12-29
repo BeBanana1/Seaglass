@@ -183,12 +183,12 @@ impl Player {
         if let Err(e) = self.outlet.emit("audio-devices", &devices) {
             tracing::warn!("cannot emit audio-devices: {e}");
         }
-        // Unplugged during playback (gitea#348): pause before switching the output, so that
-        // nothing comes out of the speakers; this toast replaces the fallback one.
-        let playing = self.loaded && !self.state.paused;
+        // Unplugged during playback (gitea#348), or just before it (#455): pause before
+        // switching the output, so that nothing comes out of the speakers; this toast replaces
+        // the fallback one.
         match lost {
-            Some(name) if playing && self.pause_on_unplug => {
-                self.engine_op(Op::SetPaused(true)).await;
+            Some(name) if self.pause_on_unplug && self.will_play() => {
+                self.set_paused(true).await;
                 self.apply_output_device(false).await;
                 self.toast(
                     "info",

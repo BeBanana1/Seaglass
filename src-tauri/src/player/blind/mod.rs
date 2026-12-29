@@ -49,6 +49,8 @@ pub enum BlindCmd {
         key: String,
         name: Option<String>,
         round: usize,
+        /// `BlindTestView::dealt` when they answered; `None` from a page that does not say it.
+        dealt: Option<usize>,
         answer: Answer,
         reply: oneshot::Sender<Result<u32, Refusal>>,
     },
@@ -88,6 +90,9 @@ pub struct BlindTestView {
     pub mode: Mode,
     pub phase: Phase,
     pub round: usize,
+    /// Moves with each track to guess, also when the round's was replaced: what was shown,
+    /// typed or answered for the former one is over.
+    pub dealt: usize,
     pub rounds: usize,
     pub score: u32,
     pub max_score: u32,
@@ -117,6 +122,7 @@ impl BlindTest {
             mode: g.mode,
             phase: g.phase,
             round: g.round_number(),
+            dealt: g.dealt(),
             rounds: g.rounds(),
             score,
             max_score: g.rounds() as u32 * ROUND_POINTS,
@@ -165,18 +171,25 @@ impl Player {
                 let _ = reply.send(started);
             }
             BlindCmd::Answer(answer) => {
-                let _ = self.blind_answer(HOST_KEY, None, None, answer).await;
+                let _ = self.blind_answer(HOST_KEY, None, answer).await;
             }
             BlindCmd::GuestAnswer {
                 key,
                 name,
                 round,
+                dealt,
                 answer,
                 reply,
             } => {
-                let result = self
-                    .blind_answer(&key, name.as_deref(), Some(round), answer)
-                    .await;
+                let current = self.blind.as_ref().is_some_and(|b| {
+                    b.game.round_number() == round && dealt.is_none_or(|d| d == b.game.dealt())
+                });
+                let result = if current {
+                    self.blind_answer(&key, name.as_deref(), answer).await
+                } else {
+                    // Sent for the previous round, or for a track replaced meanwhile.
+                    Err(Refusal::Closed)
+                };
                 let _ = reply.send(result);
             }
             BlindCmd::Reveal => self.blind_reveal().await,
@@ -286,18 +299,14 @@ impl Player {
         Ok(())
     }
 
-    /// A player's answer; `round` (guests) drops an answer that arrives after the round.
+    /// A player's answer to the current round.
     async fn blind_answer(
         &mut self,
         key: &str,
         name: Option<&str>,
-        round: Option<usize>,
         answer: Answer,
     ) -> Result<u32, Refusal> {
         let blind = self.blind.as_mut().ok_or(Refusal::Closed)?;
-        if round.is_some_and(|r| r != blind.game.round_number()) {
-            return Err(Refusal::Closed);
-        }
         let id = blind.game.answer(key, name, answer)?;
         self.blind_dirty = true;
         if !self.masks_track() {
@@ -336,7 +345,7 @@ impl Player {
         match phase {
             Phase::Guess if jam => self.blind_reveal().await,
             Phase::Guess => {
-                let _ = self.blind_answer(HOST_KEY, None, None, Answer::Pass).await;
+                let _ = self.blind_answer(HOST_KEY, None, Answer::Pass).await;
             }
             Phase::Revealed => {
                 let more = self
@@ -373,6 +382,7 @@ impl Player {
         // Resolutions on their way for the game are ignored when they arrive.
         self.load_req += 1;
         self.preload_req += 1;
+        self.offer_req += 1;
         self.pending_start = None;
         if let Some(h) = self.resolve_task.take() {
             h.abort();
@@ -393,8 +403,10 @@ impl Player {
         s.duration = track.as_ref().map_or(0.0, |t| f64::from(t.duration));
         s.track = track;
         s.time_pos = blind.saved_position;
+        s.cached = 0.0;
         s.paused = true;
         s.loading = false;
+        s.buffering = false;
         s.ended = false;
         s.stream = None;
         s.hires_offer = None;

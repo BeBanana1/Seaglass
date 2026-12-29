@@ -8,6 +8,7 @@ use super::network::EndKind;
 use super::next_slot::{Advance, NextSlot, Removal};
 use super::queue::Repeat;
 use super::radio::QueueEnd;
+use super::report::now_ms;
 use super::settings::HiresUpgrade;
 use super::upgrade;
 use crate::engine::{End, Engine, Event, Op};
@@ -49,6 +50,7 @@ impl Player {
         self.radio.stop_waiting();
         self.loaded = false;
         self.opening = Opening::Idle;
+        self.file_open = false;
         self.network.on_load();
         self.pending_start = Some(start);
         self.state.loading = true;
@@ -70,7 +72,9 @@ impl Player {
     /// is loaded alone, gitea#434). A failed preload waits a few seconds before the next try.
     pub(super) fn maybe_preload(&mut self) {
         let remaining = self.state.duration - self.state.time_pos;
-        if self.next.is_loaded()
+        // Nothing loaded: the radio awaited arrived after a pause (#455), Play loads the track.
+        if !self.loaded
+            || self.next.is_loaded()
             || self.blind.is_some()
             || self.preloading
             || self.network.preload_waits()
@@ -216,7 +220,9 @@ impl Player {
                 self.loaded = true;
                 self.opening = Opening::Waiting(entry_id);
                 self.opening_pause = None;
+                self.file_open = false;
                 self.log_loaded(stream.session, track.album.id, start);
+                self.listen.moved(start, now_ms());
                 // The engine emits nothing if it was not paused: the state is set here.
                 self.state.paused = false;
                 self.state.duration = f64::from(track.duration);
@@ -307,16 +313,19 @@ impl Player {
     }
 
     pub(super) async fn on_end_file(&mut self, end: End) {
+        // Still the replaced file's, whatever its end (#269, #455): the new one is being resolved,
+        // or has not started yet. Both engines report the start of a file before its errors.
+        if !self.loaded || self.is_opening() {
+            return;
+        }
         match end {
-            // Still the replaced file's end (#269): the new one has not started yet.
-            End::Eof if self.is_opening() => {}
             // Stream cut by the network (#238): the engine played what it had. It comes before
             // the move to a preloaded track, while position and duration still hold.
-            End::Eof if self.loaded && self.end_kind() == EndKind::Cut => {
+            End::Eof if self.end_kind() == EndKind::Cut => {
                 self.on_connection_lost("stream cut short").await
             }
             // Early again right after a try at the same place: the stream really ends there.
-            End::Eof if self.loaded && self.end_kind() == EndKind::Short => {
+            End::Eof if self.end_kind() == EndKind::Short => {
                 let message = tr(
                     "lecture impossible : le flux s'arrête avant la fin du morceau",
                     "cannot play: the stream ends before the end of the track",
@@ -324,10 +333,10 @@ impl Player {
                 self.on_track_failed(message.into()).await
             }
             // Natural end with nothing preloaded (no preload, or it failed).
-            End::Eof if self.loaded && !self.next.is_loaded() => self.on_track_ended().await,
+            End::Eof if !self.next.is_loaded() => self.on_track_ended().await,
             End::Eof => {}
             // The chosen output device does not open: fallback, not a stream error.
-            End::OutputFailed if self.loaded || self.state.loading => {
+            End::OutputFailed => {
                 // Exclusive: no silent fallback to shared mode or another device.
                 if self.state.exclusive {
                     self.on_exclusive_failed().await;
@@ -339,30 +348,20 @@ impl Player {
                     self.on_playback_error(Some(detail.into())).await;
                 }
             }
-            End::OutputFailed => {}
             // The engine gave up on the connection (Media3), or an error while a lost
             // connection is being retried: tried again at the same place (#238). Not while
             // paused: a try would start playback the user stopped.
             End::Network(error) | End::Error(error)
-                if (self.loaded || self.state.loading)
-                    && !self.state.paused
-                    && self.in_connection_loss() =>
+                if !self.state.paused && self.in_connection_loss() =>
             {
                 let detail = error.unwrap_or_default();
                 self.on_connection_lost(&detail).await
             }
-            End::Network(error)
-                if (self.loaded || self.state.loading)
-                    && !self.state.paused
-                    && self.blind.is_none() =>
-            {
+            End::Network(error) if !self.state.paused && self.blind.is_none() => {
                 let detail = error.unwrap_or_default();
                 self.on_connection_lost(&detail).await
             }
-            End::Error(error) | End::Network(error) if self.loaded || self.state.loading => {
-                self.on_playback_error(error).await
-            }
-            End::Error(_) | End::Network(_) => {}
+            End::Error(error) | End::Network(error) => self.on_playback_error(error).await,
         }
     }
 
@@ -371,7 +370,9 @@ impl Player {
         self.log_ended();
         self.loaded = false;
         self.opening = Opening::Idle;
-        if self.sleeps_at_end_of_track() {
+        if self.blind.is_some() {
+            self.on_blind_track_ended().await;
+        } else if self.sleeps_at_end_of_track() {
             self.sleep_after_track().await;
         } else if let Some(id) = self.queue.advance() {
             self.mark_queue_dirty();

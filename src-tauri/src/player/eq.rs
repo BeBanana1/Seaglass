@@ -10,6 +10,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use super::actor::Player;
+use super::normalize::Normalization;
 use crate::engine::{Engine, Filters, Op};
 
 /// Most filters per profile (AutoEQ gives 10; some corrections up to 15).
@@ -422,13 +423,24 @@ impl Player {
         }
     }
 
-    /// New equalizer setting.
-    pub(super) async fn set_equalizer(&mut self, settings: EqSettings) {
+    /// Normalization, equalizer and exclusive mode, from Settings or from the profile of the
+    /// output device: applied together (#455), so that the filters are set once, whatever changed,
+    /// and the preloaded track, removed to be loaded again with its own, only once too.
+    pub(super) async fn set_sound(
+        &mut self,
+        normalization: Normalization,
+        equalizer: EqSettings,
+        exclusive: bool,
+    ) {
+        let normalized = self.normalizer.effective();
+        self.normalizer.mode = normalization;
         let previewed = self.equalizer.end_preview();
-        let changed = self.equalizer.set(settings);
+        let equalized = self.equalizer.set(equalizer);
         self.state.equalizer = self.equalizer.applied_name();
+        // Before the filters: normalization is suspended in exclusive mode.
+        self.set_exclusive(exclusive).await;
         self.note_device_profile();
-        if changed {
+        if equalized || self.normalizer.effective() != normalized {
             self.refresh_filters().await;
         } else if previewed {
             self.refresh_current_filters().await;

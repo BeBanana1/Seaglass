@@ -44,6 +44,8 @@ pub fn blind_game(jam: bool) -> BlindTestView {
         mode: Mode::Typing,
         phase: Phase::Guess,
         round: 2,
+        // A track of the game was replaced.
+        dealt: 3,
         rounds: 5,
         score: 0,
         max_score: 15,
@@ -200,21 +202,20 @@ impl Backend for Fake {
             },
         }))
     }
-    /// Like the actor: refused without a game open to guests, for another round or as a
-    /// duplicate; the guest gets id 1, the other 2.
+    /// Like the actor: refused without a game open to guests, for another round or track, or as
+    /// a duplicate; the guest gets id 1, the other 2.
     async fn blind_answer(
         &self,
         key: String,
         name: Option<String>,
         round: usize,
+        dealt: Option<usize>,
         answer: Answer,
     ) -> Result<Result<u32, Refusal>, String> {
-        let open = self
-            .blind
-            .lock()
-            .unwrap()
-            .as_ref()
-            .is_some_and(|b| b.party.jam && b.round == round);
+        let open =
+            self.blind.lock().unwrap().as_ref().is_some_and(|b| {
+                b.party.jam && b.round == round && dealt.is_none_or(|d| d == b.dealt)
+            });
         if !open {
             return Ok(Err(Refusal::Closed));
         }

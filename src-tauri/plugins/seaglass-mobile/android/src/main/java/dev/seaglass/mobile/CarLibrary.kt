@@ -48,9 +48,13 @@ internal object CarLibrary {
     /** Items already sent, for `onGetItem`: the car asks again by id. */
     private const val KNOWN_MAX = 1_000
 
+    /** Lists kept for their next pages: the tabs and the last pins opened. */
+    private const val LISTS_MAX = 4
+
     private class PendingBrowse(
         val future: SettableFuture<LibraryResult<ImmutableList<MediaItem>>>,
         val timeout: Runnable,
+        val parent: String,
         val page: Int,
         val pageSize: Int,
     )
@@ -70,6 +74,12 @@ internal object CarLibrary {
     private val known = object : LinkedHashMap<String, MediaItem>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MediaItem>?) =
             size > KNOWN_MAX
+    }
+
+    /** Last list received for each parent, whole: its next pages come from here. */
+    private val lists = object : LinkedHashMap<String, List<MediaItem>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<MediaItem>>?) =
+            size > LISTS_MAX
     }
 
     /** Content-style hints so Android Auto renders pins and tracks as lists (no empty cover grid). */
@@ -101,7 +111,11 @@ internal object CarLibrary {
         )
         .build()
 
-    /** Children of `parent`, asked of Rust and sliced to the requested page. */
+    /**
+     * Children of `parent`, sliced to the requested page. The first page asks Rust, the next
+     * ones are cut from the same list (#458): asking again would read a pin from TIDAL once
+     * per page, and a list changed meanwhile would skip or repeat tracks.
+     */
     fun children(
         context: Context,
         parent: String,
@@ -109,6 +123,19 @@ internal object CarLibrary {
         pageSize: Int,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         val appContext = context.applicationContext
+        // Forgotten as soon as it is asked for again: a page asked for meanwhile, or after a
+        // failure, does not come from the former one.
+        val list = synchronized(this) {
+            if (page > 0) {
+                lists[parent]
+            } else {
+                lists.remove(parent)
+                null
+            }
+        }
+        if (list != null) {
+            return Futures.immediateFuture(LibraryResult.ofItemList(slice(list, page, pageSize), null))
+        }
         val future = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
         lateinit var request: String
         val timeout = Runnable {
@@ -121,17 +148,19 @@ internal object CarLibrary {
         synchronized(this) {
             next += 1
             request = next.toString()
-            pendingBrowse[request] = PendingBrowse(future, timeout, page, pageSize)
+            pendingBrowse[request] = PendingBrowse(future, timeout, parent, page, pageSize)
         }
         val action = JSObject()
         action.put("command", "browse")
         action.put("request", request)
         action.put("parent", parent)
+        // Before the request (#458): the answer, on another thread, cancels it.
+        main.postDelayed(timeout, TIMEOUT_MS)
         if (!Playback.sendAction(action)) {
+            main.removeCallbacks(timeout)
             synchronized(this) { pendingBrowse.remove(request) }
             return Futures.immediateFuture(LibraryResult.ofError(openPhone(appContext)))
         }
-        main.postDelayed(timeout, TIMEOUT_MS)
         return future
     }
 
@@ -151,7 +180,10 @@ internal object CarLibrary {
             } else {
                 val list = args.getJSONArray("items")
                 val items = (0 until list.length()).map { item(appContext, list.getJSONObject(it)) }
-                synchronized(this) { items.forEach { known[it.mediaId] = it } }
+                synchronized(this) {
+                    items.forEach { known[it.mediaId] = it }
+                    lists[entry.parent] = items
+                }
                 LibraryResult.ofItemList(slice(items, entry.page, entry.pageSize), null)
             }
         } catch (e: Exception) {
@@ -193,13 +225,14 @@ internal object CarLibrary {
         action.put("command", "carPlay")
         action.put("request", request)
         action.put("id", id)
+        main.postDelayed(timeout, TIMEOUT_MS)
         if (!Playback.sendAction(action)) {
+            main.removeCallbacks(timeout)
             synchronized(this) { pendingPlay.remove(request) }
             return Futures.immediateFailedFuture(
                 UnsupportedOperationException(appContext.getString(R.string.car_open_phone)),
             )
         }
-        main.postDelayed(timeout, TIMEOUT_MS)
         return future
     }
 
@@ -230,7 +263,10 @@ internal object CarLibrary {
     }
 
     fun clearKnown() {
-        synchronized(this) { known.clear() }
+        synchronized(this) {
+            known.clear()
+            lists.clear()
+        }
     }
 
     /** Cancels pending browse/play requests when the service is destroyed. */
@@ -242,6 +278,7 @@ internal object CarLibrary {
             pendingBrowse.clear()
             plays = pendingPlay.values.toList()
             pendingPlay.clear()
+            lists.clear()
         }
         for (entry in browses) {
             main.removeCallbacks(entry.timeout)

@@ -128,8 +128,15 @@ impl Player {
             .as_ref()
             .map_or(0.0, |t| f64::from(t.duration));
         self.state.time_pos = 0.0;
+        self.state.cached = 0.0;
         self.state.stream = None;
+        // The offer on its way, if any, is for the track that ended (#455).
+        self.offer_req += 1;
+        if let Some(h) = self.offer_task.take() {
+            h.abort();
+        }
         self.state.hires_offer = None;
+        self.state.normalization = None;
         self.state.paused = true;
         self.persist_position = true;
     }

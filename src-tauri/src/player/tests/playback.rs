@@ -198,11 +198,35 @@ async fn an_engine_error_asks_for_a_new_address_once_then_moves_on() {
     rig.resolve().await;
     assert_eq!(rig.ops(), [play(1, 42.0)]);
 
+    // The new file started, then failed too.
+    rig.event(Event::Started(Some(rig.engine.play_id()))).await;
     rig.event(Event::Ended(End::Error(None))).await;
     assert_eq!(rig.toasts(), ["error:unplayable"]);
     assert_eq!(rig.shown(), Some(2));
     rig.resolve().await;
     assert_eq!(rig.ops(), [play(2, 0.0)]);
+}
+
+/// The file played until then fails while the next one is resolved, or just before it starts
+/// (#455).
+#[tokio::test]
+async fn an_error_of_the_replaced_file_does_not_reach_the_new_track() {
+    for end in [End::Error(None), End::Network(None), End::OutputFailed] {
+        let mut rig = Rig::playing(&[1, 2, 3]).await;
+        rig.cmd(Cmd::Next).await;
+        rig.event(Event::Ended(end.clone())).await;
+        assert!(rig.player.state.loading, "{end:?}");
+        rig.resolve().await;
+        rig.event(Event::Ended(end.clone())).await;
+        assert_eq!(rig.ops(), [play(2, 0.0)], "{end:?}");
+        assert_eq!(rig.toasts(), [""; 0], "{end:?}");
+        assert!(rig.player.retried.is_none(), "{end:?}: its try is left");
+
+        rig.opened().await;
+        rig.at(4.0).await;
+        assert_eq!(rig.shown(), Some(2));
+        assert_eq!(rig.player.state.time_pos, 4.0);
+    }
 }
 
 #[tokio::test]
@@ -266,6 +290,28 @@ async fn a_seek_while_the_track_loads_sets_where_it_starts() {
     assert_eq!(rig.ops(), [play(1, 60.0)]);
 }
 
+/// mpv refuses a seek until the file is open, or applies it to the one it replaces (#455).
+#[tokio::test]
+async fn a_seek_while_the_file_opens_waits_for_it() {
+    let mut rig = Rig::new();
+    rig.pick(&[1], 0).await;
+    rig.resolve().await;
+    rig.cmd(Cmd::Seek(60.0)).await;
+    rig.event(Event::Started(Some(rig.engine.play_id()))).await;
+    rig.cmd(Cmd::Seek(90.0)).await;
+    assert_eq!(rig.ops(), [play(1, 0.0)]);
+    // The place asked for is shown meanwhile, not where the file starts.
+    rig.at(0.0).await;
+    assert_eq!(rig.player.state.time_pos, 90.0);
+
+    rig.event(Event::Loaded).await;
+    assert_eq!(rig.ops(), [Op::Seek(90.0)]);
+    rig.at(91.0).await;
+    assert_eq!(rig.player.state.time_pos, 91.0);
+    rig.cmd(Cmd::Seek(10.0)).await;
+    assert_eq!(rig.ops(), [Op::Seek(10.0)]);
+}
+
 #[tokio::test]
 async fn pause_while_the_track_loads_cancels_it() {
     let mut rig = Rig::playing(&[1, 2]).await;
@@ -290,6 +336,26 @@ async fn pause_while_the_track_loads_cancels_it() {
     rig.cmd(Cmd::TogglePause).await;
     rig.resolve().await;
     assert_eq!(rig.ops(), [play(2, 0.0)]);
+}
+
+/// Nothing of the track that ended is left on the next one, paused (#455).
+#[tokio::test]
+async fn the_sleep_timer_leaves_the_next_track_as_new() {
+    use crate::player::normalize::Normalization;
+
+    let mut rig = Rig::with(|s| s.normalization = Normalization::Track)
+        .play(&[1, 2])
+        .await;
+    rig.event(Event::Cached(Some(150.0))).await;
+    let offers = rig.player.offer_req;
+    rig.cmd(Cmd::SetSleepTimer(Some(SleepRequest::EndOfTrack)))
+        .await;
+    rig.ended().await;
+    let state = &rig.player.state;
+    assert!(state.paused);
+    assert_eq!((state.normalization, state.cached), (None, 0.0));
+    assert_eq!(rig.shown(), Some(2));
+    assert_ne!(rig.player.offer_req, offers, "an offer on its way is late");
 }
 
 #[tokio::test]

@@ -93,6 +93,7 @@ impl Player {
         // No engine is left to say that nothing plays: without this, the position and the media
         // controls went on as if it did (#407).
         self.state.paused = true;
+        self.state.set_idle(true);
         self.state.mpv_issue = Some(issue);
         self.toast("error", issue.message().into());
     }

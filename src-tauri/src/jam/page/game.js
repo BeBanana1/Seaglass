@@ -13,12 +13,18 @@ function loadPlayer() {
     player = null;
   }
 }
-/** Round this page has just answered, before the host confirms it. */
-let answeredRound = 0;
+/** Track this page has just answered for (`trackOf`), until the host says so or the round is over.
+ *  Not the round: the host may give it another track, and then everyone answers again (#455). */
+let answeredTrack = 0;
 /** Key of what is shown in `#game-play`: rebuilt only when it changes (otherwise the
  *  input in progress would be erased on every pushed state). */
 let playKey = "";
 let revealTimer = null;
+
+/** Number of the track to guess in the game. Hosts up to 0.7.0 only give the round's. */
+function trackOf(game) {
+  return game.dealt ?? game.round;
+}
 
 function playerName(p) {
   if (p.host) return t.gameHost;
@@ -53,8 +59,10 @@ function renderGame(game) {
   $("game-title").textContent = game.title ? `${t.game} · ${game.title}` : t.game;
   $("game-round").textContent = t.gameRound(game.round, game.rounds);
   const me = game.players.find((p) => p.id === player);
-  const answered = answeredRound === game.round || Boolean(me?.answered);
-  const key = `${game.round}:${game.phase}:${answered}`;
+  if (me?.answered || game.phase !== "guess") answeredTrack = 0;
+  const answered = answeredTrack === trackOf(game) || Boolean(me?.answered);
+  // The choices too, for the hosts that do not say when they replace a track.
+  const key = JSON.stringify([trackOf(game), game.phase, answered, game.choices]);
   if (key !== playKey) {
     playKey = key;
     $("game-play").replaceChildren(...gamePlay(game, answered));
@@ -75,7 +83,7 @@ function gamePlay(game, answered) {
       const button = el("button", "choice");
       button.type = "button";
       button.append(el("span", "title", choice.title), el("span", "sub", choice.artist));
-      button.addEventListener("click", () => sendAnswer(game.round, { choice: index }, list));
+      button.addEventListener("click", () => sendAnswer(game, { choice: index }, list));
       list.append(button);
     });
     nodes.push(list);
@@ -92,23 +100,24 @@ function gamePlay(game, answered) {
     form.append(input, send);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      if (input.value.trim()) sendAnswer(game.round, { text: input.value }, form);
+      if (input.value.trim()) sendAnswer(game, { text: input.value }, form);
     });
     nodes.push(form);
     requestAnimationFrame(() => input.focus());
   }
   const pass = el("button", "link pass", t.gamePass);
   pass.type = "button";
-  pass.addEventListener("click", () => sendAnswer(game.round, {}, pass));
+  pass.addEventListener("click", () => sendAnswer(game, {}, pass));
   nodes.push(pass);
   return nodes;
 }
 
-async function sendAnswer(round, answer, block) {
+async function sendAnswer(game, answer, block) {
   for (const node of [block, ...block.querySelectorAll("button, input")]) node.disabled = true;
   let res;
   try {
-    res = await api("blind-answer", { round, name: name || undefined, ...answer });
+    const { round, dealt } = game;
+    res = await api("blind-answer", { round, dealt, name: name || undefined, ...answer });
   } catch (e) {
     for (const node of [block, ...block.querySelectorAll("button, input")]) node.disabled = false;
     if (lostAccess(e)) return;
@@ -119,7 +128,7 @@ async function sendAnswer(round, answer, block) {
     player = res.player;
     localStorage.setItem(PLAYER_KEY, JSON.stringify({ code, id: player }));
   }
-  answeredRound = round;
+  answeredTrack = trackOf(game);
   if (lastState) render(lastState);
 }
 

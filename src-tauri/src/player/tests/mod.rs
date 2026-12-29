@@ -6,12 +6,14 @@
 //! The pure parts (queue, network episodes, next slot…) have their own tests beside them; here
 //! are the rules that need the whole actor.
 
+mod blind;
 mod dispatch;
 mod emit;
 pub(crate) mod engine;
 mod equalizer;
 mod exclusive;
 mod network;
+mod output;
 mod persist;
 mod playback;
 mod radio;

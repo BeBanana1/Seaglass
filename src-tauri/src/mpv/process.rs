@@ -308,6 +308,15 @@ impl ProcessGuard {
         }
     }
 
+    /// The process stopped, by itself or on purpose: it will not open its pipe anymore.
+    pub fn has_exited(&self) -> bool {
+        let Ok(mut slot) = self.child.lock() else {
+            return true;
+        };
+        slot.as_mut()
+            .is_none_or(|active| matches!(active.child.try_wait(), Ok(Some(_))))
+    }
+
     pub fn closing(&self) -> bool {
         self.closing.load(Ordering::SeqCst)
     }
@@ -343,6 +352,48 @@ mod tests {
             _lifeline: None,
         }));
         assert!(guard.child.lock().unwrap().is_none());
+    }
+
+    /// The player waits for the pipe of an mpv that still runs only (#455).
+    #[tokio::test]
+    async fn an_mpv_that_stopped_is_not_waited_for() {
+        let guard = ProcessGuard::default();
+        assert!(guard.has_exited(), "stopped on purpose");
+        #[cfg(windows)]
+        let mut cmd = Command::new("cmd");
+        #[cfg(windows)]
+        cmd.args(["/c", "set /p x="]);
+        #[cfg(not(windows))]
+        let mut cmd = Command::new("cat");
+        let mut child = cmd
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        let stdin = child.stdin.take();
+        assert!(guard.set(ActiveProcess {
+            child,
+            #[cfg(not(windows))]
+            socket: None,
+            #[cfg(target_os = "macos")]
+            _lifeline: None,
+        }));
+        assert!(!guard.has_exited());
+
+        // It ends with its input.
+        drop(stdin);
+        let start = std::time::Instant::now();
+        let (events, _rx) = tokio::sync::mpsc::channel(1);
+        let exited = || guard.has_exited();
+        let pipe = new_pipe_name();
+        assert!(
+            crate::mpv::ipc::connect(events, &pipe, exited)
+                .await
+                .is_err()
+        );
+        assert!(guard.has_exited());
+        assert!(start.elapsed() < std::time::Duration::from_secs(4));
     }
 
     #[test]

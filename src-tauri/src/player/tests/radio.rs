@@ -100,6 +100,41 @@ async fn it_waits_for_the_track_played_again_meanwhile() {
     assert_eq!(rig.player.queue.peek_next(), Some(TrackId(20)));
 }
 
+/// Pause while the radio is on its way (#455): it extends the queue, nothing starts by itself.
+#[tokio::test]
+async fn pause_while_it_is_awaited_holds() {
+    let mut rig = on(&[1]).await;
+    rig.at(NEAR_END).await;
+    rig.ended().await;
+    rig.cmd(Cmd::SetPaused(true)).await;
+    let told = Op::Interrupt {
+        paused: true,
+        position: LENGTH,
+    };
+    assert_eq!(rig.ops(), [told]);
+    assert!(rig.player.state.waits_for_play());
+
+    arrives(&mut rig, Ok(&[20])).await;
+    assert!(!rig.player.state.loading && !rig.player.preloading);
+    assert_eq!(rig.ops(), [], "nothing is loaded for it to follow");
+
+    rig.cmd(Cmd::SetPaused(false)).await;
+    rig.resolve().await;
+    assert_eq!(rig.ops(), [play(1, 0.0)]);
+    assert_eq!(rig.player.queue.peek_next(), Some(TrackId(20)));
+}
+
+/// The button says Pause until the engine is idle, Play after that (#289 above).
+#[tokio::test]
+async fn the_button_pauses_while_it_says_so() {
+    let mut rig = on(&[1]).await;
+    rig.event(Event::Idle(false)).await;
+    rig.at(NEAR_END).await;
+    rig.ended().await;
+    rig.cmd(Cmd::TogglePause).await;
+    assert!(rig.player.state.paused && !rig.player.state.loading);
+}
+
 #[tokio::test]
 async fn turned_off_the_queue_just_ends() {
     let mut rig = Rig::playing(&[1]).await;

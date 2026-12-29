@@ -58,6 +58,7 @@ export function blindTestMock({ state, track, emit }: Deps) {
   function play() {
     const t = current();
     if (!view || !t) return;
+    view.dealt += 1;
     view.clipStart = Math.max(0, Math.floor(t.duration * 0.3));
     view.choices = choicesFor(t, view.mode);
     view.revealAt = view.party.jam ? Date.now() + 35_000 : null;
@@ -189,6 +190,7 @@ export function blindTestMock({ state, track, emit }: Deps) {
           mode: mode as BlindMode,
           phase: "guess",
           round: 1,
+          dealt: 0,
           rounds: rounds.length,
           score: 0,
           maxScore: rounds.length * 3,

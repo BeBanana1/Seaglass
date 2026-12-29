@@ -80,7 +80,7 @@ impl MpvEngine {
             return Err("mpv stopped: app closing".into());
         }
         let (raw_tx, mut raw_rx) = mpsc::channel(256);
-        let handle = match super::ipc::connect(raw_tx, &pipe).await {
+        let handle = match super::ipc::connect(raw_tx, &pipe, || process.has_exited()).await {
             Ok(handle) => handle,
             Err(e) => {
                 process.terminate();
@@ -141,17 +141,19 @@ impl Link {
             }
             _ => {}
         }
-        chains.apply(&op);
         let is_play = matches!(op, Op::Play { .. });
         let mut entry_id = None;
         for (i, command) in commands(&op).into_iter().enumerate() {
             let value = self.send(command, limit).await?;
-            if is_play && i == 0 {
-                entry_id = value.get("playlist_entry_id").and_then(Value::as_i64);
+            // The first command is the one that changes the window: noted once mpv took it (#455),
+            // whatever becomes of the next one. `Play` refused at `pause` has loaded its file.
+            if i == 0 {
+                chains.apply(&op);
+                if is_play {
+                    entry_id = value.get("playlist_entry_id").and_then(Value::as_i64);
+                    chains.opening(entry_id);
+                }
             }
-        }
-        if is_play {
-            chains.opening(entry_id);
         }
         Ok(entry_id)
     }
@@ -479,6 +481,44 @@ mod tests {
             .await;
         assert!(matches!(result, Err(MpvError::Frozen)));
         assert!(start.elapsed() < Duration::from_secs(2));
+    }
+
+    /// An operation mpv refuses leaves the filters as they were; one it only half takes counts
+    /// (#455).
+    #[tokio::test]
+    async fn filters_follow_what_mpv_accepted() {
+        let play = |gain| Op::Play {
+            url: "a".into(),
+            start: 0.0,
+            filters: Filters {
+                gain: Some(gain),
+                eq: None,
+            },
+        };
+        let heard = |gain| {
+            chain(&Filters {
+                gain: Some(gain),
+                eq: None,
+            })
+        };
+        let limit = Duration::from_secs(5);
+        // Accepts `loadfile` and `set pause`, refuses the next `loadfile`, then accepts one but
+        // refuses its `set pause`.
+        let answers = [true, true, false, true, false];
+        let handle = MpvHandle::answering(answers);
+        let link = Link::new(handle, Arc::new(ProcessGuard::default()));
+        link.apply(play(-3.0), limit).await.unwrap();
+        link.follow(&MpvEvent::StartFile(None)).await;
+        assert!(link.apply(play(-6.0), limit).await.is_err());
+        {
+            let chains = link.chains.lock().await;
+            assert!(!chains.is_opening());
+            assert_eq!(chains.commands_to(&heard(-3.0)), Some(vec![]));
+        }
+        assert!(link.apply(play(-9.0), limit).await.is_err());
+        let chains = link.chains.lock().await;
+        assert!(chains.is_opening());
+        assert_eq!(chains.commands_to(&heard(-9.0)), Some(vec![]));
     }
 
     /// Real mpv stopped by `terminate` (timed out): the actor receives `Event::Stopped`,
