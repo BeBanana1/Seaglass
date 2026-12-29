@@ -38,6 +38,12 @@ async function main() {
   const { values } = parseArgs({
     options: { build: { type: "boolean" }, fresh: { type: "boolean" } },
   });
+  // First of all: a demo app already running holds the port, and must keep its data and its program.
+  const server = await startDemoServer().catch((e) => {
+    if (e.code !== "EADDRINUSE") throw e;
+    throw new Error(`port ${PORT} is taken: is the demo app already running?`);
+  });
+
   if (values.fresh) {
     if (process.platform !== "win32") throw new Error("--fresh only knows the folders of Windows");
     const { identifier } = JSON.parse(readFileSync(CONFIG, "utf8"));
@@ -48,10 +54,6 @@ async function main() {
     if (code !== 0) return code;
   }
 
-  const server = await startDemoServer().catch((e) => {
-    if (e.code !== "EADDRINUSE") throw e;
-    throw new Error(`port ${PORT} is taken: is the demo app already running?`);
-  });
   console.log(`Fake TIDAL server on ${server.url}. Close the app, or Ctrl+C here, to stop.`);
   printUnknown(server);
   // Ctrl+C reaches the app too: its end stops everything below.
