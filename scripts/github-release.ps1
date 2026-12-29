@@ -24,7 +24,8 @@
 
   The release uses the `v<version>` tag (which must already be on origin), the title
   "Seaglass <version>" and the entries of CHANGELOG.md since the previous tag, every platform
-  (#49; without a log section for the version: the manifest's notes, then the git log). If it already exists, its notes stay and attachments with the same name are replaced.
+  (#49; without a log section for the version: the manifest's notes, then the git log). If it already exists, its notes stay, the packages it lacks are added (macOS often comes after the
+  others, #371) and those that changed are replaced; the others stay online, untouched.
 
   The manifests attached are copies (`release/github/`) whose addresses point to the
   release's own attachments (#141): builds compiled with the GitHub address
@@ -72,6 +73,7 @@ $tag = "v$Version"
 . (Join-Path $PSScriptRoot 'release-env.ps1')
 . (Join-Path $PSScriptRoot 'github-token.ps1')
 . (Join-Path $PSScriptRoot 'build-stamp.ps1')
+. (Join-Path $PSScriptRoot 'updater-manifest.ps1')
 $repo = Get-ReleaseSetting 'SEAGLASS_GITHUB_REPO'
 if (-not $repo) { Fail "SEAGLASS_GITHUB_REPO is required (environment or .env)" }
 
@@ -91,63 +93,48 @@ function Read-Manifest([string]$name) {
     @{ name = $name; manifest = $manifest; notes = $manifest.notes }
 }
 
-# False if the platform's files of $Version come from another commit than the tag's, or from a build
-# that did not finish. The stamp only tells of the last build: the files of an older version pass.
+# False if the platform's files of $Version are not known to come from the tag's commit, without local
+# changes. VERSION stays at the last release until the next one: a build made since for a test has the
+# same name, and would replace what people download. The stamp only tells of the last build: the files
+# of an older version pass.
+$tagCommit = git rev-parse -q --verify "$tag^{commit}"
 function Test-BuiltFromTag([string]$platform) {
     $path = Get-BuildStampPath $platform
     if (-not (Test-Path $path)) { return $false }
     $stamp = Get-Content $path -Raw -Encoding UTF8 | ConvertFrom-Json
-    $stamp.version -ne $Version -or $stamp.commit -eq (git rev-parse -q --verify "$tag^{commit}")
+    $stamp.version -ne $Version -or ($tagCommit -and $stamp.commit -eq $tagCommit -and -not $stamp.dirty)
 }
 
+# The first file is what people download; the others may be missing (no signature kept before
+# gitea#108 for Windows, gitea#314 for Linux). windows.json is the download page's (#232).
+$platforms = @(
+    @{ stamp = 'windows'; name = 'Windows'; manifest = 'windows.json'; files = '_x64-setup.exe', '_x64-setup.exe.sig' }
+    @{ stamp = 'android'; name = 'Android'; manifest = 'android.json'; files = @('_arm64.apk') }
+    @{ stamp = 'linux'; name = 'Linux'; manifest = 'linux.json'; files = '_amd64.AppImage', '_amd64.AppImage.sig' }
+    @{ stamp = 'macos'; name = 'macOS'; manifest = 'macos.json'; files = '_aarch64.dmg', '_aarch64.app.tar.gz', '_aarch64.app.tar.gz.sig' }
+)
 $packages = @()
 $manifests = @()
-$notes = $null
-$setup = Join-Path $root "release\$Version\Seaglass_${Version}_x64-setup.exe"
-if (Test-Path $setup) {
-    $packages += $setup
-    # Versions before gitea#108 did not keep the signature in release/.
-    if (Test-Path "$setup.sig") { $packages += "$setup.sig" }
-    $desktop = Read-Manifest 'latest.json'
-    if ($desktop) { $manifests += $desktop; $notes = $desktop.notes }
-    # The download page's manifest (#232), read by publish-site.ps1.
-    $page = Read-Manifest 'windows.json'
-    if ($page) { $manifests += $page }
-}
-$apk = Join-Path $root "release\$Version\Seaglass_${Version}_arm64.apk"
-if (Test-Path $apk) {
-    $packages += $apk
-    $android = Read-Manifest 'android.json'
-    if ($android) {
-        $manifests += $android
-        if (-not $notes) { $notes = $android.notes }
+$desktop = $false
+foreach ($platform in $platforms) {
+    $files = @($platform.files | ForEach-Object { Join-Path $root "release\$Version\Seaglass_$Version$_" })
+    if (-not (Test-Path $files[0])) { continue }
+    if (-not (Test-BuiltFromTag $platform.stamp)) {
+        Write-Host "    $($platform.name) files not built from $tag`: not attached" -ForegroundColor Yellow
+        continue
     }
+    $packages += @($files | Where-Object { Test-Path $_ })
+    $manifest = Read-Manifest $platform.manifest
+    if ($manifest) { $manifests += $manifest }
+    if ($platform.stamp -ne 'android') { $desktop = $true }
 }
-$appImage = Join-Path $root "release\$Version\Seaglass_${Version}_amd64.AppImage"
-if (Test-Path $appImage) {
-    $packages += $appImage
-    # Updater signature, since gitea#314.
-    if (Test-Path "$appImage.sig") { $packages += "$appImage.sig" }
-    $linux = Read-Manifest 'linux.json'
-    if ($linux) {
-        $manifests += $linux
-        if (-not $notes) { $notes = $linux.notes }
-    }
+if (-not $packages) { Fail "nothing of $Version built from $tag in release\ (installer, APK, AppImage or macOS disk image)" }
+# Shared by the desktop platforms: any of them can be the one that joins the release later.
+if ($desktop) {
+    $updater = Read-Manifest 'latest.json'
+    if ($updater) { $manifests = @($updater) + $manifests }
 }
-$dmg = Join-Path $root "release\$Version\Seaglass_${Version}_aarch64.dmg"
-if ((Test-Path $dmg) -and -not (Test-BuiltFromTag 'macos')) {
-    Write-Host "    macOS files not built from $tag`: not attached" -ForegroundColor Yellow
-} elseif (Test-Path $dmg) {
-    $packages += $dmg
-    $update = Join-Path $root "release\$Version\Seaglass_${Version}_aarch64.app.tar.gz"
-    $packages += @($update, "$update.sig" | Where-Object { Test-Path $_ })
-    $macos = Read-Manifest 'macos.json'
-    if ($macos) {
-        $manifests += $macos
-        if (-not $notes) { $notes = $macos.notes }
-    }
-}
-if (-not $packages) { Fail "no installer, APK, AppImage or macOS disk image of $Version in release\" }
+$notes = @($manifests | ForEach-Object { $_.notes } | Where-Object { $_ })[0]
 
 # Copies of the manifests pointing to this release's attachments (#141). An address whose
 # file is not attached here stops everything: the manifest would announce a missing file.
@@ -212,6 +199,37 @@ try {
     gh release view $tag -R $repo --json id 2>$null | Out-Null
     if ($LASTEXITCODE -eq 0) {
         Write-Host "    existing release, attachments updated"
+        # Replacing a package takes it offline during the upload, while people may be downloading it:
+        # those already there, with the same content, are left alone.
+        $online = gh api "repos/$repo/releases/tags/$tag" --jq '.assets[] | [.name, .state, .digest] | @tsv'
+        if ($LASTEXITCODE -ne 0) { Fail "cannot read the attachments of the release" }
+        $same = @($online | ForEach-Object { "$_".Trim() })
+        $packages = @($packages | Where-Object {
+            $digest = 'sha256:' + (Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant()
+            $same -notcontains (@((Split-Path $_ -Leaf), 'uploaded', $digest) -join "`t")
+        })
+        # latest.json only knows this folder's last builds. The other platforms the release serves stay
+        # in it (their users would get no more updates), from their own signature: the latest.json
+        # online may be missing, if the upload that replaced it was interrupted.
+        $updaterPath = Join-Path $githubDir 'latest.json'
+        if ($manifestFiles -contains $updaterPath) {
+            $uploaded = @($same | ForEach-Object { $name, $state = ($_ -split "`t")[0, 1]; if ($state -eq 'uploaded') { $name } })
+            $onlineDir = Join-Path $githubDir 'online'
+            $manifest = Get-Content $updaterPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($entry in $UpdaterPlatforms.GetEnumerator()) {
+                $name = & $entry.Value.file $Version
+                if ($manifest.platforms.($entry.Key) -or $packageNames -contains $name) { continue }
+                if ($uploaded -notcontains $name -or $uploaded -notcontains "$name.sig") { continue }
+                gh release download $tag -R $repo -p "$name.sig" -D $onlineDir --clobber
+                if ($LASTEXITCODE -ne 0) { Fail "cannot read $name.sig on the release" }
+                $url = "https://github.com/$repo/releases/download/$tag/$name"
+                $signature = (Get-Content (Join-Path $onlineDir "$name.sig") -Raw).Trim()
+                $manifest.platforms | Add-Member -NotePropertyName $entry.Key -NotePropertyValue ([ordered]@{ signature = $signature; url = $url })
+                $expectedUrls += $url
+                Write-Host "    latest.json: $($entry.Key) kept as published"
+            }
+            [System.IO.File]::WriteAllText($updaterPath, ($manifest | ConvertTo-Json -Depth 5), [System.Text.UTF8Encoding]::new($false))
+        }
     } else {
         $notesFile = New-TemporaryFile
         try {
@@ -224,8 +242,10 @@ try {
     }
 
     # Packages first, manifests last (#141); --clobber replaces an attachment with the same name.
-    gh release upload $tag -R $repo --clobber @packages
-    if ($LASTEXITCODE -ne 0) { Fail "attachment upload failed (packages)" }
+    if ($packages) {
+        gh release upload $tag -R $repo --clobber @packages
+        if ($LASTEXITCODE -ne 0) { Fail "attachment upload failed (packages)" }
+    }
     if ($manifestFiles) {
         gh release upload $tag -R $repo --clobber @manifestFiles
         if ($LASTEXITCODE -ne 0) { Fail "attachment upload failed (manifests)" }

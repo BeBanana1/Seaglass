@@ -18,6 +18,10 @@ The relay (`relay/`) is deployed apart from the app, on the maintainer's server 
   - The image sets glibc's allocator (`MALLOC_*` in the Dockerfile), which otherwise keeps large freed buffers; WebSocket read buffers go from 128 to 16 KiB. The memory budget is next to `DEVICE_READ_SLOTS` in `lib.rs`.
   - Packets must be base64 (`400 body` otherwise), access codes 1 to 32 letters and digits.
   - The per-address limits follow a tunnel or a Jam to its new address. The wait for room in a host's or a PC's queue counts in the answer timeout.
+- **0.2.6** (2026-12-29): the size of what a guest sends besides the body. **Deployed** on 2026-12-29: `/version` answered `seaglass-relay 0.2.6 be8dba72`, and 20 KB of headers got `431` through Caddy (10 KB: `200`).
+  - `X-Jam-Code` and the name of the call went to the host without a limit. Past 256 KiB (`MAX_RELAY_MESSAGE`), the app closes its connection to the relay: one guest could cut the Jam for everyone. Now 64 and 32 bytes (`MAX_CODE`, `MAX_CALL` in `guest.rs`; test `a_guest_cannot_send_the_host_a_message_it_refuses`).
+  - The HTTP server accepts about 400 KiB of address and headers, and held them as long as the call. Measured with 128 calls waiting on one Jam (`MAX_PENDING`): 93 MiB with heads of 370 KiB, out of the container's 128. Over 16 KiB in all, a request now gets `431` and its connection closes (`limit_head`): 1.4 MiB in the same case, about 4 MiB with normal calls.
+- **0.2.7** (2026-12-29, review of #436): the 16 KiB also count the host of an address in absolute form (`GET http://<host>/…`), which passed up to the 64 KiB the `http` crate accepts, and a phone's call no longer holds its headers while the PC answers. **To redeploy**, not urgent: 0.2.6 has both fixes above.
 
 Record each deploy here (date, version, commit) after checking `/version` from outside.
 

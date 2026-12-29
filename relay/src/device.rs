@@ -340,6 +340,8 @@ pub async fn call(
     let Some(body) = into_text(body).filter(|body| is_packet(body)) else {
         return error(StatusCode::BAD_REQUEST, "body");
     };
+    // Not held while the PC answers.
+    drop(headers);
     match device.forward(ip, body, relay.config.device_timeout).await {
         Ok(answer) => reply(
             StatusCode::from_u16(answer.status).unwrap_or(StatusCode::BAD_GATEWAY),

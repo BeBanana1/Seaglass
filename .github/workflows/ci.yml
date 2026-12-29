@@ -41,7 +41,8 @@ env:
   PNPM_WIN_SHA256: "253cd5caa8cdf3859a92995bdf1819d3b433690157616cc372af00d22eb0c6a4"
 
 jobs:
-  # Which parts the change touches (scripts/ci-changes.sh). Outside a PR, everything.
+  # Which parts the change touches (scripts/ci-changes.sh). Outside a PR, everything (`macos` not
+  # on a push to main).
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -49,6 +50,7 @@ jobs:
       app: ${{ steps.paths.outputs.app }}
       site: ${{ steps.paths.outputs.site }}
       relay: ${{ steps.paths.outputs.relay }}
+      macos: ${{ steps.paths.outputs.macos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -237,7 +239,8 @@ jobs:
   # tested, on Apple silicon. Not a required check.
   macos:
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
+    # Not a required check: nothing to ask of a Mac if `changes` failed.
+    if: ${{ needs.changes.outputs.macos == 'true' }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:

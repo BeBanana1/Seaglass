@@ -183,6 +183,7 @@ if (-not $PublishOnly) {
     New-Item -ItemType Directory -Force $out | Out-Null
     $apkName = "Seaglass_${version}_arm64.apk"
     $apkOut = Join-Path $out $apkName
+    Clear-BuildStamp 'android'
     Copy-Item $apk $apkOut -Force
 
     # From CHANGELOG.md (#49).
