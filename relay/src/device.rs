@@ -153,9 +153,9 @@ impl<'a> Kept<'a> {
         self.close_at = Some(Instant::now() + pause);
     }
 
-    /// Without a slot, the connection takes no new call after a large message, and only lives until
-    /// the calls it already sent are answered (#457): another one may be on its way with the large
-    /// one.
+    /// Without a slot, the connection takes no new call after a large message (`offline`, as once it
+    /// is closed), and only lives until the calls it already sent are answered (#457): another one
+    /// may be on its way with the large one.
     fn ending(&self) -> bool {
         self.close_at.is_some() && self.slot.is_none()
     }
@@ -193,7 +193,7 @@ async fn run(
     let opened = Instant::now();
     let mut ping = crate::pings(PING_INTERVAL);
     let mut slot = None;
-    // Calls sent to the PC and still awaited: the others may be waiting in `outbox`.
+    // Calls sent to the PC, those still awaited at least: the others may be waiting in `outbox`.
     let mut sent = Vec::new();
     let mut reading_since = opened;
     let mut control_frames = 0u64;
@@ -203,12 +203,14 @@ async fn run(
         // guarantees `notify_waiters()` to a `Notified` that exists, even not polled yet.
         let cleared = device.waiters_cleared().notified();
         let ending = kept.ending();
-        let waiting = if ending {
-            device.keep_awaited(&mut sent);
-            !sent.is_empty()
-        } else {
-            device.awaits_answer()
-        };
+        if ending {
+            // The calls still in the queue will not go out, and the next ones find it closed. Only
+            // those sent are left to wait for: once their phones are gone, `cleared` tells.
+            outbox.close();
+            while outbox.try_recv().is_ok() {}
+            device.fail_others(&sent);
+        }
+        let waiting = device.awaits_answer();
         if (slot.is_some() || ending) && !waiting {
             return;
         }

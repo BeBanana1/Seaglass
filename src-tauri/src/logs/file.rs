@@ -32,8 +32,8 @@ struct Sink {
 }
 
 impl Sink {
-    /// `rotate`, or the same file for a while longer if that fails (false).
-    fn rotate(&mut self) -> bool {
+    /// `rotate`, or the same file for a while longer if that fails.
+    fn rotate(&mut self) {
         // Close the current handle first: Windows refuses renaming an open file.
         self.file = None;
         match rotate(&self.dir) {
@@ -41,7 +41,6 @@ impl Sink {
                 self.file = Some(file);
                 self.written = 0;
                 self.rotate_at = MAX_BYTES;
-                true
             }
             Err(_) => {
                 self.file = (self.written < GIVE_UP_BYTES)
@@ -54,7 +53,6 @@ impl Sink {
                     })
                     .flatten();
                 self.rotate_at = self.written + RETRY_BYTES;
-                false
             }
         }
     }
@@ -93,20 +91,26 @@ impl Drop for WritingGuard {
 /// (#457, an antivirus holding it), goes on with this launch's.
 pub fn open(dir: &Path) -> io::Result<&'static str> {
     fs::create_dir_all(dir)?;
-    let current = dir.join(LOG_FILE);
+    let length = || fs::metadata(dir.join(LOG_FILE)).map_or(0, |m| m.len());
     let mut opened = Sink {
         dir: dir.to_owned(),
         file: None,
-        written: fs::metadata(&current).map_or(0, |m| m.len()),
+        written: length(),
         rotate_at: MAX_BYTES,
     };
-    let previous = if opened.rotate() {
+    opened.rotate();
+    // Nothing is written yet: what is there is the previous launch's.
+    let previous = if length() == 0 {
         OLD_LOG_FILE
     } else {
         LOG_FILE
     };
+    let unavailable = opened.file.is_none();
     if let Ok(mut sink) = SINK.lock() {
         *sink = Some(opened);
+    }
+    if unavailable {
+        tracing::warn!("log on disk unavailable for now: {LOG_FILE} cannot be opened");
     }
     Ok(previous)
 }

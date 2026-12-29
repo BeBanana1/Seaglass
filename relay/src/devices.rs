@@ -86,6 +86,11 @@ impl Device {
         rids.retain(|rid| inner.pending.contains_key(rid));
     }
 
+    /// The requests other than `rids` fail right away: the PC will not get them.
+    pub fn fail_others(&self, rids: &[u64]) {
+        self.lock().pending.retain(|rid, _| rids.contains(rid));
+    }
+
     /// Forwards a packet from the phone to the PC and waits for its answer, `timeout` in all:
     /// the wait for room in the queue of a PC that reads slowly counts too.
     pub async fn forward(

@@ -119,7 +119,9 @@ async fn answer<R: Remote>(
     ip: IpAddr,
     packet: &str,
 ) -> (u16, String) {
-    // Before opening it, like on the local network (`api/lan.rs`).
+    // Before opening it, like on the local network (`api/lan.rs`). A blocked address is only refused
+    // once its packet is open (`Owner::check_code`): a refusal that is not sealed reads as "computer
+    // not on the relay" on the phone, instead of "too many attempts".
     if !owner.allow_sealed(ip) {
         return (429, r#"{"error":"slow"}"#.to_owned());
     }

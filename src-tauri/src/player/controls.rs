@@ -24,21 +24,15 @@ impl Player {
         true
     }
 
-    /// The track shown is `id`.
-    pub(super) fn plays(&self, id: TrackId) -> bool {
-        self.state.track.as_ref().is_some_and(|t| t.id == id)
+    /// The guests' vote may skip `id`: it still plays, and not in a blind test, whose rounds are not
+    /// theirs to end (one may have started since the last vote, or be the host's alone).
+    pub(super) fn may_skip(&self, id: TrackId) -> bool {
+        self.blind.is_none() && self.state.track.as_ref().is_some_and(|t| t.id == id)
     }
 
     /// Next, for those who want to skip `id` and nothing else. False if it was not skipped.
     pub(super) async fn skip_track(&mut self, id: TrackId) -> bool {
-        if !self.plays(id) {
-            return false;
-        }
-        if self.blind.is_some() {
-            self.blind_next().await;
-            return true;
-        }
-        self.skip_next().await
+        self.may_skip(id) && self.skip_next().await
     }
 
     /// Past 3 s: back to the start of the track; otherwise the previous track of the

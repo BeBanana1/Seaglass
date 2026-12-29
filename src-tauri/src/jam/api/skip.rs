@@ -179,17 +179,15 @@ impl Core {
             Err(_) => return Response::error(502, "backend"),
         };
         let skipped = match tally.pass {
-            true => self.pass_vote(body.track_id, backend).await,
+            true => {
+                self.pass_vote(body.track_id, Some((key, ip)), backend)
+                    .await
+            }
             false => Ok(false),
         };
         let skipped = match skipped {
             Ok(skipped) => skipped,
-            Err(e) => {
-                if let Ok(mut votes) = self.skip_votes.lock() {
-                    votes.withdraw(body.track_id, key, ip);
-                }
-                return backend_error(&e);
-            }
+            Err(e) => return backend_error(&e),
         };
         self.refresh.notify_one();
         Response::json(
@@ -203,13 +201,24 @@ impl Core {
         )
     }
 
-    /// Skips `track`, whose votes reached the threshold; true if it was skipped.
-    async fn pass_vote<B: Backend>(&self, track: u64, backend: &B) -> Result<bool, String> {
+    /// Skips `track`, whose votes reached the threshold; true if it was skipped. After an error, the
+    /// vote of `last`, who hears of it, is taken back at the same time.
+    async fn pass_vote<B: Backend>(
+        &self,
+        track: u64,
+        last: Option<(&str, Option<IpAddr>)>,
+        backend: &B,
+    ) -> Result<bool, String> {
         let skipped = backend.skip_by_vote(TrackId(track)).await;
         if !matches!(skipped, Ok(true))
             && let Ok(mut votes) = self.skip_votes.lock()
         {
             votes.not_skipped(track);
+            if skipped.is_err()
+                && let Some((key, ip)) = last
+            {
+                votes.withdraw(track, key, ip);
+            }
         }
         skipped
     }
@@ -235,7 +244,7 @@ impl Core {
             votes.reached(rules.skip_votes)
         });
         let Some(track) = track else { return };
-        if let Err(e) = self.pass_vote(track, backend).await {
+        if let Err(e) = self.pass_vote(track, None, backend).await {
             tracing::warn!("Jam: {e}");
         }
         self.refresh.notify_one();

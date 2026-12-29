@@ -385,12 +385,14 @@ impl Replay {
     /// Accepts the request dated `at`, with nonce `nonce`, which is remembered, or says why not.
     ///
     /// A request is [`Refused::Stale`] only once (#457): that answer gives the PC's time, and a
-    /// phone that follows it sends another request, with another nonce.
+    /// phone that follows it sends another request, with another nonce. It is never served later
+    /// either: dated ahead, by a phone whose clock is fast, it would be on time a few minutes later
+    /// for whoever recorded it.
     pub fn check(&mut self, nonce: NonceBytes, at: i64, now: i64) -> Result<(), Refused> {
+        if self.seen.contains_key(&nonce) || self.stale.contains(&nonce) {
+            return Err(Refused::Seen);
+        }
         if at.abs_diff(now) > MAX_SKEW_MS as u64 {
-            if self.seen.contains_key(&nonce) || self.stale.contains(&nonce) {
-                return Err(Refused::Seen);
-            }
             while self.stale.len() >= MAX_STALE {
                 self.stale.pop_front();
             }
@@ -407,9 +409,6 @@ impl Replay {
             if let Some(old) = self.order.pop_front() {
                 self.seen.remove(&old);
             }
-        }
-        if self.seen.contains_key(&nonce) {
-            return Err(Refused::Seen);
         }
         self.seen.insert(nonce, now);
         self.order.push_back(nonce);
@@ -636,6 +635,15 @@ mod tests {
             replay.check(test_nonce(3), now, now + MAX_SKEW_MS + 1),
             Err(Refused::Seen)
         );
+        // Dated ahead, then sent again once the time has come.
+        let ahead = now + MAX_SKEW_MS + 60_000;
+        assert_eq!(replay.check(test_nonce(4), ahead, now), Err(Refused::Stale));
+        for later in [now + 120_000, ahead, ahead + MAX_SKEW_MS] {
+            assert_eq!(
+                replay.check(test_nonce(4), ahead, later),
+                Err(Refused::Seen)
+            );
+        }
         // Refused ones do not push out those served.
         for i in 0..(MAX_STALE as u32 + 10) {
             let mut nonce = test_nonce(9);
