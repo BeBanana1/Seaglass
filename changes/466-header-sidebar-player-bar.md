@@ -1,6 +1,6 @@
 - Desktop: the settings are a single gear icon at the top right. "Settings" leaves the sidebar and "About" the header: it is the last tab of the settings (#466).
 - Desktop: one search instead of two, in the middle of the header. Its last row, "See all results for …", opens the full Search page with what you typed (#467).
 - Desktop: icons in front of Home, Feed and Library in the sidebar (#468).
-- Desktop: the buttons on the right of the player bar no longer cover the end of the progress bar and the duration, whatever the size of the window (#471).
+- Desktop: the buttons on the right of the player bar no longer cover the end of the progress bar and the duration, whatever the size of the window. The audio format is now above them, also in a small window, and the playback buttons stay in the middle more often (#471).
 - Solid Previous and Next buttons, larger Shuffle and Repeat, and a speech bubble instead of a microphone for the lyrics (#472).
 - Android: a gear instead of sliders for the settings (#466).

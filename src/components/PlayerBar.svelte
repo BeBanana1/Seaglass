@@ -122,27 +122,29 @@
       >
         <SignalPath compact />
       </button>
-      <SuggestionsButton />
-      <SleepTimer />
-      <Volume />
-      <button
-        class="toggle mini"
-        onclick={() => runAction("window.mini")}
-        disabled={!signedIn}
-        title={t.player.miniPlayer}
-      >
-        <Icon name="miniPlayer" />
-      </button>
-      <button
-        class="toggle"
-        class:on={queueOpen}
-        onclick={onToggleQueue}
-        disabled={!signedIn}
-        aria-pressed={queueOpen}
-        title={t.player.queue}
-      >
-        <Icon name="queue" />
-      </button>
+      <div class="controls">
+        <SuggestionsButton />
+        <SleepTimer />
+        <Volume />
+        <button
+          class="toggle mini"
+          onclick={() => runAction("window.mini")}
+          disabled={!signedIn}
+          title={t.player.miniPlayer}
+        >
+          <Icon name="miniPlayer" />
+        </button>
+        <button
+          class="toggle"
+          class:on={queueOpen}
+          onclick={onToggleQueue}
+          disabled={!signedIn}
+          aria-pressed={queueOpen}
+          title={t.player.queue}
+        >
+          <Icon name="queue" />
+        </button>
+      </div>
     </div>
   </footer>
 </div>
@@ -263,12 +265,21 @@
     gap: 6px;
   }
 
+  /* Two rows like the center, the wide one at the bottom: the chip over the controls. Beside them,
+     it pushed the transport to the left up to ~1,730 px (#471). */
   .right {
     display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
     min-width: 0;
+  }
+
+  .controls {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
   }
 
   .signal-full {
@@ -294,16 +305,9 @@
 
   /* Narrow window (#113: 200 % scaling on a 1080p screen leaves about 960 px). The right column
      never goes under its controls, so it takes from the title and the progress bar, and moves the
-     transport to the left. Steps that give some room back, measured in every theme: the chip
-     goes first (the signal path stays in "Now playing", a click on the cover), then the mini
-     player button (Ctrl+M and the palette keep it), then the volume slider and the gaps get shorter. */
-  @media (max-width: 1180px) {
-    .signal-chip {
-      display: none;
-    }
-  }
-
-  /* The line of the next track leaves with it (`NextInBar`). */
+     transport to the left. Steps that give some room back, measured in every theme: the mini
+     player button goes first (Ctrl+M and the palette keep it), with the line of the next track
+     (`NextInBar`), then the volume slider and the gaps get shorter. */
   @media (max-width: 900px) {
     .toggle.mini {
       display: none;
@@ -315,21 +319,28 @@
       gap: 12px;
     }
 
-    .right {
+    .controls {
       gap: 8px;
     }
 
-    .right :global(.volume .track) {
+    .controls :global(.volume .track) {
       width: 56px;
     }
   }
 
-  /* Studio: the full audio chain replaces the pill, the cover is square.
+  /* Studio: the full audio chain replaces the pill, beside the controls; the cover is square.
      The right column also holds the volume: it takes a bit from the center, and as much as its
      texts need in a narrower window (#443: they ran over each other below ~1,450 px). */
   :global([data-theme="studio"]) footer {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(min-content, 1.5fr);
     border-top: 1px solid var(--border);
+  }
+
+  :global([data-theme="studio"]) .right {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
   }
 
   :global([data-theme="studio"]) .signal-full {
@@ -341,7 +352,7 @@
     display: none;
   }
 
-  /* As the pill of the other themes. */
+  /* No room for it: the signal path stays in "Now playing" (a click on the cover). */
   @media (max-width: 1180px) {
     :global([data-theme="studio"]) .signal-full {
       display: none;
