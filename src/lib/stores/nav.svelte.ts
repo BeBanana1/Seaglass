@@ -93,9 +93,10 @@ export function canGoBack(): boolean {
 }
 
 /** Leaves the page of a list that was just deleted. Opened from the sidebar in place of the first
- *  page, it has none to go back to: the library, rather than a page about nothing (#469). */
+ *  page, it has none to go back to: the library, rather than a page about nothing (#469). Not
+ *  `back()`, after which Forward would lead to it. */
 export function leaveDeleted() {
-  if (canGoBack()) back();
+  if (canGoBack()) nav.stack = nav.stack.slice(0, -1);
   else replace({ name: "library", tab: "playlists" });
 }
 

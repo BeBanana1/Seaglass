@@ -57,15 +57,26 @@ describe("settings of another account (#408)", () => {
     expect(ui.settings.libraryTree).toEqual(kept);
   });
 
-  it("do not undo a branch closed while they are read (#469)", async () => {
+  it("keep a branch closed while they are read, without the former folders (#469)", async () => {
     ui.settings = { ...ui.settings, libraryTree: opened };
     mocks.uiSettings.mockResolvedValueOnce({ ...ui.settings, libraryTree: kept });
     const reading = reloadAccountSettings();
-    const closed = { ...opened, open: false };
-    const saving = setLibraryTree(closed);
+    const saving = setLibraryTree({ ...opened, open: false });
     await Promise.all([reading, saving]);
+    const closed = { ...kept, open: false };
     expect(ui.settings.libraryTree).toEqual(closed);
     expect(sent(0).libraryTree).toEqual(closed);
+  });
+
+  it("go back to what was read when that change is refused (#469)", async () => {
+    ui.settings = { ...ui.settings, libraryTree: opened };
+    mocks.uiSettings.mockResolvedValueOnce({ ...ui.settings, libraryTree: kept });
+    mocks.setUiSettings.mockRejectedValueOnce("locked");
+    const reading = reloadAccountSettings();
+    const saving = setLibraryTree({ ...opened, open: false });
+    await reading;
+    await expect(saving).rejects.toBe("locked");
+    expect(ui.settings.libraryTree).toEqual(kept);
   });
 });
 

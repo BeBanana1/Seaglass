@@ -16,11 +16,12 @@ export function shownRow(
 ): string | null {
   if (!tree.open) return null;
   if (route.name === "library") return tabRow(route.tab);
-  if (!tree.playlists) return null;
+  // The folders too wait for the playlists: until then the tree says that it loads, or that it failed.
+  if (!tree.playlists || !playlists) return null;
   if (route.name === "folder") {
     return folders?.some((f) => f.id === route.id) ? folderRow(route.id) : null;
   }
-  if (route.name !== "playlist" || !playlists?.some((p) => p.uuid === route.uuid)) return null;
+  if (route.name !== "playlist" || !playlists.some((p) => p.uuid === route.uuid)) return null;
   const folder = folders?.find((f) => f.playlists.includes(route.uuid));
   return !folder || tree.folders.includes(folder.id) ? playlistRow(route.uuid) : null;
 }

@@ -37,6 +37,7 @@ describe("page of a deleted list (#469)", () => {
     go(album);
     leaveDeleted();
     expect(current()).toEqual({ name: "home" });
+    expect(canGoForward()).toBe(false);
     replace({ name: "folder", id: "deleted" });
     leaveDeleted();
     expect(current()).toEqual({ name: "library", tab: "playlists" });
