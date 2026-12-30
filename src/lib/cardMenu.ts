@@ -65,13 +65,14 @@ async function copyLink(item: MediaItem) {
   }
 }
 
-export function cardMenu(item: MediaItem): MenuEntry[] {
+/** `open`: how "Open" shows the page, in place of the current one for a row of the sidebar (#469). */
+export function cardMenu(item: MediaItem, open: (route: Route) => void = go): MenuEntry[] {
   const m = t.menu;
   const entries: MenuEntry[] = [
     {
       label: m.open,
       icon: item.kind === "artist" ? "artist" : "album",
-      action: () => go(cardRoute(item)),
+      action: () => open(cardRoute(item)),
     },
   ];
 

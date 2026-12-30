@@ -7,17 +7,29 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from "svelte";
-  import type { PlaylistFolder } from "../lib/ipc";
+  import { tick, untrack } from "svelte";
+  import type { MediaItem } from "../lib/ipc";
+  import { cardMenu } from "../lib/cardMenu";
   import { CARD_LISTS, sortCards } from "../lib/cardOrder";
+  import { FolderDrag } from "../lib/folderDrag.svelte";
   import { folderRow, playlistRow, tabRow } from "../lib/libraryTree";
-  import { folderPlaylists, folders, rootPlaylists } from "../lib/stores/folders.svelte";
+  import {
+    createFolder,
+    folderOf,
+    folderPicker,
+    folderPlaylists,
+    folders,
+    rootPlaylists,
+  } from "../lib/stores/folders.svelte";
   import { library } from "../lib/stores/library.svelte";
-  import { loadLibraryTree, toggleBranch, toggleFolder } from "../lib/stores/libraryTree.svelte";
+  import { loadLibraryTree, toggleBranch } from "../lib/stores/libraryTree.svelte";
   import { LIBRARY_TABS, replace } from "../lib/stores/nav.svelte";
   import { listSort, ui } from "../lib/stores/ui.svelte";
   import { t } from "../lib/i18n.svelte";
   import BranchToggle from "./BranchToggle.svelte";
+  import FolderNameField from "./FolderNameField.svelte";
+  import Icon from "./Icon.svelte";
+  import LibraryTreeFolder from "./LibraryTreeFolder.svelte";
   import SidebarRow from "./SidebarRow.svelte";
 
   let {
@@ -31,7 +43,6 @@
   } = $props();
 
   const PLAYLISTS_ID = "library-tree-playlists";
-  const folderListId = (folder: PlaylistFolder) => `library-tree-${folder.id}`;
 
   const tree = $derived(ui.settings.libraryTree);
 
@@ -47,29 +58,101 @@
     untrack(loadLibraryTree);
   });
 
+  const drag = new FolderDrag();
+
+  /** Rows on screen, by their name in `libraryTree.ts`. */
+  const rows = $state<Record<string, { focus: () => void } | null>>({});
+
+  async function focusRow(...wanted: string[]) {
+    await tick();
+    rows[wanted.find((row) => rows[row]) ?? ""]?.focus();
+  }
+
+  let creating = $state(false);
+  let created: string | null = null;
+  let newButton = $state<HTMLButtonElement>();
+
+  function newFolder() {
+    if (!tree.playlists) toggleBranch("playlists");
+    created = null;
+    creating = true;
+  }
+
+  async function create(name: string): Promise<boolean> {
+    created = (await createFolder(name, []))?.id ?? null;
+    return created !== null;
+  }
+
+  function closeNew(focused: boolean) {
+    creating = false;
+    if (!focused) return;
+    if (created) void focusRow(folderRow(created));
+    else newButton?.focus();
+  }
+
+  // "Move to folder…" gives the focus back to the row it was opened from, gone once the playlist has
+  // moved: to its new one then, or its folder's.
+  let list = $state<HTMLElement>();
+  $effect(() => {
+    const uuid = folderPicker.request?.uuids[0];
+    if (!uuid || !list?.contains(document.activeElement)) return;
+    return () =>
+      setTimeout(() => {
+        if (document.activeElement !== document.body) return;
+        void focusRow(playlistRow(uuid), folderRow(folderOf(uuid)?.id ?? ""));
+      });
+  });
+
   const isShown = (row: string) => ({ active: shown === row, current: current && shown === row });
 </script>
 
-<ul id={TREE_ID} class="library-tree" aria-label={t.library.title}>
+<!-- A dragged row that a refresh takes away never says that its drag is over. -->
+<svelte:window ondragstartcapture={() => drag.end()} />
+
+<ul id={TREE_ID} class="library-tree" aria-label={t.library.title} bind:this={list}>
   {#each LIBRARY_TABS as tab (tab)}
     <li>
-      <SidebarRow
-        label={t.library.tabs[tab]}
-        {...isShown(tabRow(tab))}
-        level={1}
-        onclick={() => replace({ name: "library", tab })}
-      >
-        {#snippet actions()}
-          {#if tab === "playlists"}
+      {#if tab === "playlists"}
+        <SidebarRow
+          bind:this={rows[tabRow(tab)]}
+          label={t.library.tabs[tab]}
+          {...isShown(tabRow(tab))}
+          level={1}
+          onclick={() => replace({ name: "library", tab })}
+          dropTarget={drag.target === null}
+          ondragover={(e) => drag.dragover(e, null)}
+          ondragleave={(e) => drag.dragleave(e, null)}
+          ondrop={(e) => drag.drop(e)}
+        >
+          {#snippet actions()}
+            <button
+              class="nav-action new-folder"
+              bind:this={newButton}
+              onclick={newFolder}
+              title={t.library.folders.newFolder}
+              aria-label={t.library.folders.newFolder}
+            >
+              <Icon name="add" size={14} />
+            </button>
             <BranchToggle
               name={t.library.tabs.playlists}
               open={tree.playlists}
               controls={PLAYLISTS_ID}
-              onclick={() => toggleBranch("playlists")}
+              onclick={() => {
+                creating = false;
+                toggleBranch("playlists");
+              }}
             />
-          {/if}
-        {/snippet}
-      </SidebarRow>
+          {/snippet}
+        </SidebarRow>
+      {:else}
+        <SidebarRow
+          label={t.library.tabs[tab]}
+          {...isShown(tabRow(tab))}
+          level={1}
+          onclick={() => replace({ name: "library", tab })}
+        />
+      {/if}
       {#if tab === "playlists" && tree.playlists}{@render playlistBranch()}{/if}
     </li>
   {/each}
@@ -77,36 +160,25 @@
 
 {#snippet playlistBranch()}
   <ul id={PLAYLISTS_ID} aria-label={t.library.tabs.playlists}>
+    {#if creating}
+      <li><FolderNameField onsave={create} onclose={closeNew} /></li>
+    {/if}
     {#if library.playlists.items}
       {#each folders.items ?? [] as folder (folder.id)}
-        {@const open = tree.folders.includes(folder.id)}
-        <li>
-          <SidebarRow
-            label={folder.name}
-            {...isShown(folderRow(folder.id))}
-            icon="folder"
-            level={2}
-            onclick={() => replace({ name: "folder", id: folder.id })}
-          >
-            {#snippet actions()}
-              <BranchToggle
-                name={folder.name}
-                {open}
-                controls={folderListId(folder)}
-                onclick={() => toggleFolder(folder.id)}
-              />
-            {/snippet}
-          </SidebarRow>
-          {#if open}
-            <ul id={folderListId(folder)} aria-label={folder.name}>
-              {#each folderPlaylists(folder, playlists) as playlist (playlist.uuid)}
-                {@render playlistItem(playlist, 3)}
-              {:else}
-                <li class="note" style:--level={3}>{t.library.folders.count(0)}</li>
-              {/each}
-            </ul>
-          {/if}
-        </li>
+        <LibraryTreeFolder
+          bind:this={rows[folderRow(folder.id)]}
+          {folder}
+          open={tree.folders.includes(folder.id)}
+          {...isShown(folderRow(folder.id))}
+          {drag}
+          ondeleted={() => focusRow(tabRow("playlists"))}
+        >
+          {#each folderPlaylists(folder, playlists) as playlist (playlist.uuid)}
+            {@render playlistItem(playlist, 3)}
+          {:else}
+            <li class="note" style:--level={3}>{t.library.folders.count(0)}</li>
+          {/each}
+        </LibraryTreeFolder>
       {/each}
       {#each rootPlaylists(playlists) as playlist (playlist.uuid)}
         {@render playlistItem(playlist, 2)}
@@ -127,19 +199,27 @@
   </ul>
 {/snippet}
 
-{#snippet playlistItem(playlist: { uuid: string; title: string }, level: number)}
-  <li>
+{#snippet playlistItem(playlist: MediaItem & { kind: "playlist" }, level: number)}
+  <li
+    class:dragging={drag.uuid === playlist.uuid}
+    draggable={folders.items?.length ? "true" : undefined}
+    ondragstart={(e) => drag.dragstart(e, playlist.uuid)}
+    ondragend={() => drag.end()}
+  >
     <SidebarRow
+      bind:this={rows[playlistRow(playlist.uuid)]}
       label={playlist.title}
       {...isShown(playlistRow(playlist.uuid))}
       {level}
       onclick={() => replace({ name: "playlist", uuid: playlist.uuid })}
+      menu={() => cardMenu(playlist, replace)}
     />
   </li>
 {/snippet}
 
 <style>
-  ul {
+  .library-tree,
+  .library-tree :global(ul) {
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -148,13 +228,17 @@
     list-style: none;
   }
 
-  li {
+  .library-tree :global(li) {
     flex: none;
     min-width: 0;
   }
 
-  li > ul {
+  .library-tree :global(li > ul) {
     margin-top: 2px;
+  }
+
+  .dragging {
+    opacity: 0.4;
   }
 
   .note {

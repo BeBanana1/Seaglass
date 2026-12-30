@@ -1,0 +1,2 @@
+- Desktop: playlist folders are managed from the library tree of the sidebar: "New folder…" next to Playlists, rename or delete with a right click, and drag a playlist onto a folder to file it there, or onto "Playlists" to take it out (#469).
+- "Undo" in the message after moving a playlist to a folder or out of it (#469).
