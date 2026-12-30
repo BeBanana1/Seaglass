@@ -4,7 +4,7 @@
   import { library, loadLibrary } from "../lib/stores/library.svelte";
   import { loadLibraryCounts, tabCount } from "../lib/stores/libraryCounts.svelte";
   import BlindTestButton from "../components/BlindTestButton.svelte";
-  import { go, replace, type LibraryTab } from "../lib/stores/nav.svelte";
+  import { go, LIBRARY_TABS, replace, type LibraryTab } from "../lib/stores/nav.svelte";
   import {
     filterTracks,
     LIKED_DEFAULT_SORT,
@@ -80,11 +80,7 @@
   // On Android, the liked tracks have their own tab in the bottom navigation (gitea#143): a page of
   // their own, without the library tabs, and without a duplicate "Tracks" tab.
   const likesPage = $derived(platform.mobile && tab === "tracks");
-  const tabs = $derived<LibraryTab[]>(
-    platform.mobile
-      ? ["playlists", "mixes", "albums", "artists", "later"]
-      : ["playlists", "mixes", "albums", "artists", "tracks", "later"],
-  );
+  const tabs = $derived(LIBRARY_TABS.filter((id) => !platform.mobile || id !== "tracks"));
 
   // "Loading…" only if the tab is slow: the copy from the previous launch arrives
   // within a few milliseconds and must not be preceded by a flicker (gitea#181).

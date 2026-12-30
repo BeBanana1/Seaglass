@@ -78,8 +78,9 @@ const loaders: Record<LibraryTab, Loader> = {
  *
  * First load after launch (gitea#181): the copy saved during the previous run shows at once,
  * then the whole list is read again and replaces it, unless the copy has a revision and nothing
- * changed since (#309). An error on that read leaves the copy shown, with a toast. */
-export async function loadLibrary(tab: LibraryTab, force = false) {
+ * changed since (#309). An error on that read leaves the copy shown, with a toast unless `quiet`:
+ * nobody asked for the read (#469). */
+export async function loadLibrary(tab: LibraryTab, force = false, quiet = false) {
   const slot = library[tab];
   if (slot.loading) {
     slot.again ||= force;
@@ -106,8 +107,8 @@ export async function loadLibrary(tab: LibraryTab, force = false) {
     slot.stale = true;
     // Signed out meanwhile (`clearLibrary`): nobody waits for this list anymore.
     if (library[tab] !== slot) return;
-    if (slot.items) pushToast({ level: "error", message: String(e) });
-    else slot.error = String(e);
+    if (!slot.items) slot.error = String(e);
+    else if (!quiet) pushToast({ level: "error", message: String(e) });
   } finally {
     slot.loading = false;
     const again = slot.again && library[tab] === slot;

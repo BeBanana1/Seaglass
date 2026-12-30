@@ -32,8 +32,7 @@
 }
 
 /* Navigation: the active page is a light shoot. */
-:root[data-theme="solarpunk"] .sidebar-nav button.active,
-:root[data-theme="solarpunk"] .sidebar-nav .pin.active {
+:root[data-theme="solarpunk"] .sidebar-nav .nav-row.active {
   color: var(--accent);
   background: rgb(255 255 246 / 0.8);
   box-shadow: var(--shadow-raised);

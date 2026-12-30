@@ -6,6 +6,7 @@ import {
   type ContentFilter,
   type GlobalShortcuts,
   type HomeSection,
+  type LibraryTree,
   type Motion,
   type NowPlayingPanel,
   type Pin,
@@ -45,6 +46,7 @@ export const ui = $state<{
     showNextTrack: false,
     sidebarCover: false,
     nowPlayingPanel: null,
+    libraryTree: { open: false, playlists: false, folders: [] },
   },
   nowPlayingPanel: null,
 });
@@ -220,13 +222,21 @@ async function readAgain() {
   apply();
 }
 
-/** After a sign-in: another account's pins and sorts were cleared by the backend (#408). Those held
- *  here would go back with the next save, which sends the whole settings. */
+/** After a sign-in: another account's pins, sorts and open folders were cleared by the backend (#408).
+ *  Those held here would go back with the next save, which sends the whole settings. */
 export function reloadAccountSettings(): Promise<void> {
   return serializeUiSave(async () => {
-    const { pins, sorts } = await commands.uiSettings();
+    const { pins, sorts, libraryTree } = await commands.uiSettings();
     ui.settings.pins = pins;
     ui.settings.sorts = sorts;
+    if ("libraryTree" in pendingBase) {
+      // Library or Playlists opened or closed meanwhile: saved after this, with the folders read here,
+      // not those of the former account. A refused save goes back to what was read.
+      ui.settings.libraryTree = { ...ui.settings.libraryTree, folders: libraryTree.folders };
+      pendingBase.libraryTree = libraryTree;
+    } else {
+      ui.settings.libraryTree = libraryTree;
+    }
   });
 }
 
@@ -295,6 +305,11 @@ export async function setNowPlayingPanel(nowPlayingPanel: NowPlayingPanel | null
   ui.nowPlayingPanel = nowPlayingPanel;
   if (platform.mobile) return;
   await updateUiSettings({ nowPlayingPanel }).catch((e) => console.warn("panel not saved", e));
+}
+
+/** What is open in the library tree of the sidebar (#469, desktop). */
+export function setLibraryTree(libraryTree: LibraryTree) {
+  return updateUiSettings({ libraryTree });
 }
 
 /** Content filter (gitea#368), applied by the backend to the lists loaded afterwards. */

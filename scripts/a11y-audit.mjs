@@ -32,6 +32,8 @@ const VIEWS = {
   artist: "route=artist",
   playlist: "route=playlist",
   library: "route=library",
+  // Tree of the sidebar open on a folder, which is the page shown (#469).
+  tree: "route=folder&folders=1&tree=1",
   liked: "route=library&tab=tracks",
   // Past 500 tracks, only the rows around the screen exist (#345).
   "liked-long": "route=library&tab=tracks&long=1500",

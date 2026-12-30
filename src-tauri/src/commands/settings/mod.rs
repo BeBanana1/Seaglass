@@ -8,6 +8,7 @@ pub mod equalizer;
 pub mod favorites;
 pub mod global_shortcuts;
 pub mod home_layout;
+pub mod library_tree;
 pub mod pins;
 pub mod playback;
 pub mod sorts;
@@ -25,6 +26,7 @@ use crate::store::Store;
 use accent::Accents;
 use eggs::EasterEggs;
 use home_layout::{HomeLayout, SectionPref};
+use library_tree::LibraryTree;
 use pins::Pin;
 use sorts::{ListSort, TrackSort};
 use toggles::DefaultOn;
@@ -157,6 +159,8 @@ pub struct UiSettings {
     pub sidebar_cover: bool,
     /// Desktop (#473): panels open in "Now playing", as they were left. None by default.
     pub now_playing_panel: Option<NowPlayingPanel>,
+    /// Desktop (#469): what is open in the library tree of the sidebar. Closed by default.
+    pub library_tree: LibraryTree,
 }
 
 /// Side panels of "Now playing"; `Both` side by side in a wide window only (gitea#119), elsewhere it
@@ -245,11 +249,13 @@ fn try_load(store: &Store) -> crate::store::Result<UiSettings> {
     Ok(settings)
 }
 
-/// The settings without what belongs to an account (#408): its pins, and the sorts of its lists.
+/// The settings without what belongs to an account (#408): its pins, the sorts of its lists, and its
+/// open folders (#469).
 pub(super) fn without_account(store: &Store) -> crate::store::Result<UiSettings> {
     let mut settings = try_load(store)?;
     settings.pins.clear();
     settings.sorts.clear();
+    settings.library_tree.folders.clear();
     Ok(settings)
 }
 
@@ -316,6 +322,7 @@ pub async fn set_ui_settings(
         return Err(sorts::SortError::InvalidList.to_string());
     }
     settings.sorts = sorts::normalize(settings.sorts);
+    settings.library_tree = settings.library_tree.normalize();
     if !backup::home_valid(&settings.home) {
         return Err(tr("mise en page d'accueil invalide", "invalid home layout").into());
     }

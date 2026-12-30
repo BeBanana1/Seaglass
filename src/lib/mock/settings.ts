@@ -58,6 +58,12 @@ export let ui: UiSettings = {
   showNextTrack: params.has("nexttrack"),
   // `?sidebarcover=1`: the cover of the current track in the sidebar (#470).
   sidebarCover: params.has("sidebarcover"),
+  // `?tree=1`: library tree of the sidebar open, down to the folder of `?folders=1` (#469).
+  libraryTree: {
+    open: params.has("tree"),
+    playlists: params.has("tree"),
+    folders: params.has("tree") ? ["f0000000-0000-4000-8000-000000000001"] : [],
+  },
 };
 
 /** Website demo (#28): the appearance choices are kept between visits, in the browser. */
@@ -72,6 +78,7 @@ const DEMO_UI_FIELDS = [
   ["zoom", "zoom"],
   ["showNextTrack", "nexttrack"],
   ["sidebarCover", "sidebarcover"],
+  ["libraryTree", "tree"],
 ] as const;
 if (__DEMO__) {
   try {

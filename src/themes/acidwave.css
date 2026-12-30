@@ -164,16 +164,15 @@
   background: var(--accent);
 }
 
-:root[data-theme="acidwave"] .sidebar-nav button.active,
-:root[data-theme="acidwave"] .sidebar-nav .pin.active {
+:root[data-theme="acidwave"] .sidebar-nav .nav-row.active {
   color: var(--accent);
   background: transparent;
   box-shadow: inset 2px 0 0 var(--accent);
-  text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
-:root[data-theme="acidwave"] .sidebar-nav .pin.active .pin-open {
-  color: var(--accent);
+/* On the button: it does not inherit a text shadow. */
+:root[data-theme="acidwave"] .sidebar-nav .nav-row.active .nav-open {
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 :root[data-theme="acidwave"] .bottom-nav .tab.active {

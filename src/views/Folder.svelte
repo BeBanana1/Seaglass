@@ -12,7 +12,7 @@
     loadFolders,
     renameFolder,
   } from "../lib/stores/folders.svelte";
-  import { back } from "../lib/stores/nav.svelte";
+  import { leaveDeleted } from "../lib/stores/nav.svelte";
   import { t } from "../lib/i18n.svelte";
   import CardGrid from "../components/CardGrid.svelte";
   import Icon from "../components/Icon.svelte";
@@ -85,7 +85,7 @@
     const request = (working = Symbol());
     const deleted = await deleteFolder(target);
     if (working === request) working = null;
-    if (deleted && !left(target)) back();
+    if (deleted && !left(target)) leaveDeleted();
   }
 
   function onKeydown(e: KeyboardEvent) {

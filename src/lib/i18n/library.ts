@@ -45,6 +45,11 @@ export const fr = {
   pinned: "Épinglés",
   unpin: "Désépingler",
   unpinItem: (label: string) => `Désépingler ${label}`,
+  // Tree of the sidebar (#469).
+  tree: {
+    contents: (name: string) => `Contenu de « ${name} »`,
+    failed: "Playlists illisibles. Réessayer",
+  },
 
   filter: "Filtrer les titres",
   sortBy: "Trier par",
@@ -223,6 +228,10 @@ export const en: typeof fr = {
   pinned: "Pinned",
   unpin: "Unpin",
   unpinItem: (label: string) => `Unpin ${label}`,
+  tree: {
+    contents: (name: string) => `Contents of “${name}”`,
+    failed: "Could not read the playlists. Retry",
+  },
 
   filter: "Filter tracks",
   sortBy: "Sort by",

@@ -7,7 +7,7 @@
   import { t } from "../lib/i18n.svelte";
   import { summarizeSmartList } from "../lib/smartRules";
   import { isPinned, refreshCustomSmartPinTitle, togglePin } from "../lib/stores/ui.svelte";
-  import { back } from "../lib/stores/nav.svelte";
+  import { leaveDeleted } from "../lib/stores/nav.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { platform } from "../lib/platform.svelte";
   import PageHeader from "../components/PageHeader.svelte";
@@ -80,7 +80,7 @@
     const pin = { kind: "customSmart", id: target, title } as const;
     if (isPinned(pin)) await togglePin(pin).catch(() => {});
     pushToast({ level: "info", message: t.views.smart.editor.deleted(title) });
-    if (!left(target)) back();
+    if (!left(target)) leaveDeleted();
   }
 </script>
 

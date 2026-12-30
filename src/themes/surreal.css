@@ -80,8 +80,7 @@
   background: var(--accent);
 }
 
-:root[data-theme="surreal"] .sidebar-nav button.active,
-:root[data-theme="surreal"] .sidebar-nav .pin.active {
+:root[data-theme="surreal"] .sidebar-nav .nav-row.active {
   background: rgb(255 255 255 / 0.7);
   box-shadow: var(--shadow-raised);
 }

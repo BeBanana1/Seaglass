@@ -13,6 +13,7 @@
   import { loadHome, readHomeCopy } from "./lib/stores/home.svelte";
   import { loadFolders } from "./lib/stores/folders.svelte";
   import { loadLibrary } from "./lib/stores/library.svelte";
+  import { loadLibraryTree } from "./lib/stores/libraryTree.svelte";
   import { initUi, ui } from "./lib/stores/ui.svelte";
   import { initActions, runAction, setActionContext } from "./lib/actions";
   import { togglePalette } from "./lib/stores/palette.svelte";
@@ -166,6 +167,7 @@
           void loadLibrary(page.tab);
           if (page.tab === "playlists") void loadFolders();
         }
+        loadLibraryTree();
       });
     }
   });

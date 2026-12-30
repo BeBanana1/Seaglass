@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../ipc", () => ({ commands: mocks, events: {} }));
 
 const { clearLibrary, library, loadLibrary, refreshLibrary } = await import("./library.svelte");
+const { toasts } = await import("./toasts.svelte");
 
 const list = (...items: TrackEntry[]): LibraryList<TrackEntry> => ({
   items: structuredClone(items),
@@ -74,6 +75,23 @@ describe("loadLibrary", () => {
     expect(library.tracks.items).toBe(fresh.items);
     await loadLibrary("tracks");
     expect(mocks.libraryTracks).toHaveBeenCalledTimes(2);
+  });
+
+  it("says that the copy is not up to date, unless nobody asked for the read (#469)", async () => {
+    toasts.items = [];
+    mocks.cachedLibrary.mockResolvedValue(list(a, b));
+    mocks.libraryTracks.mockRejectedValue("offline");
+    await loadLibrary("tracks", false, true);
+    expect(library.tracks.items).toHaveLength(2);
+    expect(toasts.items).toHaveLength(0);
+    await loadLibrary("tracks");
+    expect(toasts.items).toHaveLength(1);
+    // Nothing to show: the error takes its place either way.
+    clearLibrary();
+    mocks.cachedLibrary.mockResolvedValue(null);
+    await loadLibrary("tracks", false, true);
+    expect(library.tracks.error).toBe("offline");
+    expect(toasts.items).toHaveLength(1);
   });
 
   it("reads the list once more when a refresh was asked during a read (#425)", async () => {

@@ -92,20 +92,14 @@
 }
 
 /* Navigation: inverted solid HUD block on desktop, segmented yellow bar on phone. */
-:root[data-theme="cyberpunk"] .sidebar-nav button.active,
-:root[data-theme="cyberpunk"] .sidebar-nav .pin.active {
+:root[data-theme="cyberpunk"] .sidebar-nav .nav-row.active {
   color: var(--accent-contrast);
   background: var(--accent);
   box-shadow: none;
   clip-path: var(--cy-cut);
 }
 
-:root[data-theme="cyberpunk"] .sidebar-nav .pin.active .pin-open,
-:root[data-theme="cyberpunk"] .sidebar-nav .pin.active .pin-remove {
-  color: var(--accent-contrast);
-}
-
-:root[data-theme="cyberpunk"] .sidebar-nav button.active .nav-badge {
+:root[data-theme="cyberpunk"] .sidebar-nav .nav-row.active .nav-badge {
   color: var(--accent);
   background: var(--accent-contrast);
 }

@@ -6,6 +6,7 @@ import {
   current,
   forward,
   go,
+  leaveDeleted,
   nav,
   replace,
   resetNav,
@@ -28,6 +29,19 @@ describe("sign-out (#349)", () => {
     resetNav();
     expect(current()).toEqual({ name: "home" });
     expect(canGoBack() || canGoForward()).toBe(false);
+  });
+});
+
+describe("page of a deleted list (#469)", () => {
+  it("goes back, or to the library when it was the first page", () => {
+    go(album);
+    leaveDeleted();
+    expect(current()).toEqual({ name: "home" });
+    expect(canGoForward()).toBe(false);
+    replace({ name: "folder", id: "deleted" });
+    leaveDeleted();
+    expect(current()).toEqual({ name: "library", tab: "playlists" });
+    expect(canGoBack()).toBe(false);
   });
 });
 
