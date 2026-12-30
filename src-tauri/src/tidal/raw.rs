@@ -6,7 +6,8 @@ use serde::Deserialize;
 use super::date::timestamp_ms;
 use super::e2e::images;
 use super::models::{
-    AlbumRef, AlbumSummary, ArtistRef, ArtistSummary, PlaylistSummary, Track, TrackEntry, TrackId,
+    AlbumRef, AlbumSummary, ArtistRef, ArtistSummary, CoverSizes, PlaylistSummary, Track,
+    TrackEntry, TrackId,
 };
 
 pub(super) const IMAGE_URL: &str = "https://resources.tidal.com/images";
@@ -25,12 +26,27 @@ pub(super) fn resized(url: &str, size: u32) -> Option<String> {
 /// Same image in another size, for a URL built by `image_url` at `from`.
 pub(super) fn resized_from(url: &str, from: u32, to: u32) -> Option<String> {
     let base = url.strip_suffix(&format!("/{from}x{from}.jpg"))?;
+    is_resource(base).then(|| format!("{base}/{to}x{to}.jpg"))
+}
+
+/// Cover to show alone and enlarged (#494), from its URL at any size; `None` if it is not one of
+/// TIDAL's images.
+pub fn cover_sizes(url: &str) -> Option<CoverSizes> {
+    let (base, file) = url.rsplit_once('/')?;
+    (file.ends_with(".jpg") && is_resource(base)).then(|| CoverSizes {
+        large_url: format!("{base}/1280x1280.jpg"),
+        original_url: format!("{base}/origin.jpg"),
+    })
+}
+
+/// `base`: URL of an image without its size.
+fn is_resource(base: &str) -> bool {
     let under = |images| {
         base.strip_prefix(images)
             .is_some_and(|id| id.starts_with('/'))
     };
     // TIDAL's own address too under `e2e`: only the text of the URL changes, nothing is requested.
-    (under(images()) || under(IMAGE_URL)).then(|| format!("{base}/{to}x{to}.jpg"))
+    under(images()) || under(IMAGE_URL)
 }
 
 #[derive(Deserialize)]
@@ -494,6 +510,25 @@ mod tests {
         assert!(p.mine);
         assert!(!p.editorial);
         assert_eq!(p.description, None);
+    }
+
+    #[test]
+    fn cover_sizes_only_for_tidal_images() {
+        let sizes = Some(CoverSizes {
+            large_url: image_url("a-b-c", 1280),
+            original_url: format!("{}/a/b/c/origin.jpg", images()),
+        });
+        for size in [160, 320, 640, 1280] {
+            assert_eq!(cover_sizes(&image_url("a-b-c", size)), sizes);
+        }
+        for other in [
+            "https://example.com/images/a/320x320.jpg",
+            "https://resources.tidal.com/images.example.com/a/320x320.jpg",
+            "https://resources.tidal.com/images/a/b/c/",
+            "",
+        ] {
+            assert_eq!(cover_sizes(other), None, "{other}");
+        }
     }
 
     #[test]

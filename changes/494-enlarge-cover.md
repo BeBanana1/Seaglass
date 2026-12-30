@@ -1,0 +1,2 @@
+- Click the cover on an album page to see it large, then click again to zoom in on its details (#494).
+- Desktop: the cover in "Now playing" enlarges the same way (#494).

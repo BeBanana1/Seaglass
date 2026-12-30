@@ -205,6 +205,15 @@ const handlers: Handlers = {
     })),
     byArtist: fx.artist.albums.filter((a) => a.id !== fx.album.album.id).slice(0, 10),
   }),
+  // The covers of the invented catalog are drawings: the same file at any size.
+  cover_sizes: ({ url }) => {
+    const base = /^(https:\/\/resources\.tidal\.com\/images\/.+)\/\d+x\d+\.jpg$/.exec(
+      String(url),
+    )?.[1];
+    return base
+      ? { largeUrl: `${base}/1280x1280.jpg`, originalUrl: `${base}/origin.jpg` }
+      : { largeUrl: url, originalUrl: url };
+  },
   artist_extra: () => ({
     bio: {
       source: "TiVo",

@@ -12,6 +12,7 @@
   import { queue } from "../../lib/stores/queue.svelte";
   import { remoteControl, skipNext, skipPrevious } from "../../lib/stores/remoteControl.svelte";
   import { swipe } from "../../lib/swipe";
+  import CoverButton from "../../components/CoverButton.svelte";
   import Icon from "../../components/Icon.svelte";
   import Progress from "../../components/Progress.svelte";
   import SignalPath from "../../components/SignalPath.svelte";
@@ -36,6 +37,7 @@
   } = $props();
 
   const isRemote = $derived(remoteControl.isComputer);
+  const cover = $derived(coverLarge(track.album));
   const stream = $derived(isRemote ? null : player.state.stream);
   /** Other hi-res edition actually played (gitea#111). */
   const edition = $derived(stream?.hiresEdition ?? null);
@@ -59,8 +61,13 @@
       key: track.id,
     }}
   >
-    {#if track.album.coverUrl}
-      <img src={coverLarge(track.album)} alt="" />
+    {#if cover && !platform.mobile}
+      <!-- Not on Android, where the cover is swiped: it would open by accident (#494). -->
+      <CoverButton url={cover} title={track.album.title || fullTitle(track)}>
+        <img src={cover} alt="" />
+      </CoverButton>
+    {:else if cover}
+      <img src={cover} alt="" />
     {/if}
   </div>
   <div class="info">
@@ -177,7 +184,9 @@
     );
   }
 
+  /* `block`: inline, it left 4 px under it where a theme does not cut the frame (Art deco). */
   .art img {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;

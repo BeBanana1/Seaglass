@@ -305,6 +305,12 @@ export const fr = {
     enqueued: (n: number, next: boolean) =>
       `${num(n)} ${n > 1 ? "titres ajoutés" : "titre ajouté"} ${next ? "en tête de la file" : "à la file"}`,
   },
+  cover: {
+    enlarge: "Agrandir la pochette",
+    title: (title: string) => `Pochette de « ${title} »`,
+    zoomIn: "Zoomer",
+    zoomOut: "Annuler le zoom",
+  },
   playlistEdit: {
     title: "Modifier la playlist",
     name: "Titre",
@@ -640,6 +646,12 @@ export const en: typeof fr = {
     edit: "Edit playlist",
     enqueued: (n: number, next: boolean) =>
       `${num(n)} ${n === 1 ? "track" : "tracks"} added ${next ? "to the front of the queue" : "to the queue"}`,
+  },
+  cover: {
+    enlarge: "Enlarge the cover",
+    title: (title: string) => `Cover of “${title}”`,
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
   },
   playlistEdit: {
     title: "Edit playlist",

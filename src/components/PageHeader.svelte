@@ -7,6 +7,7 @@
   import PinButton from "./PinButton.svelte";
   import FavoriteButton from "./FavoriteButton.svelte";
   import BlindTestButton from "./BlindTestButton.svelte";
+  import CoverButton from "./CoverButton.svelte";
   import LaterButton from "./LaterButton.svelte";
   import { openPlaylistPicker } from "../lib/stores/playlistPicker.svelte";
 
@@ -15,6 +16,7 @@
     eyebrow,
     title,
     round = false,
+    enlargeable = false,
     trackIds = [],
     source,
     queueable = false,
@@ -32,6 +34,8 @@
     eyebrow: string;
     title: string;
     round?: boolean;
+    /** The image opens enlarged on a click (album, #494). */
+    enlargeable?: boolean;
     /** Context started by the Play / Shuffle buttons. */
     trackIds?: TrackId[];
     /** Origin of this context, shown in "Played from" (gitea#124). */
@@ -74,7 +78,11 @@
 
 <header>
   <div class="image" class:round>
-    {#if image}<img src={image} alt="" />{/if}
+    {#if image && enlargeable}
+      <CoverButton url={image} {title}><img src={image} alt="" /></CoverButton>
+    {:else if image}
+      <img src={image} alt="" />
+    {/if}
   </div>
   <div class="info">
     <span class="eyebrow">{eyebrow}</span>

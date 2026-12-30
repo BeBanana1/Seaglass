@@ -86,6 +86,7 @@
       image={page.coverLargeUrl ?? album.coverUrl}
       eyebrow={albumKind(album)}
       title={album.title}
+      enlargeable
       trackIds={page.tracks.map((track) => track.id)}
       source={{ kind: "album", id: album.id, title: album.title }}
       queueable
