@@ -47,13 +47,16 @@ export function folderById(id: string): PlaylistFolder | undefined {
 
 /** Playlists of a folder, in the library's order; those no longer in it (deleted, no
  * longer followed) drop out on their own. */
-export function folderPlaylists(folder: PlaylistFolder, all: PlaylistSummary[]): PlaylistSummary[] {
+export function folderPlaylists<T extends Pick<PlaylistSummary, "uuid">>(
+  folder: PlaylistFolder,
+  all: T[],
+): T[] {
   const inside = new Set(folder.playlists);
   return all.filter((p) => inside.has(p.uuid));
 }
 
 /** Playlists outside any folder. */
-export function rootPlaylists(all: PlaylistSummary[]): PlaylistSummary[] {
+export function rootPlaylists<T extends Pick<PlaylistSummary, "uuid">>(all: T[]): T[] {
   const filed = new Set((folders.items ?? []).flatMap((f) => f.playlists));
   return filed.size === 0 ? all : all.filter((p) => !filed.has(p.uuid));
 }

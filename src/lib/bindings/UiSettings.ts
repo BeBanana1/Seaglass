@@ -6,6 +6,7 @@ import type { EasterEggs } from "./EasterEggs";
 import type { GlobalShortcuts } from "./GlobalShortcuts";
 import type { HomeLayout } from "./HomeLayout";
 import type { LanguagePref } from "./LanguagePref";
+import type { LibraryTree } from "./LibraryTree";
 import type { ListSort } from "./ListSort";
 import type { Motion } from "./Motion";
 import type { NowPlayingPanel } from "./NowPlayingPanel";
@@ -96,4 +97,8 @@ sidebarCover: boolean,
 /**
  * Desktop (#473): panels open in "Now playing", as they were left. None by default.
  */
-nowPlayingPanel: NowPlayingPanel | null, };
+nowPlayingPanel: NowPlayingPanel | null, 
+/**
+ * Desktop (#469): what is open in the library tree of the sidebar. Closed by default.
+ */
+libraryTree: LibraryTree, };

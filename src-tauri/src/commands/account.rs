@@ -79,7 +79,7 @@ mod tests {
     use super::*;
     use crate::commands::settings::{UiSettings, load_from};
 
-    /// What user 1 left: a search, a pin and a sort, with settings of the device.
+    /// What user 1 left: a search, a pin, a sort and an open folder, with settings of the device.
     fn left_by_the_first() -> Store {
         let store = Store::in_memory().unwrap();
         assert!(!belongs_to_another(&store, 1).unwrap());
@@ -87,10 +87,13 @@ mod tests {
         let settings: UiSettings = serde_json::from_str(
             r#"{"pins":[{"kind":"likedTracks"}],
                 "sorts":[{"list":"likedTracks","key":"title","descending":false}],
+                "libraryTree":{"open":true,"playlists":true,
+                    "folders":["ff035142-e782-4731-899a-c815500743c5"]},
                 "releaseNotifications":true}"#,
         )
         .unwrap();
         assert_eq!((settings.pins.len(), settings.sorts.len()), (1, 1));
+        assert_eq!(settings.library_tree.folders.len(), 1);
         store.set_setting(settings::KEY_UI, &settings).unwrap();
         store
     }
@@ -117,6 +120,8 @@ mod tests {
         assert_eq!(searches(&store), None);
         let settings = load_from(Some(&store));
         assert!(settings.pins.is_empty() && settings.sorts.is_empty());
+        assert!(settings.library_tree.folders.is_empty());
+        assert!(settings.library_tree.open && settings.library_tree.playlists);
         assert!(settings.release_notifications);
         assert!(belongs_to_another(&store, 1).unwrap());
     }

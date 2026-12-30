@@ -192,6 +192,7 @@ export type { LibraryExportProgress } from "./bindings/LibraryExportProgress";
 export type { HistoryImport } from "./bindings/HistoryImport";
 export type { LibraryExportReport } from "./bindings/LibraryExportReport";
 export type { LibraryList } from "./bindings/LibraryList";
+export type { LibraryTree } from "./bindings/LibraryTree";
 export type { LikeTarget } from "./bindings/LikeTarget";
 export type { LikedIds } from "./bindings/LikedIds";
 export type { LinkPrefill } from "./bindings/LinkPrefill";

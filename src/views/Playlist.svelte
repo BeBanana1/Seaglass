@@ -26,7 +26,7 @@
     togglePin,
   } from "../lib/stores/ui.svelte";
   import { refreshLibrary } from "../lib/stores/library.svelte";
-  import { back } from "../lib/stores/nav.svelte";
+  import { leaveDeleted } from "../lib/stores/nav.svelte";
   import { notePlaylistChange, playlistChanges } from "../lib/stores/playlistPicker.svelte";
   import { pushToast, pushUndoToast } from "../lib/stores/toasts.svelte";
   import { listSearch } from "../lib/stores/listSearch.svelte";
@@ -221,7 +221,7 @@
     const pin = { kind: "playlist", uuid: target, title } as const;
     if (isPinned(pin)) await togglePin(pin).catch(() => {});
     refreshLibrary("playlists");
-    if (!left(target)) back();
+    if (!left(target)) leaveDeleted();
   }
 
   // Play / Shuffle follow the sort; a click on a track sets the whole sorted list

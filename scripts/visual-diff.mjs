@@ -52,6 +52,7 @@ const PAGES = [
     artist: "route=artist",
     playlist: "route=playlist",
     library: "route=library",
+    "library-tree": "route=folder&folders=1&tree=1",
     "library-albums": "route=library&tab=albums",
     "library-later": "route=library&tab=later",
     liked: "route=library&tab=tracks",

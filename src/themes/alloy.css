@@ -144,8 +144,7 @@
 }
 
 /* Navigation: active page lit by a light on the left. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"])
-  :is(.sidebar-nav button.active, .sidebar-nav .pin.active) {
+:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .sidebar-nav .nav-row.active {
   border-radius: 0;
   box-shadow: inset 3px 0 0 var(--al-led);
 }

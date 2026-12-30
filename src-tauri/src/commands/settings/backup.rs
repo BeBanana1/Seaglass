@@ -28,7 +28,7 @@ const MAX_LEN: usize = 256 * 1024;
 /// Playback keys tied to the machine: never exported nor imported.
 const PLAYBACK_LOCAL: [&str; 2] = ["audioDevice", "exclusive"];
 /// Desktop-only settings (Android: ignored on import).
-const UI_DESKTOP: [&str; 7] = [
+const UI_DESKTOP: [&str; 8] = [
     "closeAction",
     "discord",
     "zoom",
@@ -36,6 +36,7 @@ const UI_DESKTOP: [&str; 7] = [
     "showNextTrack",
     "sidebarCover",
     "nowPlayingPanel",
+    "libraryTree",
 ];
 /// Android-only settings (desktop: ignored on import).
 const UI_ANDROID: [&str; 1] = ["remoteVolumeKeys"];
@@ -124,6 +125,7 @@ fn import(
     let mut ui = merge(ui, backup.ui.as_ref(), ui_skip, "ui", &mut report, ui_valid)?;
     ui.pins = pins::normalize(ui.pins).map_err(err)?;
     ui.sorts = sorts::normalize(ui.sorts);
+    ui.library_tree = ui.library_tree.normalize();
 
     let mut playback_skip: Vec<&str> = PLAYBACK_LOCAL.to_vec();
     playback_skip.extend_from_slice(if desktop {
@@ -385,5 +387,24 @@ mod tests {
         let (android_ui, _, report) = import(&text, &d.0, &d.1, false).unwrap();
         assert!(!android_ui.sidebar_cover);
         assert!(report.ignored.contains(&"ui.sidebarCover".into()));
+    }
+
+    /// #469: without the ids that are not folders', and only where there is a sidebar.
+    #[test]
+    fn the_library_tree_is_imported_on_desktop_only() {
+        const FOLDER: &str = "ff035142-e782-4731-899a-c815500743c5";
+        let d = (UiSettings::default(), PlaybackSettings::default());
+        let text = backup(
+            serde_json::json!({ "libraryTree": { "open": true, "folders": [FOLDER, "root"] } }),
+            serde_json::json!({}),
+        );
+        let (desktop_ui, _, report) = import(&text, &d.0, &d.1, true).unwrap();
+        assert!(desktop_ui.library_tree.open && !desktop_ui.library_tree.playlists);
+        assert_eq!(desktop_ui.library_tree.folders, [FOLDER]);
+        assert!(report.applied.contains(&"ui.libraryTree".into()));
+
+        let (android_ui, _, report) = import(&text, &d.0, &d.1, false).unwrap();
+        assert_eq!(android_ui.library_tree, d.0.library_tree);
+        assert!(report.ignored.contains(&"ui.libraryTree".into()));
     }
 }

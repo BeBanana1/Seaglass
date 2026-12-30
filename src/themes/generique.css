@@ -74,7 +74,7 @@
   color: var(--accent);
 }
 
-:root[data-theme="generique"] :is(.sidebar-nav button.active, .sidebar-nav .pin.active) {
+:root[data-theme="generique"] .sidebar-nav .nav-row.active {
   color: var(--gq-black);
   background: var(--accent);
   box-shadow: none;

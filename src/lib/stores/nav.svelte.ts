@@ -3,7 +3,9 @@
 
 import type { RadioSeed, SmartList } from "../ipc";
 
-export type LibraryTab = "playlists" | "mixes" | "albums" | "artists" | "tracks" | "later";
+/** Library tabs, in the order of the page and of the sidebar's tree (#469). */
+export const LIBRARY_TABS = ["playlists", "mixes", "albums", "artists", "tracks", "later"] as const;
+export type LibraryTab = (typeof LIBRARY_TABS)[number];
 
 /** Settings tabs, in the order of the page. */
 export const SETTINGS_SECTIONS = [
@@ -88,6 +90,13 @@ export function back() {
 
 export function canGoBack(): boolean {
   return nav.stack.length > 1;
+}
+
+/** Leaves the page of a list that was just deleted. Opened from the sidebar in place of the first
+ *  page, it has none to go back to: the library, rather than a page about nothing (#469). */
+export function leaveDeleted() {
+  if (canGoBack()) back();
+  else replace({ name: "library", tab: "playlists" });
 }
 
 /** Goes back to the page left by the last `back()`. */

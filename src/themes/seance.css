@@ -35,7 +35,7 @@
   color: var(--accent);
 }
 
-:root[data-theme="seance"] :is(.sidebar-nav button.active, .sidebar-nav .pin.active) {
+:root[data-theme="seance"] .sidebar-nav .nav-row.active {
   color: var(--text);
   background: var(--bg-hover);
   box-shadow: inset 3px 0 0 var(--accent);

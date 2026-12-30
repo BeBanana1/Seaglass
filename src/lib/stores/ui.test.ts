@@ -29,6 +29,8 @@ const {
   setContentFilter,
   toggleFavoriteTheme,
   setNowPlayingPanel,
+  setLibraryTree,
+  reloadAccountSettings,
 } = await import("./ui.svelte");
 const { platform } = await import("../platform.svelte");
 
@@ -41,6 +43,30 @@ beforeEach(() => {
   mocks.setPins.mockReset();
   mocks.setPins.mockResolvedValue([]);
   ui.settings = { ...ui.settings, zoom: 100, discord: false, pins: [] };
+});
+
+describe("settings of another account (#408)", () => {
+  const FOLDER = "f0000000-0000-4000-8000-000000000001";
+  const opened = { open: true, playlists: true, folders: [FOLDER] };
+  const kept = { ...opened, folders: [] };
+
+  it("no longer have the folders the former one left open (#469)", async () => {
+    ui.settings = { ...ui.settings, libraryTree: opened };
+    mocks.uiSettings.mockResolvedValueOnce({ ...ui.settings, libraryTree: kept });
+    await reloadAccountSettings();
+    expect(ui.settings.libraryTree).toEqual(kept);
+  });
+
+  it("do not undo a branch closed while they are read (#469)", async () => {
+    ui.settings = { ...ui.settings, libraryTree: opened };
+    mocks.uiSettings.mockResolvedValueOnce({ ...ui.settings, libraryTree: kept });
+    const reading = reloadAccountSettings();
+    const closed = { ...opened, open: false };
+    const saving = setLibraryTree(closed);
+    await Promise.all([reading, saving]);
+    expect(ui.settings.libraryTree).toEqual(closed);
+    expect(sent(0).libraryTree).toEqual(closed);
+  });
 });
 
 describe("settings that could not be read at launch (#350)", () => {
