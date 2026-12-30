@@ -124,10 +124,9 @@ jobs:
       # Known vulnerabilities in the dependencies (gitea#263). Fails on a vulnerability; a crate
       # only flagged unmaintained or yanked stays a warning. An outage of the npm registry
       # stays a warning. To ignore an advisory: `--ignore RUSTSEC-…` below, with its reason.
-      # Every npm dependency, dev ones included (#271): Svelte's runtime and `@noble/*` are
-      # bundled into what ships, and the e2e package has its own lockfile. The website's is
-      # audited by the `site` job, which is not required: an Astro advisory does not block
-      # an app PR.
+      # The app's npm dependencies, dev ones included (#271): Svelte's runtime and `@noble/*` are
+      # bundled into what ships. Nothing of `e2e/` nor of the website does: `e2e-audit` and `site`
+      # audit them, which are not required, so an advisory there does not block an app PR.
       # RUSTSEC-2026-0724, 0740 (`zbus`) and 0741 (`zvariant`), Linux only: fixed in the versions
       # the app uses. Ignored for `zbus` 4.4.0 and its `zvariant` 4.2.0 alone, which are in the
       # lock file but never compiled (#424). When to remove them: docs/audits.md.
@@ -138,7 +137,6 @@ jobs:
       - name: Dependencies
         run: |
           pnpm audit --ignore-registry-errors
-          pnpm --dir e2e audit --ignore-registry-errors
           cargo audit --file src-tauri/Cargo.lock \
             --ignore RUSTSEC-2026-0724 --ignore RUSTSEC-2026-0740 --ignore RUSTSEC-2026-0741
 
@@ -468,6 +466,26 @@ jobs:
       - name: Rust with the e2e feature
         working-directory: src-tauri
         run: cargo test --lib --features e2e
+
+  # Known vulnerabilities in what the end-to-end tests install (WebdriverIO and its dependencies,
+  # never shipped). Not a required check, unlike the audits of `linux`: a new advisory turns it red
+  # on every app PR, on `main` and on the weekly run, without blocking a merge
+  # (docs/release.md, "Dependencies"). Reads the lock file only: nothing to install.
+  e2e-audit:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Dependencies
+        run: pnpm --dir e2e audit --ignore-registry-errors
 
   # Website (#18): its own package, outside the app. The build fails if inline code that
   # the server's CSP would block is left in a page (site/scripts/no-inline.mjs).
