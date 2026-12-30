@@ -75,7 +75,12 @@
     deleting = true;
     const deleted = await deleteFolder(id);
     deleting = false;
-    if (!deleted) return;
+    if (!deleted) {
+      // The button that had the focus was disabled meanwhile.
+      await tick();
+      if (document.activeElement === document.body) cancelButton?.focus();
+      return;
+    }
     ondeleted();
     const route = currentRoute();
     if (route.name === "folder" && route.id === id) leaveDeleted();
@@ -89,8 +94,11 @@
 </script>
 
 <li
-  ondragover={(e) => drag.dragover(e, folder.id)}
-  ondragleave={(e) => drag.dragleave(e)}
+  ondragover={(e) => {
+    // No row to show as the target while its name is typed.
+    if (editing !== "name") drag.dragover(e, folder.id);
+  }}
+  ondragleave={(e) => drag.dragleave(e, folder.id)}
   ondrop={(e) => drag.drop(e)}
 >
   {#if editing === "name"}

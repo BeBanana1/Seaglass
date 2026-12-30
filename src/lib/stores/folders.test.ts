@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../ipc", () => ({ commands: mocks, events: {} }));
 
-const { clearFolders, createFolder, folderOf, folders, movePlaylists } =
+const { clearFolders, createFolder, folderOf, folders, loadFolders, movePlaylists } =
   await import("./folders.svelte");
 const { toasts } = await import("./toasts.svelte");
 
@@ -105,6 +105,52 @@ describe("creating a folder", () => {
     mocks.createFolder.mockResolvedValue(folder("c"));
     mocks.playlistFolders.mockResolvedValue([folder("a", "p1"), folder("c")]);
     await createFolder("c", []);
-    await vi.waitFor(() => expect(folders.items).toHaveLength(2));
+    expect(folders.items).toHaveLength(2);
+  });
+});
+
+describe("a read overtaken by a write starts again", () => {
+  /** A read that answers when told to, with what TIDAL had when it started. */
+  function slowRead(stale: PlaylistFolder[]) {
+    let answer = () => {};
+    mocks.playlistFolders.mockReturnValueOnce(
+      new Promise((resolve) => (answer = () => resolve(stale))),
+    );
+    return () => answer();
+  }
+
+  it("for a folder created before the first list came", async () => {
+    clearFolders();
+    const answer = slowRead([folder("a")]);
+    mocks.playlistFolders.mockResolvedValueOnce([folder("a"), folder("c")]);
+    mocks.createFolder.mockResolvedValue(folder("c"));
+    void loadFolders();
+    const creating = createFolder("c", []);
+    answer();
+    expect((await creating)?.id).toBe("c");
+    expect(folders.items?.map((f) => f.id)).toEqual(["a", "c"]);
+  });
+
+  it("for a folder only partly filled (#456)", async () => {
+    clearFolders();
+    const answer = slowRead([folder("a")]);
+    mocks.playlistFolders.mockResolvedValueOnce([folder("a"), folder("c", "p1")]);
+    mocks.createFolder.mockRejectedValue("not all the playlists are in it");
+    const reading = loadFolders();
+    await createFolder("c", ["p1", "p2"]);
+    answer();
+    await reading;
+    expect(folderOf("p1")?.id).toBe("c");
+  });
+
+  it("for a playlist moved while the list is refreshed", async () => {
+    const answer = slowRead([folder("a", "p1", "p2"), folder("b")]);
+    mocks.playlistFolders.mockResolvedValueOnce([folder("a", "p2"), folder("b", "p1")]);
+    const reading = loadFolders(true);
+    await movePlaylists(["p1"], "b");
+    answer();
+    await reading;
+    expect(folderOf("p1")?.id).toBe("b");
+    expect(mocks.playlistFolders).toHaveBeenCalledTimes(2);
   });
 });

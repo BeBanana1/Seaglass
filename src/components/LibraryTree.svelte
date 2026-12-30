@@ -121,7 +121,7 @@
           onclick={() => replace({ name: "library", tab })}
           dropTarget={drag.target === null}
           ondragover={(e) => drag.dragover(e, null)}
-          ondragleave={(e) => drag.dragleave(e)}
+          ondragleave={(e) => drag.dragleave(e, null)}
           ondrop={(e) => drag.drop(e)}
         >
           {#snippet actions()}
@@ -212,7 +212,7 @@
       {...isShown(playlistRow(playlist.uuid))}
       {level}
       onclick={() => replace({ name: "playlist", uuid: playlist.uuid })}
-      menu={() => cardMenu(playlist)}
+      menu={() => cardMenu(playlist, replace)}
     />
   </li>
 {/snippet}

@@ -22,7 +22,8 @@
   let value = $state(name);
   let saving = $state(false);
   let input = $state<HTMLInputElement>();
-  /** Taking the field away also makes it lose the focus, which must not save. */
+  /** Taking the field away also makes it lose the focus, which must not save. What was asked before
+   *  must not close another field, opened since. */
   let closed = false;
 
   const focused = () => !!input && document.activeElement === input;
@@ -30,6 +31,7 @@
   onMount(() => {
     input?.focus();
     input?.select();
+    return () => (closed = true);
   });
 
   function close(hadFocus: boolean) {
@@ -40,13 +42,15 @@
   async function save() {
     const clean = value.trim();
     if (saving || closed) return;
+    const hadFocus = focused();
     if (clean && clean !== name) {
       saving = true;
       const saved = await onsave(clean);
       saving = false;
-      if (!saved) return;
+      if (!saved || closed) return;
     }
-    close(focused());
+    // A folder renamed changes place in the list: the field, moved with it, loses the focus.
+    close(hadFocus && (focused() || document.activeElement === document.body));
   }
 
   function onKeydown(e: KeyboardEvent) {

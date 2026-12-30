@@ -29,9 +29,12 @@ export class FolderDrag {
     this.target = folderId;
   }
 
-  dragleave(e: DragEvent) {
+  /** `folderId`: the target left. Another one may already have taken its place. */
+  dragleave(e: DragEvent, folderId: string | null) {
     const left = e.currentTarget as HTMLElement;
-    if (!left.contains(e.relatedTarget as Node | null)) this.target = undefined;
+    if (this.target === folderId && !left.contains(e.relatedTarget as Node | null)) {
+      this.target = undefined;
+    }
   }
 
   drop(e: DragEvent) {

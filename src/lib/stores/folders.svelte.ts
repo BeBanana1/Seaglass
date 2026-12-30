@@ -13,14 +13,29 @@ export const folders = $state<{ items: PlaylistFolder[] | null; loading: boolean
 /** Changes at each sign-out: what was asked before is the former account's (#349). */
 let account = 0;
 
-/** Loads the folders if they are not loaded yet (`force` to read them again). An error leaves
- * the list as it is: the playlists stay shown flat, with no message. */
-export async function loadFolders(force = false) {
-  if (folders.loading || (folders.items && !force)) return;
+/** Changes at each write that TIDAL received: a read under way may be older, and starts again. */
+let writes = 0;
+
+let reading: Promise<void> = Promise.resolve();
+
+/** Loads the folders if they are not loaded yet (`force` to read them again), or waits for the read
+ * under way. An error leaves the list as it is: the playlists stay shown flat, with no message. */
+export function loadFolders(force = false): Promise<void> {
+  if (folders.loading) return reading;
+  if (folders.items && !force) return Promise.resolve();
+  return (reading = read());
+}
+
+async function read() {
   const asked = account;
   folders.loading = true;
   try {
-    const items = await commands.playlistFolders();
+    let items: PlaylistFolder[];
+    let seen: number;
+    do {
+      seen = writes;
+      items = await commands.playlistFolders();
+    } while (asked === account && seen !== writes);
     if (asked === account) folders.items = items;
   } catch (e) {
     console.warn("playlist folders unreadable", e);
@@ -97,6 +112,7 @@ export async function movePlaylists(
     return false;
   }
   if (asked !== account) return false;
+  writes++;
   const moved = new Set(uuids);
   folders.items = (folders.items ?? []).map((f) => ({
     ...f,
@@ -126,23 +142,26 @@ export async function createFolder(name: string, uuids: string[]): Promise<Playl
   } catch (e) {
     if (asked === account) {
       error(e);
+      writes++;
       void loadFolders(true);
     }
     return null;
   }
   if (asked !== account) return null;
+  writes++;
+  pushToast({ level: "info", message: t.library.folders.created(created.name) });
   if (folders.items) {
     const moved = new Set(uuids);
-    const others = folders.items.map((f) => ({
-      ...f,
-      playlists: f.playlists.filter((u) => !moved.has(u)),
-    }));
+    // A read that ended just before may already have it.
+    const others = folders.items
+      .filter((f) => f.id !== created.id)
+      .map((f) => ({ ...f, playlists: f.playlists.filter((u) => !moved.has(u)) }));
     folders.items = sortByName([...others, created]);
   } else {
     // Not read yet: this one alone would pass for the whole list.
-    void loadFolders(true);
+    await loadFolders(true);
+    if (asked !== account) return null;
   }
-  pushToast({ level: "info", message: t.library.folders.created(created.name) });
   return created;
 }
 
@@ -155,6 +174,7 @@ export async function renameFolder(id: string, name: string): Promise<boolean> {
     return false;
   }
   if (asked !== account) return false;
+  writes++;
   const clean = name.trim();
   folders.items = sortByName(
     (folders.items ?? []).map((f) => (f.id === id ? { ...f, name: clean } : f)),
@@ -172,6 +192,7 @@ export async function deleteFolder(id: string): Promise<boolean> {
     return false;
   }
   if (asked !== account) return false;
+  writes++;
   folders.items = (folders.items ?? []).filter((f) => f.id !== id);
   if (folder) pushToast({ level: "info", message: t.library.folders.deleted(folder.name) });
   return true;

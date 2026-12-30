@@ -67,10 +67,17 @@ describe("FolderDrag", () => {
 
   it("forgets the target left, not the one whose rows it goes through", () => {
     const { drag } = over("b");
-    drag.dragleave(leaving(true));
+    drag.dragleave(leaving(true), "b");
     expect(drag.target).toBe("b");
-    drag.dragleave(leaving(false));
+    drag.dragleave(leaving(false), "b");
     expect(drag.target).toBeUndefined();
+  });
+
+  it("keeps the new target when the former one is left after it", () => {
+    const { drag } = over("b");
+    drag.dragover(event(), null);
+    drag.dragleave(leaving(false), "b");
+    expect(drag.target).toBeNull();
   });
 
   it("ignores what is dragged from elsewhere, a track of the queue", () => {
