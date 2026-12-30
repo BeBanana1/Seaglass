@@ -49,6 +49,10 @@
       : new Date(at).toLocaleDateString(locale(), { day: "numeric", month: "short" });
   }
 
+  /** Last line of the card: type and date of the release. */
+  const itemNote = (entry: FeedItem) =>
+    [itemKind(entry.item), shortDate(entry.occurredAt)].filter(Boolean).join(" · ");
+
   onMount(() => {
     if (items) return;
     let left = false;
@@ -84,11 +88,8 @@
         <div class="items">
           {#each group.items as entry, i (`${itemKey(entry.item)}-${i}`)}
             <div class="feed-item">
-              <Card item={entry.item} />
+              <Card item={entry.item} note={itemNote(entry)} />
               {#if !entry.seen}<span class="feed-new">{t.views.feed.new}</span>{/if}
-              <span class="feed-meta">
-                {[itemKind(entry.item), shortDate(entry.occurredAt)].filter(Boolean).join(" · ")}
-              </span>
             </div>
           {/each}
         </div>
@@ -156,12 +157,6 @@
     background: var(--accent);
     box-shadow: var(--shadow-raised);
     pointer-events: none;
-  }
-
-  .feed-meta {
-    margin: -6px 10px 6px;
-    font-size: 12px;
-    color: var(--text-muted);
   }
 
   .muted {

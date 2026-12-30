@@ -1,0 +1,1 @@
+- The frame shown when hovering a release in the feed surrounds its type and date instead of cutting through them (#487).
