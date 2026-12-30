@@ -41,6 +41,8 @@ describe("shownRow", () => {
     expect(row({ name: "folder", id: "gone" })).toBeNull();
     expect(shownRow({ name: "playlist", uuid: "b" }, all, null, null)).toBeNull();
     expect(shownRow({ name: "folder", id: "jazz" }, all, PLAYLISTS, null)).toBeNull();
+    // The folders came first, or the playlists failed.
+    expect(shownRow({ name: "folder", id: "jazz" }, all, null, FOLDERS)).toBeNull();
   });
 
   it("shows the playlists flat when the folders cannot be read", () => {

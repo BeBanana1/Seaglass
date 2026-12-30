@@ -229,8 +229,14 @@ export function reloadAccountSettings(): Promise<void> {
     const { pins, sorts, libraryTree } = await commands.uiSettings();
     ui.settings.pins = pins;
     ui.settings.sorts = sorts;
-    // Opened or closed meanwhile: that change is saved after this one.
-    if (!("libraryTree" in pendingBase)) ui.settings.libraryTree = libraryTree;
+    if ("libraryTree" in pendingBase) {
+      // Library or Playlists opened or closed meanwhile: saved after this, with the folders read here,
+      // not those of the former account. A refused save goes back to what was read.
+      ui.settings.libraryTree = { ...ui.settings.libraryTree, folders: libraryTree.folders };
+      pendingBase.libraryTree = libraryTree;
+    } else {
+      ui.settings.libraryTree = libraryTree;
+    }
   });
 }
 

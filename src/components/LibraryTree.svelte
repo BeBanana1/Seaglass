@@ -253,6 +253,11 @@
     border-radius: var(--radius);
   }
 
+  /* Like the rows: the list would cut a ring around it. */
+  .retry:focus-visible {
+    outline-offset: -2px;
+  }
+
   .retry:hover {
     color: var(--text);
     background: var(--bg-hover);
