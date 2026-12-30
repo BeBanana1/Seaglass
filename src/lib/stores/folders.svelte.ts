@@ -3,7 +3,7 @@
 
 import { commands, type PlaylistFolder, type PlaylistSummary } from "../ipc";
 import { t } from "../i18n.svelte";
-import { pushToast } from "./toasts.svelte";
+import { pushToast, pushUndoToast } from "./toasts.svelte";
 
 export const folders = $state<{ items: PlaylistFolder[] | null; loading: boolean }>({
   items: null,
@@ -71,9 +71,25 @@ function error(e: unknown) {
   pushToast({ level: "error", message: String(e) });
 }
 
-/** Moves playlists into an existing folder, or out of their folder (`folderId` null). */
-export async function movePlaylists(uuids: string[], folderId: string | null): Promise<boolean> {
+/** Playlists by the folder they are in now (`null`: none), to put them back there. */
+function places(uuids: string[]): Map<string | null, string[]> {
+  const places = new Map<string | null, string[]>();
+  for (const uuid of uuids) {
+    const id = folderOf(uuid)?.id ?? null;
+    places.set(id, [...(places.get(id) ?? []), uuid]);
+  }
+  return places;
+}
+
+/** Moves playlists into an existing folder, or out of their folder (`folderId` null). The message
+ *  offers to undo the move (#469), except for the one that undoes it. */
+export async function movePlaylists(
+  uuids: string[],
+  folderId: string | null,
+  undoable = true,
+): Promise<boolean> {
   const asked = account;
+  const before = places(uuids);
   try {
     await commands.moveToFolder(uuids, folderId);
   } catch (e) {
@@ -87,10 +103,16 @@ export async function movePlaylists(uuids: string[], folderId: string | null): P
     playlists: [...f.playlists.filter((u) => !moved.has(u)), ...(f.id === folderId ? uuids : [])],
   }));
   const target = folderId ? folderById(folderId) : undefined;
-  pushToast({
-    level: "info",
-    message: target ? t.library.folders.moved(target.name) : t.library.folders.movedOut,
-  });
+  const message = target ? t.library.folders.moved(target.name) : t.library.folders.movedOut;
+  if (undoable) {
+    pushUndoToast(message, async () => {
+      for (const [id, list] of before) {
+        if (asked === account) await movePlaylists(list, id, false);
+      }
+    });
+  } else {
+    pushToast({ level: "info", message });
+  }
   return true;
 }
 
@@ -109,12 +131,17 @@ export async function createFolder(name: string, uuids: string[]): Promise<Playl
     return null;
   }
   if (asked !== account) return null;
-  const moved = new Set(uuids);
-  const others = (folders.items ?? []).map((f) => ({
-    ...f,
-    playlists: f.playlists.filter((u) => !moved.has(u)),
-  }));
-  folders.items = sortByName([...others, created]);
+  if (folders.items) {
+    const moved = new Set(uuids);
+    const others = folders.items.map((f) => ({
+      ...f,
+      playlists: f.playlists.filter((u) => !moved.has(u)),
+    }));
+    folders.items = sortByName([...others, created]);
+  } else {
+    // Not read yet: this one alone would pass for the whole list.
+    void loadFolders(true);
+  }
   pushToast({ level: "info", message: t.library.folders.created(created.name) });
   return created;
 }

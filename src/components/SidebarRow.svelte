@@ -2,6 +2,13 @@
      themes style the page shown through `.nav-row.active`, the same for all. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import type { HTMLAttributes } from "svelte/elements";
+  import {
+    menu as opened,
+    menuPosition,
+    openMenu,
+    type MenuEntry,
+  } from "../lib/stores/menu.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
 
   let {
@@ -14,6 +21,9 @@
     onclick,
     badge,
     actions,
+    menu,
+    dropTarget = false,
+    ...rest
   }: {
     label: string;
     /** Page shown. */
@@ -30,18 +40,43 @@
     badge?: Snippet;
     /** Buttons at the end of the row (`.nav-action`). */
     actions?: Snippet;
-  } = $props();
+    /** Entries of its context menu: right click, Menu key or Shift+F10. */
+    menu?: () => MenuEntry[];
+    /** What is dragged goes there if it is dropped (#469). */
+    dropTarget?: boolean;
+  } & HTMLAttributes<HTMLDivElement> = $props();
+
+  let row = $state<HTMLElement>();
+  let button = $state<HTMLButtonElement>();
+  const menuOpen = $derived(!!row && opened.open?.owner === row);
+
+  export function focus() {
+    button?.focus();
+  }
+
+  function onContextmenu(e: MouseEvent) {
+    if (!menu || !button) return;
+    e.preventDefault();
+    openMenu({ ...menuPosition(e, button), entries: menu(), from: button, owner: row });
+  }
 </script>
 
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
+  {...rest}
   class="nav-row"
   class:active
   class:entry
   class:branch={level > 0}
+  class:menu-open={menuOpen}
+  class:drop-target={dropTarget}
   style:--level={level || undefined}
+  bind:this={row}
+  oncontextmenu={onContextmenu}
 >
   <button
     class="nav-open"
+    bind:this={button}
     aria-current={current ? "page" : undefined}
     {onclick}
     title={entry ? undefined : label}
@@ -62,7 +97,9 @@
     color: var(--text-muted);
   }
 
-  .nav-row:hover {
+  .nav-row:hover,
+  .nav-row.menu-open,
+  .nav-row.drop-target {
     color: var(--text);
     background: var(--bg-hover);
   }
@@ -70,6 +107,18 @@
   .nav-row.active {
     color: var(--text);
     background: var(--bg-raised);
+  }
+
+  .nav-row.drop-target {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  /* On the accent background some themes give it: inside it, or the ring would merge with what is
+     around the row. */
+  .nav-row.active.drop-target {
+    outline-color: currentColor;
+    outline-offset: -4px;
   }
 
   /* The row's color, which themes with an accent background set (#113). */
