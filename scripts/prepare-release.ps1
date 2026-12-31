@@ -18,6 +18,7 @@
   6. With -Publish: waits until someone merges it (never done here), then starts over from the
      merged `main`. Nothing left to prepare: runs `release-all.ps1 -Publish`. A note merged
      meanwhile, or another day: completes the version first, with a second pull request.
+     -SkipLinux and -SkipMacos are passed on to it.
 
   Interrupted at any point, the same command takes over: it finds the branch waiting on origin, or
   the version already merged.
@@ -35,6 +36,9 @@ param(
     [switch]$Minor,
     [string]$Version,
     [switch]$Publish,
+    # With -Publish: options of release-all.ps1.
+    [switch]$SkipLinux,
+    [switch]$SkipMacos,
     [switch]$DryRun,
     [switch]$NoCommit
 )
@@ -69,6 +73,9 @@ function Get-Replaced([string]$path, [string]$pattern, [string]$replacement) {
 # Reads `main` and the release branches of origin, forgetting those deleted there. In one call, so
 # that both are of the same moment: a branch gone without its commit in `main` was not merged.
 function Sync-Origin {
+    # Under PowerShell 5.1, 'Stop' would turn a network failure into a terminating error if the output
+    # of this script is captured: the exit code decides.
+    $ErrorActionPreference = 'Continue'
     git fetch --quiet --prune origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release-*:refs/remotes/origin/release-*'
     $LASTEXITCODE -eq 0
 }
@@ -85,9 +92,18 @@ function Update-Main {
     }
 }
 
-# Release branch of origin that is not merged yet, or $null. Older than the last release: a leftover.
+# Stops if -Minor or -Version asks for another number than the version already prepared. The options
+# that gave this number are accepted: the same command takes over.
+function Assert-PreparedVersion([string]$prepared) {
+    if (($Minor -and $prepared -notmatch '\.0$') -or ($Version -and $Version -ne $prepared)) {
+        Fail "$prepared is prepared but not published: publish it first, without -Minor or -Version"
+    }
+}
+
+# Release branch of origin that is not merged yet, or $null: the most recent one. Older than the last
+# release: a leftover.
 function Get-WaitingBranch {
-    git branch --remotes --no-merged origin/main --format '%(refname:short)' --list 'origin/release-*' |
+    git branch --remotes --no-merged origin/main --sort=committerdate --format '%(refname:short)' --list 'origin/release-*' |
         Where-Object { $_ -match '^origin/release-(\d+\.\d+\.\d+)(-\d+)?$' -and [version]$Matches[1] -gt $last } |
         ForEach-Object { $_.Substring('origin/'.Length) } |
         Select-Object -Last 1
@@ -98,6 +114,7 @@ function Get-WaitingBranch {
 function Wait-Merge([string]$branch) {
     Step "waiting for the merge of $branch"
     Write-Host "    Ctrl+C to stop: the same command takes over from there"
+    Write-Host "    To give up this version: close the pull request and delete its branch"
     while ($true) {
         $tip = git rev-parse --quiet --verify "refs/remotes/origin/$branch"
         if ($tip) { $commit = $tip }
@@ -126,9 +143,12 @@ function New-PullRequest([string]$branch, [string]$subject, [string]$body) {
     }
 }
 
+if (($SkipLinux -or $SkipMacos) -and -not $Publish) { Fail "-SkipLinux and -SkipMacos go with -Publish" }
 if ($Publish -and $NoCommit) { Fail "-NoCommit leaves nothing to publish: without -Publish" }
 if (-not $DryRun -and (git status --porcelain)) { Fail "there are uncommitted changes" }
 $ps = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File')
+# For release-all.ps1, and for this script when it starts over.
+$publishArgs = @('-Publish') + @(if ($SkipLinux) { '-SkipLinux' }) + @(if ($SkipMacos) { '-SkipMacos' })
 $repo = Get-ReleaseSetting 'SEAGLASS_GITHUB_REPO'
 # With a repository on GitHub, and unless only files are asked for.
 $online = $repo -and -not $DryRun -and -not $NoCommit
@@ -146,7 +166,11 @@ if ($online) {
         Fail ("$waiting is not merged yet: https://github.com/$repo/pulls`n" +
             "    To prepare it again, close its pull request and delete the branch first.")
     }
-    if ($waiting) { Wait-Merge $waiting }
+    if ($waiting) {
+        # Before the wait: a wrong number must not be merged first.
+        Assert-PreparedVersion ($waiting -replace '^release-(\d+\.\d+\.\d+).*$', '$1')
+        Wait-Merge $waiting
+    }
     Update-Main
 }
 
@@ -155,10 +179,7 @@ $current = (Read-Text 'VERSION').Trim()
 if ($current -notmatch '^\d+\.\d+\.\d+$') { Fail "invalid VERSION: '$current'" }
 $pending = $last -and [version]$current -gt $last
 if ($pending) {
-    # The options that gave this number are accepted: the same command takes over.
-    if (($Minor -and $current -notmatch '\.0$') -or ($Version -and $Version -ne $current)) {
-        Fail "$current is prepared but not published: publish it first"
-    }
+    Assert-PreparedVersion $current
     $next = $current
 } elseif ($Version) {
     if ($Version -notmatch '^\d+\.\d+\.\d+$') { Fail "invalid version: '$Version'" }
@@ -197,8 +218,12 @@ if ($log -ceq $before) {
         exit 0
     }
     Step "$next is merged: building and publishing"
+    # Its local branches have served; only those whose every commit is in `main`.
+    foreach ($merged in git branch --merged HEAD --format '%(refname:short)' --list "release-$next" "release-$next-[0-9]*") {
+        git branch --quiet -d $merged
+    }
     # In its own process, and not in a function: its output goes to the console as it is.
-    powershell @ps (Join-Path $PSScriptRoot 'release-all.ps1') -Publish
+    powershell @ps (Join-Path $PSScriptRoot 'release-all.ps1') @publishArgs
     exit $LASTEXITCODE
 }
 
@@ -256,13 +281,17 @@ if ($start -eq 'main') {
 }
 git push --quiet --set-upstream origin $branch
 if ($LASTEXITCODE -ne 0) {
-    Fail "$branch is committed but not pushed. To start again: git branch -D $branch, then the same command"
+    $leave = if ($start -ne 'main') { 'git switch --detach origin/main; ' }
+    Fail "$branch is committed but not pushed. To start again: ${leave}git branch -D $branch, then the same command"
 }
 
 $noteCount = if ($notes.Count -eq 1) { '1 note' } else { "$($notes.Count) notes" }
 $what = if ($pending) {
-    "Version $next, prepared but not published yet: its date in ``CHANGELOG.md`` becomes $today" +
-        $(if ($notes) { ", and its section takes the $noteCount merged since, removed from ``changes/``" }) + '.'
+    $changed = @(
+        if (-not $first.Value.Contains($today)) { "its date in ``CHANGELOG.md`` becomes $today" }
+        if ($notes) { "its ``CHANGELOG.md`` section takes the $noteCount merged since, removed from ``changes/``" }
+    )
+    "Version $next, prepared but not published yet: $($changed -join ', and ')."
 } else {
     "Version $next, from the $noteCount merged since ${current}: ``VERSION``, ``Cargo.toml``, " +
         "``Cargo.lock``, the ``CHANGELOG.md`` section, and the notes of ``changes/`` removed."
@@ -285,8 +314,8 @@ if ($url) {
 } else {
     $url = "https://github.com/$repo/compare/main...${branch}?expand=1" +
         "&title=$([uri]::EscapeDataString($subject))&body=$([uri]::EscapeDataString($body))"
-    Write-Host ("`nWARNING: the pull request could not be created (the token needs `"Pull requests: Read and write`").`n" +
-        "    Its form opens in the browser, filled in: create it there.") -ForegroundColor Yellow
+    Write-Host ("`nWARNING: the pull request could not be created, for the reason above. Its form opens in the browser,`n" +
+        "    filled in: create it there. If the token was refused, it lacks `"Pull requests: Read and write`".") -ForegroundColor Yellow
 }
 try { Start-Process $url } catch { Write-Host "    To open in a browser: $url" }
 
@@ -297,5 +326,5 @@ if (-not $Publish) {
 }
 # Starts over: waits for this branch, then publishes from the merged `main`, or completes the
 # version first (a note merged meanwhile, another day).
-powershell @ps $PSCommandPath -Publish
+powershell @ps $PSCommandPath @publishArgs
 exit $LASTEXITCODE

@@ -1,5 +1,6 @@
-# GitHub token of the release scripts (github-release.ps1, release-macos.ps1 #371), for their `gh`
-# calls: never the default login of `gh`, another account may be signed in on the PC.
+# GitHub token of the release scripts (github-release.ps1, release-macos.ps1 #371,
+# prepare-release.ps1), for their `gh` calls: never the default login of `gh`, another account
+# may be signed in on the PC.
 # Load with ". (Join-Path $PSScriptRoot 'github-token.ps1')", after credentials.ps1 and
 # release-env.ps1; uses the script's Fail.
 
