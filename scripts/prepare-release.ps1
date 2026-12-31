@@ -143,6 +143,44 @@ function New-PullRequest([string]$branch, [string]$subject, [string]$body) {
     }
 }
 
+# True if GitHub answers that the branch has no open pull request: a run was interrupted between the
+# push and the pull request. False too if it does not answer.
+function Test-MissingPullRequest([string]$branch) {
+    $previousToken = $env:GH_TOKEN
+    $ErrorActionPreference = 'Continue'
+    try {
+        Use-GitHubToken | Out-Null
+        $count = gh pr list -R $repo --head $branch --state open --json number --jq length
+        $LASTEXITCODE -eq 0 -and "$count".Trim() -eq '0'
+    } finally { $env:GH_TOKEN = $previousToken }
+}
+
+# Opens the pull request of a pushed branch in the browser, or its form, filled in, if GitHub refused
+# to create it. $what: its first paragraph; $base: the commit it was prepared from.
+function Open-PullRequest([string]$branch, [string]$subject, [string]$what, [string]$base) {
+    $after = if ($Publish) {
+        'The command that opened this pull request waits for the merge, then builds and publishes.'
+    } else {
+        "``pnpm release:prepare -Publish`` from ``main`` builds and publishes. On another day than the " +
+            'date in `CHANGELOG.md`, it first opens a pull request that corrects it.'
+    }
+    $body = @(
+        '**What changes**', '', "$what No code change.", ''
+        '**How it was checked**', '', "Written by ``pnpm release:prepare`` from ``main`` ($base). The CI of this pull request checks the version and the app.", ''
+        '**After the merge**', '', $after
+    ) -join "`n"
+    $url = New-PullRequest $branch $subject $body
+    if ($url) {
+        Write-Host "`nPull request opened: $url" -ForegroundColor Green
+    } else {
+        $url = "https://github.com/$repo/compare/main...${branch}?expand=1" +
+            "&title=$([uri]::EscapeDataString($subject))&body=$([uri]::EscapeDataString($body))"
+        Write-Host ("`nWARNING: the pull request could not be created, for the reason above. Its form opens in the browser,`n" +
+            "    filled in: create it there. If the token was refused, it lacks `"Pull requests: Read and write`".") -ForegroundColor Yellow
+    }
+    try { Start-Process $url } catch { Write-Host "    To open in a browser: $url" }
+}
+
 if (($SkipLinux -or $SkipMacos) -and -not $Publish) { Fail "-SkipLinux and -SkipMacos go with -Publish" }
 if ($Publish -and $NoCommit) { Fail "-NoCommit leaves nothing to publish: without -Publish" }
 if (-not $DryRun -and (git status --porcelain)) { Fail "there are uncommitted changes" }
@@ -168,7 +206,11 @@ if ($online) {
     }
     if ($waiting) {
         # Before the wait: a wrong number must not be merged first.
-        Assert-PreparedVersion ($waiting -replace '^release-(\d+\.\d+\.\d+).*$', '$1')
+        $prepared = $waiting -replace '^release-(\d+\.\d+\.\d+).*$', '$1'
+        Assert-PreparedVersion $prepared
+        if (Test-MissingPullRequest $waiting) {
+            Open-PullRequest $waiting "chore(release): $prepared" "Version ${prepared}: its number, its ``CHANGELOG.md`` section, and the notes of ``changes/`` it takes removed." (git rev-parse --short (git merge-base origin/main "origin/$waiting"))
+        }
         Wait-Merge $waiting
     }
     Update-Main
@@ -296,35 +338,15 @@ $what = if ($pending) {
     "Version $next, from the $noteCount merged since ${current}: ``VERSION``, ``Cargo.toml``, " +
         "``Cargo.lock``, the ``CHANGELOG.md`` section, and the notes of ``changes/`` removed."
 }
-$after = if ($Publish) {
-    'The command that opened this pull request waits for the merge, then builds and publishes.'
-} else {
-    "``pnpm release:prepare -Publish`` from ``main`` builds and publishes. On another day than " +
-        "$today, it first opens a pull request that corrects the date."
-}
-$body = @(
-    '**What changes**', '', "$what No code change.", ''
-    '**How it was checked**', '', "Written by ``pnpm release:prepare`` from ``main`` ($base). The CI of this pull request checks the version and the app.", ''
-    '**After the merge**', '', $after
-) -join "`n"
-
-$url = New-PullRequest $branch $subject $body
-if ($url) {
-    Write-Host "`nPull request opened: $url" -ForegroundColor Green
-} else {
-    $url = "https://github.com/$repo/compare/main...${branch}?expand=1" +
-        "&title=$([uri]::EscapeDataString($subject))&body=$([uri]::EscapeDataString($body))"
-    Write-Host ("`nWARNING: the pull request could not be created, for the reason above. Its form opens in the browser,`n" +
-        "    filled in: create it there. If the token was refused, it lacks `"Pull requests: Read and write`".") -ForegroundColor Yellow
-}
-try { Start-Process $url } catch { Write-Host "    To open in a browser: $url" }
+Open-PullRequest $branch $subject $what $base
 
 if (-not $Publish) {
     Write-Host "Once it is merged:"
     Write-Host "    pnpm release:prepare -Publish"
     exit 0
 }
-# Starts over: waits for this branch, then publishes from the merged `main`, or completes the
-# version first (a note merged meanwhile, another day).
+# Then starts over from the merged `main`: publishes, or completes the version first (a note merged
+# meanwhile, another day).
+Wait-Merge $branch
 powershell @ps $PSCommandPath @publishArgs
 exit $LASTEXITCODE

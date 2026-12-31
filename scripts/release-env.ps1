@@ -1,6 +1,13 @@
 # Settings of the release scripts (gitea#489), with no default value specific to the author.
 # Load with ". (Join-Path $PSScriptRoot 'release-env.ps1')"; assumes `Fail` is defined.
 
+# Started by pnpm from a PowerShell 7 console, Windows PowerShell inherits the module folders of
+# PowerShell 7, finds its Microsoft.PowerShell.Utility first and cannot load it: Get-FileHash and
+# New-TemporaryFile are missing. Its own modules first, for this process and those it starts.
+if ($PSVersionTable.PSEdition -eq 'Desktop' -and -not "$env:PSModulePath".StartsWith("$PSHOME\Modules;")) {
+    $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath"
+}
+
 # Value of a setting: environment variable, otherwise `NAME=value` line of the root `.env`,
 # otherwise $null. Same order as `src-tauri/build.rs`.
 function Get-ReleaseSetting([string]$name) {
