@@ -42,8 +42,9 @@
 
   Settings:
     SEAGLASS_GITHUB_TOKEN  token of the account that owns the release (fine-grained,
-                           "Contents: Read and write" on the repository, and "Actions: Read and
-                           write" for release-macos.ps1; environment or .env, never embedded in
+                           "Contents: Read and write" on the repository, "Actions: Read and
+                           write" for release-macos.ps1, and "Pull requests: Read and write"
+                           for prepare-release.ps1; environment or .env, never embedded in
                            the app by build.rs); otherwise the
                            generic Credential Manager entry "seaglass-github-token"
                            (cmdkey /generic:seaglass-github-token /user:seaglass /pass)

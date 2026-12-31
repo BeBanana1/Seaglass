@@ -166,7 +166,8 @@ pnpm --dir e2e build; pnpm --dir e2e test          # end-to-end smoke tests, Win
 pnpm demo:app                                     # real app on an invented catalog, no account (docs/interface.md, "Demo app")
 pnpm --dir site dev                               # website (build: `build`, then `preview` under the server's CSP)
 pnpm release                                      # signed installer in release/ (see docs/release.md)
-pnpm release:prepare                              # version number + CHANGELOG.md section from changes/, on a branch
+pnpm release:prepare                              # version number + CHANGELOG.md section from changes/, and its pull request
+pnpm release:prepare -Publish                     # the same, then waits for the merge and runs release:all -Publish
 pnpm release:all -Publish                         # Windows + Android + Linux (WSL) + macOS (GitHub, docs/macos.md), tag, GitHub release
 ```
 

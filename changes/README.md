@@ -21,5 +21,5 @@ one line per entry, each starting with `- `, written like the entries of
   `bash scripts/check-version.sh origin/main` says whether one is missing; CI runs the same check.
 
 **At release time**: `pnpm release:prepare` moves every note into a new `CHANGELOG.md` section,
-sets the version number and the publication date, and deletes the files (`docs/release.md`,
-"Version and notes"). Until then, a build made from the repository shows `<last version>+dev`.
+sets the version number and the publication date, deletes the files and opens the pull request
+(`docs/release.md`, "Version and notes"). Until then, a build made from the repository shows `<last version>+dev`.

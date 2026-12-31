@@ -237,7 +237,9 @@ SEAGLASS_UPDATE_BASE_URL=https://updates.example.org/seaglass
 
 ## Publishing a version
 
-1. `pnpm release:prepare` (`-DryRun` to look first): turns the notes of [`changes/`](changes/README.md) into the next version and its `CHANGELOG.md` section, committed on a `release-<version>` branch. Merge it into `main`.
+In one command, from `main`: `pnpm release:prepare -Publish` (`-Minor` when there are new features). It opens the pull request of the version, waits for you to merge it, then does step 3. Interrupted, the same command takes over. Step by step:
+
+1. `pnpm release:prepare` (`-DryRun` to look first): turns the notes of [`changes/`](changes/README.md) into the next version and its `CHANGELOG.md` section, committed on a `release-<version>` branch, and opens its pull request, already filled in (with `SEAGLASS_GITHUB_REPO`; otherwise the branch stays local). Merge it into `main`.
 2. `pnpm release:all`: builds the Windows installer, the APK and the AppImage (in WSL), signed, with the update manifests, without publishing anything. The macOS app too, built by GitHub, with `SEAGLASS_MACOS_RELEASE=1` ([`docs/macos.md`](docs/macos.md), "Releases"). `pnpm release` only builds the Windows installer.
 3. `pnpm release:all -Publish`: adds the `v<version>` tag, creates the GitHub release the app updates from (plus a server copy if `SEAGLASS_RELEASE_DEST` is set) and republishes the website. macOS joins that release when GitHub has built it, without holding the others back.
 
