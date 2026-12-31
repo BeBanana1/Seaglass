@@ -201,6 +201,21 @@ pub struct ArtistPage {
     pub singles: Vec<AlbumSummary>,
 }
 
+/// A cover shown alone and enlarged (#494).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub struct CoverSizes {
+    /// 1280 px.
+    pub large_url: String,
+    /// As the label delivered it: often 3000 px, up to more than 10 MB. Only for the zoom.
+    pub original_url: String,
+}
+
 /// Bottom of the album page (gitea#350), loaded after it: other editions of the same album
 /// (deluxe, remaster…) and other albums of the artist, the album shown excluded.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]

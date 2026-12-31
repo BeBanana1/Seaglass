@@ -8,6 +8,7 @@ import type { AlbumCreditGroup } from "./bindings/AlbumCreditGroup";
 import type { AlbumPage } from "./bindings/AlbumPage";
 import type { AlbumRef } from "./bindings/AlbumRef";
 import type { AlbumRelated } from "./bindings/AlbumRelated";
+import type { CoverSizes } from "./bindings/CoverSizes";
 import type { AlbumSummary } from "./bindings/AlbumSummary";
 import type { ArtistExtra } from "./bindings/ArtistExtra";
 import type { ArtistPage } from "./bindings/ArtistPage";
@@ -120,6 +121,7 @@ export type { AlbumCreditGroup } from "./bindings/AlbumCreditGroup";
 export type { AlbumPage } from "./bindings/AlbumPage";
 export type { AlbumRef } from "./bindings/AlbumRef";
 export type { AlbumRelated } from "./bindings/AlbumRelated";
+export type { CoverSizes } from "./bindings/CoverSizes";
 export type { AlbumSummary } from "./bindings/AlbumSummary";
 export type { ArtistExtra } from "./bindings/ArtistExtra";
 export type { ArtistPage } from "./bindings/ArtistPage";
@@ -414,6 +416,8 @@ export const commands = {
   artist: (id: number) => invoke<ArtistPage>("artist", { id }),
   /** Other versions and other albums by the artist (gitea#350), displayed album excluded. */
   albumRelated: (id: number) => invoke<AlbumRelated>("album_related", { id }),
+  /** Large versions of a cover on screen (#494); `null` for an image that is not TIDAL's. */
+  coverSizes: (url: string) => invoke<CoverSizes | null>("cover_sizes", { url }),
   /** Biography, similar artists, "Appears on" (gitea#205): each part can be empty. */
   artistExtra: (id: number) => invoke<ArtistExtra>("artist_extra", { id }),
   /** `null` if the playlist has not changed since `revision` (gitea#152). */

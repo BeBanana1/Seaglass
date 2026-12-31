@@ -67,6 +67,7 @@ pub use catalog::LIBRARY_MAX;
 pub use later::ArtistsRead;
 /// Generic helper (no TIDAL format): reused by the playlist import (gitea#328).
 pub(crate) use paging::try_join_bounded;
+pub use raw::cover_sizes;
 
 /// Upgrades a 160×160 TIDAL cover URL (from an older remote-control server) to 640×640.
 pub(crate) fn large_cover_url(url: &str) -> Option<String> {

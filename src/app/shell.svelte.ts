@@ -11,6 +11,7 @@ import { clearFolders, closeFolderPicker } from "../lib/stores/folders.svelte";
 import { clearLibrary } from "../lib/stores/library.svelte";
 import { clearLibraryCounts } from "../lib/stores/libraryCounts.svelte";
 import { blindTest } from "../lib/stores/blindTest.svelte";
+import { closeCover } from "../lib/stores/coverView.svelte";
 import { closeJamDialog } from "../lib/stores/jam.svelte";
 import { closeMenu } from "../lib/stores/menu.svelte";
 import { closePalette } from "../lib/stores/palette.svelte";
@@ -163,6 +164,7 @@ export class Shell {
     closePlaylistPicker();
     closeFolderPicker();
     closeTrackInfo();
+    closeCover();
     closeJamDialog();
     closePalette();
     selection.clear();

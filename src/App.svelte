@@ -20,6 +20,7 @@
   import CommandPalette from "./components/CommandPalette.svelte";
   import { initLanguage, t } from "./lib/i18n.svelte";
   import { openTrackInfo } from "./lib/stores/trackInfo.svelte";
+  import { coverView } from "./lib/stores/coverView.svelte";
   import { platform } from "./lib/platform.svelte";
   import { shortcutLabel } from "./lib/shortcuts";
   import { setAlbumColor } from "./lib/albumColor";
@@ -81,6 +82,7 @@
   import PlaylistPicker from "./components/PlaylistPicker.svelte";
   import FolderPicker from "./components/FolderPicker.svelte";
   import TrackInfo from "./components/TrackInfo.svelte";
+  import CoverView from "./components/CoverView.svelte";
   import Icon from "./components/Icon.svelte";
   import EggMark from "./components/EggMark.svelte";
   import EggLayer from "./components/EggLayer.svelte";
@@ -461,6 +463,7 @@
 <PlaylistPicker />
 <FolderPicker />
 <TrackInfo />
+{#if coverView.cover}<CoverView cover={coverView.cover} />{/if}
 <JamDialog />
 {#if shell.signedIn && !platform.mobile}<CommandPalette />{/if}
 

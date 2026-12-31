@@ -12,7 +12,7 @@ use crate::i18n::{tr, trf};
 use crate::player::{HiresUpgrade, PlaybackSettings, is_better};
 use crate::tidal::models::{
     AlbumCreditGroup, AlbumPage, AlbumRelated, AlbumSummary, ArtistExtra, ArtistPage,
-    ArtistSummary, ContributorPage, HomeRow, LibraryList, Lyrics, MixPage, MixSummary,
+    ArtistSummary, ContributorPage, CoverSizes, HomeRow, LibraryList, Lyrics, MixPage, MixSummary,
     PlaylistPage, PlaylistSummary, RadioPage, RadioSeed, SearchResults, TrackEntry, TrackId,
     TrackInfo,
 };
@@ -45,6 +45,13 @@ pub async fn search(state: State<'_, AppState>, query: String) -> CmdResult<Sear
 #[tauri::command]
 pub async fn album(state: State<'_, AppState>, id: u64) -> CmdResult<AlbumPage> {
     state.tidal.album(id).await.map(filtered).map_err(err)
+}
+
+/// Large versions of a cover on screen (#494), asked when it is enlarged; `null` for an image that
+/// is not TIDAL's.
+#[tauri::command]
+pub fn cover_sizes(url: String) -> Option<CoverSizes> {
+    crate::tidal::cover_sizes(&url)
 }
 
 /// Other versions of the album and other albums by the artist (gitea#350), after the page itself.

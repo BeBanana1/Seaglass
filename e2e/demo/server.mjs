@@ -212,7 +212,7 @@ function readRoutes(catalog, library) {
     // Covers, any size: the same drawing. `*`: the shared card draws them on a canvas.
     [
       "GET",
-      /^\/resources\.tidal\.com\/images\/([a-z0-9/]+)\/\d+x\d+\.jpg$/,
+      /^\/resources\.tidal\.com\/images\/([a-z0-9/]+)\/(?:\d+x\d+|origin)\.jpg$/,
       (m) => {
         const file = cover(m[1].replaceAll("/", "-"));
         const headers = { "content-type": "image/svg+xml", "access-control-allow-origin": "*" };
