@@ -9,6 +9,8 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, WriteHalf};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
+use super::accounts::User;
+
 const OP_HANDSHAKE: u32 = 0;
 pub(super) const OP_FRAME: u32 = 1;
 const OP_CLOSE: u32 = 2;
@@ -42,6 +44,7 @@ pub struct Frame {
 /// presence.
 pub struct Connection<S> {
     name: String,
+    user: User,
     writer: WriteHalf<S>,
     frames: mpsc::Receiver<Frame>,
     reader: JoinHandle<()>,
@@ -146,6 +149,7 @@ impl<S: AsyncRead + AsyncWrite + Send + 'static> Connection<S> {
         });
         let mut conn = Self {
             name,
+            user: User::default(),
             writer,
             frames,
             reader,
@@ -158,9 +162,17 @@ impl<S: AsyncRead + AsyncWrite + Send + 'static> Connection<S> {
             .map_err(|_| IpcError::Timeout)?
             .ok_or(IpcError::Closed)?;
         match (first.op, first.payload["evt"].as_str()) {
-            (OP_FRAME, Some("READY")) => Ok(conn),
+            (OP_FRAME, Some("READY")) => {
+                conn.user = User::from_ready(&first.payload);
+                Ok(conn)
+            }
             _ => Err(IpcError::Refused(message(&first.payload))),
         }
+    }
+
+    /// The account Discord is signed in to.
+    pub fn user(&self) -> &User {
+        &self.user
     }
 
     /// Replaces the activity (`None` clears it).

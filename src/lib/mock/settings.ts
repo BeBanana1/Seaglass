@@ -2,9 +2,27 @@
 // commands.
 
 import { emit, fx, params, type Handlers } from "./core";
-import type { Lang, LanguagePref, LyricsSide, Theme, TrackSort, UiSettings } from "../ipc";
+import type {
+  DiscordAccount,
+  Lang,
+  LanguagePref,
+  LyricsSide,
+  Theme,
+  TrackSort,
+  UiSettings,
+} from "../ipc";
 
 let pinShortcutParam = params.has("pinshortcut");
+
+// `?discord=accounts`: presence on, with several accounts to choose from (#498).
+let discordAccounts: DiscordAccount[] =
+  params.get("discord") === "accounts"
+    ? [
+        { id: "1", name: "Sam", username: "sam.listens", on: true },
+        { id: "2", name: "Sam (Office)", username: "sam.office", on: false },
+        { id: "3", name: "arRPC", username: "arrpc", on: false },
+      ]
+    : [];
 
 export let ui: UiSettings = {
   theme: (params.get("theme") as Theme) ?? "seaglass",
@@ -266,6 +284,9 @@ export const settingsHandlers: Handlers = {
         : "desktop",
   autostart_enabled: () => autostart,
   discord_available: () => true,
+  discord_accounts: () => discordAccounts,
+  set_discord_account: ({ id, on }) =>
+    (discordAccounts = discordAccounts.map((a) => (a.id === id ? { ...a, on: Boolean(on) } : a))),
   lastfm_available: () => true,
   exclusive_support: () => (params.get("platform") === "macos" ? "chosenDevice" : "anyDevice"),
   global_shortcuts_status: () => ({

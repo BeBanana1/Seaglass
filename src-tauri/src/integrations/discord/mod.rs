@@ -2,8 +2,9 @@
 //!
 //! Off by default (`UiSettings::discord` setting). When the setting is on, a task connects to every
 //! Discord client on the computer and looks for new ones every 15 s. Each only gets the activity
-//! when it changes (track, playback, jump).
+//! when it changes (track, playback, jump), and if its account is turned on (`accounts`, #498).
 
+pub mod accounts;
 mod activity;
 #[cfg(test)]
 mod fake;
@@ -11,7 +12,7 @@ mod ipc;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tokio::sync::watch;
@@ -19,6 +20,7 @@ use tokio::task::{AbortHandle, JoinSet};
 use tokio::time::Instant;
 
 use super::NowPlaying;
+use accounts::{Accounts, DiscordAccount};
 use activity::Activity;
 
 /// Delay between two looks for the Discord clients not connected yet, or that closed.
@@ -57,15 +59,17 @@ impl DiscordHandle {
     }
 }
 
-pub fn start(client_id: String) -> DiscordHandle {
+pub fn start(client_id: String, accounts: Arc<Accounts>) -> DiscordHandle {
     let (tx, rx) = watch::channel(None);
-    tauri::async_runtime::spawn(run(client_id, rx, ENABLED.subscribe(), ipc::addresses));
+    let enabled = ENABLED.subscribe();
+    tauri::async_runtime::spawn(run(client_id, rx, accounts, enabled, ipc::addresses));
     DiscordHandle { tx }
 }
 
 async fn run(
     client_id: String,
     playing: watch::Receiver<Option<NowPlaying>>,
+    accounts: Arc<Accounts>,
     mut enabled: watch::Receiver<bool>,
     addresses: impl Fn() -> Vec<PathBuf> + Sync,
 ) {
@@ -75,7 +79,7 @@ async fn run(
         }
         // Turned off, the connections go with `every_client`: each Discord clears the presence.
         tokio::select! {
-            () = every_client(&client_id, &playing, &addresses, RETRY) => return,
+            () = every_client(&client_id, &playing, &accounts, &addresses, RETRY) => return,
             r = enabled.wait_for(|on| !*on) => if r.is_err() { return; },
         }
     }
@@ -88,6 +92,7 @@ async fn run(
 async fn every_client(
     client_id: &str,
     playing: &watch::Receiver<Option<NowPlaying>>,
+    accounts: &Arc<Accounts>,
     addresses: &(impl Fn() -> Vec<PathBuf> + Sync),
     retry: Duration,
 ) {
@@ -102,6 +107,7 @@ async fn every_client(
                     address.clone(),
                     client_id.to_owned(),
                     playing.clone(),
+                    Arc::clone(accounts),
                 ))
             });
         }
@@ -114,6 +120,7 @@ async fn client(
     address: PathBuf,
     client_id: String,
     mut playing: watch::Receiver<Option<NowPlaying>>,
+    accounts: Arc<Accounts>,
 ) {
     let name = ipc::name(&address);
     let mut conn = match ipc::open(&address, &client_id).await {
@@ -125,16 +132,24 @@ async fn client(
             return;
         }
     };
-    tracing::info!("Discord connected ({name})");
-    if let Err(e) = session(&mut conn, &mut playing, MIN_INTERVAL).await {
+    accounts.seen(conn.user()).await;
+    let mut accounts = accounts.subscribe();
+    // Which account it is stays out of the log, but not why nothing shows.
+    let off = !accounts::is_on(&accounts.borrow(), &conn.user().id);
+    let note = if off { ", account turned off" } else { "" };
+    tracing::info!("Discord connected ({name}{note})");
+    if let Err(e) = session(&mut conn, &mut playing, &mut accounts, MIN_INTERVAL).await {
         tracing::info!("Discord ({name}): {e}");
     }
 }
 
 /// Sends the activity each time it changes, at most once per `interval`. `Ok`: the player is gone.
+/// The client of an account turned off stays connected, with no activity: it gets it as soon as the
+/// account is turned on.
 async fn session<S>(
     conn: &mut ipc::Connection<S>,
     playing: &mut watch::Receiver<Option<NowPlaying>>,
+    accounts: &mut watch::Receiver<Vec<DiscordAccount>>,
     interval: Duration,
 ) -> Result<(), ipc::IpcError>
 where
@@ -150,11 +165,11 @@ where
             // Set again below if an update still waits its turn. A pause taken back meanwhile
             // leaves nothing to send: kept, a due time would wake the loop without end (#405).
             wake = None;
-            let next = activity::desired(
-                playing.borrow_and_update().as_ref(),
-                sent.as_ref(),
-                now_ms(),
-            );
+            let next = {
+                let shown = accounts::is_on(&accounts.borrow_and_update(), &conn.user().id);
+                let state = playing.borrow_and_update();
+                activity::desired(state.as_ref().filter(|_| shown), sent.as_ref(), now_ms())
+            };
             if activity::needs_update(sent.as_ref(), next.as_ref()) {
                 let ready_at = last_send.map(|t| t + interval);
                 if ready_at.is_none_or(|t| t <= Instant::now()) {
@@ -169,6 +184,12 @@ where
         }
         tokio::select! {
             r = playing.changed() => {
+                if r.is_err() {
+                    return Ok(());
+                }
+                dirty = true;
+            }
+            r = accounts.changed() => {
                 if r.is_err() {
                     return Ok(());
                 }
@@ -217,6 +238,14 @@ mod tests {
         }
     }
 
+    /// The account of a client that does not say which one it is signed in to.
+    fn account(on: bool) -> DiscordAccount {
+        DiscordAccount {
+            on,
+            ..DiscordAccount::default()
+        }
+    }
+
     /// Lets `session` run for `time`; answers how many times it had something to do.
     async fn turns<T>(mut session: Pin<&mut impl Future<Output = T>>, time: Duration) -> usize {
         let mut turns = 0;
@@ -236,7 +265,8 @@ mod tests {
         const INTERVAL: Duration = Duration::from_millis(200);
         let (mut conn, _discord) = ipc::connected().await;
         let (tx, mut state) = watch::channel(Some(playing(PlaybackStatus::Playing)));
-        let mut session = pin!(session(&mut conn, &mut state, INTERVAL));
+        let (_accounts, mut accounts) = watch::channel(vec![account(true)]);
+        let mut session = pin!(session(&mut conn, &mut state, &mut accounts, INTERVAL));
         let start = Instant::now();
         turns(session.as_mut(), Duration::ZERO).await;
         for status in [PlaybackStatus::Paused, PlaybackStatus::Playing] {
@@ -270,8 +300,9 @@ mod tests {
             assert_eq!(one.activity().await["details"], "Billie Jean");
             assert_eq!(two.activity().await["details"], "Billie Jean");
         };
+        let accounts = Arc::default();
         tokio::select! {
-            () = every_client("1", &state, &addresses, RETRY) => panic!("the player is still there"),
+            () = every_client("1", &state, &accounts, &addresses, RETRY) => panic!("the player is still there"),
             () = soon(received) => {}
         }
     }
@@ -294,8 +325,9 @@ mod tests {
             let mut first = fake::Listener::new(&early).discord().await;
             assert_eq!(first.activity().await["details"], "Billie Jean");
         };
+        let accounts = Arc::default();
         tokio::select! {
-            () = every_client("1", &state, &addresses, LOOK) => panic!("the player is still there"),
+            () = every_client("1", &state, &accounts, &addresses, LOOK) => panic!("the player is still there"),
             () = soon(received) => {}
         }
     }
@@ -313,8 +345,58 @@ mod tests {
             tokio::join!(one.closed(), two.closed());
         };
         tokio::select! {
-            () = run("1".into(), state, enabled, || addresses.to_vec()) => panic!("still running"),
+            () = run("1".into(), state, Arc::default(), enabled, || addresses.to_vec()) => {
+                panic!("still running")
+            }
             () = soon(closed) => {}
+        }
+    }
+
+    #[tokio::test]
+    async fn an_account_seen_later_waits_to_be_turned_on() {
+        let addresses = ["me", "work"].map(|n| fake::address(&format!("account-{n}")));
+        let me = fake::Listener::new(&addresses[0]);
+        let work = fake::Listener::new(&addresses[1]);
+        let store = Arc::new(crate::store::Store::in_memory().unwrap());
+        let accounts = Arc::new(Accounts::load(Some(store)));
+        let (_tx, state) = watch::channel(Some(playing(PlaybackStatus::Playing)));
+        let addresses = || addresses.to_vec();
+        let received = async {
+            let mut me = me.signed_in("1").await;
+            assert_eq!(me.activity().await["details"], "Billie Jean");
+            let mut work = work.signed_in("2").await;
+            let silence = Duration::from_millis(300);
+            let sent = tokio::time::timeout(silence, work.activity()).await;
+            assert!(sent.is_err(), "shown without asking");
+            accounts.set("2", true).await.unwrap();
+            assert_eq!(work.activity().await["details"], "Billie Jean");
+        };
+        tokio::select! {
+            () = every_client("1", &state, &accounts, &addresses, RETRY) => {
+                panic!("the player is still there")
+            }
+            () = soon(received) => {}
+        }
+    }
+
+    #[tokio::test]
+    async fn an_account_turned_off_loses_the_activity_at_once() {
+        let (mut conn, mut discord) = ipc::connected().await;
+        let (_tx, mut state) = watch::channel(Some(playing(PlaybackStatus::Playing)));
+        let (accounts, mut watched) = watch::channel(vec![account(true)]);
+        let received = async {
+            ipc::read_frame(&mut discord).await.unwrap();
+            for (on, details) in [(true, "Billie Jean"), (false, ""), (true, "Billie Jean")] {
+                accounts.send_replace(vec![account(on)]);
+                let frame = ipc::read_frame(&mut discord).await.unwrap();
+                let activity = &frame.payload["args"]["activity"];
+                assert_eq!(activity["details"].as_str().unwrap_or_default(), details);
+                assert_eq!(activity.is_null(), !on);
+            }
+        };
+        tokio::select! {
+            _ = session(&mut conn, &mut state, &mut watched, Duration::ZERO) => panic!("ended"),
+            () = soon(received) => {}
         }
     }
 
@@ -337,6 +419,12 @@ mod tests {
                 .expect("no reply")
                 .expect("connection closed");
             println!("{}: {}", address.display(), reply.payload);
+            let account = if conn.user().id.is_empty() {
+                "unknown"
+            } else {
+                "known"
+            };
+            println!("account {account}");
             assert_eq!(reply.payload["cmd"], "SET_ACTIVITY");
             assert_ne!(reply.payload["evt"], "ERROR");
             clients.push(conn);

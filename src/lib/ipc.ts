@@ -25,6 +25,7 @@ import type { CleanupReport } from "./bindings/CleanupReport";
 import type { ContributorPage } from "./bindings/ContributorPage";
 import type { CustomSmartList } from "./bindings/CustomSmartList";
 import type { CustomSmartListInput } from "./bindings/CustomSmartListInput";
+import type { DiscordAccount } from "./bindings/DiscordAccount";
 import type { EqProfile } from "./bindings/EqProfile";
 import type { ExclusiveSupport } from "./bindings/ExclusiveSupport";
 import type { FeedItem } from "./bindings/FeedItem";
@@ -157,6 +158,7 @@ export type { Counted } from "./bindings/Counted";
 export type { CreditGroup } from "./bindings/CreditGroup";
 export type { CustomSmartList } from "./bindings/CustomSmartList";
 export type { CustomSmartListInput } from "./bindings/CustomSmartListInput";
+export type { DiscordAccount } from "./bindings/DiscordAccount";
 export type { EditionAlbum } from "./bindings/EditionAlbum";
 export type { EqFilter } from "./bindings/EqFilter";
 export type { EqFilterKind } from "./bindings/EqFilterKind";
@@ -671,6 +673,12 @@ export const commands = {
   autostartEnabled: () => invoke<boolean>("autostart_enabled"),
   /** True if Discord presence can be offered (desktop, Discord app compiled, gitea#215). */
   discordAvailable: () => invoke<boolean>("discord_available"),
+  /** Desktop only: Discord accounts seen on this computer (#498); the changes arrive through
+   * `discord-accounts`. */
+  discordAccounts: () => invoke<DiscordAccount[]>("discord_accounts"),
+  /** Shows the presence on an account, or stops; returns the list after the change. */
+  setDiscordAccount: (id: string, on: boolean) =>
+    invoke<DiscordAccount[]>("set_discord_account", { id, on }),
   /** Outputs that exclusive mode can be offered for (gitea#245, gitea#17, #371). */
   exclusiveSupport: () => invoke<ExclusiveSupport>("exclusive_support"),
   /** Returns the state read again after the change. */
@@ -770,6 +778,8 @@ export const events = {
   /** Global shortcut run by the UI (gitea#413): "Like" only. */
   onGlobalShortcut: (cb: (action: GlobalAction) => void): Promise<UnlistenFn> =>
     listen<GlobalAction>("global-shortcut", (e) => cb(e.payload)),
+  onDiscordAccounts: (cb: (accounts: DiscordAccount[]) => void): Promise<UnlistenFn> =>
+    listen<DiscordAccount[]>("discord-accounts", (e) => cb(e.payload)),
   /** Item of the macOS menu bar that the page runs (#371). */
   onMenuAction: (cb: (action: MenuAction) => void): Promise<UnlistenFn> =>
     listen<MenuAction>("menu-action", (e) => cb(e.payload)),

@@ -29,6 +29,11 @@ export const fr = {
     "Une notification quand un artiste suivi sort un album, un EP ou un single. Vérifié toutes les 6 heures tant que l'app tourne ; le canal « Nouvelles sorties » se règle dans les paramètres d'Android.",
   discordHint:
     "Vos contacts voient « Écoute Seaglass » avec le titre, l'artiste et la pochette. Rien en pause. L'app Discord doit être ouverte sur ce PC.",
+  discordAccounts: "Comptes Discord",
+  discordAccountsHint:
+    "Les comptes sur lesquels afficher l'écoute. Un nouveau compte reste désactivé tant que vous ne l'activez pas.",
+  discordAccount: (name: string) => `Afficher l'écoute sur le compte ${name}`,
+  discordUnnamed: "Compte sans nom",
 
   listenbrainz: {
     title: "ListenBrainz",
@@ -248,6 +253,11 @@ export const en: typeof fr = {
     "A notification when a followed artist releases an album, EP or single. Checked every 6 hours while the app is running; the “New releases” channel can be set in Android settings.",
   discordHint:
     "Your friends see “Listening to Seaglass” with the title, artist and cover. Nothing while paused. The Discord app must be running on this PC.",
+  discordAccounts: "Discord accounts",
+  discordAccountsHint:
+    "The accounts that show what you're playing. A new account stays off until you turn it on.",
+  discordAccount: (name: string) => `Show what you're playing on the account ${name}`,
+  discordUnnamed: "Unnamed account",
 
   listenbrainz: {
     title: "ListenBrainz",
