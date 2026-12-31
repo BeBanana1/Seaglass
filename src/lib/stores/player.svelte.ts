@@ -144,6 +144,9 @@ if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => (page.visible = !document.hidden));
 }
 
+/** Whether the page is shown, for what must not ask TIDAL for anything while nobody looks (#474). */
+export const pageShown = (): boolean => page.visible;
+
 /** Lowest rate on desktop: a 1,500 px bar on a 4 min track then moves ~1.5 px per step. */
 const DESKTOP_MIN_HZ = 4;
 

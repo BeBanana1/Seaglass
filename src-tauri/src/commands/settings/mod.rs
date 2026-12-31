@@ -159,6 +159,8 @@ pub struct UiSettings {
     /// Desktop (#470): the cover of the current track at the bottom of the sidebar, rather than in the
     /// player bar. Off by default.
     pub sidebar_cover: bool,
+    /// Desktop (#474): the current line of the lyrics above the player bar. Off by default.
+    pub lyrics_caption: bool,
     /// Desktop (#473): panels open in "Now playing", as they were left. None by default.
     pub now_playing_panel: Option<NowPlayingPanel>,
     /// Desktop (#469): what is open in the library tree of the sidebar. Closed by default.

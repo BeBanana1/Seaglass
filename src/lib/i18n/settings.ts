@@ -36,6 +36,10 @@ export const fr = {
   sidebarCoverHint:
     "La pochette du titre en cours, en grand en bas de la barre latérale plutôt que dans la barre " +
     "de lecture. Elle y revient si la fenêtre n'est pas assez haute.",
+  lyricsCaption: "Paroles au-dessus de la barre de lecture",
+  lyricsCaptionHint:
+    "La ligne en cours, comme un sous-titre, sur toutes les pages. Seulement pour les titres dont " +
+    "les paroles sont synchronisées. Un clic dessus ouvre les paroles en entier.",
   eggs: "Clins d'œil",
   eggsHint: "Petites surprises discrètes selon la date ou certaines recherches. Jamais de son.",
   theme: "Thème",
@@ -107,6 +111,10 @@ export const en: typeof fr = {
   sidebarCoverHint:
     "The cover of the current track, larger, at the bottom of the sidebar instead of in the " +
     "player bar. It goes back there when the window is not tall enough.",
+  lyricsCaption: "Lyrics above the player bar",
+  lyricsCaptionHint:
+    "The current line, like a subtitle, on every page. Only for tracks with synced lyrics. A click " +
+    "on it opens the full lyrics.",
   eggs: "Easter eggs",
   eggsHint: "Small, discreet surprises on certain dates or searches. Never any sound.",
   theme: "Theme",

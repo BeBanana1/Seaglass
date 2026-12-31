@@ -14,7 +14,8 @@
   aside {
     height: 100%;
     overflow: auto;
-    padding: 16px 12px;
+    /* Its last rows can be scrolled above the lyrics (#474). */
+    padding: 16px 12px calc(16px + var(--caption-end, 0px));
     border-left: 1px solid var(--border);
     background: var(--bg);
   }

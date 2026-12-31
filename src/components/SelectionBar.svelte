@@ -93,7 +93,7 @@
     position: fixed;
     z-index: 20;
     left: 50%;
-    bottom: calc(var(--player-height) + 2 * var(--shell-gap) + 12px);
+    bottom: calc(var(--player-height) + 2 * var(--shell-gap) + 12px + var(--lyrics-room));
     translate: -50% 0;
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
   }

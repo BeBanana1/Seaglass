@@ -112,7 +112,7 @@
   .prompt {
     position: fixed;
     left: 20px;
-    bottom: calc(var(--player-height) + 24px);
+    bottom: calc(var(--player-height) + 24px + var(--lyrics-room));
     z-index: 55;
     display: flex;
     flex-direction: column;
