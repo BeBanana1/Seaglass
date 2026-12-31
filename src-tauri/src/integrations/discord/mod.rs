@@ -10,7 +10,7 @@ mod fake;
 mod ipc;
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -115,7 +115,7 @@ async fn client(
     client_id: String,
     mut playing: watch::Receiver<Option<NowPlaying>>,
 ) {
-    let name = pipe_name(&address);
+    let name = ipc::name(&address);
     let mut conn = match ipc::open(&address, &client_id).await {
         Ok(conn) => conn,
         // No client there, the usual case of most addresses.
@@ -129,15 +129,6 @@ async fn client(
     if let Err(e) = session(&mut conn, &mut playing, MIN_INTERVAL).await {
         tracing::info!("Discord ({name}): {e}");
     }
-}
-
-/// `discord-ipc-<n>`, for the log: which clients got the presence, without the user's folders.
-fn pipe_name(address: &Path) -> String {
-    address
-        .file_name()
-        .unwrap_or(address.as_os_str())
-        .to_string_lossy()
-        .into_owned()
 }
 
 /// Sends the activity each time it changes, at most once per `interval`. `Ok`: the player is gone.

@@ -41,6 +41,7 @@ pub struct Frame {
 /// connection: the pipe is only closed once both halves are released, and Discord then clears the
 /// presence.
 pub struct Connection<S> {
+    name: String,
     writer: WriteHalf<S>,
     frames: mpsc::Receiver<Frame>,
     reader: JoinHandle<()>,
@@ -63,7 +64,18 @@ const PIPES: std::ops::Range<u8> = 0..10;
 
 /// Connection to the Discord client listening at `address`.
 pub async fn open(address: &Path, client_id: &str) -> Result<Connection<Pipe>, IpcError> {
-    Connection::handshake(open_pipe(address).await?, client_id).await
+    Connection::handshake(open_pipe(address).await?, name(address), client_id).await
+}
+
+/// `discord-ipc-<n>` for the log, after the directory of a sandbox: a Discord installed as usual
+/// and a Flatpak one can have the same number. The rest of the path stays out, it can hold the
+/// user's name.
+pub fn name(address: &Path) -> String {
+    let file = address.file_name().unwrap_or(address.as_os_str());
+    let sandbox = address
+        .parent()
+        .and_then(|dir| SANDBOXES.into_iter().find(|s| dir.ends_with(s)));
+    format!("{}{}", sandbox.unwrap_or_default(), file.to_string_lossy())
 }
 
 /// Where a Discord client may be listening, whether there is one or not.
@@ -99,12 +111,14 @@ fn existing(sockets: &[String]) -> Vec<PathBuf> {
     found
 }
 
-/// Sockets of a Discord installed as usual, then from Flatpak and Snap, whose sandbox gives them a
-/// directory of their own in `dir` (#459).
+/// Directories of their own that Flatpak and Snap give Discord, in the usual one (#459).
+const SANDBOXES: [&str; 2] = ["app/com.discordapp.Discord/", "snap.discord/"];
+
+/// Sockets of a Discord installed as usual, then from Flatpak and Snap.
 #[cfg(any(unix, test))]
 fn sockets(dir: &str) -> Vec<String> {
-    ["", "app/com.discordapp.Discord/", "snap.discord/"]
-        .iter()
+    [""].into_iter()
+        .chain(SANDBOXES)
         .flat_map(|sandbox| PIPES.map(move |i| format!("{dir}/{sandbox}discord-ipc-{i}")))
         .collect()
 }
@@ -120,7 +134,7 @@ async fn open_pipe(address: &Path) -> std::io::Result<Pipe> {
 }
 
 impl<S: AsyncRead + AsyncWrite + Send + 'static> Connection<S> {
-    pub async fn handshake(stream: S, client_id: &str) -> Result<Self, IpcError> {
+    pub async fn handshake(stream: S, name: String, client_id: &str) -> Result<Self, IpcError> {
         let (mut read, writer) = tokio::io::split(stream);
         let (tx, frames) = mpsc::channel(16);
         let reader = tokio::spawn(async move {
@@ -131,6 +145,7 @@ impl<S: AsyncRead + AsyncWrite + Send + 'static> Connection<S> {
             }
         });
         let mut conn = Self {
+            name,
             writer,
             frames,
             reader,
@@ -171,7 +186,7 @@ impl<S: AsyncRead + AsyncWrite + Send + 'static> Connection<S> {
             OP_CLOSE => Err(IpcError::Refused(message(&frame.payload))),
             _ => {
                 if frame.payload["evt"] == "ERROR" {
-                    tracing::warn!("Discord : {}", message(&frame.payload));
+                    tracing::warn!("Discord ({}): {}", self.name, message(&frame.payload));
                 }
                 Ok(())
             }
@@ -229,7 +244,9 @@ pub(super) async fn connected() -> (Connection<tokio::io::DuplexStream>, tokio::
     let (client, mut discord) = tokio::io::duplex(MAX_FRAME);
     let ready = encode(OP_FRAME, &json!({ "evt": "READY" }));
     discord.write_all(&ready).await.unwrap();
-    let conn = Connection::handshake(client, "1").await.unwrap();
+    let conn = Connection::handshake(client, String::new(), "1")
+        .await
+        .unwrap();
     (conn, discord)
 }
 
@@ -260,7 +277,9 @@ mod tests {
             let pong = serve(&mut server, None).await;
             (hello, set, pong)
         });
-        let mut conn = Connection::handshake(client, "123").await.unwrap();
+        let mut conn = Connection::handshake(client, String::new(), "123")
+            .await
+            .unwrap();
         conn.set_activity(Some(json!({ "type": 2 }))).await.unwrap();
         let ping = conn.recv().await.unwrap();
         conn.handle(ping).await.unwrap();
@@ -285,6 +304,17 @@ mod tests {
             "/run/user/1000/app/com.discordapp.Discord/discord-ipc-0"
         );
         assert_eq!(sockets[29], "/run/user/1000/snap.discord/discord-ipc-9");
+    }
+
+    #[test]
+    fn the_log_tells_the_clients_apart() {
+        let sockets = sockets("/home/someone/run");
+        let names = [0, 10, 21].map(|i| name(Path::new(&sockets[i])));
+        assert_eq!(names[0], "discord-ipc-0");
+        assert_eq!(names[1], "app/com.discordapp.Discord/discord-ipc-0");
+        assert_eq!(names[2], "snap.discord/discord-ipc-1");
+        #[cfg(windows)]
+        assert_eq!(name(&addresses()[3]), "discord-ipc-3");
     }
 
     #[cfg(unix)]
@@ -314,7 +344,7 @@ mod tests {
             )
             .await;
         });
-        match Connection::handshake(client, "0").await {
+        match Connection::handshake(client, String::new(), "0").await {
             Err(IpcError::Refused(m)) => assert_eq!(m, "Invalid Client ID"),
             _ => panic!("refusal expected"),
         }
@@ -327,7 +357,9 @@ mod tests {
             serve(&mut server, Some((OP_FRAME, json!({ "evt": "READY" })))).await;
             drop(server);
         });
-        let mut conn = Connection::handshake(client, "1").await.unwrap();
+        let mut conn = Connection::handshake(client, String::new(), "1")
+            .await
+            .unwrap();
         fake.await.unwrap();
         assert!(conn.recv().await.is_none());
     }
