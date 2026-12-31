@@ -57,6 +57,13 @@ export function followLyrics(wanted: () => boolean = () => true) {
   });
 }
 
+/** Lines of the current track, `null` without synced lyrics. Not those of the track before, which
+ *  stay in the store as long as nobody asks for the next ones (`wanted` of `followLyrics`). */
+export function syncedLines(): LyricLine[] | null {
+  const text = lyrics.trackId === lyricsTrack() ? lyrics.found?.text : undefined;
+  return text?.kind === "synced" ? text.lines : null;
+}
+
 /** Last line started at `ms` (binary search), -1 before the first. */
 export function lineAt(lines: { timeMs: number }[], ms: number): number {
   let lo = 0;

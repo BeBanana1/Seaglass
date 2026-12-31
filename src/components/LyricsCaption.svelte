@@ -2,7 +2,13 @@
      the messages shown at the same place stack above it (`--lyrics-room`, `app.css`). -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { captionRoom, followLine, followLyrics, lyrics } from "../lib/stores/lyrics.svelte";
+  import {
+    captionRoom,
+    followLine,
+    followLyrics,
+    lyrics,
+    syncedLines,
+  } from "../lib/stores/lyrics.svelte";
   import { pageShown } from "../lib/stores/player.svelte";
   import { t } from "../lib/i18n.svelte";
 
@@ -17,11 +23,13 @@
 
   // Nothing is asked for while nobody looks: minimized, or behind the mini player.
   followLyrics(pageShown);
-  const lines = $derived(lyrics.found?.text.kind === "synced" ? lyrics.found.text.lines : null);
+  const lines = $derived(syncedLines());
   let active = $state(-1);
-  $effect(() => {
-    if (!lines) return;
-    return followLine(lines, (line) => (active = line));
+  // `pre`: the line is known before it is drawn, or a new track would first show the one at the
+  // place reached in the track before.
+  $effect.pre(() => {
+    if (!lines) active = -1;
+    else if (pageShown()) return followLine(lines, (line) => (active = line));
   });
   /** Empty before the first line and during an instrumental passage. */
   const words = $derived(lines?.[active]?.text ?? "");

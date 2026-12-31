@@ -455,7 +455,9 @@
     }}
   />
 {/if}
-{#if captioned && !shell.nowPlayingOpen}
+<!-- Not during a blind test, like the cover in the sidebar: the track is known again as soon as a
+     round is revealed. `captioned` stays, or the end of the lists would move. -->
+{#if captioned && !blindTest && !shell.nowPlayingOpen}
   <LyricsCaption
     queueOpen={shell.queueOpen}
     onOpen={() => {

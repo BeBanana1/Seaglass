@@ -5,7 +5,8 @@ const mocks = vi.hoisted(() => ({ lyrics: vi.fn() }));
 vi.mock("../ipc", () => ({ commands: mocks, events: {} }));
 
 const { player } = await import("./player.svelte");
-const { captionRoom, lineAt, loadLyrics, lyrics, lyricsGiveWay } = await import("./lyrics.svelte");
+const { captionRoom, lineAt, loadLyrics, lyrics, lyricsGiveWay, syncedLines } =
+  await import("./lyrics.svelte");
 
 const some = (trackId: number) => ({ trackId }) as Lyrics;
 const of = (trackId: number, kind: "synced" | "plain") =>
@@ -158,6 +159,20 @@ describe("room of the line above the player bar (#474)", () => {
     answer().resolve(null);
     await loading;
     expect(captionRoom(true)).toBe(false);
+  });
+
+  it("shows the lines of the current track only", async () => {
+    const first = of(1, "synced");
+    await plays(1, first);
+    expect(syncedLines()).toBe(first.text.kind === "synced" ? first.text.lines : undefined);
+    // Hidden window: the track changes and nobody asks for the next lyrics.
+    player.currentTrackId = 2;
+    expect(lyrics.found).toEqual(first);
+    expect(syncedLines()).toBeNull();
+    await plays(2, of(2, "plain"));
+    expect(syncedLines()).toBeNull();
+    await plays(3, null);
+    expect(syncedLines()).toBeNull();
   });
 
   it("goes with the track (end of the queue, blind test) and on an error", async () => {
