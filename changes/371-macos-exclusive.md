@@ -1,2 +1,0 @@
-- macOS: exclusive mode, in Settings › Playback once an output device is chosen: Seaglass reserves the device and sets it to the rate of each track, without going through the macOS mixer. New and not tried on an external DAC yet: tell us how it goes (#371).
-- Windows: switching to an output whose own settings are in shared mode no longer opens it in exclusive mode for a moment (#371).

@@ -1,1 +1,0 @@
-- Desktop: in the header, a click on the name Seaglass opens Home, and a click on the version number opens Settings › About (#484).

@@ -15,6 +15,35 @@ Linux and macOS) and is only shown there; without a prefix, it applies to all. `
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`; up to 0.5.238, the
 versions without it are intermediate ones, included in the next published version.
 
+## 0.9.0 (published 2026-12-31)
+
+- Desktop: with several Discord accounts open on the computer, choose which ones show what you're playing, in Settings › Connections. Only the first account found shows it at first, the others stay off until you turn them on (#498).
+- Desktop: the current line of the lyrics can show above the player bar, on every page. A click on it opens the full lyrics. Off by default, in Settings › Appearance or from the command palette (#474).
+- Desktop: the Discord presence now reaches every Discord app signed in to your account, instead of only the first app found. With several of them, or another tool that connects to Discord, it could stay invisible, and come back after a restart (#493).
+- Click the cover on an album page to see it large, then click again to zoom in on its details (#494).
+- Desktop: the cover in "Now playing" enlarges the same way (#494).
+- The frame shown when hovering a release in the feed surrounds its type and date instead of cutting through them (#487).
+- Desktop: playlist folders are managed from the library tree of the sidebar: "New folder…" next to Playlists, rename or delete with a right click, and drag a playlist onto a folder to file it there, or onto "Playlists" to take it out (#469).
+- "Undo" in the message after moving a playlist to a folder or out of it (#469).
+- Desktop: "Library" opens as a tree in the sidebar: its tabs, your playlist folders and your playlists, one click away. Closed by default, and found as you left it at the next launch (#469).
+- Deleting a playlist or a folder opened from the sidebar no longer stays on a page that does not exist anymore (#469).
+- Desktop: in the header, a click on the name Seaglass opens Home, and a click on the version number opens Settings › About (#484).
+- macOS: exclusive mode, in Settings › Playback once an output device is chosen: Seaglass reserves the device and sets it to the rate of each track, without going through the macOS mixer. New and not tried on an external DAC yet: tell us how it goes (#371).
+- Windows: switching to an output whose own settings are in shared mode no longer opens it in exclusive mode for a moment (#371).
+- chore: `pnpm demo:app` runs the real app on an invented catalog, without an account or sound.
+- Desktop: the cover of the current track can move to the bottom of the sidebar, much larger. Off by default, in Settings › Appearance (#470).
+- Desktop: "Now playing" reopens with the panel you left open, lyrics or queue. On a track without lyrics, the lyrics panel makes way for the usual layout and comes back with the next track that has some (#473).
+- Suggestions can be turned on in a mix, a radio or an album played in order: the choice is for that list only, and the next one starts without (#475).
+- A track that plays as a suggestion now says so: a badge and the list it was suggested in on "Now playing", and a small icon in the player bar, the mini player and driving mode (#476).
+- Desktop: the mini player can show the lyrics, with a button next to the heart. They open under the controls, or above them when there is no room below (#477).
+- Linux: the mini player has its intended size, it was too tall (#477).
+- Desktop: the settings are a single gear icon at the top right. "Settings" leaves the sidebar and "About" the header: it is the last tab of the settings (#466).
+- Desktop: one search instead of two, in the middle of the header. Its last row, "See all results for …", opens the full Search page with what you typed (#467).
+- Desktop: icons in front of Home, Feed and Library in the sidebar (#468).
+- Desktop: the buttons on the right of the player bar no longer cover the end of the progress bar and the duration, whatever the size of the window. The audio format is now above them, also in a small window, and the playback buttons stay in the middle more often (#471).
+- Solid Previous and Next buttons, larger Shuffle and Repeat, and a speech bubble instead of a microphone for the lyrics (#472).
+- Android: a gear instead of sliders for the settings (#466).
+
 ## 0.8.0 (published 2026-12-29)
 
 - Jam: a vote to skip that arrives just as the track ends no longer skips the next one, a vote that failed can be cast again, and asking for fewer votes counts those already cast (#457).

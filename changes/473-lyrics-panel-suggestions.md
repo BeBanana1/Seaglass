@@ -1,3 +1,0 @@
-- Desktop: "Now playing" reopens with the panel you left open, lyrics or queue. On a track without lyrics, the lyrics panel makes way for the usual layout and comes back with the next track that has some (#473).
-- Suggestions can be turned on in a mix, a radio or an album played in order: the choice is for that list only, and the next one starts without (#475).
-- A track that plays as a suggestion now says so: a badge and the list it was suggested in on "Now playing", and a small icon in the player bar, the mini player and driving mode (#476).
