@@ -1,6 +1,7 @@
 //! Discord's local IPC: named pipe `\\.\pipe\discord-ipc-<n>` on Windows, Unix socket elsewhere.
 //! Frames are `opcode (u32 LE) + length (u32 LE) + JSON`.
 
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -9,7 +10,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 const OP_HANDSHAKE: u32 = 0;
-const OP_FRAME: u32 = 1;
+pub(super) const OP_FRAME: u32 = 1;
 const OP_CLOSE: u32 = 2;
 const OP_PING: u32 = 3;
 const OP_PONG: u32 = 4;
@@ -57,39 +58,45 @@ pub type Pipe = tokio::net::windows::named_pipe::NamedPipeClient;
 #[cfg(unix)]
 pub type Pipe = tokio::net::UnixStream;
 
-/// Several clients may be running, each with its own pipe.
+/// Several clients may be running, each with its own pipe: the first free number when it starts.
 const PIPES: std::ops::Range<u8> = 0..10;
 
-/// First Discord pipe that answers. A pipe that opens but fails the handshake (a stale socket, a
-/// client still starting) does not end the scan (#269).
-pub async fn open(client_id: &str) -> Result<Connection<Pipe>, IpcError> {
-    let mut last = IpcError::Closed;
-    for address in addresses() {
-        match open_pipe(&address).await {
-            Ok(pipe) => match Connection::handshake(pipe, client_id).await {
-                Ok(conn) => return Ok(conn),
-                Err(e) => last = e,
-            },
-            Err(e) => last = IpcError::Io(e),
-        }
-    }
-    Err(last)
+/// Connection to the Discord client listening at `address`.
+pub async fn open(address: &Path, client_id: &str) -> Result<Connection<Pipe>, IpcError> {
+    Connection::handshake(open_pipe(address).await?, client_id).await
 }
 
+/// Where a Discord client may be listening, whether there is one or not.
 #[cfg(windows)]
-fn addresses() -> Vec<String> {
+pub fn addresses() -> Vec<PathBuf> {
     PIPES
-        .map(|i| format!(r"\\.\pipe\discord-ipc-{i}"))
+        .map(|i| PathBuf::from(format!(r"\\.\pipe\discord-ipc-{i}")))
         .collect()
 }
 
+/// Sockets of the Discord clients. One may be left over from a client that is gone.
 #[cfg(unix)]
-fn addresses() -> Vec<String> {
+pub fn addresses() -> Vec<PathBuf> {
     let dir = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]
         .iter()
         .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
         .unwrap_or_else(|| "/tmp".to_owned());
-    sockets(&dir)
+    existing(&sockets(&dir))
+}
+
+/// The sockets that exist, each once: the usual place is often made a link to the one of the
+/// Flatpak sandbox, and the same Discord would get the presence twice (#493).
+#[cfg(unix)]
+fn existing(sockets: &[String]) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for socket in sockets {
+        if let Ok(path) = std::fs::canonicalize(socket)
+            && !found.contains(&path)
+        {
+            found.push(path);
+        }
+    }
+    found
 }
 
 /// Sockets of a Discord installed as usual, then from Flatpak and Snap, whose sandbox gives them a
@@ -103,12 +110,12 @@ fn sockets(dir: &str) -> Vec<String> {
 }
 
 #[cfg(windows)]
-async fn open_pipe(address: &str) -> std::io::Result<Pipe> {
+async fn open_pipe(address: &Path) -> std::io::Result<Pipe> {
     tokio::net::windows::named_pipe::ClientOptions::new().open(address)
 }
 
 #[cfg(unix)]
-async fn open_pipe(address: &str) -> std::io::Result<Pipe> {
+async fn open_pipe(address: &Path) -> std::io::Result<Pipe> {
     Pipe::connect(address).await
 }
 
@@ -193,7 +200,7 @@ fn message(payload: &Value) -> String {
         .to_owned()
 }
 
-fn encode(op: u32, payload: &Value) -> Vec<u8> {
+pub(super) fn encode(op: u32, payload: &Value) -> Vec<u8> {
     let body = payload.to_string().into_bytes();
     let mut out = Vec::with_capacity(8 + body.len());
     out.extend_from_slice(&op.to_le_bytes());
@@ -202,7 +209,7 @@ fn encode(op: u32, payload: &Value) -> Vec<u8> {
     out
 }
 
-async fn read_frame<R: AsyncRead + Unpin>(read: &mut R) -> std::io::Result<Frame> {
+pub(super) async fn read_frame<R: AsyncRead + Unpin>(read: &mut R) -> std::io::Result<Frame> {
     let mut header = [0u8; 8];
     read.read_exact(&mut header).await?;
     let op = u32::from_le_bytes([header[0], header[1], header[2], header[3]]);
@@ -278,6 +285,20 @@ mod tests {
             "/run/user/1000/app/com.discordapp.Discord/discord-ipc-0"
         );
         assert_eq!(sockets[29], "/run/user/1000/snap.discord/discord-ipc-9");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_to_another_socket_counts_once() {
+        let dir = std::env::temp_dir().join(format!("seaglass-links-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = |name: &str| dir.join(name).to_str().unwrap().to_owned();
+        std::fs::write(path("sandbox"), "").unwrap();
+        std::os::unix::fs::symlink(path("sandbox"), path("usual")).unwrap();
+        let found = existing(&[path("usual"), path("missing"), path("sandbox")]);
+        let sandbox = std::fs::canonicalize(path("sandbox")).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(found, [sandbox]);
     }
 
     #[tokio::test]
