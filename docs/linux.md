@@ -16,7 +16,7 @@ Status: the AppImage is built and published alongside Windows and Android (`pnpm
 | Sign-in | WebView2 window, redirect intercepted | system browser, redirect address pasted into the app (see below) |
 | Media controls | SMTC | MPRIS (`integrations/mpris/`, `zbus` 5, gitea#312; details in [`system.md`](system.md)) |
 | Notifications | WinRT toast | `org.freedesktop.Notifications` over D-Bus (`integrations/notify/dbus.rs`, gitea#435) |
-| Discord presence | Windows named pipe | `$XDG_RUNTIME_DIR/discord-ipc-<n>` (plus `/tmp`, XDG config/cache/runtime dirs, gitea#215) |
+| Discord presence | Windows named pipe | `$XDG_RUNTIME_DIR/discord-ipc-<n>` (`$TMPDIR` or `/tmp` without that variable, gitea#215), plus the Flatpak and Snap directories in it (#459); every socket that answers, a link to another one counting once (#493) |
 | Updates | signed NSIS installer | signed AppImage (`latest.json`, gitea#314) |
 | Tokens | Credential Manager (`windows-native`) | Secret Service (`sync-secret-service` + `crypto-rust`, a Linux-target-only dependency in `Cargo.toml`): needs a keyring (GNOME Keyring, KWallet). Without a backend, `keyring` 3 falls back to an **in-memory** store and the session is lost on close: that was the case before (gitea#17). With no service available, sign-in fails with an error instead of silently losing the session. `secret-service` and `zbus` 4 appear in `Cargo.lock` through an optional `keyring` feature, without being compiled |
 
