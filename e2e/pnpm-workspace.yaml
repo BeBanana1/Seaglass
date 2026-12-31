@@ -9,6 +9,8 @@ allowBuilds:
 # cheerio (from webdriverio) is left out ("-"): only `getHTML` loads it, which the suite does not use,
 # and it keeps asking for versions of parse5, css-what and domutils affected by advisories (#288,
 # then GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr), whose fixed versions break it.
+# @wdio/config 10 still asks for glob 14, affected by GHSA-ph72-6qx5-m2gq, only fixed in 15.
 overrides:
+  glob: ^15.0.5
   readdir-glob: ^4.0.0
   cheerio: "-"
