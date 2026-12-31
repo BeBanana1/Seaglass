@@ -1,1 +1,0 @@
-- Desktop: the cover of the current track can move to the bottom of the sidebar, much larger. Off by default, in Settings › Appearance (#470).

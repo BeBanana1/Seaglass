@@ -1,2 +1,0 @@
-- Desktop: "Library" opens as a tree in the sidebar: its tabs, your playlist folders and your playlists, one click away. Closed by default, and found as you left it at the next launch (#469).
-- Deleting a playlist or a folder opened from the sidebar no longer stays on a page that does not exist anymore (#469).
