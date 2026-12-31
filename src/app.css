@@ -38,6 +38,8 @@
 :root {
   --album: #4f95b0;
   --player-height: 88px;
+  /* Taken above the player bar by the current line of the lyrics (#474), for what floats there. */
+  --lyrics-room: 0px;
   /* For the near-greys of `oklch` mixes: the other color's hue is kept (docs/themes.md, "Other
      engines"). Through a variable, because the CSS minifier turns a bare `none` into 0, red. */
   --no-hue: none;
@@ -64,6 +66,12 @@
   --label-tracking: normal;
   --meta-family: var(--font-ui);
   --motion-fast: 0.15s;
+}
+
+/* `LyricsCaption`: its two rows and a gap, whatever the line, so that nothing above it moves from one
+   line to the next. */
+:root[data-lyrics-room] {
+  --lyrics-room: calc(var(--shell-gap) + 63px);
 }
 
 /* --- Seaglass: translucent panels over the blurred cover ------------------------- */

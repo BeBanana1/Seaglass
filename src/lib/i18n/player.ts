@@ -116,6 +116,7 @@ export const fr = {
   lyricsError: "Paroles indisponibles pour le moment.",
   lyricsNone: "Pas de paroles pour ce titre.",
   lyricsCredit: (provider: string) => `Paroles : ${provider}`,
+  lyricsCaptionOpen: "Ouvrir les paroles dans « En lecture »",
 };
 
 export const en: typeof fr = {
@@ -226,4 +227,5 @@ export const en: typeof fr = {
   lyricsError: "Lyrics unavailable right now.",
   lyricsNone: "No lyrics for this track.",
   lyricsCredit: (provider: string) => `Lyrics: ${provider}`,
+  lyricsCaptionOpen: 'Open the lyrics in "Now playing"',
 };

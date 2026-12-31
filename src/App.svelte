@@ -14,7 +14,7 @@
   import { loadFolders } from "./lib/stores/folders.svelte";
   import { loadLibrary } from "./lib/stores/library.svelte";
   import { loadLibraryTree } from "./lib/stores/libraryTree.svelte";
-  import { initUi, ui } from "./lib/stores/ui.svelte";
+  import { initUi, openLyricsPanel, ui } from "./lib/stores/ui.svelte";
   import { initActions, runAction, setActionContext } from "./lib/actions";
   import { togglePalette } from "./lib/stores/palette.svelte";
   import CommandPalette from "./components/CommandPalette.svelte";
@@ -69,6 +69,7 @@
   import Backdrop from "./components/backdrops/Backdrop.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import PlayerBar from "./components/PlayerBar.svelte";
+  import LyricsCaption from "./components/LyricsCaption.svelte";
   import BottomNav from "./components/BottomNav.svelte";
   import MiniPlayer from "./components/MiniPlayer.svelte";
   import SelectionBar from "./components/SelectionBar.svelte";
@@ -199,6 +200,9 @@
     return inSidebar ? album : null;
   });
 
+  /** Desktop: the current line of the lyrics above the player bar (#474). */
+  const captioned = $derived(ui.settings.lyricsCaption && shell.signedIn && !platform.mobile);
+
   // Animated backgrounds (Acidwave) only move during playback.
   $effect(() => {
     document.documentElement.dataset.playing = String(player.playing);
@@ -246,7 +250,7 @@
 <EggLayer />
 <EndCard />
 
-<div class="shell" class:mobile={platform.mobile}>
+<div class="shell" class:mobile={platform.mobile} class:captioned>
   <header>
     <!-- gitea#399: searching "seaglass" sends a wave across the header once. -->
     {#if eggs.search === "seaglass"}<span class="egg-wave" aria-hidden="true">
@@ -448,6 +452,15 @@
     onOpen={(target) => {
       shell.driveOpen = false;
       if (JSON.stringify(target) !== JSON.stringify(current())) go(target);
+    }}
+  />
+{/if}
+{#if captioned && !shell.nowPlayingOpen}
+  <LyricsCaption
+    queueOpen={shell.queueOpen}
+    onOpen={() => {
+      openLyricsPanel();
+      shell.nowPlayingOpen = true;
     }}
   />
 {/if}
@@ -807,6 +820,16 @@
   main {
     overflow: auto;
     min-height: 0;
+  }
+
+  /* The last rows of a page can be scrolled above the lyrics (#474). As long as the option is on,
+     whatever plays: the end of a list must not move at each track. */
+  .shell.captioned {
+    --caption-end: 72px;
+  }
+
+  .shell.captioned main {
+    padding-bottom: var(--caption-end);
   }
 
   .nav,

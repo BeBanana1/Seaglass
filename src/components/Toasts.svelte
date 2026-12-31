@@ -19,12 +19,12 @@
 </div>
 
 <style>
-  /* Centered just above the player bar (gitea#150), above "Now playing"
-     (z-index 50) and the update (55), below the context menu (100). */
+  /* Centered just above the player bar (gitea#150), or above the lyrics when they show there (#474);
+     above "Now playing" (z-index 50) and the update (55), below the context menu (100). */
   .stack {
     position: fixed;
     left: 50%;
-    bottom: calc(var(--player-height) + var(--shell-gap) + 12px);
+    bottom: calc(var(--player-height) + var(--shell-gap) + 12px + var(--lyrics-room));
     z-index: 60;
     display: flex;
     flex-direction: column;

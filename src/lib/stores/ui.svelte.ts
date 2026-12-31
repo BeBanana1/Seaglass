@@ -45,6 +45,7 @@ export const ui = $state<{
     remoteVolumeKeys: false,
     showNextTrack: false,
     sidebarCover: false,
+    lyricsCaption: false,
     nowPlayingPanel: null,
     libraryTree: { open: false, playlists: false, folders: [] },
   },
@@ -299,12 +300,25 @@ export function setSidebarCover(sidebarCover: boolean) {
   return updateUiSettings({ sidebarCover });
 }
 
+/** The current line of the lyrics above the player bar (#474, desktop). */
+export function setLyricsCaption(lyricsCaption: boolean) {
+  return updateUiSettings({ lyricsCaption });
+}
+
 /** Opens or closes the panels of "Now playing", which come back at the next launch (#473, desktop).
  *  A refused save only means that they will not. */
 export async function setNowPlayingPanel(nowPlayingPanel: NowPlayingPanel | null) {
   ui.nowPlayingPanel = nowPlayingPanel;
   if (platform.mobile) return;
   await updateUiSettings({ nowPlayingPanel }).catch((e) => console.warn("panel not saved", e));
+}
+
+/** The lyrics in "Now playing", beside the queue if it was open there (#474). */
+export function openLyricsPanel() {
+  const panel = ui.nowPlayingPanel;
+  if (panel === "lyrics" || panel === "both") return;
+  // `both` shows the lyrics alone when the window is too narrow for two panels.
+  void setNowPlayingPanel(panel === "queue" ? "both" : "lyrics");
 }
 
 /** What is open in the library tree of the sidebar (#469, desktop). */

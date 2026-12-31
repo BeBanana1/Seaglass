@@ -1,9 +1,9 @@
 // Lyrics of the current track (gitea#5), read once for every place that needs them (#473).
 
 import { untrack } from "svelte";
-import { commands, type Lyrics, type TrackId } from "../ipc";
-import { player } from "./player.svelte";
-import { remoteControl } from "./remoteControl.svelte";
+import { commands, type LyricLine, type Lyrics, type TrackId } from "../ipc";
+import { followPosition, player } from "./player.svelte";
+import { followRemotePosition, remoteControl } from "./remoteControl.svelte";
 
 class LyricsStore {
   /** Track they were last asked for. */
@@ -55,6 +55,38 @@ export function followLyrics(wanted: () => boolean = () => true) {
       followers--;
     };
   });
+}
+
+/** Last line started at `ms` (binary search), -1 before the first. */
+export function lineAt(lines: { timeMs: number }[], ms: number): number {
+  let lo = 0;
+  let hi = lines.length - 1;
+  let found = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (lines[mid].timeMs <= ms) {
+      found = mid;
+      lo = mid + 1;
+    } else hi = mid - 1;
+  }
+  return found;
+}
+
+/** Gives `cb` the index of the line being sung, over and over while playback advances. To be called
+ *  in an `$effect`, like `followPosition`. */
+export function followLine(lines: LyricLine[], cb: (index: number) => void) {
+  const follow = remoteControl.isComputer ? followRemotePosition : followPosition;
+  // 10 Hz: the line changes at most 100 ms after its timestamp.
+  return follow((p) => cb(lineAt(lines, p * 1000)), 10);
+}
+
+/** Whether the line above the player bar (#474) keeps its room: the track has synced lyrics. While
+ *  they load, it stays as it `was`, or the messages above it would go down and up at each track. */
+export function captionRoom(was: boolean): boolean {
+  const id = lyricsTrack();
+  if (id === null) return false;
+  if (lyrics.trackId !== id || lyrics.status === "loading") return was;
+  return lyrics.status === "ready" && lyrics.found?.text.kind === "synced";
 }
 
 /** Whether the lyrics panel of "Now playing" gives way to the usual layout (#473): the track has

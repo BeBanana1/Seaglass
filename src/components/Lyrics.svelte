@@ -3,13 +3,13 @@
   // interpolated position (like the progress bar) and stays centered; click = go to the line.
   // Without timestamps: plain text.
   import { commands } from "../lib/ipc";
-  import { followLyrics, lyrics as store, lyricsTrack } from "../lib/stores/lyrics.svelte";
-  import { followPosition } from "../lib/stores/player.svelte";
   import {
-    followRemotePosition,
-    remoteControl,
-    sendRemote,
-  } from "../lib/stores/remoteControl.svelte";
+    followLine,
+    followLyrics,
+    lyrics as store,
+    lyricsTrack,
+  } from "../lib/stores/lyrics.svelte";
+  import { remoteControl, sendRemote } from "../lib/stores/remoteControl.svelte";
   import { t } from "../lib/i18n.svelte";
 
   let {
@@ -39,31 +39,11 @@
     manualUntil = 0;
   });
 
-  /** Last line started at `ms` (binary search), -1 before the first. */
-  function lineAt(lines: { timeMs: number }[], ms: number): number {
-    let lo = 0;
-    let hi = lines.length - 1;
-    let found = -1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      if (lines[mid].timeMs <= ms) {
-        found = mid;
-        lo = mid + 1;
-      } else hi = mid - 1;
-    }
-    return found;
-  }
-
   // Frame loop only during playback (gitea#88); restarted when the lyrics arrive.
   $effect(() => {
     const lines = synced;
     if (!lines) return;
-    const follow = remoteControl.isComputer ? followRemotePosition : followPosition;
-    // 10 Hz: the line changes at most 100 ms after its timestamp.
-    return follow((p) => {
-      const next = lineAt(lines, p * 1000);
-      if (next !== active) active = next;
-    }, 10);
+    return followLine(lines, (line) => (active = line));
   });
 
   // Keeps the current line centered, unless the user scrolls by themselves.

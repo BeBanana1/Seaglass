@@ -1,0 +1,1 @@
+- Desktop: the current line of the lyrics can show above the player bar, on every page. A click on it opens the full lyrics. Off by default, in Settings › Appearance or from the command palette (#474).

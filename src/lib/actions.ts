@@ -26,7 +26,7 @@ import {
   type Route,
   type SettingsSection,
 } from "./stores/nav.svelte";
-import { setTheme, stepZoom, ui } from "./stores/ui.svelte";
+import { setLyricsCaption, setTheme, stepZoom, ui } from "./stores/ui.svelte";
 import { toggleFullscreen } from "./stores/window.svelte";
 import { pushToast } from "./stores/toasts.svelte";
 import { playbackSettingsChanged } from "./stores/palette.svelte";
@@ -363,6 +363,14 @@ export const ACTIONS: Action[] = [
     shortcut: () => shortcutLabel("mini"),
     available: () => session() && desktop(),
     run: () => commands.openMiniPlayer(),
+  },
+  {
+    id: "window.lyricsCaption",
+    group: "window",
+    label: () => (ui.settings.lyricsCaption ? a().lyricsCaptionOff : a().lyricsCaptionOn),
+    keywords: ["lyrics", "paroles", "subtitles", "sous-titres"],
+    available: () => session() && desktop(),
+    run: () => setLyricsCaption(!ui.settings.lyricsCaption),
   },
   {
     id: "window.fullscreen",

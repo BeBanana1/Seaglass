@@ -58,6 +58,8 @@ export let ui: UiSettings = {
   showNextTrack: params.has("nexttrack"),
   // `?sidebarcover=1`: the cover of the current track in the sidebar (#470).
   sidebarCover: params.has("sidebarcover"),
+  // `?lyricscaption=1`: the current line of the lyrics above the player bar (#474).
+  lyricsCaption: params.has("lyricscaption"),
   // `?tree=1`: library tree of the sidebar open, down to the folder of `?folders=1` (#469).
   libraryTree: {
     open: params.has("tree"),
@@ -78,6 +80,7 @@ const DEMO_UI_FIELDS = [
   ["zoom", "zoom"],
   ["showNextTrack", "nexttrack"],
   ["sidebarCover", "sidebarcover"],
+  ["lyricsCaption", "lyricscaption"],
   ["libraryTree", "tree"],
 ] as const;
 if (__DEMO__) {

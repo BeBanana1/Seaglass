@@ -95,6 +95,10 @@ showNextTrack: boolean,
  */
 sidebarCover: boolean, 
 /**
+ * Desktop (#474): the current line of the lyrics above the player bar. Off by default.
+ */
+lyricsCaption: boolean, 
+/**
  * Desktop (#473): panels open in "Now playing", as they were left. None by default.
  */
 nowPlayingPanel: NowPlayingPanel | null, 

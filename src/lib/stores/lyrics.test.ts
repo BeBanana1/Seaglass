@@ -5,9 +5,11 @@ const mocks = vi.hoisted(() => ({ lyrics: vi.fn() }));
 vi.mock("../ipc", () => ({ commands: mocks, events: {} }));
 
 const { player } = await import("./player.svelte");
-const { loadLyrics, lyrics, lyricsGiveWay } = await import("./lyrics.svelte");
+const { captionRoom, lineAt, loadLyrics, lyrics, lyricsGiveWay } = await import("./lyrics.svelte");
 
 const some = (trackId: number) => ({ trackId }) as Lyrics;
+const of = (trackId: number, kind: "synced" | "plain") =>
+  ({ trackId, text: { kind, lines: [] } }) as unknown as Lyrics;
 
 /** Answers `lyrics` when told to. */
 function later() {
@@ -110,5 +112,61 @@ describe("lyrics panel of a track without lyrics (#473)", () => {
     expect(lyricsGiveWay(false, 1)).toBe(false);
     await plays(2, null);
     expect(lyricsGiveWay(false, 1)).toBe(true);
+  });
+});
+
+describe("lineAt", () => {
+  const lines = [{ timeMs: 1000 }, { timeMs: 2000 }, { timeMs: 2000 }, { timeMs: 5000 }];
+
+  it("gives the last line started", () => {
+    expect(lineAt(lines, 1000)).toBe(0);
+    expect(lineAt(lines, 1999)).toBe(0);
+    expect(lineAt(lines, 4999)).toBe(2);
+    expect(lineAt(lines, 60_000)).toBe(3);
+  });
+
+  it("gives none before the first line, nor without lines", () => {
+    expect(lineAt(lines, 999)).toBe(-1);
+    expect(lineAt([], 1000)).toBe(-1);
+  });
+});
+
+describe("room of the line above the player bar (#474)", () => {
+  async function plays(id: number, answer: Lyrics | null) {
+    player.currentTrackId = id;
+    mocks.lyrics.mockResolvedValueOnce(answer);
+    await loadLyrics(id);
+  }
+
+  it("is only kept for synced lyrics", async () => {
+    await plays(1, of(1, "synced"));
+    expect(captionRoom(false)).toBe(true);
+    await plays(2, of(2, "plain"));
+    expect(captionRoom(true)).toBe(false);
+    await plays(3, null);
+    expect(captionRoom(true)).toBe(false);
+  });
+
+  it("stays as it was while the next track loads", async () => {
+    await plays(1, of(1, "synced"));
+    // The track changed, nothing was asked for yet.
+    player.currentTrackId = 2;
+    for (const was of [true, false]) expect(captionRoom(was)).toBe(was);
+    const answer = later();
+    const loading = loadLyrics(2);
+    for (const was of [true, false]) expect(captionRoom(was)).toBe(was);
+    answer().resolve(null);
+    await loading;
+    expect(captionRoom(true)).toBe(false);
+  });
+
+  it("goes with the track (end of the queue, blind test) and on an error", async () => {
+    await plays(1, of(1, "synced"));
+    player.currentTrackId = null;
+    expect(captionRoom(true)).toBe(false);
+    player.currentTrackId = 2;
+    mocks.lyrics.mockRejectedValueOnce("offline");
+    await loadLyrics(2);
+    expect(captionRoom(true)).toBe(false);
   });
 });

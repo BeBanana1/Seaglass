@@ -14,7 +14,7 @@
   .demo-banner {
     position: fixed;
     right: 16px;
-    bottom: calc(var(--player-height) + 16px);
+    bottom: calc(var(--player-height) + 16px + var(--lyrics-room));
     z-index: 50;
     display: flex;
     align-items: center;

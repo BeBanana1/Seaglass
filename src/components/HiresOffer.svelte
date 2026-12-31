@@ -45,7 +45,7 @@
 <style>
   .hires-offer {
     position: absolute;
-    bottom: calc(100% + 10px);
+    bottom: calc(100% + 10px + var(--lyrics-room));
     left: 18px;
     z-index: 5;
     display: flex;

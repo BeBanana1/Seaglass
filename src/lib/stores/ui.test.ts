@@ -28,6 +28,7 @@ const {
   setAccent,
   setContentFilter,
   toggleFavoriteTheme,
+  openLyricsPanel,
   setNowPlayingPanel,
   setLibraryTree,
   reloadAccountSettings,
@@ -197,6 +198,18 @@ describe("panels of Now playing (#473)", () => {
     await setNowPlayingPanel("queue");
     expect(ui.nowPlayingPanel).toBe("queue");
     expect(mocks.setUiSettings).toHaveBeenCalledTimes(2);
+  });
+
+  it("show the lyrics from the line above the player bar, and keep the queue (#474)", () => {
+    openLyricsPanel();
+    expect(ui.nowPlayingPanel).toBe("lyrics");
+    ui.nowPlayingPanel = "queue";
+    openLyricsPanel();
+    expect(ui.nowPlayingPanel).toBe("both");
+    mocks.setUiSettings.mockClear();
+    openLyricsPanel();
+    expect(ui.nowPlayingPanel).toBe("both");
+    expect(mocks.setUiSettings).not.toHaveBeenCalled();
   });
 
   it("open even if the choice cannot be saved", async () => {
