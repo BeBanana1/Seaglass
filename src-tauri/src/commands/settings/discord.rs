@@ -30,12 +30,13 @@ pub async fn discord_accounts(
     Ok(accounts.list())
 }
 
-/// Shows the presence on an account, or stops; returns the list after the change.
+/// Shows the presence on an account, or stops. The page gets the list like any other change, by the
+/// event: returned here too, it could arrive after a newer one.
 #[tauri::command]
 pub async fn set_discord_account(
     accounts: State<'_, Arc<Accounts>>,
     id: String,
     on: bool,
-) -> CmdResult<Vec<DiscordAccount>> {
+) -> CmdResult<()> {
     accounts.set(&id, on).await
 }

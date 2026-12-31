@@ -132,7 +132,7 @@ async fn client(
             return;
         }
     };
-    accounts.seen(conn.user()).await;
+    accounts.seen(conn.user().clone()).await;
     let mut accounts = accounts.subscribe();
     // Which account it is stays out of the log, but not why nothing shows.
     let off = !accounts::is_on(&accounts.borrow(), &conn.user().id);
@@ -385,14 +385,16 @@ mod tests {
         let (_tx, mut state) = watch::channel(Some(playing(PlaybackStatus::Playing)));
         let (accounts, mut watched) = watch::channel(vec![account(true)]);
         let received = async {
-            ipc::read_frame(&mut discord).await.unwrap();
-            for (on, details) in [(true, "Billie Jean"), (false, ""), (true, "Billie Jean")] {
-                accounts.send_replace(vec![account(on)]);
-                let frame = ipc::read_frame(&mut discord).await.unwrap();
-                let activity = &frame.payload["args"]["activity"];
-                assert_eq!(activity["details"].as_str().unwrap_or_default(), details);
-                assert_eq!(activity.is_null(), !on);
-            }
+            let _handshake = ipc::read_frame(&mut discord).await.unwrap();
+            let mut activity = async || {
+                let mut frame = ipc::read_frame(&mut discord).await.unwrap();
+                frame.payload["args"]["activity"].take()
+            };
+            assert_eq!(activity().await["details"], "Billie Jean");
+            accounts.send_replace(vec![account(false)]);
+            assert!(activity().await.is_null());
+            accounts.send_replace(vec![account(true)]);
+            assert_eq!(activity().await["details"], "Billie Jean");
         };
         tokio::select! {
             _ = session(&mut conn, &mut state, &mut watched, Duration::ZERO) => panic!("ended"),

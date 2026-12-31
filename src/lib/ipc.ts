@@ -676,9 +676,8 @@ export const commands = {
   /** Desktop only: Discord accounts seen on this computer (#498); the changes arrive through
    * `discord-accounts`. */
   discordAccounts: () => invoke<DiscordAccount[]>("discord_accounts"),
-  /** Shows the presence on an account, or stops; returns the list after the change. */
-  setDiscordAccount: (id: string, on: boolean) =>
-    invoke<DiscordAccount[]>("set_discord_account", { id, on }),
+  /** Shows the presence on an account, or stops; the new list arrives through the event. */
+  setDiscordAccount: (id: string, on: boolean) => invoke<void>("set_discord_account", { id, on }),
   /** Outputs that exclusive mode can be offered for (gitea#245, gitea#17, #371). */
   exclusiveSupport: () => invoke<ExclusiveSupport>("exclusive_support"),
   /** Returns the state read again after the change. */

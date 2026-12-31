@@ -19,7 +19,8 @@ let discordAccounts: DiscordAccount[] =
   params.get("discord") === "accounts"
     ? [
         { id: "1", name: "Sam", username: "sam.listens", on: true },
-        { id: "2", name: "Sam (Office)", username: "sam.office", on: false },
+        // Same display name: only the username tells them apart.
+        { id: "2", name: "Sam", username: "sam.office", on: false },
         { id: "3", name: "arRPC", username: "arrpc", on: false },
       ]
     : [];
@@ -285,8 +286,10 @@ export const settingsHandlers: Handlers = {
   autostart_enabled: () => autostart,
   discord_available: () => true,
   discord_accounts: () => discordAccounts,
-  set_discord_account: ({ id, on }) =>
-    (discordAccounts = discordAccounts.map((a) => (a.id === id ? { ...a, on: Boolean(on) } : a))),
+  set_discord_account: ({ id, on }) => {
+    discordAccounts = discordAccounts.map((a) => (a.id === id ? { ...a, on: Boolean(on) } : a));
+    emit("discord-accounts", discordAccounts);
+  },
   lastfm_available: () => true,
   exclusive_support: () => (params.get("platform") === "macos" ? "chosenDevice" : "anyDevice"),
   global_shortcuts_status: () => ({

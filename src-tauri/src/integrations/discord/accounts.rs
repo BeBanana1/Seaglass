@@ -123,8 +123,18 @@ impl Accounts {
         self.list.subscribe()
     }
 
-    /// A client is signed in to this account.
-    pub async fn seen(&self, user: &User) {
+    /// A client is signed in to this account. In a task of its own, which goes on without its caller:
+    /// turning the presence off stops the clients, and stopped halfway, the account would be saved
+    /// without being in the list, or saved after a later choice.
+    pub async fn seen(self: &Arc<Self>, user: User) {
+        let accounts = Arc::clone(self);
+        let adding = tokio::spawn(async move { accounts.add(&user).await });
+        if let Err(e) = adding.await {
+            tracing::warn!("Discord accounts not updated: {e}");
+        }
+    }
+
+    async fn add(&self, user: &User) {
         let _turn = self.changing.lock().await;
         let mut list = self.list();
         if !note(&mut list, user) {
@@ -137,9 +147,8 @@ impl Accounts {
         self.list.send_replace(list);
     }
 
-    /// The user's choice for an account, applied at once; returns the list. Not saved, nothing
-    /// changes.
-    pub async fn set(&self, id: &str, on: bool) -> Result<Vec<DiscordAccount>, String> {
+    /// The user's choice for an account, applied at once. Not saved, nothing changes.
+    pub async fn set(&self, id: &str, on: bool) -> Result<(), String> {
         let _turn = self.changing.lock().await;
         let mut list = self.list();
         let Some(account) = list.iter_mut().find(|a| a.id == id) else {
@@ -147,8 +156,8 @@ impl Accounts {
         };
         account.on = on;
         self.save(&list).await?;
-        self.list.send_replace(list.clone());
-        Ok(list)
+        self.list.send_replace(list);
+        Ok(())
     }
 
     /// Off the async workers: a write may wait on SQLite's lock (#269).
@@ -225,24 +234,41 @@ mod tests {
     #[tokio::test]
     async fn the_choice_is_there_at_the_next_launch() {
         let store = Arc::new(Store::in_memory().unwrap());
-        let accounts = Accounts::load(Some(Arc::clone(&store)));
-        accounts.seen(&user("1", "work")).await;
-        accounts.seen(&user("2", "me")).await;
+        let accounts = Arc::new(Accounts::load(Some(Arc::clone(&store))));
+        accounts.seen(user("1", "work")).await;
+        accounts.seen(user("2", "me")).await;
         accounts.set("1", false).await.unwrap();
-        let list = accounts.set("2", true).await.unwrap();
-        assert_eq!(list, accounts.list());
+        accounts.set("2", true).await.unwrap();
 
-        let next = Accounts::load(Some(store));
-        assert_eq!(next.list(), list);
-        next.seen(&user("1", "work")).await;
+        let next = Arc::new(Accounts::load(Some(store)));
+        assert_eq!(next.list(), accounts.list());
+        next.seen(user("1", "work")).await;
         assert!(!is_on(&next.list(), "1"));
         assert!(is_on(&next.list(), "2"));
     }
 
     #[tokio::test]
+    async fn an_account_seen_as_the_presence_is_turned_off_is_kept() {
+        let store = Arc::new(Store::in_memory().unwrap());
+        let accounts = Arc::new(Accounts::load(Some(Arc::clone(&store))));
+        let mut list = accounts.subscribe();
+        // Started, then dropped before its end, like the client it comes from.
+        tokio::select! {
+            biased;
+            () = accounts.seen(user("1", "me")) => panic!("already saved"),
+            () = std::future::ready(()) => {}
+        }
+        let kept = list.wait_for(|list| !list.is_empty());
+        let kept = tokio::time::timeout(std::time::Duration::from_secs(3), kept).await;
+        assert!(kept.is_ok(), "in the database only");
+        drop(kept);
+        assert_eq!(Accounts::load(Some(store)).list(), accounts.list());
+    }
+
+    #[tokio::test]
     async fn a_choice_that_cannot_be_kept_is_an_error() {
-        let accounts = Accounts::default();
-        accounts.seen(&user("1", "me")).await;
+        let accounts: Arc<Accounts> = Arc::default();
+        accounts.seen(user("1", "me")).await;
         assert!(accounts.set("1", false).await.is_err(), "no database");
         assert!(is_on(&accounts.list(), "1"));
         assert!(accounts.set("2", true).await.is_err(), "unknown account");

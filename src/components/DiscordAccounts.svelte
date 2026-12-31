@@ -12,21 +12,33 @@
     pushToast({ level: "error", message: String(e) });
   }
 
-  // A Discord started while the page is open adds its account.
-  $effect(() => {
-    const listening = events.onDiscordAccounts((list) => (accounts = list));
-    // Once listening, so that no change falls between the two.
-    listening.then(() => commands.discordAccounts()).then((list) => (accounts = list), fail);
-    return () => void listening.then((unlisten) => unlisten());
-  });
-
-  async function toggle(account: DiscordAccount) {
-    try {
-      accounts = await commands.setDiscordAccount(account.id, !account.on);
-    } catch (e) {
-      fail(e);
-    }
+  /** The username, unless it only repeats the name shown. */
+  function handle({ name, username }: DiscordAccount) {
+    return username.toLowerCase() === name.toLowerCase() ? "" : username;
   }
+
+  // Every change comes by the event: a click, or a Discord started while the page is open.
+  $effect(() => {
+    let active = true;
+    let changed = false;
+    const listening = events.onDiscordAccounts((list) => {
+      changed = true;
+      accounts = list;
+    });
+    async function load() {
+      // Once listening, so that no change falls between the two.
+      await listening;
+      if (!active) return;
+      const list = await commands.discordAccounts();
+      // A change since the question is newer than its answer, whichever comes first.
+      if (active && !changed) accounts = list;
+    }
+    load().catch((e) => active && fail(e));
+    return () => {
+      active = false;
+      void listening.then((unlisten) => unlisten());
+    };
+  });
 </script>
 
 {#if accounts.length > 1}
@@ -35,12 +47,13 @@
   <ul class="discord-accounts">
     {#each accounts as account (account.id)}
       {@const name = account.name || t.settings.discordUnnamed}
+      {@const username = handle(account)}
       <li>
         <label class="setting-row">
           <span class="text">
             <span class="setting-label">{name}</span>
-            {#if account.username.toLowerCase() !== account.name.toLowerCase()}
-              <span class="hint">{account.username}</span>
+            {#if username}
+              <span class="hint">{username}</span>
             {/if}
           </span>
           <button
@@ -48,8 +61,8 @@
             class:on={account.on}
             role="switch"
             aria-checked={account.on}
-            aria-label={t.settings.discordAccount(name)}
-            onclick={() => toggle(account)}
+            aria-label={t.settings.discordAccount(username ? `${name} (${username})` : name)}
+            onclick={() => commands.setDiscordAccount(account.id, !account.on).catch(fail)}
           >
             <span class="knob"></span>
           </button>
@@ -100,11 +113,14 @@
     min-width: 0;
   }
 
-  .setting-row .setting-label {
+  .setting-row .text > * {
     overflow: hidden;
-    font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .setting-row .setting-label {
+    font-weight: 500;
   }
 
   .setting-row .hint {
