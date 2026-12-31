@@ -64,7 +64,7 @@ updates.example.org {
 
 ## 5. Releasing
 
-1. `pnpm release:prepare`, then merge its branch into `main`: "Publishing a version" in the [README](../README.md).
+1. `pnpm release:prepare`, then merge its pull request into `main`: "Publishing a version" in the [README](../README.md). It opens the pull request itself with `SEAGLASS_GITHUB_REPO` and a token that has "Pull requests: Read and write" (step 3); without that repository, push the branch yourself. With `-Publish`, it waits for the merge and goes on to step 3.
 2. Build everything without publishing:
 
    ```powershell
@@ -78,7 +78,7 @@ updates.example.org {
    pnpm release:all -Publish
    ```
 
-   Uploads to `SEAGLASS_RELEASE_DEST` if it is set (Windows last, since its `latest.json` also announces the AppImage), sets and pushes the `v<version>` tag, then creates a GitHub release with the same files. macOS is added to it afterwards if GitHub's Mac was late ([`macos.md`](macos.md), "Releases"). For that release: `SEAGLASS_GITHUB_REPO` (`owner/name`) and a fine-grained token of that repository with "Contents: Read and write" (`SEAGLASS_GITHUB_TOKEN` or the Credential Manager entry `seaglass-github-token`). Without a server folder, that release is the publication and its failure stops the script; with one, the updates are already online and a failed GitHub release is only a warning. `release:all` has no `-SkipGitHubRelease`: to publish to a folder only, build with `pnpm release:all` (no `-Publish`), then run the per-platform scripts with `-PublishOnly -SkipGitHubRelease` on that same commit (Android, Linux, macOS, then Windows last) and `scripts/publish-site.ps1` if `SEAGLASS_SITE_DEST` is set.
+   Uploads to `SEAGLASS_RELEASE_DEST` if it is set (Windows last, since its `latest.json` also announces the AppImage), sets and pushes the `v<version>` tag, then creates a GitHub release with the same files. macOS is added to it afterwards if GitHub's Mac was late ([`macos.md`](macos.md), "Releases"). For that release: `SEAGLASS_GITHUB_REPO` (`owner/name`) and a fine-grained token of that repository with "Contents: Read and write", and "Pull requests: Read and write" for step 1 (`SEAGLASS_GITHUB_TOKEN` or the Credential Manager entry `seaglass-github-token`). Without a server folder, that release is the publication and its failure stops the script; with one, the updates are already online and a failed GitHub release is only a warning. `release:all` has no `-SkipGitHubRelease`: to publish to a folder only, build with `pnpm release:all` (no `-Publish`), then run the per-platform scripts with `-PublishOnly -SkipGitHubRelease` on that same commit (Android, Linux, macOS, then Windows last) and `scripts/publish-site.ps1` if `SEAGLASS_SITE_DEST` is set.
 
 Every option (`-PublishOnly`, `-Notes`, per-platform scripts): [`release.md`](release.md), "Full release" and "GitHub release".
 
