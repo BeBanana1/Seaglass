@@ -57,8 +57,19 @@ impl Listener {
         }
     }
 
-    /// Waits for Seaglass and answers its handshake.
+    /// Waits for Seaglass and answers its handshake, without saying which account it is signed in to.
     pub async fn discord(self) -> Discord {
+        self.ready(json!({ "evt": "READY" })).await
+    }
+
+    /// The same, signed in to the account `id`.
+    pub async fn signed_in(self, id: &str) -> Discord {
+        let user = json!({ "id": id, "username": format!("user {id}") });
+        self.ready(json!({ "evt": "READY", "data": { "v": 1, "user": user } }))
+            .await
+    }
+
+    async fn ready(self, ready: Value) -> Discord {
         #[cfg(windows)]
         let mut stream = {
             self.pipe.connect().await.unwrap();
@@ -67,8 +78,7 @@ impl Listener {
         #[cfg(unix)]
         let (mut stream, _) = self.socket.accept().await.unwrap();
         read_frame(&mut stream).await.unwrap();
-        let ready = encode(OP_FRAME, &json!({ "evt": "READY" }));
-        stream.write_all(&ready).await.unwrap();
+        stream.write_all(&encode(OP_FRAME, &ready)).await.unwrap();
         Discord { stream }
     }
 }

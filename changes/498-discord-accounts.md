@@ -1,0 +1,1 @@
+- Desktop: with several Discord accounts open on the computer, choose which ones show what you're playing, in Settings › Connections. Only the first account found shows it at first, the others stay off until you turn them on (#498).

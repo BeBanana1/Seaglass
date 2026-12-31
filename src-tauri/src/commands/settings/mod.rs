@@ -3,6 +3,8 @@
 
 pub mod accent;
 pub mod backup;
+#[cfg(desktop)]
+pub mod discord;
 pub mod eggs;
 pub mod equalizer;
 pub mod favorites;

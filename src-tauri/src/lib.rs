@@ -45,7 +45,7 @@ use tauri::{RunEvent, WindowEvent};
 
 use commands::AppState;
 #[cfg(desktop)]
-use integrations::tray;
+use integrations::{discord::accounts::Accounts, tray};
 #[cfg(desktop)]
 use mpv::process::ProcessGuard;
 use store::Store;
@@ -326,6 +326,10 @@ pub fn run() {
             commands::settings::system::platform,
             commands::settings::system::autostart_enabled,
             commands::settings::system::discord_available,
+            #[cfg(desktop)]
+            commands::settings::discord::discord_accounts,
+            #[cfg(desktop)]
+            commands::settings::discord::set_discord_account,
             commands::listenbrainz::listenbrainz_status,
             commands::listenbrainz::listenbrainz_connect,
             commands::listenbrainz::listenbrainz_disconnect,
@@ -537,8 +541,13 @@ fn attach_integrations(app: &tauri::App, player: &tokio::sync::mpsc::Sender<play
         Err(e) => tracing::warn!("notification area unavailable: {e}"),
     }
     #[cfg(desktop)]
-    if let Some(id) = integrations::discord::client_id() {
-        observers.discord = Some(integrations::discord::start(id));
+    {
+        let store = app.state::<AppState>().store.clone();
+        let accounts = Arc::new(Accounts::load(store));
+        commands::settings::discord::manage(app.handle(), &accounts);
+        if let Some(id) = integrations::discord::client_id() {
+            observers.discord = Some(integrations::discord::start(id, accounts));
+        }
     }
     #[cfg(windows)]
     {
