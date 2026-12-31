@@ -5,6 +5,7 @@
   import { t } from "../../lib/i18n.svelte";
   import { platform } from "../../lib/platform.svelte";
   import { jam, setJamEnabled } from "../../lib/stores/jam.svelte";
+  import DiscordAccounts from "../../components/DiscordAccounts.svelte";
   import JamPanel from "../../components/JamPanel.svelte";
   import RelaySettings from "../../components/RelaySettings.svelte";
   import ListenBrainzSettings from "../../components/ListenBrainzSettings.svelte";
@@ -48,6 +49,9 @@
         <span class="knob"></span>
       </button>
     </label>
+    {#if ui.settings.discord}
+      <DiscordAccounts />
+    {/if}
   </div>
 {/if}
 

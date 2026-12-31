@@ -1,1 +1,1 @@
-- Desktop: the Discord presence now goes to every Discord app open on the computer, instead of only the first one found. With several of them, or another tool that connects to Discord, it could stay invisible, and come back after a restart (#493).
+- Desktop: the Discord presence now reaches every Discord app signed in to your account, instead of only the first app found. With several of them, or another tool that connects to Discord, it could stay invisible, and come back after a restart (#493).

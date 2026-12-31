@@ -40,7 +40,8 @@ const VIEWS = {
   search: "route=search",
   "settings-appearance": "route=settings&tab=appearance",
   "settings-playback": "route=settings&tab=playback",
-  "settings-connections": "route=settings&tab=connections",
+  // With the accounts of the Discord presence (#498).
+  "settings-connections": "route=settings&tab=connections&discord=accounts",
   "settings-system": "route=settings&tab=system",
   "settings-data": "route=settings&tab=data",
   "settings-about": "route=settings&tab=about",
