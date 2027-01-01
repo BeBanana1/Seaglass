@@ -54,19 +54,20 @@ export function pinLabel(pin: Pin): string {
   }
 }
 
-/** "Played from" (gitea#124) of a pin. */
+/** "Played from" (gitea#124) of a pin. By its label: the backend drops a source without a title. */
 export function pinSource(pin: Pin): PlaySource {
+  const title = pinLabel(pin);
   switch (pin.kind) {
     case "playlist":
-      return { kind: "playlist", uuid: pin.uuid, title: pin.title };
+      return { kind: "playlist", uuid: pin.uuid, title };
     case "album":
-      return { kind: "album", id: pin.id, title: pin.title };
+      return { kind: "album", id: pin.id, title };
     case "mix":
-      return { kind: "mix", id: pin.id, title: pin.title };
+      return { kind: "mix", id: pin.id, title };
     case "smart":
       return { kind: "smart", list: pin.list };
     case "customSmart":
-      return { kind: "customSmart", id: pin.id, title: pin.title };
+      return { kind: "customSmart", id: pin.id, title };
     default:
       return { kind: pin.kind };
   }
@@ -117,7 +118,10 @@ export async function switchPin(pin: Pin): Promise<void> {
       return;
     }
     const adding = !isPinned(pin);
-    if (!(await togglePin(pin, MAX_DRIVE_TILES))) {
+    const change = await togglePin(pin, MAX_DRIVE_TILES);
+    // Second tap of two quick ones: the first one says it.
+    if (change === "unchanged") return;
+    if (change === "full") {
       pushToast({ level: "error", message: t.drive.full(MAX_DRIVE_TILES) });
       return;
     }

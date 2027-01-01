@@ -334,11 +334,14 @@ describe("updateUiSettings", () => {
     // The limit counts the pins still on their way.
     const third: Pin = { kind: "playlist", uuid: "p3", title: "C" };
     const fourth: Pin = { kind: "playlist", uuid: "p4", title: "D" };
-    expect(await Promise.all([togglePin(third, 3), togglePin(fourth, 3)])).toEqual([true, false]);
+    expect(await Promise.all([togglePin(third, 3), togglePin(fourth, 3)])).toEqual([
+      "changed",
+      "full",
+    ]);
     expect(isPinned(fourth)).toBe(false);
     // Two quick clicks to unpin: the second one has nothing left to save.
     mocks.setPins.mockClear();
-    await Promise.all([togglePin(pin), togglePin(pin)]);
+    expect(await Promise.all([togglePin(pin), togglePin(pin)])).toEqual(["changed", "unchanged"]);
     expect(ui.settings.pins).toEqual([other, third]);
     expect(mocks.setPins).toHaveBeenCalledTimes(1);
   });

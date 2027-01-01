@@ -32,6 +32,7 @@ vi.mock("./stores/ui.svelte", () => ({
 }));
 
 const { playPin } = await import("./pins");
+const { t } = await import("./i18n.svelte");
 
 const UUID = "1b7a5f3e-2c4d-4e6f-8a9b-0c1d2e3f4a5b";
 const old = entry({ title: "B", addedAt: 1 });
@@ -109,6 +110,17 @@ describe("playPin", () => {
       id: "smart-custom-0000000000000001",
       title: "Mix",
     });
+  });
+
+  // The backend drops a source without a title, and "Played from" with it.
+  it("names a pin without a title after its kind", async () => {
+    mocks.album.mockResolvedValue({ tracks: [old] });
+    await playPin({ kind: "album", id: 42, title: "" }, false);
+    await playPin({ kind: "playlist", uuid: UUID, title: "" }, false);
+    expect(mocks.playTracks.mock.calls.map((call) => call[3])).toEqual([
+      { kind: "album", id: 42, title: t.format.album },
+      { kind: "playlist", uuid: UUID, title: t.format.playlist },
+    ]);
   });
 
   it("refuses an empty source without playing anything", async () => {

@@ -5,7 +5,7 @@ export const fr = {
   close: "Quitter le mode conduite",
   nothing: "Rien en lecture",
   empty:
-    "Aucune tuile. Ajoutez une playlist, un album, un mix, vos titres likés ou « Plus tard » avec le bouton Épingler de leur page.",
+    "Aucune tuile. Ajoutez une playlist, un album, un mix, vos titres likés ou « Plus tard » avec le bouton Épingler de leur page. Un appui long sur une pochette le propose aussi.",
   pin: "Ajouter au mode conduite",
   unpin: "Retirer du mode conduite",
   pinned: (label: string) => `« ${label} » ajouté au mode conduite`,
@@ -22,7 +22,7 @@ export const en: typeof fr = {
   close: "Exit driving mode",
   nothing: "Nothing playing",
   empty:
-    "No tiles yet. Add a playlist, an album, a mix, your liked tracks or “Later” with the Pin button on their page.",
+    "No tiles yet. Add a playlist, an album, a mix, your liked tracks or “Later” with the Pin button on their page. A long press on a cover offers it too.",
   pin: "Add to driving mode",
   unpin: "Remove from driving mode",
   pinned: (label: string) => `“${label}” added to driving mode`,

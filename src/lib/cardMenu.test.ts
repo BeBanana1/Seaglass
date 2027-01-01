@@ -79,6 +79,19 @@ describe("on Android, the tiles of the driving mode", () => {
     ]);
   });
 
+  it("say it once for two quick taps", async () => {
+    const twice = () => {
+      const entry = pinEntry(album);
+      return Promise.all([entry.action(), entry.action()]);
+    };
+    await twice();
+    expect(toasts.items.map((toast) => toast.message)).toEqual([t.drive.pinned("Discovery")]);
+    toasts.items = [];
+    await twice();
+    expect(toasts.items.map((toast) => toast.message)).toEqual([t.drive.unpinned("Discovery")]);
+    expect(ui.settings.pins).toEqual([]);
+  });
+
   it("stop at the last one", async () => {
     const full = Array.from({ length: MAX_DRIVE_TILES }, (_, i): Pin => {
       return { kind: "album", id: i + 1, title: `${i}` };
