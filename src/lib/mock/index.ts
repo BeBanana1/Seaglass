@@ -25,6 +25,7 @@ import { jamHandlers } from "./jam";
 import { blind, playerHandlers } from "./player";
 import { playlistsHandlers, slowPlaylist } from "./playlists";
 import { effectiveLanguage, saveDemoUi, settingsHandlers, ui } from "./settings";
+import { whatsNewHandlers } from "./whatsNew";
 import type { HomeLayout, HomeRow, HomeSection, SmartList } from "../ipc";
 import type { LibraryTab, Route, SettingsSection } from "../stores/nav.svelte";
 
@@ -94,6 +95,7 @@ const handlers: Handlers = {
   ...jamHandlers,
   ...detailsHandlers,
   ...settingsHandlers,
+  ...whatsNewHandlers,
   auth_status: () => (params.has("loggedout") ? null : { userId: 1, countryCode: "CH" }),
   login: () => ({ userId: 1, countryCode: "CH" }),
   // `?browserLogin=1`: sign-in through the system browser, as on Linux; `either`: in a window or

@@ -19,6 +19,7 @@
   import { BAR_SIGNAL_PATHS } from "../../lib/barSignalPath";
   import ThemePicker from "../../components/ThemePicker.svelte";
   import CurrentTheme from "../../components/CurrentTheme.svelte";
+  import { translateWhatsNew } from "../../lib/stores/whatsNew.svelte";
   import { fail } from "./state.svelte";
 
   const desktop = $derived(!platform.mobile);
@@ -31,6 +32,7 @@
       await serializeUiSave(async () => {
         await setLanguage(pref);
         ui.settings = { ...ui.settings, language: pref };
+        await translateWhatsNew();
       });
     } catch (e) {
       fail(e);

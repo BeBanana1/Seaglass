@@ -10,14 +10,14 @@ use super::CmdResult;
 const CHANGELOG: &str = include_str!("../../../CHANGELOG.md");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Platform {
+pub(super) enum Platform {
     Windows,
     Linux,
     MacOs,
     Android,
 }
 
-const CURRENT: Platform = if cfg!(target_os = "android") {
+pub(super) const CURRENT: Platform = if cfg!(target_os = "android") {
     Platform::Android
 } else if cfg!(windows) {
     Platform::Windows

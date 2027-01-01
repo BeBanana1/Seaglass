@@ -1,0 +1,15 @@
+{
+  "platforms": ["desktop"],
+  "icon": "pin",
+  "action": "go.library",
+  "en": {
+    "title": "Pin by drag and drop",
+    "text": "Drag an album, a playlist or a mix onto “Pinned” in the sidebar, and drop it where you want it. Your pins can be reordered the same way.",
+    "button": "Open your library"
+  },
+  "fr": {
+    "title": "Épinglez par glisser-déposer",
+    "text": "Glissez un album, une playlist ou un mix sur « Épinglés » dans la barre latérale, et déposez-le où vous voulez. Vos épingles se réordonnent de la même façon.",
+    "button": "Ouvrir la bibliothèque"
+  }
+}

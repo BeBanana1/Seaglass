@@ -30,6 +30,7 @@ import { setLyricsCaption, setTheme, stepZoom, ui } from "./stores/ui.svelte";
 import { toggleFullscreen } from "./stores/window.svelte";
 import { pushToast } from "./stores/toasts.svelte";
 import { playbackSettingsChanged } from "./stores/palette.svelte";
+import { openWhatsNew, whatsNew } from "./stores/whatsNew.svelte";
 
 export type ActionGroup = "go" | "playback" | "window" | "theme";
 
@@ -186,6 +187,17 @@ export const ACTIONS: Action[] = [
       openSettings(section);
     },
   })),
+  {
+    id: "go.whatsNew",
+    group: "go",
+    label: () => a().whatsNew,
+    keywords: ["news", "update", "version", "nouveautés", "mise à jour"],
+    available: () => whatsNew.latest.length > 0,
+    run: () => {
+      context.closeNowPlaying();
+      openWhatsNew();
+    },
+  },
   {
     id: "go.nowPlaying",
     group: "go",
@@ -427,15 +439,23 @@ export function shortcutText(action: Action): string | null {
   return typeof s === "function" ? s() : (s ?? null);
 }
 
+const isOffered = (action: Action) => !action.available || action.available();
+
 /** Actions offered now, in registry order. */
 export function availableActions(): Action[] {
-  return ACTIONS.filter((action) => !action.available || action.available());
+  return ACTIONS.filter(isOffered);
+}
+
+/** The action exists and can run now. */
+export function actionOffered(id: string): boolean {
+  const action = byId.get(id);
+  return !!action && isOffered(action);
 }
 
 /** Runs an action; an error goes to a toast. No effect if it is not offered. */
 export function runAction(id: string) {
   const action = byId.get(id);
-  if (!action || (action.available && !action.available())) return;
+  if (!action || !isOffered(action)) return;
   try {
     const result = action.run();
     if (result instanceof Promise)

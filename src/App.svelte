@@ -8,6 +8,9 @@
   import { initLikes, loadLikes } from "./lib/stores/likes.svelte";
   import { initJam } from "./lib/stores/jam.svelte";
   import JamDialog from "./components/JamDialog.svelte";
+  import WhatsNew from "./components/WhatsNew.svelte";
+  import { initWhatsNew, openWhatsNew, whatsNew } from "./lib/stores/whatsNew.svelte";
+  import { canDismissDialog } from "./lib/modal";
   import { initLater, loadLater } from "./lib/stores/later.svelte";
   import { initFeed } from "./lib/stores/feed.svelte";
   import { loadHome, readHomeCopy } from "./lib/stores/home.svelte";
@@ -125,6 +128,7 @@
       initJam(),
       initBlindTest(),
       initRemoteControl(),
+      initWhatsNew(),
     ]);
     initEggs();
     void events.onSessionLost(shell.loseSession);
@@ -202,6 +206,13 @@
 
   /** Desktop: the current line of the lyrics above the player bar (#474). */
   const captioned = $derived(ui.settings.lyricsCaption && shell.signedIn && !platform.mobile);
+
+  // What's new after an update (#515): by itself once, over the page and nothing else.
+  $effect(() => {
+    if (!shell.ready || !shell.signedIn || whatsNew.unseen.length === 0) return;
+    if (shell.nowPlayingOpen || shell.driveOpen || blindTest || canDismissDialog()) return;
+    untrack(openWhatsNew);
+  });
 
   // Animated backgrounds (Acidwave) only move during playback.
   $effect(() => {
@@ -480,6 +491,8 @@
 <TrackInfo />
 {#if coverView.cover}<CoverView cover={coverView.cover} />{/if}
 <JamDialog />
+<!-- Steps aside for a view opened from outside (notification, link), then comes back. -->
+{#if whatsNew.open && !shell.nowPlayingOpen && !shell.driveOpen}<WhatsNew />{/if}
 {#if shell.signedIn && !platform.mobile}<CommandPalette />{/if}
 
 <style>

@@ -34,6 +34,7 @@ mod tls;
 #[cfg(desktop)]
 mod updater;
 mod utc;
+mod version;
 
 use std::sync::Arc;
 
@@ -86,6 +87,8 @@ pub fn run() {
             logs::setup(app);
             let tidal = Arc::new(TidalClient::new()?);
             let store = open_store(app);
+            // Before anything is written there: an empty database means a first install (#515).
+            commands::whats_new::at_launch(store.as_deref());
             // Before the player: its toasts and the TIDAL requests follow the language.
             let ui_settings = commands::settings::load_from(store.as_deref());
             i18n::set(ui_settings.language.resolve());
@@ -228,6 +231,8 @@ pub fn run() {
             commands::import::import_playlist,
             commands::import::cancel_import,
             commands::changelog::changelog,
+            commands::whats_new::whats_new,
+            commands::whats_new::mark_whats_new_seen,
             commands::logs::take_crash_notice,
             commands::logs::last_crash_report,
             commands::logs::current_log,

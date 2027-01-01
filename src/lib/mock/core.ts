@@ -48,6 +48,16 @@ export interface Fixtures {
 export type Handlers = Record<string, (args: Record<string, unknown>) => unknown>;
 
 export const params = new URLSearchParams(location.search);
+
+/** `?platform=android`: touch layout; `?platform=macos`: keys and strings of macOS (#371).
+ *  Website demo (#28): a phone gets the touch layout, as the Android app would show it. */
+export function previewPlatform(): "android" | "macos" | "desktop" {
+  const asked = params.get("platform");
+  if (asked === "android" || asked === "macos") return asked;
+  const phone = __DEMO__ && asked === null && matchMedia("(max-width: 700px)").matches;
+  return phone ? "android" : "desktop";
+}
+
 // In the demo build, `fixtures.json` loads as `null` (vite.config.ts): the invented catalog
 // is always used there. `?demo=1` forces it in `pnpm dev` too.
 const found = import.meta.glob<Fixtures | null>("./fixtures.json", {

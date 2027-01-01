@@ -11,7 +11,7 @@ Closes #
 
 **Checklist** (see CONTRIBUTING.md)
 
-- [ ] Release note added in `changes/` if the shipped app changes (`VERSION` and `CHANGELOG.md` untouched)
+- [ ] Release note added in `changes/` if the shipped app changes (`VERSION` and `CHANGELOG.md` untouched), and a highlight in `changes/highlights/` for a main new feature
 - [ ] `relay/Cargo.toml` and `relay/Cargo.lock` bumped if `relay/` or `src-tauri/src/jam/page/` changes
 - [ ] Regenerated `src/lib/bindings/` committed if Rust IPC types changed
 - [ ] What was learned (endpoint, pitfall, measurement) added to the area's file in `docs/`

@@ -204,6 +204,14 @@ impl Store {
         Ok(())
     }
 
+    /// Nothing was ever saved here: first launch on this device.
+    pub fn is_new(&self) -> Result<bool> {
+        let db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
+        Ok(db
+            .conn
+            .query_row("SELECT NOT EXISTS (SELECT 1 FROM kv)", [], |r| r.get(0))?)
+    }
+
     /// JSON value of a setting (`None` if it was never saved). Read once from the
     /// database, then from memory.
     pub fn get_setting<T: serde::de::DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {

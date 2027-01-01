@@ -1,9 +1,11 @@
 <!-- Settings › About: version and notices, updates and changelog, account. -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { commands, type ProjectPage } from "../../lib/ipc";
   import { setUiToggle, ui } from "../../lib/stores/ui.svelte";
   import { t } from "../../lib/i18n.svelte";
   import { platform } from "../../lib/platform.svelte";
+  import { openWhatsNew, whatsNew } from "../../lib/stores/whatsNew.svelte";
   import ChangelogList from "../../components/ChangelogList.svelte";
   import CreditsRoll from "../../components/CreditsRoll.svelte";
   import { fail, type SettingsState } from "./state.svelte";
@@ -17,6 +19,17 @@
   const updateServer = $derived(s.updateServer);
   const updateCheck = $derived(s.updateCheck);
   const downloadingVersion = $derived(s.downloadingVersion);
+
+  let updates = $state<HTMLElement>();
+
+  // "Full changelog" in the "What's new" dialog (#515).
+  $effect(() => {
+    if (!whatsNew.changelogAsked) return;
+    whatsNew.changelogAsked = false;
+    s.changelogOpen = true;
+    // `nearest`: `start` also scrolls the window itself, which has nothing to scroll.
+    void tick().then(() => updates?.scrollIntoView({ block: "nearest" }));
+  });
 
   async function openProject(page: ProjectPage) {
     try {
@@ -60,8 +73,19 @@
   </div>
 </div>
 
-<div class="group">
+<div class="group" bind:this={updates}>
   <h2>{t.settings.updates}</h2>
+  {#if whatsNew.latest.length > 0}
+    <div class="setting-row">
+      <span class="text">
+        <span class="setting-label">{t.settings.whatsNew}</span>
+        <span class="hint">{t.settings.whatsNewHint}</span>
+      </span>
+      <button class="update-check" onclick={openWhatsNew} aria-haspopup="dialog">
+        {t.settings.showWhatsNew}
+      </button>
+    </div>
+  {/if}
   <div class="setting-row">
     <span class="text">
       <span class="setting-label">{t.settings.changelog}</span>

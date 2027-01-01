@@ -1,7 +1,7 @@
 // Settings in the mock backend: UI settings, language, updates, logs, and the app and system
 // commands.
 
-import { emit, fx, params, type Handlers } from "./core";
+import { emit, fx, params, previewPlatform, type Handlers } from "./core";
 import type {
   DiscordAccount,
   Lang,
@@ -283,15 +283,7 @@ export const settingsHandlers: Handlers = {
     }
     return ui.sorts;
   },
-  // `?platform=android`: touch layout; `?platform=macos`: keys and strings of macOS (#371).
-  // Website demo (#28): a phone gets the touch layout, as the Android app would show it.
-  platform: () =>
-    params.get("platform") === "android" ||
-    (__DEMO__ && !params.has("platform") && matchMedia("(max-width: 700px)").matches)
-      ? "android"
-      : params.get("platform") === "macos"
-        ? "macos"
-        : "desktop",
+  platform: previewPlatform,
   autostart_enabled: () => autostart,
   discord_available: () => true,
   discord_accounts: () => discordAccounts,
