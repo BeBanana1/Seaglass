@@ -1,1 +1,1 @@
-- Seaglass and dark Alloy themes: the buttons at the top of "Now playing", and in Alloy the app name, can now be read whatever the cover and the accent color: their background is darker (#522).
+- Seaglass and dark Alloy themes: the buttons at the top of "Now playing", and in Alloy the app name, can now be read whatever the cover and the accent color: their background is darker. In Seaglass, so can the liked heart and the icons beside it (#522).

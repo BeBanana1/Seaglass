@@ -312,6 +312,17 @@
     animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
+  /* Seaglass: in a wide window the liked heart, its neighbors and the small text are in the upper
+     third, where the shell's veil leaves a light cover as light as them. Denser from there on. */
+  :global([data-theme="seaglass"]) .now-playing {
+    --ambient-veil: linear-gradient(
+      180deg,
+      rgb(6 16 18 / 0.35),
+      rgb(6 16 18 / 0.68) 30%,
+      rgb(6 16 18 / 0.75)
+    );
+  }
+
   .now-playing.scope {
     --np-scope: 1;
   }
