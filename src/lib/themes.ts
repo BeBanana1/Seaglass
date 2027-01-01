@@ -30,6 +30,7 @@ export const THEME_INFO: ThemeInfo[] = [
   { id: "terminal", scheme: "dark", family: "terminal", icons: "bold" },
   { id: "riso", scheme: "light", family: "riso", icons: "bold" },
   { id: "bauhaus", scheme: "light", family: "bauhaus", icons: "bold" },
+  { id: "bauhaus-dark", scheme: "dark", family: "bauhaus", icons: "bold" },
   { id: "aero", scheme: "light", family: "aero", icons: "regular" },
   { id: "alloy", scheme: "light", family: "alloy", icons: "bold" },
   { id: "alloy-dark", scheme: "dark", family: "alloy", icons: "bold" },

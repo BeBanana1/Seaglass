@@ -520,12 +520,44 @@
 }
 
 /* --- Bauhaus: geometric poster (see themes/bauhaus.css) ----------------------------- */
-/* The accent replaces the red; yellow and blue stay fixed, for the composition, never for
-   light text. Black rules, sharp corners, flat colored shadows. */
+/* Two variants, like Neumorphism: cream paper (`bauhaus`) and black paper (`bauhaus-dark`, #513).
+   The accent replaces the red; yellow and blue stay fixed, for the composition. What is laid on
+   them has its own tokens, which do not follow the text: `--bh-ink` on yellow, `--bh-on-blue` on
+   blue. Rules in `--bh-line`, sharp corners, flat colored shadows. */
+:root[data-theme="bauhaus"],
+:root[data-theme="bauhaus-dark"] {
+  --bh-yellow: #f2b80d;
+  --bh-ink: #141414;
+  --radius: 0;
+  --radius-pill: 0;
+  --radius-card: 0;
+  --radius-cover: 0;
+  --panel-radius: 0;
+  --dialog-radius: 0;
+  --popover-radius: 0;
+  --panel-blur: none;
+  --panel-border: 2px solid var(--bh-line);
+  --panel-shadow: none;
+  --dialog-border: 2px solid var(--bh-line);
+  --dialog-surface: var(--dialog-bg);
+  --dialog-shadow: 10px 10px 0 var(--bh-yellow);
+  --popover-shadow: 6px 6px 0 var(--bh-blue);
+  --shadow-raised: 4px 4px 0 var(--bh-line);
+  --control-bg: transparent;
+  --focus-ring: 3px solid var(--bh-blue);
+  --shell-gap: 12px;
+  --display-weight: 700;
+  --display-tracking: -0.02em;
+  --display-family: Bahnschrift, "DIN Alternate", "Segoe UI Variable Display", sans-serif;
+  --label-transform: uppercase;
+  --label-tracking: 0.1em;
+}
+
 :root[data-theme="bauhaus"] {
   color-scheme: light;
-  --bh-yellow: #f2b80d;
   --bh-blue: #1d4fa0;
+  --bh-on-blue: #ffffff;
+  --bh-line: #141414;
   --bg: #f1ece0;
   --surface: #f7f3ea;
   --dialog-bg: #f7f3ea;
@@ -540,29 +572,28 @@
   --danger: #a51c14;
   --ok: #1f6b3a;
   --warn: #8a5a00;
-  --radius: 0;
-  --radius-pill: 0;
-  --radius-card: 0;
-  --radius-cover: 0;
-  --panel-radius: 0;
-  --dialog-radius: 0;
-  --popover-radius: 0;
-  --panel-blur: none;
-  --panel-border: 2px solid var(--text);
-  --panel-shadow: none;
-  --dialog-border: 2px solid var(--text);
-  --dialog-surface: var(--dialog-bg);
-  --dialog-shadow: 10px 10px 0 var(--bh-yellow);
-  --popover-shadow: 6px 6px 0 var(--bh-blue);
-  --shadow-raised: 4px 4px 0 var(--text);
-  --control-bg: transparent;
-  --focus-ring: 3px solid var(--bh-blue);
-  --shell-gap: 12px;
-  --display-weight: 700;
-  --display-tracking: -0.02em;
-  --display-family: Bahnschrift, "DIN Alternate", "Segoe UI Variable Display", sans-serif;
-  --label-transform: uppercase;
-  --label-tracking: 0.1em;
+}
+
+/* Red and blue lightened until they can be read on the panels: dark text on them, not white. */
+:root[data-theme="bauhaus-dark"] {
+  color-scheme: dark;
+  --bh-blue: #4a86e8;
+  --bh-on-blue: #141414;
+  --bh-line: #d8d1c1;
+  --bg: #161616;
+  --surface: #1f1f1e;
+  --dialog-bg: #1f1f1e;
+  --bg-raised: rgb(241 236 224 / 0.05);
+  --bg-hover: rgb(241 236 224 / 0.09);
+  --border: rgb(216 209 193 / 0.6);
+  --text: #f1ece0;
+  --text-muted: #b5afa2;
+  --accent: #ff5745;
+  --accent-strong: #ff7a6a;
+  --accent-contrast: #141414;
+  --danger: #ff7a6a;
+  --ok: #6fce8f;
+  --warn: #f2b80d;
 }
 
 /* --- Aero: aircraft livery spec sheet (see themes/aero.css) -------------------------- */

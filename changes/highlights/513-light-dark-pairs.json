@@ -1,0 +1,14 @@
+{
+  "theme": "bauhaus-dark",
+  "action": "theme.bauhaus-dark",
+  "en": {
+    "title": "Bauhaus goes dark",
+    "text": "The geometric poster now also comes on black paper, with cream rules. To go back and forth, choose Light or Dark in Settings › Appearance.",
+    "button": "Try it"
+  },
+  "fr": {
+    "title": "Bauhaus passe au noir",
+    "text": "L'affiche géométrique existe aussi sur papier noir, avec des filets crème. Pour passer de l'une à l'autre, choisissez Clair ou Sombre dans Réglages › Apparence.",
+    "button": "L'essayer"
+  }
+}

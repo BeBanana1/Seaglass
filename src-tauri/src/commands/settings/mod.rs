@@ -72,6 +72,9 @@ pub enum Theme {
     Riso,
     /// Bauhaus poster: grid, primaries, geometric shapes (gitea#70).
     Bauhaus,
+    /// Dark version of Bauhaus, black paper (#513).
+    #[serde(rename = "bauhaus-dark")]
+    BauhausDark,
     /// Aircraft livery spec sheet: glacier blue, slate, signal yellow (gitea#101).
     Aero,
     /// Neo-retro bodywork in satin aluminum, amber pixel lights, light (gitea#175).
@@ -545,6 +548,8 @@ mod tests {
         assert_eq!(s.theme, Theme::Riso);
         let s: UiSettings = serde_json::from_str(r#"{"theme":"bauhaus"}"#).unwrap();
         assert_eq!(s.theme, Theme::Bauhaus);
+        let s: UiSettings = serde_json::from_str(r#"{"theme":"bauhaus-dark"}"#).unwrap();
+        assert_eq!(s.theme, Theme::BauhausDark);
         let s: UiSettings = serde_json::from_str(r#"{"theme":"aero"}"#).unwrap();
         assert_eq!(s.theme, Theme::Aero);
         let s: UiSettings = serde_json::from_str(r#"{"theme":"alloy"}"#).unwrap();
