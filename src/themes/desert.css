@@ -39,7 +39,7 @@
 }
 
 :root[data-theme="desert"] .row.active .title {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Navigation: spaced text and a geometric glyph (circle, triangle, square) before each entry, in
@@ -86,16 +86,16 @@
 }
 
 :root[data-theme="desert"] .theme-card.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 1px var(--accent-text);
 }
 
 :root[data-theme="desert"] .lyrics-line.active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="desert"] .like-button.liked {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Playback: the only deep blue solid fill on screen. */

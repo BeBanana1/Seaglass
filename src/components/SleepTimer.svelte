@@ -128,7 +128,7 @@
   }
 
   .sleep-timer.on {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .sleep-remaining {

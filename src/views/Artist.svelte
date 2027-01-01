@@ -167,7 +167,7 @@
     font: inherit;
     color: inherit;
     text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--accent) 60%, transparent);
+    text-decoration-color: color-mix(in srgb, var(--accent-text) 60%, transparent);
     text-underline-offset: 2px;
   }
 
@@ -176,13 +176,13 @@
     font: inherit;
     color: inherit;
     text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--accent) 60%, transparent);
+    text-decoration-color: color-mix(in srgb, var(--accent-text) 60%, transparent);
     text-underline-offset: 2px;
   }
 
   .artist-credits:hover,
   .bio-link:hover {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .bio-footer {
@@ -195,7 +195,7 @@
   .bio-toggle {
     padding: 0;
     font-weight: 600;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .bio-source {

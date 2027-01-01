@@ -38,7 +38,7 @@
   }
 
   .suggestions.on {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   /* Same mark as shuffle and repeat (`Transport.svelte`): not the color alone. */

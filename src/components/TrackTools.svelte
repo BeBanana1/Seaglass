@@ -225,7 +225,7 @@
   .search-cancel {
     padding: 6px 4px;
     border: none;
-    color: var(--accent);
+    color: var(--accent-text);
     background: none;
     font: inherit;
     font-size: 14px;

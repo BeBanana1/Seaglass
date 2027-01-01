@@ -14,8 +14,8 @@
 
 :root[data-theme="surreal"] .badge {
   border-radius: 999px;
-  color: var(--accent);
-  background: color-mix(in oklab, var(--accent) 14%, #fffaf4);
+  color: var(--accent-text);
+  background: color-mix(in oklab, var(--selected-accent, var(--accent)) 14%, #fffaf4);
 }
 
 /* Covers: objects set above their shadow, levitating on hover. */
@@ -41,7 +41,7 @@
 
 :root[data-theme="surreal"] .row.active .title {
   font-style: italic;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="surreal"] .row .cover {
@@ -247,7 +247,7 @@
 
 :root[data-theme="surreal"] .theme-card.selected {
   box-shadow:
-    0 0 0 2px var(--accent),
+    0 0 0 2px var(--accent-text),
     0 18px 28px -18px rgb(61 42 77 / 0.5);
 }
 

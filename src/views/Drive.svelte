@@ -259,7 +259,7 @@
   }
 
   .drive-mode.on {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .drive-title {
@@ -418,8 +418,8 @@
 
   .drive-tile.current,
   .drive-tile.current .drive-tile-open {
-    border-color: var(--accent);
-    color: var(--accent);
+    border-color: var(--accent-text);
+    color: var(--accent-text);
   }
 
   .drive-tile-label {

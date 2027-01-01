@@ -15,7 +15,7 @@
     gap: 2px;
     width: 14px;
     height: 12px;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .now-bars i {

@@ -43,7 +43,7 @@
 
 /* Playback: big round button in relief, icon in the accent color. */
 :root[data-theme="neumorph"] .transport .play {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="neumorph"] .transport .play:hover:not(:disabled) {
@@ -58,12 +58,12 @@
 }
 
 :root[data-theme="neumorph"] .tabs button.active {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
 :root[data-theme="neumorph"] .theme-card.selected {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: -2px;
 }
 
@@ -119,11 +119,11 @@
 }
 
 :root[data-theme="neumorph"] .row.active .title {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="neumorph"] .sidebar-nav .nav-row.active {
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--bg);
   box-shadow: var(--shadow-inset);
 }
@@ -170,5 +170,5 @@
 }
 
 :root[data-theme="neumorph"] .lyrics-line.active {
-  color: var(--accent);
+  color: var(--accent-text);
 }

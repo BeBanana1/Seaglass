@@ -185,7 +185,7 @@
   .global-shortcut-keys:hover,
   .global-shortcut-keys.recording {
     color: var(--text);
-    border-color: var(--accent);
+    border-color: var(--accent-text);
   }
 
   kbd {

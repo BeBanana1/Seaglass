@@ -159,7 +159,7 @@
 
   .jam-open.active,
   .handoff-open.active {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .now-add:hover {

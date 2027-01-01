@@ -120,7 +120,7 @@
   }
 
   .theme-favorite.on {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .desc {

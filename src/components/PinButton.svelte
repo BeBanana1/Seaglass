@@ -40,6 +40,6 @@
   }
 
   button.pinned {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 </style>

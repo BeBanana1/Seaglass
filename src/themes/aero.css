@@ -143,7 +143,7 @@
 }
 
 :root[data-theme="aero"] .row.active .title {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Navigation: active page on a yellow background, outlined. */
@@ -303,9 +303,9 @@
 }
 
 :root[data-theme="aero"] .lyrics-line.active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="aero"] .like-button.liked {
-  color: var(--accent);
+  color: var(--accent-text);
 }

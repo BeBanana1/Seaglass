@@ -587,7 +587,7 @@
 
   /* The page it opens is shown: a ring, not the color alone. */
   .icon-action.active {
-    color: var(--accent);
+    color: var(--accent-text);
     box-shadow: inset 0 0 0 1.5px currentColor;
   }
 
@@ -658,7 +658,7 @@
   .brand {
     position: relative;
     font-size: 17px;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   /* Easter eggs (gitea#399): color of the name on some days, stronger than the themes'. */

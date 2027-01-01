@@ -53,7 +53,7 @@
   font-family: var(--display-family);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-text);
   transform: rotate(-2deg);
 }
 
@@ -71,7 +71,7 @@
 }
 
 :root[data-theme="generique"] .row.active .title {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="generique"] .sidebar-nav .nav-row.active {
@@ -87,12 +87,12 @@
 }
 
 :root[data-theme="generique"] .theme-card.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 1px var(--accent-text);
 }
 
 :root[data-theme="generique"] .lyrics-line.active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="generique"] .like-button.liked {

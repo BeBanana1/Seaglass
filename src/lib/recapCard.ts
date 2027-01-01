@@ -114,7 +114,7 @@ function draw(
   // Header: kicker, then the period name.
   ctx.textAlign = "left";
   ctx.font = `600 26px ${p.ui}`;
-  ctx.fillStyle = p.accent;
+  ctx.fillStyle = p.accentText;
   ctx.fillText(fit(text.kicker.toUpperCase(), width), MARGIN, 130);
   ctx.font = shrink(
     ctx,
@@ -145,7 +145,7 @@ function draw(
   ctx.globalAlpha = 1;
 
   ctx.font = `600 26px ${p.ui}`;
-  ctx.fillStyle = p.accent;
+  ctx.fillStyle = p.accentText;
   ctx.fillText(fit(text.topLabel.toUpperCase(), width), MARGIN, 440);
 
   // Top tracks: rank, cover, title and artists, plays on the right.

@@ -192,7 +192,7 @@
 
   .context-menu-item:hover :global(svg),
   .context-menu-item:focus :global(svg) {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .no-icon {

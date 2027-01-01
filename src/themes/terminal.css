@@ -59,7 +59,7 @@
 
 :root[data-theme="terminal"] .badge {
   border-radius: 0;
-  color: var(--accent);
+  color: var(--accent-text);
   background: transparent;
   box-shadow: inset 0 0 0 1px currentColor;
 }
@@ -100,7 +100,7 @@
 
 :root[data-theme="terminal"] .card:hover {
   background: transparent;
-  outline: 1px dashed var(--accent);
+  outline: 1px dashed var(--accent-text);
   outline-offset: -1px;
 }
 
@@ -159,7 +159,7 @@
   border-radius: 0;
   border-color: var(--border);
   background: transparent;
-  caret-color: var(--accent);
+  caret-color: var(--accent-text);
 }
 
 :root[data-theme="terminal"] .setting-row {
@@ -173,7 +173,7 @@
 
 :root[data-theme="terminal"] .theme-card.selected {
   border-style: solid;
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 
 :root[data-theme="terminal"] .signal {
@@ -203,7 +203,7 @@
 }
 
 :root[data-theme="terminal"] .lyrics-line.active {
-  color: var(--accent);
+  color: var(--accent-text);
   text-shadow: var(--term-glow-active);
 }
 

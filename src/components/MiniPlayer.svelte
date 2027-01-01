@@ -144,7 +144,7 @@
   .mini-cover.blind {
     display: grid;
     place-items: center;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .mini-player {
@@ -240,7 +240,7 @@
   }
 
   .mini-device.active {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .mini-play,
@@ -264,7 +264,7 @@
     width: 20px;
     height: 20px;
     border: 2px solid var(--border);
-    border-top-color: var(--accent);
+    border-top-color: var(--accent-text);
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
   }

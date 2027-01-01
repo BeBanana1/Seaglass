@@ -84,7 +84,7 @@
 
 :root[data-theme="bauhaus"] .row.active .title,
 :root[data-theme="bauhaus"] .row.active .number {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="bauhaus"] .row:hover {
@@ -93,7 +93,7 @@
 
 /* Stronger backgrounds than the current row at rest: the red drops under 4.5:1 on them. */
 :root[data-theme="bauhaus"] .row.active:is(:hover, .menu-open):not(.selected) :is(.title, .number) {
-  color: var(--accent-strong);
+  color: var(--accent-text-strong);
 }
 
 :root[data-theme="bauhaus"] .sidebar-nav .nav-row.active {
@@ -141,7 +141,7 @@
 }
 
 :root[data-theme="bauhaus"] .info .actions .primary {
-  border-color: var(--accent) !important;
+  border-color: var(--accent-text) !important;
 }
 
 :root[data-theme="bauhaus"]
@@ -249,11 +249,11 @@
 }
 
 :root[data-theme="bauhaus"] .lyrics-line.active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="bauhaus"] .like-button.liked {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Secondary text over the shapes of the backdrop: a little lighter than on the panels. */

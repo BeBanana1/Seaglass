@@ -46,6 +46,12 @@
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
 }
 
+/* Light variant only: a chosen accent darkened for its metal is lost on the black skirt, the color as
+   chosen suits it better. That of the dark variant is already lightened (#520). */
+:root[data-theme="alloy"][data-scheme="light"] footer.panel {
+  --accent-text: var(--accent);
+}
+
 /* Time: amber pixel lights. */
 :root[data-theme="alloy"] footer .progress .time,
 :root[data-theme="alloy"] .now-playing .progress .time {
@@ -188,7 +194,7 @@
 }
 
 :root[data-theme="alloy"] .row.active .title {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Page header buttons: chamfered; primary action in black, text as a light. */
@@ -290,7 +296,7 @@
 }
 
 :root[data-theme="alloy"] .lyrics-line.active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="alloy"] .like-button.liked {
