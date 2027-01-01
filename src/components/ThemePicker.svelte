@@ -89,7 +89,9 @@
   >
     {#each families as family (family)}
       {@const theme = variantFor(family, current, filter)}
-      {@const selected = family === currentFamily}
+      <!-- The thumbnail itself, not its family: under "Dark", the dark variant of the light theme
+           in use is not the one applied (#513). -->
+      {@const selected = theme === current}
       <button
         class="theme-card"
         class:selected

@@ -92,12 +92,11 @@ export function galleryFamilies(filter: GalleryFilter, favorites: Theme[]): Them
   return [...shown.filter(isFavorite), ...shown.filter((f) => !isFavorite(f))];
 }
 
-/** Theme applied by a click on a family's thumbnail: the current theme if it belongs to it,
- *  otherwise the variant of the mode filter, otherwise the one with the same mode as the
- *  current theme, otherwise the first one. */
+/** Theme shown by a family's thumbnail and applied by a click on it: the variant of the mode
+ *  filter, even for the family of the current theme, otherwise the one with the same mode as the
+ *  current theme (the current theme itself in its own family), otherwise the first one. */
 export function variantFor(family: Theme, current: Theme, filter: GalleryFilter): Theme {
   const list = variants(family);
-  if (list.some((v) => v.id === current)) return current;
   const scheme = filter === "light" || filter === "dark" ? filter : themeInfo(current).scheme;
   return (list.find((v) => v.scheme === scheme) ?? list[0] ?? themeInfo(family)).id;
 }

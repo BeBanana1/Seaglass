@@ -5,6 +5,7 @@ import {
   galleryFamilies,
   iconFamilyOf,
   THEME_INFO,
+  themeInfo,
   toggleFavorite,
   variantFor,
   variants,
@@ -73,11 +74,20 @@ describe("galleryFamilies", () => {
 
 describe("variantFor", () => {
   it("keeps the current theme if it is in the family", () => {
-    expect(variantFor("alloy", "alloy-dark", "light")).toBe("alloy-dark");
+    for (const { id, family } of THEME_INFO) {
+      expect(variantFor(family, id, "all")).toBe(id);
+      expect(variantFor(family, id, "favorites")).toBe(id);
+    }
   });
 
-  it("follows the mode filter", () => {
+  it("follows the mode filter, also in the family of the current theme", () => {
     expect(variantFor("neumorph", "atelier", "dark")).toBe("neumorph-dark");
+    expect(variantFor("studio", "studio-light", "dark")).toBe("studio");
+    expect(variantFor("studio", "studio", "light")).toBe("studio-light");
+    for (const { id } of THEME_INFO)
+      for (const filter of ["light", "dark"] as const)
+        for (const family of galleryFamilies(filter, []))
+          expect(themeInfo(variantFor(family, id, filter)).scheme).toBe(filter);
   });
 
   it("otherwise the mode of the current theme", () => {
