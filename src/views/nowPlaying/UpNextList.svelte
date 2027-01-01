@@ -38,7 +38,7 @@
           <span class="t">{fullTitle(next)}</span>
           <span class="a">
             {#if i === suggestedAt}<span class="suggestion">
-                <Icon name="sparkle" size={12} />{t.player.suggestion}
+                <Icon name="sparkle" size={12} filled />{t.player.suggestion}
               </span> ·{/if}
             {artists(next)}
           </span>

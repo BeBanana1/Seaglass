@@ -46,6 +46,7 @@ import search from "@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw
 import settings from "@phosphor-icons/core/assets/regular/gear-six.svg?raw";
 import shuffle from "@phosphor-icons/core/assets/regular/shuffle.svg?raw";
 import sort from "@phosphor-icons/core/assets/regular/sort-ascending.svg?raw";
+import sparkle from "@phosphor-icons/core/assets/regular/sparkle.svg?raw";
 import star from "@phosphor-icons/core/assets/regular/star.svg?raw";
 import up from "@phosphor-icons/core/assets/regular/caret-up.svg?raw";
 import volume from "@phosphor-icons/core/assets/regular/speaker-high.svg?raw";
@@ -99,6 +100,7 @@ export const regularIcons: RawIconMap = {
   settings,
   shuffle,
   sort,
+  sparkle,
   star,
   up,
   volume,

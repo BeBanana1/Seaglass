@@ -40,7 +40,7 @@
   </button>
 {:else}
   <button class="next-track" onclick={onOpen} title={text} aria-label={text}>
-    <Icon name={next.suggested ? "sparkle" : "next"} size={12} />
+    <Icon name={next.suggested ? "sparkle" : "next"} size={12} filled />
     <span class="next-line">
       <span class="next-title">{title}</span>{artists ? ` – ${artists}` : ""}
     </span>

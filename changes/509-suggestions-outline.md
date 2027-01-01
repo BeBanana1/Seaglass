@@ -1,0 +1,1 @@
+- The Suggestions button is outlined when off and solid when on, like the sleep timer: its state is clear whatever the accent color (#509).

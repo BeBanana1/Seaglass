@@ -239,7 +239,7 @@
       </span>{/if}
     {#if addedBy}<span class="added-by">{t.jam.addedBy(addedBy)}</span>{/if}
     {#if note}<span class="note">
-        {#if noteIcon}<Icon name={noteIcon} size={12} />{/if}{note}
+        {#if noteIcon}<Icon name={noteIcon} size={12} filled />{/if}{note}
       </span>{/if}
   </div>
   {#if !compact && !platform.mobile}

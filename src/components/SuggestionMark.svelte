@@ -11,7 +11,9 @@
 
 {#if suggestionPlaying()}
   {#if badge}
-    <span class="suggestion-badge"><Icon name="sparkle" size={13} />{t.player.suggestion}</span>
+    <span class="suggestion-badge">
+      <Icon name="sparkle" size={13} filled />{t.player.suggestion}
+    </span>
   {:else}
     <span
       class="suggestion-mark"
@@ -19,7 +21,7 @@
       title={t.player.suggestion}
       aria-label={t.player.suggestion}
     >
-      <Icon name="sparkle" {size} />
+      <Icon name="sparkle" {size} filled />
     </span>
   {/if}
 {/if}
