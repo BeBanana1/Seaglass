@@ -34,11 +34,6 @@
   background: color-mix(in srgb, var(--es-ink) 6%, transparent);
 }
 
-/* Selected, its background is twice as tinted: the accent alone drops to 4:1 on it. */
-:root[data-theme="estampe"] .row.active.selected .title {
-  color: var(--accent-strong);
-}
-
 :root[data-theme="estampe"] .lyrics-line.active {
   color: var(--es-ink);
 }

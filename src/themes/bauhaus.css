@@ -92,7 +92,7 @@
 }
 
 /* Stronger backgrounds than the current row at rest: the red drops under 4.5:1 on them. */
-:root[data-theme="bauhaus"] .row.active:is(:hover, .menu-open, .selected) :is(.title, .number) {
+:root[data-theme="bauhaus"] .row.active:is(:hover, .menu-open):not(.selected) :is(.title, .number) {
   color: var(--accent-strong);
 }
 
