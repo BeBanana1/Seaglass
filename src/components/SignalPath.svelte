@@ -23,7 +23,7 @@
   }: {
     /** Badge only. */
     compact?: boolean;
-    /** Full chain tightened onto one line (Studio theme player bar). */
+    /** Full chain tightened onto one line (player bar, #512). */
     dense?: boolean;
   } = $props();
 

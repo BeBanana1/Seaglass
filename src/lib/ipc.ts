@@ -133,6 +133,7 @@ export type { AudioDevices } from "./bindings/AudioDevices";
 export type { AudioParams } from "./bindings/AudioParams";
 export type { AudioQuality } from "./bindings/AudioQuality";
 export type { AudioRecap } from "./bindings/AudioRecap";
+export type { BarSignalPath } from "./bindings/BarSignalPath";
 export type { Bio } from "./bindings/Bio";
 export type { BioPart } from "./bindings/BioPart";
 export type { BlindAnswer } from "./bindings/BlindAnswer";

@@ -161,6 +161,8 @@ pub struct UiSettings {
     pub sidebar_cover: bool,
     /// Desktop (#474): the current line of the lyrics above the player bar. Off by default.
     pub lyrics_caption: bool,
+    /// Desktop (#512): the signal path in the player bar, in every theme. The theme's own by default.
+    pub bar_signal_path: BarSignalPath,
     /// Desktop (#473): panels open in "Now playing", as they were left. None by default.
     pub now_playing_panel: Option<NowPlayingPanel>,
     /// Desktop (#469): what is open in the library tree of the sidebar. Closed by default.
@@ -180,6 +182,22 @@ pub enum NowPlayingPanel {
     Queue,
     Lyrics,
     Both,
+}
+
+/// Signal path in the player bar (#512). `Theme`: detailed in Studio, compact elsewhere. A narrow
+/// window has no room for the detailed one: the UI shows the compact one there.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub enum BarSignalPath {
+    #[default]
+    Theme,
+    Detailed,
+    Compact,
 }
 
 /// `System` follows the system's "reduce animations" (`prefers-reduced-motion`).

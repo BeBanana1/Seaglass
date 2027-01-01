@@ -1,9 +1,10 @@
-<!-- Settings › Appearance: language, theme, motion, next track, sidebar cover, lyrics, easter eggs, zoom, theme gallery. -->
+<!-- Settings › Appearance: language, theme, motion, signal path of the bar, next track, sidebar cover, lyrics, easter eggs, zoom, theme gallery. -->
 <script lang="ts">
   import type { LanguagePref } from "../../lib/ipc";
   import {
     MOTIONS,
     serializeUiSave,
+    setBarSignalPath,
     setEasterEggs,
     setMotion,
     setShowNextTrack,
@@ -15,6 +16,7 @@
   } from "../../lib/stores/ui.svelte";
   import { setLanguage, t } from "../../lib/i18n.svelte";
   import { platform } from "../../lib/platform.svelte";
+  import { BAR_SIGNAL_PATHS } from "../../lib/barSignalPath";
   import ThemePicker from "../../components/ThemePicker.svelte";
   import CurrentTheme from "../../components/CurrentTheme.svelte";
   import { fail } from "./state.svelte";
@@ -77,6 +79,23 @@
   </div>
 </div>
 {#if desktop}
+  <div class="group">
+    <h2>{t.settings.barSignalPath}</h2>
+    <p class="hint">{t.settings.barSignalPathHint}</p>
+    <div class="cache-sizes signal-paths" role="radiogroup" aria-label={t.settings.barSignalPath}>
+      {#each BAR_SIGNAL_PATHS as choice (choice)}
+        <button
+          class="cache-size signal-path"
+          class:selected={ui.settings.barSignalPath === choice}
+          role="radio"
+          aria-checked={ui.settings.barSignalPath === choice}
+          onclick={() => setBarSignalPath(choice).catch(fail)}
+        >
+          {t.settings.barSignalPaths[choice]}
+        </button>
+      {/each}
+    </div>
+  </div>
   <div class="group">
     <label class="setting-row">
       <span class="text">

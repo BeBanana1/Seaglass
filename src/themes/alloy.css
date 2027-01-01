@@ -41,6 +41,14 @@
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
 }
 
+/* Signal path on the skirt: the state colors of the light variant are made for its light metal (the
+   dot was at 2.7:1 on the black, #512). Those of the dark variant. */
+:root[data-theme="alloy"] footer.panel :is(.signal-full, .signal-chip) {
+  --ok: #6fd39c;
+  --warn: #f2c46d;
+  --danger: #ff7d70;
+}
+
 /* Time: amber pixel lights. */
 :root:is([data-theme="alloy"], [data-theme="alloy-dark"]) footer .progress .time,
 :root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .now-playing .progress .time {

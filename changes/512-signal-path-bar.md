@@ -1,0 +1,3 @@
+- Desktop: the detailed signal path of Studio's player bar (source, decoding, output) can be shown in every theme, or only the format in all of them, in Settings › Appearance (#512).
+- Desktop: in the Studio theme, the format of the track shows in the player bar when the window is too narrow for the detailed signal path, instead of nothing (#512).
+- Desktop: the color that says whether the sound is altered is easier to see in the player bar of the light Alloy theme (#512).

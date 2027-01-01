@@ -82,6 +82,8 @@ export let ui: UiSettings = {
   sidebarCover: params.has("sidebarcover"),
   // `?lyricscaption=1`: the current line of the lyrics above the player bar (#474).
   lyricsCaption: params.has("lyricscaption"),
+  // `?barsignal=detailed|compact`: signal path of the player bar, in any theme (#512).
+  barSignalPath: (params.get("barsignal") as UiSettings["barSignalPath"]) ?? "theme",
   // `?tree=1`: library tree of the sidebar open, down to the folder of `?folders=1` (#469).
   libraryTree: {
     open: params.has("tree"),
@@ -103,6 +105,7 @@ const DEMO_UI_FIELDS = [
   ["showNextTrack", "nexttrack"],
   ["sidebarCover", "sidebarcover"],
   ["lyricsCaption", "lyricscaption"],
+  ["barSignalPath", "barsignal"],
   ["libraryTree", "tree"],
 ] as const;
 if (__DEMO__) {

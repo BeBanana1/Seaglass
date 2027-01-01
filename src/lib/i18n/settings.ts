@@ -40,6 +40,12 @@ export const fr = {
   lyricsCaptionHint:
     "La ligne en cours, comme un sous-titre, sur toutes les pages. Seulement pour les titres dont " +
     "les paroles sont synchronisées. Un clic dessus ouvre les paroles en entier.",
+  barSignalPath: "Chaîne audio dans la barre de lecture",
+  barSignalPathHint:
+    "« Détaillée » montre la source, le décodage et la sortie. « Compacte » ne montre que le " +
+    "format. « Celle du thème » : détaillée dans Studio, compacte dans les autres. Toujours " +
+    "compacte si la fenêtre est trop étroite.",
+  barSignalPaths: { theme: "Celle du thème", detailed: "Détaillée", compact: "Compacte" },
   eggs: "Clins d'œil",
   eggsHint: "Petites surprises discrètes selon la date ou certaines recherches. Jamais de son.",
   theme: "Thème",
@@ -115,6 +121,12 @@ export const en: typeof fr = {
   lyricsCaptionHint:
     "The current line, like a subtitle, on every page. Only for tracks with synced lyrics. A click " +
     "on it opens the full lyrics.",
+  barSignalPath: "Signal path in the player bar",
+  barSignalPathHint:
+    '"Detailed" shows the source, the decoding and the output. "Compact" only shows the format. ' +
+    '"The theme\'s own": detailed in Studio, compact in the others. Always compact when the ' +
+    "window is too narrow.",
+  barSignalPaths: { theme: "The theme's own", detailed: "Detailed", compact: "Compact" },
   eggs: "Easter eggs",
   eggsHint: "Small, discreet surprises on certain dates or searches. Never any sound.",
   theme: "Theme",
