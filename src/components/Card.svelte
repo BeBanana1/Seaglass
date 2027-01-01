@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { MediaItem } from "../lib/ipc";
   import { mediaImage, mediaSubtitle, mediaTitle } from "../lib/format";
-  import { cardMenu, cardRoute } from "../lib/cardMenu";
+  import { cardMenu, cardPin, cardRoute } from "../lib/cardMenu";
+  import { pinDrag } from "../lib/pinDrag.svelte";
+  import { platform } from "../lib/platform.svelte";
   import { menu, menuPosition, openMenu } from "../lib/stores/menu.svelte";
   import { go } from "../lib/stores/nav.svelte";
   import { t } from "../lib/i18n.svelte";
@@ -26,6 +28,9 @@
   }
 
   const image = $derived(mediaImage(item));
+
+  // Dragged onto the pins of the sidebar (#505). Android has neither the sidebar nor HTML5 drag.
+  const pin = $derived(platform.mobile ? null : cardPin(item));
 </script>
 
 <button
@@ -34,10 +39,20 @@
   bind:this={cardEl}
   onclick={() => go(cardRoute(item))}
   oncontextmenu={onContextmenu}
+  draggable={pin ? "true" : undefined}
+  ondragstart={(e) => pin && pinDrag.dragstart(e, pin)}
+  ondragend={() => pinDrag.end()}
 >
   <div class="image" class:round={item.kind === "artist"}>
     {#if image}
-      <img decoding="async" src={image} alt="" loading="lazy" />
+      <!-- Otherwise the browser drags the image, not the card. -->
+      <img
+        decoding="async"
+        src={image}
+        alt=""
+        loading="lazy"
+        draggable={platform.mobile ? undefined : "false"}
+      />
     {/if}
   </div>
   <span class="title">

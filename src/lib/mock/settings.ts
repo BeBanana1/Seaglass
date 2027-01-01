@@ -28,11 +28,14 @@ let discordAccounts: DiscordAccount[] =
 export let ui: UiSettings = {
   theme: (params.get("theme") as Theme) ?? "seaglass",
   home: { order: [], hidden: [], featuredHidden: false },
-  // The fixtures' playlist and the liked tracks, to show the "Pinned" section.
-  pins: [
-    { kind: "playlist", uuid: fx.playlist.playlist.uuid, title: fx.playlist.playlist.title },
-    { kind: "likedTracks" },
-  ],
+  // The fixtures' playlist and the liked tracks, to show the "Pinned" section; `?pins=none`: no pin.
+  pins:
+    params.get("pins") === "none"
+      ? []
+      : [
+          { kind: "playlist", uuid: fx.playlist.playlist.uuid, title: fx.playlist.playlist.title },
+          { kind: "likedTracks" },
+        ],
   // `?accent=ff5c8a`: custom accent color of the theme shown.
   accents: params.get("accent")
     ? { [(params.get("theme") as Theme) ?? "seaglass"]: `#${params.get("accent")}` }

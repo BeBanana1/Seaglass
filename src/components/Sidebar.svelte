@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import type { AlbumRef, Pin } from "../lib/ipc";
   import { current, replace, type Route } from "../lib/stores/nav.svelte";
-  import { pinKey, togglePin, ui } from "../lib/stores/ui.svelte";
+  import { movePin, pinKey, togglePin, ui } from "../lib/stores/ui.svelte";
+  import { pinDrag } from "../lib/pinDrag.svelte";
   import { pinLabel, pinRoute, pinTab } from "../lib/pins";
+  import { keyboardMove } from "../lib/reorder.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
   import { feed } from "../lib/stores/feed.svelte";
@@ -44,7 +47,8 @@
   const tree = $derived(ui.settings.libraryTree);
   // `aria-current` goes to one row only: the pin of the page shown (#113), otherwise its row in the
   // tree, otherwise the entry.
-  const pinCurrent = $derived(ui.settings.pins.some(pinActive));
+  const pins = $derived(ui.settings.pins);
+  const pinCurrent = $derived(pins.some(pinActive));
   const treeRow = $derived(shownRow(route, tree, library.playlists.items, folders.items));
 
   function pinActive(pin: Pin): boolean {
@@ -72,7 +76,34 @@
       pushToast({ level: "error", message: String(e) });
     }
   }
+
+  let announce = $state("");
+
+  /** Alt+↑ / Alt+↓, for those who do not drag (#505). */
+  async function onPinKeydown(e: KeyboardEvent, pin: Pin, i: number) {
+    const to = keyboardMove(e, i, pins.length);
+    if (to === null) return;
+    const focused = document.activeElement;
+    try {
+      await movePin(pin, to < i ? -1 : 1);
+    } catch (error) {
+      pushToast({ level: "error", message: String(error) });
+      return;
+    }
+    await tick();
+    const at = pins.findIndex((p) => pinKey(p) === pinKey(pin));
+    // Unpinned meanwhile.
+    if (at < 0) return;
+    // A row that changes place in the page loses the focus.
+    if (document.activeElement === document.body) (focused as HTMLElement | null)?.focus();
+    announce = t.views.homeEditor.moved(pinLabel(pin), at + 1, pins.length);
+  }
+
+  const pinRows = (e: DragEvent) => (e.currentTarget as HTMLElement).querySelectorAll(".pin");
 </script>
+
+<!-- In case `dragend` was missed: a playlist dropped on a folder can leave the page before it. -->
+<svelte:window ondragstartcapture={() => pinDrag.end()} ondrop={() => pinDrag.end()} />
 
 <nav class="sidebar-nav">
   {#each entries as entry (entry.key)}
@@ -110,30 +141,60 @@
   {#if tree.open}
     <div class="list"><LibraryTree shown={treeRow} current={!pinCurrent} /></div>
   {/if}
-  {#if ui.settings.pins.length > 0}
-    <div class="list pins">
-      <span class="pins-title">{t.library.pinned}</span>
-      {#each ui.settings.pins as pin (pinKey(pin))}
-        <SidebarRow
-          label={pinLabel(pin)}
-          active={pinActive(pin)}
-          onclick={() => replace(pinRoute(pin))}
-        >
-          {#snippet actions()}
-            <button
-              class="nav-action pin-remove"
-              onclick={() => unpin(pin)}
-              title={t.library.unpin}
-              aria-label={t.library.unpinItem(pinLabel(pin))}
+  {#if pins.length > 0 || pinDrag.pin}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="list pins"
+      ondragover={(e) => pinDrag.dragover(e, pinRows(e))}
+      ondragleave={(e) => pinDrag.dragleave(e)}
+      ondrop={(e) => pinDrag.drop(e)}
+    >
+      <span class="pins-title" title={t.player.reorderHint}>{t.library.pinned}</span>
+      {#if pins.length > 0}
+        <ul aria-label={t.library.pinned}>
+          {#each pins as pin, i (pinKey(pin))}
+            <li
+              class="pin"
+              class:dragging={pinDrag.from === i}
+              class:drop-before={pinDrag.marker(i)}
+              class:drop-after={i === pins.length - 1 && pinDrag.marker(i + 1)}
+              draggable={pins.length > 1 ? "true" : undefined}
+              ondragstart={(e) => pinDrag.dragstart(e, pin)}
+              ondragend={() => pinDrag.end()}
             >
-              <Icon name="close" size={14} />
-            </button>
-          {/snippet}
-        </SidebarRow>
-      {/each}
+              <SidebarRow
+                label={pinLabel(pin)}
+                active={pinActive(pin)}
+                onclick={() => replace(pinRoute(pin))}
+                onkeydown={(e) => onPinKeydown(e, pin, i)}
+              >
+                {#snippet actions()}
+                  <button
+                    class="nav-action pin-remove"
+                    onclick={() => unpin(pin)}
+                    title={t.library.unpin}
+                    aria-label={t.library.unpinItem(pinLabel(pin))}
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                {/snippet}
+              </SidebarRow>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <div class="pin-drop">
+          <SidebarRow
+            label={t.library.dropToPin}
+            active={false}
+            dropTarget={pinDrag.slot !== null}
+          />
+        </div>
+      {/if}
     </div>
   {/if}
   {#if coverAlbum}<SidebarCover album={coverAlbum} {onOpenNowPlaying} />{/if}
+  <p class="sr-only" aria-live="polite">{announce}</p>
 </nav>
 
 <style>
@@ -164,11 +225,15 @@
 
   /* The library tree (#469) and the pins each scroll on their own: the entries stay in view. When
      both are too long, they get the same height; a short one leaves the rest to the other. */
-  .list {
-    flex: 1 1 0;
+  .list,
+  .pins ul {
     display: flex;
     flex-direction: column;
     gap: 2px;
+  }
+
+  .list {
+    flex: 1 1 0;
     min-height: 0;
     max-height: max-content;
     overflow-y: auto;
@@ -176,6 +241,8 @@
 
   .pins {
     margin-top: 14px;
+    /* For the insertion marker under the last one, which the list would cut. */
+    padding-bottom: 2px;
   }
 
   .pins-title {
@@ -186,6 +253,56 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--text-muted);
+  }
+
+  .pins ul {
+    flex: none;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pin {
+    min-width: 0;
+  }
+
+  /* Only with the marker: on every row, their text loses its subpixel smoothing. */
+  .pin.drop-before,
+  .pin.drop-after {
+    position: relative;
+  }
+
+  .pin.dragging {
+    opacity: 0.4;
+  }
+
+  /* Where the pin goes, as in the queue (`QueueList`). Between the rows, with a ring of the page's
+     color: the row of the page shown has the accent background in some themes. */
+  .pin.drop-before::before,
+  .pin.drop-after::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    z-index: 1;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--bg);
+    pointer-events: none;
+  }
+
+  .pin.drop-before::before {
+    top: -2px;
+  }
+
+  .pin.drop-after::after {
+    bottom: -2px;
+  }
+
+  .pin-drop > :global(.nav-row:not(.drop-target)) {
+    outline: 1px dashed currentColor;
+    outline-offset: -1px;
   }
 
   .pin-remove {

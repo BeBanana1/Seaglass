@@ -20,6 +20,7 @@ const {
   updateUiSettings,
   togglePin,
   movePin,
+  placePin,
   isPinned,
   saveHomeLayout,
   setHomeFeatured,
@@ -344,6 +345,27 @@ describe("updateUiSettings", () => {
     expect(await Promise.all([togglePin(pin), togglePin(pin)])).toEqual(["changed", "unchanged"]);
     expect(ui.settings.pins).toEqual([other, third]);
     expect(mocks.setPins).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts a pin next to another one, whatever changes before its turn (#505)", async () => {
+    mocks.setPins.mockImplementation((pins: Pin[]) => Promise.resolve(pins));
+    const [a, b, c, d]: Pin[] = ["a", "b", "c", "d"].map((id) => ({ kind: "mix", id, title: id }));
+    ui.settings = { ...ui.settings, pins: [a, b, c] };
+    // `a` leaves, which shifts the others: `d` still goes before `c`.
+    await Promise.all([togglePin(a), placePin(d, c)]);
+    expect(ui.settings.pins).toEqual([b, d, c]);
+    // The neighbor is gone: at the end.
+    await Promise.all([togglePin(d), placePin(a, d)]);
+    expect(ui.settings.pins).toEqual([b, c, a]);
+    // Pinned already: moved, never twice, with the title it has.
+    await placePin({ ...a, title: "other" } as Pin, b);
+    expect(ui.settings.pins).toEqual([a, b, c]);
+    await placePin(a, null);
+    expect(ui.settings.pins).toEqual([b, c, a]);
+    // Where it is already: nothing to save.
+    mocks.setPins.mockClear();
+    await Promise.all([placePin(c, a), placePin(c, c), placePin(a, null)]);
+    expect(mocks.setPins).not.toHaveBeenCalled();
   });
 
   it("compares objects by value", async () => {

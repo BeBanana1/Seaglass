@@ -1,0 +1,2 @@
+- Desktop: drag an album, a playlist or a mix from any page, or a playlist from the library tree, onto "Pinned" in the sidebar to pin it where you drop it (#505).
+- Desktop: reorder the pins of the sidebar by dragging them, or with Alt+↑ / Alt+↓ (#505).
