@@ -31,7 +31,15 @@ describe("theme catalog", () => {
     expect(variants("alloy").map((v) => v.id)).toEqual(["alloy", "alloy-dark"]);
     expect(variants("bauhaus").map((v) => v.id)).toEqual(["bauhaus", "bauhaus-dark"]);
     expect(familyOf("neumorph-dark")).toBe("neumorph");
-    expect(variants("studio").map((v) => v.id)).toEqual(["studio"]);
+    expect(variants("midnight").map((v) => v.id)).toEqual(["midnight"]);
+  });
+
+  it("lists the light variant first, also when the dark one came first (#513)", () => {
+    expect(variants("studio").map((v) => v.id)).toEqual(["studio-light", "studio"]);
+    for (const family of galleryFamilies("all", [])) {
+      const schemes = variants(family).map((v) => v.scheme);
+      if (schemes.length > 1) expect(schemes).toEqual(["light", "dark"]);
+    }
   });
 });
 
@@ -58,8 +66,8 @@ describe("galleryFamilies", () => {
     const dark = galleryFamilies("dark", []);
     expect(light).toContain("alloy");
     expect(dark).toContain("alloy");
-    expect(light).not.toContain("studio");
-    expect(dark).not.toContain("atelier");
+    expect(light).not.toContain("midnight");
+    expect(dark).not.toContain("desert");
   });
 });
 
@@ -68,7 +76,7 @@ describe("variantFor", () => {
     expect(variantFor("alloy", "alloy-dark", "light")).toBe("alloy-dark");
   });
 
-  it("suit le filtre de mode", () => {
+  it("follows the mode filter", () => {
     expect(variantFor("neumorph", "atelier", "dark")).toBe("neumorph-dark");
   });
 
@@ -78,7 +86,7 @@ describe("variantFor", () => {
   });
 
   it("a theme with no variant stays itself", () => {
-    expect(variantFor("studio", "atelier", "light")).toBe("studio");
+    expect(variantFor("midnight", "atelier", "light")).toBe("midnight");
   });
 });
 

@@ -51,8 +51,14 @@ pub enum Theme {
     Seaglass,
     /// Dark and dense console, signal path up front.
     Studio,
+    /// Light version of Studio, paper white console (#513).
+    #[serde(rename = "studio-light")]
+    StudioLight,
     /// Light, editorial, large typography.
     Atelier,
+    /// Dark version of Atelier, warm black paper (#513).
+    #[serde(rename = "atelier-dark")]
+    AtelierDark,
     /// Acid neons, liquid chrome and holograms on black.
     Acidwave,
     /// Dreamy vector landscape, flat pastels and floating objects.
@@ -68,8 +74,14 @@ pub enum Theme {
     NeumorphDark,
     /// Monochrome CRT screen, all monospace; the accent is the phosphor color (gitea#68).
     Terminal,
+    /// Light version of Terminal, its printout on listing paper (#513).
+    #[serde(rename = "terminal-light")]
+    TerminalLight,
     /// Risograph-printed zine: paper, two inks, halftone, misregistration (gitea#69).
     Riso,
+    /// Dark version of Risograph, fluorescent inks on black paper (#513).
+    #[serde(rename = "riso-dark")]
+    RisoDark,
     /// Bauhaus poster: grid, primaries, geometric shapes (gitea#70).
     Bauhaus,
     /// Dark version of Bauhaus, black paper (#513).
@@ -77,6 +89,9 @@ pub enum Theme {
     BauhausDark,
     /// Aircraft livery spec sheet: glacier blue, slate, signal yellow (gitea#101).
     Aero,
+    /// Dark version of Aero, pale ink on slate (#513).
+    #[serde(rename = "aero-dark")]
+    AeroDark,
     /// Neo-retro bodywork in satin aluminum, amber pixel lights, light (gitea#175).
     Alloy,
     /// Dark version of Alloy, gunmetal (gitea#175).
@@ -87,6 +102,9 @@ pub enum Theme {
     Midnight,
     /// Japanese print: washi paper, indigo ink, vermilion seal, flat waves (gitea#338).
     Estampe,
+    /// Dark version of Estampe, a night scene under the moon (#513).
+    #[serde(rename = "estampe-dark")]
+    EstampeDark,
     /// Art deco: midnight blue, gold rules, corner fans, cartouches with cut corners (gitea#338).
     Artdeco,
     /// 70s-80s hi-fi: walnut, burnt orange, amplifier faces, reels and VU meters (gitea#338).
@@ -95,10 +113,16 @@ pub enum Theme {
     Seance,
     /// Spaceship screens of 70s-80s sci-fi: amber, numbered blocks, indicator lights (gitea#339).
     Onboard,
+    /// Light version of Ship Computer, ivory plastic (#513).
+    #[serde(rename = "onboard-light")]
+    OnboardLight,
     /// Film noir: strict black and white, venetian blinds, typewriter (gitea#339).
     Noir,
     /// Grand hotel: pastel, symmetrical comedy, dusty pink and burgundy, cartouches (gitea#339).
     Hotel,
+    /// Dark version of Grand hotel, burgundy walls (#513).
+    #[serde(rename = "hotel-dark")]
+    HotelDark,
     /// Desert: sand, ochres, low horizon, a rare deep blue accent (gitea#339).
     Desert,
     /// Cut-paper title sequence of the 50s-60s: black paper, orange and red cutouts (gitea#339).
@@ -522,6 +546,24 @@ pub async fn set_list_sort(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The identifiers saved for the light and dark variants, also known to the UI (#513).
+    #[test]
+    fn light_and_dark_variants_are_read() {
+        for (id, theme) in [
+            ("studio-light", Theme::StudioLight),
+            ("atelier-dark", Theme::AtelierDark),
+            ("terminal-light", Theme::TerminalLight),
+            ("riso-dark", Theme::RisoDark),
+            ("aero-dark", Theme::AeroDark),
+            ("estampe-dark", Theme::EstampeDark),
+            ("onboard-light", Theme::OnboardLight),
+            ("hotel-dark", Theme::HotelDark),
+        ] {
+            let s: UiSettings = serde_json::from_str(&format!(r#"{{"theme":"{id}"}}"#)).unwrap();
+            assert_eq!(s.theme, theme);
+        }
+    }
 
     #[test]
     fn unknown_theme_is_rejected_and_missing_fields_default() {

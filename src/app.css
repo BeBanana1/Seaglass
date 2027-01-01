@@ -43,6 +43,8 @@
   /* For the near-greys of `oklch` mixes: the other color's hue is kept (docs/themes.md, "Other
      engines"). Through a variable, because the CSS minifier turns a bare `none` into 0, red. */
   --no-hue: none;
+  /* Over the blurred cover of `Ambient.svelte`, under the text. */
+  --ambient-veil: linear-gradient(180deg, rgb(6 16 18 / 0.35), rgb(6 16 18 / 0.75));
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, Menlo, monospace;
@@ -102,20 +104,8 @@
   --label-transform: none;
 }
 
-/* --- Studio: dark, dense console with sharp corners ---------------------------------- */
+/* --- Studio: dense console with sharp corners, dark (`studio`) or light (`studio-light`) - */
 :root[data-theme="studio"] {
-  color-scheme: dark;
-  --bg: #0a0a0b;
-  --surface: #0f0f11;
-  --dialog-bg: #0f0f11;
-  --bg-raised: #17171a;
-  --bg-hover: #1d1d21;
-  --border: #26262b;
-  --text: #e4e4e7;
-  --text-muted: #8c8c95;
-  --accent: #ffb547;
-  --accent-strong: #ffc977;
-  --accent-contrast: #0a0a0b;
   --radius: 2px;
   --radius-pill: 0;
   --radius-cover: 0;
@@ -133,8 +123,60 @@
   --player-height: 96px;
 }
 
-/* --- Atelier: light, editorial paper ------------------------------------------------ */
+:root[data-theme="studio"][data-scheme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0a0b;
+  --surface: #0f0f11;
+  --dialog-bg: #0f0f11;
+  --bg-raised: #17171a;
+  --bg-hover: #1d1d21;
+  --border: #26262b;
+  --text: #e4e4e7;
+  --text-muted: #8c8c95;
+  --accent: #ffb547;
+  --accent-strong: #ffc977;
+  --accent-contrast: #0a0a0b;
+}
+
+/* Paper white console, the amber darkened until it can be read on it (#513). */
+:root[data-theme="studio"][data-scheme="light"] {
+  color-scheme: light;
+  --bg: #e6e6ea;
+  --surface: #f5f5f7;
+  --dialog-bg: #fbfbfc;
+  --bg-raised: #ebebef;
+  --bg-hover: #dedee4;
+  --border: #c6c6ce;
+  --text: #17171a;
+  --text-muted: #54545d;
+  --accent: #7f4100;
+  --accent-strong: #653300;
+  --accent-contrast: #ffffff;
+  --danger: #a8281c;
+  --ok: #1f6b44;
+  --warn: #7a5200;
+  --dialog-shadow: 0 24px 60px rgb(23 23 26 / 0.24);
+  --popover-shadow: 0 12px 32px rgb(23 23 26 / 0.18);
+  --ambient-veil: linear-gradient(180deg, rgb(245 245 247 / 0.82), rgb(245 245 247 / 0.92));
+}
+
+/* --- Atelier: editorial paper, light (`atelier`) or at night (`atelier-dark`) --------- */
 :root[data-theme="atelier"] {
+  --radius: 4px;
+  --radius-pill: 2px;
+  --radius-cover: 0;
+  --panel-radius: 0;
+  --panel-blur: none;
+  --panel-border: none;
+  --panel-shadow: none;
+  --shell-gap: 0px;
+  --display-weight: 500;
+  --display-tracking: -0.015em;
+  --display-family: Georgia, Cambria, "Times New Roman", serif;
+  --label-transform: none;
+}
+
+:root[data-theme="atelier"][data-scheme="light"] {
   color-scheme: light;
   --bg: #f3efe6;
   --surface: #f8f5ee;
@@ -150,19 +192,28 @@
   --danger: #b4473a;
   --ok: #2f7a52;
   --warn: #7a5511;
-  --radius: 4px;
-  --radius-pill: 2px;
-  --radius-cover: 0;
-  --panel-radius: 0;
-  --panel-blur: none;
-  --panel-border: none;
-  --panel-shadow: none;
   --popover-shadow: 0 10px 28px rgb(60 45 20 / 0.18);
-  --shell-gap: 0px;
-  --display-weight: 500;
-  --display-tracking: -0.015em;
-  --display-family: Georgia, Cambria, "Times New Roman", serif;
-  --label-transform: none;
+}
+
+/* Warm black paper (#513). Less of the cover in the accent than on white: a dark cover would take it
+   under 4.5:1. */
+:root[data-theme="atelier"][data-scheme="dark"] {
+  color-scheme: dark;
+  --bg: #1a1815;
+  --surface: #211e1a;
+  --dialog-bg: #25221d;
+  --bg-raised: #2a2621;
+  --bg-hover: #312c26;
+  --border: #403a31;
+  --text: #ece5d8;
+  --text-muted: #c2b9a8;
+  --accent: color-mix(in oklab, var(--album) 30%, #f6efe2);
+  --accent-strong: color-mix(in oklab, var(--album) 18%, #f6efe2);
+  --accent-contrast: #1a1815;
+  --danger: #f08a7a;
+  --ok: #86cfa2;
+  --warn: #e5bb6a;
+  --popover-shadow: 0 10px 28px rgb(0 0 0 / 0.45);
 }
 
 /* --- Acidwave: acid neons, liquid chrome, holograms (see themes/acidwave.css) ------- */
@@ -363,8 +414,7 @@
 /* --- Neumorphism: tone-on-tone reliefs (see themes/neumorph.css) -------------------- */
 /* Surfaces have the color of the background; only the light / dark pair of shadows (--nm-light,
    --nm-dark) makes them stand out or sink in. Text stays well contrasted. */
-:root[data-theme="neumorph"],
-:root[data-theme="neumorph-dark"] {
+:root[data-theme="neumorph"] {
   --radius: 12px;
   --radius-pill: 999px;
   --radius-card: 16px;
@@ -392,7 +442,7 @@
   --label-transform: none;
 }
 
-:root[data-theme="neumorph"] {
+:root[data-theme="neumorph"][data-scheme="light"] {
   color-scheme: light;
   --nm-light: rgb(255 255 255 / 0.9);
   --nm-dark: rgb(150 162 184 / 0.55);
@@ -410,7 +460,7 @@
   --warn: #785515;
 }
 
-:root[data-theme="neumorph-dark"] {
+:root[data-theme="neumorph"][data-scheme="dark"] {
   color-scheme: dark;
   --nm-light: rgb(255 255 255 / 0.06);
   --nm-dark: rgb(0 0 0 / 0.5);
@@ -430,11 +480,34 @@
 
 /* --- Terminal: monochrome CRT screen (see themes/terminal.css) ---------------------- */
 /* A single color: the text is the accent (the phosphor). An accent color chosen in the
-   settings therefore changes the whole screen (green, amber, white...). */
+   settings therefore changes the whole screen (green, amber, white...). `terminal-light` is its
+   printout: the accent is the ink, on banded listing paper (#513). */
 :root[data-theme="terminal"] {
-  color-scheme: dark;
   --font-ui: var(--font-mono);
   --font-display: var(--font-mono);
+  --radius: 0;
+  --radius-pill: 0;
+  --radius-card: 0;
+  --radius-cover: 0;
+  --panel-radius: 0;
+  --dialog-radius: 0;
+  --popover-radius: 0;
+  --panel-blur: none;
+  --panel-border: 1px solid var(--border);
+  --dialog-border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  --shadow-cover: 0 0 0 1px var(--border);
+  --control-bg: transparent;
+  --focus-ring: 2px dashed var(--accent);
+  --shell-gap: 6px;
+  --display-weight: 700;
+  --display-tracking: 0;
+  --display-family: var(--font-mono);
+  --label-transform: none;
+  --meta-family: var(--font-mono);
+}
+
+:root[data-theme="terminal"][data-scheme="dark"] {
+  color-scheme: dark;
   --bg: #040704;
   --surface: rgb(4 8 4 / 0.92);
   --dialog-bg: #060a06;
@@ -449,35 +522,80 @@
   --danger: #ff7a5c;
   --ok: var(--accent);
   --warn: #ffd166;
-  --radius: 0;
-  --radius-pill: 0;
-  --radius-card: 0;
-  --radius-cover: 0;
-  --panel-radius: 0;
-  --dialog-radius: 0;
-  --popover-radius: 0;
-  --panel-blur: none;
-  --panel-border: 1px solid var(--border);
   --panel-shadow: 0 0 24px color-mix(in srgb, var(--accent) 8%, transparent);
-  --dialog-border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
   --dialog-surface: rgb(4 8 4 / 0.97);
   --dialog-shadow: 0 0 40px color-mix(in srgb, var(--accent) 16%, transparent);
   --popover-shadow: 0 0 24px color-mix(in srgb, var(--accent) 14%, transparent);
-  --shadow-cover: 0 0 0 1px var(--border);
-  --control-bg: transparent;
-  --focus-ring: 2px dashed var(--accent);
-  --shell-gap: 6px;
-  --display-weight: 700;
-  --display-tracking: 0;
-  --display-family: var(--font-mono);
-  --label-transform: none;
-  --meta-family: var(--font-mono);
+  --term-screen: radial-gradient(ellipse at 50% 45%, #0a130a, #020402 75%);
+  --term-lines:
+    linear-gradient(0deg, rgb(0 0 0 / 0.16) 1px, transparent 0) 0 100% / 100% 3px,
+    radial-gradient(ellipse at center, transparent 62%, rgb(0 0 0 / 0.45));
+  --term-glow: 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent);
+  --term-glow-active: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+:root[data-theme="terminal"][data-scheme="light"] {
+  color-scheme: light;
+  --bg: #f3f6ee;
+  --surface: rgb(249 251 246 / 0.66);
+  --dialog-bg: #f9fbf6;
+  --bg-raised: color-mix(in srgb, var(--accent) 6%, transparent);
+  --bg-hover: color-mix(in srgb, var(--accent) 13%, transparent);
+  --border: color-mix(in srgb, var(--accent) 45%, transparent);
+  /* Little accent: 5:1 at least, even with the brightest of the colors offered. */
+  --text: color-mix(in srgb, var(--accent) 35%, #0a100b);
+  --text-muted: color-mix(in srgb, var(--accent) 20%, #474b47);
+  --accent: #0b6630;
+  --accent-strong: color-mix(in srgb, var(--accent) 75%, black);
+  --accent-contrast: var(--bg);
+  --danger: #a5301a;
+  --ok: var(--accent);
+  --warn: #7a5200;
+  --panel-shadow: none;
+  --dialog-surface: rgb(249 251 246 / 0.98);
+  --dialog-shadow: 8px 8px 0 color-mix(in srgb, var(--accent) 22%, transparent);
+  --popover-shadow: 5px 5px 0 color-mix(in srgb, var(--accent) 20%, transparent);
+  --term-screen: repeating-linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 11%, #f6f8f1) 0 26px,
+    #f9fbf6 26px 52px
+  );
+  --term-lines: none;
+  --term-glow: none;
+  --term-glow-active: none;
 }
 
 /* --- Risograph: two-ink fanzine (see themes/riso.css) ------------------------------- */
-/* Main ink = accent (pink), second ink --riso-blue. No blur or soft shadow: offset flat
-   fills, like two misregistered passes. */
+/* Main ink = accent (pink), second ink --riso-blue, text on it --riso-on-blue. No blur or soft
+   shadow: offset flat fills, like two misregistered passes. `riso-dark` prints the same two inks,
+   fluorescent, on black paper (#513): they add up there instead of darkening each other. */
 :root[data-theme="riso"] {
+  --radius: 4px;
+  --radius-card: 2px;
+  --radius-cover: 0;
+  --panel-radius: 6px;
+  --dialog-radius: 6px;
+  --popover-radius: 6px;
+  --panel-blur: none;
+  --panel-border: 2px solid var(--riso-line);
+  --panel-shadow: 6px 6px 0 color-mix(in srgb, var(--riso-blue) 45%, transparent);
+  --dialog-border: 2px solid var(--riso-line);
+  --dialog-surface: var(--dialog-bg);
+  --dialog-shadow: 8px 8px 0 color-mix(in srgb, var(--accent) 55%, transparent);
+  --popover-shadow: 5px 5px 0 color-mix(in srgb, var(--riso-blue) 55%, transparent);
+  --shadow-cover: 6px 6px 0 color-mix(in srgb, var(--riso-blue) 65%, transparent);
+  --shadow-raised: 3px 3px 0 color-mix(in srgb, var(--accent) 60%, transparent);
+  --control-bg: transparent;
+  --focus-ring: 3px solid var(--riso-blue);
+  --shell-gap: 14px;
+  --display-weight: 900;
+  --display-tracking: -0.02em;
+  --display-family: "Arial Black", "Segoe UI Black", "Segoe UI", sans-serif;
+  --label-transform: uppercase;
+  --label-tracking: 0.08em;
+}
+
+:root[data-theme="riso"][data-scheme="light"] {
   color-scheme: light;
   --riso-blue: #0b5fa5;
   --bg: #f4efe4;
@@ -494,29 +612,31 @@
   --danger: #b23a2a;
   --ok: #1f7a4a;
   --warn: #8a5a00;
-  --radius: 4px;
-  --radius-card: 2px;
-  --radius-cover: 0;
-  --panel-radius: 6px;
-  --dialog-radius: 6px;
-  --popover-radius: 6px;
-  --panel-blur: none;
-  --panel-border: 2px solid var(--text);
-  --panel-shadow: 6px 6px 0 color-mix(in srgb, var(--riso-blue) 45%, transparent);
-  --dialog-border: 2px solid var(--text);
-  --dialog-surface: var(--dialog-bg);
-  --dialog-shadow: 8px 8px 0 color-mix(in srgb, var(--accent) 55%, transparent);
-  --popover-shadow: 5px 5px 0 color-mix(in srgb, var(--riso-blue) 55%, transparent);
-  --shadow-cover: 6px 6px 0 color-mix(in srgb, var(--riso-blue) 65%, transparent);
-  --shadow-raised: 3px 3px 0 color-mix(in srgb, var(--accent) 60%, transparent);
-  --control-bg: transparent;
-  --focus-ring: 3px solid var(--riso-blue);
-  --shell-gap: 14px;
-  --display-weight: 900;
-  --display-tracking: -0.02em;
-  --display-family: "Arial Black", "Segoe UI Black", "Segoe UI", sans-serif;
-  --label-transform: uppercase;
-  --label-tracking: 0.08em;
+  --riso-on-blue: #faf7f0;
+  --riso-line: var(--text);
+  --riso-blend: multiply;
+}
+
+:root[data-theme="riso"][data-scheme="dark"] {
+  color-scheme: dark;
+  --riso-blue: #4d9fe8;
+  --riso-on-blue: #17141f;
+  --riso-line: #cfc8bb;
+  --riso-blend: screen;
+  --bg: #17141f;
+  --surface: rgb(33 29 44 / 0.93);
+  --dialog-bg: #211d2c;
+  --bg-raised: rgb(255 255 255 / 0.06);
+  --bg-hover: color-mix(in srgb, var(--accent) 14%, #211d2c);
+  --border: rgb(244 239 228 / 0.22);
+  --text: #f4efe4;
+  --text-muted: #b9b2c0;
+  --accent: #ff6cb0;
+  --accent-strong: #ff92c6;
+  --accent-contrast: #17141f;
+  --danger: #ff8c74;
+  --ok: #72d39e;
+  --warn: #f0bd5c;
 }
 
 /* --- Bauhaus: geometric poster (see themes/bauhaus.css) ----------------------------- */
@@ -524,8 +644,7 @@
    The accent replaces the red; yellow and blue stay fixed, for the composition. What is laid on
    them has its own tokens, which do not follow the text: `--bh-ink` on yellow, `--bh-on-blue` on
    blue. Rules in `--bh-line`, sharp corners, flat colored shadows. */
-:root[data-theme="bauhaus"],
-:root[data-theme="bauhaus-dark"] {
+:root[data-theme="bauhaus"] {
   --bh-yellow: #f2b80d;
   --bh-ink: #141414;
   --radius: 0;
@@ -553,7 +672,7 @@
   --label-tracking: 0.1em;
 }
 
-:root[data-theme="bauhaus"] {
+:root[data-theme="bauhaus"][data-scheme="light"] {
   color-scheme: light;
   --bh-blue: #1d4fa0;
   --bh-on-blue: #ffffff;
@@ -571,11 +690,11 @@
   --accent-contrast: #ffffff;
   --danger: #a51c14;
   --ok: #1f6b3a;
-  --warn: #8a5a00;
+  --warn: #7a4f00;
 }
 
 /* Red and blue lightened until they can be read on the panels: dark text on them, not white. */
-:root[data-theme="bauhaus-dark"] {
+:root[data-theme="bauhaus"][data-scheme="dark"] {
   color-scheme: dark;
   --bh-blue: #4a86e8;
   --bh-on-blue: #141414;
@@ -598,27 +717,13 @@
 
 /* --- Aero: aircraft livery spec sheet (see themes/aero.css) -------------------------- */
 /* Glacier blue, slate ink. The signal yellow is fixed and used for decoration: on the
-   background it is invisible (1:1), so it is always outlined in slate and only carries slate
-   text. The accent (orange-red of the markings) is the one the accent color replaces. */
+   background it is invisible (1:1), so it is always outlined (`--aero-edge`) and only carries
+   slate text (`--aero-slate`). The accent (orange-red of the markings) is the one the accent color
+   replaces. `aero-dark` is the same sheet at night (#513): pale ink on slate, where the yellow is
+   seen on its own and needs no outline. */
 :root[data-theme="aero"] {
-  color-scheme: light;
   --aero-yellow: #f2ee1d;
-  --aero-ink: #1f2f35;
-  --aero-block: #bcdde2;
-  --bg: #d3eaee;
-  --surface: #e3f2f4;
-  --dialog-bg: #e3f2f4;
-  --bg-raised: rgb(31 47 53 / 0.06);
-  --bg-hover: rgb(31 47 53 / 0.09);
-  --border: rgb(31 47 53 / 0.28);
-  --text: var(--aero-ink);
-  --text-muted: #43575e;
-  --accent: #a43219;
-  --accent-strong: #962c15;
-  --accent-contrast: #ffffff;
-  --danger: #a8331a;
-  --ok: #1d6640;
-  --warn: #7a5800;
+  --aero-slate: #1f2f35;
   --radius: 0;
   --radius-pill: 0;
   --radius-card: 0;
@@ -644,14 +749,57 @@
   --meta-family: Bahnschrift, "DIN Alternate", var(--font-ui);
 }
 
+:root[data-theme="aero"][data-scheme="light"] {
+  color-scheme: light;
+  --aero-ink: #1f2f35;
+  --aero-block: #bcdde2;
+  --bg: #d3eaee;
+  --surface: #e3f2f4;
+  --dialog-bg: #e3f2f4;
+  --bg-raised: rgb(31 47 53 / 0.06);
+  --bg-hover: rgb(31 47 53 / 0.09);
+  --border: rgb(31 47 53 / 0.28);
+  --text: var(--aero-ink);
+  --text-muted: #43575e;
+  --accent: #a43219;
+  --accent-strong: #962c15;
+  --accent-contrast: #ffffff;
+  --danger: #a8331a;
+  --ok: #1d6640;
+  --warn: #7a5800;
+  --aero-on-ink: #ffffff;
+  --aero-edge: var(--aero-ink);
+}
+
+:root[data-theme="aero"][data-scheme="dark"] {
+  color-scheme: dark;
+  --aero-ink: #cfe5ea;
+  --aero-block: #2b4854;
+  --aero-on-ink: #15232a;
+  --aero-edge: transparent;
+  --bg: #15232a;
+  --surface: #1d2f38;
+  --dialog-bg: #1d2f38;
+  --bg-raised: rgb(207 229 234 / 0.06);
+  --bg-hover: rgb(207 229 234 / 0.1);
+  --border: rgb(207 229 234 / 0.26);
+  --text: var(--aero-ink);
+  --text-muted: #a9c0c7;
+  --accent: #ffab91;
+  --accent-strong: #ffc2ae;
+  --accent-contrast: #15232a;
+  --danger: #ff9684;
+  --ok: #7fd3a0;
+  --warn: #f0c25a;
+}
+
 /* --- Alloy: neo-retro aluminum bodywork (see themes/alloy.css) --------------------- */
 /* Two variants, like Neumorphism: light satin (`alloy`) and gunmetal (`alloy-dark`).
    Metal in fixed gradients (`AlloyBody` background), body lines (dark rule + light
    rule), chamfered corners, black skirted playback bar in both variants.
    Pixel lights: `--al-led`, derived from the accent and lightened to stay legible on black.
    The caliper red (`--al-red`, play button) is fixed and only carries white. */
-:root[data-theme="alloy"],
-:root[data-theme="alloy-dark"] {
+:root[data-theme="alloy"] {
   --al-red: #c3261f;
   --al-skirt: #121417;
   --al-skirt-text: #e8ebee;
@@ -678,7 +826,7 @@
   --focus-ring: 2px solid var(--al-led);
 }
 
-:root[data-theme="alloy"] {
+:root[data-theme="alloy"][data-scheme="light"] {
   color-scheme: light;
   --al-metal: color-mix(in oklch, var(--album) 5%, oklch(0.8798 0.0088 var(--no-hue)));
   --al-hi: rgb(255 255 255 / 0.75);
@@ -708,7 +856,7 @@
   --control-bg: linear-gradient(#f1f3f5, #d5dade);
 }
 
-:root[data-theme="alloy-dark"] {
+:root[data-theme="alloy"][data-scheme="dark"] {
   color-scheme: dark;
   --al-metal: color-mix(in oklch, var(--album) 5%, oklch(0.2708 0.0109 var(--no-hue)));
   --al-hi: rgb(255 255 255 / 0.07);
@@ -778,28 +926,16 @@
 }
 
 /* --- Estampe: Japanese woodblock print (see themes/estampe.css) ---------------------- */
-/* Washi paper, indigo ink for text, Prussian blue for decoration, seal vermilion
-   for the accent (replaceable). No blur or soft shadow: thin rules and double
-   frames, like the margin of a print. */
+/* Washi paper, indigo ink for rules and labels (`--es-ink`), Prussian blue for decoration, seal
+   vermilion for the accent (replaceable). No blur or soft shadow: thin rules and double
+   frames, like the margin of a print. `estampe-dark` is a night scene (#513): indigo paper, pale
+   ink, the sun gives way to the moon. */
 :root[data-theme="estampe"] {
-  color-scheme: light;
-  --es-indigo: #1f3550;
-  --es-prussian: #2f5f84;
-  --es-paper: #f8f3e7;
-  --bg: #f2eadb;
-  --surface: rgb(248 243 231 / 0.9);
   --dialog-bg: var(--es-paper);
-  --bg-raised: rgb(31 53 80 / 0.05);
-  --bg-hover: rgb(31 53 80 / 0.08);
-  --border: rgb(31 53 80 / 0.24);
-  --text: #1b2a3d;
-  --text-muted: #4f5b6b;
-  --accent: #a63828;
-  --accent-strong: #9f2e1a;
+  --bg-raised: color-mix(in srgb, var(--es-ink) 5%, transparent);
+  --bg-hover: color-mix(in srgb, var(--es-ink) 8%, transparent);
+  --border: color-mix(in srgb, var(--es-ink) 24%, transparent);
   --accent-contrast: var(--es-paper);
-  --danger: #a5301c;
-  --ok: #2c6e4a;
-  --warn: #855a0a;
   --radius: 2px;
   --radius-pill: 2px;
   --radius-card: 0;
@@ -809,16 +945,20 @@
   --popover-radius: 0;
   --panel-blur: none;
   /* Print frame: ink rule, paper margin, second paler rule. */
-  --panel-border: 1px solid rgb(31 53 80 / 0.55);
-  --panel-shadow: inset 0 0 0 4px var(--es-paper), inset 0 0 0 5px rgb(31 53 80 / 0.18);
-  --dialog-border: 1px solid var(--es-indigo);
+  --panel-border: 1px solid color-mix(in srgb, var(--es-ink) 55%, transparent);
+  --panel-shadow:
+    inset 0 0 0 4px var(--es-paper),
+    inset 0 0 0 5px color-mix(in srgb, var(--es-ink) 18%, transparent);
+  --dialog-border: 1px solid var(--es-ink);
   --dialog-surface: var(--es-paper);
   --dialog-shadow:
-    inset 0 0 0 5px var(--es-paper), inset 0 0 0 6px rgb(31 53 80 / 0.25),
-    8px 8px 0 rgb(31 53 80 / 0.1);
-  --popover-shadow: 5px 5px 0 rgb(31 53 80 / 0.12);
+    inset 0 0 0 5px var(--es-paper),
+    inset 0 0 0 6px color-mix(in srgb, var(--es-ink) 25%, transparent),
+    8px 8px 0 color-mix(in srgb, var(--es-ink) 10%, transparent);
+  --popover-shadow: 5px 5px 0 color-mix(in srgb, var(--es-ink) 12%, transparent);
   --shadow-cover:
-    0 0 0 1px rgb(31 53 80 / 0.5), 0 0 0 5px var(--es-paper), 0 0 0 6px rgb(31 53 80 / 0.22);
+    0 0 0 1px color-mix(in srgb, var(--es-ink) 50%, transparent), 0 0 0 5px var(--es-paper),
+    0 0 0 6px color-mix(in srgb, var(--es-ink) 22%, transparent);
   --control-bg: transparent;
   --focus-ring: 2px solid var(--accent);
   --shell-gap: 12px;
@@ -827,6 +967,46 @@
   --display-family: "Sitka Heading", "Sitka Display", "Yu Mincho", Constantia, Georgia, serif;
   --label-transform: uppercase;
   --label-tracking: 0.12em;
+}
+
+:root[data-theme="estampe"][data-scheme="light"] {
+  color-scheme: light;
+  --es-ink: #1f3550;
+  --es-indigo: #1f3550;
+  --es-prussian: #2f5f84;
+  --es-paper: #f8f3e7;
+  --bg: #f2eadb;
+  --surface: rgb(248 243 231 / 0.9);
+  --text: #1b2a3d;
+  --text-muted: #4f5b6b;
+  --accent: #a63828;
+  --accent-strong: #9f2e1a;
+  --danger: #a5301c;
+  --ok: #2c6e4a;
+  --warn: #855a0a;
+  --es-sun: var(--accent);
+  --es-foam: var(--es-paper);
+  --es-shore: white;
+}
+
+:root[data-theme="estampe"][data-scheme="dark"] {
+  color-scheme: dark;
+  --es-ink: #b9c8d8;
+  --es-indigo: #0a111c;
+  --es-prussian: #6c9dc3;
+  --es-paper: #1c2738;
+  --es-sun: #ecdcb8;
+  --es-foam: #9db2c6;
+  --es-shore: black;
+  --bg: #141c29;
+  --surface: rgb(28 39 56 / 0.93);
+  --text: #ece3cf;
+  --text-muted: #acb6c2;
+  --accent: #f68a75;
+  --accent-strong: #f9a695;
+  --danger: #ff917e;
+  --ok: #7fcf9f;
+  --warn: #e6b65e;
 }
 
 /* --- Art deco: 1920s poster (see themes/artdeco.css) -------------------------------- */
@@ -1003,30 +1183,19 @@
 
 /* --- Onboard computer: 70s-80s sci-fi spaceship screens (themes/onboard.css) */
 /* Almost black, pale amber text, amber accent (replaceable). The block colors
-   (`--ob-red`, `--ob-orange`, `--ob-yellow`, `--ob-teal`) are fixed, for numbered
-   labels, indicator lights and warning stripes; they never carry text. */
+   (`--ob-red`, `--ob-orange`, `--ob-yellow`, `--ob-teal`) are for numbered labels, indicator
+   lights and warning stripes: only `--ob-ink` is written on them. `onboard-light` is the same
+   console in ivory plastic, drawn in brown (#513). */
 :root[data-theme="onboard"] {
-  color-scheme: dark;
+  --ob-ink: #0b0c0b;
   --ob-red: #e0412c;
   --ob-orange: #f0862a;
   --ob-yellow: #f2c230;
-  --ob-teal: #3fa79a;
-  --ob-hazard: repeating-linear-gradient(-45deg, var(--ob-yellow) 0 6px, #0b0c0b 6px 12px);
-  --bg: #0b0c0b;
+  --ob-hazard: repeating-linear-gradient(-45deg, var(--ob-yellow) 0 6px, var(--ob-ink) 6px 12px);
   /* Opaque: the decoration (readouts, dials) must not show through under the text. */
-  --surface: #151612;
-  --dialog-bg: #151612;
-  --bg-raised: rgb(243 214 162 / 0.05);
-  --bg-hover: rgb(243 214 162 / 0.09);
-  --border: rgb(243 214 162 / 0.16);
-  --text: #f3d6a2;
-  --text-muted: #b0946a;
-  --accent: #ffae3b;
-  --accent-strong: #ffc977;
-  --accent-contrast: #0b0c0b;
-  --danger: #ff7a62;
-  --ok: #8fd6a8;
-  --warn: var(--ob-yellow);
+  --bg-raised: color-mix(in srgb, var(--ob-trace) 5%, transparent);
+  --bg-hover: color-mix(in srgb, var(--ob-trace) 9%, transparent);
+  --border: color-mix(in srgb, var(--ob-trace) 16%, transparent);
   --radius: 0;
   --radius-pill: 0;
   --radius-card: 0;
@@ -1043,17 +1212,19 @@
     0 6px
   );
   --panel-blur: none;
-  --panel-border: 1px solid rgb(243 214 162 / 0.22);
+  --panel-border: 1px solid color-mix(in srgb, var(--ob-trace) 22%, transparent);
   --panel-shadow: none;
-  --dialog-border: 1px solid rgb(243 214 162 / 0.35);
+  --dialog-border: 1px solid color-mix(in srgb, var(--ob-trace) 35%, transparent);
   --dialog-surface: var(--dialog-bg);
-  --dialog-shadow: 0 0 0 4px #0b0c0b, 0 0 0 5px rgb(243 214 162 / 0.2);
-  --popover-shadow: 0 0 0 3px #0b0c0b, 0 0 0 4px rgb(243 214 162 / 0.2);
+  --dialog-shadow:
+    0 0 0 4px var(--bg), 0 0 0 5px color-mix(in srgb, var(--ob-trace) 20%, transparent);
+  --popover-shadow:
+    0 0 0 3px var(--bg), 0 0 0 4px color-mix(in srgb, var(--ob-trace) 20%, transparent);
   --shadow-cover:
-    0 0 0 1px rgb(243 214 162 / 0.3), 0 0 0 5px #0b0c0b, 0 0 0 6px rgb(243 214 162 / 0.14);
-  --shadow-inset: inset 0 0 0 1px rgb(243 214 162 / 0.2);
-  --control-bg: rgb(243 214 162 / 0.06);
-  --focus-ring: 2px solid var(--ob-yellow);
+    0 0 0 1px color-mix(in srgb, var(--ob-trace) 30%, transparent), 0 0 0 5px var(--bg),
+    0 0 0 6px color-mix(in srgb, var(--ob-trace) 14%, transparent);
+  --shadow-inset: inset 0 0 0 1px color-mix(in srgb, var(--ob-trace) 20%, transparent);
+  --control-bg: color-mix(in srgb, var(--ob-trace) 6%, transparent);
   --shell-gap: 8px;
   --display-family:
     "Bahnschrift SemiBold Condensed", "Bahnschrift", "DIN Condensed", "Arial Narrow", sans-serif;
@@ -1062,6 +1233,44 @@
   --label-transform: uppercase;
   --label-tracking: 0.16em;
   --meta-family: var(--font-mono);
+}
+
+:root[data-theme="onboard"][data-scheme="dark"] {
+  color-scheme: dark;
+  --ob-trace: #f3d6a2;
+  --ob-screen: #10110e;
+  --ob-teal: #3fa79a;
+  --bg: #0b0c0b;
+  --surface: #151612;
+  --dialog-bg: #151612;
+  --text: #f3d6a2;
+  --text-muted: #b0946a;
+  --accent: #ffae3b;
+  --accent-strong: #ffc977;
+  --accent-contrast: #0b0c0b;
+  --danger: #ff7a62;
+  --ok: #8fd6a8;
+  --warn: var(--ob-yellow);
+  --focus-ring: 2px solid var(--ob-yellow);
+}
+
+:root[data-theme="onboard"][data-scheme="light"] {
+  color-scheme: light;
+  --ob-trace: #4b4231;
+  --ob-screen: #f7f4ea;
+  --ob-teal: #2f8a7e;
+  --bg: #e3dfd1;
+  --surface: #f0ede1;
+  --dialog-bg: #f5f2e8;
+  --text: #2a261d;
+  --text-muted: #554d3c;
+  --accent: #883900;
+  --accent-strong: #6d2e00;
+  --accent-contrast: #ffffff;
+  --danger: #a82a18;
+  --ok: #20693f;
+  --warn: #775000;
+  --focus-ring: 2px solid var(--accent);
 }
 
 /* --- Film noir: strict black and white (see themes/noir.css) ------------------------ */
@@ -1113,30 +1322,18 @@
 }
 
 /* --- Grand hotel: pastel, symmetrical comedy (see themes/hotel.css) ------------------ */
-/* Powder pink, burgundy for text and accent (replaceable), fixed mustard and pale blue
-   for decoration (`--gh-mustard`, `--gh-blue`): only the burgundy is laid over them. Light,
-   very orderly: double-rule frames, cartouche-style labels. */
+/* Powder pink, burgundy for text, rules (`--gh-ink`) and accent (replaceable), mustard and pale
+   blue for decoration (`--gh-mustard`, `--gh-blue`): only `--gh-burgundy` is laid over the mustard.
+   Very orderly: double-rule frames, cartouche-style labels. `hotel-dark` is the hotel at night
+   (#513): burgundy walls, the pink goes to the text and the rules. */
 :root[data-theme="hotel"] {
-  color-scheme: light;
   --gh-burgundy: #4e1424;
   --gh-mustard: #d6a23c;
-  --gh-blue: #a9c8d8;
-  --gh-rose: #e7b9bf;
-  --gh-cream: #fbf1ef;
-  --bg: #f4e1e1;
-  --surface: rgb(251 241 239 / 0.94);
   --dialog-bg: var(--gh-cream);
-  --bg-raised: rgb(78 20 36 / 0.05);
-  --bg-hover: rgb(78 20 36 / 0.09);
-  --border: rgb(78 20 36 / 0.2);
-  --text: var(--gh-burgundy);
-  --text-muted: #7a4250;
-  --accent: #8e2240;
-  --accent-strong: #6e1530;
-  --accent-contrast: #ffffff;
-  --danger: #a3241c;
-  --ok: #3d6b4a;
-  --warn: #8a5a00;
+  --bg-raised: color-mix(in srgb, var(--gh-ink) 5%, transparent);
+  --bg-hover: color-mix(in srgb, var(--gh-ink) 9%, transparent);
+  --border: color-mix(in srgb, var(--gh-ink) 20%, transparent);
+  --text: var(--gh-ink);
   --radius: 3px;
   --radius-pill: 999px;
   --radius-card: 2px;
@@ -1146,19 +1343,19 @@
   --popover-radius: 3px;
   --panel-blur: none;
   /* Double frame: burgundy rule, cream margin, pink rule. */
-  --panel-border: 1px solid var(--gh-burgundy);
+  --panel-border: 1px solid var(--gh-ink);
   --panel-shadow: inset 0 0 0 4px var(--gh-cream), inset 0 0 0 5px var(--gh-rose);
-  --dialog-border: 1px solid var(--gh-burgundy);
+  --dialog-border: 1px solid var(--gh-ink);
   --dialog-surface: var(--dialog-bg);
   --dialog-shadow:
     inset 0 0 0 4px var(--gh-cream), inset 0 0 0 5px var(--gh-rose),
-    0 20px 50px rgb(78 20 36 / 0.25);
-  --popover-shadow: 0 10px 28px rgb(78 20 36 / 0.22);
+    0 20px 50px rgb(var(--gh-shade) / 0.25);
+  --popover-shadow: 0 10px 28px rgb(var(--gh-shade) / 0.22);
   /* Covers framed like an engraving on a wall: cream mat and burgundy rule. */
   --shadow-cover:
-    0 0 0 5px var(--gh-cream), 0 0 0 6px var(--gh-burgundy), 0 10px 24px rgb(78 20 36 / 0.2);
-  --shadow-raised: 0 1px 0 rgb(78 20 36 / 0.25);
-  --shadow-inset: inset 0 0 0 1px rgb(78 20 36 / 0.25);
+    0 0 0 5px var(--gh-cream), 0 0 0 6px var(--gh-ink), 0 10px 24px rgb(var(--gh-shade) / 0.2);
+  --shadow-raised: 0 1px 0 rgb(var(--gh-shade) / 0.25);
+  --shadow-inset: inset 0 0 0 1px color-mix(in srgb, var(--gh-ink) 25%, transparent);
   --control-bg: var(--gh-cream);
   --focus-ring: 2px solid var(--gh-mustard);
   --shell-gap: 12px;
@@ -1169,6 +1366,50 @@
   --label-transform: uppercase;
   --label-tracking: 0.2em;
   --meta-family: var(--font-ui);
+}
+
+:root[data-theme="hotel"][data-scheme="light"] {
+  color-scheme: light;
+  --gh-ink: #4e1424;
+  --gh-shade: 78 20 36;
+  --gh-blue: #a9c8d8;
+  --gh-rose: #e7b9bf;
+  --gh-cream: #fbf1ef;
+  --bg: #f4e1e1;
+  --surface: rgb(251 241 239 / 0.94);
+  --text-muted: #7a4250;
+  --accent: #8e2240;
+  --accent-strong: #6e1530;
+  --accent-contrast: #ffffff;
+  --danger: #a3241c;
+  --ok: #3d6b4a;
+  --warn: #8a5a00;
+  --gh-stripe: rgb(231 185 191 / 0.55);
+  --gh-molding: rgb(251 241 239 / 0.7);
+  --gh-wood: #5a1829;
+  --gh-wood-light: #6a1d31;
+}
+
+:root[data-theme="hotel"][data-scheme="dark"] {
+  color-scheme: dark;
+  --gh-ink: #f3d9d8;
+  --gh-shade: 0 0 0;
+  --gh-blue: #35566b;
+  --gh-rose: #7c3b4b;
+  --gh-cream: #39161f;
+  --gh-stripe: rgb(92 30 47 / 0.42);
+  --gh-molding: rgb(243 217 216 / 0.28);
+  --gh-wood: #190810;
+  --gh-wood-light: #230c15;
+  --bg: #2b1018;
+  --surface: rgb(57 22 31 / 0.95);
+  --text-muted: #d3a9ae;
+  --accent: #f5a3b6;
+  --accent-strong: #f9c0cc;
+  --accent-contrast: #2b1018;
+  --danger: #ff9a88;
+  --ok: #92cfa2;
+  --warn: #e6b954;
 }
 
 /* --- Desert: space opera of the sands (see themes/desert.css) ----------------------- */

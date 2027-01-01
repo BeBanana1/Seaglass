@@ -104,18 +104,35 @@
     background: #b8d8d0;
   }
 
-  .preview.studio {
+  .preview.studio,
+  .preview.studio-light {
     gap: 1px;
     padding: 0;
     border-radius: 0;
     background: #26262b;
   }
 
-  .studio .side,
-  .studio .main,
-  .studio .bar {
+  .preview.studio-light {
+    background: #c6c6ce;
+    border: 1px solid #c6c6ce;
+  }
+
+  .studio :is(.side, .main, .bar),
+  .studio-light :is(.side, .main, .bar) {
     border-radius: 0;
     background: #0f0f11;
+  }
+
+  .studio-light :is(.side, .main, .bar) {
+    background: #f5f5f7;
+  }
+
+  .studio-light .h {
+    background: #7f4100;
+  }
+
+  .studio-light .l {
+    background: #54545d;
   }
 
   .studio .h {
@@ -126,26 +143,51 @@
     background: #85858f;
   }
 
-  .preview.atelier {
+  .preview.atelier,
+  .preview.atelier-dark {
     gap: 0;
     padding: 0;
     background: #f3efe6;
     border: 1px solid #dcd3c1;
   }
 
-  .atelier .side {
+  .preview.atelier-dark {
+    background: #1a1815;
+    border-color: #403a31;
+  }
+
+  .atelier .side,
+  .atelier-dark .side {
     border-right: 1px solid #dcd3c1;
     border-radius: 0;
   }
 
-  .atelier .bar {
+  .atelier-dark .side {
+    border-right-color: #403a31;
+  }
+
+  .atelier .bar,
+  .atelier-dark .bar {
     border-top: 1px solid #1c1a16;
     border-radius: 0;
   }
 
-  .atelier .h {
+  .atelier-dark .bar {
+    border-top-color: #ece5d8;
+  }
+
+  .atelier .h,
+  .atelier-dark .h {
     height: 12px;
     background: #1c1a16;
+  }
+
+  .atelier-dark .h {
+    background: #ece5d8;
+  }
+
+  .atelier-dark .l {
+    background: #c2b9a8;
   }
 
   .atelier .l {
@@ -328,6 +370,28 @@
     box-shadow: 0 0 6px rgb(65 255 122 / 0.7);
   }
 
+  /* The printout: banded listing paper. */
+  .preview.terminal-light {
+    gap: 3px;
+    border-radius: 0;
+    background: repeating-linear-gradient(180deg, #d3e5d5 0 9px, #f9fbf6 9px 18px);
+  }
+
+  .terminal-light :is(.side, .main, .bar) {
+    border-radius: 0;
+    background: rgb(249 251 246 / 0.55);
+    border: 1px solid rgb(11 102 48 / 0.5);
+  }
+
+  .terminal-light .h {
+    width: 55%;
+    background: #0b6630;
+  }
+
+  .terminal-light .l {
+    background: repeating-linear-gradient(90deg, rgb(11 102 48 / 0.75) 0 4px, transparent 4px 6px);
+  }
+
   .preview.riso {
     gap: 5px;
     padding: 8px;
@@ -351,6 +415,31 @@
 
   .riso .l {
     background: linear-gradient(transparent 40%, rgb(200 22 111 / 0.5) 40%);
+  }
+
+  .preview.riso-dark {
+    gap: 5px;
+    padding: 8px;
+    border-radius: 4px;
+    background:
+      radial-gradient(circle at 12% 18%, rgb(255 108 176 / 0.6) 0 22%, transparent 23%),
+      radial-gradient(circle at 88% 88%, rgb(77 159 232 / 0.55) 0 20%, transparent 21%), #17141f;
+  }
+
+  .riso-dark :is(.side, .main, .bar) {
+    border-radius: 3px;
+    background: #211d2c;
+    border: 1.5px solid #cfc8bb;
+    box-shadow: 3px 3px 0 rgb(77 159 232 / 0.5);
+  }
+
+  .riso-dark .h {
+    background: #f4efe4;
+    box-shadow: 2px 1px 0 rgb(255 108 176 / 0.7);
+  }
+
+  .riso-dark .l {
+    background: linear-gradient(transparent 40%, rgb(255 108 176 / 0.7) 40%);
   }
 
   .preview.bauhaus,
@@ -428,6 +517,37 @@
       inset 6px 0 0 #1f2f35;
   }
 
+  .preview.aero-dark {
+    gap: 4px;
+    border-radius: 0;
+    background:
+      linear-gradient(90deg, transparent 88%, #f2ee1d 88%),
+      radial-gradient(circle, rgb(207 229 234 / 0.25) 0.8px, transparent 1.2px) 0 0 / 6px 6px,
+      #15232a;
+  }
+
+  .aero-dark :is(.side, .main, .bar) {
+    border-radius: 0;
+    background: #1d2f38;
+  }
+
+  .aero-dark .h {
+    background: #cfe5ea;
+    box-shadow:
+      0 4px 0 -1px #1d2f38,
+      0 6px 0 -1px #cfe5ea;
+  }
+
+  .aero-dark .l {
+    background: #a9c0c7;
+  }
+
+  .aero-dark .bar {
+    box-shadow:
+      inset 4px 0 0 #f2ee1d,
+      inset 6px 0 0 #cfe5ea;
+  }
+
   .terminal .l {
     background: repeating-linear-gradient(90deg, rgb(65 255 122 / 0.6) 0 4px, transparent 4px 6px);
   }
@@ -443,7 +563,9 @@
     background: linear-gradient(172deg, #3c4148, #22262b 45%, #30353b 55%, #191c20);
   }
 
-  :is(.alloy, .alloy-dark) :is(.side, .main) {
+  /* A list, not `:is()`: as specific as the rules of the dark variant below, which follow it. */
+  .alloy :is(.side, .main),
+  .alloy-dark :is(.side, .main) {
     border-radius: 0;
     background: rgb(234 237 240 / 0.6);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7);
@@ -522,6 +644,33 @@
 
   .estampe .l {
     background: #2f5f84;
+  }
+
+  /* Night: a moon over indigo. */
+  .preview.estampe-dark {
+    border-radius: 0;
+    background:
+      radial-gradient(circle at 86% 22%, #ecdcb8 0 9%, transparent 10%),
+      repeating-radial-gradient(circle at 0 100%, #6c9dc3 0 2px, transparent 2px 6px) left bottom /
+        40% 45% no-repeat,
+      linear-gradient(#0a111c, #141c29 30%);
+  }
+
+  .estampe-dark :is(.side, .main, .bar) {
+    border-radius: 0;
+    background: rgb(28 39 56 / 0.92);
+    border: 1px solid rgb(185 200 216 / 0.55);
+    box-shadow:
+      inset 0 0 0 2px #1c2738,
+      inset 0 0 0 3px rgb(185 200 216 / 0.2);
+  }
+
+  .estampe-dark .h {
+    background: #ece3cf;
+  }
+
+  .estampe-dark .l {
+    background: #6c9dc3;
   }
 
   .preview.artdeco {
@@ -630,6 +779,35 @@
     background: #ffae3b;
   }
 
+  .preview.onboard-light {
+    border-radius: 0;
+    background:
+      linear-gradient(
+          90deg,
+          #e0412c 0 8%,
+          #f0862a 8% 16%,
+          #f2c230 16% 24%,
+          #2f8a7e 24% 32%,
+          transparent 32%
+        )
+        left 92% / 100% 6% no-repeat,
+      #e3dfd1;
+  }
+
+  .onboard-light :is(.side, .main, .bar) {
+    border-radius: 0;
+    background: #f0ede1;
+    border: 1px solid rgb(75 66 49 / 0.35);
+  }
+
+  .onboard-light .h {
+    background: #2a261d;
+  }
+
+  .onboard-light .l {
+    background: #883900;
+  }
+
   /* Blind shadows slanting across the black. */
   .preview.noir {
     border-radius: 0;
@@ -673,6 +851,27 @@
 
   .hotel .l {
     background: #8e2240;
+  }
+
+  .preview.hotel-dark {
+    border-radius: 2px;
+    background:
+      linear-gradient(transparent 86%, #d6a23c 86% 88%, #190810 88%),
+      repeating-linear-gradient(90deg, #2b1018 0 6px, #471a27 6px 10px);
+  }
+
+  .hotel-dark :is(.side, .main, .bar) {
+    border-radius: 2px;
+    background: #39161f;
+    border: 1px solid #f3d9d8;
+  }
+
+  .hotel-dark .h {
+    background: #f3d9d8;
+  }
+
+  .hotel-dark .l {
+    background: #f5a3b6;
   }
 
   /* Pale sky, low horizon, dunes. */

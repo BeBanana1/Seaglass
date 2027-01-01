@@ -1,6 +1,7 @@
 <script lang="ts">
   // Backdrop specific to each theme, behind the shell or behind the "Now playing" view.
   import { ui } from "../../lib/stores/ui.svelte";
+  import { familyOf } from "../../lib/themes";
   import Ambient from "../Ambient.svelte";
   import AcidField from "./AcidField.svelte";
   import SurrealScene from "./SurrealScene.svelte";
@@ -22,46 +23,47 @@
 
   let { context = "shell" }: { context?: "shell" | "nowplaying" } = $props();
 
-  const theme = $derived(ui.settings.theme);
+  /** Both variants of a family share their backdrop, which takes its colors from the tokens. */
+  const family = $derived(familyOf(ui.settings.theme));
   const intense = $derived(context === "nowplaying");
 </script>
 
 <div class="backdrop">
-  {#if theme === "seaglass" || (theme === "studio" && intense)}
+  {#if family === "seaglass" || (family === "studio" && intense)}
     <Ambient intensity={intense ? 1.4 : 1} />
-  {:else if theme === "acidwave"}
+  {:else if family === "acidwave"}
     <AcidField {intense} />
-  {:else if theme === "surreal"}
+  {:else if family === "surreal"}
     <SurrealScene {intense} />
-  {:else if theme === "solarpunk"}
+  {:else if family === "solarpunk"}
     <SolarScene {intense} />
-  {:else if theme === "cyberpunk"}
+  {:else if family === "cyberpunk"}
     <CyberScene {intense} />
-  {:else if theme === "riso"}
+  {:else if family === "riso"}
     <RisoPaper {intense} />
-  {:else if theme === "bauhaus" || theme === "bauhaus-dark"}
+  {:else if family === "bauhaus"}
     <BauhausComposition {intense} />
-  {:else if theme === "aero"}
+  {:else if family === "aero"}
     <AeroLivery {intense} />
-  {:else if theme === "alloy" || theme === "alloy-dark"}
+  {:else if family === "alloy"}
     <AlloyBody {intense} />
-  {:else if theme === "estampe"}
+  {:else if family === "estampe"}
     <EstampeScene {intense} />
-  {:else if theme === "artdeco"}
+  {:else if family === "artdeco"}
     <DecoScene {intense} />
-  {:else if theme === "cassette"}
+  {:else if family === "cassette"}
     <CassetteDeck {intense} />
-  {:else if theme === "seance"}
+  {:else if family === "seance"}
     <SeanceHall {intense} />
-  {:else if theme === "onboard"}
+  {:else if family === "onboard"}
     <OnboardDeck {intense} />
-  {:else if theme === "noir"}
+  {:else if family === "noir"}
     <NoirBlinds {intense} />
-  {:else if theme === "hotel"}
+  {:else if family === "hotel"}
     <HotelWallpaper {intense} />
-  {:else if theme === "desert"}
+  {:else if family === "desert"}
     <DesertHorizon {intense} />
-  {:else if theme === "generique"}
+  {:else if family === "generique"}
     <GeneriqueCutouts {intense} />
   {/if}
 </div>

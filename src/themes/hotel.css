@@ -1,4 +1,5 @@
-/* Grand hotel theme (gitea#339): pastel, symmetrical comedy, the antipode of Acidwave.
+/* Light and dark Grand hotel themes (gitea#339, #513): pastel, symmetrical comedy, the antipode of
+   Acidwave, by day or by night.
    Tokens (powder pink, burgundy, double frames) are in app.css; here, what tokens cannot
    express: cartouche labels like hotel signage, track numbers as
    medallions, home sections numbered as chapters, centered "Now playing".
@@ -26,7 +27,7 @@
 /* Cartouches: outlined oval badges, like a "Reception" sign. */
 :root[data-theme="hotel"] .badge {
   padding-inline: 6px;
-  border: 1px solid var(--gh-burgundy);
+  border: 1px solid var(--gh-ink);
   border-radius: 999px;
   color: var(--gh-burgundy);
   background: var(--gh-mustard);
@@ -39,11 +40,11 @@
   justify-self: center;
   width: 24px;
   height: 24px;
-  border: 1px solid var(--gh-burgundy);
+  border: 1px solid var(--gh-ink);
   border-radius: 50%;
   font-size: 11px;
   text-align: center;
-  color: var(--gh-burgundy);
+  color: var(--gh-ink);
   background: var(--gh-cream);
   box-shadow:
     inset 0 0 0 2px var(--gh-cream),
@@ -124,7 +125,7 @@
 :root[data-theme="hotel"] .hero {
   color: var(--text);
   background: var(--gh-cream);
-  border: 1px solid var(--gh-burgundy);
+  border: 1px solid var(--gh-ink);
   box-shadow:
     inset 0 0 0 5px var(--gh-cream),
     inset 0 0 0 6px var(--gh-mustard);
@@ -146,7 +147,7 @@
 
 :root[data-theme="hotel"] .now-playing .info > .label {
   padding: 3px 14px;
-  border: 1px solid var(--gh-burgundy);
+  border: 1px solid var(--gh-ink);
   border-radius: 999px;
   color: var(--gh-burgundy);
   background: var(--gh-mustard);
@@ -160,6 +161,10 @@
   margin-left: 0;
 }
 
+:root[data-theme="hotel"] .now-playing .info > .album {
+  align-self: center;
+}
+
 :root[data-theme="hotel"] .now-playing .controls {
   width: 100%;
 }
@@ -167,7 +172,7 @@
 :root[data-theme="hotel"] .signal {
   width: 100%;
   text-align: left;
-  border: 1px solid var(--gh-burgundy);
+  border: 1px solid var(--gh-ink);
   border-radius: 2px;
   background: var(--gh-cream);
   box-shadow:

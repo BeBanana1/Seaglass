@@ -3,9 +3,9 @@ import { detailedRoom } from "./barSignalPath";
 import { THEME_INFO } from "./themes";
 
 describe("detailedRoom", () => {
-  it("is for Studio alone when the theme decides", () => {
+  it("is for both Studio variants alone when the theme decides", () => {
     const detailed = THEME_INFO.filter((t) => detailedRoom("theme", t.id) !== null);
-    expect(detailed.map((t) => t.id)).toEqual(["studio"]);
+    expect(detailed.map((t) => t.id)).toEqual(["studio-light", "studio"]);
   });
 
   it("follows the choice in every theme", () => {

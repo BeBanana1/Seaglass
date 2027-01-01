@@ -1,0 +1,2 @@
+- Eight more themes have both a light and a dark variant: Studio, Terminal and Ship Computer in light, Atelier, Risograph, Aero, Estampe and Grand Hotel in dark. Choose Light or Dark in Settings › Appearance (#513).
+- Bauhaus, Risograph and Grand Hotel: texts that could not be read over the drawings of the backdrop now can, and the dark Alloy has its own thumbnail (#513).

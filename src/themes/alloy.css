@@ -7,12 +7,12 @@
    Per-component-class overrides (higher specificity than Svelte's scoped styles). */
 
 /* Light grid: a 1 px dot every 2 px. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) {
+:root[data-theme="alloy"] {
   --al-pixels: radial-gradient(circle, #000 0.7px, transparent 0.95px) 0 0 / 2px 2px;
 }
 
 /* Panels: chamfer at top right and bottom left, light line on the top edge. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .panel {
+:root[data-theme="alloy"] .panel {
   clip-path: polygon(
     0 0,
     calc(100% - 16px) 0,
@@ -25,7 +25,7 @@
 
 /* Playback bar: the black skirt. The text tokens are redefined there, so the components
    it contains (title, time, volume, signal path) follow without further overrides. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) footer.panel {
+:root[data-theme="alloy"] footer.panel {
   --text: var(--al-skirt-text);
   --text-muted: var(--al-skirt-muted);
   --border: rgb(255 255 255 / 0.12);
@@ -47,8 +47,8 @@
 }
 
 /* Time: amber pixel lights. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) footer .progress .time,
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .now-playing .progress .time {
+:root[data-theme="alloy"] footer .progress .time,
+:root[data-theme="alloy"] .now-playing .progress .time {
   font-family: Bahnschrift, "DIN Alternate", var(--font-mono);
   font-weight: 700;
   font-size: 15px;
@@ -59,7 +59,7 @@
 }
 
 /* Outside the skirt ("Now playing"), the lights sit on a black plate. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .now-playing .progress .time {
+:root[data-theme="alloy"] .now-playing .progress .time {
   padding: 3px 6px;
   background: var(--al-skirt);
   -webkit-mask: none;
@@ -69,7 +69,7 @@
 }
 
 /* The grid goes over the text: holes in a plate the color of the background. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .now-playing .progress .time::after {
+:root[data-theme="alloy"] .now-playing .progress .time::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -78,26 +78,26 @@
 }
 
 /* Playback: red caliper, chamfered, white icon. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .transport .play {
+:root[data-theme="alloy"] .transport .play {
   border-radius: 0;
   color: #ffffff;
   background: var(--al-red);
   clip-path: var(--al-cut);
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .transport .play:hover:not(:disabled) {
+:root[data-theme="alloy"] .transport .play:hover:not(:disabled) {
   color: #ffffff;
   background: color-mix(in srgb, var(--al-red) 85%, white);
 }
 
 /* Progress: dark groove, metal fill (light) or amber (dark). */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) :is(.progress .track, .volume .track) {
+:root[data-theme="alloy"] :is(.progress .track, .volume .track) {
   border-radius: 0;
   background: rgb(0 0 0 / 0.35);
   box-shadow: var(--shadow-inset);
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) :is(.progress .fill, .volume .fill) {
+:root[data-theme="alloy"] :is(.progress .fill, .volume .fill) {
   border-radius: 0;
   background: var(--text);
 }
@@ -106,17 +106,17 @@
   background: linear-gradient(#ffffff, #b9c0c7);
 }
 
-:root[data-theme="alloy-dark"] :is(.progress .fill, .volume .fill) {
+:root[data-theme="alloy"][data-scheme="dark"] :is(.progress .fill, .volume .fill) {
   background: var(--al-led);
 }
 
 /* Titles: Bahnschrift. Condensed page title; section titles preceded by vents. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) :is(h1, .hero .title, .now-playing h1) {
+:root[data-theme="alloy"] :is(h1, .hero .title, .now-playing h1) {
   font-stretch: 87.5%;
   font-variation-settings: "wdth" 87.5;
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) h2::before {
+:root[data-theme="alloy"] h2::before {
   content: "";
   display: inline-block;
   width: 22px;
@@ -128,7 +128,7 @@
   opacity: 0.55;
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .brand {
+:root[data-theme="alloy"] .brand {
   font-family: var(--display-family);
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -136,26 +136,26 @@
 }
 
 /* Badges: HI-RES as an amber light on black; the others in metal. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .badge {
+:root[data-theme="alloy"] .badge {
   border-radius: 0;
   font-family: var(--meta-family);
   color: var(--al-led);
   background: var(--al-skirt);
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .badge.muted {
+:root[data-theme="alloy"] .badge.muted {
   color: var(--text-muted);
   background: var(--bg-hover);
 }
 
 /* Navigation: active page lit by a light on the left. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .sidebar-nav .nav-row.active {
+:root[data-theme="alloy"] .sidebar-nav .nav-row.active {
   border-radius: 0;
   box-shadow: inset 3px 0 0 var(--al-led);
 }
 
 /* Cards: chamfered covers (artist photos stay round). */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .card .image:not(.round) {
+:root[data-theme="alloy"] .card .image:not(.round) {
   clip-path: polygon(
     0 0,
     calc(100% - 14px) 0,
@@ -166,12 +166,12 @@
   );
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) :is(.card:hover, .card.menu-open) {
+:root[data-theme="alloy"] :is(.card:hover, .card.menu-open) {
   background: var(--bg-hover);
 }
 
 /* Track rows: number boxed like a racing number. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .row .number {
+:root[data-theme="alloy"] .row .number {
   justify-self: center;
   min-width: 22px;
   padding: 0 3px;
@@ -183,26 +183,26 @@
   border: 1.5px solid currentColor;
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .row.active {
+:root[data-theme="alloy"] .row.active {
   box-shadow: inset 3px 0 0 var(--al-led);
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .row.active .title {
+:root[data-theme="alloy"] .row.active .title {
   color: var(--accent);
 }
 
 /* Page header buttons: chamfered; primary action in black, text as a light. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .info .actions button {
+:root[data-theme="alloy"] .info .actions button {
   border-radius: 0;
   clip-path: var(--al-cut);
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .info .actions .primary {
+:root[data-theme="alloy"] .info .actions .primary {
   color: var(--al-led);
   background: var(--al-skirt);
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"])
+:root[data-theme="alloy"]
   :is(
     .tabs button,
     .search-hint,
@@ -228,40 +228,39 @@
   border-radius: 0;
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .tabs button.active {
+:root[data-theme="alloy"] .tabs button.active {
   color: var(--al-led);
   background: var(--al-skirt);
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .theme-card.selected {
+:root[data-theme="alloy"] .theme-card.selected {
   border-color: var(--text);
   box-shadow: inset 3px 0 0 var(--al-led);
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .setting-switch.on {
+:root[data-theme="alloy"] .setting-switch.on {
   background: var(--al-skirt);
   box-shadow: inset 0 0 0 1px var(--al-led);
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .setting-switch.on .knob {
+:root[data-theme="alloy"] .setting-switch.on .knob {
   background: var(--al-led);
 }
 
 /* Signal path: chamfered plate, no blur. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .signal {
+:root[data-theme="alloy"] .signal {
   border-radius: 0;
   backdrop-filter: none;
   clip-path: var(--al-cut);
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"])
-  :is(input[type="search"], .filter, .playlist-picker input) {
+:root[data-theme="alloy"] :is(input[type="search"], .filter, .playlist-picker input) {
   border-radius: 0;
   box-shadow: var(--shadow-inset);
 }
 
 /* Home banner: tinted glass (the blurred cover stays), metal frame, chamfers. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .hero {
+:root[data-theme="alloy"] .hero {
   border-radius: 0;
   clip-path: polygon(
     0 0,
@@ -273,13 +272,13 @@
   );
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .hero .cover {
+:root[data-theme="alloy"] .hero .cover {
   border-radius: 0;
   clip-path: var(--al-cut);
 }
 
 /* "Now playing": large chamfered cover. */
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .now-playing .art {
+:root[data-theme="alloy"] .now-playing .art {
   clip-path: polygon(
     0 0,
     calc(100% - 24px) 0,
@@ -290,14 +289,14 @@
   );
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .lyrics-line.active {
+:root[data-theme="alloy"] .lyrics-line.active {
   color: var(--accent);
 }
 
-:root:is([data-theme="alloy"], [data-theme="alloy-dark"]) .like-button.liked {
+:root[data-theme="alloy"] .like-button.liked {
   color: var(--al-red);
 }
 
-:root[data-theme="alloy-dark"] .like-button.liked {
+:root[data-theme="alloy"][data-scheme="dark"] .like-button.liked {
   color: color-mix(in srgb, var(--al-red) 70%, white);
 }

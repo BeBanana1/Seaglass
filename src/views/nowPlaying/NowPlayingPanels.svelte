@@ -4,6 +4,7 @@
   import type { Track } from "../../lib/ipc";
   import { t } from "../../lib/i18n.svelte";
   import { ui } from "../../lib/stores/ui.svelte";
+  import { familyOf } from "../../lib/themes";
   import Lyrics from "../../components/Lyrics.svelte";
   import QueueList from "../../components/QueueList.svelte";
   import TrackRow from "../../components/TrackRow.svelte";
@@ -56,7 +57,7 @@
 {/if}
 {#if queueOpen}
   <aside class="panel np-panel np-queue" aria-label={t.player.queue}>
-    <h2>{ui.settings.theme === "hotel" ? t.player.queueHotel : t.player.queue}</h2>
+    <h2>{familyOf(ui.settings.theme) === "hotel" ? t.player.queueHotel : t.player.queue}</h2>
     <QueueList current={false} />
   </aside>
 {/if}

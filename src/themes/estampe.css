@@ -1,4 +1,4 @@
-/* Estampe theme (gitea#338): Japanese woodblock print.
+/* Light and dark Estampe themes (gitea#338, #513): Japanese woodblock print, by day or by night.
    Tokens (paper, inks, double frames) are in app.css; here, what tokens cannot express:
    vermilion seal, titles, home banner as a framed print.
    Per-component-class overrides (higher specificity than Svelte's scoped styles). */
@@ -8,7 +8,7 @@
   font-family: var(--display-family);
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: var(--es-indigo);
+  color: var(--es-ink);
 }
 
 :root[data-theme="estampe"] .brand::after {
@@ -31,11 +31,11 @@
 
 /* Current row: vermilion edge, barely tinted background (the base sets the accent at 12%). */
 :root[data-theme="estampe"] .row:hover {
-  background: rgb(31 53 80 / 0.06);
+  background: color-mix(in srgb, var(--es-ink) 6%, transparent);
 }
 
 :root[data-theme="estampe"] .lyrics-line.active {
-  color: var(--es-indigo);
+  color: var(--es-ink);
 }
 
 /* Controls: the play button becomes the seal. */
@@ -51,20 +51,20 @@
 }
 
 :root[data-theme="estampe"] :is(.progress .fill, .volume .fill) {
-  background: var(--es-indigo);
+  background: var(--es-ink);
 }
 
 :root[data-theme="estampe"] :is(.progress .track, .volume .track) {
-  background: rgb(31 53 80 / 0.14);
+  background: color-mix(in srgb, var(--es-ink) 14%, transparent);
 }
 
 :root[data-theme="estampe"] .tabs button.active {
   color: var(--es-paper);
-  background: var(--es-indigo);
+  background: var(--es-ink);
 }
 
 :root[data-theme="estampe"] .theme-card.selected {
-  border: 1px solid var(--es-indigo);
+  border: 1px solid var(--es-ink);
   box-shadow:
     inset 0 0 0 3px var(--es-paper),
     inset 0 0 0 4px var(--accent);
@@ -74,10 +74,10 @@
 :root[data-theme="estampe"] .hero {
   color: var(--text);
   background: var(--es-paper);
-  border: 1px solid var(--es-indigo);
+  border: 1px solid var(--es-ink);
   box-shadow:
     inset 0 0 0 6px var(--es-paper),
-    inset 0 0 0 7px rgb(31 53 80 / 0.3);
+    inset 0 0 0 7px color-mix(in srgb, var(--es-ink) 30%, transparent);
 }
 
 :root[data-theme="estampe"] .hero .bg {
@@ -95,17 +95,17 @@
 /* Signal path: framed woodblock print plate on paper. */
 :root[data-theme="estampe"] .signal {
   padding: 16px 18px;
-  border: 1px solid var(--es-indigo);
+  border: 1px solid var(--es-ink);
   border-radius: 0;
   background: var(--es-paper);
   box-shadow:
     inset 0 0 0 4px var(--es-paper),
-    inset 0 0 0 5px rgb(31 53 80 / 0.22);
+    inset 0 0 0 5px color-mix(in srgb, var(--es-ink) 22%, transparent);
   backdrop-filter: none;
 }
 
 :root[data-theme="estampe"] .signal .label {
-  color: var(--es-indigo);
+  color: var(--es-ink);
   letter-spacing: 0.12em;
 }
 
@@ -125,7 +125,7 @@
 }
 
 :root[data-theme="estampe"] .signal .path:not(.dense) .wire:not(.clean):not(.culprit) {
-  --stage-tone: var(--es-indigo);
+  --stage-tone: var(--es-ink);
   opacity: 0.35;
 }
 

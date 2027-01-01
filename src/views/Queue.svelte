@@ -2,11 +2,12 @@
   import QueueList from "../components/QueueList.svelte";
   import { t } from "../lib/i18n.svelte";
   import { ui } from "../lib/stores/ui.svelte";
+  import { familyOf } from "../lib/themes";
 </script>
 
 <aside>
   <!-- Grand hotel (gitea#339): the queue is titled "Programme". -->
-  <h2>{ui.settings.theme === "hotel" ? t.player.queueHotel : t.player.queue}</h2>
+  <h2>{familyOf(ui.settings.theme) === "hotel" ? t.player.queueHotel : t.player.queue}</h2>
   <QueueList />
 </aside>
 

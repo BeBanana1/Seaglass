@@ -59,7 +59,7 @@
   .veil {
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, rgb(6 16 18 / 0.35), rgb(6 16 18 / 0.75));
+    background: var(--ambient-veil);
   }
 
   @keyframes fade {

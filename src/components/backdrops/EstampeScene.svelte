@@ -3,6 +3,7 @@
   // (bokashi) at the top, vermilion sun and cloud bands on the right, concentric wave pattern
   // (seigaiha) in the bottom left corner, horizon and crested waves at the bottom right.
   // The center stays paper, for the content. Nothing is animated: a print does not move.
+  // At night (#513), the same scene under a pale moon, colors in the `--es-*` tokens.
   let { intense = false }: { intense?: boolean } = $props();
 
   // Seigaiha: rows of wave scales (concentric circles), each row laid over
@@ -49,6 +50,14 @@
       <mask id="es-corner">
         <rect x="0" y="600" width="760" height="400" fill="url(#es-fade)" />
       </mask>
+      <!-- The waves start from a straight cut: as light as the paper by day, faded out at night. -->
+      <linearGradient id="es-shore-fade" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" style="stop-color: var(--es-shore)" />
+        <stop offset="0.35" stop-color="white" />
+      </linearGradient>
+      <mask id="es-shore" maskUnits="userSpaceOnUse" x="850" y="700" width="750" height="300">
+        <rect x="850" y="700" width="750" height="300" fill="url(#es-shore-fade)" />
+      </mask>
       <filter id="es-grain">
         <feTurbulence
           type="fractalNoise"
@@ -70,7 +79,7 @@
 
     <!-- Vermilion sun and cloud bands crossing it. -->
     <g class="sun">
-      <circle cx="1400" cy="210" r="64" style="fill: var(--accent)" />
+      <circle cx="1400" cy="210" r="64" style="fill: var(--es-sun)" />
       <g class="clouds">
         <rect x="1250" y="226" width="260" height="10" rx="5" />
         <rect x="1300" y="246" width="300" height="10" rx="5" />
@@ -89,7 +98,7 @@
 
     <!-- Horizon and crested waves at the bottom right. -->
     <line class="horizon" x1="880" y1="790" x2="1600" y2="790" />
-    <g class="waves">
+    <g class="waves" mask="url(#es-shore)">
       {#each waves as w (w.cls)}
         <path d={w.d} class={w.cls} />
       {/each}
@@ -129,13 +138,13 @@
   }
 
   .horizon {
-    stroke: var(--es-indigo);
+    stroke: var(--es-ink);
     stroke-width: 1.5;
     opacity: 0.35;
   }
 
   .waves path {
-    stroke: var(--es-paper);
+    stroke: var(--es-foam);
     stroke-width: 3;
     stroke-linejoin: round;
   }

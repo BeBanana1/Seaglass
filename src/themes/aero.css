@@ -1,8 +1,9 @@
-/* Aero theme (gitea#101): aircraft livery spec sheet.
+/* Light and dark Aero themes (gitea#101, #513): aircraft livery spec sheet.
    Tokens (glacier blue, slate ink, sharp corners, flat shadows) are in app.css; here, the
    decoration: dash marks at panel corners, three dots before section titles, thick rule
    under page titles, boxed numbers on cards, dot grid.
-   The signal yellow only carries slate and stays outlined in slate (invisible on the background).
+   The signal yellow only carries `--aero-slate` and stays outlined by `--aero-edge` (invisible on the
+   light background).
    Per-component-class overrides (higher specificity than Svelte's scoped styles). */
 
 /* Panels: dash at top left, dot at top right, dash at bottom left. */
@@ -79,9 +80,9 @@
 :root[data-theme="aero"] .badge {
   border-radius: 0;
   font-family: var(--meta-family);
-  color: var(--aero-ink);
+  color: var(--aero-slate);
   background: var(--aero-yellow);
-  box-shadow: inset 0 0 0 1px var(--aero-ink);
+  box-shadow: inset 0 0 0 1px var(--aero-edge);
 }
 
 :root[data-theme="aero"] .badge.muted {
@@ -147,22 +148,27 @@
 
 /* Navigation: active page on a yellow background, outlined. */
 :root[data-theme="aero"] .sidebar-nav .nav-row.active {
-  color: var(--aero-ink);
+  color: var(--aero-slate);
   background: var(--aero-yellow);
-  box-shadow: inset 0 0 0 1px var(--aero-ink);
+  box-shadow: inset 0 0 0 1px var(--aero-edge);
 }
 
 /* Playback: outlined yellow square; yellow progress on a slate rule. */
 :root[data-theme="aero"] .transport .play {
   border-radius: 0;
-  color: var(--aero-ink);
+  color: var(--aero-slate);
   background: var(--aero-yellow);
-  box-shadow: inset 0 0 0 2px var(--aero-ink);
+  box-shadow: inset 0 0 0 2px var(--aero-edge);
 }
 
 :root[data-theme="aero"] .transport .play:hover:not(:disabled) {
   color: var(--aero-yellow);
-  background: var(--aero-ink);
+  background: var(--aero-slate);
+}
+
+/* Slate on slate at night: the button keeps its outline. */
+:root[data-theme="aero"][data-scheme="dark"] .transport .play:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 2px var(--aero-yellow);
 }
 
 :root[data-theme="aero"] :is(.progress .track, .volume .track) {
@@ -174,7 +180,7 @@
 :root[data-theme="aero"] :is(.progress .fill, .volume .fill) {
   border-radius: 0;
   background: var(--aero-yellow);
-  box-shadow: inset 0 0 0 1px var(--aero-ink);
+  box-shadow: inset 0 0 0 1px var(--aero-edge);
 }
 
 /* Buttons: rectangles with a slate rule, primary action filled. */
@@ -183,7 +189,7 @@
 }
 
 :root[data-theme="aero"] .info .actions .primary {
-  color: var(--aero-ink);
+  color: var(--aero-slate);
   background: var(--aero-yellow);
 }
 
@@ -218,9 +224,9 @@
 }
 
 :root[data-theme="aero"] .tabs button.active {
-  color: var(--aero-ink);
+  color: var(--aero-slate);
   background: var(--aero-yellow);
-  box-shadow: inset 0 0 0 1px var(--aero-ink);
+  box-shadow: inset 0 0 0 1px var(--aero-edge);
 }
 
 :root[data-theme="aero"] .theme-card.selected {
@@ -232,6 +238,11 @@
 
 :root[data-theme="aero"] .setting-switch.on {
   background: var(--aero-ink);
+}
+
+/* On the ink, not on the accent: a chosen accent could make it dark on dark. */
+:root[data-theme="aero"] .setting-switch.on .knob {
+  background: var(--aero-on-ink);
 }
 
 :root[data-theme="aero"] .signal {
@@ -258,7 +269,12 @@
       var(--aero-ink) calc(100% - 56px) calc(100% - 54px),
       var(--aero-yellow) calc(100% - 54px)
     ),
-    radial-gradient(circle, rgb(31 47 53 / 0.3) 1px, transparent 1.5px) 0 0 / 12px 12px,
+    radial-gradient(
+        circle,
+        color-mix(in srgb, var(--aero-ink) 30%, transparent) 1px,
+        transparent 1.5px
+      )
+      0 0 / 12px 12px,
     var(--aero-block);
 }
 

@@ -1,7 +1,7 @@
 // Visual comparison: the same views of the UI preview, captured on a base commit and on the
 // working tree, on the same machine and with the same browser, then compared pixel by pixel. No
 // reference image in the repository: fonts and rendering differ from one machine to another, and
-// 26 themes would make them change all the time. Preview without Tauri, invented catalog
+// 34 themes would make them change all the time. Preview without Tauri, invented catalog
 // (`?demo=1`): no account data.
 //
 //   node scripts/visual-diff.mjs --base=origin/main [options]

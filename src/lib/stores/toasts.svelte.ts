@@ -1,5 +1,6 @@
 import { commands, events, type Toast } from "../ipc";
 import { t } from "../i18n.svelte";
+import { familyOf } from "../themes";
 import { ui } from "./ui.svelte";
 
 const LIFETIME_MS = 6000;
@@ -41,7 +42,8 @@ export function pushUndoToast(message: string, undo: () => void) {
 /** Easter egg (gitea#399), Ship Computer theme: a refusal from the player apologizes with an
  *  unsettling politeness. The original message follows as is, so the error stays clear. */
 function dressed(toast: Toast): Toast {
-  if (!toast.kind || !ui.settings.easterEggs || ui.settings.theme !== "onboard") return toast;
+  if (!toast.kind || !ui.settings.easterEggs || familyOf(ui.settings.theme) !== "onboard")
+    return toast;
   return { ...toast, message: `${t.eggs.refusals[toast.kind]} ${toast.message}` };
 }
 

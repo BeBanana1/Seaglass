@@ -175,11 +175,32 @@
     transform: none;
   }
 
+  /* Light variant (#513): the same blurred cover, washed out under dark text. */
+  :global([data-theme="studio"][data-scheme="light"]) .hero {
+    color: var(--text);
+    background: var(--dialog-bg);
+  }
+
+  :global([data-theme="studio"][data-scheme="light"]) .bg {
+    filter: blur(60px) saturate(1.4);
+    opacity: 0.2;
+  }
+
+  :global([data-theme="studio"][data-scheme="light"]) .label,
+  :global([data-theme="studio"][data-scheme="light"]) .meta {
+    color: var(--text-muted);
+  }
+
   /* Atelier: magazine cover, no blur, flat color. */
   :global([data-theme="atelier"]) .hero {
     border-radius: 0;
     color: var(--text);
     background: color-mix(in oklab, var(--tint) 22%, var(--bg));
+  }
+
+  /* A pale cover would otherwise lighten the night paper too much for the secondary text (#513). */
+  :global([data-theme="atelier"][data-scheme="dark"]) .hero {
+    background: color-mix(in oklab, var(--tint) 15%, var(--bg));
   }
 
   :global([data-theme="atelier"]) .bg {

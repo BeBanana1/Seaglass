@@ -2,6 +2,7 @@
 // Decided once, in `PlayerBar`, which only mounts that one.
 
 import type { BarSignalPath, Theme } from "./ipc";
+import { familyOf } from "./themes";
 
 /** Choices offered in Settings › Appearance. */
 export const BAR_SIGNAL_PATHS: BarSignalPath[] = ["theme", "detailed", "compact"];
@@ -11,7 +12,7 @@ export const BAR_SIGNAL_PATHS: BarSignalPath[] = ["theme", "detailed", "compact"
  *  around its bar (#443); the other themes need more to leave as much to the title.
  *  `null`: the chip at any width, so there is no window size to follow. */
 export function detailedRoom(choice: BarSignalPath, theme: Theme): string | null {
-  const studio = theme === "studio";
+  const studio = familyOf(theme) === "studio";
   const wanted = choice === "theme" ? studio : choice === "detailed";
   if (!wanted) return null;
   return studio ? "(min-width: 1181px)" : "(min-width: 1280px)";
