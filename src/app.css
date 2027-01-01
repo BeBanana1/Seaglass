@@ -1663,7 +1663,8 @@ input {
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--accent-contrast);
-  background: var(--accent);
+  /* `--badge-fill`: set by a selected row, which changes the accent of its texts. */
+  background: var(--badge-fill, var(--accent));
   vertical-align: middle;
 }
 

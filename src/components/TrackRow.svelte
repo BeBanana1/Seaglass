@@ -413,6 +413,8 @@
   .row.selected:hover {
     --selected-accent: color-mix(in oklab, var(--accent) 60%, var(--text));
     --selected-muted: color-mix(in oklab, var(--text-muted) 35%, var(--text));
+    /* A filled badge keeps the accent as chosen: its text, `--accent-contrast`, is made for it. */
+    --badge-fill: var(--accent);
     background: color-mix(in srgb, var(--accent) 24%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
   }
