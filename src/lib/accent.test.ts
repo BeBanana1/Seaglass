@@ -102,6 +102,15 @@ describe("accent as text (#520)", () => {
     expect(contrast(text, art)).toBeLessThan(ICON_CONTRAST + 0.1);
   });
 
+  it("stops at black and white when no color can be read", () => {
+    const light = { page: "#d0d0d0", row: "#303030" };
+    const dark = { page: "#202020", row: "#909090" };
+    for (const accent of [...ACCENT_PRESETS, ...PICKED]) {
+      expect(accentText(accent, light), accent).toBe("#000000");
+      expect(accentText(accent, dark), accent).toBe("#ffffff");
+    }
+  });
+
   it("darkens on paper and lightens at night, with the same hue", () => {
     const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     const [r, g, b] = channels(accentText("#c8ff00", PAPER));
@@ -131,11 +140,16 @@ describe("tokens of a chosen accent", () => {
   it("are the ones the sources use for text", () => {
     expect(Object.keys(sources).length).toBeGreaterThan(50);
     // `color:` alone: not `background-color:`, `border-color:` or `accent-color:`.
-    const raw = /(?<![\w-])color:\s*(?:color-mix\([^;]*)?var\(--accent(?:-strong)?\)/;
+    const raw = /(?<![\w-])color:\s*(?:color-mix\([^;]*)?var\(--accent(?:-strong)?\)/g;
+    // The reverse of a filled badge: the two colors are made for each other.
+    const reversed = "background: var(--accent-contrast)";
     const found = Object.entries(sources).flatMap(([file, text]) =>
-      text
-        .split("\n")
-        .flatMap((line, i) => (raw.test(line) ? [`${file}:${i + 1}: ${line.trim()}`] : [])),
+      [...text.matchAll(raw)]
+        .filter(({ index }) => {
+          const rule = text.slice(text.lastIndexOf("{", index), text.indexOf("}", index));
+          return !rule.includes(reversed);
+        })
+        .map(({ index, 0: rule }) => `${file}:${text.slice(0, index).split("\n").length}: ${rule}`),
     );
     expect(found).toEqual([]);
   });

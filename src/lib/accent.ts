@@ -76,7 +76,8 @@ export function accentText(accent: string, { page, row, art }: AccentBackgrounds
     limit(back, TEXT_CONTRAST),
   );
   if (art) limits.push(limit(parse(art), ICON_CONTRAST));
-  const wanted = light ? Math.min(...limits) : Math.max(...limits);
+  // Within what a color can give: on a background too far from the others, black or white at most.
+  const wanted = Math.min(1, Math.max(0, light ? Math.min(...limits) : Math.max(...limits)));
   if (light ? own <= wanted : own >= wanted) return accent;
 
   // In linear light, the luminance follows the mix: no search, and a darkened color keeps its hue.

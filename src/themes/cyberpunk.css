@@ -100,7 +100,8 @@
 }
 
 :root[data-theme="cyberpunk"] .sidebar-nav .nav-row.active .nav-badge {
-  color: var(--accent-text);
+  /* Not `--accent-text`, adjusted for the page: `--accent-contrast` is made for the accent (#520). */
+  color: var(--accent);
   background: var(--accent-contrast);
 }
 
