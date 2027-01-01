@@ -95,6 +95,13 @@
   background: var(--bg-hover);
 }
 
+/* Lighter backgrounds than the current row at rest: the red drops to 4.1:1 on them. */
+:root[data-theme="bauhaus-dark"]
+  .row.active:is(:hover, .menu-open, .selected)
+  :is(.title, .number) {
+  color: var(--accent-strong);
+}
+
 :root:is([data-theme="bauhaus"], [data-theme="bauhaus-dark"]) .sidebar-nav .nav-row.active {
   color: var(--bh-ink);
   background: var(--bh-yellow);
@@ -132,6 +139,12 @@
 :root:is([data-theme="bauhaus"], [data-theme="bauhaus-dark"]) .volume .fill {
   border-radius: 0;
   background: var(--bh-blue);
+}
+
+/* Blue on the cream rule is only 2.4:1: thicker than it, like the progress bar. */
+:root[data-theme="bauhaus-dark"] .volume .fill {
+  top: -2px;
+  bottom: -2px;
 }
 
 /* Buttons: rectangles with a rule, primary action red. */
@@ -185,6 +198,11 @@
 
 :root:is([data-theme="bauhaus"], [data-theme="bauhaus-dark"]) .setting-switch.on {
   background: var(--bh-blue);
+}
+
+/* On blue, not on the accent: a chosen accent could make it dark on dark. */
+:root:is([data-theme="bauhaus"], [data-theme="bauhaus-dark"]) .setting-switch.on .knob {
+  background: var(--bh-on-blue);
 }
 
 :root:is([data-theme="bauhaus"], [data-theme="bauhaus-dark"]) .signal {
