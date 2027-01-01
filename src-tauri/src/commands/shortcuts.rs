@@ -35,7 +35,7 @@ struct Shortcut {
 fn shortcuts(pins: &[Pin]) -> Vec<Shortcut> {
     pins.iter()
         .map(|pin| Shortcut {
-            key: pin.key().to_owned(),
+            key: pin.key().into_owned(),
             label: label(pin),
         })
         .collect()
@@ -47,6 +47,8 @@ pub(crate) fn label(pin: &Pin) -> String {
     match pin {
         Pin::Playlist { title, .. } if !title.is_empty() => title.clone(),
         Pin::Playlist { .. } => "Playlist".into(),
+        Pin::Album { title, .. } if !title.is_empty() => title.clone(),
+        Pin::Album { .. } => "Album".into(),
         Pin::Mix { title, .. } if !title.is_empty() => title.clone(),
         Pin::Mix { .. } => "Mix".into(),
         Pin::LikedTracks => tr("Titres likés", "Liked tracks").into(),
@@ -149,6 +151,10 @@ mod tests {
                 id: "smart-custom-0123456789abcdef".into(),
                 title: "Hi-Res".into(),
             },
+            Pin::Album {
+                id: 42,
+                title: "Discovery".into(),
+            },
         ];
         let list = shortcuts(&pins);
         let keys: Vec<&str> = list.iter().map(|s| s.key.as_str()).collect();
@@ -159,12 +165,14 @@ mod tests {
                 "liked-tracks",
                 "01636e04b6e9ec28485f7d0372b7f3",
                 "later",
-                "smart-custom-0123456789abcdef"
+                "smart-custom-0123456789abcdef",
+                "album-42"
             ]
         );
         assert_eq!(list[0].label, "Route");
         assert_eq!(list[2].label, "Mix", "empty title: generic label");
         assert_eq!(list[4].label, "Hi-Res");
+        assert_eq!(list[5].label, "Discovery");
         assert!(list.iter().all(|s| !s.label.is_empty()));
     }
 

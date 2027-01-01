@@ -1,11 +1,12 @@
-//! Pinned shortcuts (gitea#10): playlists, mixes, liked tracks, "Later" and smart
-//! playlists (gitea#383). Sidebar
+//! Pinned shortcuts (gitea#10): playlists, albums (#505), mixes, liked tracks, "Later" and
+//! smart playlists (gitea#383). Sidebar
 //! on desktop, driving mode tiles on Android (gitea#193). Pure logic: the list is
 //! stored in `UiSettings::pins`, in display order.
 //!
-//! The title of a playlist or mix is kept with the pin to display it without a
+//! The title of a playlist, album or mix is kept with the pin to display it without a
 //! request; the UI updates it when it opens the playlist.
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use crate::i18n::{tr, trf};
@@ -27,6 +28,12 @@ pub const MAX_TITLE_CHARS: usize = 200;
 pub enum Pin {
     Playlist {
         uuid: String,
+        title: String,
+    },
+    /// Album (#505).
+    Album {
+        #[cfg_attr(test, ts(type = "number"))]
+        id: u64,
         title: String,
     },
     /// TIDAL mix or radio (gitea#193).
@@ -59,6 +66,8 @@ pub enum PinError {
     TooMany(usize),
     #[error("{}", tr("identifiant de playlist invalide", "invalid playlist ID"))]
     InvalidUuid,
+    #[error("{}", tr("identifiant d'album invalide", "invalid album ID"))]
+    InvalidAlbumId,
     #[error("{}", tr("identifiant de mix invalide", "invalid mix ID"))]
     InvalidMixId,
     #[error(
@@ -72,16 +81,19 @@ pub enum PinError {
 }
 
 impl Pin {
-    /// Identity of the pin: two pins with the same key are duplicates.
-    pub(crate) fn key(&self) -> &str {
-        match self {
+    /// Identity of the pin: two pins with the same key are duplicates. Also in the links of the
+    /// Android shortcuts and in the car's ids, which only take letters, digits and dashes.
+    pub(crate) fn key(&self) -> Cow<'_, str> {
+        Cow::Borrowed(match self {
             Pin::Playlist { uuid, .. } => uuid,
+            // Not the bare number: a mix id could be the same.
+            Pin::Album { id, .. } => return Cow::Owned(format!("album-{id}")),
             Pin::Mix { id, .. } => id,
             Pin::LikedTracks => "liked-tracks",
             Pin::Later => "later",
             Pin::Smart { list } => list.key(),
             Pin::CustomSmart { id, .. } => id,
-        }
+        })
     }
 }
 
@@ -98,6 +110,16 @@ pub fn normalize(pins: Vec<Pin>) -> Result<Vec<Pin>, PinError> {
                 }
                 Pin::Playlist {
                     uuid: uuid.to_ascii_lowercase(),
+                    title: clean_title(&title),
+                }
+            }
+            Pin::Album { id, title } => {
+                // 0: an album TIDAL gave without its id.
+                if id == 0 {
+                    return Err(PinError::InvalidAlbumId);
+                }
+                Pin::Album {
+                    id,
                     title: clean_title(&title),
                 }
             }
@@ -121,7 +143,7 @@ pub fn normalize(pins: Vec<Pin>) -> Result<Vec<Pin>, PinError> {
             }
             Pin::LikedTracks | Pin::Later | Pin::Smart { .. } => pin,
         };
-        if seen.insert(pin.key().to_owned()) {
+        if seen.insert(pin.key().into_owned()) {
             out.push(pin);
         }
     }
@@ -170,7 +192,38 @@ mod tests {
                 r#"[{{"kind":"playlist","uuid":"{UUID}","title":"Soir"}},{{"kind":"likedTracks"}},{{"kind":"later"}}]"#
             )
         );
-        assert!(serde_json::from_str::<Pin>(r#"{"kind":"album","id":1}"#).is_err());
+        assert!(serde_json::from_str::<Pin>(r#"{"kind":"artist","id":1}"#).is_err());
+    }
+
+    #[test]
+    fn album_pins() {
+        let album = |id: u64, title: &str| Pin::Album {
+            id,
+            title: title.into(),
+        };
+        assert_eq!(
+            serde_json::to_string(&album(42, "Discovery")).unwrap(),
+            r#"{"kind":"album","id":42,"title":"Discovery"}"#
+        );
+        // A mix whose id is the same number is another pin.
+        let mix = Pin::Mix {
+            id: "42".into(),
+            title: "Mix".into(),
+        };
+        assert_eq!(
+            normalize(vec![
+                album(42, "  Discovery "),
+                mix.clone(),
+                album(42, "Discovery (Remastered)"),
+                album(43, "Homework"),
+            ])
+            .unwrap(),
+            [album(42, "Discovery"), mix, album(43, "Homework")]
+        );
+        assert_eq!(
+            normalize(vec![album(0, "x")]),
+            Err(PinError::InvalidAlbumId)
+        );
     }
 
     #[test]

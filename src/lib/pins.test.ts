@@ -5,6 +5,7 @@ import { entry } from "./testing/tracks";
 // Driving mode (gitea#193): a tile reads its source in its page's order, remembered sort included.
 const mocks = vi.hoisted(() => ({
   playlist: vi.fn(),
+  album: vi.fn(),
   libraryTracks: vi.fn(),
   mix: vi.fn(),
   saveForLater: vi.fn(),
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("./ipc", () => ({
   commands: {
     playlist: mocks.playlist,
+    album: mocks.album,
     libraryTracks: mocks.libraryTracks,
     mix: mocks.mix,
     saveForLater: mocks.saveForLater,
@@ -56,6 +58,17 @@ describe("playPin", () => {
     mocks.sorts.set(UUID, { key: "added", descending: true });
     await playPin({ kind: "playlist", uuid: UUID, title: "Route" }, true);
     expect(mocks.playTracks).toHaveBeenCalledWith([recent.id, old.id], 0, true, expect.anything());
+  });
+
+  it("plays an album in its order (#505)", async () => {
+    mocks.album.mockResolvedValue({ tracks: [recent, old] });
+    await playPin({ kind: "album", id: 42, title: "Discovery" }, false);
+    expect(mocks.album).toHaveBeenCalledWith(42);
+    expect(mocks.playTracks).toHaveBeenCalledWith([recent.id, old.id], 0, false, {
+      kind: "album",
+      id: 42,
+      title: "Discovery",
+    });
   });
 
   it("follows the remembered sort of the liked tracks", async () => {

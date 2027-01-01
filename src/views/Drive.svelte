@@ -60,6 +60,7 @@
 
   const ICONS: Record<Pin["kind"], { name: IconName; filled?: boolean }> = {
     playlist: { name: "library" },
+    album: { name: "album" },
     mix: { name: "radio" },
     likedTracks: { name: "heart", filled: true },
     later: { name: "bookmark", filled: true },
@@ -71,6 +72,7 @@
   function isCurrent(pin: Pin, source: PlaySource | null): boolean {
     if (!source || source.kind !== pin.kind) return false;
     if (pin.kind === "playlist") return source.kind === "playlist" && source.uuid === pin.uuid;
+    if (pin.kind === "album") return source.kind === "album" && source.id === pin.id;
     if (pin.kind === "mix") return source.kind === "mix" && source.id === pin.id;
     if (pin.kind === "smart") return source.kind === "smart" && source.list === pin.list;
     if (pin.kind === "customSmart") return source.kind === "customSmart" && source.id === pin.id;

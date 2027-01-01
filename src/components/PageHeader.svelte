@@ -42,7 +42,7 @@
     source?: PlaySource;
     /** Shows "Play next" / "Add to queue" for all the tracks (album, playlist). */
     queueable?: boolean;
-    /** Pin button in the sidebar (playlist). */
+    /** Pin button (album #505, playlist, mix, smart playlist). */
     pin?: Pin;
     /** Add to favorites (album, someone else's playlist) or "Follow" (artist), gitea#81. */
     favorite?: LikeTarget;

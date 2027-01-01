@@ -385,6 +385,7 @@ export function resetHomeLayout(): Promise<void> {
 /** Identity of a pin (list key): two pins with the same key are the same pin. */
 export function pinKey(pin: Pin): string {
   if (pin.kind === "playlist") return `playlist:${pin.uuid}`;
+  if (pin.kind === "album") return `album:${pin.id}`;
   if (pin.kind === "mix") return `mix:${pin.id}`;
   if (pin.kind === "smart") return `smart:${pin.list}`;
   if (pin.kind === "customSmart") return `customSmart:${pin.id}`;

@@ -69,7 +69,8 @@ impl Target {
     }
 }
 
-/// A pin key as `Pin::key` makes them: uuid, mix id, `liked-tracks`, `later`, smart list.
+/// A pin key as `Pin::key` makes them: uuid, `album-<id>`, mix id, `liked-tracks`, `later`,
+/// smart list.
 /// Only compared with the settings' pins afterwards.
 fn valid_key(key: &str) -> bool {
     !key.is_empty() && key.len() <= 64 && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
@@ -237,6 +238,10 @@ pub(super) fn source(pin: &Pin) -> PlaySource {
     match pin {
         Pin::Playlist { uuid, .. } => PlaySource::Playlist {
             uuid: uuid.clone(),
+            title: label(),
+        },
+        Pin::Album { id, .. } => PlaySource::Album {
+            id: *id,
             title: label(),
         },
         Pin::Mix { id, .. } => PlaySource::Mix {
@@ -416,6 +421,10 @@ mod tests {
             Pin::Smart {
                 list: SmartList::OnRepeat,
             },
+            Pin::Album {
+                id: 42,
+                title: "Discovery".into(),
+            },
         ];
         let items = pin_items(&pins);
         let ids: Vec<_> = items.iter().map(|i| i.id.as_str()).collect();
@@ -424,7 +433,8 @@ mod tests {
             [
                 format!("pin/{UUID}").as_str(),
                 "pin/liked-tracks",
-                "pin/smart-on-repeat"
+                "pin/smart-on-repeat",
+                "pin/album-42"
             ]
         );
         assert_eq!(items[0].title, "Soir");
@@ -543,6 +553,16 @@ mod tests {
             PlaySource::Mix {
                 id: "0abc".into(),
                 title: "Mix".into()
+            }
+        );
+        assert_eq!(
+            source(&Pin::Album {
+                id: 42,
+                title: "Discovery".into()
+            }),
+            PlaySource::Album {
+                id: 42,
+                title: "Discovery".into()
             }
         );
         // A source that `play_tracks` keeps (the label is never empty).

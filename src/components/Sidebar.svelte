@@ -52,6 +52,8 @@
     switch (pin.kind) {
       case "playlist":
         return r.name === "playlist" && r.uuid === pin.uuid;
+      case "album":
+        return r.name === "album" && r.id === pin.id;
       case "mix":
         return r.name === "mix" && r.id === pin.id;
       case "smart":
