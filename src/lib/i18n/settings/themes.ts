@@ -52,6 +52,10 @@ export const fr = {
     name: "Bauhaus",
     description: "Affiche géométrique : grille stricte, rouge, jaune, bleu, cercles et carrés.",
   },
+  "bauhaus-dark": {
+    name: "Bauhaus sombre",
+    description: "La même affiche sur papier noir, filets crème, pour le soir.",
+  },
   aero: {
     name: "Aéro",
     description:
@@ -159,6 +163,10 @@ export const en: typeof fr = {
   bauhaus: {
     name: "Bauhaus",
     description: "A geometric poster: strict grid, red, yellow, blue, circles and squares.",
+  },
+  "bauhaus-dark": {
+    name: "Bauhaus dark",
+    description: "The same poster on black paper, with cream rules, for the evening.",
   },
   aero: {
     name: "Aero",

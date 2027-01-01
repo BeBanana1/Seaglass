@@ -29,6 +29,7 @@ describe("theme catalog", () => {
 
   it("groups the light and dark variants", () => {
     expect(variants("alloy").map((v) => v.id)).toEqual(["alloy", "alloy-dark"]);
+    expect(variants("bauhaus").map((v) => v.id)).toEqual(["bauhaus", "bauhaus-dark"]);
     expect(familyOf("neumorph-dark")).toBe("neumorph");
     expect(variants("studio").map((v) => v.id)).toEqual(["studio"]);
   });

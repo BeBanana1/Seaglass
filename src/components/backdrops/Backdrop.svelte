@@ -39,7 +39,7 @@
     <CyberScene {intense} />
   {:else if theme === "riso"}
     <RisoPaper {intense} />
-  {:else if theme === "bauhaus"}
+  {:else if theme === "bauhaus" || theme === "bauhaus-dark"}
     <BauhausComposition {intense} />
   {:else if theme === "aero"}
     <AeroLivery {intense} />

@@ -8,17 +8,17 @@
 <div class="scene" class:intense aria-hidden="true">
   <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
     <!-- Grid hairlines. -->
-    <g stroke="#141414" stroke-width="1" opacity="0.12">
+    <g style="stroke: var(--line)" stroke-width="1" opacity="0.12">
       <path d="M400 0 V1000 M800 0 V1000 M1200 0 V1000 M0 250 H1600 M0 500 H1600 M0 750 H1600" />
     </g>
 
     <!-- Red disc on the right, half off-screen; the top band stays free for the header. -->
     <circle cx="1560" cy="560" r="210" style="fill: var(--red)" />
 
-    <!-- Blue quarter circle and black bar rotating around the same point. -->
+    <!-- Blue quarter circle and bar rotating around the same point. -->
     <g class="turn" style="transform-origin: 1360px 330px">
       <path d="M1360 330 L1560 330 A 200 200 0 0 0 1360 130 Z" style="fill: var(--blue)" />
-      <rect x="1250" y="322" width="320" height="16" fill="#141414" />
+      <rect x="1250" y="322" width="320" height="16" style="fill: var(--line)" />
     </g>
 
     <!-- Yellow half disc at the bottom left, blue square, red triangle. -->
@@ -27,9 +27,9 @@
     <path d="M170 300 L300 300 L170 450 Z" style="fill: var(--red)" />
 
     <!-- Poster bars. -->
-    <rect x="1300" y="840" width="300" height="22" fill="#141414" />
+    <rect x="1300" y="840" width="300" height="22" style="fill: var(--line)" />
     <rect x="1380" y="880" width="220" height="22" style="fill: var(--yellow)" />
-    <circle cx="320" cy="560" r="26" fill="none" stroke="#141414" stroke-width="6" />
+    <circle cx="320" cy="560" r="26" fill="none" style="stroke: var(--line)" stroke-width="6" />
   </svg>
 </div>
 
@@ -42,6 +42,7 @@
     --red: var(--accent);
     --blue: var(--bh-blue);
     --yellow: var(--bh-yellow);
+    --line: var(--bh-line);
   }
 
   svg {
@@ -51,6 +52,12 @@
 
   .intense svg {
     opacity: 0.55;
+  }
+
+  /* "Now playing" has text straight on the shapes: on black paper, the yellow and the cream rules
+     must stay darker than it. */
+  :global(:root[data-theme="bauhaus-dark"]) .intense svg {
+    opacity: 0.32;
   }
 
   :global(:root[data-playing="true"]) .turn {

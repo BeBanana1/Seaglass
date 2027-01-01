@@ -353,7 +353,8 @@
     background: linear-gradient(transparent 40%, rgb(200 22 111 / 0.5) 40%);
   }
 
-  .preview.bauhaus {
+  .preview.bauhaus,
+  .preview.bauhaus-dark {
     gap: 4px;
     padding: 7px;
     border-radius: 0;
@@ -362,10 +363,22 @@
       radial-gradient(circle at 0% 100%, #f2b80d 0 26%, transparent 27%), #f1ece0;
   }
 
-  .bauhaus :is(.side, .main, .bar) {
+  .preview.bauhaus-dark {
+    background:
+      radial-gradient(circle at 92% 8%, #ff5745 0 24%, transparent 25%),
+      radial-gradient(circle at 0% 100%, #f2b80d 0 26%, transparent 27%), #161616;
+  }
+
+  .bauhaus :is(.side, .main, .bar),
+  .bauhaus-dark :is(.side, .main, .bar) {
     border-radius: 0;
     background: #f7f3ea;
     border: 1.5px solid #141414;
+  }
+
+  .bauhaus-dark :is(.side, .main, .bar) {
+    background: #1f1f1e;
+    border-color: #d8d1c1;
   }
 
   .bauhaus .h {
@@ -374,6 +387,14 @@
 
   .bauhaus .l {
     background: #1d4fa0;
+  }
+
+  .bauhaus-dark .h {
+    background: #f1ece0;
+  }
+
+  .bauhaus-dark .l {
+    background: #4a86e8;
   }
 
   .preview.aero {
