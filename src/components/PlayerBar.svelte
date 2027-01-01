@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { innerWidth } from "svelte/reactivity/window";
+  import { MediaQuery } from "svelte/reactivity";
   import { player } from "../lib/stores/player.svelte";
   import { queue } from "../lib/stores/queue.svelte";
   import { ui } from "../lib/stores/ui.svelte";
@@ -8,7 +8,7 @@
   import { open, runAction } from "../lib/actions";
   import { t } from "../lib/i18n.svelte";
   import { nextInBar } from "../lib/nextInBar";
-  import { detailedInBar } from "../lib/barSignalPath";
+  import { detailedRoom } from "../lib/barSignalPath";
   import HiresOffer from "./HiresOffer.svelte";
   import MpvIssue from "./MpvIssue.svelte";
   import NextInBar from "./NextInBar.svelte";
@@ -48,10 +48,11 @@
     signedIn && ui.settings.showNextTrack ? nextInBar(queue.view, repeat, blindTest) : null,
   );
 
-  /** The full signal path rather than its chip (#512). */
-  const detailed = $derived(
-    detailedInBar(ui.settings.barSignalPath, ui.settings.theme, innerWidth.current ?? 0),
-  );
+  // The window is only followed when the full signal path can show (#512): by default, in Studio.
+  const roomFor = $derived(detailedRoom(ui.settings.barSignalPath, ui.settings.theme));
+  const room = $derived(roomFor ? new MediaQuery(roomFor) : null);
+  /** The full signal path rather than its chip. */
+  const detailed = $derived(room?.current ?? false);
 </script>
 
 <!-- The banners are beside the bar, not in it: some themes cut the corners of a `.panel`
@@ -309,6 +310,10 @@
     justify-content: flex-end;
     align-items: center;
     gap: 12px;
+  }
+
+  .detailed .controls :global(.volume .track) {
+    width: 72px;
   }
 
   .signal-full {

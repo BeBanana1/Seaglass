@@ -308,8 +308,9 @@ export function setLyricsCaption(lyricsCaption: boolean) {
 }
 
 /** The signal path in the player bar: detailed, compact, or as the theme has it (#512, desktop). */
-export function setBarSignalPath(barSignalPath: BarSignalPath) {
-  return updateUiSettings({ barSignalPath });
+export async function setBarSignalPath(barSignalPath: BarSignalPath) {
+  if (barSignalPath === ui.settings.barSignalPath) return;
+  await updateUiSettings({ barSignalPath });
 }
 
 /** Opens or closes the panels of "Now playing", which come back at the next launch (#473, desktop).

@@ -6,13 +6,13 @@ import type { BarSignalPath, Theme } from "./ipc";
 /** Choices offered in Settings › Appearance. */
 export const BAR_SIGNAL_PATHS: BarSignalPath[] = ["theme", "detailed", "compact"];
 
-/** Window width from which the bar has room for the full chain: narrower, it would take it from the
- *  title and the progress bar. Studio has neither margins nor a frame around its bar (#443); the
- *  other themes need more to leave as much to the title. */
-const ROOM = { studio: 1181, others: 1280 };
-
-/** Whether the bar shows the full chain, in a window `width` wide. */
-export function detailedInBar(choice: BarSignalPath, theme: Theme, width: number): boolean {
-  if (width < (theme === "studio" ? ROOM.studio : ROOM.others)) return false;
-  return choice === "theme" ? theme === "studio" : choice === "detailed";
+/** The media query of a window with the room for the full chain: narrower, it would take it from the
+ *  title and the progress bar, and the chip shows instead. Studio has neither margins nor a frame
+ *  around its bar (#443); the other themes need more to leave as much to the title.
+ *  `null`: the chip at any width, so there is no window size to follow. */
+export function detailedRoom(choice: BarSignalPath, theme: Theme): string | null {
+  const studio = theme === "studio";
+  const wanted = choice === "theme" ? studio : choice === "detailed";
+  if (!wanted) return null;
+  return studio ? "(min-width: 1181px)" : "(min-width: 1280px)";
 }

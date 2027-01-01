@@ -124,9 +124,9 @@ export const en: typeof fr = {
   barSignalPath: "Signal path in the player bar",
   barSignalPathHint:
     '"Detailed" shows the source, the decoding and the output. "Compact" only shows the format. ' +
-    '"The theme\'s own": detailed in Studio, compact in the others. Always compact when the ' +
-    "window is too narrow.",
-  barSignalPaths: { theme: "The theme's own", detailed: "Detailed", compact: "Compact" },
+    '"Theme default": detailed in Studio, compact in the others. Always compact when the window ' +
+    "is too narrow.",
+  barSignalPaths: { theme: "Theme default", detailed: "Detailed", compact: "Compact" },
   eggs: "Easter eggs",
   eggsHint: "Small, discreet surprises on certain dates or searches. Never any sound.",
   theme: "Theme",

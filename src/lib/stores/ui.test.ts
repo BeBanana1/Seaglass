@@ -27,6 +27,7 @@ const {
   resetHomeLayout,
   saveListSort,
   setAccent,
+  setBarSignalPath,
   setContentFilter,
   toggleFavoriteTheme,
   openLyricsPanel,
@@ -165,6 +166,15 @@ describe("settings that could not be read at launch (#350)", () => {
     };
     expect(mocks.setUiSettings).toHaveBeenLastCalledWith(all);
     expect(ui.settings).toEqual(all);
+  });
+});
+
+describe("signal path of the player bar (#512)", () => {
+  it("is saved once, and not again by a click on the same choice", async () => {
+    await setBarSignalPath("detailed");
+    expect(sent(0).barSignalPath).toBe("detailed");
+    await setBarSignalPath("detailed");
+    expect(mocks.setUiSettings).toHaveBeenCalledTimes(1);
   });
 });
 

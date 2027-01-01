@@ -191,11 +191,6 @@
     border-radius: 0;
   }
 
-  /* Studio's bar also shows the full audio chain: shorter slider. */
-  :global([data-theme="studio"]) .track {
-    width: 72px;
-  }
-
   :global([data-theme="studio"]) input::-webkit-slider-thumb {
     width: 6px;
     border-radius: 0;
