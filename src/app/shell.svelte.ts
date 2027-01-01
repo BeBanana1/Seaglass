@@ -22,6 +22,7 @@ import { clearHome, showHomeCopy, type HomeCopy } from "../lib/stores/home.svelt
 import { clearSearchCache } from "../views/Search.svelte";
 import { remoteControl, selectPhone } from "../lib/stores/remoteControl.svelte";
 import { pushToast } from "../lib/stores/toasts.svelte";
+import { hideWhatsNew } from "../lib/stores/whatsNew.svelte";
 import { t } from "../lib/i18n.svelte";
 import { current, go, replace, resetNav } from "../lib/stores/nav.svelte";
 import { reloadAccountSettings } from "../lib/stores/ui.svelte";
@@ -166,6 +167,7 @@ export class Shell {
     closeTrackInfo();
     closeCover();
     closeJamDialog();
+    hideWhatsNew();
     closePalette();
     selection.clear();
     resetNav();

@@ -85,10 +85,11 @@ fi
 # production build), frontend tests (gitea#264, outside the bundle), Jam relay (deployed
 # separately on the server), project website (gitea#517, published by scripts/publish-site.ps1),
 # end-to-end tests (#111, their own package; the `e2e` feature they build is in `src-tauri/` and
-# does count).
+# does count), highlights waiting for the next version (#515: about a change that has its own note).
 changed=$(git diff --name-only "$since" HEAD -- . \
   ':(exclude,glob)**/*.md' \
   ':(exclude)docs/' \
+  ':(exclude)changes/highlights/' \
   ':(exclude)LICENSE' \
   ':(exclude).env.example' \
   ':(exclude).github/' \

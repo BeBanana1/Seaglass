@@ -147,6 +147,9 @@ export const fr = {
   playHistoryFileTooLarge:
     "Fichier trop volumineux pour un historique d'écoute : choisissez « listening-history.json » dans le dossier d'un export",
 
+  whatsNew: "Nouveautés",
+  whatsNewHint: "L'essentiel de la dernière mise à jour qui en apportait.",
+  showWhatsNew: "Afficher",
   changelog: "Journal des versions",
   changelogHint: "Les changements de chaque version qui concernent cet appareil.",
   showChangelog: "Afficher",
@@ -366,6 +369,9 @@ export const en: typeof fr = {
   playHistoryFileTooLarge:
     "File too large for a listening history: choose “listening-history.json” in the folder of an export",
 
+  whatsNew: "What's new",
+  whatsNewHint: "The highlights of the last update that had some.",
+  showWhatsNew: "Show",
   changelog: "Changelog",
   changelogHint: "What changed in each version, for this device.",
   showChangelog: "Show",

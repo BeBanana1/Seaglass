@@ -42,7 +42,7 @@ seaglass/
 ├─ CLAUDE.md                # Claude Code only: imports AGENTS.md, adds its own specifics
 ├─ GEMINI.md                # Gemini CLI only: same, for Gemini
 ├─ CHANGELOG.md              # version log
-├─ changes/                  # release notes of the next version, one file per PR (changes/README.md)
+├─ changes/                  # release notes of the next version, one file per PR, and highlights/ for "What's new" (changes/README.md)
 ├─ docs/                     # implementation notes per area (see "Documentation")
 ├─ .github/                  # CI (workflows/ci.yml, workflows/visual.yml, workflows/macos-app.yml, workflows/macos-themes.yml, workflows/codeql.yml, dependabot.yml), issue and PR templates
 ├─ scripts/                  # release, Android/Linux/site publishing, screenshots, CI helpers
@@ -75,6 +75,7 @@ seaglass/
       ├─ export.rs           # library export (JSON and CSV) + history.rs (listening history, read back too, #346)
       ├─ servers.rs          # built-in addresses of the online services (updates, relay), from the build
       ├─ text.rs             # text compared without case or accents (search, import, blind test)
+      ├─ version.rs          # version numbers compared (APK updates, "What's new")
       ├─ utc.rs              # UTC dates without a date crate (crash reports, export)
       ├─ jam/                # Jam (gitea#25): api.rs (shared rules), backend.rs (the app's side), server.rs (local network), relay.rs (online), page/, remote/ (remote control, gitea#336)
       ├─ logs/               # on-disk log, crash reports (gitea#192)
@@ -197,7 +198,7 @@ pnpm release:all -Publish                         # Windows + Android + Linux (W
 - Before implementing anything that depends on a TIDAL endpoint, check its real behavior (spike or test request) rather than assuming it.
 - Keep modules small: past about 400 lines of code (not counting tests, generated types, i18n dictionaries and fixtures), look for a natural seam (a separate responsibility, a group of commands, a transport) and propose a split along it. No seam, no split: line count alone is not a reason.
 - **Documentation**: this file stays short. What is learned while handling an issue (verified endpoint, measurement, pitfall, decision and its reason) goes into the area's file in `docs/`, in the same PR. Fix or remove what is outdated rather than appending.
-- **Changelog**: a PR writes its entry in `changes/` (one line, with the issue number; platform prefixes `Android:`, `Windows:`, `Linux:`, `macOS:`, `Desktop:`; `chore:` when users see nothing of it), never in `CHANGELOG.md`: `pnpm release:prepare` moves the entries there and writes the "(published <YYYY-MM-DD>)" marker the app's parser reads.
+- **Changelog**: a PR writes its entry in `changes/` (one line, with the issue number; platform prefixes `Android:`, `Windows:`, `Linux:`, `macOS:`, `Desktop:`; `chore:` when users see nothing of it), never in `CHANGELOG.md`: `pnpm release:prepare` moves the entries there and writes the "(published <YYYY-MM-DD>)" marker the app's parser reads. A new feature or big change most users should know about also gets a highlight, in French and English, for the "What's new" dialog shown after an update (`changes/highlights/`, #515).
 - Update the "Status" line and the roadmap of this file at the end of each phase.
 - `CONTRIBUTING.md` restates the conventions for human contributors, `SECURITY.md` the reporting policy, `.github/ISSUE_TEMPLATE/` and `.github/PULL_REQUEST_TEMPLATE.md` the forms: update them when a convention here changes.
 - **Tool-specific files**: this file is shared by every agent. A rule that only one tool can follow (its subagents, its import syntax, its signature) goes into that tool's own file (`CLAUDE.md` for Claude Code, `GEMINI.md` for Gemini CLI), never here; a rule that applies to every agent goes here, never only in a tool's file.

@@ -21,6 +21,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::version;
+
 /// Manifest published next to the Windows installer, in the `base` folder.
 pub fn manifest_url(base: &str) -> String {
     format!("{base}/android.json")
@@ -101,17 +103,6 @@ impl Available {
     }
 }
 
-/// `x.y.z` as a comparable triplet; `None` for any other form.
-pub fn parse_version(v: &str) -> Option<(u64, u64, u64)> {
-    let mut parts = v.trim().split('.').map(|p| {
-        (!p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
-            .then(|| p.parse::<u64>().ok())
-            .flatten()
-    });
-    let version = (parts.next()??, parts.next()??, parts.next()??);
-    parts.next().is_none().then_some(version)
-}
-
 /// Validates the manifest read in the `base` folder and returns the version it offers if
 /// it is newer than `current`.
 pub fn evaluate(
@@ -119,10 +110,10 @@ pub fn evaluate(
     current: &str,
     base: &str,
 ) -> Result<Option<Available>, String> {
-    let offered = parse_version(&manifest.version)
+    let offered = version::parse(&manifest.version)
         .ok_or_else(|| format!("invalid version in the manifest: {}", manifest.version))?;
     let installed =
-        parse_version(current).ok_or_else(|| format!("invalid app version: {current}"))?;
+        version::parse(current).ok_or_else(|| format!("invalid app version: {current}"))?;
     if offered <= installed {
         return Ok(None);
     }
@@ -421,15 +412,6 @@ mod tests {
             sha256: "AB".repeat(32),
             size: 40_000_000,
             notes: Some("- Correctif".to_owned()),
-        }
-    }
-
-    #[test]
-    fn versions_parse_strictly() {
-        assert_eq!(parse_version("0.4.47"), Some((0, 4, 47)));
-        assert_eq!(parse_version(" 1.10.0 "), Some((1, 10, 0)));
-        for bad in ["0.4", "0.4.47.1", "0.4.x", "v0.4.47", "0..1", "", "0.4.-1"] {
-            assert_eq!(parse_version(bad), None, "{bad}");
         }
     }
 

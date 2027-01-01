@@ -37,6 +37,7 @@ pub mod settings;
 pub mod shortcuts;
 pub mod smart_lists;
 pub mod snapshots;
+pub mod whats_new;
 #[cfg(desktop)]
 pub mod window;
 

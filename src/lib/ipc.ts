@@ -33,6 +33,7 @@ import type { GlobalAction } from "./bindings/GlobalAction";
 import type { MenuAction } from "./bindings/MenuAction";
 import type { GlobalShortcutsStatus } from "./bindings/GlobalShortcutsStatus";
 import type { GuestTrack } from "./bindings/GuestTrack";
+import type { Highlight } from "./bindings/Highlight";
 import type { HomeFeed } from "./bindings/HomeFeed";
 import type { HomeLayout } from "./bindings/HomeLayout";
 import type { HomeSection } from "./bindings/HomeSection";
@@ -116,6 +117,7 @@ import type { TrackSort } from "./bindings/TrackSort";
 import type { UiSettings } from "./bindings/UiSettings";
 import type { UpdateRefusal } from "./bindings/UpdateRefusal";
 import type { Volume } from "./bindings/Volume";
+import type { WhatsNew } from "./bindings/WhatsNew";
 
 export type { AlbumContributor } from "./bindings/AlbumContributor";
 export type { AlbumCreditGroup } from "./bindings/AlbumCreditGroup";
@@ -172,6 +174,7 @@ export type { MenuAction } from "./bindings/MenuAction";
 export type { GlobalShortcuts } from "./bindings/GlobalShortcuts";
 export type { GlobalShortcutsStatus } from "./bindings/GlobalShortcutsStatus";
 export type { GuestTrack } from "./bindings/GuestTrack";
+export type { Highlight } from "./bindings/Highlight";
 export type { HiresEdition } from "./bindings/HiresEdition";
 export type { HiresUpgrade } from "./bindings/HiresUpgrade";
 export type { HomeFeed } from "./bindings/HomeFeed";
@@ -278,6 +281,7 @@ export type { TrackSort } from "./bindings/TrackSort";
 export type { UiSettings } from "./bindings/UiSettings";
 export type { UpdateRefusal } from "./bindings/UpdateRefusal";
 export type { Volume } from "./bindings/Volume";
+export type { WhatsNew } from "./bindings/WhatsNew";
 export type { BlindPhase } from "./bindings/BlindPhase";
 export type { CleanupProposal } from "./bindings/CleanupProposal";
 export type { JamInfo } from "./bindings/JamInfo";
@@ -645,6 +649,10 @@ export const commands = {
   /** Restores a pasted backup; keys `ui.theme`, `playback.autoRadio`… */
   importSettings: (text: string) => invoke<ImportReport>("import_settings", { text }),
   changelog: () => invoke<Release[]>("changelog"),
+  /** Highlights of the last updates (#515), for this platform and in the current language. */
+  whatsNew: () => invoke<WhatsNew>("whats_new"),
+  /** They were shown: nothing unseen until the next update. */
+  markWhatsNewSeen: () => invoke<void>("mark_whats_new_seen"),
   /** Desktop: log folder in the explorer. */
   openLogDir: () => invoke<void>("open_log_dir"),
   /** Desktop (gitea#330): exports the library as JSON and CSV in Documents\Seaglass. */

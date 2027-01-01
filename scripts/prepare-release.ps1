@@ -11,7 +11,9 @@
      published yet), that version is kept: the new notes are added to it and its date is
      brought to today.
   3. Writes VERSION, src-tauri/Cargo.toml, src-tauri/Cargo.lock and the CHANGELOG.md section
-     "## <version> (published <today>)", and deletes the notes.
+     "## <version> (published <today>)", and deletes the notes. The highlights
+     (`changes/highlights/*.json`, #515) go the same way into src-tauri/highlights.json, which
+     the app shows after the update.
   4. Commits on a new branch `release-<version>` (-NoCommit leaves the files as they are).
   5. Pushes the branch and opens its pull request, title and description filled in, in the browser.
      Without SEAGLASS_GITHUB_REPO, nothing is pushed: the branch is left to merge by hand.
@@ -236,6 +238,7 @@ if ($pending) {
 $notes = @(Get-ChangeNotes)
 if (-not $notes -and -not $pending) { Fail "no note in changes/: nothing to release since $current" }
 $entries = @($notes | ForEach-Object { $_.entries })
+$highlights = @(Get-ChangeHighlights)
 $today = Get-Date -Format 'yyyy-MM-dd'
 $title = "## $next (published $today)"
 $log = Read-Text 'CHANGELOG.md'
@@ -254,7 +257,7 @@ if ($pending) {
 
 # Prepared earlier today, and no note since: a commit with nothing in it would fail, after the
 # branch was created. It only remains to publish.
-if ($log -ceq $before) {
+if ($log -ceq $before -and -not $highlights) {
     if (-not $Publish -or $DryRun) {
         Write-Host "$next is already prepared for today, nothing to do. From main: pnpm release:all -Publish" -ForegroundColor Green
         exit 0
@@ -272,6 +275,11 @@ if ($log -ceq $before) {
 # Every new text before the first change, dry run included (#353): a file that does not match stops
 # here, without a branch or half of the files written.
 $texts = [ordered]@{ 'CHANGELOG.md' = $log }
+$shown = Read-Text 'src-tauri/highlights.json'
+if ($highlights) {
+    $shown = Add-Highlights $shown $next @($highlights | ForEach-Object { $_.text })
+    $texts['src-tauri/highlights.json'] = $shown
+}
 if (-not $pending) {
     $number = [regex]::Escape($current)
     $texts['VERSION'] = Get-Replaced 'VERSION' $number $next
@@ -282,6 +290,14 @@ if (-not $pending) {
 Step "$current -> $next, $($notes.Count) note(s)"
 Write-Host $title
 $entries | ForEach-Object { Write-Host $_ }
+if ($highlights) {
+    Write-Host "`nShown in the app after the update:"
+    $highlights | ForEach-Object { Write-Host "- $((ConvertFrom-Json $_.text).en.title)" }
+} elseif ($next -match '\.0$' -and -not $shown.Contains("`"version`": `"$next`"")) {
+    # New features, and nobody will be told (#515). Only a reminder.
+    Write-Host ("`nNo highlight in changes/highlights/: nothing will be shown in the app after the update.`n" +
+        "    To add one, merge it before this version is published (changes/README.md).") -ForegroundColor Yellow
+}
 if ($DryRun) { exit 0 }
 
 # A missing or refused token stops here, before the branch.
@@ -302,11 +318,11 @@ if (-not $NoCommit) {
     if ($LASTEXITCODE -ne 0) { Fail "could not create the branch $branch" }
 }
 foreach ($path in $texts.Keys) { Write-Text $path $texts[$path] }
-foreach ($note in $notes) { Remove-Item -LiteralPath $note.path }
+foreach ($file in $notes + $highlights) { Remove-Item -LiteralPath $file.path }
 
 if ($NoCommit) { Write-Host "`nFiles written, nothing committed." -ForegroundColor Green; exit 0 }
 $subject = "chore(release): $next"
-git add --all -- VERSION CHANGELOG.md src-tauri/Cargo.toml src-tauri/Cargo.lock changes
+git add --all -- VERSION CHANGELOG.md src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/highlights.json changes
 git commit --quiet -m $subject
 if ($LASTEXITCODE -ne 0) { Fail "commit failed" }
 if (-not $online) {
@@ -332,11 +348,13 @@ $what = if ($pending) {
     $changed = @(
         if (-not $first.Value.Contains($today)) { "its date in ``CHANGELOG.md`` becomes $today" }
         if ($notes) { "its ``CHANGELOG.md`` section takes the $noteCount merged since, removed from ``changes/``" }
+        if ($highlights) { "what the app shows after the update is completed (``src-tauri/highlights.json``)" }
     )
     "Version $next, prepared but not published yet: $($changed -join ', and ')."
 } else {
     "Version $next, from the $noteCount merged since ${current}: ``VERSION``, ``Cargo.toml``, " +
-        "``Cargo.lock``, the ``CHANGELOG.md`` section, and the notes of ``changes/`` removed."
+        "``Cargo.lock``, the ``CHANGELOG.md`` section, and the notes of ``changes/`` removed." +
+        $(if ($highlights) { " What the app shows after the update is in ``src-tauri/highlights.json``." })
 }
 Open-PullRequest $branch $subject $what $base
 

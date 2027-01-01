@@ -47,6 +47,8 @@ const VIEWS = {
   "settings-about": "route=settings&tab=about",
   nowplaying: "route=album&nowplaying=1",
   queue: "route=album&queue=1",
+  // "What's new" dialog, with the highlights of the next version (#515).
+  whatsnew: "route=home&whatsnew=1",
 };
 // Once the view is open, lets it load its data and settle its entrance animations.
 const SETTLE_MS = 1000;

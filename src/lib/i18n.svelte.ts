@@ -22,6 +22,7 @@ import * as jam from "./i18n/jam";
 import * as remote from "./i18n/remote";
 import * as handoff from "./i18n/handoff";
 import * as views from "./i18n/views";
+import * as whatsNew from "./i18n/whatsNew";
 import * as mac from "./i18n/mac";
 import { i18n } from "./i18n/state.svelte";
 import { platform } from "./platform.svelte";
@@ -45,6 +46,7 @@ const fr = {
   remote: remote.fr,
   handoff: handoff.fr,
   views: views.fr,
+  whatsNew: whatsNew.fr,
 };
 
 export type Dict = typeof fr;
@@ -66,6 +68,7 @@ const en: Dict = {
   remote: remote.en,
   handoff: handoff.en,
   views: views.en,
+  whatsNew: whatsNew.en,
 };
 
 const dicts: Record<Lang, Dict> = { fr, en };

@@ -5,6 +5,8 @@
 // the dialog element, so that a screen reader announces it and Tab starts from it. It also says how
 // to leave the dialog, for Esc (`app/windowEvents.ts`) and Android's Back (`app/back.ts`, #416).
 
+import { createSubscriber } from "svelte/reactivity";
+
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -16,17 +18,28 @@ export function dialogOpen(): boolean {
 /** How to leave each open dialog, the last opened at the end. */
 const dialogs: { dismiss: () => void }[] = [];
 
+/** Lets an effect that asks `canDismissDialog` run again when a dialog opens or closes (#515). */
+let changed = () => {};
+const follow = createSubscriber((update) => {
+  changed = update;
+  return () => (changed = () => {});
+});
+
 /** A dialog opens over the others; returns what to call once it is gone. */
 export function stackDialog(dismiss: () => void): () => void {
   const entry = { dismiss };
   dialogs.push(entry);
+  changed();
   return () => {
     const index = dialogs.indexOf(entry);
-    if (index >= 0) dialogs.splice(index, 1);
+    if (index < 0) return;
+    dialogs.splice(index, 1);
+    changed();
   };
 }
 
 export function canDismissDialog(): boolean {
+  follow();
   return dialogs.length > 0;
 }
 
