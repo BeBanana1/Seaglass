@@ -1,6 +1,7 @@
 // Entries of a card's context menu (album, artist, playlist, mix), gitea#81.
 
-import type { LikeTarget, MediaItem } from "./ipc";
+import type { LikeTarget, MediaItem, Pin } from "./ipc";
+import { pinActionLabel, switchPin } from "./pins";
 import { isFavorite, toggleFavorite } from "./stores/likes.svelte";
 import { isSavedForLater, toggleLater } from "./stores/later.svelte";
 import { library } from "./stores/library.svelte";
@@ -8,6 +9,7 @@ import { openFolderPicker } from "./stores/folders.svelte";
 import { go, type Route } from "./stores/nav.svelte";
 import type { MenuEntry } from "./stores/menu.svelte";
 import { pushToast } from "./stores/toasts.svelte";
+import { isPinned } from "./stores/ui.svelte";
 import { t } from "./i18n.svelte";
 
 export function cardRoute(item: MediaItem): Route {
@@ -52,6 +54,20 @@ function laterTarget(item: MediaItem): LikeTarget | null {
     case "playlist":
       return { kind: "playlist", uuid: item.uuid };
     case "mix":
+      return null;
+  }
+}
+
+/** Everything but an artist, whose page is not a list to play. */
+function cardPin(item: MediaItem): Pin | null {
+  switch (item.kind) {
+    case "album":
+      return { kind: "album", id: item.id, title: item.title };
+    case "mix":
+      return { kind: "mix", id: item.id, title: item.title };
+    case "playlist":
+      return { kind: "playlist", uuid: item.uuid, title: item.title };
+    case "artist":
       return null;
   }
 }
@@ -104,6 +120,17 @@ export function cardMenu(item: MediaItem, open: (route: Route) => void = go): Me
       icon: "bookmark",
       filled: saved,
       action: () => toggleLater(later),
+    });
+  }
+
+  // Sidebar, or driving mode tiles on Android (#505).
+  const pin = cardPin(item);
+  if (pin) {
+    entries.push({
+      label: pinActionLabel(pin),
+      icon: "pin",
+      filled: isPinned(pin),
+      action: () => switchPin(pin),
     });
   }
 

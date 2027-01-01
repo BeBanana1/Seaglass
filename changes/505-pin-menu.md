@@ -1,0 +1,2 @@
+- Desktop: albums can be pinned to the sidebar, like playlists and mixes, and "Pin to sidebar" is in the right-click menu of albums, playlists and mixes (#505).
+- Android: "Add to driving mode" is in the long-press menu of albums, playlists and mixes, and albums can be added too (#505).

@@ -80,6 +80,12 @@ async fn tracks_of(app: &tauri::AppHandle, pin: &Pin) -> Result<Vec<Track>, CarE
             .map_err(CarError::io)?
             .map(|page| entries(page.tracks))
             .unwrap_or_default(),
+        Pin::Album { id, .. } => {
+            catalog::album(state, *id)
+                .await
+                .map_err(CarError::io)?
+                .tracks
+        }
         Pin::Mix { id, .. } => {
             catalog::mix(state, id.clone())
                 .await

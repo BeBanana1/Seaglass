@@ -90,6 +90,7 @@
       trackIds={page.tracks.map((track) => track.id)}
       source={{ kind: "album", id: album.id, title: album.title }}
       queueable
+      pin={{ kind: "album", id: album.id, title: album.title }}
       favorite={{ kind: "album", id: album.id }}
       later={{ kind: "album", id: album.id }}
     >

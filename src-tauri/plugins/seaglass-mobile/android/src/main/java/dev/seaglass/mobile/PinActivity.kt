@@ -13,8 +13,8 @@ import android.os.Bundle
 class PinActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Pin keys are uuids, mix ids and a few names (`liked-tracks`, `later`): anything else
-        // is not one, and does not bring the app forward either (#278).
+        // Pin keys are uuids, `album-<id>`, mix ids and a few names (`liked-tracks`, `later`):
+        // anything else is not one, and does not bring the app forward either (#278).
         val key = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data
             ?.takeIf { it.scheme == "seaglass" && it.host == "pin" }
             ?.lastPathSegment

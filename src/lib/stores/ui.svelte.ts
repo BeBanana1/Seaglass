@@ -385,6 +385,7 @@ export function resetHomeLayout(): Promise<void> {
 /** Identity of a pin (list key): two pins with the same key are the same pin. */
 export function pinKey(pin: Pin): string {
   if (pin.kind === "playlist") return `playlist:${pin.uuid}`;
+  if (pin.kind === "album") return `album:${pin.id}`;
   if (pin.kind === "mix") return `mix:${pin.id}`;
   if (pin.kind === "smart") return `smart:${pin.list}`;
   if (pin.kind === "customSmart") return `customSmart:${pin.id}`;
@@ -413,20 +414,26 @@ function savePins(change: (pins: Pin[]) => Pin[] | null): Promise<void> {
   });
 }
 
+/** What `togglePin` did: `unchanged`, an earlier click had already done it; `full`, no room. */
+export type PinChange = "changed" | "unchanged" | "full";
+
 /** Pins at the end of the sidebar (or of the driving mode tiles), or unpins.
- *  `limit`: number of pins past which adding is refused (`false` returned). */
-export async function togglePin(pin: Pin, limit = Infinity): Promise<boolean> {
+ *  `limit`: number of pins past which adding is refused (`full`). */
+export async function togglePin(pin: Pin, limit = Infinity): Promise<PinChange> {
   // Pin or unpin: what the user saw when they clicked.
   const unpin = isPinned(pin);
-  let refused = false;
+  let change: PinChange = "unchanged";
   await savePins((pins) => {
     // Already done by an earlier click: nothing to save.
     if (pins.some((p) => samePin(p, pin)) !== unpin) return null;
-    if (unpin) return pins.filter((p) => !samePin(p, pin));
-    refused = pins.length >= limit;
-    return refused ? null : [...pins, pin];
+    if (!unpin && pins.length >= limit) {
+      change = "full";
+      return null;
+    }
+    change = "changed";
+    return unpin ? pins.filter((p) => !samePin(p, pin)) : [...pins, pin];
   });
-  return !refused;
+  return change;
 }
 
 /** Moves a pin one place up (`-1`) or down (`1`). */
