@@ -127,7 +127,7 @@ jobs:
       # The app's npm dependencies, dev ones included (#271): Svelte's runtime and `@noble/*` are
       # bundled into what ships. Nothing of `e2e/` nor of the website does: `e2e-audit` and `site`
       # audit them, which are not required, so an advisory there does not block an app PR.
-      # RUSTSEC-2026-0724, 0740 (`zbus`) and 0741 (`zvariant`), Linux only: fixed in the versions
+      # RUSTSEC-2026-0724, 0740, 0752 (`zbus`) and 0741 (`zvariant`), Linux only: fixed in the versions
       # the app uses. Ignored for `zbus` 4.4.0 and its `zvariant` 4.2.0 alone, which are in the
       # lock file but never compiled (#424). When to remove them: docs/audits.md.
       # Before the wait below: it needs no system library.
@@ -138,7 +138,8 @@ jobs:
         run: |
           pnpm audit --ignore-registry-errors
           cargo audit --file src-tauri/Cargo.lock \
-            --ignore RUSTSEC-2026-0724 --ignore RUSTSEC-2026-0740 --ignore RUSTSEC-2026-0741
+            --ignore RUSTSEC-2026-0724 --ignore RUSTSEC-2026-0740 --ignore RUSTSEC-2026-0741 \
+            --ignore RUSTSEC-2026-0752
 
       # Gives up by itself after 10 min (scripts/ci-apt.sh); the limit here is only a safety net.
       - name: System libraries (wait)
