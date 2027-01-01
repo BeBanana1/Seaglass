@@ -9,10 +9,11 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import type { MediaItem } from "../lib/ipc";
-  import { cardMenu } from "../lib/cardMenu";
+  import { cardMenu, cardPin } from "../lib/cardMenu";
   import { CARD_LISTS, sortCards } from "../lib/cardOrder";
   import { FolderDrag } from "../lib/folderDrag.svelte";
   import { folderRow, playlistRow, tabRow } from "../lib/libraryTree";
+  import { pinDrag } from "../lib/pinDrag.svelte";
   import {
     createFolder,
     folderOf,
@@ -102,6 +103,13 @@
         void focusRow(playlistRow(uuid), folderRow(folderOf(uuid)?.id ?? ""));
       });
   });
+
+  /** To a folder of the tree or to the pins (#505): where it is dropped decides. */
+  function onDragstart(e: DragEvent, playlist: MediaItem & { kind: "playlist" }) {
+    drag.dragstart(e, playlist.uuid);
+    const pin = cardPin(playlist);
+    if (pin) pinDrag.dragstart(e, pin);
+  }
 
   const isShown = (row: string) => ({ active: shown === row, current: current && shown === row });
 </script>
@@ -202,9 +210,12 @@
 {#snippet playlistItem(playlist: MediaItem & { kind: "playlist" }, level: number)}
   <li
     class:dragging={drag.uuid === playlist.uuid}
-    draggable={folders.items?.length ? "true" : undefined}
-    ondragstart={(e) => drag.dragstart(e, playlist.uuid)}
-    ondragend={() => drag.end()}
+    draggable="true"
+    ondragstart={(e) => onDragstart(e, playlist)}
+    ondragend={() => {
+      drag.end();
+      pinDrag.end();
+    }}
   >
     <SidebarRow
       bind:this={rows[playlistRow(playlist.uuid)]}

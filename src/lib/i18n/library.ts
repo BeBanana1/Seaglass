@@ -43,6 +43,7 @@ export const fr = {
     truncated: (shown: number) => `Les ${num(shown)} éléments les plus récents sont affichés.`,
   },
   pinned: "Épinglés",
+  dropToPin: "Déposer pour épingler",
   unpin: "Désépingler",
   unpinItem: (label: string) => `Désépingler ${label}`,
   // Tree of the sidebar (#469).
@@ -226,6 +227,7 @@ export const en: typeof fr = {
     truncated: (shown: number) => `Showing the ${num(shown)} most recent items.`,
   },
   pinned: "Pinned",
+  dropToPin: "Drop here to pin",
   unpin: "Unpin",
   unpinItem: (label: string) => `Unpin ${label}`,
   tree: {

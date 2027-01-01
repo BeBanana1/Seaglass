@@ -59,7 +59,7 @@ function laterTarget(item: MediaItem): LikeTarget | null {
 }
 
 /** Everything but an artist, whose page is not a list to play. */
-function cardPin(item: MediaItem): Pin | null {
+export function cardPin(item: MediaItem): Pin | null {
   switch (item.kind) {
     case "album":
       return { kind: "album", id: item.id, title: item.title };

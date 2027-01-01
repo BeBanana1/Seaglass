@@ -35,7 +35,8 @@
     entry?: boolean;
     /** Depth in the library tree. */
     level?: number;
-    onclick: () => void;
+    /** None: a place to drop something, with nothing to open. */
+    onclick?: () => void;
     /** After the label, in the same button. */
     badge?: Snippet;
     /** Buttons at the end of the row (`.nav-action`). */
@@ -74,17 +75,21 @@
   bind:this={row}
   oncontextmenu={onContextmenu}
 >
-  <button
-    class="nav-open"
-    bind:this={button}
-    aria-current={current ? "page" : undefined}
-    {onclick}
-    title={entry ? undefined : label}
-  >
-    {#if icon}<Icon name={icon} size={entry ? 18 : 14} filled={active} />{/if}
-    <span class="nav-label">{label}</span>
-    {@render badge?.()}
-  </button>
+  {#if onclick}
+    <button
+      class="nav-open"
+      bind:this={button}
+      aria-current={current ? "page" : undefined}
+      {onclick}
+      title={entry ? undefined : label}
+    >
+      {#if icon}<Icon name={icon} size={entry ? 18 : 14} filled={active} />{/if}
+      <span class="nav-label">{label}</span>
+      {@render badge?.()}
+    </button>
+  {:else}
+    <span class="nav-open"><span class="nav-label">{label}</span></span>
+  {/if}
   {@render actions?.()}
 </div>
 

@@ -448,6 +448,19 @@ export async function movePin(pin: Pin, delta: -1 | 1) {
   });
 }
 
+/** Puts a pin right before another one, `null`: at the end (#505). Already pinned, it moves there.
+ *  A neighbor rather than an index, which an earlier change still on its way would shift. */
+export async function placePin(pin: Pin, before: Pin | null) {
+  await savePins((current) => {
+    if (before && samePin(pin, before)) return null;
+    const moved = current.find((p) => samePin(p, pin));
+    const pins = current.filter((p) => p !== moved);
+    const at = before ? pins.findIndex((p) => samePin(p, before)) : -1;
+    pins.splice(at < 0 ? pins.length : at, 0, moved ?? pin);
+    return moved && pins.every((p, i) => p === current[i]) ? null : pins;
+  });
+}
+
 /** Copies the current title of a pinned playlist (renamed since it was pinned). */
 export async function refreshPinTitle(uuid: string, title: string) {
   await savePins((pins) => {
