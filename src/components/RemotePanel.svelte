@@ -214,7 +214,7 @@
   }
 
   .note.remote-pairing {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   /* Switch taken from Settings: the themes already dress it by its class name. */

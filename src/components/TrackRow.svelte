@@ -351,7 +351,7 @@
   .row.no-cover .cover-play {
     place-items: center end;
     background: none;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   :global(:root:not([data-platform="android"]))
@@ -404,27 +404,26 @@
   }
 
   .row.active .title {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   /* Multiple selection (gitea#332): stronger background than the current row, full edge and
      check mark on the cover. */
   .row.selected,
   .row.selected:hover {
-    --selected-accent: color-mix(in oklab, var(--accent) 60%, var(--text));
+    --selected-accent: color-mix(in oklab, var(--accent-text) 60%, var(--text));
     --selected-muted: color-mix(in oklab, var(--text-muted) 35%, var(--text));
-    /* A filled badge keeps the accent as chosen: its text, `--accent-contrast`, is made for it. */
-    --badge-fill: var(--accent);
     background: color-mix(in srgb, var(--accent) 24%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-text) 60%, transparent);
   }
 
   /* On that background, the accent and the secondary text fell under 4.5:1 in most themes: what the
      row contains takes them closer to the color of the text (#513). Through the tokens, so that it
-     also holds for what a theme colors itself. Not on the cover, where the check mark is white on
-     the accent. */
+     also holds for what a theme colors itself; what it tints behind a text there takes
+     `var(--selected-accent, var(--accent))`. Not on the cover, where the check mark is white on the
+     accent. */
   .row.selected > :not(.cover) {
-    --accent: var(--selected-accent);
+    --accent-text: var(--selected-accent);
     --text-muted: var(--selected-muted);
   }
 
@@ -441,7 +440,7 @@
 
   .cover.hidden .selected-mark {
     place-items: center end;
-    color: var(--accent);
+    color: var(--accent-text);
     background: none;
   }
 
@@ -520,7 +519,7 @@
     white-space: nowrap;
     text-overflow: ellipsis;
     font-size: 12px;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   /* The title keeps the row's size and color: it is what the row is about. */
@@ -641,7 +640,7 @@
   }
 
   .row:global(.swipe-armed)::before {
-    color: var(--accent);
+    color: var(--accent-text);
     font-weight: 600;
   }
 

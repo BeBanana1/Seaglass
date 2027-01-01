@@ -37,11 +37,11 @@
 }
 
 :root[data-theme="noir"] .row.active .title {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="noir"] .sidebar-nav .nav-row.active {
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--bg-hover);
   box-shadow: inset 3px 0 0 var(--accent);
 }
@@ -52,16 +52,16 @@
 }
 
 :root[data-theme="noir"] .theme-card.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 1px var(--accent-text);
 }
 
 :root[data-theme="noir"] .lyrics-line.active {
-  color: var(--accent-strong);
+  color: var(--accent-text-strong);
 }
 
 :root[data-theme="noir"] .like-button.liked {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Playback: white circle, black icon. */
@@ -106,7 +106,7 @@
 
 /* "Now playing": the title as a poster, the artist like typed credits. */
 :root[data-theme="noir"] .now-playing .info h1 {
-  color: var(--accent-strong);
+  color: var(--accent-text-strong);
 }
 
 /* --- Telegram toasts --------------------------------------------------------------

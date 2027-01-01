@@ -206,7 +206,7 @@
   .cover.blind {
     display: grid;
     place-items: center;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .cover img {
@@ -334,7 +334,7 @@
   }
 
   .toggle.on {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   /* Narrow window (#113: 200 % scaling on a 1080p screen leaves about 960 px). The right column

@@ -61,6 +61,8 @@ export interface Palette {
   text: string;
   muted: string;
   accent: string;
+  /** The accent as text (#520). */
+  accentText: string;
   tone: string;
   display: string;
   displayWeight: string;
@@ -95,6 +97,7 @@ export function themePalette(tone: string): Palette {
     text: color("--text", "#eef6f4"),
     muted: color("--text-muted", "#9fb0ad"),
     accent: color("--accent", "#7fd0e0"),
+    accentText: color("--accent-text", "#7fd0e0"),
     tone: color(tone, "#7ad6a4"),
     display: read("fontFamily", "var(--display-family, var(--font-display, system-ui))"),
     displayWeight: read("fontWeight", "var(--display-weight, 700)"),
@@ -215,7 +218,7 @@ function draw(
     ctx.beginPath();
     ctx.arc(left + 6, 958, 7, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = p.accent;
+    ctx.fillStyle = p.accentText;
     ctx.textAlign = "left";
     ctx.fillText(label, left + 28, 968);
     ctx.textAlign = "center";

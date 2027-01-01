@@ -89,7 +89,7 @@
 }
 
 :root[data-theme="estampe"] .like-button.liked {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Signal path: framed woodblock print plate on paper. */

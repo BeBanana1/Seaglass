@@ -21,7 +21,7 @@
   font-family: var(--display-family);
   letter-spacing: 0.26em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Cartouches: outlined oval badges, like a "Reception" sign. */
@@ -52,12 +52,12 @@
 }
 
 :root[data-theme="hotel"] .row.active .number {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
   background: var(--gh-rose);
 }
 
 :root[data-theme="hotel"] .row.active .title {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="hotel"] .sidebar-nav .nav-row.active {
@@ -72,16 +72,16 @@
 }
 
 :root[data-theme="hotel"] .theme-card.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 1px var(--accent-text);
 }
 
 :root[data-theme="hotel"] .lyrics-line.active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="hotel"] .like-button.liked {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Playback: burgundy circle with a double rule. */
@@ -118,7 +118,7 @@
   margin-bottom: 4px;
   font-size: 15px;
   letter-spacing: 0.3em;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Home banner: double frame, striped, without the tinted background. */

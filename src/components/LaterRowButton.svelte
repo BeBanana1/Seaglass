@@ -42,7 +42,7 @@
   }
 
   .later-row.liked {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   /* Outweigh TrackRow's (0,4,0) opacity: 1 rules (hover, menu-open, .like-button.liked, Android). */

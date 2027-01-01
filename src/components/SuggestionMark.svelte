@@ -46,7 +46,7 @@
     display: inline-block;
     margin-right: 5px;
     vertical-align: -1px;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   /* Centered column of the credits (`hotel.css`). */

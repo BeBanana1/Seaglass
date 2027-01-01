@@ -307,7 +307,7 @@
   }
 
   .cleanup-detail {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .lost .cleanup-detail {

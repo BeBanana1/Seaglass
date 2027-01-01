@@ -290,7 +290,7 @@
     align-self: flex-start;
     padding: 0;
     font-weight: 500;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   :global([data-theme="studio"]) input,

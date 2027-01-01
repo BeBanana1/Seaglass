@@ -1,0 +1,156 @@
+import { describe, expect, it } from "vitest";
+import {
+  ACCENT_PRESETS,
+  accentText,
+  accentTokens,
+  contrast,
+  contrastOn,
+  ICON_CONTRAST,
+  ROW_TINT,
+  TEXT_CONTRAST,
+} from "./accent";
+import { accentBackgrounds, THEME_INFO } from "./themes";
+
+/** Every component, view and theme source, as text (Vite, no Node types needed). */
+const sources = import.meta.glob<string>("/src/**/*.{svelte,css}", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+/** What the free picker can give, besides the colors offered. */
+const PICKED = ["#000000", "#ffffff", "#808080", "#0000ff", "#00ff00", "#ffff00", "#1a0033"];
+
+/** Background of the current row, hovered: `color-mix(in srgb, accent 18%, transparent)` on the panel. */
+function currentRow(row: string, accent: string): string {
+  const channel = (i: number) => {
+    const [under, over] = [row, accent].map((c) => parseInt(c.slice(i, i + 2), 16));
+    return Math.round(under * (1 - ROW_TINT) + over * ROW_TINT);
+  };
+  return `#${[1, 3, 5].map((i) => channel(i).toString(16).padStart(2, "0")).join("")}`;
+}
+
+const PAPER = { page: "#f3efe6", row: "#f8f5ee" };
+const NIGHT = { page: "#101010", row: "#181818" };
+
+describe("contrast", () => {
+  it("follows WCAG", () => {
+    expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 5);
+    expect(contrast("#ffffff", "#000000")).toBeCloseTo(21, 5);
+    expect(contrast("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
+  });
+
+  it("puts black or white on the accent, whichever is read best", () => {
+    expect(contrastOn("#c8ff00")).toBe("#0a0a0b");
+    expect(contrastOn("#1f3a6b")).toBe("#ffffff");
+    for (const accent of [...ACCENT_PRESETS, ...PICKED]) {
+      expect(contrast(accent, contrastOn(accent)), accent).toBeGreaterThanOrEqual(4.4);
+    }
+  });
+});
+
+describe("accent as text (#520)", () => {
+  for (const { id, scheme } of THEME_INFO) {
+    const accentOn = accentBackgrounds(id);
+    it(`can be read in ${id}`, () => {
+      for (const accent of [...ACCENT_PRESETS, ...PICKED]) {
+        const text = accentText(accent, accentOn);
+        expect(text).toMatch(/^#[0-9a-f]{6}$/);
+        for (const back of [accentOn.page, accentOn.row, currentRow(accentOn.row, accent)]) {
+          // A background rounded to 8 bits: the last hundredth is not the color's.
+          expect(contrast(text, back), `${accent} on ${back}`).toBeGreaterThan(
+            TEXT_CONTRAST - 0.02,
+          );
+        }
+        if (!accentOn.art) continue;
+        const icon = contrast(text, accentOn.art);
+        expect(icon, `${accent} on the drawing`).toBeGreaterThanOrEqual(ICON_CONTRAST);
+      }
+    });
+
+    it(`has backgrounds of its scheme in ${id}`, () => {
+      for (const back of [accentOn.page, accentOn.row]) {
+        expect(back).toMatch(/^#[0-9a-f]{6}$/);
+        expect(contrastOn(back)).toBe(scheme === "light" ? "#0a0a0b" : "#ffffff");
+      }
+    });
+  }
+
+  it("is the accent itself when it can already be read", () => {
+    expect(accentText("#1f3a6b", PAPER)).toBe("#1f3a6b");
+    expect(accentText("#c8ff00", NIGHT)).toBe("#c8ff00");
+    expect(accentText("#000000", PAPER)).toBe("#000000");
+    expect(accentText("#ffffff", NIGHT)).toBe("#ffffff");
+  });
+
+  it("changes no more than the contrast needs", () => {
+    for (const accent of ACCENT_PRESETS) {
+      for (const on of [PAPER, NIGHT]) {
+        const text = accentText(accent, on);
+        if (text === accent) continue;
+        const backs = [on.page, on.row, currentRow(on.row, accent)];
+        expect(Math.min(...backs.map((b) => contrast(text, b)))).toBeLessThan(TEXT_CONTRAST + 0.15);
+      }
+    }
+  });
+
+  it("goes further for an icon on a drawing", () => {
+    const art = "#c69864";
+    const text = accentText("#c8ff00", { ...PAPER, art });
+    expect(contrast(accentText("#c8ff00", PAPER), art)).toBeLessThan(ICON_CONTRAST);
+    expect(contrast(text, art)).toBeGreaterThanOrEqual(ICON_CONTRAST);
+    expect(contrast(text, art)).toBeLessThan(ICON_CONTRAST + 0.1);
+  });
+
+  it("stops at black and white when no color can be read", () => {
+    const light = { page: "#d0d0d0", row: "#303030" };
+    const dark = { page: "#202020", row: "#909090" };
+    for (const accent of [...ACCENT_PRESETS, ...PICKED]) {
+      expect(accentText(accent, light), accent).toBe("#000000");
+      expect(accentText(accent, dark), accent).toBe("#ffffff");
+    }
+  });
+
+  it("darkens on paper and lightens at night, with the same hue", () => {
+    const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const [r, g, b] = channels(accentText("#c8ff00", PAPER));
+    expect(g).toBeGreaterThan(r);
+    expect(b).toBe(0);
+    const pale = channels(accentText("#0000ff", NIGHT));
+    expect(pale[2]).toBe(255);
+    expect(pale[0]).toBe(pale[1]);
+  });
+});
+
+describe("tokens of a chosen accent", () => {
+  it("leave the color as it is on fills", () => {
+    const tokens = accentTokens("#c8ff00", PAPER);
+    expect(tokens["--accent"]).toBe("#c8ff00");
+    expect(tokens["--accent-contrast"]).toBe("#0a0a0b");
+    expect(tokens["--accent-strong"]).toContain("#c8ff00 75%");
+    expect(tokens["--accent-text"]).toBe(accentText("#c8ff00", PAPER));
+    expect(tokens["--accent-text-strong"]).toContain(`${tokens["--accent-text"]} 75%`);
+  });
+
+  it("default to the accent of the theme", () => {
+    expect(sources["/src/app.css"]).toContain("--accent-text: var(--accent);");
+    expect(sources["/src/app.css"]).toContain("--accent-text-strong: var(--accent-strong);");
+  });
+
+  it("are the ones the sources use for text", () => {
+    expect(Object.keys(sources).length).toBeGreaterThan(50);
+    // `color:` alone: not `background-color:`, `border-color:` or `accent-color:`.
+    const raw = /(?<![\w-])color:\s*(?:color-mix\([^;]*)?var\(--accent(?:-strong)?\)/g;
+    // The reverse of a filled badge: the two colors are made for each other.
+    const reversed = "background: var(--accent-contrast)";
+    const found = Object.entries(sources).flatMap(([file, text]) =>
+      [...text.matchAll(raw)]
+        .filter(({ index }) => {
+          const rule = text.slice(text.lastIndexOf("{", index), text.indexOf("}", index));
+          return !rule.includes(reversed);
+        })
+        .map(({ index, 0: rule }) => `${file}:${text.slice(0, index).split("\n").length}: ${rule}`),
+    );
+    expect(found).toEqual([]);
+  });
+});

@@ -41,7 +41,7 @@
   }
 
   .like-button.liked {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .like-button.pending {

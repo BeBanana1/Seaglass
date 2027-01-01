@@ -140,8 +140,8 @@
   }
 
   .theme-card.selected {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
+    border-color: var(--accent-text);
+    box-shadow: 0 0 0 1px var(--accent-text);
   }
 
   .name {
@@ -156,7 +156,7 @@
 
   .name :global(svg) {
     flex-shrink: 0;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .label {

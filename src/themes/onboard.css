@@ -58,7 +58,7 @@
   font-weight: 700;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Straight, for the corners cut by `--control-clip` to show. */
@@ -73,7 +73,7 @@
 }
 
 :root[data-theme="onboard"] .row.active .title {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="onboard"] .sidebar-nav .nav-row.active {
@@ -88,12 +88,12 @@
 }
 
 :root[data-theme="onboard"] .theme-card.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 1px var(--accent-text);
 }
 
 :root[data-theme="onboard"] .lyrics-line.active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="onboard"] .like-button.liked {
@@ -334,7 +334,7 @@
   content: "TEST 01";
   display: block;
   margin-bottom: 8px;
-  color: var(--accent);
+  color: var(--accent-text);
   animation: ob-test 1.8s steps(1) forwards;
 }
 

@@ -71,7 +71,7 @@
   /* Toast action ("Undo", gitea#349): the whole toast is clickable, the label says so. */
   .toast-action {
     margin-left: 10px;
-    color: var(--accent);
+    color: var(--accent-text);
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 3px;
