@@ -14,7 +14,8 @@ export class PinDrag {
   slot = $state<number | null>(null);
   /** Its row if it is pinned already, otherwise -1. */
   readonly from = $derived.by(() => {
-    const key = this.pin && pinKey(this.pin);
+    if (!this.pin) return -1;
+    const key = pinKey(this.pin);
     return ui.settings.pins.findIndex((p) => pinKey(p) === key);
   });
 
@@ -53,9 +54,12 @@ export class PinDrag {
 
   async drop(e: DragEvent) {
     const { pin, slot } = this;
+    const moves = slot !== null && this.marker(slot);
     this.end();
     if (!pin || slot === null) return;
     e.preventDefault();
+    // In its own place: nothing to save, even if the pin after it leaves meanwhile.
+    if (!moves) return;
     try {
       await placePin(pin, ui.settings.pins[slot] ?? null);
     } catch (error) {

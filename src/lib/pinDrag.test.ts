@@ -6,7 +6,7 @@ vi.mock("./ipc", () => ({ commands: mocks, events: {} }));
 
 const { PinDrag } = await import("./pinDrag.svelte");
 const { toasts } = await import("./stores/toasts.svelte");
-const { ui } = await import("./stores/ui.svelte");
+const { togglePin, ui } = await import("./stores/ui.svelte");
 
 const a: Pin = { kind: "album", id: 1, title: "A" };
 const b: Pin = { kind: "mix", id: "b", title: "B" };
@@ -89,6 +89,13 @@ describe("PinDrag", () => {
       await drag.drop(event());
     }
     expect(mocks.setPins).not.toHaveBeenCalled();
+  });
+
+  it("stays in its place while the pin after it leaves", async () => {
+    const { drag } = held(a, 25);
+    expect(drag.slot).toBe(1);
+    await Promise.all([togglePin(b), drag.drop(event())]);
+    expect(ui.settings.pins).toEqual([a, c]);
   });
 
   it("leaves the page alone until the drag has started", () => {

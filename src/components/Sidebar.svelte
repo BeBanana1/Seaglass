@@ -91,17 +91,19 @@
       return;
     }
     await tick();
+    const at = pins.findIndex((p) => pinKey(p) === pinKey(pin));
+    // Unpinned meanwhile.
+    if (at < 0) return;
     // A row that changes place in the page loses the focus.
     if (document.activeElement === document.body) (focused as HTMLElement | null)?.focus();
-    const at = pins.findIndex((p) => pinKey(p) === pinKey(pin));
     announce = t.views.homeEditor.moved(pinLabel(pin), at + 1, pins.length);
   }
 
   const pinRows = (e: DragEvent) => (e.currentTarget as HTMLElement).querySelectorAll(".pin");
 </script>
 
-<!-- In case the end of a drag was missed. -->
-<svelte:window ondragstartcapture={() => pinDrag.end()} />
+<!-- In case `dragend` was missed: a playlist dropped on a folder can leave the page before it. -->
+<svelte:window ondragstartcapture={() => pinDrag.end()} ondrop={() => pinDrag.end()} />
 
 <nav class="sidebar-nav">
   {#each entries as entry (entry.key)}
@@ -156,7 +158,7 @@
               class:dragging={pinDrag.from === i}
               class:drop-before={pinDrag.marker(i)}
               class:drop-after={i === pins.length - 1 && pinDrag.marker(i + 1)}
-              draggable="true"
+              draggable={pins.length > 1 ? "true" : undefined}
               ondragstart={(e) => pinDrag.dragstart(e, pin)}
               ondragend={() => pinDrag.end()}
             >
