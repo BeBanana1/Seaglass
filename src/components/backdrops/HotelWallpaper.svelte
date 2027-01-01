@@ -15,7 +15,7 @@
       rx="80"
       ry="45"
       fill="none"
-      stroke="var(--gh-burgundy)"
+      stroke="var(--gh-ink)"
       stroke-width="1.5"
       opacity="0.5"
     />
@@ -29,7 +29,7 @@
       stroke-width="3"
       opacity="0.7"
     />
-    <path d="M100 32 L108 56 L100 88 L92 56 Z" fill="var(--gh-burgundy)" opacity="0.4" />
+    <path d="M100 32 L108 56 L100 88 L92 56 Z" fill="var(--gh-ink)" opacity="0.4" />
   </svg>
 </div>
 
@@ -49,8 +49,8 @@
     background: linear-gradient(
         90deg,
         transparent 34px,
-        rgb(231 185 191 / 0.55) 34px 58px,
-        rgb(78 20 36 / 0.1) 58px 59px,
+        var(--gh-stripe) 34px 58px,
+        color-mix(in srgb, var(--gh-ink) 10%, transparent) 58px 59px,
         transparent 59px
       )
       0 0 / 60px 100%;
@@ -65,8 +65,8 @@
     height: 12%;
     background:
       linear-gradient(var(--gh-mustard), var(--gh-mustard)) top / 100% 6px no-repeat,
-      linear-gradient(rgb(251 241 239 / 0.7), rgb(251 241 239 / 0.7)) 0 10px / 100% 2px no-repeat,
-      linear-gradient(90deg, #6a1d31 70px, #5a1829 0) 0 0 / 72px 100%;
+      linear-gradient(var(--gh-molding), var(--gh-molding)) 0 10px / 100% 2px no-repeat,
+      linear-gradient(90deg, var(--gh-wood-light) 70px, var(--gh-wood) 0) 0 0 / 72px 100%;
     opacity: 0.85;
   }
 
@@ -78,12 +78,19 @@
     transform: translateX(-50%);
   }
 
-  /* "Now playing": paler wallpaper, medallion removed (it fell under the buttons). */
+  /* Pale: the rules of the medallion pass under the header, whose text has the color of the ink
+     (1.7:1 on them at full strength, #513). */
+  .crest {
+    opacity: 0.25;
+  }
+
+  /* "Now playing": paler wallpaper, without the medallion (it fell under the buttons) nor the
+     wainscoting, on which the next tracks could not be read (1.0:1, #513). */
   .intense .stripes {
     opacity: 0.6;
   }
 
-  .intense .crest {
+  .intense :is(.crest, .wainscot) {
     display: none;
   }
 </style>

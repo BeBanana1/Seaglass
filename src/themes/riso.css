@@ -1,4 +1,4 @@
-/* Risograph theme (gitea#69): fanzine printed in two inks.
+/* Light and dark Risograph themes (gitea#69, #513): fanzine printed in two inks, on white or black paper.
    Tokens (paper, inks, offset fills, thick frames) are in app.css; here, the printing:
    misregistration of titles, highlighter, crooked cards.
    Per-component-class overrides (higher specificity than Svelte's scoped styles). */
@@ -18,16 +18,22 @@
   );
 }
 
+/* In the text color: pink could not be read on the two inks of the backdrop. */
 :root[data-theme="riso"] .brand {
   font-family: var(--display-family);
   font-weight: 900;
   text-transform: uppercase;
-  text-shadow: 2px 1px 0 color-mix(in srgb, var(--riso-blue) 55%, transparent);
+  color: var(--text);
+  text-shadow: 2px 1px 0 color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
+:root[data-theme="riso"] .version {
+  color: var(--text);
 }
 
 :root[data-theme="riso"] .badge {
   border-radius: 999px;
-  color: var(--accent-contrast);
+  color: var(--riso-on-blue);
   background: var(--riso-blue);
 }
 
@@ -63,7 +69,9 @@
   box-shadow: 3px 3px 0 color-mix(in srgb, var(--riso-blue) 35%, transparent);
 }
 
+/* Text color, like the lyrics: pink on its own highlighter is 2.5:1. */
 :root[data-theme="riso"] .row.active .title {
+  color: var(--text);
   background: linear-gradient(
     transparent 50%,
     color-mix(in srgb, var(--accent) 35%, transparent) 50%
@@ -100,7 +108,7 @@
 }
 
 :root[data-theme="riso"] .info .actions button {
-  border: 2px solid var(--text) !important;
+  border: 2px solid var(--riso-line) !important;
 }
 
 :root[data-theme="riso"] .info .actions .primary {
@@ -108,17 +116,17 @@
 }
 
 :root[data-theme="riso"] .tabs button.active {
-  color: var(--accent-contrast);
+  color: var(--riso-on-blue);
   background: var(--riso-blue);
 }
 
 :root[data-theme="riso"] .theme-card.selected {
-  border: 2px solid var(--text);
+  border: 2px solid var(--riso-line);
   box-shadow: 4px 4px 0 var(--accent);
 }
 
 :root[data-theme="riso"] .signal {
-  border: 2px solid var(--text);
+  border: 2px solid var(--riso-line);
   backdrop-filter: none;
   box-shadow: 4px 4px 0 color-mix(in srgb, var(--accent) 40%, transparent);
 }
@@ -127,7 +135,7 @@
 :root[data-theme="riso"] .hero {
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 16%, var(--bg));
-  border: 2px solid var(--text);
+  border: 2px solid var(--riso-line);
   box-shadow: 6px 6px 0 color-mix(in srgb, var(--riso-blue) 45%, transparent);
 }
 

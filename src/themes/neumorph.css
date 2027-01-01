@@ -5,7 +5,7 @@
    Per-component-class overrides (higher specificity than Svelte's scoped styles). */
 
 /* Controls in relief, pressed in when active. */
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"])
+:root[data-theme="neumorph"]
   :is(
     .transport .play,
     .info .actions button,
@@ -28,7 +28,7 @@
   box-shadow: var(--shadow-raised);
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"])
+:root[data-theme="neumorph"]
   :is(
     .transport .play:active,
     .info .actions button:active,
@@ -42,49 +42,45 @@
 }
 
 /* Playback: big round button in relief, icon in the accent color. */
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .transport .play {
+:root[data-theme="neumorph"] .transport .play {
   color: var(--accent);
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"])
-  .transport
-  .play:hover:not(:disabled) {
+:root[data-theme="neumorph"] .transport .play:hover:not(:disabled) {
   color: var(--accent-contrast);
   background-color: var(--accent);
 }
 
 /* Header primary action: accent pill in relief. */
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .info .actions .primary {
+:root[data-theme="neumorph"] .info .actions .primary {
   color: var(--accent-contrast);
   background-color: var(--accent);
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .tabs button.active {
+:root[data-theme="neumorph"] .tabs button.active {
   color: var(--accent);
   font-weight: 600;
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .theme-card.selected {
+:root[data-theme="neumorph"] .theme-card.selected {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
 /* Grooves: tracks, switches, fields and selectors sunken in. */
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"])
-  :is(.progress .track, .volume .track) {
+:root[data-theme="neumorph"] :is(.progress .track, .volume .track) {
   height: 8px;
   border-radius: 4px;
   background: var(--bg);
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"])
-  :is(.progress .fill, .volume .fill) {
+:root[data-theme="neumorph"] :is(.progress .fill, .volume .fill) {
   border-radius: 4px;
   background: var(--accent);
   box-shadow: none;
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"])
+:root[data-theme="neumorph"]
   :is(
     input[type="search"],
     .filter,
@@ -98,54 +94,52 @@
   box-shadow: var(--shadow-inset);
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .setting-switch {
+:root[data-theme="neumorph"] .setting-switch {
   background: var(--bg);
   box-shadow: var(--shadow-inset);
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .setting-switch.on {
+:root[data-theme="neumorph"] .setting-switch.on {
   background: var(--accent);
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .setting-switch .knob {
+:root[data-theme="neumorph"] .setting-switch .knob {
   background: var(--bg);
   box-shadow: 2px 2px 4px var(--nm-dark);
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .cache-size.selected {
+:root[data-theme="neumorph"] .cache-size.selected {
   box-shadow: var(--shadow-raised);
 }
 
 /* Flat lists: hover and selection go through the accent. */
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .row:hover {
+:root[data-theme="neumorph"] .row:hover {
   background: var(--bg-hover);
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .row.active .title {
+:root[data-theme="neumorph"] .row.active .title {
   color: var(--accent);
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .sidebar-nav .nav-row.active {
+:root[data-theme="neumorph"] .sidebar-nav .nav-row.active {
   color: var(--accent);
   background: var(--bg);
   box-shadow: var(--shadow-inset);
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .card:hover {
+:root[data-theme="neumorph"] .card:hover {
   background: var(--bg);
   box-shadow: var(--shadow-raised);
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"])
-  :is(.context-menu-item, .picker-item):is(:hover, :focus) {
+:root[data-theme="neumorph"] :is(.context-menu-item, .picker-item):is(:hover, :focus) {
   background: var(--bg-hover);
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
 /* Signal path and info cards: in relief, without a rule. */
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"])
-  :is(.signal, .hires-offer, .hires-twin, .home-editor-item) {
+:root[data-theme="neumorph"] :is(.signal, .hires-offer, .hires-twin, .home-editor-item) {
   border-color: transparent;
   background: var(--bg);
   backdrop-filter: none;
@@ -153,28 +147,28 @@
 }
 
 /* Home banner: large plate in relief, cover set on top. */
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .hero {
+:root[data-theme="neumorph"] .hero {
   color: var(--text);
   background: var(--bg);
   box-shadow: var(--panel-shadow);
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .hero .bg {
+:root[data-theme="neumorph"] .hero .bg {
   display: none;
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) :is(.hero .label, .hero .meta) {
+:root[data-theme="neumorph"] :is(.hero .label, .hero .meta) {
   color: var(--text-muted);
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .hero .cover {
+:root[data-theme="neumorph"] .hero .cover {
   transform: none;
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .badge {
+:root[data-theme="neumorph"] .badge {
   border-radius: 999px;
 }
 
-:root:is([data-theme="neumorph"], [data-theme="neumorph-dark"]) .lyrics-line.active {
+:root[data-theme="neumorph"] .lyrics-line.active {
   color: var(--accent);
 }

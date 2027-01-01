@@ -1,6 +1,6 @@
 <script lang="ts">
   // Risograph backdrop (gitea#69): grainy paper and halftone geometric shapes on the edges,
-  // printed in two inks that overlap (multiply) with a slight offset.
+  // printed in two inks that overlap (multiply; `screen` on black paper, #513) with a slight offset.
   // Nothing is animated: a print does not move.
   let { intense = false }: { intense?: boolean } = $props();
 </script>
@@ -51,7 +51,9 @@
       <circle cx="1452" cy="104" r="40" style="fill: var(--ink-b)" opacity="0.9" />
     </g>
 
-    <rect width="1600" height="1000" filter="url(#riso-grain)" opacity="0.18" />
+    <g class="grain">
+      <rect width="1600" height="1000" filter="url(#riso-grain)" />
+    </g>
   </svg>
 </div>
 
@@ -72,11 +74,29 @@
 
   /* Two inks overlapping as on the drum. */
   .ink {
-    mix-blend-mode: multiply;
+    mix-blend-mode: var(--riso-blend);
     opacity: 0.55;
   }
 
   .intense .ink {
     opacity: 0.4;
+  }
+
+  .grain {
+    opacity: 0.18;
+  }
+
+  /* Black paper: pale grain, and inks that stay darker than the text laid on them. */
+  :global(:root[data-scheme="dark"]) .grain {
+    filter: invert(1);
+    opacity: 0.07;
+  }
+
+  :global(:root[data-scheme="dark"]) .ink {
+    opacity: 0.32;
+  }
+
+  :global(:root[data-scheme="dark"]) .intense .ink {
+    opacity: 0.22;
   }
 </style>

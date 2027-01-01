@@ -17,7 +17,7 @@ import {
 } from "../ipc";
 import { motionReduced } from "../motion";
 import { platform } from "../platform.svelte";
-import { toggleFavorite } from "../themes";
+import { themeInfo, toggleFavorite } from "../themes";
 
 export const ui = $state<{
   settings: UiSettings;
@@ -91,7 +91,10 @@ function applyMotion() {
 
 function apply() {
   const root = document.documentElement;
-  root.dataset.theme = ui.settings.theme;
+  // The family and its variant apart: what both share is written once, for `data-theme` alone (#513).
+  const { family, scheme } = themeInfo(ui.settings.theme);
+  root.dataset.theme = family;
+  root.dataset.scheme = scheme;
   applyMotion();
   // The inline style of <html> wins over the theme's tokens; with no accent chosen, it is
   // removed to fall back to the theme's.

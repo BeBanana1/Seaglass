@@ -411,8 +411,21 @@
      check mark on the cover. */
   .row.selected,
   .row.selected:hover {
+    --selected-accent: color-mix(in oklab, var(--accent) 60%, var(--text));
+    --selected-muted: color-mix(in oklab, var(--text-muted) 35%, var(--text));
+    /* A filled badge keeps the accent as chosen: its text, `--accent-contrast`, is made for it. */
+    --badge-fill: var(--accent);
     background: color-mix(in srgb, var(--accent) 24%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+
+  /* On that background, the accent and the secondary text fell under 4.5:1 in most themes: what the
+     row contains takes them closer to the color of the text (#513). Through the tokens, so that it
+     also holds for what a theme colors itself. Not on the cover, where the check mark is white on
+     the accent. */
+  .row.selected > :not(.cover) {
+    --accent: var(--selected-accent);
+    --text-muted: var(--selected-muted);
   }
 
   .selected-mark {

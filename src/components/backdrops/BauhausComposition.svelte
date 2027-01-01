@@ -13,12 +13,12 @@
     </g>
 
     <!-- Red disc on the right, half off-screen; the top band stays free for the header. -->
-    <circle cx="1560" cy="560" r="210" style="fill: var(--red)" />
+    <circle class="disc" cx="1560" cy="560" r="210" style="fill: var(--red)" />
 
     <!-- Blue quarter circle and bar rotating around the same point. -->
     <g class="turn" style="transform-origin: 1360px 330px">
       <path d="M1360 330 L1560 330 A 200 200 0 0 0 1360 130 Z" style="fill: var(--blue)" />
-      <rect x="1250" y="322" width="320" height="16" style="fill: var(--line)" />
+      <rect class="bar" x="1250" y="322" width="320" height="16" style="fill: var(--line)" />
     </g>
 
     <!-- Yellow half disc at the bottom left, blue square, red triangle. -->
@@ -54,9 +54,23 @@
     opacity: 0.55;
   }
 
+  /* Further off-screen: its edge was under the duration and the signal path. */
+  .intense .disc {
+    transform: translateX(110px);
+  }
+
+  /* These turn under the duration and the signal path. */
+  .intense .turn {
+    opacity: 0.45;
+  }
+
+  .intense .bar {
+    opacity: 0.4;
+  }
+
   /* "Now playing" has text straight on the shapes: on black paper, the yellow and the cream rules
      must stay darker than it. */
-  :global(:root[data-theme="bauhaus-dark"]) .intense svg {
+  :global(:root[data-theme="bauhaus"][data-scheme="dark"]) .intense svg {
     opacity: 0.32;
   }
 

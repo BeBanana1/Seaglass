@@ -1,6 +1,7 @@
-/* Onboard Computer theme (gitea#339): spaceship screens from sci-fi before computer graphics.
+/* Light and dark Onboard Computer themes (gitea#339, #513): spaceship screens from sci-fi before
+   computer graphics.
    Unlike Terminal (a phosphor console): here a dashboard, in blocks.
-   Tokens (almost black, amber, block colors) are in app.css; here, what tokens cannot
+   Tokens (almost black or ivory, amber, block colors) are in app.css; here, what tokens cannot
    express: numbered labels, colored tabs on the panels, progress as
    segments, signal path as a systems diagram with indicator lights, red light next to the
    play button, self-test at startup.
@@ -48,7 +49,7 @@
   padding: 2px 6px;
   font-size: 11px;
   letter-spacing: 0.05em;
-  color: #0b0c0b;
+  color: var(--ob-ink);
   background: var(--ob-orange);
 }
 
@@ -67,7 +68,7 @@
 
 :root[data-theme="onboard"] .badge {
   border-radius: 0;
-  color: #0b0c0b;
+  color: var(--ob-ink);
   background: var(--ob-teal);
 }
 
@@ -137,7 +138,12 @@
 :root[data-theme="onboard"] .progress .track {
   height: 8px;
   border-radius: 0;
-  background: linear-gradient(90deg, rgb(243 214 162 / 0.14) 6px, transparent 0) 0 0 / 8px 100%;
+  background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ob-trace) 14%, transparent) 6px,
+      transparent 0
+    )
+    0 0 / 8px 100%;
   box-shadow: none;
 }
 
@@ -153,7 +159,12 @@
 
 :root[data-theme="onboard"] .volume .track {
   border-radius: 0;
-  background: linear-gradient(90deg, rgb(243 214 162 / 0.14) 4px, transparent 0) 0 0 / 6px 100%;
+  background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ob-trace) 14%, transparent) 4px,
+      transparent 0
+    )
+    0 0 / 6px 100%;
 }
 
 :root[data-theme="onboard"] .volume .fill {
@@ -165,11 +176,11 @@
    each stage as a numbered block with its indicator light (verdict color), thick links. */
 :root[data-theme="onboard"] .signal {
   padding-top: 20px;
-  border: 1px solid rgb(243 214 162 / 0.3);
+  border: 1px solid color-mix(in srgb, var(--ob-trace) 30%, transparent);
   border-radius: 0;
   background:
     var(--ob-hazard) top / 100% 6px no-repeat,
-    #10110e;
+    var(--ob-screen);
   backdrop-filter: none;
 }
 
@@ -181,8 +192,8 @@
   position: relative;
   grid-template-columns: minmax(0, 1fr);
   padding: 22px 10px 8px;
-  border: 1px solid rgb(243 214 162 / 0.25);
-  background: rgb(243 214 162 / 0.04);
+  border: 1px solid color-mix(in srgb, var(--ob-trace) 25%, transparent);
+  background: color-mix(in srgb, var(--ob-trace) 4%, transparent);
   counter-increment: ob-system;
 }
 
@@ -203,7 +214,7 @@
   padding: 1px 5px;
   font: 700 9px var(--font-mono);
   letter-spacing: 0.1em;
-  color: #0b0c0b;
+  color: var(--ob-ink);
   background: var(--ob-teal);
 }
 
@@ -297,8 +308,8 @@
   color: var(--text);
   background:
     var(--ob-hazard) bottom / 100% 8px no-repeat,
-    #10110e;
-  border: 1px solid rgb(243 214 162 / 0.3);
+    var(--ob-screen);
+  border: 1px solid color-mix(in srgb, var(--ob-trace) 30%, transparent);
 }
 
 :root[data-theme="onboard"] .hero .bg {
@@ -336,7 +347,11 @@
   background:
     repeating-linear-gradient(90deg, var(--accent) 0 10px, transparent 10px 14px) left / 0 100%
       no-repeat,
-    repeating-linear-gradient(90deg, rgb(243 214 162 / 0.15) 0 10px, transparent 10px 14px);
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ob-trace) 15%, transparent) 0 10px,
+      transparent 10px 14px
+    );
   animation: ob-blocks 1.6s steps(8) forwards;
 }
 

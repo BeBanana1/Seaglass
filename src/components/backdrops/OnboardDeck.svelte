@@ -88,7 +88,7 @@
 
   .num {
     font: 700 20px var(--font-mono);
-    fill: #0b0c0b;
+    fill: var(--ob-ink);
   }
 
   .readout {

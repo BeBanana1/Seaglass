@@ -9,9 +9,17 @@ export const fr = {
     name: "Studio",
     description: "Console sombre et dense, la chaîne audio au premier plan.",
   },
+  "studio-light": {
+    name: "Studio clair",
+    description: "La même console en blanc papier, accents ambre foncé, pour la journée.",
+  },
   atelier: {
     name: "Atelier",
     description: "Clair et éditorial, grande typographie, beaucoup d'air.",
+  },
+  "atelier-dark": {
+    name: "Atelier sombre",
+    description: "Le même magazine sur papier noir chaud, pour le soir.",
   },
   acidwave: {
     name: "Acidwave",
@@ -43,10 +51,19 @@ export const fr = {
     description:
       "Écran cathodique monochrome, tout en mono ; la couleur d'accent devient celle du phosphore.",
   },
+  "terminal-light": {
+    name: "Terminal clair",
+    description:
+      "Sa sortie imprimante : papier listing à bandes ; la couleur d'accent devient celle de l'encre.",
+  },
   riso: {
     name: "Risographie",
     description:
       "Fanzine imprimé en deux encres : papier grainé, trame, léger décalage de repérage.",
+  },
+  "riso-dark": {
+    name: "Risographie sombre",
+    description: "Le même fanzine sur papier noir, en encres fluorescentes.",
   },
   bauhaus: {
     name: "Bauhaus",
@@ -60,6 +77,10 @@ export const fr = {
     name: "Aéro",
     description:
       "Fiche technique de livrée d'avion : bleu glacier, encre ardoise, jaune signal, repères.",
+  },
+  "aero-dark": {
+    name: "Aéro sombre",
+    description: "La même fiche de nuit : encre pâle sur ardoise, jaune signal.",
   },
   alloy: {
     name: "Alliage",
@@ -78,6 +99,10 @@ export const fr = {
     name: "Estampe",
     description:
       "Gravure japonaise sur papier washi : encre indigo, vagues en aplats, cachet vermillon.",
+  },
+  "estampe-dark": {
+    name: "Estampe sombre",
+    description: "La même gravure de nuit : papier indigo, encre pâle, pleine lune.",
   },
   artdeco: {
     name: "Art déco",
@@ -99,6 +124,10 @@ export const fr = {
     description:
       "Écrans de vaisseau de la science-fiction des années 70-80 : ambre, blocs numérotés, voyants et cadrans.",
   },
+  "onboard-light": {
+    name: "Ordinateur de bord clair",
+    description: "Le même pupitre en plastique ivoire, tracés bruns, pour la journée.",
+  },
   noir: {
     name: "Film noir",
     description:
@@ -108,6 +137,10 @@ export const fr = {
     name: "Grand hôtel",
     description:
       "Comédie pastel et symétrique : rose poudré, bordeaux et moutarde, cadres doubles, cartouches et médaillons.",
+  },
+  "hotel-dark": {
+    name: "Grand hôtel sombre",
+    description: "Le même hôtel la nuit : murs bordeaux, filets roses, moutarde.",
   },
   desert: {
     name: "Désert",
@@ -127,7 +160,15 @@ export const en: typeof fr = {
     description: "Frosted glass over the current cover; colors follow the album.",
   },
   studio: { name: "Studio", description: "Dark, dense console with the signal path up front." },
+  "studio-light": {
+    name: "Studio light",
+    description: "The same console in paper white, with deep amber accents, for the daytime.",
+  },
   atelier: { name: "Atelier", description: "Light and editorial, large type, plenty of air." },
+  "atelier-dark": {
+    name: "Atelier dark",
+    description: "The same magazine on warm black paper, for the evening.",
+  },
   acidwave: {
     name: "Acidwave",
     description: "Acid neons, liquid chrome and holograms; it pulses while playing.",
@@ -156,9 +197,17 @@ export const en: typeof fr = {
     name: "Terminal",
     description: "Monochrome CRT, all monospace; the accent color becomes the phosphor.",
   },
+  "terminal-light": {
+    name: "Terminal light",
+    description: "Its printout: banded listing paper; the accent color becomes the ink.",
+  },
   riso: {
     name: "Risograph",
     description: "A two-ink printed zine: grainy paper, halftone, slight misregistration.",
+  },
+  "riso-dark": {
+    name: "Risograph dark",
+    description: "The same zine on black paper, in fluorescent inks.",
   },
   bauhaus: {
     name: "Bauhaus",
@@ -172,6 +221,10 @@ export const en: typeof fr = {
     name: "Aero",
     description:
       "An aircraft livery spec sheet: ice blue, slate ink, signal yellow, registration marks.",
+  },
+  "aero-dark": {
+    name: "Aero dark",
+    description: "The same sheet at night: pale ink on slate, signal yellow.",
   },
   alloy: {
     name: "Alloy",
@@ -190,6 +243,10 @@ export const en: typeof fr = {
     name: "Estampe",
     description:
       "A Japanese woodblock print on washi paper: indigo ink, flat waves, a vermilion seal.",
+  },
+  "estampe-dark": {
+    name: "Estampe dark",
+    description: "The same print at night: indigo paper, pale ink, a full moon.",
   },
   artdeco: {
     name: "Art Deco",
@@ -210,6 +267,10 @@ export const en: typeof fr = {
     description:
       "Starship screens from 1970s-80s science fiction: amber, numbered blocks, indicator lights and dials.",
   },
+  "onboard-light": {
+    name: "Ship Computer light",
+    description: "The same console in ivory plastic, drawn in brown, for the daytime.",
+  },
   noir: {
     name: "Film Noir",
     description:
@@ -219,6 +280,10 @@ export const en: typeof fr = {
     name: "Grand Hotel",
     description:
       "A pastel, symmetrical comedy: powder pink, burgundy and mustard, double frames, cartouches and medallions.",
+  },
+  "hotel-dark": {
+    name: "Grand Hotel dark",
+    description: "The same hotel at night: burgundy walls, pink rules, mustard.",
   },
   desert: {
     name: "Desert",

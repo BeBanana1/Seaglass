@@ -10,7 +10,7 @@ export type Scheme = "light" | "dark";
 export interface ThemeInfo {
   id: Theme;
   scheme: Scheme;
-  /** Identifier of the family: the theme itself, or its light variant. */
+  /** Identifier of the family: that of its first theme, the one without `-light` or `-dark`. */
   family: Theme;
   /** Phosphor icon weight used by this theme (#181). */
   icons: IconFamily;
@@ -19,29 +19,37 @@ export interface ThemeInfo {
 /** Themes in gallery order; names and descriptions in `i18n/settings/themes.ts`. */
 export const THEME_INFO: ThemeInfo[] = [
   { id: "seaglass", scheme: "dark", family: "seaglass", icons: "regular" },
+  { id: "studio-light", scheme: "light", family: "studio", icons: "light" },
   { id: "studio", scheme: "dark", family: "studio", icons: "light" },
   { id: "atelier", scheme: "light", family: "atelier", icons: "light" },
+  { id: "atelier-dark", scheme: "dark", family: "atelier", icons: "light" },
   { id: "acidwave", scheme: "dark", family: "acidwave", icons: "bold" },
   { id: "surreal", scheme: "light", family: "surreal", icons: "regular" },
   { id: "solarpunk", scheme: "light", family: "solarpunk", icons: "regular" },
   { id: "cyberpunk", scheme: "dark", family: "cyberpunk", icons: "bold" },
   { id: "neumorph", scheme: "light", family: "neumorph", icons: "regular" },
   { id: "neumorph-dark", scheme: "dark", family: "neumorph", icons: "regular" },
+  { id: "terminal-light", scheme: "light", family: "terminal", icons: "bold" },
   { id: "terminal", scheme: "dark", family: "terminal", icons: "bold" },
   { id: "riso", scheme: "light", family: "riso", icons: "bold" },
+  { id: "riso-dark", scheme: "dark", family: "riso", icons: "bold" },
   { id: "bauhaus", scheme: "light", family: "bauhaus", icons: "bold" },
   { id: "bauhaus-dark", scheme: "dark", family: "bauhaus", icons: "bold" },
   { id: "aero", scheme: "light", family: "aero", icons: "regular" },
+  { id: "aero-dark", scheme: "dark", family: "aero", icons: "regular" },
   { id: "alloy", scheme: "light", family: "alloy", icons: "bold" },
   { id: "alloy-dark", scheme: "dark", family: "alloy", icons: "bold" },
   { id: "midnight", scheme: "dark", family: "midnight", icons: "light" },
   { id: "estampe", scheme: "light", family: "estampe", icons: "light" },
+  { id: "estampe-dark", scheme: "dark", family: "estampe", icons: "light" },
   { id: "artdeco", scheme: "dark", family: "artdeco", icons: "light" },
   { id: "cassette", scheme: "dark", family: "cassette", icons: "bold" },
   { id: "seance", scheme: "dark", family: "seance", icons: "light" },
+  { id: "onboard-light", scheme: "light", family: "onboard", icons: "bold" },
   { id: "onboard", scheme: "dark", family: "onboard", icons: "bold" },
   { id: "noir", scheme: "dark", family: "noir", icons: "light" },
   { id: "hotel", scheme: "light", family: "hotel", icons: "light" },
+  { id: "hotel-dark", scheme: "dark", family: "hotel", icons: "light" },
   { id: "desert", scheme: "light", family: "desert", icons: "light" },
   { id: "generique", scheme: "dark", family: "generique", icons: "bold" },
 ];
