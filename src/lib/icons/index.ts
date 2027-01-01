@@ -28,7 +28,6 @@ const SOLID_ONLY: readonly string[] = [
   "pause",
   "play",
   "previous",
-  "sparkle",
 ] satisfies SolidOnlyIcon[];
 
 /** Drawn solid (`fill`) whatever the theme. */

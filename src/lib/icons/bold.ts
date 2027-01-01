@@ -46,6 +46,7 @@ import search from "@phosphor-icons/core/assets/bold/magnifying-glass-bold.svg?r
 import settings from "@phosphor-icons/core/assets/bold/gear-six-bold.svg?raw";
 import shuffle from "@phosphor-icons/core/assets/bold/shuffle-bold.svg?raw";
 import sort from "@phosphor-icons/core/assets/bold/sort-ascending-bold.svg?raw";
+import sparkle from "@phosphor-icons/core/assets/bold/sparkle-bold.svg?raw";
 import star from "@phosphor-icons/core/assets/bold/star-bold.svg?raw";
 import up from "@phosphor-icons/core/assets/bold/caret-up-bold.svg?raw";
 import volume from "@phosphor-icons/core/assets/bold/speaker-high-bold.svg?raw";
@@ -99,6 +100,7 @@ export const boldIcons: RawIconMap = {
   settings,
   shuffle,
   sort,
+  sparkle,
   star,
   up,
   volume,

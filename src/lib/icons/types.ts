@@ -58,7 +58,7 @@ export type IconName =
   | "volumeMute";
 
 /** Icons that always render solid (`fill` weight only). */
-export type SolidOnlyIcon = "next" | "pause" | "play" | "previous" | "sparkle";
+export type SolidOnlyIcon = "next" | "pause" | "play" | "previous";
 
 /** Icons available in all three theme weights (`light`, `regular`, `bold`). */
 export type FamilyIconName = Exclude<IconName, SolidOnlyIcon>;

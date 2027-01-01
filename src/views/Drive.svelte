@@ -136,7 +136,7 @@
         onclick={toggleSuggestions}
         aria-label={suggestionsLabel(s)}
       >
-        <Icon name="sparkle" size={26} />
+        <Icon name="sparkle" size={26} filled={s.suggestions} />
       </button>
     {/if}
     <button
