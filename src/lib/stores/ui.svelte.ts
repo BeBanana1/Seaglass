@@ -15,9 +15,10 @@ import {
   type TrackSort,
   type UiSettings,
 } from "../ipc";
+import { ACCENT_TOKENS, accentTokens } from "../accent";
 import { motionReduced } from "../motion";
 import { platform } from "../platform.svelte";
-import { themeInfo, toggleFavorite } from "../themes";
+import { accentBackgrounds, themeInfo, toggleFavorite } from "../themes";
 
 export const ui = $state<{
   settings: UiSettings;
@@ -54,29 +55,6 @@ export const ui = $state<{
   nowPlayingPanel: null,
 });
 
-/** Colors offered for the accent, besides the free picker. */
-export const ACCENT_PRESETS = [
-  "#c8ff00",
-  "#3ddc97",
-  "#4cc9f0",
-  "#7c9cff",
-  "#b388ff",
-  "#ff5c8a",
-  "#ff7a45",
-  "#ffb547",
-];
-
-/** Text on the accent (Play button…): black on a light color, otherwise white. */
-function contrastOn(hex: string): string {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  // Threshold where the contrast with black and with white are equal.
-  return luminance > 0.179 ? "#0a0a0b" : "#ffffff";
-}
-
 /** Choices offered for animations (gitea#351). */
 export const MOTIONS: Motion[] = ["system", "reduced", "full"];
 
@@ -99,16 +77,10 @@ function apply() {
   // The inline style of <html> wins over the theme's tokens; with no accent chosen, it is
   // removed to fall back to the theme's.
   const accent = currentAccent();
-  if (accent) {
-    root.style.setProperty("--accent", accent);
-    // Hover variant: mixed with the text color (lighter on a dark background, darker on
-    // Atelier).
-    root.style.setProperty("--accent-strong", `color-mix(in oklab, ${accent} 75%, var(--text))`);
-    root.style.setProperty("--accent-contrast", contrastOn(accent));
-  } else {
-    for (const name of ["--accent", "--accent-strong", "--accent-contrast"]) {
-      root.style.removeProperty(name);
-    }
+  const tokens = accent && accentTokens(accent, accentBackgrounds(ui.settings.theme));
+  for (const name of ACCENT_TOKENS) {
+    if (tokens) root.style.setProperty(name, tokens[name]);
+    else root.style.removeProperty(name);
   }
 }
 

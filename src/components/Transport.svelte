@@ -131,7 +131,7 @@
 
   .toggle.on,
   .toggle.on:hover {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .toggle.on::after {
@@ -157,14 +157,14 @@
 
   @keyframes egg-blink {
     50% {
-      color: var(--accent);
+      color: var(--accent-text);
       transform: scale(1.25);
     }
   }
 
   :global(:root[data-motion="reduced"][data-egg="playItAgain"]) .repeat {
     animation: none;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   /* March 25th: the repeat ring glows red on hover, finely engraved. */
@@ -228,7 +228,7 @@
   }
 
   :global([data-theme="atelier"]) .toggle.on {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   :global([data-theme="atelier"]) .play {

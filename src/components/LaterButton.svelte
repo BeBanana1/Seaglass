@@ -44,7 +44,7 @@
   }
 
   button.saved {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   button.pending {

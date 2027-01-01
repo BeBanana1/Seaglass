@@ -27,6 +27,8 @@
    it contains (title, time, volume, signal path) follow without further overrides. */
 :root[data-theme="alloy"] footer.panel {
   --text: var(--al-skirt-text);
+  /* Black in the light variant too: a chosen accent darkened for the metal is lost there (#520). */
+  --accent-text: var(--accent);
   --text-muted: var(--al-skirt-muted);
   --border: rgb(255 255 255 / 0.12);
   --bg-hover: rgb(255 255 255 / 0.08);
@@ -188,7 +190,7 @@
 }
 
 :root[data-theme="alloy"] .row.active .title {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Page header buttons: chamfered; primary action in black, text as a light. */
@@ -290,7 +292,7 @@
 }
 
 :root[data-theme="alloy"] .lyrics-line.active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="alloy"] .like-button.liked {

@@ -376,7 +376,7 @@
   }
 
   .queue-item:global(.touch-dragging) .queue-handle {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .queue-item.drop-before::before,
@@ -414,7 +414,7 @@
     gap: 6px;
     padding-top: 12px;
     border-top: 1px solid var(--border);
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .queue-radio span {

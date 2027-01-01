@@ -57,7 +57,7 @@
   }
 
   button.liked {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   button.follow {
@@ -68,8 +68,8 @@
   }
 
   button.follow.liked {
-    border-color: var(--accent);
-    color: var(--accent);
+    border-color: var(--accent-text);
+    color: var(--accent-text);
   }
 
   button.pending {

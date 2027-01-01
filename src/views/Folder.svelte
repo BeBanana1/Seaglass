@@ -183,7 +183,7 @@
     width: 88px;
     height: 88px;
     border-radius: var(--radius-card);
-    color: var(--accent);
+    color: var(--accent-text);
     background: var(--bg-raised);
   }
 

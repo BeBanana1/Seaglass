@@ -281,7 +281,7 @@
   }
 
   .tool.on {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .controls {

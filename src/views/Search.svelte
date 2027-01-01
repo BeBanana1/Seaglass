@@ -375,6 +375,7 @@
   /* "Spice" search: the accent turns cinnamon for the length of the effect. */
   :global(:root[data-egg="spice"]) {
     --accent: #c8743a !important;
+    --accent-text: var(--accent) !important;
   }
 
   .arch {

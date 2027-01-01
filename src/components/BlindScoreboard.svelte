@@ -107,7 +107,7 @@
   }
 
   .gain.good {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .score {

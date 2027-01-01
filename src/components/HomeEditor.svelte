@@ -391,7 +391,7 @@
   }
 
   .home-editor-toggle[aria-checked="true"] {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .home-editor-toggle[aria-checked="false"] {

@@ -55,7 +55,7 @@
 
   .eq-line {
     fill: none;
-    stroke: var(--accent);
+    stroke: var(--accent-text);
     stroke-width: 2;
     vector-effect: non-scaling-stroke;
   }

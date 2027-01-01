@@ -184,7 +184,7 @@
   }
 
   .status {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .status.warn {

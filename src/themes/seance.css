@@ -32,7 +32,7 @@
 }
 
 :root[data-theme="seance"] .row.active .title {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="seance"] .sidebar-nav .nav-row.active {
@@ -47,8 +47,8 @@
 }
 
 :root[data-theme="seance"] .theme-card.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 1px var(--accent-text);
 }
 
 :root[data-theme="seance"] .lyrics-line.active {
@@ -56,7 +56,7 @@
 }
 
 :root[data-theme="seance"] .like-button.liked {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Progress: thin ivory line, no glow. */
@@ -173,7 +173,7 @@
 }
 
 :root[data-theme="seance"] .now-playing :is(.queue-toggle, .lyrics-toggle).on {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Credit card: label between two rules, title in capitals, artist in smaller italics, like

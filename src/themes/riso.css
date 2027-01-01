@@ -74,7 +74,7 @@
   color: var(--text);
   background: linear-gradient(
     transparent 50%,
-    color-mix(in srgb, var(--accent) 35%, transparent) 50%
+    color-mix(in srgb, var(--selected-accent, var(--accent)) 35%, transparent) 50%
   );
 }
 
@@ -148,5 +148,5 @@
 }
 
 :root[data-theme="riso"] .like-button.liked {
-  color: var(--accent);
+  color: var(--accent-text);
 }

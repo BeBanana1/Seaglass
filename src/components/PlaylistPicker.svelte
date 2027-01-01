@@ -373,7 +373,7 @@
   }
 
   .picker-new .thumb {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .name {

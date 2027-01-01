@@ -119,12 +119,12 @@
     font: inherit;
     color: inherit;
     text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--accent) 60%, transparent);
+    text-decoration-color: color-mix(in srgb, var(--accent-text) 60%, transparent);
     text-underline-offset: 2px;
   }
 
   .contributor-artist:hover {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .contributor-more-wrap {
@@ -142,8 +142,8 @@
   }
 
   .contributor-more:hover:not(:disabled) {
-    color: var(--accent);
-    border-color: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent-text);
   }
 
   .contributor-more:disabled {

@@ -74,7 +74,7 @@
   }
 
   .tab.active {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .tab-icon {

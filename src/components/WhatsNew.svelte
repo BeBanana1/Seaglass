@@ -147,7 +147,7 @@
     width: 48px;
     height: 48px;
     border-radius: var(--radius);
-    color: var(--accent);
+    color: var(--accent-text);
     background: color-mix(in srgb, var(--accent) 14%, transparent);
   }
 

@@ -121,7 +121,7 @@
   }
 
   .verdict.good {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .points {
@@ -161,7 +161,7 @@
 
   .track-title.found,
   .track-artist.found {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   :global(:root[data-platform="android"]) .cover {

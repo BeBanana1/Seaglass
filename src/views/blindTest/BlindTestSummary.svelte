@@ -114,7 +114,7 @@
     margin: 0;
     font-size: 28px;
     font-weight: 700;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .results {
@@ -136,7 +136,7 @@
   }
 
   .results li.good .result-verdict {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .results img,

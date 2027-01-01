@@ -124,7 +124,7 @@
   }
 
   button.liked {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   /* Android: same height as the mini-player it replaces, finger-sized targets. */

@@ -24,7 +24,7 @@
 :root[data-theme="solarpunk"] .brand {
   font-size: 20px;
   letter-spacing: 0.02em;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="solarpunk"] .badge {
@@ -33,13 +33,13 @@
 
 /* Navigation: the active page is a light shoot. */
 :root[data-theme="solarpunk"] .sidebar-nav .nav-row.active {
-  color: var(--accent);
+  color: var(--accent-text);
   background: rgb(255 255 246 / 0.8);
   box-shadow: var(--shadow-raised);
 }
 
 :root[data-theme="solarpunk"] .row.active .title {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Playback: gold-ringed button, progress going from green to gold. */
@@ -91,7 +91,7 @@
 }
 
 :root[data-theme="solarpunk"] .lyrics-line.active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="solarpunk"] .like-button.liked {
@@ -105,7 +105,7 @@
 
 :root[data-theme="solarpunk"] .theme-card.selected {
   box-shadow:
-    0 0 0 2px var(--accent),
+    0 0 0 2px var(--accent-text),
     var(--shadow-raised);
 }
 

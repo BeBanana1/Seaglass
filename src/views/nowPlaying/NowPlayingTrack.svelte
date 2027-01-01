@@ -238,10 +238,10 @@
     align-self: flex-start;
     max-width: 100%;
     padding: 4px 10px;
-    border: 1px solid color-mix(in oklab, var(--accent) 45%, var(--border));
+    border: 1px solid color-mix(in oklab, var(--accent-text) 45%, var(--border));
     border-radius: 999px;
     font-size: 12px;
-    color: var(--accent);
+    color: var(--accent-text);
     background: var(--bg-raised);
     text-align: left;
   }

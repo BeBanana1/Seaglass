@@ -44,7 +44,7 @@
   font-size: 13px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="cyberpunk"] h2::before {
@@ -57,7 +57,7 @@
   font-size: 13px;
   letter-spacing: 0.3em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="cyberpunk"] .badge {
@@ -75,7 +75,7 @@
 /* Covers: slight saturation on hover, yellow frame. */
 :root[data-theme="cyberpunk"] .card:hover {
   background: transparent;
-  outline: 1px solid var(--accent);
+  outline: 1px solid var(--accent-text);
   outline-offset: -1px;
 }
 
@@ -88,7 +88,7 @@
 }
 
 :root[data-theme="cyberpunk"] .row.active .title {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Navigation: inverted solid HUD block on desktop, segmented yellow bar on phone. */
@@ -100,13 +100,13 @@
 }
 
 :root[data-theme="cyberpunk"] .sidebar-nav .nav-row.active .nav-badge {
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--accent-contrast);
 }
 
 :root[data-theme="cyberpunk"] .bottom-nav .tab.active {
   position: relative;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 :root[data-theme="cyberpunk"] .bottom-nav .tab.active::before {
@@ -213,8 +213,8 @@
 }
 
 :root[data-theme="cyberpunk"] .theme-card.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 1px var(--accent-text);
 }
 
 :root[data-theme="cyberpunk"] .context-menu {
@@ -223,13 +223,13 @@
 }
 
 :root[data-theme="cyberpunk"] .context-menu-item:focus {
-  color: var(--accent);
+  color: var(--accent-text);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
 @media (hover: hover) {
   :root[data-theme="cyberpunk"] .context-menu-item:hover {
-    color: var(--accent);
+    color: var(--accent-text);
     box-shadow: inset 2px 0 0 var(--accent);
   }
 }
@@ -244,7 +244,7 @@
 }
 
 :root[data-theme="cyberpunk"] .lyrics-line.active {
-  color: var(--accent);
+  color: var(--accent-text);
   text-shadow: 0 0 12px rgb(252 238 10 / 0.45);
 }
 

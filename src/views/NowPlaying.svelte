@@ -401,7 +401,7 @@
 
   .queue-toggle.on,
   .lyrics-toggle.on {
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   /* Scrolling: the whole view, or each column when the queue is on the right. Inset between
@@ -474,7 +474,7 @@
     align-items: center;
     gap: 8px;
     font-weight: 600;
-    color: var(--accent);
+    color: var(--accent-text);
   }
 
   .remote-buttons {

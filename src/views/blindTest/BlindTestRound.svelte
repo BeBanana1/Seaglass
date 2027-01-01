@@ -222,7 +222,7 @@
   @keyframes pulse {
     50% {
       transform: scale(1.08);
-      color: var(--accent);
+      color: var(--accent-text);
     }
   }
 
@@ -266,7 +266,7 @@
 
   .answer input:focus {
     outline: none;
-    border-color: var(--accent);
+    border-color: var(--accent-text);
   }
 
   .choices {
@@ -289,7 +289,7 @@
   }
 
   .choice:hover:not(:disabled) {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
     background: var(--bg-hover);
   }
 
