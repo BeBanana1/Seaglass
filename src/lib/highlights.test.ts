@@ -1,9 +1,10 @@
 // Highlights shown after an update (#515): the names only the UI knows. Their format, lengths and
 // platforms are checked in Rust (`commands/whats_new.rs`).
 
-import { describe, expect, it } from "vitest";
-import { ACTIONS } from "./actions";
+import { describe, expect, it, vi } from "vitest";
+import { ACTIONS, runAction, setActionContext } from "./actions";
 import { ICON_NAMES } from "./icons";
+import { whatsNew } from "./stores/whatsNew.svelte";
 
 interface Entry {
   icon?: string;
@@ -38,5 +39,24 @@ describe("highlights (#515)", () => {
       if (icon !== undefined) expect(icons.has(icon), `${at}: icon ${icon}`).toBe(true);
       if (action !== undefined) expect(actions.has(action), `${at}: action ${action}`).toBe(true);
     }
+  });
+
+  it("open from the command palette over 'Now playing', which would hide them", () => {
+    const closeNowPlaying = vi.fn();
+    const nothing = () => {};
+    setActionContext({
+      loggedIn: () => true,
+      openNowPlaying: nothing,
+      closeNowPlaying,
+      toggleQueue: nothing,
+    });
+    runAction("go.whatsNew");
+    expect(closeNowPlaying, "nothing to show").not.toHaveBeenCalled();
+    whatsNew.latest = [
+      { title: "Pins", text: "", icon: "pin", theme: null, action: null, button: null },
+    ];
+    runAction("go.whatsNew");
+    expect(closeNowPlaying).toHaveBeenCalledOnce();
+    expect(whatsNew.open).toBe(true);
   });
 });

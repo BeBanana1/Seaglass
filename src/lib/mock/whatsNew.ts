@@ -2,7 +2,7 @@
 // `changes/highlights/`, as the next version will show them; without any, those of the last one.
 // `?whatsnew`: not seen yet, the dialog opens by itself.
 
-import { params, type Handlers } from "./core";
+import { params, previewPlatform, type Handlers } from "./core";
 import { effectiveLanguage, ui } from "./settings";
 import type { Highlight, Theme } from "../ipc";
 
@@ -33,13 +33,13 @@ const released = Object.values(
 ).flat();
 
 function shown(entries: Entry[]): Highlight[] {
-  const platform = params.get("platform") ?? "windows";
+  const platform = previewPlatform();
   const lang = effectiveLanguage(ui.language);
   return entries
     .filter(
       ({ platforms }) =>
         !platforms ||
-        platforms.includes(platform) ||
+        platforms.includes(platform === "desktop" ? "windows" : platform) ||
         (platform !== "android" && platforms.includes("desktop")),
     )
     .map((entry) => ({

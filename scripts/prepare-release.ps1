@@ -276,6 +276,7 @@ if ($log -ceq $before -and -not $highlights) {
 # here, without a branch or half of the files written.
 $texts = [ordered]@{ 'CHANGELOG.md' = $log }
 $shown = Read-Text 'src-tauri/highlights.json'
+$released = ConvertFrom-Json $shown
 if ($highlights) {
     $shown = Add-Highlights $shown $next @($highlights | ForEach-Object { $_.text })
     $texts['src-tauri/highlights.json'] = $shown
@@ -293,7 +294,7 @@ $entries | ForEach-Object { Write-Host $_ }
 if ($highlights) {
     Write-Host "`nShown in the app after the update:"
     $highlights | ForEach-Object { Write-Host "- $((ConvertFrom-Json $_.text).en.title)" }
-} elseif ($next -match '\.0$' -and -not $shown.Contains("`"version`": `"$next`"")) {
+} elseif ($next -match '\.0$' -and @($released.version) -notcontains $next) {
     # New features, and nobody will be told (#515). Only a reminder.
     Write-Host ("`nNo highlight in changes/highlights/: nothing will be shown in the app after the update.`n" +
         "    To add one, merge it before this version is published (changes/README.md).") -ForegroundColor Yellow

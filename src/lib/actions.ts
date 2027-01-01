@@ -193,7 +193,10 @@ export const ACTIONS: Action[] = [
     label: () => a().whatsNew,
     keywords: ["news", "update", "version", "nouveautés", "mise à jour"],
     available: () => whatsNew.latest.length > 0,
-    run: openWhatsNew,
+    run: () => {
+      context.closeNowPlaying();
+      openWhatsNew();
+    },
   },
   {
     id: "go.nowPlaying",
@@ -436,21 +439,23 @@ export function shortcutText(action: Action): string | null {
   return typeof s === "function" ? s() : (s ?? null);
 }
 
+const isOffered = (action: Action) => !action.available || action.available();
+
 /** Actions offered now, in registry order. */
 export function availableActions(): Action[] {
-  return ACTIONS.filter((action) => !action.available || action.available());
+  return ACTIONS.filter(isOffered);
 }
 
 /** The action exists and can run now. */
 export function actionOffered(id: string): boolean {
   const action = byId.get(id);
-  return !!action && (!action.available || action.available());
+  return !!action && isOffered(action);
 }
 
 /** Runs an action; an error goes to a toast. No effect if it is not offered. */
 export function runAction(id: string) {
   const action = byId.get(id);
-  if (!action || !actionOffered(id)) return;
+  if (!action || !isOffered(action)) return;
   try {
     const result = action.run();
     if (result instanceof Promise)

@@ -81,11 +81,7 @@
         <span class="setting-label">{t.settings.whatsNew}</span>
         <span class="hint">{t.settings.whatsNewHint}</span>
       </span>
-      <button
-        class="update-check"
-        onclick={() => openWhatsNew().catch(fail)}
-        aria-haspopup="dialog"
-      >
+      <button class="update-check" onclick={openWhatsNew} aria-haspopup="dialog">
         {t.settings.showWhatsNew}
       </button>
     </div>

@@ -5,7 +5,7 @@
   import { t } from "../lib/i18n.svelte";
   import { modal } from "../lib/modal";
   import { openSettings } from "../lib/stores/nav.svelte";
-  import { closeWhatsNew, whatsNew } from "../lib/stores/whatsNew.svelte";
+  import { closeWhatsNew, shownHighlights, whatsNew } from "../lib/stores/whatsNew.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
   import ThemePreview from "./ThemePreview.svelte";
 
@@ -39,7 +39,7 @@
       </button>
     </div>
     <ul class="whats-new-list">
-      {#each whatsNew.shown as highlight, i (i)}
+      {#each shownHighlights() as highlight, i (i)}
         {@const { action, button } = highlight}
         <li>
           <span class="whats-new-visual" class:themed={highlight.theme}>

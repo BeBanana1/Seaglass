@@ -97,7 +97,7 @@ function Add-Highlights([string]$json, [string]$version, [string[]]$highlights) 
     $items = @($highlights | ForEach-Object {
         @($_ -split '\r?\n' | ForEach-Object { "      $_".TrimEnd() }) -join $eol
     }) -join ",$eol"
-    $first = [regex]::Match($json, '^\[\s*\{\s*"version": "([^"]+)",\s*"highlights": \[')
+    $first = [regex]::Match($json, '^\s*\[\s*\{\s*"version"\s*:\s*"([^"]+)"\s*,\s*"highlights"\s*:\s*\[')
     if ($first.Success -and $first.Groups[1].Value -eq $version) {
         $result = $json.Insert($first.Length, "$eol$items,")
     } else {
