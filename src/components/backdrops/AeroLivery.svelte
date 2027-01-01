@@ -7,6 +7,13 @@
 </script>
 
 <div class="scene" class:intense aria-hidden="true">
+  <!-- Yellow band on the right, slate hairline on its left. A drawing of its own, cut under the header
+       at night: the cut is in pixels of the window, the drawing is cropped by its proportions. -->
+  <svg class="band" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+    <rect class="stripe" x="1490" y="0" width="110" height="1000" />
+    <rect x="1486" y="0" width="4" height="1000" fill="var(--aero-ink)" />
+  </svg>
+
   <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
     <defs>
       <pattern id="aero-dots" width="16" height="16" patternUnits="userSpaceOnUse">
@@ -17,12 +24,6 @@
         <rect x="20" y="12" width="2" height="12" fill="var(--aero-ink)" />
       </pattern>
     </defs>
-
-    <!-- Yellow band on the right, slate hairline on its left. -->
-    <g class="band">
-      <rect class="stripe" x="1490" y="0" width="110" height="1000" />
-      <rect x="1486" y="0" width="4" height="1000" fill="var(--aero-ink)" />
-    </g>
 
     <!-- Dot grid (middle left) and darker blue block (bottom right). -->
     <rect x="40" y="180" width="300" height="360" fill="url(#aero-dots)" />
@@ -79,11 +80,13 @@
   }
 
   svg {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
   }
 
-  .intense svg {
+  .intense {
     opacity: 0.6;
   }
 
@@ -91,17 +94,17 @@
     fill: var(--aero-yellow);
   }
 
-  /* Pale text and icons at night, unreadable on yellow: the band starts under the header, and
-     takes the blue of the blocks in "Now playing". */
-  :global(:root[data-scheme="dark"]) .band {
-    transform: translateY(92px);
+  /* Pale text and icons at night, unreadable on yellow: the band starts under the header, level with
+     the panels, and takes the blue of the blocks in "Now playing". */
+  :global(:root[data-scheme="dark"]) .scene:not(.intense) .band {
+    clip-path: inset(calc(var(--safe-top, 0px) + 59px) 0 0);
   }
 
   :global(:root[data-scheme="dark"]) .intense .stripe {
     fill: var(--aero-block);
   }
 
-  :global(:root[data-scheme="dark"]) .intense svg {
+  :global(:root[data-scheme="dark"]) .intense {
     opacity: 0.4;
   }
 

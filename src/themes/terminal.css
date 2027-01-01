@@ -10,8 +10,9 @@
   text-shadow: var(--term-glow);
 }
 
-/* Screen: scanlines and vignette, above everything, without capturing the mouse. None on paper. */
-:root[data-theme="terminal"] body::after {
+/* Screen: scanlines and vignette, above everything, without capturing the mouse. None on paper, so
+   no layer over the whole window either. */
+:root[data-theme="terminal"][data-scheme="dark"] body::after {
   content: "";
   position: fixed;
   inset: 0;

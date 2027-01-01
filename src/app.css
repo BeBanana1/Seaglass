@@ -206,7 +206,7 @@
   --bg-hover: #312c26;
   --border: #403a31;
   --text: #ece5d8;
-  --text-muted: #c2b9a8;
+  --text-muted: #cec6b6;
   --accent: color-mix(in oklab, var(--album) 30%, #f6efe2);
   --accent-strong: color-mix(in oklab, var(--album) 18%, #f6efe2);
   --accent-contrast: #1a1815;
@@ -560,7 +560,6 @@
     color-mix(in srgb, var(--accent) 11%, #f6f8f1) 0 26px,
     #f9fbf6 26px 52px
   );
-  --term-lines: none;
   --term-glow: none;
   --term-glow-active: none;
 }
@@ -784,7 +783,7 @@
   --bg-hover: rgb(207 229 234 / 0.1);
   --border: rgb(207 229 234 / 0.26);
   --text: var(--aero-ink);
-  --text-muted: #a9c0c7;
+  --text-muted: #b0c7ce;
   --accent: #ffab91;
   --accent-strong: #ffc2ae;
   --accent-contrast: #15232a;

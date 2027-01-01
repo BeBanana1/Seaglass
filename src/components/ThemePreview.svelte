@@ -187,7 +187,7 @@
   }
 
   .atelier-dark .l {
-    background: #c2b9a8;
+    background: #cec6b6;
   }
 
   .atelier .l {
@@ -539,7 +539,7 @@
   }
 
   .aero-dark .l {
-    background: #a9c0c7;
+    background: #b0c7ce;
   }
 
   .aero-dark .bar {
