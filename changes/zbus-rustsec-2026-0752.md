@@ -1,0 +1,1 @@
+- chore: `zbus` 5.19.3 (RUSTSEC-2026-0752, a D-Bus service that registers objects while it answers a call can lock up; Seaglass only registers its own at startup).
