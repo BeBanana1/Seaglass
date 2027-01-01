@@ -45,6 +45,16 @@
     );
   }
 
+  /* Dark variant: the reflection is in the shade at the top, behind the header and the buttons of
+     "Now playing". As light as below, no accent color could be read on it. */
+  :global(:root[data-scheme="dark"]) .body::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(var(--safe-top) + 240px);
+    background: linear-gradient(rgb(0 0 0 / 0.45) calc(var(--safe-top) + 60px), transparent);
+  }
+
   /* Character line: below it, the darker rocker panel. */
   .crease {
     position: absolute;

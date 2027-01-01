@@ -312,6 +312,17 @@
     animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
+  /* Seaglass: in a wide window the liked heart, its neighbors and the small text are in the upper
+     third, where the shell's veil leaves a light cover as light as them. Denser from there on. */
+  :global([data-theme="seaglass"]) .now-playing {
+    --ambient-veil: linear-gradient(
+      180deg,
+      rgb(6 16 18 / 0.35),
+      rgb(6 16 18 / 0.68) 30%,
+      rgb(6 16 18 / 0.75)
+    );
+  }
+
   .now-playing.scope {
     --np-scope: 1;
   }
@@ -402,6 +413,13 @@
   .queue-toggle.on,
   .lyrics-toggle.on {
     color: var(--accent-text);
+  }
+
+  /* Seaglass: they lie on the blurred cover, lightest up here. A nearly opaque plate instead of the
+     usual white wash, since no accent color can be read over every cover. */
+  :global([data-theme="seaglass"]) .top-actions {
+    --bg-raised: color-mix(in srgb, var(--dialog-bg) 82%, transparent);
+    --bg-hover: color-mix(in srgb, white 8%, var(--bg-raised));
   }
 
   /* Scrolling: the whole view, or each column when the queue is on the right. Inset between
