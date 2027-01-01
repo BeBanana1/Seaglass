@@ -28,7 +28,7 @@ const MAX_LEN: usize = 256 * 1024;
 /// Playback keys tied to the machine: never exported nor imported.
 const PLAYBACK_LOCAL: [&str; 2] = ["audioDevice", "exclusive"];
 /// Desktop-only settings (Android: ignored on import).
-const UI_DESKTOP: [&str; 9] = [
+const UI_DESKTOP: [&str; 10] = [
     "closeAction",
     "discord",
     "zoom",
@@ -36,6 +36,7 @@ const UI_DESKTOP: [&str; 9] = [
     "showNextTrack",
     "sidebarCover",
     "lyricsCaption",
+    "barSignalPath",
     "nowPlayingPanel",
     "libraryTree",
 ];
@@ -406,6 +407,32 @@ mod tests {
         let (android_ui, _, report) = import(&text, &d.0, &d.1, false).unwrap();
         assert!(!android_ui.lyrics_caption);
         assert!(report.ignored.contains(&"ui.lyricsCaption".into()));
+    }
+
+    /// #512: the theme's own in settings saved before it, and only imported where there is a player
+    /// bar.
+    #[test]
+    fn the_signal_path_of_the_bar_follows_the_theme_by_default_and_is_desktop_only() {
+        use super::super::BarSignalPath;
+        let d = (UiSettings::default(), PlaybackSettings::default());
+        assert_eq!(d.0.bar_signal_path, BarSignalPath::Theme);
+        let set = |value: &str| {
+            backup(
+                serde_json::json!({ "barSignalPath": value }),
+                serde_json::json!({}),
+            )
+        };
+        let (desktop_ui, _, report) = import(&set("detailed"), &d.0, &d.1, true).unwrap();
+        assert_eq!(desktop_ui.bar_signal_path, BarSignalPath::Detailed);
+        assert!(report.applied.contains(&"ui.barSignalPath".into()));
+
+        let (android_ui, _, report) = import(&set("detailed"), &d.0, &d.1, false).unwrap();
+        assert_eq!(android_ui.bar_signal_path, BarSignalPath::Theme);
+        assert!(report.ignored.contains(&"ui.barSignalPath".into()));
+
+        let (unknown_ui, _, report) = import(&set("full"), &d.0, &d.1, true).unwrap();
+        assert_eq!(unknown_ui.bar_signal_path, BarSignalPath::Theme);
+        assert!(report.ignored.contains(&"ui.barSignalPath".into()));
     }
 
     /// #469: without the ids that are not folders', and only where there is a sidebar.

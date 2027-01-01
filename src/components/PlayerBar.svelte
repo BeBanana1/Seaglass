@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MediaQuery } from "svelte/reactivity";
   import { player } from "../lib/stores/player.svelte";
   import { queue } from "../lib/stores/queue.svelte";
   import { ui } from "../lib/stores/ui.svelte";
@@ -7,6 +8,7 @@
   import { open, runAction } from "../lib/actions";
   import { t } from "../lib/i18n.svelte";
   import { nextInBar } from "../lib/nextInBar";
+  import { detailedRoom } from "../lib/barSignalPath";
   import HiresOffer from "./HiresOffer.svelte";
   import MpvIssue from "./MpvIssue.svelte";
   import NextInBar from "./NextInBar.svelte";
@@ -45,6 +47,12 @@
   const next = $derived(
     signedIn && ui.settings.showNextTrack ? nextInBar(queue.view, repeat, blindTest) : null,
   );
+
+  // The window is only followed when the full signal path can show (#512): by default, in Studio.
+  const roomFor = $derived(detailedRoom(ui.settings.barSignalPath, ui.settings.theme));
+  const room = $derived(roomFor ? new MediaQuery(roomFor) : null);
+  /** The full signal path rather than its chip. */
+  const detailed = $derived(room?.current ?? false);
 </script>
 
 <!-- The banners are beside the bar, not in it: some themes cut the corners of a `.panel`
@@ -52,7 +60,7 @@
 <div class="player-bar">
   <HiresOffer />
   <MpvIssue />
-  <footer class="panel">
+  <footer class="panel" class:detailed>
     <div class="now">
       {#if track}
         {#if !coverElsewhere}
@@ -117,17 +125,18 @@
     </div>
 
     <div class="right">
-      {#if ui.settings.theme === "studio"}
+      {#if detailed}
         <div class="signal-full"><SignalPath dense /></div>
+      {:else}
+        <button
+          class="signal-chip"
+          onclick={onOpenNowPlaying}
+          disabled={!signedIn}
+          title={t.player.signalPath}
+        >
+          <SignalPath compact />
+        </button>
       {/if}
-      <button
-        class="signal-chip"
-        onclick={onOpenNowPlaying}
-        disabled={!signedIn}
-        title={t.player.signalPath}
-      >
-        <SignalPath compact />
-      </button>
       <div class="controls">
         <SuggestionsButton />
         <SleepTimer />
@@ -288,8 +297,27 @@
     gap: 12px;
   }
 
+  /* The full audio chain in place of the chip (#512), beside the controls: on two rows, it would not
+     fit the height of the bar. The right column also holds the volume: it takes a bit from the
+     center, and as much as its texts need in a narrower window (#443: they ran over each other
+     below ~1,450 px). */
+  footer.detailed {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(min-content, 1.5fr);
+  }
+
+  .detailed .right {
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .detailed .controls :global(.volume .track) {
+    width: 72px;
+  }
+
   .signal-full {
-    display: none;
+    min-width: 0;
   }
 
   .toggle {
@@ -334,35 +362,8 @@
     }
   }
 
-  /* Studio: the full audio chain replaces the pill, beside the controls; the cover is square.
-     The right column also holds the volume: it takes a bit from the center, and as much as its
-     texts need in a narrower window (#443: they ran over each other below ~1,450 px). */
   :global([data-theme="studio"]) footer {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(min-content, 1.5fr);
     border-top: 1px solid var(--border);
-  }
-
-  :global([data-theme="studio"]) .right {
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
-  }
-
-  :global([data-theme="studio"]) .signal-full {
-    display: block;
-    min-width: 0;
-  }
-
-  :global([data-theme="studio"]) .signal-chip {
-    display: none;
-  }
-
-  /* No room for it: the signal path stays in "Now playing" (a click on the cover). */
-  @media (max-width: 1180px) {
-    :global([data-theme="studio"]) .signal-full {
-      display: none;
-    }
   }
 
   :global([data-theme="studio"]) .cover {

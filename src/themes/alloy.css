@@ -34,6 +34,11 @@
   --surface: #1b1e22;
   --al-hi: rgb(255 255 255 / 0.08);
   --al-lo: rgb(0 0 0 / 0.6);
+  /* Those of the dark variant: the light one's are made for its metal (the dot of the signal path
+     was at 2.7:1 on the black, #512). */
+  --ok: #6fd39c;
+  --warn: #f2c46d;
+  --danger: #ff7d70;
   color: var(--text);
   border: none;
   clip-path: polygon(22px 0, 100% 0, 100% 100%, 0 100%, 0 22px);

@@ -2,6 +2,7 @@
 
 import {
   commands,
+  type BarSignalPath,
   type CloseAction,
   type ContentFilter,
   type GlobalShortcuts,
@@ -46,6 +47,7 @@ export const ui = $state<{
     showNextTrack: false,
     sidebarCover: false,
     lyricsCaption: false,
+    barSignalPath: "theme",
     nowPlayingPanel: null,
     libraryTree: { open: false, playlists: false, folders: [] },
   },
@@ -303,6 +305,12 @@ export function setSidebarCover(sidebarCover: boolean) {
 /** The current line of the lyrics above the player bar (#474, desktop). */
 export function setLyricsCaption(lyricsCaption: boolean) {
   return updateUiSettings({ lyricsCaption });
+}
+
+/** The signal path in the player bar: detailed, compact, or as the theme has it (#512, desktop). */
+export async function setBarSignalPath(barSignalPath: BarSignalPath) {
+  if (barSignalPath === ui.settings.barSignalPath) return;
+  await updateUiSettings({ barSignalPath });
 }
 
 /** Opens or closes the panels of "Now playing", which come back at the next launch (#473, desktop).
