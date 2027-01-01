@@ -131,7 +131,7 @@ jobs:
       # the app uses. Ignored for `zbus` 4.4.0 and its `zvariant` 4.2.0 alone, which are in the
       # lock file but never compiled (#424). When to remove them: docs/audits.md.
       # Before the wait below: it needs no system library.
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2
         with:
           tool: cargo-audit
       - name: Dependencies
@@ -545,7 +545,7 @@ jobs:
           cargo fmt --check
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2
         with:
           tool: cargo-audit
       - name: Dependencies
