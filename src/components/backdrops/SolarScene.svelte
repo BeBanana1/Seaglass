@@ -53,6 +53,20 @@
     { x: 1220, w: 60, h: 170 },
   ];
   const ground = 820;
+
+  /** Fireflies of the dark variant (#513): x, y, radius. */
+  const FIREFLIES = [
+    [130, 610, 3],
+    [215, 700, 2.4],
+    [330, 760, 3],
+    [95, 420, 2.2],
+    [395, 880, 2.6],
+    [1290, 745, 3],
+    [1390, 600, 2.4],
+    [1480, 690, 3],
+    [1530, 430, 2.2],
+    [1210, 900, 2.6],
+  ];
 </script>
 
 <div class="scene" class:intense aria-hidden="true">
@@ -63,7 +77,7 @@
         <stop offset="0.75" style="stop-color: var(--sky-low)" />
       </linearGradient>
       <radialGradient id="sol-sun" cx="0.5" cy="0.5" r="0.5">
-        <stop offset="0" stop-color="#fff6cf" stop-opacity="0.95" />
+        <stop offset="0" style="stop-color: var(--sun-core)" stop-opacity="0.95" />
         <stop offset="0.35" style="stop-color: var(--glow)" stop-opacity="0.55" />
         <stop offset="1" style="stop-color: var(--glow)" stop-opacity="0" />
       </radialGradient>
@@ -83,7 +97,7 @@
     <rect width="1600" height="1000" fill="url(#sol-sky)" />
 
     <!-- Diffuse sun and concentric halos, like stained glass. -->
-    <circle cx="1240" cy="210" r="330" fill="url(#sol-sun)" />
+    <circle class="sun" cx="1240" cy="210" r="330" fill="url(#sol-sun)" />
     <g class="halo" fill="none" style="stroke: var(--gold)">
       <circle cx="1240" cy="210" r="120" stroke-width="2" opacity="0.28" />
       <circle cx="1240" cy="210" r="175" stroke-width="1.5" opacity="0.18" />
@@ -196,6 +210,13 @@
       </g>
     {/each}
 
+    <g class="fireflies">
+      {#each FIREFLIES as [x, y, r] (x)}
+        <circle cx={x} cy={y} r={r * 4} opacity="0.18" />
+        <circle cx={x} cy={y} {r} />
+      {/each}
+    </g>
+
     <rect width="1600" height="1000" filter="url(#sol-grain)" opacity="0.12" />
   </svg>
 </div>
@@ -219,10 +240,50 @@
     --leaf-1: #2a5a35;
     --leaf-2: #3d7b47;
     --leaf-3: #6c9e57;
+    --sun-core: #fff6cf;
   }
 
   .intense {
     --sky-top: color-mix(in oklch, var(--album) 18%, #f9f0cf);
+  }
+
+  /* At night (#513): a golden moon, the solar panels of the towers become their lit windows. */
+  :global(:root[data-scheme="dark"]) .scene {
+    --sky-top: color-mix(in oklch, var(--album) 8%, #0c1a22);
+    --sky-low: color-mix(in oklch, var(--album) 6%, #1f4037);
+    --glow: #cfa64a;
+    --gold: #e9b44c;
+    --city: color-mix(in oklch, var(--album) 8%, #2d5148);
+    --city-dark: color-mix(in oklch, var(--album) 6%, #5b7d6b);
+    --panel: #f2c766;
+    --hill-1: color-mix(in oklch, var(--album) 6%, #1b3a2a);
+    --hill-2: color-mix(in oklch, var(--album) 5%, #142c20);
+    --leaf-1: #1d4129;
+    --leaf-2: #2a5a37;
+    --leaf-3: #3d7547;
+    --sun-core: #f6e7b4;
+  }
+
+  .fireflies {
+    display: none;
+    fill: #f4dc84;
+  }
+
+  :global(:root[data-scheme="dark"]) .fireflies {
+    display: inline;
+  }
+
+  /* "Now playing" has text straight on the garden. */
+  :global(:root[data-scheme="dark"]) .intense .sun {
+    opacity: 0.35;
+  }
+
+  :global(:root[data-scheme="dark"]) .intense .city {
+    opacity: 0.08;
+  }
+
+  :global(:root[data-scheme="dark"]) .intense .fireflies {
+    opacity: 0.5;
   }
 
   svg {

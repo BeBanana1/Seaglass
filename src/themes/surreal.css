@@ -15,7 +15,7 @@
 :root[data-theme="surreal"] .badge {
   border-radius: 999px;
   color: var(--accent-text);
-  background: color-mix(in oklab, var(--selected-accent, var(--accent)) 14%, #fffaf4);
+  background: color-mix(in oklab, var(--selected-accent, var(--accent)) 14%, var(--su-paper));
 }
 
 /* Covers: objects set above their shadow, levitating on hover. */
@@ -36,7 +36,7 @@
 }
 
 :root[data-theme="surreal"] .row:hover {
-  background: rgb(255 255 255 / 0.55);
+  background: rgb(var(--su-wash) / 0.55);
 }
 
 :root[data-theme="surreal"] .row.active .title {
@@ -52,13 +52,13 @@
 :root[data-theme="surreal"]:where(:not([data-controls])) .transport .play {
   color: var(--accent-contrast);
   background: var(--accent);
-  box-shadow: 0 14px 22px -12px rgb(61 42 77 / 0.6);
+  box-shadow: 0 14px 22px -12px rgb(var(--su-shade) / 0.6);
 }
 
 :root[data-theme="surreal"]:where(:not([data-controls])) .progress .track {
   height: 6px;
   border-radius: 3px;
-  background: rgb(61 42 77 / 0.1);
+  background: var(--su-groove);
 }
 
 :root[data-theme="surreal"]:where(:not([data-controls])) .progress .fill {
@@ -68,7 +68,7 @@
 :root[data-theme="surreal"]:where(:not([data-controls])) .volume .track {
   height: 6px;
   border-radius: 3px;
-  background: rgb(61 42 77 / 0.1);
+  background: var(--su-groove);
 }
 
 :root[data-theme="surreal"]:where(:not([data-controls])) .volume .fill {
@@ -81,14 +81,14 @@
 }
 
 :root[data-theme="surreal"] .sidebar-nav .nav-row.active {
-  background: rgb(255 255 255 / 0.7);
+  background: rgb(var(--su-wash) / 0.7);
   box-shadow: var(--shadow-raised);
 }
 
 :root[data-theme="surreal"] input[type="search"] {
   border: none;
-  background: rgb(255 255 255 / 0.75);
-  box-shadow: 0 12px 24px -16px rgb(61 42 77 / 0.4);
+  background: rgb(var(--su-wash) / 0.75);
+  box-shadow: 0 12px 24px -16px rgb(var(--su-shade) / 0.4);
   font-family: var(--display-family);
   font-style: italic;
   font-size: 18px;
@@ -102,7 +102,7 @@
 :root[data-theme="surreal"] .signal {
   border: none;
   border-radius: 22px;
-  background: rgb(255 255 255 / 0.65);
+  background: rgb(var(--su-wash) / 0.65);
 }
 
 :root[data-theme="surreal"] .hires-edition {
@@ -112,8 +112,8 @@
 :root[data-theme="surreal"] .hires-offer,
 :root[data-theme="surreal"] .hires-twin {
   border: none;
-  background: rgb(255 255 255 / 0.8);
-  box-shadow: 0 18px 30px -18px rgb(61 42 77 / 0.5);
+  background: rgb(var(--su-wash) / 0.8);
+  box-shadow: 0 18px 30px -18px rgb(var(--su-shade) / 0.5);
 }
 
 :root[data-theme="surreal"] .hires-offer-title,
@@ -143,7 +143,7 @@
   bottom: -54px;
   height: 18px;
   border-radius: 50%;
-  background: rgb(61 42 77 / 0.22);
+  background: rgb(var(--su-shade) / 0.22);
   filter: blur(6px);
   animation: surreal-shadow 9s steps(90) infinite alternate;
 }
@@ -160,10 +160,10 @@
   color: var(--text);
   background: linear-gradient(
     160deg,
-    color-mix(in oklab, var(--tint) 30%, #fff6ec),
-    color-mix(in oklab, var(--tint) 12%, #fbe4d6)
+    color-mix(in oklab, var(--tint) var(--su-hero-tint), var(--su-hero-top)),
+    color-mix(in oklab, var(--tint) var(--su-hero-tint-low), var(--su-hero-low))
   );
-  box-shadow: 0 30px 50px -34px rgb(61 42 77 / 0.5);
+  box-shadow: 0 30px 50px -34px rgb(var(--su-shade) / 0.5);
 }
 
 :root[data-theme="surreal"] .hero .bg {
@@ -219,10 +219,10 @@
 }
 
 :root[data-theme="surreal"] .home-editor-item {
-  border: 1px solid rgb(255 255 255 / 0.6);
+  border: 1px solid rgb(var(--su-wash) / 0.6);
   border-radius: 18px;
-  background: rgb(255 255 255 / 0.5);
-  box-shadow: 0 18px 30px -24px rgb(61 42 77 / 0.45);
+  background: rgb(var(--su-wash) / 0.5);
+  box-shadow: 0 18px 30px -24px rgb(var(--su-shade) / 0.45);
 }
 
 :root[data-theme="surreal"] .home-editor-title {
@@ -232,7 +232,7 @@
 }
 
 :root[data-theme="surreal"] .home-editor-thumbs img {
-  border-color: #fffaf4;
+  border-color: var(--su-paper);
   border-radius: 12px;
 }
 
@@ -241,14 +241,14 @@
 :root[data-theme="surreal"] .setting-row {
   border: none;
   border-radius: 22px;
-  background: rgb(255 255 255 / 0.65);
-  box-shadow: 0 16px 26px -20px rgb(61 42 77 / 0.45);
+  background: rgb(var(--su-wash) / 0.65);
+  box-shadow: 0 16px 26px -20px rgb(var(--su-shade) / 0.45);
 }
 
 :root[data-theme="surreal"] .theme-card.selected {
   box-shadow:
     0 0 0 2px var(--accent-text),
-    0 18px 28px -18px rgb(61 42 77 / 0.5);
+    0 18px 28px -18px rgb(var(--su-shade) / 0.5);
 }
 
 /* Small tiles of "Customize" (#527): 22px is almost half their width. */
@@ -258,8 +258,8 @@
 
 :root[data-theme="surreal"] .cache-sizes {
   border: none;
-  background: rgb(255 255 255 / 0.65);
-  box-shadow: 0 12px 24px -16px rgb(61 42 77 / 0.4);
+  background: rgb(var(--su-wash) / 0.65);
+  box-shadow: 0 12px 24px -16px rgb(var(--su-shade) / 0.4);
 }
 
 :root[data-theme="surreal"] .cache-size {
@@ -273,7 +273,7 @@
 }
 
 :root[data-theme="surreal"] .lyrics-line.active {
-  color: color-mix(in oklch, var(--album) 55%, var(--text));
+  color: color-mix(in oklch, var(--album) var(--su-tint), var(--text));
   transform: scale(1.06) rotate(-0.6deg);
 }
 
@@ -288,13 +288,13 @@
 
 :root[data-theme="surreal"] .context-menu-item:hover,
 :root[data-theme="surreal"] .context-menu-item:focus {
-  background: color-mix(in oklch, var(--album) 18%, oklch(0.9873 0.0096 var(--no-hue)));
+  background: color-mix(in oklch, var(--album) 18%, var(--su-page));
 }
 
 /* Hearts and "Add to a playlist" (gitea#4): pill entries. */
 :root[data-theme="surreal"] .playlist-picker input {
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.75);
+  background: rgb(var(--su-wash) / 0.75);
 }
 
 :root[data-theme="surreal"] .picker-item {
@@ -306,7 +306,7 @@
 }
 
 :root[data-theme="surreal"] .like-button.liked {
-  color: color-mix(in oklch, var(--album) 55%, #c2416b);
+  color: color-mix(in oklch, var(--album) var(--su-tint), var(--su-heart));
 }
 
 /* Track info (gitea#3): italic section headings, tinted by the album. */
@@ -315,10 +315,10 @@
   letter-spacing: 0.02em;
   text-transform: none;
   font-size: 13px;
-  color: color-mix(in oklch, var(--album) 60%, #3d2a4d);
+  color: color-mix(in oklch, var(--album) var(--su-tint-heading), var(--su-ink));
 }
 
 :root[data-theme="surreal"] .info-tag {
   border: none;
-  background: color-mix(in oklch, var(--album) 18%, oklch(0.9873 0.0096 var(--no-hue)));
+  background: color-mix(in oklch, var(--album) 18%, var(--su-page));
 }

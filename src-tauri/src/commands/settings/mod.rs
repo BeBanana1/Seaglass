@@ -51,6 +51,9 @@ pub enum Theme {
     /// Frosted glass over the cover, colors tuned to the album.
     #[default]
     Seaglass,
+    /// Light version of Seaglass, white frosted glass (#513).
+    #[serde(rename = "seaglass-light")]
+    SeaglassLight,
     /// Dark and dense console, signal path up front.
     Studio,
     /// Light version of Studio, paper white console (#513).
@@ -65,8 +68,14 @@ pub enum Theme {
     Acidwave,
     /// Dreamy vector landscape, flat pastels and floating objects.
     Surreal,
+    /// Dark version of Surrealism, the landscape by moonlight (#513).
+    #[serde(rename = "surreal-dark")]
+    SurrealDark,
     /// Hopeful, green future: light, deep greens, solar gold (gitea#65).
     Solarpunk,
+    /// Dark version of Solarpunk, the garden at night (#513).
+    #[serde(rename = "solarpunk-dark")]
+    SolarpunkDark,
     /// Neon city and targeting interface: yellow, cyan, magenta, cut corners (gitea#66).
     Cyberpunk,
     /// Soft tone-on-tone reliefs, light: raised controls, flat lists (gitea#67).
@@ -109,8 +118,14 @@ pub enum Theme {
     EstampeDark,
     /// Art deco: midnight blue, gold rules, corner fans, cartouches with cut corners (gitea#338).
     Artdeco,
+    /// Light version of Art deco, navy ink and gold on ivory paper (#513).
+    #[serde(rename = "artdeco-light")]
+    ArtdecoLight,
     /// 70s-80s hi-fi: walnut, burnt orange, amplifier faces, reels and VU meters (gitea#338).
     Cassette,
+    /// Light version of Cassette, blond wood and cream front panels (#513).
+    #[serde(rename = "cassette-light")]
+    CassetteLight,
     /// The movie theater: theater black, red velvet, ivory title cards (gitea#339).
     Seance,
     /// Spaceship screens of 70s-80s sci-fi: amber, numbered blocks, indicator lights (gitea#339).
@@ -127,6 +142,9 @@ pub enum Theme {
     HotelDark,
     /// Desert: sand, ochres, low horizon, a rare deep blue accent (gitea#339).
     Desert,
+    /// Dark version of Desert, moonlit dunes (#513).
+    #[serde(rename = "desert-dark")]
+    DesertDark,
     /// Cut-paper title sequence of the 50s-60s: black paper, orange and red cutouts (gitea#339).
     Generique,
 }
@@ -570,6 +588,12 @@ mod tests {
             ("estampe-dark", Theme::EstampeDark),
             ("onboard-light", Theme::OnboardLight),
             ("hotel-dark", Theme::HotelDark),
+            ("seaglass-light", Theme::SeaglassLight),
+            ("surreal-dark", Theme::SurrealDark),
+            ("solarpunk-dark", Theme::SolarpunkDark),
+            ("artdeco-light", Theme::ArtdecoLight),
+            ("cassette-light", Theme::CassetteLight),
+            ("desert-dark", Theme::DesertDark),
         ] {
             let s: UiSettings = serde_json::from_str(&format!(r#"{{"theme":"{id}"}}"#)).unwrap();
             assert_eq!(s.theme, theme);

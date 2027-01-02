@@ -110,7 +110,7 @@
 :root[data-theme="desert"]:where(:not([data-controls])) .progress .track {
   height: 8px;
   border-radius: 4px;
-  background: rgb(122 63 29 / 0.1);
+  background: rgb(var(--ds-trail) / 0.1);
   box-shadow: none;
 }
 
@@ -126,7 +126,7 @@
       100% repeat-x,
     radial-gradient(ellipse 2.5px 1.6px at 11px 70%, var(--ds-burnt) 90%, transparent) 0 0 / 14px
       100% repeat-x,
-    rgb(122 63 29 / 0.16);
+    rgb(var(--ds-trail) / 0.16);
   opacity: 0.85;
 }
 
@@ -173,7 +173,7 @@
 /* Home banner: large empty surface, without the tinted background. */
 :root[data-theme="desert"] .hero {
   color: var(--text);
-  background: rgb(243 232 210 / 0.7);
+  background: var(--ds-hero);
 }
 
 :root[data-theme="desert"] .hero .bg {

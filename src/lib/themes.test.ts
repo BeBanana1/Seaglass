@@ -57,14 +57,15 @@ describe("galleryOf", () => {
       expect(others.every((id) => themeInfo(id).scheme !== scheme)).toBe(true);
       expect(others.every((id) => variants(familyOf(id)).length === 1)).toBe(true);
     }
-    expect(galleryOf("light", []).matching.slice(0, 2)).toEqual(["studio-light", "atelier"]);
-    expect(galleryOf("dark", []).others).toEqual(["surreal", "solarpunk", "desert"]);
+    expect(galleryOf("light", []).matching.slice(0, 2)).toEqual(["seaglass-light", "studio-light"]);
+    // No theme is light only since #513.
+    expect(galleryOf("dark", []).others).toEqual([]);
   });
 
   it("puts the favorites first, in catalog order", () => {
-    const { matching, others } = galleryOf("dark", ["desert", "terminal", "studio"]);
-    expect(matching.slice(0, 3)).toEqual(["studio", "terminal", "seaglass"]);
-    expect(others).toEqual(["desert", "surreal", "solarpunk"]);
+    const { matching, others } = galleryOf("light", ["noir", "terminal", "studio"]);
+    expect(matching.slice(0, 3)).toEqual(["studio-light", "terminal-light", "seaglass-light"]);
+    expect(others.slice(0, 2)).toEqual(["noir", "acidwave"]);
   });
 
   it("can show the favorites alone", () => {

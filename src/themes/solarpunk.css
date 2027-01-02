@@ -34,7 +34,7 @@
 /* Navigation: the active page is a light shoot. */
 :root[data-theme="solarpunk"] .sidebar-nav .nav-row.active {
   color: var(--accent-text);
-  background: rgb(255 255 246 / 0.8);
+  background: var(--sol-shoot);
   box-shadow: var(--shadow-raised);
 }
 
@@ -70,8 +70,8 @@
   color: var(--text);
   background: linear-gradient(
     160deg,
-    color-mix(in oklch, var(--tint) 22%, oklch(0.9777 0.0187 var(--no-hue))),
-    color-mix(in oklch, var(--tint) 10%, #e9f0d6)
+    color-mix(in oklch, var(--tint) var(--sol-hero-tint), var(--sol-hero)),
+    color-mix(in oklch, var(--tint) 10%, var(--sol-hero-low))
   );
   box-shadow: var(--shadow-cover);
 }
@@ -95,7 +95,7 @@
 }
 
 :root[data-theme="solarpunk"] .like-button.liked {
-  color: #c2552f;
+  color: var(--sol-flower);
 }
 
 :root[data-theme="solarpunk"] .tabs button.active {
@@ -115,8 +115,8 @@
   border-radius: 18px;
   background: linear-gradient(
     155deg,
-    rgb(255 255 246 / 0.84),
-    color-mix(in oklch, var(--album) 8%, #eef3dd)
+    var(--sol-glass),
+    color-mix(in oklch, var(--album) 8%, var(--sol-glass-low))
   );
   box-shadow: var(--shadow-raised);
   backdrop-filter: none;

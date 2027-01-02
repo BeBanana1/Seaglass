@@ -18,6 +18,26 @@
       queue.view.upcoming.length === 0,
   );
 
+  /** Stars of the dark variant (#513): x, y, radius. */
+  const STARS = [
+    [60, 120, 1.6],
+    [170, 40, 1.1],
+    [255, 210, 1.3],
+    [390, 90, 1.8],
+    [470, 260, 1.1],
+    [655, 170, 1.6],
+    [745, 85, 1.1],
+    [830, 240, 1.3],
+    [990, 150, 1.1],
+    [1085, 265, 1.5],
+    [1150, 60, 1.2],
+    [1235, 130, 1.1],
+    [1390, 45, 1.6],
+    [1455, 290, 1.2],
+    [1520, 110, 1.8],
+    [1575, 230, 1.1],
+  ];
+
   // Foreground ripples, generated once.
   const ripples = Array.from({ length: 9 }, (_, i) => {
     const y = 905 + i * 11;
@@ -31,11 +51,18 @@
     <defs>
       <linearGradient id="ds-sky" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="var(--ds-sky)" />
-        <stop offset="0.75" stop-color="#f1e2c6" />
+        <stop offset="0.75" stop-color="var(--ds-haze)" />
         <stop offset="1" stop-color="var(--bg)" />
       </linearGradient>
     </defs>
     <rect width="1600" height="1000" fill="url(#ds-sky)" />
+
+    <!-- Night (dark variant): stars, high up. -->
+    <g class="stars">
+      {#each STARS as [x, y, r] (x)}
+        <circle cx={x} cy={y} {r} />
+      {/each}
+    </g>
 
     <!-- Veiled sun, high and pale. -->
     <circle class="sun" cx="1180" cy="260" r="70" />
@@ -72,7 +99,7 @@
   }
 
   .sun {
-    fill: #fbf3e2;
+    fill: var(--ds-sun);
     opacity: 0.8;
   }
 
@@ -120,9 +147,27 @@
     }
   }
 
+  .stars {
+    display: none;
+    fill: var(--ds-sun);
+    opacity: 0.75;
+  }
+
+  :global(:root[data-scheme="dark"]) .stars {
+    display: inline;
+  }
+
+  :global(:root[data-scheme="dark"]) .intense .stars {
+    opacity: 0.4;
+  }
+
   /* "Now playing": the dunes stay, lighter; the sun used to fall under the buttons. */
   .intense :is(.mid, .near) {
     opacity: 0.35;
+  }
+
+  :global(:root[data-scheme="dark"]) .intense :is(.mid, .near) {
+    opacity: 0.2;
   }
 
   .intense .sun {
