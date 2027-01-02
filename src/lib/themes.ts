@@ -1,5 +1,5 @@
-// Theme catalog for the Appearance page (gitea#390): light / dark mode, families (light and dark
-// variants of the same theme), icon family (#181), gallery order and filters. Pure logic,
+// Theme catalog for Settings › Themes (gitea#390): light / dark mode, families (light and dark
+// variants of the same theme), icon family (#181), gallery order and groups. Pure logic,
 // without state: the presentation stays in the UI, the backend only knows the identifiers.
 
 import type { AccentBackgrounds } from "./accent";
@@ -118,33 +118,29 @@ export function variants(family: Theme): ThemeInfo[] {
   return THEME_INFO.filter((t) => t.family === family);
 }
 
-export type GalleryFilter = "all" | "favorites" | "light" | "dark";
-
-export const GALLERY_FILTERS: GalleryFilter[] = ["all", "favorites", "light", "dark"];
-
-/** Families shown by the gallery: filtered, favorites first, otherwise in catalog order.
- *  A family that has both variants appears in both mode filters. */
-export function galleryFamilies(filter: GalleryFilter, favorites: Theme[]): Theme[] {
-  const families = [...new Set(THEME_INFO.map((t) => t.family))];
-  const isFavorite = (f: Theme) => favorites.includes(f);
-  const shown = families.filter((f) => {
-    if (filter === "favorites") return isFavorite(f);
-    if (filter === "light" || filter === "dark")
-      return variants(f).some((v) => v.scheme === filter);
-    return true;
-  });
-  // Stable sort: the catalog order is kept within each group.
-  return [...shown.filter(isFavorite), ...shown.filter((f) => !isFavorite(f))];
+/** Theme of a family in a mode: its variant, or the only one it has. */
+export function variantIn(family: Theme, scheme: Scheme): Theme {
+  const list = variants(family);
+  return (list.find((v) => v.scheme === scheme) ?? list[0] ?? themeInfo(family)).id;
 }
 
-/** Theme applied by a click on a family's thumbnail: the current theme if it belongs to it,
- *  otherwise the variant of the mode filter, otherwise the one with the same mode as the
- *  current theme, otherwise the first one. */
-export function variantFor(family: Theme, current: Theme, filter: GalleryFilter): Theme {
-  const list = variants(family);
-  if (list.some((v) => v.id === current)) return current;
-  const scheme = filter === "light" || filter === "dark" ? filter : themeInfo(current).scheme;
-  return (list.find((v) => v.scheme === scheme) ?? list[0] ?? themeInfo(family)).id;
+/** Every family, in catalog order. */
+export const FAMILIES: Theme[] = [...new Set(THEME_INFO.map((t) => t.family))];
+
+export interface Gallery {
+  /** One theme per family that has this mode. */
+  matching: Theme[];
+  /** The families that only exist in the other mode: shown apart rather than hidden (#513). */
+  others: Theme[];
+}
+
+/** Gallery of a mode: every family once, favorites first, otherwise in catalog order. */
+export function galleryOf(scheme: Scheme, favorites: Theme[], favoritesOnly = false): Gallery {
+  const isFavorite = (f: Theme) => favorites.includes(f);
+  const rest = favoritesOnly ? [] : FAMILIES.filter((f) => !isFavorite(f));
+  const themes = [...FAMILIES.filter(isFavorite), ...rest].map((f) => variantIn(f, scheme));
+  const matches = (id: Theme) => themeInfo(id).scheme === scheme;
+  return { matching: themes.filter(matches), others: themes.filter((id) => !matches(id)) };
 }
 
 /** Adds or removes a family from the favorites, without changing the order of the others. */

@@ -302,7 +302,7 @@ export function initialView(): {
     import: { name: "import", link: "https://open.spotify.com/playlist/37i9dQZF1DX4UtSsGT1Sbe" },
     search: { name: "search" },
     feed: { name: "feed" },
-    settings: { name: "settings", section: (params.get("tab") as SettingsSection) ?? "appearance" },
+    settings: { name: "settings", section: (params.get("tab") as SettingsSection) ?? "themes" },
   };
   return {
     route: routes[params.get("route") ?? ""] ?? null,

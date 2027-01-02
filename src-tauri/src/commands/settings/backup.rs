@@ -28,7 +28,7 @@ const MAX_LEN: usize = 256 * 1024;
 /// Playback keys tied to the machine: never exported nor imported.
 const PLAYBACK_LOCAL: [&str; 2] = ["audioDevice", "exclusive"];
 /// Desktop-only settings (Android: ignored on import).
-const UI_DESKTOP: [&str; 10] = [
+const UI_DESKTOP: [&str; 11] = [
     "closeAction",
     "discord",
     "zoom",
@@ -37,6 +37,7 @@ const UI_DESKTOP: [&str; 10] = [
     "sidebarCover",
     "lyricsCaption",
     "barSignalPath",
+    "themeOptions",
     "nowPlayingPanel",
     "libraryTree",
 ];
@@ -125,6 +126,7 @@ fn import(
 
     let ui_skip: &[&str] = if desktop { &UI_ANDROID } else { &UI_DESKTOP };
     let mut ui = merge(ui, backup.ui.as_ref(), ui_skip, "ui", &mut report, ui_valid)?;
+    forget_later_choices(&mut ui, backup.ui.as_ref(), &report);
     ui.pins = pins::normalize(ui.pins).map_err(err)?;
     ui.sorts = sorts::normalize(ui.sorts);
     ui.library_tree = ui.library_tree.normalize();
@@ -144,6 +146,20 @@ fn import(
         |_, _| true,
     )?;
     Ok((ui, playback, report))
+}
+
+/// A backup made before the mode and the choices per theme (#513): its theme shows in the variant it names,
+/// and its player bar goes to every theme, instead of staying hidden under what was chosen since.
+fn forget_later_choices(ui: &mut UiSettings, incoming: Option<&Value>, report: &ImportReport) {
+    let applied = |key: &str| report.applied.iter().any(|k| k == &format!("ui.{key}"));
+    let absent = |key: &str| incoming.is_some_and(|v| v.get(key).is_none());
+    if applied("theme") && absent("themeMode") {
+        ui.theme_mode = None;
+    }
+    let common = ["barSignalPath", "showNextTrack", "sidebarCover"];
+    if common.iter().any(|key| applied(key)) && absent("themeOptions") {
+        ui.theme_options.clear();
+    }
 }
 
 /// Checks of the settings commands that the deserialization does not do.
@@ -271,6 +287,7 @@ pub async fn import_settings(
 #[cfg(test)]
 mod tests {
     use super::super::Theme;
+    use super::super::theme_options::{ThemeMode, ThemeOptions};
     use super::*;
 
     const UUID: &str = "1b7a5f3e-2c4d-4e6f-8a9b-0c1d2e3f4a5b";
@@ -278,6 +295,41 @@ mod tests {
     fn backup(ui: Value, playback: Value) -> String {
         serde_json::json!({ "format": FORMAT, "version": 1, "ui": ui, "playback": playback })
             .to_string()
+    }
+
+    #[test]
+    fn an_older_backup_shows_as_it_was() {
+        let ui = UiSettings {
+            theme: Theme::StudioLight,
+            theme_mode: Some(ThemeMode::Light),
+            theme_options: [(Theme::Studio, ThemeOptions::default())].into(),
+            ..UiSettings::default()
+        };
+        let playback = PlaybackSettings::default();
+        let read = |incoming: Value, desktop: bool| {
+            let text = backup(incoming, serde_json::json!({}));
+            import(&text, &ui, &playback, desktop).unwrap().0
+        };
+        let older = serde_json::json!({ "theme": "studio", "showNextTrack": true });
+        let after = read(older.clone(), true);
+        assert_eq!((after.theme, after.theme_mode), (Theme::Studio, None));
+        assert!(after.show_next_track && after.theme_options.is_empty());
+        // A phone ignores the player bar of the backup, and keeps its own choices.
+        assert_eq!(read(older, false).theme_options, ui.theme_options);
+        // Neither the theme nor the bar in it: nothing to forget.
+        let other = read(serde_json::json!({ "zoom": 125 }), true);
+        assert_eq!(other.theme_mode, ui.theme_mode);
+        assert_eq!(other.theme_options, ui.theme_options);
+        // A backup of this version carries its own.
+        let own = read(
+            serde_json::json!({
+                "theme": "studio", "themeMode": "system", "sidebarCover": true,
+                "themeOptions": { "riso": { "sidebarCover": true } },
+            }),
+            true,
+        );
+        assert_eq!(own.theme_mode, Some(ThemeMode::System));
+        assert!(own.theme_options[&Theme::Riso].sidebar_cover && own.theme_options.len() == 1);
     }
 
     #[test]

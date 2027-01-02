@@ -73,6 +73,10 @@ test("starts signed in on home, with the catalog", async () => {
 
 test("a setting changes from the Settings page", async () => {
   await app.keys(["Control", ","]);
+  // Second tab, Display: by its place, its name is still in the language of the machine.
+  const display = await app.$('.settings [role="tab"]:nth-child(2)');
+  await display.waitForClickable();
+  await display.click();
   const english = await app.$('button.language[lang="en"]');
   await english.waitForClickable();
   await english.click();

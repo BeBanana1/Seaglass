@@ -1,0 +1,4 @@
+- Settings: a Themes tab for the gallery and the theme in use, and a Display tab for what goes for the whole app (language, size, animations, lyrics, easter eggs). They replace Appearance (#513).
+- Choose Light, Dark or System above the themes: each one shows in that mode, the theme in use too, and System follows your device. Themes that only exist in the other mode come after (#513).
+- Desktop: each theme keeps its own choice for the signal path and the next track in the player bar, and for the cover in the sidebar. "Apply to all themes" copies them to the others (#513).
+- The colors suggested for the accent are deeper in light themes, where the bright ones could hardly be seen. A color already chosen does not change (#513).

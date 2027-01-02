@@ -1,12 +1,15 @@
 import { type AST, parse } from "svelte/compiler";
 import { describe, expect, it } from "vitest";
+import type { Theme } from "./ipc";
 import {
+  FAMILIES,
   familyOf,
-  galleryFamilies,
+  galleryOf,
   iconFamilyOf,
   THEME_INFO,
+  themeInfo,
   toggleFavorite,
-  variantFor,
+  variantIn,
   variants,
 } from "./themes";
 
@@ -36,57 +39,50 @@ describe("theme catalog", () => {
 
   it("lists the light variant first, also when the dark one came first (#513)", () => {
     expect(variants("studio").map((v) => v.id)).toEqual(["studio-light", "studio"]);
-    for (const family of galleryFamilies("all", [])) {
+    for (const family of FAMILIES) {
       const schemes = variants(family).map((v) => v.scheme);
       if (schemes.length > 1) expect(schemes).toEqual(["light", "dark"]);
     }
   });
 });
 
-describe("galleryFamilies", () => {
-  it("one thumbnail per family, in catalog order", () => {
-    const all = galleryFamilies("all", []);
-    expect(all).toHaveLength(23);
-    expect(all).not.toContain("alloy-dark");
-    expect(all.slice(0, 3)).toEqual(["seaglass", "studio", "atelier"]);
+describe("galleryOf", () => {
+  it("shows every family once, those of the mode first", () => {
+    for (const scheme of ["light", "dark"] as const) {
+      const { matching, others } = galleryOf(scheme, []);
+      const families = [...matching, ...others].map(familyOf);
+      expect(families).toHaveLength(23);
+      expect(new Set(families)).toEqual(new Set(FAMILIES));
+      expect(matching.every((id) => themeInfo(id).scheme === scheme)).toBe(true);
+      expect(others.every((id) => themeInfo(id).scheme !== scheme)).toBe(true);
+      expect(others.every((id) => variants(familyOf(id)).length === 1)).toBe(true);
+    }
+    expect(galleryOf("light", []).matching.slice(0, 2)).toEqual(["studio-light", "atelier"]);
+    expect(galleryOf("dark", []).others).toEqual(["surreal", "solarpunk", "desert"]);
   });
 
   it("puts the favorites first, in catalog order", () => {
-    const all = galleryFamilies("all", ["terminal", "studio"]);
-    expect(all.slice(0, 3)).toEqual(["studio", "terminal", "seaglass"]);
+    const { matching, others } = galleryOf("dark", ["desert", "terminal", "studio"]);
+    expect(matching.slice(0, 3)).toEqual(["studio", "terminal", "seaglass"]);
+    expect(others).toEqual(["desert", "surreal", "solarpunk"]);
   });
 
-  it("filters the favorites", () => {
-    expect(galleryFamilies("favorites", ["alloy", "atelier"])).toEqual(["atelier", "alloy"]);
-    expect(galleryFamilies("favorites", [])).toEqual([]);
-  });
-
-  it("a family with both variants passes both mode filters", () => {
-    const light = galleryFamilies("light", []);
-    const dark = galleryFamilies("dark", []);
-    expect(light).toContain("alloy");
-    expect(dark).toContain("alloy");
-    expect(light).not.toContain("midnight");
-    expect(dark).not.toContain("desert");
+  it("can show the favorites alone", () => {
+    const favorites = ["alloy", "atelier", "midnight"] as Theme[];
+    expect(galleryOf("light", favorites, true)).toEqual({
+      matching: ["atelier", "alloy"],
+      others: ["midnight"],
+    });
+    expect(galleryOf("light", [], true)).toEqual({ matching: [], others: [] });
   });
 });
 
-describe("variantFor", () => {
-  it("keeps the current theme if it is in the family", () => {
-    expect(variantFor("alloy", "alloy-dark", "light")).toBe("alloy-dark");
-  });
-
-  it("follows the mode filter", () => {
-    expect(variantFor("neumorph", "atelier", "dark")).toBe("neumorph-dark");
-  });
-
-  it("otherwise the mode of the current theme", () => {
-    expect(variantFor("alloy", "studio", "all")).toBe("alloy-dark");
-    expect(variantFor("alloy", "atelier", "favorites")).toBe("alloy");
-  });
-
-  it("a theme with no variant stays itself", () => {
-    expect(variantFor("midnight", "atelier", "light")).toBe("midnight");
+describe("variantIn", () => {
+  it("gives the variant of the mode, or the only one", () => {
+    expect(variantIn("neumorph", "dark")).toBe("neumorph-dark");
+    expect(variantIn("studio", "light")).toBe("studio-light");
+    expect(variantIn("midnight", "light")).toBe("midnight");
+    for (const { id, scheme, family } of THEME_INFO) expect(variantIn(family, scheme)).toBe(id);
   });
 });
 

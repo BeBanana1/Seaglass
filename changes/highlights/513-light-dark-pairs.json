@@ -1,14 +1,14 @@
 {
   "theme": "estampe-dark",
-  "action": "go.settings.appearance",
+  "action": "go.settings.themes",
   "en": {
-    "title": "Nine themes by day and by night",
-    "text": "Studio, Atelier, Terminal, Risograph, Bauhaus, Aero, Estampe, Ship Computer and Grand Hotel now come in both light and dark. Choose the variant in Settings › Appearance.",
+    "title": "Themes by day and by night",
+    "text": "Nine themes now come in both light and dark, and Seaglass can switch from one to the other with your device. Each theme also keeps its own settings. It is all in the new tab, Settings › Themes.",
     "button": "Choose a theme"
   },
   "fr": {
-    "title": "Neuf thèmes, de jour comme de nuit",
-    "text": "Studio, Atelier, Terminal, Risographie, Bauhaus, Aéro, Estampe, Ordinateur de bord et Grand hôtel existent désormais en clair et en sombre. La variante se choisit dans Réglages › Apparence.",
+    "title": "Des thèmes de jour comme de nuit",
+    "text": "Neuf thèmes existent désormais en clair et en sombre, et Seaglass peut passer de l'un à l'autre avec votre appareil. Chaque thème garde aussi ses propres réglages. Tout est dans le nouvel onglet Réglages › Thèmes.",
     "button": "Choisir un thème"
   }
 }

@@ -15,6 +15,7 @@ pub mod pins;
 pub mod playback;
 pub mod sorts;
 pub mod system;
+pub mod theme_options;
 pub mod toggles;
 pub mod zoom;
 
@@ -31,6 +32,7 @@ use home_layout::{HomeLayout, SectionPref};
 use library_tree::LibraryTree;
 use pins::Pin;
 use sorts::{ListSort, TrackSort};
+use theme_options::{ThemeMode, ThemeOptionsByFamily};
 use toggles::DefaultOn;
 use zoom::Zoom;
 
@@ -138,6 +140,10 @@ pub enum Theme {
 )]
 pub struct UiSettings {
     pub theme: Theme,
+    /// Light, dark, or the system's mode (#513); never chosen: the one of `theme`.
+    pub theme_mode: Option<ThemeMode>,
+    /// Choices a theme keeps for itself, by family (#513). Desktop.
+    pub theme_options: ThemeOptionsByFamily,
     /// Order and hidden sections of the home page (gitea#21, gitea#22).
     pub home: HomeLayout,
     /// Sidebar shortcuts, in display order (gitea#10).
@@ -181,7 +187,8 @@ pub struct UiSettings {
     pub release_notifications: bool,
     /// Android (#192): hardware volume buttons adjust the linked PC's volume while the app is open.
     pub remote_volume_keys: bool,
-    /// Desktop (#444): the next track under the current one in the player bar. Off by default.
+    /// Desktop (#444): the next track under the current one in the player bar. Off by default. Like the
+    /// two other choices of `ThemeOptions`, for the themes that are not in `theme_options`.
     pub show_next_track: bool,
     /// Desktop (#470): the cover of the current track at the bottom of the sidebar, rather than in the
     /// player bar. Off by default.

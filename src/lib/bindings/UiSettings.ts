@@ -13,9 +13,19 @@ import type { Motion } from "./Motion";
 import type { NowPlayingPanel } from "./NowPlayingPanel";
 import type { Pin } from "./Pin";
 import type { Theme } from "./Theme";
+import type { ThemeMode } from "./ThemeMode";
+import type { ThemeOptions } from "./ThemeOptions";
 import type { Zoom } from "./Zoom";
 
 export type UiSettings = { theme: Theme, 
+/**
+ * Light, dark, or the system's mode (#513); never chosen: the one of `theme`.
+ */
+themeMode: ThemeMode | null, 
+/**
+ * Choices a theme keeps for itself, by family (#513). Desktop.
+ */
+themeOptions: { [key in Theme]?: ThemeOptions }, 
 /**
  * Order and hidden sections of the home page (gitea#21, gitea#22).
  */
@@ -87,7 +97,8 @@ releaseNotifications: boolean,
  */
 remoteVolumeKeys: boolean, 
 /**
- * Desktop (#444): the next track under the current one in the player bar. Off by default.
+ * Desktop (#444): the next track under the current one in the player bar. Off by default. Like the
+ * two other choices of `ThemeOptions`, for the themes that are not in `theme_options`.
  */
 showNextTrack: boolean, 
 /**

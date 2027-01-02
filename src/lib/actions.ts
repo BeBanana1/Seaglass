@@ -97,7 +97,8 @@ function goAction(id: string, label: () => string, route: Route, keywords?: stri
 const LIBRARY_TABS: LibraryTab[] = ["mixes", "albums", "artists", "tracks", "later"];
 /** What each settings tab holds, for a search by the name of a setting. */
 const SETTINGS_KEYWORDS: Record<SettingsSection, string[]> = {
-  appearance: ["theme", "thème", "language", "langue"],
+  themes: ["theme", "thème", "accent", "light", "clair", "dark", "sombre"],
+  display: ["language", "langue", "zoom", "animations", "lyrics", "paroles"],
   playback: ["quality", "qualité", "equalizer", "égaliseur"],
   connections: ["discord", "last.fm", "listenbrainz", "jam", "remote", "télécommande"],
   system: ["shortcuts", "raccourcis", "startup", "démarrage", "notifications"],

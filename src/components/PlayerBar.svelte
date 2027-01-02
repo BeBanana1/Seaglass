@@ -2,7 +2,7 @@
   import { MediaQuery } from "svelte/reactivity";
   import { player } from "../lib/stores/player.svelte";
   import { queue } from "../lib/stores/queue.svelte";
-  import { ui } from "../lib/stores/ui.svelte";
+  import { themeOptions, ui } from "../lib/stores/ui.svelte";
   import { coverSmall, fullTitle } from "../lib/format";
   import { go } from "../lib/stores/nav.svelte";
   import { open, runAction } from "../lib/actions";
@@ -43,13 +43,15 @@
   // On their own: `player.state` changes 4 times per second, these two almost never.
   const repeat = $derived(player.state.repeat);
   const blindTest = $derived(player.state.blindTest);
+  /** Choices of the theme in use (#513). */
+  const options = $derived(themeOptions());
   /** Next track (#444), if the setting shows it. A click on it opens the queue. */
   const next = $derived(
-    signedIn && ui.settings.showNextTrack ? nextInBar(queue.view, repeat, blindTest) : null,
+    signedIn && options.showNextTrack ? nextInBar(queue.view, repeat, blindTest) : null,
   );
 
   // The window is only followed when the full signal path can show (#512): by default, in Studio.
-  const roomFor = $derived(detailedRoom(ui.settings.barSignalPath, ui.settings.theme));
+  const roomFor = $derived(detailedRoom(options.barSignalPath, ui.settings.theme));
   const room = $derived(roomFor ? new MediaQuery(roomFor) : null);
   /** The full signal path rather than its chip. */
   const detailed = $derived(room?.current ?? false);

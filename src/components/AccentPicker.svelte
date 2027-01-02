@@ -1,13 +1,17 @@
-<!-- Accent color (Appearance section of the settings): the theme's own, a suggested color
-     or a free color. Kept for the current theme only (gitea#250): each theme has its own. -->
+<!-- Accent color (Settings › Themes): the theme's own, a free color or a suggested one, bright on a dark
+     theme and deep on a light one (#513). Kept for the current theme only (gitea#250), its light and
+     dark variants apart. -->
 <script lang="ts">
   import { ACCENT_PRESETS } from "../lib/accent";
-  import { currentAccent, setAccent } from "../lib/stores/ui.svelte";
+  import { currentAccent, setAccent, ui } from "../lib/stores/ui.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
+  import { themeInfo } from "../lib/themes";
   import { t } from "../lib/i18n.svelte";
 
   const current = $derived(currentAccent());
-  const custom = $derived(current !== null && !ACCENT_PRESETS.includes(current));
+  const presets = $derived(ACCENT_PRESETS[themeInfo(ui.settings.theme).scheme]);
+  // A color of the other set, chosen before there were two, is a free one: it stays.
+  const custom = $derived(current !== null && !presets.includes(current));
 
   async function choose(accent: string | null) {
     if (accent === current) return;
@@ -34,7 +38,18 @@
   >
     {t.settings.accentTheme}
   </button>
-  {#each ACCENT_PRESETS as color, i (color)}
+  <label class="accent-custom" class:selected={custom} title={t.settings.accentOther}>
+    <input
+      type="color"
+      value={current ?? presets[0]}
+      onchange={onPick}
+      aria-label={t.settings.accentOther}
+    />
+    <span>{custom ? current : t.settings.accentOtherShort}</span>
+  </label>
+  <!-- On a line of their own, the eight together. -->
+  <span class="break"></span>
+  {#each presets as color, i (color)}
     <button
       class="accent-swatch"
       class:selected={current === color}
@@ -46,15 +61,6 @@
       onclick={() => choose(color)}
     ></button>
   {/each}
-  <label class="accent-custom" class:selected={custom} title={t.settings.accentOther}>
-    <input
-      type="color"
-      value={current ?? "#c8ff00"}
-      onchange={onPick}
-      aria-label={t.settings.accentOther}
-    />
-    <span>{custom ? current : t.settings.accentOtherShort}</span>
-  </label>
 </div>
 
 <style>
@@ -62,7 +68,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    /* Twice between the two lines: the break is one too. */
+    gap: 5px 6px;
+  }
+
+  .break {
+    flex-basis: 100%;
   }
 
   .accent-theme,
@@ -70,7 +81,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 34px;
+    height: 32px;
     padding: 0 14px;
     border: 1px solid var(--border);
     border-radius: 999px;
@@ -92,8 +103,8 @@
   }
 
   .accent-swatch {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     background: var(--swatch);
     box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25) inset;
@@ -101,7 +112,7 @@
 
   .accent-swatch.selected {
     outline: 2px solid var(--text);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
 
   .accent-custom {
@@ -129,6 +140,13 @@
 
   .accent-custom span {
     font-family: var(--font-mono);
+  }
+
+  /* Phone: larger under the finger, still the eight on one line. */
+  :global(:root[data-platform="android"]) .accent-swatch {
+    width: min(32px, calc((100% - 42px) / 8));
+    height: auto;
+    aspect-ratio: 1;
   }
 
   :global([data-theme="studio"]) .accent-theme,

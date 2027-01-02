@@ -1,4 +1,4 @@
-// Settings › Appearance: name and description of each theme, in gallery order.
+// Settings › Themes: name and description of each theme, in gallery order.
 
 export const fr = {
   seaglass: {

@@ -32,6 +32,7 @@ import library from "@phosphor-icons/core/assets/regular/books.svg?raw";
 import link from "@phosphor-icons/core/assets/regular/link.svg?raw";
 import lyrics from "@phosphor-icons/core/assets/regular/chat-centered-text.svg?raw";
 import miniPlayer from "@phosphor-icons/core/assets/regular/picture-in-picture.svg?raw";
+import monitor from "@phosphor-icons/core/assets/regular/monitor.svg?raw";
 import moon from "@phosphor-icons/core/assets/regular/moon.svg?raw";
 import more from "@phosphor-icons/core/assets/regular/dots-three.svg?raw";
 import pin from "@phosphor-icons/core/assets/regular/push-pin.svg?raw";
@@ -48,6 +49,7 @@ import shuffle from "@phosphor-icons/core/assets/regular/shuffle.svg?raw";
 import sort from "@phosphor-icons/core/assets/regular/sort-ascending.svg?raw";
 import sparkle from "@phosphor-icons/core/assets/regular/sparkle.svg?raw";
 import star from "@phosphor-icons/core/assets/regular/star.svg?raw";
+import sun from "@phosphor-icons/core/assets/regular/sun.svg?raw";
 import up from "@phosphor-icons/core/assets/regular/caret-up.svg?raw";
 import volume from "@phosphor-icons/core/assets/regular/speaker-high.svg?raw";
 import volumeLow from "@phosphor-icons/core/assets/regular/speaker-low.svg?raw";
@@ -86,6 +88,7 @@ export const regularIcons: RawIconMap = {
   link,
   lyrics,
   miniPlayer,
+  monitor,
   moon,
   more,
   pin,
@@ -102,6 +105,7 @@ export const regularIcons: RawIconMap = {
   sort,
   sparkle,
   star,
+  sun,
   up,
   volume,
   volumeLow,
