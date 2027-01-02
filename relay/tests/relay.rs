@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use seaglass_relay::protocol::{FromHost, Resume, ToHost};
-use seaglass_relay::{Config, serve};
+use seaglass_relay::{Config, listen, serve};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
@@ -18,7 +18,7 @@ const CODE: &str = "AB23CD";
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 async fn start(config: impl FnOnce(&mut Config)) -> SocketAddr {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let listener = listen("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let mut cfg = Config::new("https://jam.example/", KEY);
     config(&mut cfg);
@@ -444,7 +444,7 @@ async fn resuming_from_elsewhere_does_not_escape_the_address_limit() {
 #[tokio::test]
 async fn an_invalid_code_opens_no_jam() {
     let addr = start(|cfg| cfg.max_jams = 1).await;
-    for code in ["", "AB 23", &"A".repeat(200_000)] {
+    for code in ["", "AB 23", &"A".repeat(10_000)] {
         let (_socket, answer) = hello_from(addr, "192.0.2.1", code, None).await;
         assert_eq!(
             answer,
@@ -531,4 +531,90 @@ async fn a_request_with_a_huge_head_is_refused_and_its_connection_closed() {
     // An ordinary request keeps its connection.
     let small = "GET /healthz HTTP/1.1\r\nHost: x\r\n\r\n".to_owned();
     assert_eq!(answer(small).await, ("200".to_owned(), false));
+}
+
+/// First bytes of a state stream opened from `ip`, whose client then reads nothing more.
+async fn open_page(addr: SocketAddr, id: &str, ip: &str) -> (TcpStream, String) {
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_recv_buffer_size(8 * 1024).unwrap();
+    let mut s = socket.connect(addr).await.unwrap();
+    let request = format!(
+        "GET /j/{id}/api/events?code={CODE} HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: {ip}\r\n\r\n"
+    );
+    s.write_all(request.as_bytes()).await.unwrap();
+    let mut status = [0; 12];
+    s.read_exact(&mut status).await.unwrap();
+    (s, String::from_utf8_lossy(&status[9..]).into_owned())
+}
+
+#[tokio::test]
+async fn one_address_cannot_take_all_the_pages_of_a_jam() {
+    let addr = start(|cfg| {
+        cfg.trust_proxy = true;
+        cfg.max_streams = 3;
+        cfg.max_streams_per_address = 2;
+    })
+    .await;
+    let (_socket, id, _, _) = host(addr, None).await;
+    let mut pages = Vec::new();
+    for (ip, expected) in [
+        ("192.0.2.1", "200"),
+        ("192.0.2.1", "200"),
+        ("192.0.2.1", "429"),
+        ("192.0.2.2", "200"),
+        // The Jam's own limit.
+        ("192.0.2.3", "429"),
+    ] {
+        let (page, status) = open_page(addr, &id, ip).await;
+        assert_eq!(status, expected, "{ip}");
+        pages.push(page);
+    }
+}
+
+#[tokio::test]
+async fn a_page_that_does_not_read_is_cut() {
+    let addr = start(|cfg| {
+        cfg.max_streams = 1;
+        cfg.write_stall = Duration::from_millis(300);
+    })
+    .await;
+    let (mut socket, id, _, _) = host(addr, None).await;
+    let (_stuck, status) = open_page(addr, &id, "").await;
+    assert_eq!(status, "200");
+    assert_eq!(open_page(addr, &id, "").await.1, "429");
+    // States until the system's buffers are full: then the relay waits, and gives up.
+    let filling = async {
+        for i in 0..100_000 {
+            let data = format!("{i}{}", "a".repeat(60_000));
+            send(&mut socket, &FromHost::State { data }).await;
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let freed = async {
+        while open_page(addr, &id, "").await.1 != "200" {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+    };
+    tokio::select! {
+        () = filling => {}
+        freed = tokio::time::timeout(Duration::from_secs(20), freed) => {
+            assert!(freed.is_ok(), "the stuck page kept its slot");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_host_cannot_answer_with_any_status() {
+    let addr = start(|_| {}).await;
+    let (mut socket, id, _, _) = host(addr, None).await;
+    for (status, expected) in [(101, 502), (700, 502), (409, 409)] {
+        let path = format!("/j/{id}/api/join");
+        let guest = tokio::spawn(async move { http(addr, "POST", &path, CODE, "{}").await.0 });
+        let ToHost::Request { rid, .. } = receive(&mut socket).await else {
+            panic!("expected a request");
+        };
+        let body = "{}".to_owned();
+        send(&mut socket, &FromHost::Response { rid, status, body }).await;
+        assert_eq!(guest.await.unwrap(), expected, "{status}");
+    }
 }

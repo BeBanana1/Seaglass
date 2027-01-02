@@ -190,7 +190,26 @@ async fn the_phone_reaches_the_computer_through_the_relay() {
         phone.played_track_ids().unwrap()
     );
 
-    // A changed key ("New code", "Link a phone"): the PC refuses, code refused message.
+    // The longest packet a relay passes on (8 MiB before 0.2.11) is refused like any other that
+    // cannot be read: with its envelope, it used to cut the tunnel.
+    let id = &settings.id;
+    let longest = "a".repeat(8 * 1024 * 1024);
+    let head = format!(
+        "POST /d/{id} HTTP/1.1\r\nContent-Length: {}\r\n\r\n",
+        longest.len()
+    );
+    let mut stranger = TcpStream::connect(relay).await.unwrap();
+    stranger.write_all(head.as_bytes()).await.unwrap();
+    stranger.write_all(longest.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    let reading = stranger.read_to_string(&mut answer);
+    tokio::time::timeout(Duration::from_secs(20), reading)
+        .await
+        .expect("the tunnel is cut")
+        .unwrap();
+    assert!(answer.starts_with("HTTP/1.1 403 "), "{answer}");
+
+    // A changed key ("Link a phone"): the PC refuses, code refused message.
     let stale = crate::handoff::Link::parse(&format!("http://127.0.0.1:1/#{CODE}"))
         .unwrap()
         .with_relay(Some(tunnel::RelayRoute {
