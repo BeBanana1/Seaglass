@@ -330,6 +330,18 @@
     --ambient-veil: linear-gradient(180deg, rgb(246 251 250 / 0.76), rgb(246 251 250 / 0.86));
   }
 
+  /* Dark Studio over the cover, its own background (#563): the default veil, made for the shell of
+     Seaglass, left the small text as light as a white cover. The secondary text is denser too, so that
+     the veil still shows the cover. */
+  :global([data-theme="studio"][data-scheme="dark"]) .now-playing:not([data-background]) {
+    --ambient-veil: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 68%, transparent),
+      color-mix(in srgb, var(--bg) 75%, transparent)
+    );
+    --text-muted: color-mix(in srgb, var(--text) 86%, var(--bg));
+  }
+
   /* The blurred cover chosen in a theme that has its own drawing (#530): a veil in the color of its
      page, pushed away from that of the text, and a denser secondary text, so that a white or a black
      cover leaves every text readable. */
