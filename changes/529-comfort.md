@@ -1,0 +1,2 @@
+- Settings › Display has a "Comfort" section: small, normal or large lyrics in "Now playing" (#529).
+- Desktop: compact rows for the track lists, about 60 % more tracks on the screen, and the suggestions, sleep timer and mini player buttons can be taken out of the player bar (Settings › Display, "Comfort"). A running sleep timer always shows (#529).

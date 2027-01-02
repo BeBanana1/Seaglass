@@ -2,7 +2,7 @@
   import { MediaQuery } from "svelte/reactivity";
   import { player } from "../lib/stores/player.svelte";
   import { queue } from "../lib/stores/queue.svelte";
-  import { themeOptions, ui } from "../lib/stores/ui.svelte";
+  import { barButtonShown, themeOptions, ui } from "../lib/stores/ui.svelte";
   import { coverSmall, fullTitle } from "../lib/format";
   import { go } from "../lib/stores/nav.svelte";
   import { open, runAction } from "../lib/actions";
@@ -43,6 +43,8 @@
   // On their own: `player.state` changes 4 times per second, these two almost never.
   const repeat = $derived(player.state.repeat);
   const blindTest = $derived(player.state.blindTest);
+  /** A running timer shows even without its button (#529): it is about to stop the music. */
+  const sleepShown = $derived(barButtonShown("sleepTimer") || !!player.state.sleep);
   /** Choices of the theme in use (#513). */
   const options = $derived(themeOptions());
   /** Next track (#444), if the setting shows it. A click on it opens the queue. */
@@ -140,17 +142,19 @@
         </button>
       {/if}
       <div class="controls">
-        <SuggestionsButton />
-        <SleepTimer />
+        {#if barButtonShown("suggestions")}<SuggestionsButton />{/if}
+        {#if sleepShown}<SleepTimer />{/if}
         <Volume />
-        <button
-          class="toggle mini"
-          onclick={() => runAction("window.mini")}
-          disabled={!signedIn}
-          title={t.player.miniPlayer}
-        >
-          <Icon name="miniPlayer" />
-        </button>
+        {#if barButtonShown("miniPlayer")}
+          <button
+            class="toggle mini"
+            onclick={() => runAction("window.mini")}
+            disabled={!signedIn}
+            title={t.player.miniPlayer}
+          >
+            <Icon name="miniPlayer" />
+          </button>
+        {/if}
         <button
           class="toggle"
           class:on={queueOpen}

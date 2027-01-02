@@ -2,17 +2,20 @@
 
 import {
   commands,
+  type BarButton,
   type CloseAction,
   type ContentFilter,
   type GlobalShortcuts,
   type HomeSection,
   type LibraryTree,
+  type LyricsSize,
   type Motion,
   type NowPlayingPanel,
   type Pin,
   type Theme,
   type ThemeMode,
   type ThemeOptions,
+  type TrackRows,
   type TrackSort,
   type UiSettings,
 } from "../ipc";
@@ -76,6 +79,9 @@ export const ui = $state<{
     icons: "theme",
     nowPlayingPanel: null,
     libraryTree: { open: false, playlists: false, folders: [] },
+    trackRows: "normal",
+    lyricsSize: "normal",
+    hiddenBarButtons: [],
   },
   nowPlayingPanel: null,
   systemDark: systemDark?.matches ?? false,
@@ -87,6 +93,17 @@ export const MOTIONS: Motion[] = ["system", "reduced", "full"];
 function applyMotion() {
   const reduced = motionReduced(ui.settings.motion, reducedMotion?.matches ?? false);
   document.documentElement.dataset.motion = reduced ? "reduced" : "full";
+}
+
+/** Comfort options (#529), read by the styles of `TrackRow` and `Lyrics`. */
+function applyComfort() {
+  const { dataset } = document.documentElement;
+  const { trackRows, lyricsSize } = ui.settings;
+  // A lower row is hard to touch: never on a phone.
+  if (trackRows === "normal" || platform.mobile) delete dataset.trackRows;
+  else dataset.trackRows = trackRows;
+  if (lyricsSize === "normal") delete dataset.lyricsSize;
+  else dataset.lyricsSize = lyricsSize;
 }
 
 /** Color of the current cover, `null` without a track or a color. */
@@ -126,6 +143,7 @@ function apply() {
   if (controls === "theme") delete root.dataset.controls;
   else root.dataset.controls = controls;
   applyMotion();
+  applyComfort();
   applyAccent();
 }
 
@@ -394,6 +412,32 @@ export function setEasterEggs(easterEggs: boolean) {
 /** The current line of the lyrics above the player bar (#474, desktop). */
 export function setLyricsCaption(lyricsCaption: boolean) {
   return updateUiSettings({ lyricsCaption });
+}
+
+/** Choices offered for the rows of the track lists (#529, desktop). */
+export const TRACK_ROWS: TrackRows[] = ["normal", "compact"];
+
+export async function setTrackRows(trackRows: TrackRows) {
+  if (trackRows === ui.settings.trackRows) return;
+  await updateUiSettings({ trackRows }, applyComfort);
+}
+
+/** Choices offered for the lyrics of "Now playing" (#529). */
+export const LYRICS_SIZES: LyricsSize[] = ["small", "normal", "large"];
+
+export async function setLyricsSize(lyricsSize: LyricsSize) {
+  if (lyricsSize === ui.settings.lyricsSize) return;
+  await updateUiSettings({ lyricsSize }, applyComfort);
+}
+
+/** Buttons the player bar can do without (#529, desktop), in its order. */
+export const BAR_BUTTONS: BarButton[] = ["suggestions", "sleepTimer", "miniPlayer"];
+
+export const barButtonShown = (button: BarButton) => !ui.settings.hiddenBarButtons.includes(button);
+
+export function setBarButtonShown(button: BarButton, shown: boolean) {
+  const others = ui.settings.hiddenBarButtons.filter((b) => b !== button);
+  return updateUiSettings({ hiddenBarButtons: shown ? others : [...others, button] });
 }
 
 /** Opens or closes the panels of "Now playing", which come back at the next launch (#473, desktop).

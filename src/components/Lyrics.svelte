@@ -130,6 +130,16 @@
 </div>
 
 <style>
+  /* Size chosen in Settings › Display (#529): a factor, so that a theme keeps its own proportions. The
+     mini player's three rows have fixed sizes, below. */
+  :global(:root[data-lyrics-size="small"]) .lyrics {
+    --lyrics-scale: 0.8;
+  }
+
+  :global(:root[data-lyrics-size="large"]) .lyrics {
+    --lyrics-scale: 1.5;
+  }
+
   /* Fills the panel (flex column) under its title. */
   .lyrics {
     display: flex;
@@ -160,10 +170,11 @@
     padding: 6px 8px;
     border-radius: 8px;
     font-family: var(--display-family);
-    font-size: 20px;
+    font-size: calc(20px * var(--lyrics-scale, 1));
     font-weight: 600;
     line-height: 1.35;
     text-align: start;
+    overflow-wrap: break-word;
     color: var(--text-muted);
     opacity: 0.45;
     transition:
@@ -193,13 +204,13 @@
   }
 
   .lyrics-line.gap {
-    font-size: 16px;
+    font-size: calc(16px * var(--lyrics-scale, 1));
   }
 
   .lyrics-plain {
     margin: 0;
     padding: 2px 8px;
-    font-size: 16px;
+    font-size: calc(16px * var(--lyrics-scale, 1));
     line-height: 1.5;
   }
 
@@ -220,7 +231,7 @@
 
   :global([data-theme="studio"]) .lyrics-line {
     border-radius: 0;
-    font-size: 18px;
+    font-size: calc(18px * var(--lyrics-scale, 1));
   }
 
   :global([data-theme="atelier"]) .lyrics-line {
