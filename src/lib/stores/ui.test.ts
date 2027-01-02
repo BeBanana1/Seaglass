@@ -380,16 +380,22 @@ describe("light, dark or the device's mode (#513)", () => {
     expect(mocks.setUiSettings).not.toHaveBeenCalled();
   });
 
-  it("keeps the variant of the device when a save is refused after a failed launch (#540)", async () => {
-    device.matches = ui.systemDark = true;
-    const saved: UiSettings = { ...ui.settings, theme: "studio-light", themeMode: "system" };
-    mocks.uiSettings.mockRejectedValueOnce("locked");
-    await initUi();
-    mocks.uiSettings.mockResolvedValueOnce(saved);
-    mocks.setUiSettings.mockRejectedValueOnce("full");
-    await expect(updateUiSettings({ themeMode: "light" })).rejects.toBe("full");
-    expect(ui.settings).toMatchObject({ theme: "studio", themeMode: "system" });
-  });
+  it.each<[string, Partial<UiSettings>]>([
+    ["the mode", { themeMode: "light" }],
+    ["the theme and the mode", { theme: "cyberpunk", themeMode: "dark" }],
+  ])(
+    "keeps the device's variant when %s is refused after a failed launch (#540)",
+    async (_, change) => {
+      device.matches = ui.systemDark = true;
+      const saved: UiSettings = { ...ui.settings, theme: "studio-light", themeMode: "system" };
+      mocks.uiSettings.mockRejectedValueOnce("locked");
+      await initUi();
+      mocks.uiSettings.mockResolvedValueOnce(saved);
+      mocks.setUiSettings.mockRejectedValueOnce("full");
+      await expect(updateUiSettings(change)).rejects.toBe("full");
+      expect(ui.settings).toMatchObject({ theme: "studio", themeMode: "system" });
+    },
+  );
 
   it("does not follow the device once light or dark is chosen", async () => {
     mocks.uiSettings.mockResolvedValueOnce({ ...ui.settings, themeMode: "dark" });

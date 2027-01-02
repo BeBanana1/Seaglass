@@ -421,7 +421,7 @@
     color: var(--text-muted);
   }
 
-  .drive-tile-play:active,
+  .drive-tile-play:active:not(:disabled),
   .drive-tile-open:active {
     background: var(--bg-hover);
   }

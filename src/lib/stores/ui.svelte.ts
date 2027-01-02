@@ -199,8 +199,7 @@ export function updateUiSettings(change: Partial<UiSettings>, reapply?: () => vo
       // The mode alone was sent, and the settings just read took its variant: back to the theme read,
       // unless another one was picked meanwhile.
       if (read && latestGen.themeMode === gen && (latestGen.theme ?? 0) < gen) {
-        // In the mode saved with it, as shown before (#540).
-        undone.theme = inMode(read).theme;
+        undone.theme = read.theme;
       }
       for (const key of keys) {
         if (latestGen[key] === gen) {
@@ -238,7 +237,8 @@ function rebase(base: unknown, mine: unknown, saved: unknown): unknown {
  *  cannot be read. */
 async function readAgain(): Promise<UiSettings | null> {
   if (!unread) return null;
-  const read = await commands.uiSettings();
+  // In the mode saved with it: what a refused save goes back to is what would have shown (#540).
+  const read = inMode(await commands.uiSettings());
   unread = false;
   const changed = Object.keys(pendingBase) as (keyof UiSettings)[];
   const kept = Object.fromEntries(
