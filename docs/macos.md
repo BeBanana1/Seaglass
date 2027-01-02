@@ -7,7 +7,7 @@ Status: released since 0.7.0, for Apple silicon, as a disk image that updates it
 | Area | macOS | State |
 |---|---|---|
 | Audio output | `--ao=coreaudio`, `coreaudio/` entries of mpv's device list (`mpv/device.rs`) | a FLAC track (16-bit / 44.1 kHz, shared) played by a tester; choosing a device not tried |
-| Default device name | unknown (`system_default_id` returns `None`), as on Linux | as is |
+| Default device name | its CoreAudio UID (`mpv/coreaudio.rs`, #547), which also gives the pause on unplug and the settings per device with "System default" (see "Default output device") | read in the CI; no device unplugged nor changed by hand |
 | Exclusive mode | on a device chosen in Settings only (see "Exclusive mode") | tried in the CI on virtual devices; no DAC, nobody has listened to it |
 | mpv | bundled in `Contents/Helpers/mpv/` (see below); `PATH` otherwise, enough from a terminal only: an app opened from the Finder does not have Homebrew's folder there | tried in the CI |
 | Stopping mpv on a crash | mpv quits when the connection held by the app closes (`mpv/lifeline.rs`): neither Job Object nor `prctl` here | tried in the CI (`kill -9`) |
@@ -59,6 +59,14 @@ Other apps are not silenced as on Windows: macOS sends their sound to its new de
 `cargo test live_exclusive -- --ignored --nocapture` tries both on a real device (`SEAGLASS_TEST_DEVICE`, e.g. `coreaudio/BuiltInSpeakerDevice`; `SEAGLASS_MPV_PATH` for the bundled mpv). On GitHub's machines, `NullAudioDevice_UID` cannot be opened by mpv, and Apple's virtual device only takes 48 and 96 kHz.
 
 **Known limits**: some DACs refuse 24 bits in this mode, mpv not knowing their format ([mpv#4478](https://github.com/mpv-player/mpv/issues/4478)): playback stops with the error message. mpv writes 32-bit floats when the device mixes, which hold 24 bits exactly; it does not say what depth the device itself was set to, so a 16-bit DAC would still be shown as bit-perfect. To try with a tester: the built-in speakers, headphones, a DAC.
+
+## Default output device
+
+`mpv/coreaudio.rs` (#547) asks CoreAudio for the default output and its UID, which mpv puts after `coreaudio/`. Two functions declared by hand rather than `objc2-core-audio`, which would be a new crate for them.
+
+mpv listens to `kAudioHardwarePropertyDefaultOutputDevice` and moves to the new output, but the app does not hear of it: an observed property is only sent when its value changes (`player/client.c`, mpv 0.41), and `audio-device-list` stays the same when another output is chosen with the same devices. The app listens to CoreAudio itself (`Event::DefaultDevice`), otherwise the name would be out of date and the settings per device would go to the wrong one. It waits 500 ms before telling the player: when a device is unplugged, mpv's new list has to come first, since that is what pauses playback.
+
+To try with a tester: headphones unplugged and AirPods put away with "System default" (playback pauses), another output chosen in Control Center (the signal path follows).
 
 ## The bundled mpv
 
@@ -116,7 +124,7 @@ Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key
 
 **So a Mac is only asked for what needs one.** The `macos` job of `ci.yml` runs on a pull request that touches (`scripts/ci-changes.sh`):
 
-- a Rust file that names macOS (`target_os = "macos"`, `target_vendor`…), before or after the change, or one only compiled there (`mpv/lifeline.rs`, `integrations/menu_bar.rs`, `media_center/`, `notify/center.rs`): **a new module only compiled for macOS is to be added to that list**;
+- a Rust file that names macOS (`target_os = "macos"`, `target_vendor`…), before or after the change, or one only compiled there (`mpv/lifeline.rs`, `mpv/coreaudio.rs`, `integrations/menu_bar.rs`, `media_center/`, `notify/center.rs`): **a new module only compiled for macOS is to be added to that list**;
 - the dependencies (`Cargo.toml`, `Cargo.lock`; not a release's version number), `build.rs`, the bundle's settings;
 - what the job itself does (not its condition).
 
@@ -126,7 +134,7 @@ Not on a push to `main`, whose pull request has already asked. Of 99 pull reques
 
 - **`hardenedRuntime` is off**: Tauri turns it on by default, and it refuses libraries that are not signed by the same team. An ad hoc signature has no team: mpv could not load its own. To turn back on with a paid certificate, which notarization needs, signing mpv's libraries with it too.
 - **The Keychain knows an app by its signature**: an ad hoc one changes with every build, so macOS may ask for the session password again after an update. To check with a tester.
-- **A socket path is limited to 103 bytes** (104 with its final zero; 108 on Linux). The temporary folder, `/var/folders/<2>/<30>/T/`, takes 49, and `seaglass-mpv-<pid>-<seq>-<32 hex>.sock` 58 more: mpv could not have created it. Hence `sg-` as `PIPE_PREFIX` on macOS, checked by `socket_path_is_short_enough`, which opens a real socket. That makes 97 bytes with a 5-digit pid, so 6 to spare: a longer `TMPDIR` or `XDG_RUNTIME_DIR` would not fit. If it ever happens, writing the random part in base64url (22 characters instead of 32) frees 10 without losing entropy.
+- **A socket path is limited to 103 bytes** (104 with its final zero; 108 on Linux), and mpv's `ipc-unix.c` wants one less: 102 (106 on Linux), `MAX_SOCKET_PATH`. The temporary folder, `/var/folders/<2>/<30>/T/`, takes 49, and `seaglass-mpv-<pid>-<seq>-<32 hex>.sock` 58 more: mpv could not have created it. Hence `sg-` as `PIPE_PREFIX` on macOS, and the 128 random bits in base64url (22 characters, #547): 87 bytes with a 5-digit pid. With a longer `TMPDIR` or `XDG_RUNTIME_DIR`, the socket goes to `/tmp` (`socket_path`). `socket_path_is_short_enough` opens a real one.
 - **`not(windows)` often meant Linux**: the operating system reported to TIDAL's play log, the platform of the version log, the credential store named in errors. New code says `target_os = "linux"` when it means Linux.
 - **The page is invisible to System Events at first**: WebKit turns accessibility on when something first asks for it (`enableAccessibilityIfNecessary` in its `WebViewImpl.mm`), and gives an empty page until its web process has answered. A script that looks for a button of the page asks again until it is there (`scripts/macos-update-test.sh`).
 

@@ -94,6 +94,8 @@ impl MpvEngine {
         };
         let link = Arc::new(Link::new(handle, Arc::clone(process)));
         let watching = Arc::clone(&link);
+        #[cfg(target_os = "macos")]
+        let default_device = tokio::spawn(follow_default_device(events.clone()));
         tokio::spawn(async move {
             while let Some(ev) = raw_rx.recv().await {
                 watching.follow(&ev).await;
@@ -103,8 +105,28 @@ impl MpvEngine {
                     break;
                 }
             }
+            #[cfg(target_os = "macos")]
+            default_device.abort();
         });
         Ok(Self(link))
+    }
+}
+
+/// Tells the actor that macOS has another default output (#547). mpv hears of it too, but only
+/// sends `audio-device-list` when its value changes, and the same devices are still listed.
+#[cfg(target_os = "macos")]
+async fn follow_default_device(events: mpsc::Sender<Event>) {
+    /// When a device is unplugged, macOS changes the default output at the same time: mpv's new
+    /// list has to reach the actor first, which pauses if the device in use is no longer there.
+    const SETTLE: Duration = Duration::from_millis(500);
+
+    let mut changes = super::coreaudio::default_output_changes();
+    while changes.changed().await.is_ok() {
+        tokio::time::sleep(SETTLE).await;
+        changes.mark_unchanged();
+        if events.send(Event::DefaultDevice).await.is_err() {
+            break;
+        }
     }
 }
 

@@ -32,10 +32,10 @@ export const fr: Overrides<Dict> = {
     closeActionNotes: { tray: "La musique continue ; ⌘Q quitte l'app." },
     shortcutNeedsModifier: "Ajoutez ⌃, ⌥ ou ⌘.",
     zoomHint: "Agrandit ou réduit tout l'affichage. Raccourcis : ⌘+, ⌘- et ⌘0.",
-    // Not for the system's default output, whose name is unknown.
     deviceProfilesHint:
-      "Volume, normalisation et mode exclusif sont retenus pour chaque périphérique choisi " +
-      "ci-dessus (DAC, casque, enceintes) et reviennent quand il redevient la sortie.",
+      "Volume, normalisation et mode exclusif sont retenus pour chaque périphérique (DAC, " +
+      "casque, enceintes) et reviennent quand il redevient la sortie, y compris en sortie par " +
+      "défaut quand macOS en change.",
     exclusiveHint:
       "Seaglass réserve ce périphérique et le règle sur la fréquence du titre, sans passer par " +
       "le mixeur de macOS : le flux arrive intact si le périphérique accepte son format. Pendant " +
@@ -81,8 +81,9 @@ export const en: Overrides<Dict> = {
     shortcutNeedsModifier: "Add ⌃, ⌥ or ⌘.",
     zoomHint: "Enlarges or shrinks the whole display. Shortcuts: ⌘+, ⌘- and ⌘0.",
     deviceProfilesHint:
-      "Volume, normalization and exclusive mode are remembered for each device chosen above " +
-      "(DAC, headphones, speakers) and come back when it is the output again.",
+      "Volume, normalization and exclusive mode are remembered for each device (DAC, " +
+      "headphones, speakers) and come back when it is the output again, including on the " +
+      "default output when macOS switches it.",
     exclusiveHint:
       "Seaglass reserves this device and sets it to the rate of the track, bypassing the macOS " +
       "mixer: the stream arrives untouched if the device accepts its format. Meanwhile, macOS " +

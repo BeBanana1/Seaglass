@@ -24,13 +24,17 @@ const BUNDLED_MPV: &str = "mpv";
 #[cfg(target_os = "macos")]
 const BUNDLED_MPV: &str = "../Helpers/mpv/mpv";
 
-/// Start of the pipe's or socket's name. macOS (#371) refuses a socket path over 103 bytes, and
-/// its per-user temporary folder (`/var/folders/…/T/`) already takes 49: a longer prefix would
-/// not fit next to the process id and the random part.
+/// Start of the pipe's or socket's name, short on macOS (#371) to fit in [`MAX_SOCKET_PATH`]: its
+/// per-user temporary folder (`/var/folders/…/T/`) already takes 49 bytes.
 #[cfg(not(target_os = "macos"))]
 const PIPE_PREFIX: &str = "seaglass-mpv-";
 #[cfg(target_os = "macos")]
 const PIPE_PREFIX: &str = "sg-";
+
+/// Longest socket path, in bytes, that mpv accepts (`ipc-unix.c`): one less than the system, whose
+/// field holds 104 bytes on macOS and 108 on Linux, final zero included.
+#[cfg(not(windows))]
+const MAX_SOCKET_PATH: usize = if cfg!(target_os = "macos") { 102 } else { 106 };
 
 static PIPE_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -38,11 +42,16 @@ static PIPE_SEQ: AtomicU64 = AtomicU64::new(0);
 /// with a closing pipe/socket, and another process cannot predict the path.
 fn new_pipe_id() -> String {
     let seq = PIPE_SEQ.fetch_add(1, Ordering::Relaxed);
-    format!(
-        "{}-{seq}-{}",
-        std::process::id(),
-        super::serve::random_token()
-    )
+    // A socket path is short of room (#547): 22 characters instead of 32. Not for Windows' pipes,
+    // whose names ignore the case.
+    #[cfg(not(windows))]
+    let random = {
+        use base64::Engine as _;
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(rand::random::<[u8; 16]>())
+    };
+    #[cfg(windows)]
+    let random = super::serve::random_token();
+    format!("{}-{seq}-{random}", std::process::id())
 }
 
 /// Fresh IPC pipe path for one mpv launch, shared by `spawn` and `ipc::connect`.
@@ -58,9 +67,20 @@ pub fn new_pipe_name() -> String {
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);
-    dir.join(format!("{PIPE_PREFIX}{}.sock", new_pipe_id()))
+    socket_path(&dir, &format!("{PIPE_PREFIX}{}.sock", new_pipe_id()))
         .to_string_lossy()
         .into_owned()
+}
+
+/// `name` in `dir`, or in `/tmp` if the path would be too long (#547): a custom `TMPDIR`.
+#[cfg(not(windows))]
+fn socket_path(dir: &Path, name: &str) -> PathBuf {
+    let path = dir.join(name);
+    if path.as_os_str().len() <= MAX_SOCKET_PATH {
+        path
+    } else {
+        Path::new("/tmp").join(name)
+    }
 }
 
 /// `SEAGLASS_MPV_PATH`, otherwise the mpv installed with the app. On Windows, the fallback
@@ -403,7 +423,9 @@ mod tests {
         assert_ne!(a, b);
         let pid = std::process::id().to_string();
         let suffix = a.split(&format!("{PIPE_PREFIX}{pid}-")).nth(1).unwrap();
-        assert!(suffix.len() >= 34, "{a}");
+        // Sequence number, dash, then 128 bits: in base64url, or in hexadecimal on Windows.
+        let random = if cfg!(windows) { 32 } else { 22 };
+        assert!(suffix.len() >= 2 + random, "{a}");
     }
 
     /// The system accepts the path: too long, mpv could not create its socket (#371).
@@ -414,5 +436,20 @@ mod tests {
         let socket = std::os::unix::net::UnixListener::bind(&path);
         let _ = std::fs::remove_file(&path);
         assert!(socket.is_ok(), "{path} ({} bytes): {socket:?}", path.len());
+        assert!(path.len() <= MAX_SOCKET_PATH, "{path}");
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn a_folder_too_long_for_a_socket_is_left_for_tmp() {
+        let name = "sg-1-0-x.sock";
+        let longest = format!("/{}", "a".repeat(MAX_SOCKET_PATH - name.len() - 2));
+        let path = socket_path(Path::new(&longest), name);
+        assert_eq!(path.as_os_str().len(), MAX_SOCKET_PATH);
+        assert!(path.starts_with(&longest));
+        assert_eq!(
+            socket_path(Path::new(&format!("{longest}a")), name),
+            Path::new("/tmp").join(name)
+        );
     }
 }

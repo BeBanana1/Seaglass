@@ -126,6 +126,14 @@ impl Output {
         lost
     }
 
+    /// Another default device, with the same list (#547). Returns `false` if it is the one already
+    /// known. Unlike a new list, it says nothing of a device that refused to open.
+    fn set_system_default(&mut self, system_default: Option<String>) -> bool {
+        let changed = self.system_default != system_default;
+        self.system_default = system_default;
+        changed
+    }
+
     /// Recomputes the device to ask for. Returns the new value of `audio-device` if it
     /// changes, and the switch to fallback (`Some(true)`) or its end (`Some(false)`).
     fn update(&mut self) -> (Option<String>, Option<bool>) {
@@ -176,18 +184,18 @@ impl Output {
     }
 }
 
+async fn system_default() -> Option<String> {
+    tokio::task::spawn_blocking(device::system_default_id)
+        .await
+        .ok()
+        .flatten()
+}
+
 impl Player {
-    /// New list from mpv (startup, plugging, change of the default device).
+    /// New list from mpv (startup, plugging).
     pub(super) async fn on_device_list(&mut self, list: Vec<AudioDevice>) {
-        let system_default = tokio::task::spawn_blocking(device::system_default_id)
-            .await
-            .ok()
-            .flatten();
-        let lost = self.output.set_list(list, system_default);
-        let devices = self.output.devices();
-        if let Err(e) = self.outlet.emit("audio-devices", &devices) {
-            tracing::warn!("cannot emit audio-devices: {e}");
-        }
+        let lost = self.output.set_list(list, system_default().await);
+        self.emit_devices();
         // Unplugged during playback (gitea#348), or just before it (#455): pause before
         // switching the output, so that nothing comes out of the speakers; this toast replaces
         // the fallback one.
@@ -204,6 +212,21 @@ impl Player {
                 );
             }
             _ => self.apply_output_device(true).await,
+        }
+    }
+
+    /// The system has another default device: its name in the signal path, and its own settings if
+    /// it is the one in use (#547).
+    pub(super) async fn on_default_device(&mut self) {
+        if self.output.set_system_default(system_default().await) {
+            self.emit_devices();
+            self.apply_output_device(false).await;
+        }
+    }
+
+    fn emit_devices(&self) {
+        if let Err(e) = self.outlet.emit("audio-devices", self.output.devices()) {
+            tracing::warn!("cannot emit audio-devices: {e}");
         }
     }
 
@@ -370,6 +393,29 @@ mod tests {
         let mut out = Output::new(None);
         assert_eq!(out.set_list(both(), None), None);
         assert_eq!(out.set_list(vec![speakers()], None), None);
+    }
+
+    /// Another default device chosen in the system, the same ones listed (#547).
+    #[test]
+    fn default_device_changes_without_a_new_list() {
+        let both = || vec![dev(SPEAKERS, "Haut-parleurs"), dev(DAC, "DAC USB")];
+        let mut out = Output::new(None);
+        out.set_list(both(), Some(DAC.into()));
+        assert!(!out.set_system_default(Some(DAC.into())), "already known");
+        assert!(out.set_system_default(Some(SPEAKERS.into())));
+        assert_eq!(out.update(), (None, None), "mpv follows it on its own");
+        assert_eq!(out.describe().name.as_deref(), Some("Haut-parleurs"));
+        // The DAC is not the one in use anymore: unplugging it pauses nothing.
+        let speakers = vec![dev(SPEAKERS, "Haut-parleurs")];
+        assert_eq!(out.set_list(speakers, Some(SPEAKERS.into())), None);
+
+        // A chosen device that refused to open is not tried again for that.
+        let mut out = Output::new(Some(dev(DAC, "DAC")));
+        out.set_list(both(), Some(SPEAKERS.into()));
+        out.unusable = Some(DAC.into());
+        assert_eq!(out.update(), (Some(AUTO.into()), Some(true)));
+        assert!(out.set_system_default(Some(DAC.into())));
+        assert_eq!(out.update(), (None, None));
     }
 
     #[test]

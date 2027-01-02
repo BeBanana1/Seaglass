@@ -58,7 +58,7 @@ macos_job() {
 }
 
 # Whole modules only compiled for macOS do not name it: their parent does.
-macos_files='^src-tauri/(build\.rs|Info\.plist|tauri(\.macos)?\.conf\.json|\.cargo/.*|src/(mpv/lifeline\.rs|integrations/(menu_bar\.rs|media_center/.*|notify/center\.rs)))$'
+macos_files='^src-tauri/(build\.rs|Info\.plist|tauri(\.macos)?\.conf\.json|\.cargo/.*|src/(mpv/(lifeline|coreaudio)\.rs|integrations/(menu_bar\.rs|media_center/.*|notify/center\.rs)))$'
 macos=false
 if grep -qE "$macos_files" <<<"$files" || macos_code || dependencies ||
   [[ "$(macos_job "$base")" != "$(macos_job "$head")" ]]; then
