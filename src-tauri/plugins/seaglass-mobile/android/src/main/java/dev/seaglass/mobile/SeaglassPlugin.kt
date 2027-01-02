@@ -35,6 +35,12 @@ class ChannelArgs {
     lateinit var channel: Channel
 }
 
+@InvokeArg
+class EngineStartArgs {
+    lateinit var channel: Channel
+    var exclusive: Boolean = false
+}
+
 /** An operation of `engine::Op` (fields depend on `op`), read by `Bridge`. */
 class EngineArgs {
     lateinit var op: String
@@ -208,10 +214,10 @@ class SeaglassPlugin(private val first: Activity) : Plugin(first) {
     /** Creates the player (once per process) and sends its events back on `channel`. */
     @Command
     fun engineStart(invoke: Invoke) {
-        val args = invoke.parseArgs(ChannelArgs::class.java)
+        val args = invoke.parseArgs(EngineStartArgs::class.java)
         val context = first.applicationContext
         Playback.onMain {
-            Playback.start(context, args.channel)
+            Playback.start(context, args.channel, args.exclusive)
             invoke.resolve()
         }
     }

@@ -98,9 +98,13 @@ object Bridge {
             LinkHandling.openSettings(appContext())
             null
         }
-        // Android Auto's library (#204): completes requests waiting in `CarLibrary` and relays refreshes.
+        // Android Auto's library (#204, #549): completes requests waiting in `CarLibrary` and relays refreshes.
         "browseResult" -> {
             CarLibrary.complete(appContext(), args)
+            null
+        }
+        "carSearchResult" -> {
+            CarLibrary.completeSearch(appContext(), args)
             null
         }
         "carPlayResult" -> {

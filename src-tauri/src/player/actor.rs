@@ -200,7 +200,9 @@ pub fn spawn(
             .unwrap_or_else(|_| (PlaybackSettings::default(), Vec::new(), Ok(None), Ok(None)));
         let output = Output::new(settings.audio_device.clone());
         let exclusive_support = ExclusiveSupport::here();
-        let exclusive = settings.exclusive && exclusive_support.allows(output.applied());
+        let exclusive = settings.exclusive
+            && (exclusive_support.allows(output.applied())
+                || exclusive_support == ExclusiveSupport::UsbDac);
         let mut engine = launch
             .start(
                 settings.cache_size,

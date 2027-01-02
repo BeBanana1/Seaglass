@@ -306,6 +306,13 @@ describe("signalVerdict", () => {
         reasonMono: true,
       },
     );
+    // Android 14+ USB DAC bit-perfect detail (#549).
+    platform.mobile = true;
+    expect(signalVerdict(hires, out(96000), full, null, true)).toMatchObject({
+      tone: "ok",
+      label: "Bit-perfect",
+      detail: "Media3 transmet sans conversion, en mode bit-perfect sur le DAC USB",
+    });
   });
 
   it("flags the equalizer, in exclusive mode too, except when muted (gitea#428)", () => {

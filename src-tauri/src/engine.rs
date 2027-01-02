@@ -165,6 +165,13 @@ pub enum Event {
     /// stays the same.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     DefaultDevice,
+    /// Android 14+ (#549): USB DAC bit-perfect state when the AudioTrack opens or switches.
+    #[cfg_attr(desktop, allow(dead_code))]
+    UsbBitPerfect {
+        active: bool,
+        device: Option<String>,
+        format: Option<AudioParams>,
+    },
     /// The engine stopped (process ended or crashed).
     Stopped,
 }

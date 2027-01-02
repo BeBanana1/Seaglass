@@ -60,6 +60,34 @@ pub fn system_language() -> Result<String, String> {
     .map_err(|e| e.to_string())
 }
 
+/// Android API level (`Build.VERSION.SDK_INT`), cached for the process. Returns `0` on failure.
+pub fn sdk_int() -> i32 {
+    static SDK: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
+    *SDK.get_or_init(|| {
+        use jni::{jni_sig, jni_str};
+
+        let ctx = ndk_context::android_context();
+        if ctx.vm().is_null() {
+            tracing::warn!("Android JVM unavailable when reading SDK_INT");
+            return 0;
+        }
+        // SAFETY: JVM pointer checked non-null, set by tao at launch.
+        let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) };
+        vm.attach_current_thread(|env| -> jni::errors::Result<i32> {
+            env.get_static_field(
+                jni_str!("android/os/Build$VERSION"),
+                jni_str!("SDK_INT"),
+                jni_sig!("I"),
+            )?
+            .i()
+        })
+        .unwrap_or_else(|e| {
+            tracing::warn!("could not read Android SDK_INT: {e}");
+            0
+        })
+    })
+}
+
 /// Moment when the activity was destroyed (app swiped away from the recents): the window
 /// has to be recreated.
 static WINDOW_LOST: Mutex<Option<Instant>> = Mutex::new(None);

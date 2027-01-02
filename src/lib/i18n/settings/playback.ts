@@ -56,6 +56,11 @@ export const fr = {
   exclusiveNeedsDevice:
     "Choisissez d'abord un périphérique ci-dessus : ce mode ne peut pas suivre la sortie par " +
     "défaut du système.",
+  usbBitPerfect: "Sortie bit-perfect sur DAC USB",
+  usbBitPerfectHint:
+    "Sur Android 14 et plus, envoie le flux sans mixage ni rééchantillonnage lorsqu'un DAC USB " +
+    "compatible est branché. La normalisation est suspendue tant que le mode est actif ; les " +
+    "haut-parleurs et le Bluetooth restent inchangés.",
   systemDefault: "Par défaut du système",
   deviceUnplugged: "débranché",
   devicesLoading: "Recherche des périphériques…",
@@ -192,6 +197,11 @@ export const en: typeof fr = {
     "playback, and normalization is suspended.",
   exclusiveNeedsDevice:
     "Choose a device above first: this mode cannot follow the system's default output.",
+  usbBitPerfect: "Bit-perfect USB DAC output",
+  usbBitPerfectHint:
+    "On Android 14 and later, sends the stream without mixing or resampling when a compatible " +
+    "USB DAC is connected. Normalization is suspended while active; speakers and Bluetooth are " +
+    "unaffected.",
   systemDefault: "System default",
   deviceUnplugged: "unplugged",
   devicesLoading: "Looking for devices…",

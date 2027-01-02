@@ -3,4 +3,4 @@
 /**
  * Outputs the engine can open in exclusive mode.
  */
-export type ExclusiveSupport = "unavailable" | "anyDevice" | "chosenDevice";
+export type ExclusiveSupport = "unavailable" | "anyDevice" | "chosenDevice" | "usbDac";

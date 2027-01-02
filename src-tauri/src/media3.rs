@@ -61,7 +61,8 @@ pub fn op_args(op: &Op) -> Option<Value> {
         Op::PreviewFilters(filters) => {
             json!({"op": "previewGain", "gain": filters.gain, "eq": eq_args(filters)})
         }
-        Op::CacheSize(_) | Op::OutputDevice(_) | Op::Exclusive(_) => return None,
+        Op::Exclusive(on) => json!({"op": "exclusive", "on": on}),
+        Op::CacheSize(_) | Op::OutputDevice(_) => return None,
     })
 }
 
@@ -102,6 +103,14 @@ enum Native {
         format: String,
         samplerate: u32,
         channel_count: u32,
+    },
+    #[serde(rename_all = "camelCase")]
+    UsbBitPerfect {
+        active: bool,
+        device: Option<String>,
+        format: Option<String>,
+        samplerate: Option<u32>,
+        channel_count: Option<u32>,
     },
     Started {
         id: Option<i64>,
@@ -149,6 +158,27 @@ pub fn translate(json: &str) -> Option<Event> {
             samplerate,
             channel_count,
         })),
+        Native::UsbBitPerfect {
+            active,
+            device,
+            format,
+            samplerate,
+            channel_count,
+        } => {
+            let format = match (active, format, samplerate, channel_count) {
+                (true, Some(format), Some(samplerate), Some(channel_count)) => Some(AudioParams {
+                    format,
+                    samplerate,
+                    channel_count,
+                }),
+                _ => None,
+            };
+            Event::UsbBitPerfect {
+                active,
+                device,
+                format,
+            }
+        }
         Native::Started { id } => Event::Started(id),
         Native::Loaded => Event::Loaded,
         Native::Advanced => Event::Advanced,
@@ -182,8 +212,9 @@ mod android {
     }
 
     #[derive(Serialize)]
-    struct ChannelArgs<'a> {
+    struct EngineStartArgs<'a> {
         channel: &'a Channel,
+        exclusive: bool,
     }
 
     pub struct Launch {
@@ -197,12 +228,13 @@ mod android {
         }
 
         /// Creates the Kotlin player and wires its events to `events`. The cache and the
-        /// output device are desktop settings.
+        /// output device are desktop settings; `exclusive` turns on Android 14+ USB DAC
+        /// bit-perfect mode (#549).
         pub async fn start(
             &self,
             _cache: CacheSize,
             _audio_device: Option<&str>,
-            _exclusive: bool,
+            exclusive: bool,
             events: mpsc::Sender<Event>,
         ) -> Result<Media3Engine, String> {
             // The channel is called back on Android's main thread, which must never
@@ -225,7 +257,13 @@ mod android {
                 Ok(())
             });
             tauri_plugin_seaglass_mobile::native(&self.app)
-                .call("engineStart", ChannelArgs { channel: &channel })
+                .call(
+                    "engineStart",
+                    EngineStartArgs {
+                        channel: &channel,
+                        exclusive,
+                    },
+                )
                 .await?;
             Ok(Media3Engine {
                 _events: channel,
@@ -343,6 +381,14 @@ mod tests {
             }),
             Some(json!({"op": "interrupt", "paused": true, "position": 80.0}))
         );
+        assert_eq!(
+            op_args(&Op::Exclusive(true)),
+            Some(json!({"op": "exclusive", "on": true}))
+        );
+        assert_eq!(
+            op_args(&Op::Exclusive(false)),
+            Some(json!({"op": "exclusive", "on": false}))
+        );
         assert_eq!(op_args(&Op::OutputDevice("auto".into())), None);
     }
 
@@ -402,6 +448,28 @@ mod tests {
             Some(Event::Ended(End::Network(Some(
                 "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED : Unable to connect".into()
             ))))
+        );
+        assert_eq!(
+            translate(
+                r#"{"type":"usbBitPerfect","active":true,"device":"FiiO KA13","format":"s24","samplerate":96000,"channelCount":2}"#
+            ),
+            Some(Event::UsbBitPerfect {
+                active: true,
+                device: Some("FiiO KA13".into()),
+                format: Some(AudioParams {
+                    format: "s24".into(),
+                    samplerate: 96_000,
+                    channel_count: 2,
+                }),
+            })
+        );
+        assert_eq!(
+            translate(r#"{"type":"usbBitPerfect","active":false}"#),
+            Some(Event::UsbBitPerfect {
+                active: false,
+                device: None,
+                format: None,
+            })
         );
         assert_eq!(translate(r#"{"type":"unknown"}"#), None);
     }

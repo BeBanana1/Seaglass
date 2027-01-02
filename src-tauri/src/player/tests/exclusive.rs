@@ -299,3 +299,69 @@ async fn where_it_is_not_offered_the_setting_changes_nothing() {
     });
     assert!(!rig.player.state.exclusive);
 }
+
+#[tokio::test]
+async fn usb_dac_bit_perfect_follows_engine_events_and_suspends_normalization() {
+    let mut settings = PlaybackSettings {
+        exclusive: true,
+        normalization: Normalization::Track,
+        ..PlaybackSettings::default()
+    };
+    let mut rig = Rig::supporting(ExclusiveSupport::UsbDac, |s| *s = settings.clone())
+        .play(&[1])
+        .await;
+    // Not assumed active until the engine actually opens a USB DAC.
+    assert!(!rig.player.state.exclusive);
+    assert_eq!(rig.player.state.normalization, Some(-6.0));
+    assert_eq!(rig.player.state.device_format, None);
+    assert_eq!(rig.player.state.output_device, None);
+
+    let format = crate::engine::AudioParams {
+        format: "s24".into(),
+        samplerate: 96_000,
+        channel_count: 2,
+    };
+    rig.event(Event::UsbBitPerfect {
+        active: true,
+        device: Some("USB DAC".into()),
+        format: Some(format.clone()),
+    })
+    .await;
+    assert!(rig.player.state.exclusive);
+    assert_eq!(rig.player.state.device_format, Some(format));
+    assert_eq!(
+        rig.player
+            .state
+            .output_device
+            .as_ref()
+            .and_then(|d| d.name.as_deref()),
+        Some("USB DAC")
+    );
+    assert_eq!(rig.player.state.normalization, None);
+    assert!(rig.ops().contains(&Op::CurrentFilters(Filters::default())));
+
+    // Unplugged / moved back to speaker or Bluetooth: restores normalization.
+    rig.event(Event::UsbBitPerfect {
+        active: false,
+        device: None,
+        format: None,
+    })
+    .await;
+    assert!(!rig.player.state.exclusive);
+    assert_eq!(rig.player.state.device_format, None);
+    assert_eq!(rig.player.state.output_device, None);
+    assert_eq!(rig.player.state.normalization, Some(-6.0));
+
+    // Re-engaging from Settings only forwards Op::Exclusive when the preference changes.
+    settings.exclusive = false;
+    rig.cmd(Cmd::SetPlaybackSettings(settings.clone())).await;
+    assert!(rig.ops().contains(&Op::Exclusive(false)));
+
+    settings.normalization = Normalization::Album;
+    rig.cmd(Cmd::SetPlaybackSettings(settings.clone())).await;
+    assert!(!rig.ops().contains(&Op::Exclusive(false)));
+
+    settings.exclusive = true;
+    rig.cmd(Cmd::SetPlaybackSettings(settings)).await;
+    assert!(rig.ops().contains(&Op::Exclusive(true)));
+}
