@@ -46,6 +46,8 @@ const MAX_TUNNEL_MESSAGE: usize = 8 * 1024 * 1024 + 4096;
 /// The relay's refusal when the address has all its tunnels, which may not last: after a "New code",
 /// the relay counts the former one for up to 40 s, until it sees it closed.
 const TOO_MANY_DEVICES: &str = "too many devices from this address";
+/// Past this, the address really has all its tunnels: a lasting error.
+const FULL_PATIENCE: Duration = Duration::from_secs(60);
 const MAX_INFLIGHT_REQUESTS: usize = 8;
 
 /// Verifies that the relay's `Ready { url }` matches the configured relay origin and
@@ -187,6 +189,8 @@ async fn answer<R: Remote>(
 enum Failure {
     /// Retry soon (network).
     Retry,
+    /// `TOO_MANY_DEVICES`: retry soon, then rarely.
+    Full,
     /// Refused by the relay (build key, id taken): retry rarely.
     Refused(String),
 }
@@ -203,15 +207,24 @@ pub(super) async fn run<R: Remote>(
     };
     let replay = Arc::new(Mutex::new(Replay::default()));
     let mut backoff = Duration::from_secs(1);
+    let mut full_since = None;
     loop {
         let result = session(&config, &settings, &key, &site, &replay).await;
         site.owner.set_relay(None);
+        if !matches!(result, Err(Failure::Full)) {
+            full_since = None;
+        }
         let wait = match result {
             Ok(()) => {
                 backoff = Duration::from_secs(1);
                 backoff
             }
             Err(Failure::Retry) => backoff,
+            Err(Failure::Full) => {
+                let first = full_since.is_none();
+                let since = *full_since.get_or_insert_with(Instant::now);
+                wait_when_full(first, since.elapsed(), backoff)
+            }
             Err(Failure::Refused(reason)) => {
                 tracing::warn!("Relay tunnel refused: {reason}");
                 FAILED_BACKOFF
@@ -225,10 +238,23 @@ pub(super) async fn run<R: Remote>(
 /// What to do about the relay's refusal.
 fn refusal(message: String) -> Failure {
     if message == TOO_MANY_DEVICES {
-        tracing::info!("Relay tunnel: {message}, trying again");
-        return Failure::Retry;
+        Failure::Full
+    } else {
+        Failure::Refused(message)
     }
-    Failure::Refused(message)
+}
+
+/// Wait before the next try while the address has had all its tunnels for `full_for`. Logged on the
+/// `first` refusal, then once it lasts.
+fn wait_when_full(first: bool, full_for: Duration, backoff: Duration) -> Duration {
+    if full_for >= FULL_PATIENCE {
+        tracing::warn!("Relay tunnel refused: {TOO_MANY_DEVICES}");
+        return FAILED_BACKOFF;
+    }
+    if first {
+        tracing::info!("Relay tunnel: {TOO_MANY_DEVICES}, trying again");
+    }
+    backoff
 }
 
 type Socket =
@@ -405,10 +431,25 @@ mod tests {
     }
 
     #[test]
-    fn a_full_address_is_tried_again_soon() {
-        assert!(matches!(refusal(TOO_MANY_DEVICES.into()), Failure::Retry));
+    fn a_full_address_is_tried_again_soon_then_rarely() {
+        assert!(matches!(refusal(TOO_MANY_DEVICES.into()), Failure::Full));
         let taken = refusal("identifier already in use".into());
         assert!(matches!(taken, Failure::Refused(_)));
+
+        // The relay may count the former tunnel for 40 s: a try must come later than that.
+        let (mut at, mut backoff) = (Duration::ZERO, Duration::from_secs(1));
+        let mut last_soon = at;
+        loop {
+            let wait = wait_when_full(at.is_zero(), at, backoff);
+            if wait == FAILED_BACKOFF {
+                break;
+            }
+            at += wait;
+            last_soon = at;
+            backoff = (backoff * 2).min(MAX_BACKOFF);
+        }
+        assert!(last_soon > Duration::from_secs(40), "{last_soon:?}");
+        assert!(last_soon <= FULL_PATIENCE + MAX_BACKOFF, "{last_soon:?}");
     }
 
     #[test]

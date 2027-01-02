@@ -169,8 +169,8 @@ impl Running {
         }
     }
 
-    /// New tunnel settings (key changed): the tunnel reopens with them, so the old key no
-    /// longer opens anything. Unchanged settings keep the tunnel as it is.
+    /// New tunnel settings (key changed, or identifier and secret too): the tunnel reopens with
+    /// them, so the old key no longer opens anything. Unchanged settings keep the tunnel as it is.
     fn replace_tunnel(&mut self, tunnel: Option<TunnelSettings>) {
         if tunnel != self.tunnel {
             self.tunnel = tunnel;
