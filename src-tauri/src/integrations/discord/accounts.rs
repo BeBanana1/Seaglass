@@ -86,9 +86,11 @@ fn note(accounts: &mut Vec<DiscordAccount>, user: &User) -> bool {
         known.username.clone_from(username);
         return changed;
     }
-    if accounts.len() >= MAX_ACCOUNTS {
+    let before = accounts.len();
+    // More than one to remove if the list was saved before this limit.
+    while accounts.len() >= MAX_ACCOUNTS {
         let Some(oldest) = accounts.iter().position(|a| !a.on) else {
-            return false;
+            return accounts.len() != before;
         };
         accounts.remove(oldest);
     }
@@ -249,6 +251,25 @@ mod tests {
         let before = list.clone();
         assert!(!note(&mut list, &user("new", "someone")));
         assert_eq!(list, before);
+
+        // Saved before the limit: brought back to it, and said to have changed even without room.
+        let account = |id: usize, on| DiscordAccount {
+            id: id.to_string(),
+            on,
+            ..DiscordAccount::default()
+        };
+        let mut long: Vec<_> = (0..MAX_ACCOUNTS + 5)
+            .map(|id| account(id, id == 0))
+            .collect();
+        assert!(note(&mut long, &user("new", "someone")));
+        assert_eq!(long.len(), MAX_ACCOUNTS);
+        assert!(is_on(&long, "0") && long.iter().any(|a| a.id == "new"));
+        let mut long: Vec<_> = (0..MAX_ACCOUNTS + 5)
+            .map(|id| account(id, id != 0))
+            .collect();
+        assert!(note(&mut long, &user("new", "someone")));
+        assert_eq!(long.len(), MAX_ACCOUNTS + 4);
+        assert!(long.iter().all(|a| a.on && a.id != "new"));
     }
 
     #[test]

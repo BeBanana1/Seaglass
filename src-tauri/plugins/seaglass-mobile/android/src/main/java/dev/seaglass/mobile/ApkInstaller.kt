@@ -45,6 +45,10 @@ object ApkInstaller {
 
     private val main = Handler(Looper.getMainLooper())
 
+    /** `giveUp`, due until Android answers. */
+    @Volatile
+    private var timeout: Runnable? = null
+
     @Volatile
     private var activeSessionId: Int = PackageInstaller.SessionInfo.INVALID_ID
 
@@ -125,9 +129,12 @@ object ApkInstaller {
                     val intent = Intent(context, InstallStatusReceiver::class.java).setAction(ACTION)
                     val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                         (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+                    // Before the commit: the answer, on another thread, cancels it.
+                    val late = Runnable { giveUp(installer, sessionId) }
+                    timeout = late
+                    main.postDelayed(late, ANSWER_TIMEOUT_MS)
                     session.commit(PendingIntent.getBroadcast(context, sessionId, intent, flags).intentSender)
                 }
-                main.postDelayed({ giveUp(installer, sessionId) }, ANSWER_TIMEOUT_MS)
             } catch (e: Exception) {
                 Log.w(TAG, "cannot create the install session", e)
                 if (sessionId != PackageInstaller.SessionInfo.INVALID_ID) {
@@ -157,13 +164,20 @@ object ApkInstaller {
         answer("install timed out")
     }
 
+    private fun cancelTimeout() {
+        timeout?.let(main::removeCallbacks)
+        timeout = null
+    }
+
     private fun answer(message: String?) {
+        cancelTimeout()
         pending?.invoke(message)
         pending = null
     }
 
     /** The session is over: nothing more is expected from Android, nor told to Rust. */
     private fun endSession() {
+        cancelTimeout()
         activeSessionId = PackageInstaller.SessionInfo.INVALID_ID
         refused = null
     }

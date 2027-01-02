@@ -256,8 +256,9 @@ unsafe extern "system" fn subclass_proc(
             // Light or dark theme (`ImmersiveColorSet`), or a screen with another scale. Windows
             // sends the first for many other settings: nothing to do then (#538).
             with_bar(|bar| {
-                if bar.outdated() {
-                    bar.refresh();
+                let look = Look::current(bar.hwnd);
+                if bar.outdated(look) {
+                    bar.refresh_as(look);
                 }
             });
         } else if msg == WM_NCDESTROY {
@@ -309,14 +310,17 @@ struct Bar {
 
 impl Bar {
     /// Icons drawn for another theme or scale. Without icons, drawing them failed: try again.
-    fn outdated(&self) -> bool {
-        let look = Look::current(self.hwnd);
+    fn outdated(&self, look: Look) -> bool {
         self.icons.as_ref().is_none_or(|i| i.look != look)
     }
 
     fn refresh(&mut self) {
-        if self.outdated() {
-            match Icons::new(Look::current(self.hwnd)) {
+        self.refresh_as(Look::current(self.hwnd));
+    }
+
+    fn refresh_as(&mut self, look: Look) {
+        if self.outdated(look) {
+            match Icons::new(look) {
                 Ok(icons) => self.retired = self.icons.replace(icons),
                 Err(e) => {
                     tracing::warn!("thumbbar: icons: {e}");
