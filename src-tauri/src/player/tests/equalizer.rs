@@ -1,4 +1,4 @@
-//! Gains that follow the equalizer sliders (#364), `eq.rs`.
+//! Gains that follow the equalizer sliders (#364), `equalizer.rs`.
 
 use super::*;
 use crate::player::eq::{EqProfile, EqSettings, Filter, FilterKind};

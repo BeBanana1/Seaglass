@@ -9,24 +9,31 @@
   import Icon from "./Icon.svelte";
 
   let { items, playlists }: { items: PlaylistFolder[]; playlists: PlaylistSummary[] } = $props();
+
+  /** Only the covers shown: a hidden image is still a node to build (#544). */
+  function mosaicOf(inside: PlaylistSummary[]): PlaylistSummary[] {
+    const covers = inside.filter((p) => p.imageUrl);
+    return covers.slice(0, covers.length < 4 ? 1 : 4);
+  }
 </script>
 
 {#if items.length > 0}
   <div class="items">
     {#each items as folder (folder.id)}
       {@const inside = folderPlaylists(folder, playlists)}
+      {@const covers = mosaicOf(inside)}
       <button class="card folder-card" onclick={() => go({ name: "folder", id: folder.id })}>
         <div class="image">
-          <!-- Up to four covers of the folder as a mosaic, otherwise the icon. -->
-          {#if inside.some((p) => p.imageUrl)}
-            <div class="mosaic" class:single={inside.filter((p) => p.imageUrl).length < 4}>
-              {#each inside.filter((p) => p.imageUrl).slice(0, 4) as p (p.uuid)}
+          <!-- Four covers of the folder as a mosaic, a single one below that, otherwise the icon. -->
+          {#if covers.length > 0}
+            <div class="mosaic" class:single={covers.length === 1}>
+              {#each covers as p (p.uuid)}
                 <img decoding="async" src={p.imageUrl} alt="" loading="lazy" />
               {/each}
             </div>
           {/if}
           <span class="badge-icon">
-            <Icon name="folder" size={inside.some((p) => p.imageUrl) ? 20 : 48} />
+            <Icon name="folder" size={covers.length > 0 ? 20 : 48} />
           </span>
         </div>
         <span class="title">{folder.name}</span>
@@ -83,10 +90,6 @@
 
   .mosaic.single {
     grid-template-columns: 1fr;
-  }
-
-  .mosaic.single img:not(:first-child) {
-    display: none;
   }
 
   .mosaic img {

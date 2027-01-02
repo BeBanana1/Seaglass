@@ -65,7 +65,7 @@ if grep -qE "$macos_files" <<<"$files" || macos_code || dependencies ||
   macos=true
 fi
 
-if grep -qxE '\.github/workflows/ci\.yml|scripts/ci-(changes|apt)\.sh|scripts/check-((relay-)?version|lock-floor)\.sh|scripts/(a11y-audit|preview-browser)\.mjs' <<<"$files"; then
+if grep -qxE '\.github/workflows/ci\.yml|scripts/ci-(changes|apt)\.sh|scripts/check-((relay-)?version|lock-floor|protocol)\.sh|scripts/(a11y-audit|preview-browser)\.mjs' <<<"$files"; then
   all "$macos"
   exit 0
 fi

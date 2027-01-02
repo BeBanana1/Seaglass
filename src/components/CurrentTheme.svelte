@@ -19,6 +19,8 @@
   import Icon from "./Icon.svelte";
   import ThemeCustomize from "./ThemeCustomize.svelte";
   import ThemePreview from "./ThemePreview.svelte";
+  import RadioGroup from "./RadioGroup.svelte";
+  import Switch from "./Switch.svelte";
 
   let { side = false, low = false }: { side?: boolean; low?: boolean } = $props();
 
@@ -78,35 +80,27 @@
     {#if !platform.mobile}
       <div class="option">
         <h3 class="label">{t.settings.barSignalPath}</h3>
-        <div class="cache-sizes" role="radiogroup" aria-label={t.settings.barSignalPath}>
-          {#each BAR_SIGNAL_PATHS as choice (choice)}
-            <button
-              class="cache-size"
-              class:selected={options.barSignalPath === choice}
-              role="radio"
-              aria-checked={options.barSignalPath === choice}
-              title={t.settings.barSignalPathHints[choice]}
-              onclick={() => run(() => setThemeOptions({ barSignalPath: choice }))}
-            >
-              {t.settings.barSignalPaths[choice]}
-            </button>
-          {/each}
-        </div>
+        <RadioGroup
+          options={BAR_SIGNAL_PATHS}
+          value={options.barSignalPath}
+          label={t.settings.barSignalPath}
+          look="words"
+          tight
+          wrap
+          text={(choice) => t.settings.barSignalPaths[choice]}
+          hint={(choice) => t.settings.barSignalPathHints[choice]}
+          onchange={(choice) => run(() => setThemeOptions({ barSignalPath: choice }))}
+        />
       </div>
       <div class="option switches">
         {#each SWITCHES as { key, label, hint } (key)}
           <label class="switch-row" title={t.settings[hint]}>
             <span>{t.settings[label]}</span>
-            <button
-              class="setting-switch"
-              class:on={options[key]}
-              role="switch"
-              aria-checked={options[key]}
-              aria-label={t.settings[label]}
+            <Switch
+              on={options[key]}
+              label={t.settings[label]}
               onclick={() => run(() => setThemeOptions({ [key]: !options[key] }))}
-            >
-              <span class="knob"></span>
-            </button>
+            />
           </label>
         {/each}
       </div>
@@ -234,73 +228,8 @@
     background: var(--bg-hover);
   }
 
-  .setting-switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 40px;
-    height: 22px;
-    border-radius: 999px;
-    background: var(--bg-hover);
-    box-shadow: inset 0 0 0 1px var(--border);
-    transition: background var(--motion-fast);
-  }
-
-  .setting-switch .knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--text-muted);
-    transition:
-      transform var(--motion-fast),
-      background var(--motion-fast);
-  }
-
-  .setting-switch.on {
-    background: var(--accent);
-  }
-
-  .setting-switch.on .knob {
-    transform: translateX(18px);
-    background: var(--accent-contrast);
-  }
-
-  /* Same selectors as the settings' (theme styles included). */
-  .cache-sizes {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 4px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-pill);
-  }
-
-  .cache-size {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
-    border-radius: var(--radius-pill);
-    font-size: 13px;
-    color: var(--text-muted);
-  }
-
-  .cache-size:hover:not(.selected) {
-    color: var(--text);
-    background: var(--bg-hover);
-  }
-
-  .cache-size.selected {
-    color: var(--accent-contrast);
-    background: var(--accent);
-  }
-
   :global([data-theme="studio"]) .theme-current,
-  :global([data-theme="studio"]) .theme-apply-all,
-  :global([data-theme="studio"]) .setting-switch,
-  :global([data-theme="studio"]) .setting-switch .knob {
+  :global([data-theme="studio"]) .theme-apply-all {
     border-radius: 0;
   }
 

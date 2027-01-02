@@ -1,7 +1,6 @@
 <script lang="ts">
   // User-defined smart playlist (#153): computed by `custom_smart_list_tracks`, editable
   // via `SmartListEditor`, pinnable, playable in blind test, and exportable to a playlist.
-  import { onDestroy } from "svelte";
   import { commands, type CustomSmartList, type PlaySource, type Track } from "../lib/ipc";
   import { formatLongDuration } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
@@ -13,6 +12,7 @@
   import PageHeader from "../components/PageHeader.svelte";
   import TrackList from "../components/TrackList.svelte";
   import SmartListEditor from "../components/SmartListEditor.svelte";
+  import { latestRequest, pageLeft } from "../lib/requests";
 
   let { id }: { id: string } = $props();
 
@@ -25,19 +25,18 @@
 
   /** The page shows another list, or is closed: an answer about `target` no longer concerns it
    *  (#415). */
-  let closed = false;
-  onDestroy(() => (closed = true));
-  const left = (target: string) => closed || target !== id;
+  const left = pageLeft(() => id);
 
   $effect(() => {
     void id;
     editing = false;
   });
 
+  const requests = latestRequest();
   $effect(() => {
     const asked = id;
     void reloadVersion;
-    let stale = false;
+    const stale = requests.start();
     list = null;
     tracks = null;
     notFound = false;
@@ -45,7 +44,7 @@
     commands
       .customSmartList(asked)
       .then((found) => {
-        if (stale) return;
+        if (stale()) return;
         if (!found) {
           notFound = true;
           return;
@@ -53,13 +52,13 @@
         list = found;
         refreshCustomSmartPinTitle(found.id, found.name).catch(() => {});
         return commands.customSmartListTracks(asked).then((loaded) => {
-          if (!stale) tracks = loaded;
+          if (!stale()) tracks = loaded;
         });
       })
       .catch((e) => {
-        if (!stale) error = String(e);
+        if (!stale()) error = String(e);
       });
-    return () => (stale = true);
+    return requests.cancel;
   });
 
   const source = $derived<PlaySource | undefined>(

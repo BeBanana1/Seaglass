@@ -7,6 +7,7 @@
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { themeInfo } from "../lib/themes";
   import { t } from "../lib/i18n.svelte";
+  import { radioKeys } from "../lib/radioKeys";
 
   const current = $derived(currentAccent());
   const presets = $derived(ACCENT_PRESETS[themeInfo(ui.settings.theme).scheme]);
@@ -28,7 +29,7 @@
   }
 </script>
 
-<div class="accents" role="radiogroup" aria-label={t.settings.accent}>
+<div class="accents" role="radiogroup" aria-label={t.settings.accent} {@attach radioKeys}>
   <button
     class="accent-theme"
     class:selected={current === null}

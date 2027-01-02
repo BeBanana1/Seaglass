@@ -10,6 +10,8 @@
   import BlockedList from "../../components/BlockedList.svelte";
   import NumberStepper from "../../components/NumberStepper.svelte";
   import { fail, type SettingsState } from "./state.svelte";
+  import SettingSwitch from "../../components/SettingSwitch.svelte";
+  import RadioGroup from "../../components/RadioGroup.svelte";
 
   let { s }: { s: SettingsState } = $props();
 
@@ -62,24 +64,15 @@
 <div class="group">
   <h2>{t.settings.normalization}</h2>
   <p class="hint">{t.settings.normalizationHint}</p>
-  <div
-    class="cache-sizes normalization-modes"
-    role="radiogroup"
-    aria-label={t.settings.normalization}
-  >
-    {#each NORMALIZATION_MODES as mode (mode)}
-      <button
-        class="cache-size hires-mode normalization-mode"
-        class:selected={normalization === mode}
-        role="radio"
-        aria-checked={normalization === mode}
-        disabled={normalization === null || exclusive}
-        onclick={() => setNormalization(mode)}
-      >
-        {t.settings.normalizationModes[mode].label}
-      </button>
-    {/each}
-  </div>
+  <RadioGroup
+    options={NORMALIZATION_MODES}
+    value={normalization}
+    label={t.settings.normalization}
+    disabled={normalization === null || exclusive}
+    look="words"
+    text={(mode) => t.settings.normalizationModes[mode].label}
+    onchange={(mode) => setNormalization(mode)}
+  />
   <p class="note">
     {exclusive
       ? t.settings.normalizationExclusive
@@ -116,59 +109,29 @@
 {/if}
 <div class="group">
   <h2>{t.settings.queueEnd}</h2>
-  <label class="setting-row">
-    <span class="text">
-      <span class="setting-label">{t.settings.autoRadio}</span>
-      <span class="hint">{t.settings.autoRadioHint}</span>
-    </span>
-    <button
-      class="setting-switch"
-      class:on={playback?.autoRadio === true}
-      role="switch"
-      aria-checked={playback?.autoRadio === true}
-      aria-label={t.settings.autoRadio}
-      disabled={playback === null}
-      onclick={toggleAutoRadio}
-    >
-      <span class="knob"></span>
-    </button>
-  </label>
+  <SettingSwitch
+    label={t.settings.autoRadio}
+    hint={t.settings.autoRadioHint}
+    on={playback?.autoRadio === true}
+    disabled={playback === null}
+    onclick={toggleAutoRadio}
+  />
 </div>
 <!-- gitea#368: content filter, applied on the Rust side to the lists loaded afterwards. -->
 <div class="group">
   <h2>{t.settings.content}</h2>
-  <label class="setting-row">
-    <span class="text">
-      <span class="setting-label">{t.settings.hideExplicit}</span>
-      <span class="hint">{t.settings.hideExplicitHint}</span>
-    </span>
-    <button
-      class="setting-switch"
-      class:on={ui.settings.content.hideExplicit}
-      role="switch"
-      aria-checked={ui.settings.content.hideExplicit}
-      aria-label={t.settings.hideExplicit}
-      onclick={toggleHideExplicit}
-    >
-      <span class="knob"></span>
-    </button>
-  </label>
-  <label class="setting-row">
-    <span class="text">
-      <span class="setting-label">{t.settings.hideAi}</span>
-      <span class="hint">{t.settings.hideAiHint}</span>
-    </span>
-    <button
-      class="setting-switch"
-      class:on={ui.settings.content.hideAi}
-      role="switch"
-      aria-checked={ui.settings.content.hideAi}
-      aria-label={t.settings.hideAi}
-      onclick={toggleHideAi}
-    >
-      <span class="knob"></span>
-    </button>
-  </label>
+  <SettingSwitch
+    label={t.settings.hideExplicit}
+    hint={t.settings.hideExplicitHint}
+    on={ui.settings.content.hideExplicit}
+    onclick={toggleHideExplicit}
+  />
+  <SettingSwitch
+    label={t.settings.hideAi}
+    hint={t.settings.hideAiHint}
+    on={ui.settings.content.hideAi}
+    onclick={toggleHideAi}
+  />
 </div>
 <!-- gitea#334: blocks saved with the service (a track's menu blocks it). -->
 <div class="group">
@@ -179,23 +142,13 @@
 {#if desktop}
   <div class="group">
     <h2>{t.settings.startup}</h2>
-    <label class="setting-row">
-      <span class="text">
-        <span class="setting-label">{t.settings.resumeOnLaunch}</span>
-        <span class="hint">{t.settings.resumeOnLaunchHint}</span>
-      </span>
-      <button
-        class="setting-switch"
-        class:on={playback?.resumeOnLaunch === true}
-        role="switch"
-        aria-checked={playback?.resumeOnLaunch === true}
-        aria-label={t.settings.resumeOnLaunch}
-        disabled={playback === null}
-        onclick={toggleResumeOnLaunch}
-      >
-        <span class="knob"></span>
-      </button>
-    </label>
+    <SettingSwitch
+      label={t.settings.resumeOnLaunch}
+      hint={t.settings.resumeOnLaunchHint}
+      on={playback?.resumeOnLaunch === true}
+      disabled={playback === null}
+      onclick={toggleResumeOnLaunch}
+    />
   </div>
 {/if}
 
@@ -222,44 +175,6 @@
     color: var(--text-muted);
   }
 
-  .cache-sizes {
-    display: inline-flex;
-    gap: 4px;
-    padding: 4px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-pill);
-  }
-
-  .cache-size {
-    min-width: 76px;
-    padding: 6px 14px;
-    border-radius: var(--radius-pill);
-    font-family: var(--font-mono);
-    font-size: 13px;
-    color: var(--text-muted);
-  }
-
-  .cache-size:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--bg-hover);
-  }
-
-  .cache-size.selected {
-    color: var(--accent-contrast);
-    background: var(--accent);
-  }
-
-  .cache-size.selected:hover:not(:disabled) {
-    color: var(--accent-contrast);
-    background: var(--accent-strong);
-  }
-
-  /* Same selectors as the cache (theme styles included), in running text. */
-  .hires-mode {
-    min-width: 0;
-    font-family: inherit;
-  }
-
   .setting-row {
     display: flex;
     align-items: center;
@@ -272,63 +187,12 @@
     background: var(--bg-raised);
   }
 
-  .setting-row .text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
   .setting-row .setting-label {
     font-weight: 500;
   }
 
-  .setting-row .hint {
-    margin: 0;
-    font-size: 12px;
-  }
-
-  .setting-switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 40px;
-    height: 22px;
-    border-radius: 999px;
-    background: var(--bg-hover);
-    box-shadow: inset 0 0 0 1px var(--border);
-    transition: background var(--motion-fast);
-  }
-
-  .setting-switch .knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--text-muted);
-    transition:
-      transform var(--motion-fast),
-      background var(--motion-fast);
-  }
-
-  .setting-switch.on {
-    background: var(--accent);
-  }
-
-  .setting-switch.on .knob {
-    transform: translateX(18px);
-    background: var(--accent-contrast);
-  }
-
-  .setting-switch:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
   /* Studio: sharp corners. Atelier: barely rounded corners, no background. */
-  :global([data-theme="studio"]) .setting-row,
-  :global([data-theme="studio"]) .setting-switch,
-  :global([data-theme="studio"]) .setting-switch .knob {
+  :global([data-theme="studio"]) .setting-row {
     border-radius: 0;
   }
 

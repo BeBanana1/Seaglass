@@ -13,10 +13,9 @@ use super::super::cleanup::ops;
 use super::super::models::{LikeTarget, ListOp, ListOpsResult, ListPlan, ListVersion, TrackId};
 use super::super::paging::try_join_bounded;
 use super::super::raw::RawPage;
-use super::super::{Result, TidalClient, TidalError};
+use super::super::{Result, TidalClient};
 use super::lost::{Answer, Failed, Stopped, answer};
-// `retry_stale!` uses `TidalError` and the last three.
-use super::{RawItem, STALE_ATTEMPTS, STALE_DELAY, playlist_changed, stale_to_conflict};
+use super::{RawItem, playlist_changed};
 
 /// Tracks per request (favorites, removed positions): the id ends up in the path or
 /// the form, so we stay far from URL limits.
@@ -237,6 +236,7 @@ fn join(ids: &[TrackId]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::TidalError;
     use super::super::lost::resolved;
     use super::*;
 
