@@ -99,7 +99,7 @@
 }
 
 /* Playback: the only deep blue solid fill on screen. */
-:root[data-theme="desert"] .transport .play {
+:root[data-theme="desert"]:where(:not([data-controls])) .transport .play {
   color: var(--accent-contrast);
   background: var(--accent);
 }
@@ -107,19 +107,19 @@
 /* --- Progress: a trail in the sand ------------------------------------------------
    The track is a strip of smooth sand; the played part keeps footprints in staggered rows
    (two rows of offset ovals) in a darker groove. */
-:root[data-theme="desert"] .progress .track {
+:root[data-theme="desert"]:where(:not([data-controls])) .progress .track {
   height: 8px;
   border-radius: 4px;
   background: rgb(var(--ds-trail) / 0.1);
   box-shadow: none;
 }
 
-:root[data-theme="desert"] .progress.large .track {
+:root[data-theme="desert"]:where(:not([data-controls])) .progress.large .track {
   height: 10px;
   border-radius: 5px;
 }
 
-:root[data-theme="desert"] .progress .fill {
+:root[data-theme="desert"]:where(:not([data-controls])) .progress .fill {
   box-shadow: none;
   background:
     radial-gradient(ellipse 2.5px 1.6px at 4px 30%, var(--ds-burnt) 90%, transparent) 0 0 / 14px
@@ -130,7 +130,7 @@
   opacity: 0.85;
 }
 
-:root[data-theme="desert"] .volume .fill {
+:root[data-theme="desert"]:where(:not([data-controls])) .volume .fill {
   background: var(--ds-burnt);
 }
 

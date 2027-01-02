@@ -13,6 +13,14 @@ const mocks = vi.hoisted(() => ({
   setListSort: vi.fn(),
 }));
 vi.mock("../ipc", () => ({ commands: mocks }));
+/** Choices of a theme that has changed nothing (#513, #527). */
+const DEFAULTS = {
+  barSignalPath: "theme",
+  showNextTrack: false,
+  sidebarCover: false,
+  controls: "theme",
+  icons: "theme",
+} as const;
 /** The device's dark mode (#513), as `matchMedia` gives it. */
 const device = vi.hoisted(() => {
   const dark = { matches: false, change: () => {} };
@@ -43,6 +51,7 @@ const {
   saveListSort,
   setAccent,
   applyOptionsToAll,
+  iconFamily,
   setTheme,
   setThemeMode,
   setThemeOptions,
@@ -211,7 +220,7 @@ describe("settings that could not be read at launch (#350)", () => {
   });
 
   it("are what goes to every theme, and what comes back (#513)", async () => {
-    const common = { barSignalPath: "theme", showNextTrack: false, sidebarCover: false } as const;
+    const common = DEFAULTS;
     ui.settings = {
       ...ui.settings,
       ...common,
@@ -242,9 +251,16 @@ describe("settings that could not be read at launch (#350)", () => {
 });
 
 describe("choices a theme keeps for itself (#513)", () => {
-  const common = { barSignalPath: "theme", showNextTrack: false, sidebarCover: false } as const;
+  const common = DEFAULTS;
+  const root = { dataset: {} as DOMStringMap, style: { setProperty() {}, removeProperty() {} } };
   beforeEach(() => {
+    root.dataset = {};
+    vi.stubGlobal("document", { documentElement: root });
     ui.settings = { ...ui.settings, ...common, theme: "studio", themeMode: null, themeOptions: {} };
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    ui.settings = { ...ui.settings, ...common, themeOptions: {} };
   });
 
   it("follow the common ones until they are changed", () => {
@@ -257,7 +273,7 @@ describe("choices a theme keeps for itself (#513)", () => {
     await setThemeOptions({ barSignalPath: "compact" });
     await setThemeOptions({ barSignalPath: "compact" });
     expect(mocks.setUiSettings).toHaveBeenCalledTimes(1);
-    const own = { barSignalPath: "compact", showNextTrack: false, sidebarCover: true };
+    const own = { ...common, barSignalPath: "compact", sidebarCover: true };
     expect(sent(0).themeOptions).toEqual({ studio: own });
     expect(sent(0).barSignalPath).toBe("theme");
 
@@ -280,6 +296,36 @@ describe("choices a theme keeps for itself (#513)", () => {
     expect(themeOptions()).toEqual({ ...common, showNextTrack: true });
     await undo();
     expect(sent(1)).toMatchObject({ ...common, themeOptions: before });
+  });
+
+  it("mark the page with the style of the controls, when it is not the theme's (#527)", async () => {
+    await setTheme("atelier");
+    expect(root.dataset).not.toHaveProperty("controls");
+    await setThemeOptions({ controls: "thin" });
+    expect(root.dataset.controls).toBe("thin");
+    await setTheme("atelier-dark");
+    expect(root.dataset.controls).toBe("thin");
+    await setTheme("noir");
+    expect(root.dataset).not.toHaveProperty("controls");
+
+    await setThemeOptions({ controls: "thick" });
+    const undo = await applyOptionsToAll();
+    await setTheme("riso");
+    expect(root.dataset.controls).toBe("thick");
+    // One theme back to its own look, while the others keep the common one.
+    await setThemeOptions({ controls: "theme" });
+    expect(root.dataset).not.toHaveProperty("controls");
+    await undo();
+    await setTheme("atelier");
+    expect(root.dataset.controls).toBe("thin");
+  });
+
+  it("take the theme's icons until others are chosen (#527)", async () => {
+    expect(iconFamily()).toBe("light");
+    await setThemeOptions({ icons: "bold" });
+    expect(iconFamily()).toBe("bold");
+    await setTheme("aero");
+    expect(iconFamily()).toBe("regular");
   });
 });
 

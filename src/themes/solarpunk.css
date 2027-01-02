@@ -43,7 +43,7 @@
 }
 
 /* Playback: gold-ringed button, progress going from green to gold. */
-:root[data-theme="solarpunk"] .transport .play {
+:root[data-theme="solarpunk"]:where(:not([data-controls])) .transport .play {
   color: var(--accent-contrast);
   background: var(--accent);
   box-shadow:
@@ -51,16 +51,16 @@
     var(--shadow-raised);
 }
 
-:root[data-theme="solarpunk"] .transport .play:hover:not(:disabled) {
+:root[data-theme="solarpunk"]:where(:not([data-controls])) .transport .play:hover:not(:disabled) {
   background: var(--accent-strong);
 }
 
-:root[data-theme="solarpunk"] .progress .fill {
+:root[data-theme="solarpunk"]:where(:not([data-controls])) .progress .fill {
   background: linear-gradient(90deg, var(--accent), var(--sol-gold));
   box-shadow: none;
 }
 
-:root[data-theme="solarpunk"] .volume .fill {
+:root[data-theme="solarpunk"]:where(:not([data-controls])) .volume .fill {
   background: var(--accent);
 }
 

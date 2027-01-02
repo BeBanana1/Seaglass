@@ -186,12 +186,12 @@
     opacity: 1;
   }
 
-  :global([data-theme="studio"]) .track,
-  :global([data-theme="studio"]) .fill {
+  :global([data-theme="studio"]:where(:not([data-controls]))) .track,
+  :global([data-theme="studio"]:where(:not([data-controls]))) .fill {
     border-radius: 0;
   }
 
-  :global([data-theme="studio"]) input::-webkit-slider-thumb {
+  :global([data-theme="studio"]:where(:not([data-controls]))) input::-webkit-slider-thumb {
     width: 6px;
     border-radius: 0;
   }
@@ -200,12 +200,12 @@
     color: var(--text);
   }
 
-  :global([data-theme="atelier"]) .track {
+  :global([data-theme="atelier"]:where(:not([data-controls]))) .track {
     height: 2px;
   }
 
-  :global([data-theme="atelier"]) .fill,
-  :global([data-theme="atelier"]) .volume:hover .fill {
+  :global([data-theme="atelier"]:where(:not([data-controls]))) .fill,
+  :global([data-theme="atelier"]:where(:not([data-controls]))) .volume:hover .fill {
     background: var(--text);
   }
 </style>

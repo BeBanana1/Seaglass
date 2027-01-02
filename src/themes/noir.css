@@ -65,12 +65,12 @@
 }
 
 /* Playback: white circle, black icon. */
-:root[data-theme="noir"] .transport .play {
+:root[data-theme="noir"]:where(:not([data-controls])) .transport .play {
   color: var(--accent-contrast);
   background: var(--accent);
 }
 
-:root[data-theme="noir"] .progress .fill {
+:root[data-theme="noir"]:where(:not([data-controls])) .progress .fill {
   box-shadow: none;
 }
 

@@ -32,7 +32,7 @@ use home_layout::{HomeLayout, SectionPref};
 use library_tree::LibraryTree;
 use pins::Pin;
 use sorts::{ListSort, TrackSort};
-use theme_options::{ThemeMode, ThemeOptionsByFamily};
+use theme_options::{ControlStyle, IconStyle, ThemeMode, ThemeOptionsByFamily};
 use toggles::DefaultOn;
 use zoom::Zoom;
 
@@ -160,7 +160,7 @@ pub struct UiSettings {
     pub theme: Theme,
     /// Light, dark, or the system's mode (#513); never chosen: the one of `theme`.
     pub theme_mode: Option<ThemeMode>,
-    /// Choices a theme keeps for itself, by family (#513). Desktop.
+    /// Choices a theme keeps for itself, by family (#513).
     pub theme_options: ThemeOptionsByFamily,
     /// Order and hidden sections of the home page (gitea#21, gitea#22).
     pub home: HomeLayout,
@@ -206,7 +206,7 @@ pub struct UiSettings {
     /// Android (#192): hardware volume buttons adjust the linked PC's volume while the app is open.
     pub remote_volume_keys: bool,
     /// Desktop (#444): the next track under the current one in the player bar. Off by default. Like the
-    /// two other choices of `ThemeOptions`, for the themes that are not in `theme_options`.
+    /// other choices of `ThemeOptions`, for the themes that are not in `theme_options`.
     pub show_next_track: bool,
     /// Desktop (#470): the cover of the current track at the bottom of the sidebar, rather than in the
     /// player bar. Off by default.
@@ -215,6 +215,10 @@ pub struct UiSettings {
     pub lyrics_caption: bool,
     /// Desktop (#512): the signal path in the player bar, in every theme. The theme's own by default.
     pub bar_signal_path: BarSignalPath,
+    /// Play button, progress bar and volume (#527), in every theme. The theme's own by default.
+    pub controls: ControlStyle,
+    /// Weight of the icons (#527), in every theme. The theme's own by default.
+    pub icons: IconStyle,
     /// Desktop (#473): panels open in "Now playing", as they were left. None by default.
     pub now_playing_panel: Option<NowPlayingPanel>,
     /// Desktop (#469): what is open in the library tree of the sidebar. Closed by default.

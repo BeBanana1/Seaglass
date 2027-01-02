@@ -1,0 +1,14 @@
+{
+  "icon": "edit",
+  "action": "go.settings.themes",
+  "en": {
+    "title": "Your controls, your icons",
+    "text": "Each theme can now have another style of play button and sliders, and lighter or bolder icons. Look for \"Customize\" under the current theme, in Settings › Themes.",
+    "button": "Customize a theme"
+  },
+  "fr": {
+    "title": "Vos commandes, vos icônes",
+    "text": "Chaque thème peut maintenant changer de bouton lecture, de barres et d'icônes, plus fines ou plus grasses. C'est dans « Personnaliser », sous le thème actuel, dans Réglages › Thèmes.",
+    "button": "Personnaliser un thème"
+  }
+}

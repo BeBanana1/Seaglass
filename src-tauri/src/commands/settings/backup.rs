@@ -28,7 +28,7 @@ const MAX_LEN: usize = 256 * 1024;
 /// Playback keys tied to the machine: never exported nor imported.
 const PLAYBACK_LOCAL: [&str; 2] = ["audioDevice", "exclusive"];
 /// Desktop-only settings (Android: ignored on import).
-const UI_DESKTOP: [&str; 11] = [
+const UI_DESKTOP: [&str; 10] = [
     "closeAction",
     "discord",
     "zoom",
@@ -37,7 +37,6 @@ const UI_DESKTOP: [&str; 11] = [
     "sidebarCover",
     "lyricsCaption",
     "barSignalPath",
-    "themeOptions",
     "nowPlayingPanel",
     "libraryTree",
 ];
@@ -149,7 +148,8 @@ fn import(
 }
 
 /// A backup made before the mode and the choices per theme (#513): its theme shows in the variant it names,
-/// and its player bar goes to every theme, instead of staying hidden under what was chosen since.
+/// and its player bar goes to every theme, instead of staying hidden under what was chosen since. It knows
+/// nothing of the controls and the icons (#527), which each theme keeps.
 fn forget_later_choices(ui: &mut UiSettings, incoming: Option<&Value>, report: &ImportReport) {
     let applied = |key: &str| report.applied.iter().any(|k| k == &format!("ui.{key}"));
     let absent = |key: &str| incoming.is_some_and(|v| v.get(key).is_none());
@@ -158,7 +158,7 @@ fn forget_later_choices(ui: &mut UiSettings, incoming: Option<&Value>, report: &
     }
     let common = ["barSignalPath", "showNextTrack", "sidebarCover"];
     if common.iter().any(|key| applied(key)) && absent("themeOptions") {
-        ui.theme_options.clear();
+        ui.share_bar_options();
     }
 }
 
@@ -287,7 +287,7 @@ pub async fn import_settings(
 #[cfg(test)]
 mod tests {
     use super::super::Theme;
-    use super::super::theme_options::{ThemeMode, ThemeOptions};
+    use super::super::theme_options::{ControlStyle, ThemeMode, ThemeOptions};
     use super::*;
 
     const UUID: &str = "1b7a5f3e-2c4d-4e6f-8a9b-0c1d2e3f4a5b";
@@ -314,6 +314,15 @@ mod tests {
         let after = read(older.clone(), true);
         assert_eq!((after.theme, after.theme_mode), (Theme::Studio, None));
         assert!(after.show_next_track && after.theme_options.is_empty());
+        // What it does not know stays.
+        let mut thin = ui.clone();
+        let studio = thin.theme_options.get_mut(&Theme::Studio).unwrap();
+        (studio.controls, studio.sidebar_cover) = (ControlStyle::Thin, true);
+        let text = backup(older.clone(), serde_json::json!({}));
+        let after = import(&text, &thin, &playback, true).unwrap().0;
+        let studio = after.theme_options[&Theme::Studio];
+        assert_eq!(studio.controls, ControlStyle::Thin);
+        assert!(studio.show_next_track && !studio.sidebar_cover);
         // A phone ignores the player bar of the backup, and keeps its own choices.
         assert_eq!(read(older, false).theme_options, ui.theme_options);
         // Neither the theme nor the bar in it: nothing to forget.
@@ -330,6 +339,13 @@ mod tests {
         );
         assert_eq!(own.theme_mode, Some(ThemeMode::System));
         assert!(own.theme_options[&Theme::Riso].sidebar_cover && own.theme_options.len() == 1);
+        // On a phone too: the controls and the icons are there as well (#527).
+        let phone = read(
+            serde_json::json!({ "themeOptions": { "riso": { "controls": "thick" } } }),
+            false,
+        );
+        let riso = phone.theme_options[&Theme::Riso];
+        assert_eq!(riso.controls, ControlStyle::Thick);
     }
 
     #[test]

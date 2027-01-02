@@ -3,19 +3,31 @@
 </script>
 
 <script lang="ts">
-  import { isSolidOnly, resolveIcon, type IconName, type IconWeight } from "../lib/icons";
-  import { ui } from "../lib/stores/ui.svelte";
-  import { iconFamilyOf } from "../lib/themes";
+  import {
+    isSolidOnly,
+    resolveIcon,
+    type IconFamily,
+    type IconName,
+    type IconWeight,
+  } from "../lib/icons";
+  import { iconFamily } from "../lib/stores/ui.svelte";
 
   let {
     name,
     size = 18,
     filled = false,
-  }: { name: IconName; size?: number; filled?: boolean } = $props();
+    family: asked,
+  }: {
+    name: IconName;
+    size?: number;
+    filled?: boolean;
+    /** This weight rather than the one in use: a sample of it (#527). */
+    family?: IconFamily;
+  } = $props();
 
-  const family = $derived(iconFamilyOf(ui.settings.theme));
+  const family = $derived(asked ?? iconFamily());
   // The transport (`play`, `pause`, `previous`, `next`) stays solid (`fill`) across all themes;
-  // `back` stays open in the theme weight.
+  // `back` stays open in the weight of the others.
   const weight = $derived<IconWeight>(
     isSolidOnly(name) || (filled && name !== "back") ? "fill" : family,
   );

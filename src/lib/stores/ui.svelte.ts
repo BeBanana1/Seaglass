@@ -17,10 +17,18 @@ import {
   type UiSettings,
 } from "../ipc";
 import { ACCENT_TOKENS, accentTokens } from "../accent";
+import type { IconFamily } from "../icons";
 import { motionReduced } from "../motion";
 import { platform } from "../platform.svelte";
 import { modeOf, modeWith, schemeIn, themeInMode } from "../themeMode";
-import { accentBackgrounds, familyOf, themeInfo, toggleFavorite, type Scheme } from "../themes";
+import {
+  accentBackgrounds,
+  familyOf,
+  iconFamilyOf,
+  themeInfo,
+  toggleFavorite,
+  type Scheme,
+} from "../themes";
 
 /** Media query of the device, followed live (none outside a browser, #271). */
 const media = (query: string) => (typeof matchMedia === "function" ? matchMedia(query) : null);
@@ -63,6 +71,8 @@ export const ui = $state<{
     sidebarCover: false,
     lyricsCaption: false,
     barSignalPath: "theme",
+    controls: "theme",
+    icons: "theme",
     nowPlayingPanel: null,
     libraryTree: { open: false, playlists: false, folders: [] },
   },
@@ -84,6 +94,10 @@ function apply() {
   const { family, scheme } = themeInfo(ui.settings.theme);
   root.dataset.theme = family;
   root.dataset.scheme = scheme;
+  // Only when one is chosen (#527): the theme's rules for these parts apply without it.
+  const { controls } = themeOptions();
+  if (controls === "theme") delete root.dataset.controls;
+  else root.dataset.controls = controls;
   applyMotion();
   // The inline style of <html> wins over the theme's tokens; with no accent chosen, it is
   // removed to fall back to the theme's.
@@ -281,30 +295,40 @@ export function shownScheme(): Scheme {
   return schemeIn(modeOf(ui.settings), ui.systemDark);
 }
 
-/** Choices of the theme in use (#513, desktop), shared by its light and dark variants. A theme never
- *  changed follows the common ones, which every theme had before. */
+/** The choices a theme follows until one of its own is made; before #513, every theme had them. */
+function commonOptions(): ThemeOptions {
+  const { barSignalPath, showNextTrack, sidebarCover, controls, icons } = ui.settings;
+  return { barSignalPath, showNextTrack, sidebarCover, controls, icons };
+}
+
+/** Choices of the theme in use (#513), shared by its light and dark variants. */
 export function themeOptions(): ThemeOptions {
-  const { theme, themeOptions, barSignalPath, showNextTrack, sidebarCover } = ui.settings;
-  return themeOptions[familyOf(theme)] ?? { barSignalPath, showNextTrack, sidebarCover };
+  return ui.settings.themeOptions[familyOf(ui.settings.theme)] ?? commonOptions();
+}
+
+/** Weight of the icons: the one chosen for the theme in use (#527), otherwise its own. */
+export function iconFamily(): IconFamily {
+  const { icons } = themeOptions();
+  return icons === "theme" ? iconFamilyOf(ui.settings.theme) : icons;
 }
 
 /** For the theme in use only: signal path and next track (#512, #444) of the player bar, cover in the
- *  sidebar (#470). */
+ *  sidebar (#470), controls and icons (#527). */
 export async function setThemeOptions(change: Partial<ThemeOptions>) {
   const before = themeOptions();
   const own = { ...before, ...change };
   if ((Object.keys(own) as (keyof ThemeOptions)[]).every((key) => own[key] === before[key])) return;
   const family = familyOf(ui.settings.theme);
-  await updateUiSettings({ themeOptions: { ...ui.settings.themeOptions, [family]: own } });
+  await updateUiSettings({ themeOptions: { ...ui.settings.themeOptions, [family]: own } }, apply);
 }
 
 /** Gives the choices of the theme in use to every theme, and returns what undoes it. */
 export async function applyOptionsToAll(): Promise<() => Promise<void>> {
   // Settings not read at launch (#350): the defaults are neither what to copy nor what to go back to.
   await serializeUiSave(readAgain);
-  const { themeOptions: own, barSignalPath, showNextTrack, sidebarCover } = ui.settings;
-  await updateUiSettings({ ...themeOptions(), themeOptions: {} });
-  return () => updateUiSettings({ themeOptions: own, barSignalPath, showNextTrack, sidebarCover });
+  const before = { ...commonOptions(), themeOptions: ui.settings.themeOptions };
+  await updateUiSettings({ ...themeOptions(), themeOptions: {} }, apply);
+  return () => updateUiSettings(before, apply);
 }
 
 /** Color chosen for the current theme (gitea#250), `null`: the theme's own. */

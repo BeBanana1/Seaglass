@@ -102,24 +102,24 @@
 }
 
 /* Playback: solid red circle; sliders as a bar + square. */
-:root[data-theme="bauhaus"] .transport .play {
+:root[data-theme="bauhaus"]:where(:not([data-controls])) .transport .play {
   border-radius: 50%;
   color: var(--accent-contrast);
   background: var(--accent);
 }
 
-:root[data-theme="bauhaus"] .transport .play:hover:not(:disabled) {
+:root[data-theme="bauhaus"]:where(:not([data-controls])) .transport .play:hover:not(:disabled) {
   color: var(--bh-on-blue);
   background: var(--bh-blue);
 }
 
-:root[data-theme="bauhaus"] :is(.progress .track, .volume .track) {
+:root[data-theme="bauhaus"]:where(:not([data-controls])) :is(.progress .track, .volume .track) {
   height: 3px;
   border-radius: 0;
   background: var(--bh-line);
 }
 
-:root[data-theme="bauhaus"] .progress .fill {
+:root[data-theme="bauhaus"]:where(:not([data-controls])) .progress .fill {
   top: -2px;
   bottom: -2px;
   border-radius: 0;
@@ -127,7 +127,7 @@
   box-shadow: none;
 }
 
-:root[data-theme="bauhaus"] .volume .fill {
+:root[data-theme="bauhaus"]:where(:not([data-controls])) .volume .fill {
   /* Blue on the rule is only 2.4:1: thicker than it, like the progress bar. */
   top: -2px;
   bottom: -2px;
@@ -182,6 +182,11 @@
 :root[data-theme="bauhaus"] .theme-card.selected {
   border: 2px solid var(--bh-line);
   box-shadow: 6px 6px 0 var(--bh-yellow);
+}
+
+/* Small tiles of "Customize" (#527), 6px apart: the shadow stops before the next one. */
+:root[data-theme="bauhaus"] .customize .theme-card.selected {
+  box-shadow: 3px 3px 0 var(--bh-yellow);
 }
 
 :root[data-theme="bauhaus"] .setting-switch.on {

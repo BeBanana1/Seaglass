@@ -2,10 +2,12 @@
 import type { BarSignalPath } from "./BarSignalPath";
 import type { CloseAction } from "./CloseAction";
 import type { ContentFilter } from "./ContentFilter";
+import type { ControlStyle } from "./ControlStyle";
 import type { DefaultOn } from "./DefaultOn";
 import type { EasterEggs } from "./EasterEggs";
 import type { GlobalShortcuts } from "./GlobalShortcuts";
 import type { HomeLayout } from "./HomeLayout";
+import type { IconStyle } from "./IconStyle";
 import type { LanguagePref } from "./LanguagePref";
 import type { LibraryTree } from "./LibraryTree";
 import type { ListSort } from "./ListSort";
@@ -23,7 +25,7 @@ export type UiSettings = { theme: Theme,
  */
 themeMode: ThemeMode | null, 
 /**
- * Choices a theme keeps for itself, by family (#513). Desktop.
+ * Choices a theme keeps for itself, by family (#513).
  */
 themeOptions: { [key in Theme]?: ThemeOptions }, 
 /**
@@ -98,7 +100,7 @@ releaseNotifications: boolean,
 remoteVolumeKeys: boolean, 
 /**
  * Desktop (#444): the next track under the current one in the player bar. Off by default. Like the
- * two other choices of `ThemeOptions`, for the themes that are not in `theme_options`.
+ * other choices of `ThemeOptions`, for the themes that are not in `theme_options`.
  */
 showNextTrack: boolean, 
 /**
@@ -114,6 +116,14 @@ lyricsCaption: boolean,
  * Desktop (#512): the signal path in the player bar, in every theme. The theme's own by default.
  */
 barSignalPath: BarSignalPath, 
+/**
+ * Play button, progress bar and volume (#527), in every theme. The theme's own by default.
+ */
+controls: ControlStyle, 
+/**
+ * Weight of the icons (#527), in every theme. The theme's own by default.
+ */
+icons: IconStyle, 
 /**
  * Desktop (#473): panels open in "Now playing", as they were left. None by default.
  */

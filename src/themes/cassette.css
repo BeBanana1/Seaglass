@@ -60,7 +60,7 @@
 }
 
 /* Playback: orange deck key, in relief. */
-:root[data-theme="cassette"] .transport .play {
+:root[data-theme="cassette"]:where(:not([data-controls])) .transport .play {
   border-radius: 4px;
   color: var(--accent-contrast);
   background: linear-gradient(var(--cs-key-lit), var(--accent) 40%);
@@ -69,14 +69,14 @@
     inset 0 1px 0 rgb(255 255 255 / 0.35);
 }
 
-:root[data-theme="cassette"] .transport .play:active:not(:disabled) {
+:root[data-theme="cassette"]:where(:not([data-controls])) .transport .play:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 45%, black);
 }
 
 /* Progress: cassette window. The played tape (orange) runs from the left reel, which
    empties, to the right one, which fills; both follow `--ratio` (Progress). */
-:root[data-theme="cassette"] .progress .track {
+:root[data-theme="cassette"]:where(:not([data-controls])) .progress .track {
   height: 14px;
   border-radius: 7px;
   background:
@@ -87,12 +87,12 @@
     0 0 0 1px rgb(241 227 196 / 0.18);
 }
 
-:root[data-theme="cassette"] .progress.large .track {
+:root[data-theme="cassette"]:where(:not([data-controls])) .progress.large .track {
   height: 24px;
   border-radius: 12px;
 }
 
-:root[data-theme="cassette"] .progress .fill {
+:root[data-theme="cassette"]:where(:not([data-controls])) .progress .fill {
   inset: calc(50% - 1px) auto auto 0;
   height: 2px;
   border-radius: 0;
@@ -100,8 +100,8 @@
   box-shadow: none;
 }
 
-:root[data-theme="cassette"] .progress .track::before,
-:root[data-theme="cassette"] .progress .track::after {
+:root[data-theme="cassette"]:where(:not([data-controls])) .progress .track::before,
+:root[data-theme="cassette"]:where(:not([data-controls])) .progress .track::after {
   content: "";
   position: absolute;
   top: 1px;
@@ -127,22 +127,22 @@
     );
 }
 
-:root[data-theme="cassette"] .progress .track::before {
+:root[data-theme="cassette"]:where(:not([data-controls])) .progress .track::before {
   left: 1px;
   --cs-reel: calc(1 - var(--ratio));
 }
 
-:root[data-theme="cassette"] .progress .track::after {
+:root[data-theme="cassette"]:where(:not([data-controls])) .progress .track::after {
   right: 1px;
   --cs-reel: var(--ratio);
 }
 
-:root[data-theme="cassette"] .volume .track {
+:root[data-theme="cassette"]:where(:not([data-controls])) .volume .track {
   border-radius: 2px;
   background: var(--cs-groove);
 }
 
-:root[data-theme="cassette"] .volume .fill {
+:root[data-theme="cassette"]:where(:not([data-controls])) .volume .fill {
   border-radius: 2px;
   background: var(--accent);
 }

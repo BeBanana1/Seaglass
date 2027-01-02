@@ -60,7 +60,7 @@
 }
 
 /* Progress: thin ivory line, no glow. */
-:root[data-theme="seance"] .progress .fill {
+:root[data-theme="seance"]:where(:not([data-controls])) .progress .fill {
   box-shadow: none;
 }
 

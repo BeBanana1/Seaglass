@@ -1,9 +1,10 @@
 <!-- Thumbnail of a theme (gitea#390), drawn in CSS with the theme's original colors, whatever
-     the current theme. `large` in the current theme block, `small` in the gallery. -->
+     the current theme. `large` in the current theme block, `small` in the gallery, `tiny` among the
+     styles of the controls. -->
 <script lang="ts">
   import type { Theme } from "../lib/ipc";
 
-  let { theme, size = "small" }: { theme: Theme; size?: "small" | "large" } = $props();
+  let { theme, size = "small" }: { theme: Theme; size?: "tiny" | "small" | "large" } = $props();
 </script>
 
 <span class="preview {theme} {size}" aria-hidden="true">
@@ -26,7 +27,7 @@
     overflow: hidden;
   }
 
-  /* Sizes before the theme rules, which may change margins and gaps. */
+  /* Sizes before the theme rules, which may change margins and gaps; `tiny` is at the end. */
   .preview.small {
     height: 72px;
   }
@@ -1069,5 +1070,29 @@
   /* The cover, the only touch of color. */
   .midnight .bar {
     background: linear-gradient(90deg, #4f95b0 0 14%, #000 14%);
+  }
+
+  /* After the theme rules, whose margins are too wide for this size. Studio and Atelier, edge to edge,
+     keep theirs. */
+  .preview.tiny {
+    height: 38px;
+  }
+
+  .preview.tiny:not(.studio, .studio-light, .atelier, .atelier-dark) {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .tiny .main {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .tiny .h {
+    height: 4px;
+  }
+
+  .tiny .l {
+    height: 2px;
   }
 </style>
