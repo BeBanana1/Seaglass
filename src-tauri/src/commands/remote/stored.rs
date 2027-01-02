@@ -32,7 +32,8 @@ pub struct RemoteSettings {
     /// Owner code; drawn the first time it is turned on, kept afterwards.
     pub code: Option<String>,
     /// Identity on the relay and key shared with the phone (gitea#430); drawn the first time
-    /// it is turned on, the key changed with the code and at each "Link a phone" (#62).
+    /// it is turned on, all of it changed with the code, the key alone at each "Link a phone"
+    /// (#62).
     #[serde(default)]
     pub tunnel: Option<TunnelSettings>,
 }
