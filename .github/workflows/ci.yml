@@ -87,6 +87,10 @@ jobs:
       - name: Version
         run: bash scripts/check-version.sh "${{ github.event.pull_request.base.sha }}"
 
+      # The app and the relay each have their copy of the messages (#546). Also in the other job.
+      - name: Relay protocol
+        run: bash scripts/check-protocol.sh
+
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -543,6 +547,10 @@ jobs:
       - name: Version
         if: ${{ github.event_name == 'pull_request' }}
         run: bash scripts/check-relay-version.sh "${{ github.event.pull_request.base.sha }}"
+
+      # The app and the relay each have their copy of the messages (#546). Also in the other job.
+      - name: Relay protocol
+        run: bash scripts/check-protocol.sh
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:

@@ -13,7 +13,7 @@ use tokio::sync::mpsc;
 
 use super::blind::BlindTest;
 use super::emit::Outlet;
-use super::eq::Equalizer;
+use super::equalizer::Equalizer;
 use super::exclusive::ExclusiveSupport;
 use super::listen::ListenTracker;
 use super::network::NetworkRetry;

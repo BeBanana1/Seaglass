@@ -83,9 +83,9 @@ seaglass/
       ├─ jam/                # Jam (gitea#25): api.rs (shared rules), backend.rs (the app's side), server.rs (local network), relay.rs (online), page/, remote/ (remote control, gitea#336)
       ├─ logs/               # on-disk log, crash reports (gitea#192)
       ├─ i18n.rs             # effective language, translated messages (`tr`, `trf!`), TIDAL locale
-      ├─ commands/           # auth.rs, player.rs, catalog.rs, collection.rs, custom_smart_lists/, settings/ (playback.rs, system.rs…)…: validate input then delegate
+      ├─ commands/           # handler.rs (list of every command), auth.rs, player.rs, catalog.rs, collection.rs, custom_smart_lists/, settings/ (playback.rs, system.rs…)…: validate input then delegate
       ├─ tidal/              # auth.rs, api.rs, session.rs (sign-in state, token refresh) + restoring.rs (stored session at launch, #310), request.rs (authenticated calls), catalog.rs, home.rs (paged home), playlist.rs (cached pages), mix.rs (mixes, radios), hires.rs + twin.rs (hi-res editions), credits.rs, raw.rs (raw JSON), paging.rs (paged lists), models/, cache.rs, manifest.rs (DRM), soundtracks.rs (curated soundtracks, gitea#399), folders.rs (playlist folders, gitea#331), playlog.rs (play log reported to TIDAL, #34), pushkin.rs + pushkin/lifecycle.rs (one stream per account, #35)
-      ├─ player/             # actor.rs, command.rs (`Cmd`), dispatch.rs, emit.rs (what goes out), playback.rs (engine window), controls.rs, queue.rs, state.rs, eq.rs, exclusive.rs, blind/…
+      ├─ player/             # actor.rs, command.rs (`Cmd`), dispatch.rs, emit.rs (what goes out), playback.rs (engine window), resolve.rs (stream of a track), controls.rs, queue.rs, state.rs, eq.rs, equalizer.rs, exclusive.rs, blind/…
       ├─ mpv/                # engine.rs (mpv engine), process.rs, ipc.rs, events.rs, device.rs (outputs), exclusive.rs, filters.rs + chains.rs (`af`), job.rs / lifeline.rs (mpv stops with the app: Windows / macOS), appimage_env.rs, serve.rs (MPDs served over local HTTP)
       ├─ store/              # SQLite (including snapshots.rs, smart_rules/, scrobbles.rs…)
       ├─ e2e/                # `e2e` feature only (#111): in-memory keyring, fake engine; tidal/e2e.rs routes TIDAL to the fake server
