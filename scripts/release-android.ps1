@@ -73,11 +73,13 @@ if ($dirty -and ($Publish -or -not $AllowDirty)) {
 }
 $tagExists = [bool](git tag --list $tag)
 if ($Publish) {
+    # First: `main` that has moved on also fails the two others, which would not say what to do.
+    if ($tagExists -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
+        Fail ("tag $tag is on another commit. To finish that release, run this again after`n" +
+            "    git switch --detach $tag`n(then 'git switch main'). For a new version: 'pnpm release:prepare'.")
+    }
     Assert-ReleaseBranch $tag
     Assert-ReleasePrepared $version
-    if ($tagExists -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
-        Fail "tag $tag exists on another commit: run 'pnpm release:prepare' first"
-    }
 }
 if (-not (Test-Path .env)) { Fail ".env missing: the client ID is injected at build time" }
 

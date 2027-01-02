@@ -75,14 +75,15 @@ fetch("/downloads.json", { cache: "no-cache" })
       const m = data && typeof data === "object" ? data[id] : null;
       return Boolean(m) && typeof m === "object" && show(id, m);
     });
-    const first = platforms.find((_, i) => shown[i]);
-    if (!first) {
+    if (!shown.some(Boolean)) {
       document.getElementById("none").hidden = false;
       return;
     }
     const system = detect();
     const mine = system && shown[platforms.indexOf(system)] ? system : null;
     if (mine) recommend(mine);
-    // Each manifest only holds the changes of its platform: the visitor's, or the first there is.
-    showNotes(data[mine ?? first]);
+    // Each manifest only holds the changes of its platform: the visitor's (none: no card), or the
+    // first that has some.
+    const noted = mine ?? platforms.find((id, i) => shown[i] && data[id].notes);
+    if (noted) showNotes(data[noted]);
   });

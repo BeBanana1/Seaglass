@@ -22,7 +22,8 @@ while (($#)); do
     failed=1
   fi
   for version in $versions; do
-    if [[ "$(printf '%s\n%s\n' "$floor" "$version" | sort -V | head -n1)" != "$floor" ]]; then
+    # `~` sorts before everything: a prerelease (5.19.3-alpha.1) is below its release.
+    if [[ "$(printf '%s\n%s\n' "$floor" "${version/-/\~}" | sort -V | head -n1)" != "$floor" ]]; then
       echo "::error file=src-tauri/Cargo.lock::$crate $version is below $floor, which fixes advisories ignored in ci.yml."
       failed=1
     else

@@ -77,11 +77,13 @@ if ($dirty -and ($Publish -or -not $AllowDirty)) {
 }
 $tagExists = [bool](git tag --list $tag)
 if ($Publish) {
+    # First: `main` that has moved on also fails the two others, which would not say what to do.
+    if ($tagExists -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
+        Fail ("tag $tag is on another commit. To finish that release, run this again after`n" +
+            "    git switch --detach $tag`n(then 'git switch main'). For a new version: 'pnpm release:prepare'.")
+    }
     Assert-ReleaseBranch $tag
     Assert-ReleasePrepared $version
-    if ($tagExists -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
-        Fail "tag $tag exists on another commit: run 'pnpm release:prepare' first"
-    }
 }
 
 # Same address compiled into the app (gitea#452, read by build.rs, passed to WSL) and written into
@@ -168,7 +170,8 @@ if (-not $PublishOnly) {
     Step "manifest"
     # From CHANGELOG.md (#49): linux.json gets Linux's entries, latest.json (shared with
     # Windows) the desktop ones.
-    $desktopNotes = if ($Notes) { $Notes } else { Get-ReleaseNotes $version 'desktop' }
+    # macOS's only if latest.json announces its app (updater-manifest.ps1).
+    $desktopNotes = if ($Notes) { $Notes } else { Get-ReleaseNotes $version 'desktop' -WithMacos (Test-FreshBuild 'macos' $version) }
     if (-not $Notes) { $Notes = Get-ReleaseNotes $version 'linux' }
     $item = Get-Item $imageOut
     $manifest = [ordered]@{
