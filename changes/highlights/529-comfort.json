@@ -1,0 +1,15 @@
+{
+  "platforms": ["desktop"],
+  "icon": "eye",
+  "action": "go.settings.display",
+  "en": {
+    "title": "Compact lists and display comfort",
+    "text": "Fit more tracks on screen with compact rows, choose the size of the lyrics in “Now playing”, and hide player bar buttons you do not use, all in Settings › Display.",
+    "button": "Open Display settings"
+  },
+  "fr": {
+    "title": "Listes compactes et confort d'affichage",
+    "text": "Affichez plus de titres à l'écran avec les lignes compactes, ajustez la taille des paroles dans « En lecture » et masquez les boutons inutiles de la barre, dans Réglages › Affichage.",
+    "button": "Réglages d'affichage"
+  }
+}
