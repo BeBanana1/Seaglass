@@ -2,13 +2,13 @@
   "icon": "edit",
   "action": "go.settings.themes",
   "en": {
-    "title": "Your controls, your icons",
-    "text": "Each theme can now pick its play button and sliders, icon weight, cover-based accent, and \"Now playing\" background or cover shape. It is all under the current theme, in Settings › Themes.",
+    "title": "Make each theme yours",
+    "text": "Pick each theme's play button and sliders (wave, console, dots…), icon weight, cover accent, and “Now playing” background or cover shape (square, round, vinyl). It is all in Settings › Themes.",
     "button": "Customize a theme"
   },
   "fr": {
-    "title": "Vos commandes, vos icônes",
-    "text": "Chaque thème peut maintenant choisir son bouton lecture, ses barres, ses icônes, une couleur d'accent issue de la pochette, et le fond ou la forme de la pochette dans « En lecture ». Tout est dans Réglages › Thèmes.",
+    "title": "Personnalisez chaque thème",
+    "text": "Choisissez par thème les commandes (onde, console, points…), les icônes, l'accent issu de la pochette, et le fond ou la forme de la pochette (carré, rond, vinyle) dans « En lecture ». Tout est dans Réglages › Thèmes.",
     "button": "Personnaliser un thème"
   }
 }
