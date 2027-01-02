@@ -1,0 +1,146 @@
+---
+title: Fonctionnalités
+description: Aperçu des fonctionnalités de Seaglass pour l'écoute sans perte, la bibliothèque, la découverte, les sessions Jam et les intégrations système.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+Seaglass associe la lecture sans perte via **mpv** (ordinateur) ou **Media3** (Android) à une
+interface originale et entièrement personnalisable.
+
+## Écoute et audio
+
+- **FLAC lossless et hi-res** jusqu'à 24 bits / 192 kHz, avec sélection automatique de l'édition
+  hi-res d'un album lorsqu'elle existe.
+- **Lecture sans coupure (gapless)** : le titre suivant est préchargé 30 secondes avant la fin.
+- **Reprise sur coupure réseau** : en cas de perte de connexion, Seaglass recharge le titre là où il
+  s'était arrêté (nouvelles tentatives pendant environ 30 secondes avant de mettre en pause) au lieu
+  de passer au suivant.
+- **Mode exclusif** sous Windows (WASAPI) et macOS (CoreAudio) : la sortie audio est réservée à
+  Seaglass, sans mixage ni rééchantillonnage système. Sous macOS, sélectionnez la sortie dans les
+  Paramètres.
+- **Chaîne audio en direct** : affiche le format reçu, le décodage, le format envoyé à la sortie et
+  la part du titre déjà en mémoire tampon.
+- **Égaliseur paramétrique** : curseurs par bande ou éditeur détaillé de filtres (peaks, shelves,
+  préampli), profils nommés, import de profils AutoEQ, courbe de réponse et réglage mémorisé par
+  sortie audio sur ordinateur.
+- **Contrôles audio** : choix de la sortie, normalisation du volume, pause au débranchement du
+  casque et minuterie de veille (durée, fin du titre ou fin de l'album/playlist/file).
+- **File d'attente** : contexte d'origine, *Lire ensuite*, *Ajouter à la file*, lecture aléatoire,
+  répétition (tout / un titre), historique *Précédent*, sauvegarde en playlist et annulation après
+  suppression.
+- **Restauration au démarrage** : la file, la position et le volume sont restaurés, avec reprise
+  automatique facultative.
+- **Découverte continue** : radio à partir d'un titre, mixes, radio automatique en fin de file et
+  suggestions de titres mêlées aux listes.
+- **Qualité Android** : qualité distincte en Wi-Fi et en données mobiles (Basse, Élevée AAC,
+  Lossless, Max), réduction facultative sur batterie faible et décodage matériel AAC (offload)
+  lorsque Dolby Atmos est désactivé.
+
+## Catalogue et bibliothèque
+
+- **Page d'accueil personnalisable** : sections réorganisables, recherche instantanée (titres,
+  albums, artistes, playlists) avec historique.
+- **Bibliothèque complète** : playlists avec dossiers, albums, artistes, titres likés, mixes,
+  *À écouter plus tard* et *Écoutés dans Seaglass*.
+- **Gestion des playlists** : création, renommage, réorganisation, suppression et nettoyage des
+  doublons ou titres retirés du catalogue.
+- **Import de playlists** : collez un lien Spotify, Deezer ou Apple Music pour prévisualiser et
+  importer les titres trouvés dans l'application.
+- **Sélection multiple** : sélectionnez plusieurs titres pour les lire, les mettre en file ou les
+  ajouter à une playlist en une fois.
+- **Paroles et crédits** : paroles synchronisées ou simples, crédits cliquables (un nom ouvre les
+  titres auxquels la personne a participé) et vue *En lecture* plein écran avec pochette zoomable.
+- **Filtres et sorties** : notifications facultatives pour les nouvelles sorties d'artistes suivis,
+  masquage des contenus explicites ou de la musique générée par IA (badge *IA* sinon).
+- **Liens et barre latérale** : ouvrez les liens `tidal.com` directement dans l'app ; sur
+  ordinateur, parcourez la bibliothèque en arborescence et épinglez albums, playlists et mixes par
+  glisser-déposer.
+- **Export et sauvegarde** : export de la bibliothèque et de l'historique d'écoute en JSON et CSV
+  (ordinateur), et réimport possible de l'historique.
+
+## Statistiques et découverte
+
+- **Statistiques et rétrospective** : écoute sur 7 jours, 30 jours, 12 mois ou tout l'historique,
+  avec rétrospective mensuelle et annuelle.
+- **Playlists intelligentes** : calculées localement sur l'appareil — quatre listes intégrées
+  (*Mon top 50 du mois*, *En boucle*, *Favoris oubliés*, *Likés, jamais écoutés*) plus des listes
+  personnalisées à règles (nombre d'écoutes, non écouté depuis, période de like, artistes suivis,
+  hi-res, explicite, tri et limite).
+- **Scrobbling** : intégration facultative **ListenBrainz** et **Last.fm**, conservée hors ligne
+  et envoyée plus tard.
+- **Historique synchronisé** : partagé entre l'ordinateur et l'appareil Android lié.
+- **Blind test** : devinez le titre ou l'artiste à partir d'extraits de 15 secondes issus d'une
+  playlist, d'un mix, d'un album ou de vos titres likés — seul ou avec les invités d'un Jam.
+
+## Jam, relais de lecture et télécommande
+
+- **Sessions Jam** : vos invités ajoutent des titres depuis le navigateur de leur téléphone, sans
+  application ni compte, simplement en scannant un QR code. Fonctionne sur le réseau local ou en
+  ligne via un relais. Prend en charge les liens Spotify, Deezer, Apple Music et YouTube Music, le
+  vote pour passer un titre, les paroles, le contrôle facultatif du volume/pause et la modération
+  complète (limites par invité, albums autorisés ou non, pause des ajouts, exclusion).
+- **Relais de lecture et télécommande** : transférez l'écoute entre l'ordinateur et l'app Android
+  liée (*Reprendre ici*, *Continuer sur l'ordinateur*), ou pilotez la lecture, la file et le volume
+  (y compris avec les boutons physiques) directement depuis Android avec chiffrement de bout en
+  bout.
+- **Télécommande web** : contrôlez l'application ordinateur depuis le navigateur de n'importe quel
+  téléphone sur le même Wi-Fi.
+
+## Interface et accessibilité
+
+- **23 familles de thèmes (40 variantes)** : parcourez-les dans la
+  [galerie des thèmes](/fr/themes/). Chaque thème conserve sa couleur d'accent (fixe ou issue de la
+  pochette), ses 4 styles de commandes, ses 3 graisses d'icônes et son fond *En lecture*.
+- **Confort sur ordinateur** : taille d'interface (80 à 150 %), animations réduites ou complètes,
+  titre suivant et chaîne audio détaillée dans la barre de lecture, pochette dans la barre latérale
+  et ligne courante des paroles.
+- **Bilingue et accessible** : interface en français et en anglais, navigation clavier, annonces
+  pour lecteurs d'écran, piège de focus dans les boîtes de dialogue et contraste WCAG AA dans tous
+  les thèmes.
+- **Productivité** : palette de commandes,
+  [raccourcis clavier et gestes Android](/fr/shortcuts/), résumé *Nouveautés* après mise à jour,
+  sauvegarde des réglages en texte et quelques clins d'œil saisonniers désactivables.
+
+## Intégrations système
+
+<Tabs syncKey="platform">
+<TabItem label="Windows" icon="seti:windows">
+
+- Touches média et panneau multimédia Windows (SMTC).
+- Boutons de lecture dans l'aperçu de la barre des tâches.
+- Icône dans la zone de notification et lancement facultatif à l'ouverture de session.
+- Présence Discord et raccourcis clavier globaux facultatifs.
+- Mini-lecteur toujours au-dessus (avec paroles en option) et mises à jour automatiques signées.
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+- Touches média et intégration Lecture en cours (puce Apple).
+- Menus natifs et raccourcis clavier `⌘`.
+- La musique continue même fenêtre fermée.
+- Raccourcis clavier globaux facultatifs, mini-lecteur toujours au-dessus et mises à jour signées.
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+- Contrôles média via MPRIS (touches média, applets de bureau, `playerctl`, KDE Connect).
+- Notifications de bureau et présence Discord.
+- Raccourcis clavier globaux facultatifs, mini-lecteur toujours au-dessus et mises à jour AppImage
+  signées.
+
+</TabItem>
+<TabItem label="Android" icon="mobile-android">
+
+- Notification média et session (casque, autoradio, montre).
+- Android Auto avec épingles navigables (nécessite *Sources inconnues* dans les paramètres
+  développeur d'Android Auto).
+- Widget d'écran d'accueil, épingles en raccourcis d'icône et mode conduite plein écran à grandes
+  tuiles.
+- Télécommande de l'ordinateur lié, relais des boutons de volume et mises à jour intégrées.
+
+</TabItem>
+</Tabs>
+
+Les journaux et rapports de plantage restent sur votre appareil et peuvent être copiés depuis
+**Paramètres › Données**.

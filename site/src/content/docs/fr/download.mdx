@@ -1,0 +1,55 @@
+---
+title: Télécharger
+description: Télécharger Seaglass pour Windows, macOS, Linux ou Android.
+editUrl: false
+tableOfContents: false
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+import DownloadCards from "../../../components/DownloadCards.astro";
+
+Première installation ? Le [guide d'installation](/fr/install/) détaille chaque système, la
+connexion et les mises à jour.
+
+<DownloadCards />
+
+## Configuration requise
+
+- Un abonnement TIDAL valide.
+- Windows 10 ou 11 (64 bits, AVX2), macOS 15.8.1 ou plus récent (puce Apple), Android 7 ou plus
+  récent (ARM 64 bits), ou une distribution Linux 64 bits récente.
+
+## Vérifier le téléchargement
+
+Les versions publiées après la 0.9.0 sur
+[GitHub Releases](https://github.com/BeBanana1/Seaglass/releases/latest) incluent un fichier
+`SHA256SUMS.txt` contenant l'empreinte SHA-256 de chaque paquet Windows, macOS, Linux et Android.
+Une fois le paquet téléchargé (et `SHA256SUMS.txt` sous macOS ou Linux) :
+
+<Tabs syncKey="platform">
+<TabItem label="Windows" icon="seti:windows">
+
+```powershell
+Get-FileHash .\Seaglass_*_x64-setup.exe -Algorithm SHA256
+```
+
+Comparez l'empreinte affichée avec la ligne correspondante dans `SHA256SUMS.txt`.
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+```sh
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+```
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+```sh
+sha256sum -c SHA256SUMS.txt --ignore-missing
+```
+
+</TabItem>
+</Tabs>
+
+Client non officiel, non affilié à TIDAL. Licence GPL-3.0.

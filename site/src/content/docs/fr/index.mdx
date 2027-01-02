@@ -1,0 +1,58 @@
+---
+title: Client de streaming musical sans perte
+description: Client de streaming musical sans perte pour Windows, macOS, Linux et Android, avec lecture bit-perfect.
+template: splash
+editUrl: false
+hero:
+  title: Le streaming sans perte, en lecture bit-perfect
+  tagline: Un client de streaming musical pour Windows, macOS, Linux et Android, avec une interface originale et la lecture confiée à mpv sur ordinateur. Nécessite un abonnement TIDAL.
+  image:
+    file: ../../../assets/seaglass.svg
+    alt: L'icône de Seaglass, un disque vinyle dont le macaron est un soleil au-dessus de la mer
+  actions:
+    - text: Télécharger
+      link: /fr/download/
+      icon: right-arrow
+    - text: Essayer dans le navigateur
+      link: /try/?lang=fr
+      variant: secondary
+---
+
+import { Card, CardGrid } from "@astrojs/starlight/components";
+import Screenshots from "../../../components/Screenshots.astro";
+
+{/* Titres masqués (#48) : les titres de cartes ne sont pas des headings HTML. */}
+
+<h2 class="sr-only">Captures d'écran</h2>
+
+<Screenshots />
+
+<h2 class="sr-only">Fonctionnalités</h2>
+
+<CardGrid stagger>
+  <Card title="Lecture bit-perfect" icon="seti:audio">
+    Flux lossless et hi-res lus par mpv sur ordinateur, avec mode exclusif sous Windows et macOS, et
+    la chaîne audio affichée de la source jusqu'à la sortie. Égaliseur paramétrique avec profils
+    AutoEQ quand vous le souhaitez.
+  </Card>
+  <Card title="Une interface à part" icon="pencil">
+    <a href="/fr/themes/">23 thèmes</a>, dont 17 en clair et en sombre, capables de suivre votre
+    système. Chacun a son propre style, jusqu'aux commandes et aux icônes, personnalisables.
+    Raccourcis clavier et globaux, et page d'accueil réorganisable.
+  </Card>
+  <Card title="Écouter ensemble" icon="signal">
+    Sessions Jam sur le réseau local ou en ligne, télécommande depuis un téléphone et relais de
+    lecture entre l'ordinateur et l'application Android.
+  </Card>
+  <Card title="Votre musique, à votre façon" icon="star">
+    Import de playlists depuis Spotify, Deezer et Apple Music, playlists intelligentes, statistiques
+    et rétrospective, blind test, scrobbling ListenBrainz et Last.fm, présence Discord et épingles
+    dans Android Auto. <a href="/fr/features/">Découvrir toutes les fonctionnalités</a>.
+  </Card>
+  <Card title="Streaming uniquement" icon="padlock">
+    Aucun flux audio n'est téléchargé ni écrit sur disque, et les flux protégés par DRM ne sont pas
+    lus. Logiciel libre, GPL-3.0.
+  </Card>
+</CardGrid>
+
+<p class="sg-notice">Client non officiel, non affilié à TIDAL.</p>

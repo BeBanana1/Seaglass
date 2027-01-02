@@ -5,6 +5,7 @@ editUrl: false
 tableOfContents: false
 ---
 
+import { Tabs, TabItem } from "@astrojs/starlight/components";
 import DownloadCards from "../../components/DownloadCards.astro";
 
 First time? The [installation guide](/install/) walks through each system, sign-in and
@@ -17,5 +18,37 @@ updates.
 - A valid TIDAL subscription.
 - Windows 10 or 11 (64-bit, AVX2), macOS 15.8.1 or newer (Apple chip), Android 7 or newer (ARM
   64-bit), or a recent 64-bit Linux.
+
+## Verify your download
+
+Releases after 0.9.0 on [GitHub Releases](https://github.com/BeBanana1/Seaglass/releases/latest)
+include a `SHA256SUMS.txt` file containing the SHA-256 checksum of each Windows, macOS, Linux and
+Android package. Once you have downloaded the package (and `SHA256SUMS.txt` on macOS or Linux):
+
+<Tabs syncKey="platform">
+<TabItem label="Windows" icon="seti:windows">
+
+```powershell
+Get-FileHash .\Seaglass_*_x64-setup.exe -Algorithm SHA256
+```
+
+Compare the printed hash with the matching line in `SHA256SUMS.txt`.
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+```sh
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+```
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+```sh
+sha256sum -c SHA256SUMS.txt --ignore-missing
+```
+
+</TabItem>
+</Tabs>
 
 Unofficial client, not affiliated with TIDAL. License GPL-3.0.
