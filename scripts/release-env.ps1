@@ -147,14 +147,26 @@ function Split-SshDestination([string]$dest) {
     if ($sshHost -notmatch '^[A-Za-z0-9._@-]+$' -or $sshHost.StartsWith('-')) {
         Fail "invalid ssh host in destination: '$sshHost'"
     }
-    if ($remotePath -notmatch '^[A-Za-z0-9._/~-]+$') {
+    # Not starting with "-" either: `mkdir` and `chmod` would read it as an option.
+    if ($remotePath -notmatch '^[A-Za-z0-9._/~][A-Za-z0-9._/~-]*$') {
         Fail "invalid remote path in destination: '$remotePath'"
     }
     return @($sshHost, $remotePath)
 }
 
+# Newest version folder of an Android SDK component (`ndk`, `build-tools`), or $null. Previews
+# ("37.0.0-rc1") are left out: [version] cannot read them, and a release is not built with one.
+function Get-NewestSdkFolder([string]$path) {
+    Get-ChildItem $path -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^\d+(\.\d+){1,3}$' } |
+        Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+}
+
 # Commit of a tag on origin (the one it points to, for an annotated tag), or $null.
 function Get-PublishedTagCommit([string]$tag) {
+    # Under PowerShell 5.1, 'Stop' would turn a line of git on stderr into a terminating error if the
+    # output of the script is captured: the exit code decides.
+    $ErrorActionPreference = 'Continue'
     $lines = @(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")
     if ($LASTEXITCODE -ne 0) { Fail "cannot read the tags of origin" }
     if (-not $lines) { return $null }

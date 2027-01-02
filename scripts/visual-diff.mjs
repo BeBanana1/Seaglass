@@ -67,6 +67,7 @@ const PAGES = [
     "settings-about": "route=settings&tab=about",
     nowplaying: "route=album&nowplaying=1",
     queue: "route=album&queue=1",
+    whatsnew: "route=home&whatsnew",
   }).map(([view, query]) => page(`seaglass ${view}`, `theme=seaglass&${query}`, TALL)),
   // Phone layout.
   ...Object.entries({

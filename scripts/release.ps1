@@ -165,12 +165,14 @@ if (-not $PublishOnly) {
     Clear-BuildStamp 'windows'
     Copy-Item $setup, "$setup.sig" $out -Force
 
-    # From CHANGELOG.md (#49): latest.json is shared with Linux, windows.json feeds the website.
-    if (-not $Notes) { $Notes = Get-ReleaseNotes $version 'desktop' }
+    # From CHANGELOG.md (#49): latest.json (shared) gets the desktop entries, windows.json (the
+    # website's download page) Windows' ones.
+    $desktopNotes = if ($Notes) { $Notes } else { Get-ReleaseNotes $version 'desktop' }
+    if (-not $Notes) { $Notes = Get-ReleaseNotes $version 'windows' }
     # Stamp before the manifest: it decides which platforms are announced (Linux if it was
     # built on this commit, gitea#314).
     Write-BuildStamp 'windows' $version
-    $announced = Write-UpdaterManifest $version $Notes $serverUrl
+    $announced = Write-UpdaterManifest $version $desktopNotes $serverUrl
     $manifestPath = Join-Path $root 'release\latest.json'
 
     $item = Get-Item $setup

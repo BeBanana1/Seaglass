@@ -77,7 +77,7 @@ if ($dirty -and ($Publish -or -not $AllowDirty)) {
 }
 $tagExists = [bool](git tag --list $tag)
 if ($Publish) {
-    Assert-ReleaseBranch
+    Assert-ReleaseBranch $tag
     Assert-ReleasePrepared $version
     if ($tagExists -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
         Fail "tag $tag exists on another commit: run 'pnpm release:prepare' first"
@@ -213,10 +213,13 @@ if ($dest) {
         if ($LASTEXITCODE -ne 0) { Fail "could not create the version folder" }
         scp $imageOut $sigOut "$dest/$version/"
         if ($LASTEXITCODE -ne 0) { Fail "scp failed (AppImage)" }
+        # Readable before the manifest announces it.
+        ssh -n $sshHost "chmod 644 '$remotePath/$version/$imageName' '$remotePath/$version/$imageName.sig'"
+        if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
         scp $manifestPath "$dest/linux.json"
         if ($LASTEXITCODE -ne 0) { Fail "scp failed (manifest)" }
-        ssh -n $sshHost "chmod 644 '$remotePath/$version/$imageName' '$remotePath/$version/$imageName.sig' '$remotePath/linux.json'"
-        if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
+        ssh -n $sshHost "chmod 644 '$remotePath/linux.json'"
+        if ($LASTEXITCODE -ne 0) { Fail "could not set manifest permissions on the server" }
     } else {
         New-Item -ItemType Directory -Force (Join-Path $dest $version) | Out-Null
         Copy-Item $imageOut, $sigOut (Join-Path $dest $version) -Force

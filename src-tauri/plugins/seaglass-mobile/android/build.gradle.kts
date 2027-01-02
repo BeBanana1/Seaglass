@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "dev.seaglass.mobile"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 24

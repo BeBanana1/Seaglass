@@ -32,6 +32,8 @@ import sys
 KEYNUM_LEN = 8 + 64 + 32
 KEY_LEN = 6 + 32 + 16 + KEYNUM_LEN
 MIN_PASSWORD = 12
+# scrypt limits of `tauri signer generate`, for a key that has none of its own.
+DEFAULT_LIMITS = (1_048_576, 33_554_432)
 
 
 class KeyError_(Exception):
@@ -98,9 +100,12 @@ class Key:
     def sealed_with(self, keynum_sk: bytes, password: str) -> str:
         """Tauri file of the same key, encrypted with `password` and a new salt."""
         salt = secrets.token_bytes(32)
-        limits = struct.pack("<QQ", self.opslimit, self.memlimit)
-        resealed = xor(keynum_sk, stream(password, salt, self.opslimit, self.memlimit))
-        data = self.data[0:2] + b"Sc" + self.data[4:6] + salt + limits + resealed
+        # An unencrypted key has its limits at 0: kept, they would make scrypt almost free (N = 2).
+        limits = (self.opslimit, self.memlimit)
+        if self.kdf != b"Sc" or 0 in limits:
+            limits = DEFAULT_LIMITS
+        resealed = xor(keynum_sk, stream(password, salt, *limits))
+        data = self.data[0:2] + b"Sc" + self.data[4:6] + salt + struct.pack("<QQ", *limits) + resealed
         # Same layout as `tauri signer generate`: base64 of the minisign file.
         lines = self.text.split("\n")
         lines[0] = "untrusted comment: rsign encrypted secret key"

@@ -182,9 +182,7 @@ if (-not $notes) {
 }
 
 # Without the tag on origin, `gh release create` would make one on the default branch.
-$remoteTag = git ls-remote --tags origin "refs/tags/$tag"
-if ($LASTEXITCODE -ne 0) { Fail "cannot read the tags of origin" }
-if (-not $remoteTag) { Fail "tag $tag is not on origin (push it first)" }
+if (-not (Get-PublishedTagCommit $tag)) { Fail "tag $tag is not on origin (push it first)" }
 
 # --- Token ------------------------------------------------------------------------------
 # Never shown nor written; only this process's `gh` calls see it (github-token.ps1).

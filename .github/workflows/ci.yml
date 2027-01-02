@@ -140,6 +140,9 @@ jobs:
           cargo audit --file src-tauri/Cargo.lock \
             --ignore RUSTSEC-2026-0724 --ignore RUSTSEC-2026-0740 --ignore RUSTSEC-2026-0741 \
             --ignore RUSTSEC-2026-0752
+          # An ignored advisory is ignored for every version: the ones the app compiles must stay
+          # at the fixed releases.
+          bash scripts/check-lock-floor.sh zbus 5.19.3 zvariant 5.15.2
 
       # Gives up by itself after 10 min (scripts/ci-apt.sh); the limit here is only a safety net.
       - name: System libraries (wait)
@@ -191,7 +194,18 @@ jobs:
       - name: Accessibility
         run: |
           pnpm vite --port 1420 --strictPort > /tmp/vite.log 2>&1 &
-          for i in $(seq 60); do curl -sf http://localhost:1420/ > /dev/null && break; sleep 1; done
+          vite_pid=$!
+          ready=
+          for i in $(seq 60); do
+            if curl -sf http://localhost:1420/ > /dev/null; then ready=1; break; fi
+            kill -0 "$vite_pid" 2> /dev/null || break
+            sleep 1
+          done
+          if [ -z "$ready" ]; then
+            echo "::error::the preview did not start"
+            cat /tmp/vite.log
+            exit 1
+          fi
           node scripts/a11y-audit.mjs --themes=seaglass --jobs=4 --fail
           node scripts/a11y-audit.mjs --contrast-only --routes=home,album,nowplaying --jobs=4 --fail
 

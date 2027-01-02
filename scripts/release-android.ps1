@@ -73,7 +73,7 @@ if ($dirty -and ($Publish -or -not $AllowDirty)) {
 }
 $tagExists = [bool](git tag --list $tag)
 if ($Publish) {
-    Assert-ReleaseBranch
+    Assert-ReleaseBranch $tag
     Assert-ReleasePrepared $version
     if ($tagExists -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
         Fail "tag $tag exists on another commit: run 'pnpm release:prepare' first"
@@ -100,13 +100,11 @@ $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALA
 if (-not (Test-Path $sdk)) { Fail "Android SDK not found: $sdk" }
 $env:ANDROID_HOME = $sdk
 if (-not $env:NDK_HOME) {
-    $ndk = Get-ChildItem (Join-Path $sdk 'ndk') -Directory -ErrorAction SilentlyContinue |
-        Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+    $ndk = Get-NewestSdkFolder (Join-Path $sdk 'ndk')
     if (-not $ndk) { Fail "NDK not found in $sdk\ndk" }
     $env:NDK_HOME = $ndk.FullName
 }
-$buildTools = Get-ChildItem (Join-Path $sdk 'build-tools') -Directory -ErrorAction SilentlyContinue |
-    Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+$buildTools = Get-NewestSdkFolder (Join-Path $sdk 'build-tools')
 if (-not $buildTools) { Fail "build-tools not found in $sdk\build-tools" }
 $apksigner = Join-Path $buildTools.FullName 'apksigner.bat'
 $keytool = if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\keytool.exe'))) {
@@ -232,10 +230,13 @@ if ($dest) {
         if ($LASTEXITCODE -ne 0) { Fail "could not create the version folder" }
         scp $apkOut "$dest/$version/$apkName"
         if ($LASTEXITCODE -ne 0) { Fail "scp failed (APK)" }
+        # Readable before the manifest announces it.
+        ssh -n $sshHost "chmod 644 '$remotePath/$version/$apkName'"
+        if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
         scp $manifestPath "$dest/android.json"
         if ($LASTEXITCODE -ne 0) { Fail "scp failed (manifest)" }
-        ssh -n $sshHost "chmod 644 '$remotePath/$version/$apkName' '$remotePath/android.json'"
-        if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
+        ssh -n $sshHost "chmod 644 '$remotePath/android.json'"
+        if ($LASTEXITCODE -ne 0) { Fail "could not set manifest permissions on the server" }
     } else {
         New-Item -ItemType Directory -Force (Join-Path $dest $version) | Out-Null
         Copy-Item $apkOut (Join-Path $dest "$version\$apkName") -Force

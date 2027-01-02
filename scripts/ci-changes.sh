@@ -27,6 +27,10 @@ if [[ -z "$base" ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
   exit 0
 fi
 
+# What the branch changed since it left the base: a local run against a newer `origin/main` must not
+# count what was merged there meanwhile. Without a common commit, the base itself.
+base=$(git merge-base "$base" "$head" 2>/dev/null || echo "$base")
+
 # Both paths of a file that moved: out of `src/`, the app lost it (#406).
 files=$(git diff --name-only --no-renames "$base" "$head")
 
@@ -61,7 +65,7 @@ if grep -qE "$macos_files" <<<"$files" || macos_code || dependencies ||
   macos=true
 fi
 
-if grep -qxE '\.github/workflows/ci\.yml|scripts/ci-(changes|apt)\.sh|scripts/check-(relay-)?version\.sh|scripts/(a11y-audit|preview-browser)\.mjs' <<<"$files"; then
+if grep -qxE '\.github/workflows/ci\.yml|scripts/ci-(changes|apt)\.sh|scripts/check-((relay-)?version|lock-floor)\.sh|scripts/(a11y-audit|preview-browser)\.mjs' <<<"$files"; then
   all "$macos"
   exit 0
 fi

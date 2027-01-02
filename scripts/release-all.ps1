@@ -89,10 +89,11 @@ $withMacos = (Test-MacosRelease) -and -not $SkipMacos
 $macosReady = $false
 
 # --- 2. Builds --------------------------------------------------------------------------
-# The builds write the notes of the desktop updates: they name macOS's changes only if this run
-# includes it, -SkipMacos too (release-notes.ps1). Put back afterwards: the console may be kept.
+# The builds write the notes of the desktop updates, without macOS's changes: its app may never come,
+# or after the others. release-macos.ps1 writes latest.json again with them once the app is signed,
+# whatever the setting (release-notes.ps1). Put back afterwards: the console may be kept.
 $macosSetting = $env:SEAGLASS_MACOS_RELEASE
-$env:SEAGLASS_MACOS_RELEASE = if ($withMacos) { '1' } else { '0' }
+$env:SEAGLASS_MACOS_RELEASE = '0'
 try {
     # GitHub's Mac first: it works while this PC builds the rest.
     if ($withMacos) {

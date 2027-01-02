@@ -26,7 +26,8 @@ anyhow = "1.0.104"
 base64 = "0.23.1"
 # Titles compared without their accents (#293): already compiled by `url` (through `idna`).
 icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data"] }
-keyring = { version = "3", features = ["windows-native"] }
+# Its backend per platform is below; Android has its own (`android.rs`).
+keyring = "3"
 # Last.fm API 2.0 request signing (#154); reuses `digest` already pulled in by `sha2`.
 md-5 = "0.11.0"
 rand = "0.9"
@@ -120,6 +121,8 @@ objc2-user-notifications = { version = "0.3", default-features = false, features
 ] }
 
 [target.'cfg(windows)'.dependencies]
+# Tokens in the Credential Manager.
+keyring = { version = "3", features = ["windows-native"] }
 # Same version as the one pulled in by Tauri: nothing extra to compile.
 windows = { version = "0.62", features = [
     "Data_Xml_Dom",
