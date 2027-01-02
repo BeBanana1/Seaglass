@@ -6,9 +6,9 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use seaglass_relay::protocol::{FromDevice, ToDevice};
-use seaglass_relay::{Config, serve};
+use seaglass_relay::{Config, listen, serve};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
@@ -17,6 +17,9 @@ const KEY: &str = "cle-de-test";
 const ID: &str = "0123456789abcdef0123456789abcdef";
 const SECRET: &str = "fedcba9876543210fedcba9876543210";
 
+/// Longest packet of a phone.
+const MAX_PACKET: usize = 6 * 1024 * 1024;
+
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 async fn start() -> SocketAddr {
@@ -24,7 +27,7 @@ async fn start() -> SocketAddr {
 }
 
 async fn start_with(config: impl FnOnce(&mut Config)) -> SocketAddr {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let listener = listen("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let mut cfg = Config::new("https://jam.example/", KEY);
     config(&mut cfg);
@@ -37,12 +40,24 @@ async fn start_impatient(ms: u64) -> SocketAddr {
     start_with(|cfg| cfg.device_timeout = Duration::from_millis(ms)).await
 }
 
-async fn hello(addr: SocketAddr, id: &str, secret: &str) -> (Socket, ToDevice) {
+/// Connection of a PC that has not said `hello`; `ip` only counts with `trust_proxy`.
+async fn upgrade(addr: SocketAddr, ip: &str) -> Result<Socket, String> {
     let mut request = format!("ws://{addr}/device").into_client_request().unwrap();
-    request
-        .headers_mut()
-        .insert("authorization", format!("Bearer {KEY}").parse().unwrap());
-    let (mut socket, _) = tokio_tungstenite::connect_async(request).await.unwrap();
+    let headers = request.headers_mut();
+    headers.insert("authorization", format!("Bearer {KEY}").parse().unwrap());
+    headers.insert("x-forwarded-for", ip.parse().unwrap());
+    let connected = tokio_tungstenite::connect_async(request).await;
+    connected
+        .map(|(socket, _)| socket)
+        .map_err(|e| e.to_string())
+}
+
+async fn hello(addr: SocketAddr, id: &str, secret: &str) -> (Socket, ToDevice) {
+    hello_from(addr, "127.0.0.1", id, secret).await
+}
+
+async fn hello_from(addr: SocketAddr, ip: &str, id: &str, secret: &str) -> (Socket, ToDevice) {
+    let mut socket = upgrade(addr, ip).await.unwrap();
     let hello = FromDevice::Hello {
         id: id.into(),
         secret: secret.into(),
@@ -91,13 +106,25 @@ fn echo(mut socket: Socket) {
     });
 }
 
-async fn post(addr: SocketAddr, path: &str, body: &str) -> (u16, String) {
-    let mut s = TcpStream::connect(addr).await.unwrap();
+/// Call whose answer is not read yet, from a phone at `ip` with a small buffer.
+async fn start_post(addr: SocketAddr, ip: &str, path: &str, body: &str) -> TcpStream {
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_recv_buffer_size(8 * 1024).unwrap();
+    let mut s = socket.connect(addr).await.unwrap();
     let request = format!(
-        "POST {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
+        "POST {path} HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: {ip}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     );
     s.write_all(request.as_bytes()).await.unwrap();
+    s
+}
+
+async fn post(addr: SocketAddr, path: &str, body: &str) -> (u16, String) {
+    post_from(addr, "127.0.0.1", path, body).await
+}
+
+async fn post_from(addr: SocketAddr, ip: &str, path: &str, body: &str) -> (u16, String) {
+    let mut s = start_post(addr, ip, path, body).await;
     let mut out = Vec::new();
     s.read_to_end(&mut out).await.unwrap();
     let out = String::from_utf8(out).unwrap();
@@ -172,10 +199,7 @@ Content-Length: {length}
 #[tokio::test]
 async fn bodies_are_not_read_for_an_absent_device() {
     let addr = start().await;
-    assert_eq!(
-        head_only(addr, &format!("/d/{ID}"), 8 * 1024 * 1024).await,
-        404
-    );
+    assert_eq!(head_only(addr, &format!("/d/{ID}"), MAX_PACKET).await, 404);
 }
 
 #[tokio::test]
@@ -184,7 +208,7 @@ async fn packets_beyond_the_limit_are_refused_unread() {
     let (socket, _) = hello(addr, ID, SECRET).await;
     echo(socket);
     assert_eq!(
-        head_only(addr, &format!("/d/{ID}"), 8 * 1024 * 1024 + 1).await,
+        head_only(addr, &format!("/d/{ID}"), MAX_PACKET + 1).await,
         413
     );
 }
@@ -256,21 +280,185 @@ async fn calls_without_content_length_are_refused() {
 
 #[tokio::test]
 async fn pre_hello_upgrades_are_bounded() {
-    let addr = start().await;
+    let addr = start_with(|cfg| cfg.trust_proxy = true).await;
     let mut pending = Vec::new();
-    for _ in 0..8 {
-        let mut req = format!("ws://{addr}/device").into_client_request().unwrap();
-        req.headers_mut()
-            .insert("authorization", format!("Bearer {KEY}").parse().unwrap());
-        let (ws, _) = tokio_tungstenite::connect_async(req).await.unwrap();
-        pending.push(ws);
+    for _ in 0..4 {
+        pending.push(upgrade(addr, "192.0.2.1").await.unwrap());
     }
-    let mut req = format!("ws://{addr}/device").into_client_request().unwrap();
-    req.headers_mut()
-        .insert("authorization", format!("Bearer {KEY}").parse().unwrap());
-    let err = tokio_tungstenite::connect_async(req).await.unwrap_err();
-    assert!(err.to_string().contains("503"), "{err}");
-    drop(pending);
+    let refused = upgrade(addr, "192.0.2.1").await.unwrap_err();
+    assert!(refused.contains("503"), "{refused}");
+    // The other addresses still get in, up to 32 in all.
+    for i in 4..32 {
+        let ip = format!("192.0.2.{}", i / 4 + 1);
+        pending.push(upgrade(addr, &ip).await.unwrap());
+    }
+    let refused = upgrade(addr, "192.0.2.200").await.unwrap_err();
+    assert!(refused.contains("503"), "{refused}");
+}
+
+#[tokio::test]
+async fn a_first_message_is_short() {
+    let addr = start().await;
+    let mut socket = upgrade(addr, "127.0.0.1").await.unwrap();
+    let text = "a".repeat(1024 * 1024);
+    let _ = socket.send(Message::Text(text.into())).await;
+    // Sooner than the 5 s a `hello` may take.
+    let ended = tokio::time::timeout(Duration::from_secs(3), closed(&mut socket)).await;
+    assert_eq!(ended, Ok(true));
+    // Only the first one.
+    let (socket, _) = hello(addr, ID, SECRET).await;
+    echo(socket);
+    let large = "a".repeat(1024 * 1024);
+    assert_eq!(post(addr, &format!("/d/{ID}"), &large).await.0, 200);
+}
+
+/// What the PC's app accepts: 8 MiB, JSON envelope included.
+#[tokio::test]
+async fn the_longest_packet_does_not_cut_the_pc() {
+    let addr = start().await;
+    let (mut socket, _) = hello(addr, ID, SECRET).await;
+    let phone = tokio::spawn(async move {
+        let packet = "a".repeat(MAX_PACKET);
+        post(addr, &format!("/d/{ID}"), &packet).await.0
+    });
+    let message = loop {
+        if let Message::Text(text) = socket.next().await.unwrap().unwrap() {
+            break text;
+        }
+    };
+    assert!(message.len() > MAX_PACKET && message.len() < 8 * 1024 * 1024);
+    let Ok(ToDevice::Request { rid, .. }) = serde_json::from_str(&message) else {
+        panic!("no request");
+    };
+    answer(&mut socket, rid, "ok").await;
+    assert_eq!(phone.await.unwrap(), 200);
+}
+
+#[tokio::test]
+async fn announced_bodies_that_do_not_come_leave_room_for_the_others() {
+    let addr = start().await;
+    let (socket, _) = hello(addr, ID, SECRET).await;
+    echo(socket);
+    let mut silent = Vec::new();
+    for _ in 0..8 {
+        let mut s = TcpStream::connect(addr).await.unwrap();
+        let head =
+            format!("POST /d/{ID} HTTP/1.1\r\nHost: x\r\nContent-Length: {MAX_PACKET}\r\n\r\n");
+        s.write_all(head.as_bytes()).await.unwrap();
+        silent.push(s);
+    }
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let large = "a".repeat(3_000_000);
+    assert_eq!(post(addr, &format!("/d/{ID}"), &large).await.0, 200);
+}
+
+/// A phone that hangs up takes its packet out of the queue: neither kept, nor sent.
+#[tokio::test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows takes a write of any size at once: nothing ever waits"
+)]
+async fn calls_given_up_in_the_queue_are_not_sent() {
+    let addr = start().await;
+    let (mut socket, _) = hello(addr, ID, SECRET).await;
+    let path = format!("/d/{ID}");
+    // More than the system takes at once: written while the PC does not read.
+    let first = start_post(addr, "", &path, &"a".repeat(5_000_000)).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    for _ in 0..20 {
+        // Each one fits alone with the first, not two: those before have given their memory back.
+        let cut = start_post(addr, "", &path, &"b".repeat(700_000)).await;
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        drop(cut);
+        tokio::time::sleep(Duration::from_millis(30)).await;
+    }
+    let last = start_post(addr, "", &path, "last").await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    for expected in ["a", "last"] {
+        let ToDevice::Request { body, .. } = receive(&mut socket).await else {
+            panic!("no request");
+        };
+        assert!(body.starts_with(expected), "got {:?}", body.get(..4));
+    }
+    drop((first, last));
+}
+
+#[tokio::test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows takes a write of any size at once: nothing ever waits"
+)]
+async fn answers_that_are_not_read_are_bounded_and_given_up() {
+    let addr = start_with(|cfg| {
+        cfg.trust_proxy = true;
+        cfg.write_stall = Duration::from_millis(1500);
+    })
+    .await;
+    let (mut socket, _) = hello(addr, ID, SECRET).await;
+    let path = format!("/d/{ID}");
+    // Each answer is close to the limit of a message (4 MiB); an address has 6 MiB for them.
+    tokio::spawn(async move {
+        loop {
+            let ToDevice::Request { rid, .. } = receive(&mut socket).await else {
+                break;
+            };
+            answer(&mut socket, rid, &"a".repeat(4_000_000)).await;
+        }
+    });
+    let _unread = start_post(addr, "192.0.2.1", &path, "x").await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(post_from(addr, "192.0.2.1", &path, "x").await.0, 503);
+    assert_eq!(post_from(addr, "192.0.2.2", &path, "x").await.0, 200);
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert_eq!(post_from(addr, "192.0.2.1", &path, "x").await.0, 200);
+}
+
+#[tokio::test]
+async fn silent_pcs_of_one_address_do_not_stop_the_others() {
+    let addr = start_with(|cfg| {
+        cfg.trust_proxy = true;
+        cfg.max_devices_per_address = 6;
+    })
+    .await;
+    let mut silent = Vec::new();
+    for i in 1..=6 {
+        let id = format!("{i:032x}");
+        let (mut socket, _) = hello_from(addr, "192.0.2.1", &id, SECRET).await;
+        let phone = start_post(addr, "192.0.2.1", &format!("/d/{id}"), "x").await;
+        receive(&mut socket).await;
+        silent.push((socket, phone));
+    }
+    let (socket, _) = hello_from(addr, "192.0.2.2", ID, SECRET).await;
+    echo(socket);
+    let call = post_from(
+        addr,
+        "192.0.2.3",
+        "/d/0123456789abcdef0123456789abcdef",
+        "abc",
+    );
+    let answer = tokio::time::timeout(Duration::from_secs(3), call).await;
+    assert_eq!(answer.expect("left waiting"), (200, "cba".into()));
+}
+
+#[tokio::test]
+async fn answers_carry_the_security_headers_and_a_final_status() {
+    let addr = start().await;
+    let (mut socket, _) = hello(addr, ID, SECRET).await;
+    for (status, expected) in [(200, "200"), (103, "502")] {
+        let mut phone = start_post(addr, "", &format!("/d/{ID}"), "x").await;
+        let ToDevice::Request { rid, .. } = receive(&mut socket).await else {
+            panic!("no request");
+        };
+        let body = "ok".to_owned();
+        let reply = FromDevice::Response { rid, status, body };
+        let text = serde_json::to_string(&reply).unwrap();
+        socket.send(Message::Text(text.into())).await.unwrap();
+        let mut out = String::new();
+        phone.read_to_string(&mut out).await.unwrap();
+        assert_eq!(&out[9..12], expected);
+        assert!(out.contains("x-content-type-options: nosniff"), "{out}");
+        assert!(out.contains("referrer-policy: no-referrer"), "{out}");
+    }
 }
 
 #[tokio::test]
@@ -458,6 +646,9 @@ async fn a_large_answer_does_not_cut_the_other_calls() {
     // Came too late: not for this connection, and told without waiting for its end.
     let late = tokio::time::timeout(Duration::from_secs(2), call(2, "late")).await;
     assert_eq!(late.expect("left waiting").unwrap().0, 404);
+    // Nor is its packet read.
+    let unread = head_only(addr, &format!("/d/{}", id(2)), MAX_PACKET).await;
+    assert_eq!(unread, 404);
     answer(&mut socket, rids[1], "ok").await;
     for phone in phones {
         assert_eq!(phone.await.unwrap().0, 200);

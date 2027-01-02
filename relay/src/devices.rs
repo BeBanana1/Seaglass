@@ -10,11 +10,11 @@ use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tokio::sync::{Notify, Semaphore, SemaphorePermit, mpsc, oneshot};
+use tokio::sync::{Notify, Semaphore, mpsc, oneshot};
 
-use crate::DEVICE_MAX_UPLOAD_KIB;
 use crate::jams::{ForwardError, Reply};
 use crate::limits::same;
+use crate::pool::{Pool, Taken};
 use crate::protocol::ToDevice;
 
 /// Longest wait for the PC's answer (a history batch is about 1 MB): `Config::device_timeout`.
@@ -37,10 +37,32 @@ pub enum AttachError {
     TooManyForAddress,
 }
 
+/// Packet of a phone, with the memory it counts for (`UPLOADS`, `DEVICE_UPLOADS`).
+pub struct Packet {
+    pub body: String,
+    pub held: Vec<Taken>,
+}
+
+/// Where a request is on its way to the PC.
+enum Stage {
+    /// Waiting for its turn. The packet is here and not in the queue, which only has its number: it
+    /// goes away with its phone.
+    Queued { client: IpAddr, packet: Packet },
+    /// Being written to the PC's connection.
+    Sending,
+    /// The PC has it: an answer may come.
+    Sent,
+}
+
+struct Pending {
+    reply: oneshot::Sender<Reply>,
+    stage: Stage,
+}
+
 struct Inner {
-    host: mpsc::Sender<ToDevice>,
+    host: mpsc::Sender<u64>,
     generation: u64,
-    pending: HashMap<u64, oneshot::Sender<Reply>>,
+    pending: HashMap<u64, Pending>,
     next_rid: u64,
 }
 
@@ -48,8 +70,10 @@ pub struct Device {
     secret: String,
     ip: IpAddr,
     inner: Mutex<Inner>,
-    /// Upload budget reserved by this device, in KiB.
-    upload_budget: Semaphore,
+    /// Packets of its phones in memory (`DEVICE_UPLOADS`).
+    pub uploads: Arc<Pool>,
+    /// Lets one connection of its address be read at a time, whatever the number of its devices.
+    pub reads: Arc<Semaphore>,
     /// Notified when the last pending request finishes, times out, or is cancelled.
     cleared: Notify,
     /// A new connection of the same PC took the place: the old one closes.
@@ -61,34 +85,62 @@ impl Device {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Reserves upload memory against this device's share so a single tunnel cannot exhaust
-    /// the relay's global upload pool.
-    pub fn try_reserve(&self, kib: u32) -> Result<SemaphorePermit<'_>, ForwardError> {
-        self.upload_budget
-            .try_acquire_many(kib)
-            .map_err(|_| ForwardError::Busy)
-    }
-
     pub fn waiters_cleared(&self) -> &Notify {
         &self.cleared
     }
 
-    /// True while a request from the phone awaits the PC's answer: the only time the relay
-    /// reads the PC's connection (`device::run`). `forward` registers the request before
-    /// handing it to the connection, which therefore sees it on its next turn.
+    /// True while a request from the phone awaits the PC's answer. `forward` registers the request
+    /// before handing it to the connection, which therefore sees it on its next turn.
     pub fn awaits_answer(&self) -> bool {
         !self.lock().pending.is_empty()
     }
 
-    /// Forgets the requests of `rids` that nobody waits for anymore.
-    pub fn keep_awaited(&self, rids: &mut Vec<u64>) {
+    /// True if the PC has one of these requests: the only time the relay starts to read its
+    /// connection (`device::run`).
+    pub fn may_answer(&self) -> bool {
         let inner = self.lock();
-        rids.retain(|rid| inner.pending.contains_key(rid));
+        inner
+            .pending
+            .values()
+            .any(|p| matches!(p.stage, Stage::Sent))
     }
 
-    /// The requests other than `rids` fail right away: the PC will not get them.
-    pub fn fail_others(&self, rids: &[u64]) {
-        self.lock().pending.retain(|rid, _| rids.contains(rid));
+    /// True once its connection takes no more calls: it is ending (`device::run`) or gone.
+    pub fn is_closed(&self) -> bool {
+        self.lock().host.is_closed()
+    }
+
+    /// Request `rid`, to write to the PC now; `None` if its phone has given up.
+    pub fn start_sending(&self, rid: u64) -> Option<(ToDevice, Vec<Taken>)> {
+        let mut inner = self.lock();
+        let pending = inner.pending.get_mut(&rid)?;
+        match std::mem::replace(&mut pending.stage, Stage::Sending) {
+            Stage::Queued { client, packet } => {
+                let request = ToDevice::Request {
+                    rid,
+                    client: client.to_string(),
+                    body: packet.body,
+                };
+                Some((request, packet.held))
+            }
+            // A number is only queued once.
+            _ => None,
+        }
+    }
+
+    /// Request `rid` is written.
+    pub fn sent(&self, rid: u64) {
+        if let Some(pending) = self.lock().pending.get_mut(&rid) {
+            pending.stage = Stage::Sent;
+        }
+    }
+
+    /// The requests still in the queue fail right away: the PC will not get them.
+    pub fn fail_queued(&self) {
+        let mut inner = self.lock();
+        inner
+            .pending
+            .retain(|_, p| !matches!(p.stage, Stage::Queued { .. }));
     }
 
     /// Forwards a packet from the phone to the PC and waits for its answer, `timeout` in all:
@@ -96,7 +148,7 @@ impl Device {
     pub async fn forward(
         &self,
         client: IpAddr,
-        body: String,
+        packet: Packet,
         timeout: Duration,
     ) -> Result<Reply, ForwardError> {
         let deadline = tokio::time::Instant::now() + timeout;
@@ -107,8 +159,9 @@ impl Device {
             }
             inner.next_rid += 1;
             let rid = inner.next_rid;
-            let (tx, rx) = oneshot::channel();
-            inner.pending.insert(rid, tx);
+            let (reply, rx) = oneshot::channel();
+            let stage = Stage::Queued { client, packet };
+            inner.pending.insert(rid, Pending { reply, stage });
             (inner.host.clone(), rid, rx)
         };
         struct PendingGuard<'a> {
@@ -124,12 +177,7 @@ impl Device {
             }
         }
         let _guard = PendingGuard { device: self, rid };
-        let request = ToDevice::Request {
-            rid,
-            client: client.to_string(),
-            body,
-        };
-        match tokio::time::timeout_at(deadline, host.send(request)).await {
+        match tokio::time::timeout_at(deadline, host.send(rid)).await {
             Ok(Ok(())) => {}
             Ok(Err(_)) => return Err(ForwardError::Offline),
             Err(_) => return Err(ForwardError::Busy),
@@ -143,14 +191,14 @@ impl Device {
 
     pub fn respond(&self, rid: u64, reply: Reply) {
         let mut inner = self.lock();
-        let tx = inner.pending.remove(&rid);
+        let pending = inner.pending.remove(&rid);
         let empty = inner.pending.is_empty();
         drop(inner);
         if empty {
             self.cleared.notify_waiters();
         }
-        if let Some(tx) = tx {
-            let _ = tx.send(reply);
+        if let Some(pending) = pending {
+            let _ = pending.reply.send(reply);
         }
     }
 }
@@ -178,7 +226,7 @@ impl Devices {
         self.lock().is_empty()
     }
 
-    /// Attaches a PC's connection: returns the queue of its messages and its number. A
+    /// Attaches a PC's connection: returns the queue of its requests and its number. A
     /// connection of the same PC still attached (same secret) is replaced: it often comes
     /// back before the relay has seen the old one die. The per-address limit also counts a PC
     /// coming back from another address.
@@ -189,7 +237,7 @@ impl Devices {
         ip: IpAddr,
         max: usize,
         max_per_address: usize,
-    ) -> Result<(Arc<Device>, mpsc::Receiver<ToDevice>, u64), AttachError> {
+    ) -> Result<(Arc<Device>, mpsc::Receiver<u64>, u64), AttachError> {
         let generation = {
             let mut next = self
                 .next_generation
@@ -211,6 +259,10 @@ impl Devices {
         {
             return Err(AttachError::TooManyForAddress);
         }
+        let reads = devices
+            .values()
+            .find(|d| d.ip == ip)
+            .map_or_else(|| Arc::new(Semaphore::new(1)), |d| Arc::clone(&d.reads));
         let (tx, rx) = mpsc::channel(QUEUE);
         let device = Arc::new(Device {
             secret: secret.to_owned(),
@@ -221,7 +273,8 @@ impl Devices {
                 pending: HashMap::new(),
                 next_rid: 0,
             }),
-            upload_budget: Semaphore::new(DEVICE_MAX_UPLOAD_KIB),
+            uploads: Arc::default(),
+            reads,
             cleared: Notify::new(),
             replaced: Notify::new(),
         });
@@ -258,6 +311,13 @@ mod tests {
     const OTHER: IpAddr = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 3));
     const ID: &str = "0123456789abcdef0123456789abcdef";
     const SECRET: &str = "fedcba9876543210fedcba9876543210";
+
+    fn packet(body: &str) -> Packet {
+        Packet {
+            body: body.into(),
+            held: Vec::new(),
+        }
+    }
 
     #[test]
     fn tokens_are_long_hex() {
@@ -330,15 +390,64 @@ mod tests {
         // Attached, but its connection takes nothing from the queue.
         let (device, _rx, _) = devices.attach(ID, SECRET, IP, 10, 3).unwrap();
         for _ in 0..QUEUE {
-            let call = device.forward(OTHER, "x".into(), Duration::from_millis(10));
+            let call = device.forward(OTHER, packet("x"), Duration::from_millis(10));
             assert_eq!(call.await, Err(ForwardError::Busy));
         }
         let started = tokio::time::Instant::now();
-        let call = device.forward(OTHER, "x".into(), DEVICE_TIMEOUT);
+        let call = device.forward(OTHER, packet("x"), DEVICE_TIMEOUT);
         let ended = tokio::time::timeout(DEVICE_TIMEOUT * 2, call).await;
         assert_eq!(ended, Ok(Err(ForwardError::Busy)));
         assert_eq!(started.elapsed(), DEVICE_TIMEOUT);
         assert!(!device.awaits_answer());
+    }
+
+    #[tokio::test]
+    async fn a_packet_holds_its_memory_until_it_is_sent_or_given_up() {
+        let pool = Arc::new(Pool::default());
+        let caps = crate::DEVICE_UPLOADS;
+        let held = || Packet {
+            body: "abc".into(),
+            held: vec![pool.take(OTHER, 3, caps).unwrap()],
+        };
+        let devices = Devices::default();
+        let (device, mut rx, _) = devices.attach(ID, SECRET, IP, 10, 3).unwrap();
+        let mut given_up = Box::pin(device.forward(OTHER, held(), DEVICE_TIMEOUT));
+        let mut left = Box::pin(device.forward(OTHER, held(), DEVICE_TIMEOUT));
+        assert!(futures_util::poll!(&mut given_up).is_pending());
+        assert!(futures_util::poll!(&mut left).is_pending());
+        assert_eq!(pool.used(), 6);
+
+        // Still in the queue: its phone takes its packet away.
+        drop(given_up);
+        assert_eq!(pool.used(), 3);
+        let rid = rx.recv().await.unwrap();
+        assert!(device.start_sending(rid).is_none());
+
+        // Being sent: the memory is the connection's, whatever its phone does.
+        let rid = rx.recv().await.unwrap();
+        let sending = device.start_sending(rid).unwrap();
+        assert!(!device.may_answer());
+        drop(left);
+        assert_eq!(pool.used(), 3);
+        drop(sending);
+        assert_eq!(pool.used(), 0);
+        device.sent(rid);
+        assert!(!device.may_answer());
+    }
+
+    #[test]
+    fn the_devices_of_an_address_are_read_in_turn() {
+        let devices = Devices::default();
+        let id = |i: usize| format!("{i:032x}");
+        let (first, _a, _) = devices.attach(&id(0), SECRET, IP, 10, 3).unwrap();
+        let (second, _b, _) = devices.attach(&id(1), SECRET, IP, 10, 3).unwrap();
+        let (elsewhere, _c, _) = devices.attach(&id(2), SECRET, OTHER, 10, 3).unwrap();
+        let _reading = first.reads.try_acquire().unwrap();
+        assert!(second.reads.try_acquire().is_err());
+        assert!(elsewhere.reads.try_acquire().is_ok());
+        // Not by connecting again either.
+        let (again, _d, _) = devices.attach(&id(0), SECRET, IP, 10, 3).unwrap();
+        assert!(again.reads.try_acquire().is_err());
     }
 
     /// `device::run` creates the future, checks `awaits_answer`, and only then waits on it.
@@ -346,7 +455,7 @@ mod tests {
     async fn a_waiter_leaving_before_the_first_poll_is_noticed() {
         let devices = Devices::default();
         let (device, _rx, _) = devices.attach(ID, SECRET, IP, 10, 3).unwrap();
-        let mut call = Box::pin(device.forward(OTHER, "abc".into(), DEVICE_TIMEOUT));
+        let mut call = Box::pin(device.forward(OTHER, packet("abc"), DEVICE_TIMEOUT));
         assert!(futures_util::poll!(&mut call).is_pending());
 
         let cleared = device.waiters_cleared().notified();
@@ -361,7 +470,7 @@ mod tests {
         let devices = Devices::default();
         let (device, mut rx, generation) = devices.attach(ID, SECRET, IP, 10, 3).unwrap();
         let call =
-            tokio::spawn(async move { device.forward(OTHER, "x".into(), DEVICE_TIMEOUT).await });
+            tokio::spawn(async move { device.forward(OTHER, packet("x"), DEVICE_TIMEOUT).await });
         assert!(rx.recv().await.is_some());
         devices.detach(ID, generation);
         let ended = tokio::time::timeout(Duration::from_secs(5), call).await;
@@ -374,7 +483,8 @@ mod tests {
         let (device, mut rx, _) = devices.attach(ID, SECRET, IP, 10, 3).unwrap();
         let answering = Arc::clone(&device);
         tokio::spawn(async move {
-            if let Some(ToDevice::Request { rid, body, .. }) = rx.recv().await {
+            let sending = rx.recv().await.and_then(|rid| answering.start_sending(rid));
+            if let Some((ToDevice::Request { rid, body, .. }, _)) = sending {
                 // Registered before it reached the connection: no answer without it.
                 if !answering.awaits_answer() {
                     return;
@@ -390,7 +500,7 @@ mod tests {
         });
         assert!(!device.awaits_answer());
         let reply = device
-            .forward(OTHER, "x".into(), DEVICE_TIMEOUT)
+            .forward(OTHER, packet("x"), DEVICE_TIMEOUT)
             .await
             .unwrap();
         assert_eq!(reply.body, "re:x");
