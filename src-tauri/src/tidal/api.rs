@@ -9,7 +9,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use serde::Deserialize;
-use tokio::sync::{Notify, RwLock, watch};
+use tokio::sync::{Mutex, Notify, RwLock, watch};
 
 use super::auth::ClientCredentials;
 use super::backoff::Backoff;
@@ -39,6 +39,8 @@ pub struct TidalClient {
     pub(super) http: reqwest::Client,
     pub(super) creds: ClientCredentials,
     pub(super) auth: RwLock<Option<AuthState>>,
+    /// One token refresh at a time, without holding `auth` during the request (#534).
+    pub(super) refreshing: Mutex<()>,
     /// The stored session was read: installed, refused, or there was none.
     pub(super) restored: AtomicBool,
     pub(super) restoring: super::restoring::Restoring,
@@ -89,6 +91,7 @@ impl TidalClient {
             http,
             creds,
             auth: RwLock::new(None),
+            refreshing: Mutex::new(()),
             restored: AtomicBool::new(false),
             restoring: Default::default(),
             account_changes: watch::Sender::new(0),
@@ -157,7 +160,7 @@ impl TidalClient {
             prefetch: use_ == StreamUse::Preload,
         };
         let (raw, decoded) = self.playback(id, quality, Some(fetch)).await?;
-        if let Some(init_url) = &decoded.init_url {
+        for init_url in &decoded.init_urls {
             self.check_init_segment(init_url).await?;
         }
         Ok(Stream {

@@ -31,6 +31,7 @@ impl Player {
         self.preloading = false;
         self.state.loading = false;
         self.state.buffering = false;
+        self.engine_buffering = false;
         self.pending_start = None;
         // A try after a lost connection would find nothing to load into (#238).
         self.network.on_load();

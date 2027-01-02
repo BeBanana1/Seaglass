@@ -123,6 +123,7 @@ impl Player {
         if let Some(start) = self.pending_start.take() {
             self.state.time_pos = start;
         }
+        self.note_buffering(false);
         self.state.loading = false;
         self.state.paused = true;
         self.persist_position = true;

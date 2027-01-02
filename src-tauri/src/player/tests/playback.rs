@@ -378,3 +378,39 @@ async fn without_an_engine_a_pick_says_why_and_asks_tidal_nothing() {
     assert!(!rig.player.state.loading);
     assert!(rig.player.resolve_task.is_none());
 }
+
+/// What the engine says of its buffering is the replaced file's until the new one is open (#534).
+#[tokio::test]
+async fn the_buffering_of_the_track_left_is_not_the_next_ones() {
+    let mut rig = Rig::playing(&[1, 2, 3]).await;
+    rig.event(Event::Buffering(true)).await;
+    assert!(rig.player.state.buffering);
+    rig.cmd(Cmd::Next).await;
+    assert!(!rig.player.state.buffering);
+    rig.event(Event::Buffering(true)).await;
+    rig.resolve().await;
+    assert!(!rig.player.state.buffering);
+    assert!(!rig.player.stall_watched());
+    rig.event(Event::Buffering(false)).await;
+    rig.opened().await;
+    assert!(!rig.player.state.buffering);
+
+    // Said before the file is open, and still true then: it is the new one's.
+    rig.cmd(Cmd::Next).await;
+    rig.resolve().await;
+    rig.event(Event::Buffering(true)).await;
+    assert!(!rig.player.state.buffering);
+    rig.opened().await;
+    assert!(rig.player.state.buffering);
+}
+
+/// The same track twice in a row, the second one's first position coming late (#534).
+#[tokio::test]
+async fn the_same_track_again_is_a_new_listen() {
+    let mut rig = Rig::preloaded(&[1, 1]).await;
+    assert!(!rig.player.listen.announce(TrackId(1)), "already announced");
+    rig.event(Event::Advanced).await;
+    rig.at(8.0).await;
+    rig.at(9.0).await;
+    assert_eq!(rig.player.listen.listened(), 1.0);
+}

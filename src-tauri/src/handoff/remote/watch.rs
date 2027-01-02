@@ -16,6 +16,9 @@ use crate::handoff::transport::RemoteError;
 use crate::jam::remote::RemoteView;
 
 const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(45);
+/// Wait for the head of the state stream's answer, which the PC sends at once: the stream's client
+/// has no timeout of its own, and a PC that fell asleep would leave it waiting (#535).
+const STREAM_OPEN_TIMEOUT: Duration = Duration::from_secs(10);
 const INITIAL_BACKOFF: Duration = Duration::from_secs(1);
 const MAX_BACKOFF: Duration = Duration::from_secs(15);
 
@@ -164,10 +167,10 @@ async fn stream_events(
     generation: u64,
 ) -> Result<(), RemoteError> {
     let client = Link::lan_stream_client().ok_or(RemoteError::Unreachable)?;
-    let mut response = client
-        .get(link.events_url().await?)
-        .send()
+    let request = client.get(link.events_url().await?).send();
+    let mut response = tokio::time::timeout(STREAM_OPEN_TIMEOUT, request)
         .await
+        .map_err(|_| RemoteError::Unreachable)?
         .map_err(|_| RemoteError::Unreachable)?;
     match response.status().as_u16() {
         200 => {}

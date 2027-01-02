@@ -89,11 +89,17 @@ impl TidalClient {
                         requests.push(self.page::<T>(path, params, page_size, o));
                     }
                     let pages = try_join_bounded(requests, CONCURRENCY).await?;
+                    let before = out.len();
                     out.extend(pages.into_iter().flat_map(|p| p.items));
                     let Some(next) = last.checked_add(page_size) else {
                         break;
                     };
                     offset = next;
+                    // Whole pages without anything: the total is wrong, and the rest of it would be
+                    // asked for in vain (#534). `truncated` if it announced more.
+                    if out.len() == before {
+                        break;
+                    }
                 }
             }
             None => {

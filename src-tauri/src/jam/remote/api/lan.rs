@@ -23,7 +23,7 @@
 
 use std::collections::VecDeque;
 use std::net::{IpAddr, SocketAddrV4};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::{Owner, Remote};
@@ -45,11 +45,47 @@ const MAX_FINDS: usize = 1_024;
 /// The LAN key of the current code, its replay memory and the stream tokens.
 #[derive(Default)]
 pub struct Lan {
-    /// (code, key): derived again when the code changes ("New code").
-    key: Mutex<Option<(String, LanKey)>>,
+    keys: Arc<Keys>,
     replay: Mutex<Replay>,
     finds: Mutex<Finds>,
     tokens: Mutex<Tokens>,
+}
+
+/// The key of the current code.
+#[derive(Default)]
+struct Keys {
+    /// (code, key): derived again when the code changes ("New code").
+    cached: Mutex<Option<(String, LanKey)>>,
+    /// Held while deriving: the calls that come meanwhile wait for that key instead of each
+    /// deriving it (#535). Never held with `cached` by a reader.
+    deriving: Mutex<()>,
+}
+
+impl Keys {
+    /// The key cached for `code`, if it is that code's.
+    fn cached(&self, code: &str) -> Option<LanKey> {
+        let cached = self.cached.lock().ok()?;
+        cached
+            .as_ref()
+            .filter(|(for_code, _)| for_code == code)
+            .map(|(_, key)| key.clone())
+    }
+
+    /// The same, derived if needed: blocks for tens of milliseconds.
+    fn get(&self, code: &str) -> Option<LanKey> {
+        if let Some(key) = self.cached(code) {
+            return Some(key);
+        }
+        let _deriving = self.deriving.lock().ok()?;
+        if let Some(key) = self.cached(code) {
+            return Some(key);
+        }
+        let key = LanKey::derive(code)?;
+        if let Ok(mut cached) = self.cached.lock() {
+            *cached = Some((code.to_owned(), key.clone()));
+        }
+        Some(key)
+    }
 }
 
 /// Single-use stream tokens, oldest first.
@@ -105,21 +141,6 @@ impl Finds {
 }
 
 impl Lan {
-    /// The key cached for `code`, if it is that code's.
-    fn cached(&self, code: &str) -> Option<LanKey> {
-        let cached = self.key.lock().ok()?;
-        cached
-            .as_ref()
-            .filter(|(for_code, _)| for_code == code)
-            .map(|(_, key)| key.clone())
-    }
-
-    fn store(&self, code: String, key: &LanKey) {
-        if let Ok(mut cached) = self.key.lock() {
-            *cached = Some((code, key.clone()));
-        }
-    }
-
     /// No stream asked for before now can be opened.
     pub(super) fn forget_tokens(&self) {
         if let Ok(mut tokens) = self.tokens.lock() {
@@ -129,7 +150,7 @@ impl Lan {
 
     /// A new code (#270): nothing of the old one's is kept.
     pub(super) fn forget(&self) {
-        if let Ok(mut cached) = self.key.lock() {
+        if let Ok(mut cached) = self.keys.cached.lock() {
             *cached = None;
         }
         if let Ok(mut replay) = self.replay.lock() {
@@ -144,18 +165,16 @@ impl Lan {
 
 impl Owner {
     /// Key of the current code, derived once per code. PBKDF2 takes tens of milliseconds: on
-    /// a blocking thread, and never under a lock.
+    /// a blocking thread.
     async fn lan_key(&self) -> Option<LanKey> {
         let code = self.code.lock().ok()?.clone();
-        if let Some(key) = self.lan.cached(&code) {
+        if let Some(key) = self.lan.keys.cached(&code) {
             return Some(key);
         }
-        let for_code = code.clone();
-        let key = tokio::task::spawn_blocking(move || LanKey::derive(&for_code))
+        let keys = Arc::clone(&self.lan.keys);
+        tokio::task::spawn_blocking(move || keys.get(&code))
             .await
-            .ok()??;
-        self.lan.store(code, &key);
-        Some(key)
+            .ok()?
     }
 
     /// Same, from the head of a large request, where nothing can be awaited: derived on the
@@ -163,12 +182,7 @@ impl Owner {
     /// first calls are small ones, served by [`Self::lan_key`]).
     fn lan_key_now(&self) -> Option<LanKey> {
         let code = self.code.lock().ok()?.clone();
-        if let Some(key) = self.lan.cached(&code) {
-            return Some(key);
-        }
-        let key = LanKey::derive(&code)?;
-        self.lan.store(code, &key);
-        Some(key)
+        self.lan.keys.get(&code)
     }
 
     /// Blocked address or wrong key id (counted as a wrong code): the error answer.
@@ -350,6 +364,22 @@ mod tests {
         let late = tokens.issue(start);
         assert!(!tokens.take(&late, start + TOKEN_TTL));
         assert!(tokens.0.is_empty(), "used up even when expired");
+    }
+
+    /// The calls that arrive together after launch or a new code derive one key (#535).
+    #[test]
+    fn a_key_is_only_derived_once_at_a_time() {
+        let keys = Keys::default();
+        let deriving = keys.deriving.lock().unwrap();
+        std::thread::scope(|scope| {
+            let waiting = scope.spawn(|| keys.get("NEW"));
+            // The one deriving ends with another key than the code's, to tell them apart.
+            let key = LanKey::derive("OTHER").unwrap();
+            *keys.cached.lock().unwrap() = Some(("NEW".into(), key.clone()));
+            drop(deriving);
+            let got = waiting.join().unwrap().unwrap();
+            assert!(got.id_matches(key.id()));
+        });
     }
 
     #[test]

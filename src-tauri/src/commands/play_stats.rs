@@ -17,7 +17,7 @@ use super::play_history::now_ms;
 use super::{AppState, CmdResult, err};
 use crate::store::{CountedTrack, Span, Store, TopArtist};
 use crate::tidal::models::{AlbumSummary, ArtistSummary, Track, TrackId};
-use crate::tidal::{ArtistsRead, TidalClient, TidalError};
+use crate::tidal::{ArtistsRead, TidalClient};
 
 const TRACK_LIMIT: usize = 50;
 const CARD_LIMIT: usize = 24;
@@ -132,6 +132,11 @@ pub(super) fn start_backfill(tidal: &Arc<TidalClient>, store: &Arc<Store>) {
             BACKFILL_STARTED.store(false, Ordering::Relaxed);
         }
     });
+}
+
+/// The history has other plays now, imported or of another account: some may be incomplete (#534).
+pub(super) fn allow_backfill() {
+    BACKFILL_STARTED.store(false, Ordering::Relaxed);
 }
 
 /// Ranking of tracks: those of old plays recorded without metadata are
@@ -291,8 +296,7 @@ async fn fetch_all(tidal: &Arc<TidalClient>, ids: &[TrackId]) -> Fetched {
                 Ok(Ok(track)) => out.tracks.push(track),
                 Ok(Err(e)) => {
                     tracing::debug!("history track not found: {e}");
-                    let unanswered = e.is_for_now() || matches!(e, TidalError::NotLoggedIn);
-                    out.unanswered += usize::from(unanswered);
+                    out.unanswered += usize::from(e.is_unanswered());
                 }
                 Err(e) => tracing::debug!("task interrupted: {e}"),
             }

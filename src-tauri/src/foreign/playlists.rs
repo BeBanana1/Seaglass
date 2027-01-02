@@ -190,7 +190,7 @@ fn str_of<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
 /// Milliseconds → rounded seconds.
 fn seconds(ms: Option<u64>) -> Option<u32> {
     ms.filter(|&ms| ms > 0)
-        .and_then(|ms| u32::try_from((ms + 500) / 1000).ok())
+        .and_then(|ms| u32::try_from(ms.saturating_add(500) / 1000).ok())
 }
 
 /// Spotify's `embed/playlist/<id>` page: `props.pageProps.state.data.entity`.

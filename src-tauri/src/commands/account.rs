@@ -4,7 +4,7 @@
 //!
 //! Cleared: listening and search histories, sidebar pins, sorts of the lists, custom smart
 //! playlists, queue with its history, Last.fm and ListenBrainz accounts. The copies of the lists
-//! (`snapshots`) go at each sign-out and sign-in.
+//! (`snapshots`) go there too, and at each sign-out and sign-in.
 
 use std::sync::Arc;
 
@@ -65,6 +65,7 @@ async fn clear_former(state: &AppState, user: u64) -> CmdResult<()> {
     let _history = play_history::REWRITE_LOCK.lock().await;
     let handed_over = tokio::task::spawn_blocking(move || hand_over(&store, user));
     handed_over.await.map_err(err)?.map_err(err)?;
+    super::play_stats::allow_backfill();
     shortcuts::sync(&[]);
     Ok(())
 }
