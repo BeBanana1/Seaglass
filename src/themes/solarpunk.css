@@ -86,7 +86,7 @@
 }
 
 /* "Now playing": the image keeps the arch of its frame. */
-:root[data-theme="solarpunk"] .now-playing .art img {
+:root[data-theme="solarpunk"] .now-playing .art:where(:not([data-cover-shape])) img {
   border-radius: var(--radius-cover);
 }
 

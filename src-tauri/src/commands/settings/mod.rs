@@ -37,7 +37,7 @@ use pins::Pin;
 use sorts::{ListSort, TrackSort};
 pub use theme::Theme;
 use theme_options::{
-    ControlStyle, IconStyle, NowPlayingBackground, ThemeMode, ThemeOptionsByFamily,
+    ControlStyle, CoverShape, IconStyle, NowPlayingBackground, ThemeMode, ThemeOptionsByFamily,
 };
 use toggles::DefaultOn;
 use zoom::Zoom;
@@ -118,6 +118,8 @@ pub struct UiSettings {
     pub icons: IconStyle,
     /// Behind "Now playing" (#530), in every theme. The theme's own by default.
     pub now_playing_background: NowPlayingBackground,
+    /// Shape of the large cover in "Now playing" (#571), in every theme. The theme's own by default.
+    pub cover_shape: CoverShape,
     /// Desktop (#473): panels open in "Now playing", as they were left. None by default.
     pub now_playing_panel: Option<NowPlayingPanel>,
     /// Desktop (#469): what is open in the library tree of the sidebar. Closed by default.

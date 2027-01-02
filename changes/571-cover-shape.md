@@ -1,0 +1,1 @@
+- Settings › Themes › Customize has a choice for the shape of the cover in "Now playing", for each theme: the theme's own, square, round, or vinyl (#571).

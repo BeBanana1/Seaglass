@@ -123,7 +123,7 @@
 }
 
 /* "Now playing" view: the cover floats above its shadow on the hill. */
-:root[data-theme="surreal"] .now-playing .art {
+:root[data-theme="surreal"] .now-playing .art:where(:not([data-cover-shape])) {
   position: relative;
   overflow: visible;
   background: transparent;
@@ -131,11 +131,11 @@
   animation: surreal-float 9s steps(90) infinite alternate;
 }
 
-:root[data-theme="surreal"] .now-playing .art img {
+:root[data-theme="surreal"] .now-playing .art:where(:not([data-cover-shape])) img {
   border-radius: var(--radius-cover);
 }
 
-:root[data-theme="surreal"] .now-playing .art::after {
+:root[data-theme="surreal"] .now-playing .art:where(:not([data-cover-shape]))::after {
   content: "";
   position: absolute;
   left: 12%;
@@ -183,16 +183,24 @@
 
 /* Levitation only during playback, like the background (#539): the covers stop where they are. */
 :root[data-theme="surreal"]:not([data-playing="true"]) header .image,
-:root[data-theme="surreal"]:not([data-playing="true"]) .now-playing .art,
-:root[data-theme="surreal"]:not([data-playing="true"]) .now-playing .art::after,
+:root[data-theme="surreal"]:not([data-playing="true"])
+  .now-playing
+  .art:where(:not([data-cover-shape])),
+:root[data-theme="surreal"]:not([data-playing="true"])
+  .now-playing
+  .art:where(:not([data-cover-shape]))::after,
 :root[data-theme="surreal"]:not([data-playing="true"]) .hero .cover {
   animation-play-state: paused;
 }
 
 /* Android (gitea#158): static covers, no looping animated decoration. */
 :root[data-platform="android"][data-theme="surreal"] header .image,
-:root[data-platform="android"][data-theme="surreal"] .now-playing .art,
-:root[data-platform="android"][data-theme="surreal"] .now-playing .art::after,
+:root[data-platform="android"][data-theme="surreal"]
+  .now-playing
+  .art:where(:not([data-cover-shape])),
+:root[data-platform="android"][data-theme="surreal"]
+  .now-playing
+  .art:where(:not([data-cover-shape]))::after,
 :root[data-platform="android"][data-theme="surreal"] .hero .cover {
   animation: none;
 }

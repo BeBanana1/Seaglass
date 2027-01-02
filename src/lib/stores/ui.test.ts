@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   setListSort: vi.fn(),
 }));
 vi.mock("../ipc", () => ({ commands: mocks }));
-/** Choices of a theme that has changed nothing (#513, #527). */
+/** Choices of a theme that has changed nothing (#513, #527, #530, #571). */
 const DEFAULTS = {
   barSignalPath: "theme",
   showNextTrack: false,
@@ -21,6 +21,7 @@ const DEFAULTS = {
   controls: "theme",
   icons: "theme",
   nowPlayingBackground: "theme",
+  coverShape: "theme",
 } as const;
 /** The device's dark mode (#513), as `matchMedia` gives it. */
 const device = vi.hoisted(() => {
@@ -436,6 +437,31 @@ describe("choices a theme keeps for itself (#513)", () => {
     expect(sent(0).nowPlayingBackground).toBe("theme");
     await undo();
     expect(sent(1).nowPlayingBackground).toBe("cover");
+  });
+
+  it("keep the cover shape per theme family, share it with all, and reset it on mobile (#571)", async () => {
+    await setTheme("atelier");
+    expect(themeOptions().coverShape).toBe("theme");
+    await setThemeOptions({ coverShape: "vinyl" });
+    expect(themeOptions().coverShape).toBe("vinyl");
+    await setTheme("atelier-dark");
+    expect(themeOptions().coverShape).toBe("vinyl");
+    await setTheme("noir");
+    expect(themeOptions().coverShape).toBe("theme");
+
+    await setTheme("atelier");
+    const undoAll = await applyOptionsToAll();
+    await setTheme("riso");
+    expect(themeOptions().coverShape).toBe("vinyl");
+    await undoAll();
+    expect(themeOptions().coverShape).toBe("theme");
+
+    platform.mobile = true;
+    await setTheme("atelier");
+    expect(themeOptionsUntouched()).toBe(false);
+    await resetThemeOptions();
+    expect(themeOptions().coverShape).toBe("theme");
+    expect(themeOptionsUntouched()).toBe(true);
   });
 });
 

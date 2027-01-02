@@ -82,19 +82,19 @@ export const fr = {
   themeNoFavorites: "Aucun favori pour l'instant : l'étoile du thème actuel l'ajoute ici.",
   themeApplyAll: "Appliquer à tous les thèmes",
   themeApplyAllHint:
-    "Le style des commandes, les icônes, le fond d'« En lecture », la chaîne audio, le titre suivant et " +
-    "la pochette. La couleur d'accent reste celle de chaque thème.",
+    "Le style des commandes, les icônes, le fond d'« En lecture », la forme de la pochette, la chaîne " +
+    "audio, le titre suivant et la pochette. La couleur d'accent reste celle de chaque thème.",
   themeApplyAllHintMobile:
-    "Le style des commandes, les icônes et le fond d'« En lecture ». La couleur d'accent reste celle de " +
-    "chaque thème.",
+    "Le style des commandes, les icônes, le fond d'« En lecture » et la forme de la pochette. La couleur " +
+    "d'accent reste celle de chaque thème.",
   themeAppliedToAll: "Choix de ce thème appliqués à tous les autres",
   themeReset: "Réinitialiser ce thème",
   themeResetHint:
-    "Le style des commandes, les icônes, le fond d'« En lecture », la chaîne audio, le titre suivant et " +
-    "la pochette. La couleur d'accent et les autres thèmes ne changent pas.",
+    "Le style des commandes, les icônes, le fond d'« En lecture », la forme de la pochette, la chaîne " +
+    "audio, le titre suivant et la pochette. La couleur d'accent et les autres thèmes ne changent pas.",
   themeResetHintMobile:
-    "Le style des commandes, les icônes et le fond d'« En lecture ». La couleur d'accent et les autres " +
-    "thèmes ne changent pas.",
+    "Le style des commandes, les icônes, le fond d'« En lecture » et la forme de la pochette. La couleur " +
+    "d'accent et les autres thèmes ne changent pas.",
   themeResetDone: "Thème réinitialisé",
 
   customize: "Personnaliser",
@@ -107,11 +107,16 @@ export const fr = {
     thick: "Épais",
     segments: "Tirets",
     handle: "Curseur",
+    wave: "Onde",
+    console: "Console",
+    dots: "Points",
   },
   icons: "Icônes",
   iconStyles: { theme: "Thème", light: "Fines", regular: "Normales", bold: "Grasses" },
   npBackground: "Fond d'« En lecture »",
   npBackgrounds: { theme: "Thème", cover: "Pochette floutée", plain: "Uni" },
+  coverShape: "Forme de la pochette",
+  coverShapes: { theme: "Thème", square: "Carré", round: "Rond", vinyl: "Vinyle" },
 
   themes: themes.fr,
 
@@ -218,19 +223,19 @@ export const en: typeof fr = {
   themeNoFavorites: "No favorites yet: the star on the current theme adds it here.",
   themeApplyAll: "Apply to all themes",
   themeApplyAllHint:
-    'The style of the controls, the icons, the background of "Now playing", the signal path, the next ' +
-    "track and the cover. Each theme keeps its own accent color.",
+    'The style of the controls, the icons, the background of "Now playing", the shape of the cover, the ' +
+    "signal path, the next track and the cover. Each theme keeps its own accent color.",
   themeApplyAllHintMobile:
-    'The style of the controls, the icons and the background of "Now playing". Each theme keeps its ' +
-    "own accent color.",
+    'The style of the controls, the icons, the background of "Now playing" and the shape of the cover. ' +
+    "Each theme keeps its own accent color.",
   themeAppliedToAll: "This theme's choices applied to all the others",
   themeReset: "Reset this theme",
   themeResetHint:
-    'The style of the controls, the icons, the background of "Now playing", the signal path, the next ' +
-    "track and the cover. The accent color and the other themes do not change.",
+    'The style of the controls, the icons, the background of "Now playing", the shape of the cover, the ' +
+    "signal path, the next track and the cover. The accent color and the other themes do not change.",
   themeResetHintMobile:
-    'The style of the controls, the icons and the background of "Now playing". The accent color and the ' +
-    "other themes do not change.",
+    'The style of the controls, the icons, the background of "Now playing" and the shape of the cover. ' +
+    "The accent color and the other themes do not change.",
   themeResetDone: "Theme reset",
 
   customize: "Customize",
@@ -243,11 +248,16 @@ export const en: typeof fr = {
     thick: "Thick",
     segments: "Dashes",
     handle: "Handle",
+    wave: "Wave",
+    console: "Console",
+    dots: "Dots",
   },
   icons: "Icons",
   iconStyles: { theme: "Theme", light: "Light", regular: "Regular", bold: "Bold" },
   npBackground: 'Background of "Now playing"',
   npBackgrounds: { theme: "Theme", cover: "Blurred cover", plain: "Plain" },
+  coverShape: "Shape of the cover",
+  coverShapes: { theme: "Theme", square: "Square", round: "Round", vinyl: "Vinyl" },
 
   themes: themes.en,
 

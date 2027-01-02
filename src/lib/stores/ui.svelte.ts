@@ -80,6 +80,7 @@ export const ui = $state<{
     controls: "theme",
     icons: "theme",
     nowPlayingBackground: "theme",
+    coverShape: "theme",
     nowPlayingPanel: null,
     libraryTree: { open: false, playlists: false, folders: [] },
     trackRows: "normal",
@@ -345,13 +346,29 @@ const DEFAULT_OPTIONS: ThemeOptions = {
   controls: "theme",
   icons: "theme",
   nowPlayingBackground: "theme",
+  coverShape: "theme",
 };
 
 /** The choices a theme follows until one of its own is made; before #513, every theme had them. */
 function commonOptions(): ThemeOptions {
-  const { barSignalPath, showNextTrack, sidebarCover, controls, icons, nowPlayingBackground } =
-    ui.settings;
-  return { barSignalPath, showNextTrack, sidebarCover, controls, icons, nowPlayingBackground };
+  const {
+    barSignalPath,
+    showNextTrack,
+    sidebarCover,
+    controls,
+    icons,
+    nowPlayingBackground,
+    coverShape,
+  } = ui.settings;
+  return {
+    barSignalPath,
+    showNextTrack,
+    sidebarCover,
+    controls,
+    icons,
+    nowPlayingBackground,
+    coverShape,
+  };
 }
 
 /** Choices of the theme in use (#513), shared by its light and dark variants. */
@@ -371,7 +388,8 @@ export function nowPlayingBackground(): NowPlayingBackground {
 }
 
 /** For the theme in use only: signal path and next track (#512, #444) of the player bar, cover in the
- *  sidebar (#470), controls and icons (#527), background of "Now playing" (#530). */
+ *  sidebar (#470), controls and icons (#527, #572), background of "Now playing" (#530) and cover shape
+ *  (#571). */
 export async function setThemeOptions(change: Partial<ThemeOptions>) {
   const before = themeOptions();
   const own = { ...before, ...change };
@@ -395,8 +413,8 @@ export async function applyOptionsToAll(): Promise<() => Promise<void>> {
  *  show: a settings backup may have brought them (#527). */
 function resetOptions(): Partial<ThemeOptions> {
   if (!platform.mobile) return DEFAULT_OPTIONS;
-  const { controls, icons, nowPlayingBackground } = DEFAULT_OPTIONS;
-  return { controls, icons, nowPlayingBackground };
+  const { controls, icons, nowPlayingBackground, coverShape } = DEFAULT_OPTIONS;
+  return { controls, icons, nowPlayingBackground, coverShape };
 }
 
 /** The theme in use has nothing to reset. Judged on the background that shows (#530): one it does not

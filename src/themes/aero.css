@@ -304,7 +304,7 @@
 }
 
 /* Large covers: slate frame and offset yellow fill, outlined. */
-:root[data-theme="aero"] .now-playing .art {
+:root[data-theme="aero"] .now-playing .art:where(:not([data-cover-shape])) {
   box-shadow:
     0 0 0 2px var(--aero-ink),
     14px 14px 0 var(--aero-yellow),
