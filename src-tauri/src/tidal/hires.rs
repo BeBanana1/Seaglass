@@ -19,7 +19,7 @@ const DURATION_TOLERANCE: u32 = 2;
 /// Most resolved tracks remembered per session.
 const MAX_EDITIONS: usize = 2_048;
 
-/// Result of the search by original track, `None` included (« no hi-res edition »):
+/// Result of the search by original track, `None` included ("no hi-res edition"):
 /// it is never redone during the session.
 #[derive(Default)]
 pub struct HiresCache {

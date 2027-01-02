@@ -1,7 +1,7 @@
 <script lang="ts">
   // Playlist folder (gitea#331): its playlists as cards, Rename and Delete.
   // The playlists come from the library (Playlists tab), filtered by the folder.
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import type { MediaItem } from "../lib/ipc";
   import { library, loadLibrary } from "../lib/stores/library.svelte";
   import {
@@ -27,6 +27,8 @@
   let working = $state.raw<symbol | null>(null);
   const busy = $derived(working !== null);
   let nameInput = $state<HTMLInputElement>();
+  let keepButton = $state<HTMLButtonElement>();
+  let deleteButton = $state<HTMLButtonElement>();
 
   onMount(() => {
     void loadLibrary("playlists");
@@ -62,6 +64,13 @@
     confirming = false;
     renaming = true;
     requestAnimationFrame(() => nameInput?.select());
+  }
+
+  /** The button pressed goes away: the focus goes to the one that takes its place (#540). */
+  async function askDelete(asking: boolean) {
+    confirming = asking;
+    await tick();
+    (asking ? keepButton : deleteButton)?.focus();
   }
 
   async function saveName(e: SubmitEvent) {
@@ -136,14 +145,25 @@
             </button>
             {#if confirming}
               <span class="confirm" role="alert">{t.library.folders.deleteConfirm}</span>
+              <!-- First: it takes the place of the button just pressed, for a double tap. -->
+              <button
+                class="pill"
+                bind:this={keepButton}
+                onclick={() => askDelete(false)}
+                disabled={busy}
+              >
+                {t.library.folders.cancel}
+              </button>
               <button class="pill danger" onclick={remove} disabled={busy}>
                 {t.library.folders.deleteYes}
               </button>
-              <button class="pill" onclick={() => (confirming = false)} disabled={busy}>
-                {t.library.folders.cancel}
-              </button>
             {:else}
-              <button class="pill" onclick={() => (confirming = true)} disabled={busy}>
+              <button
+                class="pill"
+                bind:this={deleteButton}
+                onclick={() => askDelete(true)}
+                disabled={busy}
+              >
                 {t.library.folders.delete}
               </button>
             {/if}

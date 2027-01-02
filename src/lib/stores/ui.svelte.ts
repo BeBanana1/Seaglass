@@ -237,7 +237,8 @@ function rebase(base: unknown, mine: unknown, saved: unknown): unknown {
  *  cannot be read. */
 async function readAgain(): Promise<UiSettings | null> {
   if (!unread) return null;
-  const read = await commands.uiSettings();
+  // In the mode saved with it: what a refused save goes back to is what would have shown (#540).
+  const read = inMode(await commands.uiSettings());
   unread = false;
   const changed = Object.keys(pendingBase) as (keyof UiSettings)[];
   const kept = Object.fromEntries(

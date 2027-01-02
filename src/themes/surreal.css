@@ -180,6 +180,14 @@
   animation: surreal-float 7s steps(70) infinite alternate;
 }
 
+/* Levitation only during playback, like the background (#539): the covers stop where they are. */
+:root[data-theme="surreal"]:not([data-playing="true"]) header .image,
+:root[data-theme="surreal"]:not([data-playing="true"]) .now-playing .art,
+:root[data-theme="surreal"]:not([data-playing="true"]) .now-playing .art::after,
+:root[data-theme="surreal"]:not([data-playing="true"]) .hero .cover {
+  animation-play-state: paused;
+}
+
 /* Android (gitea#158): static covers, no looping animated decoration. */
 :root[data-platform="android"][data-theme="surreal"] header .image,
 :root[data-platform="android"][data-theme="surreal"] .now-playing .art,

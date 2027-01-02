@@ -1,4 +1,4 @@
-//! « Clean up » a user's playlist or liked tracks (gitea#382): duplicates and tracks
+//! "Clean up" a user's playlist or liked tracks (gitea#382): duplicates and tracks
 //! removed from the catalog, with a playable replacement when one is found.
 //!
 //! Checked on 2026-11-12 (`cargo test live_cleanup_probe -- --ignored --nocapture`):
@@ -6,7 +6,7 @@
 //! (`streamReady` and `allowStreaming` at `false`): positions stay right.
 //! `favorites/tracks` hides some (433 received out of 460 announced), and those answer
 //! 404 to `tracks/{id}`: nothing to offer for them. Replacement: `tracks?isrc=`, otherwise a
-//! search « artist title » (rules in `rules.rs`).
+//! search "artist title" (rules in `rules.rs`).
 
 pub mod ops;
 pub mod rules;
@@ -136,7 +136,7 @@ impl TidalClient {
         ))
     }
 
-    /// Applies the changes chosen in « Clean up » (positions of the list read), from the
+    /// Applies the changes chosen in "Clean up" (positions of the list read), from the
     /// last position to the first. Refused if the plan is inconsistent.
     pub async fn clean_playlist(&self, uuid: &str, chosen: Vec<ListOp>) -> Result<ListOpsResult> {
         let list = ops::forward(chosen).map_err(|e| TidalError::Conflict(e.into()))?;

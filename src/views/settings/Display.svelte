@@ -67,7 +67,7 @@
           aria-checked={ui.settings.zoom === level}
           onclick={() => setZoom(level).catch(fail)}
         >
-          {level} %
+          {t.format.percent(level)}
         </button>
       {/each}
     </div>

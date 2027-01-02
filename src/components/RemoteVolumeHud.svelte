@@ -51,7 +51,7 @@
     <div class="track">
       <div class="fill" style="width: {level}%"></div>
     </div>
-    <span class="pct">{level}%</span>
+    <span class="pct">{t.format.percent(level)}</span>
   </div>
 {/if}
 

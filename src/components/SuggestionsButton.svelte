@@ -17,6 +17,7 @@
   class="suggestions"
   class:on={suggestions}
   onclick={toggleSuggestions}
+  aria-pressed={suggestions}
   title={label}
   aria-label={label}
 >

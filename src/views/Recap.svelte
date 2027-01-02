@@ -295,7 +295,9 @@
           <RecapBars
             values={recap.hours}
             labels={recap.hours.map((_, h) => (h % 6 === 0 ? String(h) : ""))}
-            titles={recap.hours.map((n, h) => `${h} h · ${t.library.stats.plays(n)}`)}
+            titles={recap.hours.map(
+              (n, h) => `${t.library.recap.hour(h)} · ${t.library.stats.plays(n)}`,
+            )}
             top={recap.topHour}
             label={t.library.recap.hoursLabel}
           />
@@ -322,7 +324,8 @@
             days={t.library.recap.weekdaysShort}
             dayNames={t.library.recap.weekdays}
             label={t.library.recap.heatmapLabel}
-            title={(day, hour, n) => `${day} ${hour} h · ${t.library.stats.plays(n)}`}
+            title={(day, hour, n) =>
+              `${day} ${t.library.recap.hour(hour)} · ${t.library.stats.plays(n)}`}
           />
         </div>
         <div class="recap-panel">

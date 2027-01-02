@@ -22,7 +22,7 @@ use super::{Result, TidalError};
 
 /// Items per request: the maximum the API accepts.
 const PAGE_SIZE: u32 = 50;
-/// Items read per call (the page, then each « More tracks »).
+/// Items read per call (the page, then each "More tracks").
 pub const BATCH: u32 = 200;
 /// Page requests in flight at most.
 const CONCURRENCY: usize = 4;

@@ -16,7 +16,12 @@
   }
 
   $effect(() => {
-    commands.lastfmStatus().then((s) => (status = s), fail);
+    let closed = false;
+    commands.lastfmStatus().then(
+      (s) => !closed && (status = s),
+      (e) => !closed && fail(e),
+    );
+    return () => (closed = true);
   });
 
   async function run(

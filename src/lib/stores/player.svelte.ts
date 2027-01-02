@@ -127,7 +127,7 @@ export function stepVolume(direction: 1 | -1) {
   pendingVolume = next;
   clearTimeout(pendingTimer);
   pendingTimer = setTimeout(() => (pendingVolume = null), 400);
-  void commands.setVolume(next);
+  void commands.setVolume(next).catch(() => {});
 }
 
 /** Estimated position at `now`, between two events (~4 Hz). */

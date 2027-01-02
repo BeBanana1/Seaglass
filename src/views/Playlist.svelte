@@ -100,18 +100,23 @@
     await load(target);
   }
 
+  /** The last reading asked for: an earlier one that answers after it holds former positions (#540). */
+  let lastLoad = 0;
+
   async function load(target: string) {
+    const asked = ++lastLoad;
+    const stale = () => left(target) || asked !== lastLoad;
     try {
       const fresh = await commands.playlist(
         target,
         untrack(() => page?.revision ?? null),
       );
-      if (left(target) || !fresh) return;
+      if (stale() || !fresh) return;
       page = fresh;
       // A playlist pinned then renamed: the sidebar picks up the new title.
       refreshPinTitle(target, fresh.playlist.title).catch(() => {});
     } catch (e) {
-      if (left(target)) return;
+      if (stale()) return;
       // Kept copy already shown (offline, for example): it stays, the error goes out as a toast.
       if (page) pushToast({ level: "error", message: String(e) });
       else error = String(e);

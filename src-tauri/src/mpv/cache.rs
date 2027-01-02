@@ -8,6 +8,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::i18n::trf;
+
 const MIB: u64 = 1024 * 1024;
 
 /// Read-ahead buffer, in MiB. Only a few values are offered: any other is refused on
@@ -88,8 +90,10 @@ impl TryFrom<u32> for CacheSize {
             64 => Ok(Self::Mib64),
             128 => Ok(Self::Mib128),
             256 => Ok(Self::Mib256),
-            _ => Err(format!(
-                "unsupported cache size: {mib} MiB (32, 64, 128 or 256)"
+            _ => Err(trf!(
+                "taille de cache refusée : {} Mio (32, 64, 128 ou 256)",
+                "unsupported cache size: {} MiB (32, 64, 128 or 256)",
+                mib
             )),
         }
     }

@@ -26,7 +26,8 @@
       tabindex="-1"
       bind:this={dialog}
     >
-      <header>
+      <!-- Not a `header`: a second banner for screen readers (#540). -->
+      <div class="head">
         <div class="heading">
           <h3 id="jam-dialog-title" class="display">{t.jam.title}</h3>
           <p class="sub">{t.jam.hint}</p>
@@ -34,7 +35,7 @@
         <button class="close" onclick={closeJamDialog} aria-label={t.common.close}>
           <Icon name="close" />
         </button>
-      </header>
+      </div>
       <div class="body">
         <JamPanel />
       </div>
@@ -72,7 +73,7 @@
     outline: none;
   }
 
-  header {
+  .head {
     display: flex;
     align-items: flex-start;
     gap: 12px;

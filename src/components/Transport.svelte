@@ -55,6 +55,7 @@
     class="toggle"
     class:on={shuffle}
     onclick={toggleShuffle}
+    aria-pressed={shuffle}
     disabled={isRemote && !rv}
     title={shuffle ? t.player.shuffleOn : t.player.shuffleOff}
   >

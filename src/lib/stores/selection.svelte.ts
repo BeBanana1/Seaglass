@@ -97,7 +97,8 @@ class Selection {
     this.#take(list);
     this.#set(id, !this.#ids.has(id));
     this.#anchor = id;
-    if (this.count === 0) this.owner = null;
+    // The cells too, one per track of the list (#539).
+    if (this.count === 0) this.clear();
   }
 
   /** Shift+click: adds everything from the last clicked track to this one. */

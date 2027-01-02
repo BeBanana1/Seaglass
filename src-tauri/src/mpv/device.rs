@@ -11,6 +11,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::i18n::{tr, trf};
+
 /// Value of `audio-device` for the system's default device.
 pub const AUTO: &str = "auto";
 /// Output drivers passed to `--ao`, in order of preference. On Linux (gitea#17), mpv takes the
@@ -70,10 +72,18 @@ impl TryFrom<RawDevice> for AudioDevice {
             && raw.id.len() <= MAX_ID
             && !raw.id.chars().any(char::is_control);
         if !valid_id {
-            return Err(format!("invalid audio device: {:?}", raw.id));
+            return Err(trf!(
+                "périphérique audio invalide : {:?}",
+                "invalid audio device: {:?}",
+                raw.id
+            ));
         }
         if name.is_empty() || name.len() > MAX_NAME || name.chars().any(char::is_control) {
-            return Err("invalid audio device name".into());
+            return Err(tr(
+                "nom de périphérique audio invalide",
+                "invalid audio device name",
+            )
+            .into());
         }
         Ok(Self { id: raw.id, name })
     }
