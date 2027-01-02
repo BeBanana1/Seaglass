@@ -14,7 +14,7 @@
     skipPrevious,
   } from "../lib/stores/remoteControl.svelte";
   import { MAX_DRIVE_TILES, movePin, pinKey, togglePin, ui } from "../lib/stores/ui.svelte";
-  import { openMenu } from "../lib/stores/menu.svelte";
+  import { menuPosition, openMenu } from "../lib/stores/menu.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { coverSmall, fullTitle } from "../lib/format";
   import { suggestionsLabel, toggleSuggestions } from "../lib/suggestions";
@@ -44,14 +44,15 @@
   /** Tile whose playback is being prepared (tracks of the source are loading). */
   let starting = $state<string | null>(null);
 
+  const failed = (e: unknown) => pushToast({ level: "error", message: String(e) });
   const toggleShuffle = () =>
     isRemote
       ? void sendRemote({ kind: "shuffle", enabled: !shuffle })
-      : void commands.setShuffle(!shuffle);
+      : void commands.setShuffle(!shuffle).catch(failed);
   const togglePlay = () =>
     isRemote
       ? void sendRemote({ kind: "setPaused", paused: !(rv?.paused ?? true) })
-      : void commands.togglePause();
+      : void commands.togglePause().catch(failed);
 
   onMount(() => {
     void commands.keepScreenOn(true).catch(() => {});
@@ -81,12 +82,12 @@
 
   async function play(pin: Pin) {
     const key = pinKey(pin);
-    if (starting) return;
+    if (starting || isRemote) return;
     starting = key;
     try {
       await playPin(pin, s.shuffle);
     } catch (e) {
-      pushToast({ level: "error", message: String(e) });
+      failed(e);
     } finally {
       starting = null;
     }
@@ -94,18 +95,17 @@
 
   function edit(e: MouseEvent, pin: Pin, index: number) {
     e.preventDefault();
-    const fail = (err: unknown) => pushToast({ level: "error", message: String(err) });
+    const tile = e.currentTarget as HTMLElement;
     openMenu({
-      x: e.clientX,
-      y: e.clientY,
-      from: e.currentTarget as HTMLElement,
+      ...menuPosition(e, tile),
+      from: tile,
       entries: [
         ...(index > 0
           ? [
               {
                 label: t.drive.moveUp,
                 icon: "up" as const,
-                action: () => movePin(pin, -1).catch(fail),
+                action: () => movePin(pin, -1).catch(failed),
               },
             ]
           : []),
@@ -114,11 +114,11 @@
               {
                 label: t.drive.moveDown,
                 icon: "down" as const,
-                action: () => movePin(pin, 1).catch(fail),
+                action: () => movePin(pin, 1).catch(failed),
               },
             ]
           : []),
-        { label: t.drive.remove, icon: "close", action: () => togglePin(pin).catch(fail) },
+        { label: t.drive.remove, icon: "close", action: () => togglePin(pin).catch(failed) },
       ],
     });
   }
@@ -129,13 +129,17 @@
     <button class="drive-close" onclick={onClose} aria-label={t.drive.close}>
       <Icon name="close" size={26} />
     </button>
-    <span class="drive-title">{t.drive.open}</span>
+    <!-- Said here: the tiles, which play on this phone, are then disabled (#540). -->
+    <span class="drive-title">
+      {isRemote && remoteControl.host ? t.handoff.playingOn(remoteControl.host) : t.drive.open}
+    </span>
     <!-- The remote control knows nothing of the suggestions. -->
     {#if !isRemote}
       <button
         class="drive-mode"
         class:on={s.suggestions}
         onclick={toggleSuggestions}
+        aria-pressed={s.suggestions}
         aria-label={suggestionsLabel(s)}
       >
         <Icon name="sparkle" size={26} filled={s.suggestions} />
@@ -145,6 +149,7 @@
       class="drive-mode"
       class:on={shuffle}
       onclick={toggleShuffle}
+      aria-pressed={shuffle}
       disabled={isRemote && !rv}
       aria-label={shuffle ? t.player.shuffleOn : t.player.shuffleOff}
     >
@@ -198,7 +203,7 @@
         <!-- Two zones (gitea#193): the tile plays, the strip on the right (›) opens the page. -->
         <div
           class="drive-tile"
-          class:current={isCurrent(pin, queue.view.source)}
+          class:current={!isRemote && isCurrent(pin, queue.view.source)}
           class:wide={tiles.length % 2 === 1 && i === tiles.length - 1}
           oncontextmenu={(e) => edit(e, pin, i)}
           role="group"
@@ -207,6 +212,7 @@
           <button
             class="drive-tile-play"
             onclick={() => play(pin)}
+            disabled={isRemote}
             aria-busy={starting === pinKey(pin)}
           >
             {#if starting === pinKey(pin)}
@@ -366,6 +372,10 @@
     min-height: 0;
   }
 
+  .drive-tile-play:disabled {
+    opacity: 0.35;
+  }
+
   .drive-tiles.single {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -411,7 +421,7 @@
     color: var(--text-muted);
   }
 
-  .drive-tile-play:active,
+  .drive-tile-play:active:not(:disabled),
   .drive-tile-open:active {
     background: var(--bg-hover);
   }

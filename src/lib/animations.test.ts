@@ -31,6 +31,34 @@ describe("looping animations (#120)", () => {
   });
 });
 
+/** Rules that run or freeze a loop with the playback. */
+const PLAYBACK_RULE = /\[data-playing="true"\]/;
+/** Loops that follow something else: the caret of Terminal, always there, the bars of the current
+ *  track (`.paused`) and the clip of a blind test round (`.spinning`). */
+const WITHOUT_PLAYBACK = [
+  "/src/components/NowBars.svelte",
+  "/src/themes/terminal.css",
+  "/src/views/blindTest/BlindTestRound.svelte",
+];
+
+describe("looping decorations while paused (#539)", () => {
+  it("each file with one also ties it to the playback", () => {
+    const missing: string[] = [];
+    for (const [file, text] of Object.entries(sources)) {
+      if (WITHOUT_PLAYBACK.includes(file)) continue;
+      const blocks = text.match(/[^{}]*\{[^}]*\binfinite\b[^}]*\}/g) ?? [];
+      const loops = blocks.filter(
+        (block) =>
+          /\b[\d.]+m?s\b[^;]*\binfinite\b/.test(block) &&
+          !SMOOTH_ALLOWED.test(block) &&
+          !SPINNER_ONLY.test(block),
+      );
+      if (loops.length > 0 && !PLAYBACK_RULE.test(text)) missing.push(file);
+    }
+    expect(missing).toEqual([]);
+  });
+});
+
 /**
  * Looping decorations that need no rule of their own on Android: what the background draws
  * (its wrapper cuts every animation there, `docs/android.md`) and the theme's loading spinner

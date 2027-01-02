@@ -15,6 +15,7 @@
     skipNext,
     skipPrevious,
   } from "../lib/stores/remoteControl.svelte";
+  import { pushToast } from "../lib/stores/toasts.svelte";
   import { swipe } from "../lib/swipe";
   import { coverSmall, fullTitle } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
@@ -40,7 +41,8 @@
 
   function togglePause() {
     if (isRemote) void sendRemote({ kind: "setPaused", paused: !(rv?.paused ?? true) });
-    else void commands.togglePause();
+    else
+      void commands.togglePause().catch((e) => pushToast({ level: "error", message: String(e) }));
   }
 </script>
 

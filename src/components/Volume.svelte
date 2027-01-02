@@ -4,6 +4,7 @@
   import { commands } from "../lib/ipc";
   import { player, stepVolume } from "../lib/stores/player.svelte";
   import { remoteControl, sendRemote } from "../lib/stores/remoteControl.svelte";
+  import { pushToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
   import { ui } from "../lib/stores/ui.svelte";
@@ -61,7 +62,7 @@
 
   function onInput(value: number) {
     dragging = value;
-    if (!remoteControl.isComputer) void commands.setVolume(value);
+    if (!remoteControl.isComputer) void commands.setVolume(value).catch(() => {});
   }
 
   function onChange(value: number) {
@@ -78,7 +79,10 @@
 
   function toggleMute() {
     if (remoteControl.isComputer) void sendRemote({ kind: "muted", muted: shown > 0 });
-    else void commands.setMuted(shown > 0);
+    else
+      void commands
+        .setMuted(shown > 0)
+        .catch((e) => pushToast({ level: "error", message: String(e) }));
   }
 </script>
 

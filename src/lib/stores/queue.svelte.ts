@@ -2,8 +2,9 @@
 
 import { commands, events, type QueueView } from "../ipc";
 
-export const queue = $state<{ view: QueueView }>({
-  view: {
+class QueueStore {
+  /** `raw`: up to thousands of tracks, always replaced whole (#539). */
+  view = $state.raw<QueueView>({
     manual: [],
     upcoming: [],
     radio: null,
@@ -11,8 +12,10 @@ export const queue = $state<{ view: QueueView }>({
     suggestedNow: false,
     suggestedFrom: null,
     suggestedNext: false,
-  },
-});
+  });
+}
+
+export const queue = new QueueStore();
 
 /** What the "end of queue" sleep timer (gitea#436) targets, from the current track's source. */
 export type SleepScope = "album" | "playlist" | "queue";

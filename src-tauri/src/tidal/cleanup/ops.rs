@@ -1,6 +1,6 @@
 //! Order and inverse of a playlist's changes (gitea#382), without network.
 //!
-//! The changes chosen in « Clean up » refer to the positions of the list read. They are
+//! The changes chosen in "Clean up" refer to the positions of the list read. They are
 //! applied from the last position to the first: removing a track only shifts those that
 //! follow it, already handled. The inverse of an applied sequence is the inverse of each
 //! operation, from the last to the first: the positions are exact there.

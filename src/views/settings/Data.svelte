@@ -171,6 +171,7 @@
       rows="6"
       spellcheck="false"
       placeholder={t.settings.importPlaceholder}
+      aria-label={t.settings.importPlaceholder}
       bind:value={s.importText}></textarea>
     <div class="project-links">
       <button

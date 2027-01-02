@@ -14,6 +14,7 @@ use super::filters::{af_value, chain, file_options};
 use super::process::ProcessGuard;
 use super::{COMMAND_TIMEOUT, CacheSize, MpvError, MpvHandle};
 use crate::engine::{End, Engine, Event, Filters, Op};
+use crate::i18n::tr;
 
 pub struct MpvEngine(Arc<Link>);
 
@@ -77,7 +78,11 @@ impl MpvEngine {
         let mpv = super::process::spawn(conf, cache, output.device, output.exclusive, &pipe)
             .map_err(|e| e.to_string())?;
         if !process.set(mpv) {
-            return Err("mpv stopped: app closing".into());
+            return Err(tr(
+                "mpv arrêté : fermeture de l'application",
+                "mpv stopped: app closing",
+            )
+            .into());
         }
         let (raw_tx, mut raw_rx) = mpsc::channel(256);
         let handle = match super::ipc::connect(raw_tx, &pipe, || process.has_exited()).await {

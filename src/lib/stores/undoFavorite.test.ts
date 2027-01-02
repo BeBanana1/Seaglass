@@ -111,6 +111,15 @@ describe.each(stores)("undo of a removal: $name", ({ write, event, toggle, has, 
     expect(write).toHaveBeenCalledTimes(works ? 2 : 3);
   });
 
+  it.each([true, false])("says nothing once signed out (goes through: %s, #540)", async (works) => {
+    write.mockImplementationOnce(async () => {
+      clear();
+      if (!works) throw "offline";
+    });
+    await toggle(target);
+    expect(toasts.items).toEqual([]);
+  });
+
   it("does not reach the next account", async () => {
     const undo = await removed();
     clear();

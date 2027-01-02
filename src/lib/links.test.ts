@@ -97,11 +97,21 @@ describe("openSharedLink", () => {
     expect(mocks.go).toHaveBeenCalledWith({ name: "feed" });
   });
 
+  it("uncovers the pages for a link only (#540)", async () => {
+    const uncover = vi.fn(() => expect(mocks.go).not.toHaveBeenCalled());
+    mocks.takeSharedLink.mockResolvedValue({ kind: "feed" });
+    await openSharedLink(uncover);
+    expect(uncover).toHaveBeenCalledOnce();
+    expect(mocks.go).toHaveBeenCalledOnce();
+  });
+
   it("ignores a missing link and errors", async () => {
+    const uncover = vi.fn();
     mocks.takeSharedLink.mockResolvedValue(null);
-    await openSharedLink();
+    await openSharedLink(uncover);
     mocks.takeSharedLink.mockRejectedValue("erreur");
-    await openSharedLink();
+    await openSharedLink(uncover);
+    expect(uncover).not.toHaveBeenCalled();
     expect(mocks.go).not.toHaveBeenCalled();
     expect(mocks.pushToast).not.toHaveBeenCalled();
   });

@@ -112,12 +112,14 @@ async function sendLater(target: LikeTarget, k: string, saved: boolean): Promise
   later.pending = new Set(later.pending).add(k);
   try {
     await commands.setSavedForLater(target, saved);
+    // Signed out meanwhile (#540), like the favorites.
+    if (asked !== account) return saved;
     if (saved) pushToast({ level: "info", message: t.library.later.saved });
     else pushUndoToast(t.library.later.removed, () => void restoreLater(target, asked));
     refreshLibrary("later");
     return saved;
   } catch (e) {
-    pushToast({ level: "error", message: String(e) });
+    if (asked === account) pushToast({ level: "error", message: String(e) });
     return !saved;
   } finally {
     const pending = new Set(later.pending);

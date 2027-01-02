@@ -15,6 +15,7 @@
     syncHistoryNow,
   } from "../lib/stores/handoff.svelte";
   import { openNowPlaying } from "../lib/actions";
+  import { scrollBehavior } from "../lib/motion";
   import { go } from "../lib/stores/nav.svelte";
   import { selectComputer } from "../lib/stores/remoteControl.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
@@ -63,7 +64,7 @@
     host = prefill.host;
     code = formatRemoteCode(prefill.code);
     handoff.prefill = null;
-    panelEl?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    panelEl?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
     if (handoff.linked) {
       pushToast({ level: "info", message: t.handoff.alreadyLinkedHint });
     }

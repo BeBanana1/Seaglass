@@ -200,9 +200,14 @@
     <input
       type="search"
       placeholder={t.views.search.placeholder}
+      aria-label={t.views.search.placeholder}
       bind:value={saved.query}
       bind:this={input}
       oninput={typed}
+      onkeydown={(e) => {
+        // Esc empties the field; it closes nothing behind it (#540).
+        if (e.key === "Escape" && e.currentTarget.value) e.stopPropagation();
+      }}
       onpaste={(e) => {
         const text = e.clipboardData?.getData("text/plain");
         if (text) void openLink(text);

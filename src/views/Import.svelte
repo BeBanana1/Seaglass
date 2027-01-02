@@ -199,7 +199,7 @@
                   {artists(track)} · {track.album.title} · {formatTime(track.duration)}
                 </span>
                 <span class="sub original">
-                  {t.views.import.originally} : {item.title}{item.artist ? ` · ${item.artist}` : ""}
+                  {t.views.import.originally([item.title, item.artist].filter(Boolean).join(" · "))}
                 </span>
               </span>
             </label>

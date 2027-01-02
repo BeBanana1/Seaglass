@@ -257,11 +257,11 @@ export const en: typeof fr = {
   hideExplicit: "Hide explicit content",
   hideExplicitHint:
     "Tracks and albums marked “E” disappear from search, pages, home, mixes and radios. " +
-    "Your favourites and your own playlists stay complete.",
+    "Your favorites and your own playlists stay complete.",
   hideAi: "Hide AI-generated music",
   hideAiHint:
     "Tracks and albums the service marks as AI-generated (“AI” badge). Same scope: your " +
-    "favourites and your own playlists stay complete. The label comes from the service and may miss some.",
+    "favorites and your own playlists stay complete. The label comes from the service and may miss some.",
   blocked: "Blocked tracks and artists",
   blockedHint:
     "Mixes and radios no longer suggest them, on all your devices. They can still be played from " +

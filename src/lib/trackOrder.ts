@@ -15,7 +15,7 @@ export interface ListedTrack {
 
 /** Lowercase without accents: "Beyoncé" and "beyonce" are conflated. */
 export function normalize(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("fr");
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
 // Alphabetical sort of the current language, recreated only when it changes.

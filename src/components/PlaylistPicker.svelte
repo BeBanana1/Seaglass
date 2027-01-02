@@ -3,6 +3,7 @@
   // Opened by `openPlaylistPicker` (lib/stores/playlistPicker.svelte.ts).
   import { untrack } from "svelte";
   import { commands, type PlaylistSummary } from "../lib/ipc";
+  import { normalize } from "../lib/trackOrder";
   import { t } from "../lib/i18n.svelte";
   import { refreshLibrary } from "../lib/stores/library.svelte";
   import {
@@ -60,9 +61,9 @@
   });
 
   const shown = $derived.by(() => {
-    const q = query.trim().toLocaleLowerCase("fr");
+    const q = normalize(query.trim());
     const all = playlists ?? [];
-    return q ? all.filter((p) => p.title.toLocaleLowerCase("fr").includes(q)) : all;
+    return q ? all.filter((p) => normalize(p.title).includes(q)) : all;
   });
 
   // Folders (gitea#331): without a filter, your playlists outside folders, then those of each folder
@@ -166,7 +167,8 @@
       use:modal={dismiss}
       tabindex="-1"
     >
-      <header>
+      <!-- Not a `header`: a second banner for screen readers (#540). -->
+      <div class="head">
         <div>
           <h3 id="picker-title" class="display">{t.library.picker.title}</h3>
           <p class="sub">{picker.request.label}</p>
@@ -174,7 +176,7 @@
         <button class="close" onclick={closePlaylistPicker} aria-label={t.common.close}>
           <Icon name="close" />
         </button>
-      </header>
+      </div>
 
       <input
         class="picker-filter"
@@ -273,7 +275,7 @@
     outline: none;
   }
 
-  header {
+  .head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;

@@ -78,9 +78,9 @@ const KEY_VOLUME: &str = "player.volume";
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
-    #[error("SQLite : {0}")]
+    #[error("SQLite: {0}")]
     Sqlite(#[from] rusqlite::Error),
-    #[error("JSON : {0}")]
+    #[error("JSON: {0}")]
     Json(#[from] serde_json::Error),
     #[error(
         "{}",

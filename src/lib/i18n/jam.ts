@@ -170,7 +170,7 @@ export const en: typeof fr = {
     guests: "Guests",
     noGuests: "Guests who add tracks appear here.",
     anonymous: "Unnamed guest",
-    added: (n: number) => `${n} track${n > 1 ? "s" : ""} added`,
+    added: (n: number) => `${n} ${n === 1 ? "track" : "tracks"} added`,
     ban: "Remove",
     unban: "Let back in",
     banned: "removed",

@@ -2,8 +2,8 @@
 //!
 //! Two tracks are the **same song** if they have the same id, or a close duration (±2 s) and
 //! either the same ISRC (same recording), or the same main artist, the same title and
-//! the same version once the edition marks are removed (« 2011 Remaster », « Single
-//! Version »…). A « Live » version or a remix remain separate songs.
+//! the same version once the edition marks are removed ("2011 Remaster", "Single
+//! Version"…). A "Live" version or a remix remain separate songs.
 
 use std::collections::HashMap;
 
@@ -23,7 +23,7 @@ pub struct Entry {
 }
 
 /// Comparable title or version: lowercase, spaces collapsed, edition marks removed
-/// (in parentheses, in brackets or after « - »).
+/// (in parentheses, in brackets or after "-").
 pub(super) fn comparable(text: &str) -> String {
     let lower = text.to_lowercase();
     let mut out = String::with_capacity(lower.len());

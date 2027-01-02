@@ -26,7 +26,7 @@
       .then((d) => {
         if (alive) known ??= d;
       })
-      .catch((e) => pushToast({ level: "error", message: String(e) }));
+      .catch((e) => alive && pushToast({ level: "error", message: String(e) }));
     events
       .onAudioDevices((d) => (known = d))
       .then((u) => {

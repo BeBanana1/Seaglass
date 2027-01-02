@@ -11,6 +11,10 @@
   import { num, t } from "../lib/i18n.svelte";
   import { platform } from "../lib/platform.svelte";
 
+  /** `covered`: a full screen view is open, whose focus trap the keyboard could not leave. The prompt
+   *  waits for it to close, like "What's new" (#540). */
+  let { covered = false }: { covered?: boolean } = $props();
+
   let update = $state<UpdateInfo | null>(null);
   let dismissed = $state(false);
   let installing = $state(false);
@@ -75,7 +79,7 @@
   }
 </script>
 
-{#if update && !dismissed}
+{#if update && !dismissed && !covered}
   <div class="prompt" class:mobile role="alertdialog" aria-labelledby="update-title">
     <span class="label">{mobile ? t.settings.update.available : t.settings.update.ready}</span>
     <h3 id="update-title" class="display">Seaglass {update.version}</h3>

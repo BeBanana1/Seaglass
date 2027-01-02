@@ -49,8 +49,10 @@ export async function openTidalLink(text: string): Promise<boolean> {
 }
 
 /** Link shared to the app (Android, gitea#203) or page of a tapped notification (gitea#435), to
- * the `open-link` event or at startup. */
-export async function openSharedLink() {
+ * the `open-link` event or at startup. `uncover` closes what hides the pages, if there is a link. */
+export async function openSharedLink(uncover: () => void = () => {}) {
   const target = await commands.takeSharedLink().catch(() => null);
-  if (target) openTarget(target);
+  if (!target) return;
+  uncover();
+  openTarget(target);
 }

@@ -131,7 +131,7 @@ mod tests {
         let d = decode(MPD_MIME, &b64(CLEAR_MPD)).unwrap();
         assert_eq!(d.codec, "flac");
         assert_eq!(d.init_url.as_deref(), Some("https://x/0.mp4?a=1&b=2"));
-        assert_eq!(d.bitrate, Some(893), "bandwidth en bit/s, arrondi en kbps");
+        assert_eq!(d.bitrate, Some(893), "bandwidth in bit/s, rounded to kbps");
         assert!(matches!(d.source, StreamSource::Dash(_)));
     }
 

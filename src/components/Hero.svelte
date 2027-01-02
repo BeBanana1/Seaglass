@@ -47,7 +47,8 @@
   {#if onskip}
     <button class="hero-skip" onclick={onskip} title={t.views.home.skipFeaturedHint}>
       <Icon name="next" size={14} />
-      <span>{t.views.home.skipFeatured}</span>
+      <!-- Still read on Android, where only the icon shows (#540). -->
+      <span class:sr-only={platform.mobile}>{t.views.home.skipFeatured}</span>
     </button>
   {/if}
 </div>
@@ -93,10 +94,6 @@
     right: 16px;
     padding: 8px;
     opacity: 1;
-  }
-
-  :global(:root[data-platform="android"]) .hero-skip span {
-    display: none;
   }
 
   .hero {

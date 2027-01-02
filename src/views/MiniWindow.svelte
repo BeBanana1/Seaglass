@@ -82,6 +82,9 @@
     void commands.setMiniPlayerLyrics(!lyricsOpen).catch(() => {});
   }
 
+  // No toasts in this window: a refused command changes nothing on screen.
+  const send = (command: Promise<unknown>) => void command.catch(() => {});
+
   function onKeydown(e: KeyboardEvent) {
     const target = e.target instanceof Element ? e.target : null;
     if (e.key === "Escape" || pressed(e) === "mini") {
@@ -89,7 +92,7 @@
       back();
     } else if (e.key === " " && !target?.closest("button")) {
       e.preventDefault();
-      void commands.togglePause().catch(() => {});
+      send(commands.togglePause());
     }
   }
 </script>
@@ -131,19 +134,23 @@
       </div>
 
       <div class="controls" data-tauri-drag-region>
-        <button onclick={() => commands.previous()} disabled={!s.track} title={t.player.previous}>
+        <button
+          onclick={() => send(commands.previous())}
+          disabled={!s.track}
+          title={t.player.previous}
+        >
           <Icon name="previous" size={18} />
         </button>
         <button
           class="play"
-          onclick={() => commands.togglePause()}
+          onclick={() => send(commands.togglePause())}
           disabled={!s.track}
           aria-label={playing ? t.player.pause : t.player.play}
           title={playing ? t.player.pauseHint : t.player.playHint}
         >
           <Icon name={playing ? "pause" : "play"} size={18} filled />
         </button>
-        <button onclick={() => commands.next()} disabled={!s.hasNext} title={t.player.next}>
+        <button onclick={() => send(commands.next())} disabled={!s.hasNext} title={t.player.next}>
           <Icon name="next" size={18} />
         </button>
         <span class="extras" data-tauri-drag-region>

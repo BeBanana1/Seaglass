@@ -10,6 +10,7 @@
     lyricsTrack,
   } from "../lib/stores/lyrics.svelte";
   import { remoteControl, sendRemote } from "../lib/stores/remoteControl.svelte";
+  import { scrollBehavior } from "../lib/motion";
   import { t } from "../lib/i18n.svelte";
 
   let {
@@ -55,7 +56,7 @@
     const box = scroller.getBoundingClientRect();
     const at = line.getBoundingClientRect();
     const top = scroller.scrollTop + at.top - box.top - (box.height - at.height) / 2;
-    scroller.scrollTo({ top, behavior: "smooth" });
+    scroller.scrollTo({ top, behavior: scrollBehavior() });
   });
 
   function userScrolled() {
@@ -77,7 +78,7 @@
   function seek(ms: number) {
     manualUntil = 0;
     if (remoteControl.isComputer) void sendRemote({ kind: "seek", seconds: ms / 1000 });
-    else void commands.seek(ms / 1000);
+    else void commands.seek(ms / 1000).catch(() => {});
   }
 
   const providerName = (p: string) =>
