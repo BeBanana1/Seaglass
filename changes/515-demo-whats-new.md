@@ -1,0 +1,1 @@
+- chore: `pnpm demo:app --whats-new` opens the "What's new" dialog on the highlights of the next version (#515).

@@ -263,6 +263,21 @@ test("an exported listening history comes back once, and clearing it asks first 
   }
 });
 
+test("what's new opens by itself, until it is closed (#515)", async () => {
+  await collectConsoleErrors();
+  await app.deleteSession();
+  const text = (title) => ({ title, text: "Drag an album onto the sidebar." });
+  const highlights = [{ icon: "pin", en: text("Pins"), fr: text("Épingles") }];
+  app = await harness.launch({
+    SEAGLASS_E2E_HIGHLIGHTS: JSON.stringify([{ version: "999.0.0", highlights }]),
+  });
+  const dialog = await app.$(".whats-new");
+  await dialog.waitForDisplayed({ timeout: 20_000 });
+  assert.equal(await dialog.$("h4").getText(), "Pins");
+  await app.keys(["Escape"]);
+  await dialog.waitForExist({ reverse: true });
+});
+
 test("no console error and no unknown TIDAL route", async () => {
   await collectConsoleErrors();
   assert.deepEqual(consoleErrors, []);
