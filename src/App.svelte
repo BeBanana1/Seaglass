@@ -17,7 +17,7 @@
   import { loadFolders } from "./lib/stores/folders.svelte";
   import { loadLibrary } from "./lib/stores/library.svelte";
   import { loadLibraryTree } from "./lib/stores/libraryTree.svelte";
-  import { initUi, openLyricsPanel, themeOptions, ui } from "./lib/stores/ui.svelte";
+  import { followCover, initUi, openLyricsPanel, themeOptions, ui } from "./lib/stores/ui.svelte";
   import { initActions, runAction, setActionContext } from "./lib/actions";
   import { togglePalette } from "./lib/stores/palette.svelte";
   import CommandPalette from "./components/CommandPalette.svelte";
@@ -26,7 +26,6 @@
   import { coverView } from "./lib/stores/coverView.svelte";
   import { platform } from "./lib/platform.svelte";
   import { shortcutLabel } from "./lib/shortcuts";
-  import { setAlbumColor } from "./lib/albumColor";
   import { coverLarge } from "./lib/format";
   import { coverInSidebar, SIDEBAR_COVER_ROOM } from "./lib/sidebarCover";
   import { initWindow } from "./lib/stores/window.svelte";
@@ -182,7 +181,8 @@
   const albumColor = $derived(player.currentTrack?.album.color);
   $effect(() => {
     const color = albumColor;
-    setAlbumColor(color);
+    // Not run again when a setting changes: `ui` applies those itself.
+    untrack(() => followCover(color));
   });
 
   // Desktop: the cover is in the sidebar or in the player bar, never in both (#470).

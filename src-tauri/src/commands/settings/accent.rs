@@ -1,7 +1,7 @@
 //! Accent colors chosen (gitea#23), one per theme (gitea#250). Pure logic.
 //!
-//! `UiSettings::accents` maps a theme to its `#rrggbb` color; a theme not listed keeps
-//! the accent of its CSS. The old single `accent` field (before 0.4.104) is only read,
+//! `UiSettings::accents` maps a theme to its `#rrggbb` color, or to `cover` to follow the
+//! cover of the current track (#528); a theme not listed keeps the accent of its CSS. The old single `accent` field (before 0.4.104) is only read,
 //! then filed under the theme saved with it (`UiSettings::migrate_accent`).
 
 use std::collections::BTreeMap;
@@ -13,6 +13,10 @@ use crate::i18n::tr;
 
 pub type Accents = BTreeMap<Theme, String>;
 
+/// Accent taken from the current cover (#528), by the UI: `COVER_ACCENT` in `lib/accent.ts`. Before
+/// it, `#rrggbb` only: an older version drops this entry and shows the theme's own accent.
+const COVER: &str = "cover";
+
 /// `#rrggbb` lowercased, or `None`: the value goes into the CSS as is.
 fn normalize(color: &str) -> Option<String> {
     let hex = color.strip_prefix('#')?;
@@ -22,20 +26,25 @@ fn normalize(color: &str) -> Option<String> {
 
 fn invalid<E: serde::de::Error>() -> E {
     E::custom(tr(
-        "couleur d'accent invalide (attendu #rrggbb)",
-        "invalid accent color (expected #rrggbb)",
+        "couleur d'accent invalide (attendu #rrggbb ou cover)",
+        "invalid accent color (expected #rrggbb or cover)",
     ))
 }
 
-/// Deserializes `accents`, refusing any color that is not `#rrggbb`.
+/// Deserializes `accents`, refusing anything but `#rrggbb` and `cover`.
 pub fn accents<'de, D: Deserializer<'de>>(d: D) -> Result<Accents, D::Error> {
     Accents::deserialize(d)?
         .into_iter()
-        .map(|(theme, color)| normalize(&color).map(|c| (theme, c)).ok_or_else(invalid))
+        .map(|(theme, color)| {
+            if color == COVER {
+                return Ok((theme, color));
+            }
+            normalize(&color).map(|c| (theme, c)).ok_or_else(invalid)
+        })
         .collect()
 }
 
-/// Old `accent` field: same validation, `null` accepted.
+/// Old `accent` field: a color only, `null` accepted.
 pub fn legacy<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
     match Option::<String>::deserialize(d)? {
         None => Ok(None),
@@ -65,6 +74,7 @@ mod tests {
             r#""ff5c8a""#,
             r##""#ff5c8""##,
             r#""red""#,
+            r#""Cover""#,
             r##""#ff5c8a;color:red""##,
             "1",
         ] {
@@ -72,6 +82,20 @@ mod tests {
             assert!(serde_json::from_str::<UiSettings>(&json).is_err(), "{bad}");
         }
         assert!(serde_json::from_str::<UiSettings>(r##"{"accents":{"nope":"#ffffff"}}"##).is_err());
+    }
+
+    #[test]
+    fn an_accent_can_follow_the_cover() {
+        let json = r#"{"accents":{"studio":"cover"}}"#;
+        let s: UiSettings = serde_json::from_str(json).unwrap();
+        assert_eq!(
+            s.accents.get(&Theme::Studio).map(String::as_str),
+            Some(COVER)
+        );
+        let saved = serde_json::to_string(&s).unwrap();
+        assert!(saved.contains(r#""accents":{"studio":"cover"}"#), "{saved}");
+        // The field of before 0.4.104 never held it.
+        assert!(serde_json::from_str::<UiSettings>(r#"{"accent":"cover"}"#).is_err());
     }
 
     #[test]

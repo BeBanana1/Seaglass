@@ -39,9 +39,12 @@ export let ui: UiSettings = {
           { kind: "playlist", uuid: fx.playlist.playlist.uuid, title: fx.playlist.playlist.title },
           { kind: "likedTracks" },
         ],
-  // `?accent=ff5c8a`: custom accent color of the theme shown.
+  // `?accent=ff5c8a`: custom accent color of the theme shown; `?accent=cover`: that of the cover (#528).
   accents: params.get("accent")
-    ? { [(params.get("theme") as Theme) ?? "seaglass"]: `#${params.get("accent")}` }
+    ? {
+        [(params.get("theme") as Theme) ?? "seaglass"]:
+          params.get("accent") === "cover" ? "cover" : `#${params.get("accent")}`,
+      }
     : {},
   // `?favorites=alloy,terminal`: favorite themes (gitea#390).
   favoriteThemes: (params.get("favorites")?.split(",") ?? []) as Theme[],

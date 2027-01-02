@@ -1,0 +1,1 @@
+- The accent color of any theme can follow the cover of the current track: choose "Cover" in Settings › Themes. It is made lighter or darker when it would be hard to see, and a black, white or gray cover keeps the theme's own color (#528).

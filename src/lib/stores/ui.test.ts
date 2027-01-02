@@ -50,6 +50,7 @@ const {
   resetHomeLayout,
   saveListSort,
   setAccent,
+  followCover,
   applyOptionsToAll,
   iconFamily,
   setTheme,
@@ -405,6 +406,51 @@ describe("light, dark or the device's mode (#513)", () => {
     device.matches = false;
     device.change();
     expect(ui.settings.theme).toBe("studio");
+  });
+});
+
+describe("accent that follows the cover (#528)", () => {
+  const shown = new Map<string, string>();
+  const style = {
+    setProperty: (name: string, value: string) => void shown.set(name, value),
+    removeProperty: (name: string) => void shown.delete(name),
+  };
+  beforeEach(() => {
+    vi.stubGlobal("document", { documentElement: { dataset: {}, style } });
+    ui.settings = { ...ui.settings, theme: "studio", accents: {} };
+  });
+  afterEach(() => {
+    followCover(null);
+    shown.clear();
+    vi.unstubAllGlobals();
+    ui.settings = { ...ui.settings, theme: "seaglass", accents: {} };
+  });
+
+  it("changes with the track, and is the theme's own without a color", async () => {
+    followCover("#ff5c8a");
+    expect(shown.has("--accent")).toBe(false);
+    await setAccent("cover");
+    expect(sent(0).accents).toEqual({ studio: "cover" });
+    expect(shown.get("--accent")).toBe("#ff5c8a");
+    followCover("#3ddc97");
+    expect(shown.get("--accent")).toBe("#3ddc97");
+    expect(shown.get("--album")).toBe("#3ddc97");
+    followCover("#808080");
+    expect(shown.has("--accent")).toBe(false);
+    expect(shown.get("--album")).toBe("#808080");
+    followCover("#3ddc97");
+    followCover(undefined);
+    expect([...shown.keys()]).toEqual([]);
+  });
+
+  it("leaves a color chosen by hand and the other themes alone", async () => {
+    await setAccent("cover");
+    followCover("#3ddc97");
+    await setTheme("atelier");
+    expect(shown.has("--accent")).toBe(false);
+    await setAccent("#1f3a6b");
+    followCover("#ff5c8a");
+    expect(shown.get("--accent")).toBe("#1f3a6b");
   });
 });
 

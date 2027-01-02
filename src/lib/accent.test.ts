@@ -5,6 +5,7 @@ import {
   accentTokens,
   contrast,
   contrastOn,
+  coverAccent,
   ICON_CONTRAST,
   ROW_TINT,
   TEXT_CONTRAST,
@@ -148,6 +149,57 @@ describe("accent as text (#520)", () => {
     const pale = channels(accentText("#0000ff", NIGHT));
     expect(pale[2]).toBe(255);
     expect(pale[0]).toBe(pale[1]);
+  });
+});
+
+describe("accent taken from the cover (#528)", () => {
+  const COVERS = [
+    ...PRESETS,
+    "#0000ff",
+    "#00ff00",
+    "#ffff00",
+    "#1a0033",
+    "#101a40",
+    "#f6d8c0",
+    "#428181",
+  ];
+
+  for (const { id } of THEME_INFO) {
+    it(`can be seen filled and read in ${id}`, () => {
+      const on = accentBackgrounds(id);
+      for (const cover of COVERS) {
+        const accent = coverAccent(cover, on)!;
+        expect(accent, cover).toMatch(/^#[0-9a-f]{6}$/);
+        for (const back of [on.page, on.row]) {
+          expect(contrast(accent, back), `${cover} on ${back}`).toBeGreaterThanOrEqual(
+            ICON_CONTRAST,
+          );
+          expect(contrast(accentText(accent, on), back)).toBeGreaterThan(TEXT_CONTRAST - 0.02);
+        }
+        expect(contrast(accent, contrastOn(accent)), cover).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+      }
+    });
+  }
+
+  it("is the color of the cover when it can already be seen", () => {
+    expect(coverAccent("#1f3a6b", PAPER)).toBe("#1f3a6b");
+    expect(coverAccent("#c8ff00", NIGHT)).toBe("#c8ff00");
+  });
+
+  it("has nothing to take from a black, white or gray cover", () => {
+    for (const gray of ["#000000", "#ffffff", "#808080", "#0a0a0c", "#f4f2ef", "#7d8288"]) {
+      expect(coverAccent(gray, PAPER), gray).toBeNull();
+      expect(coverAccent(gray, NIGHT), gray).toBeNull();
+    }
+  });
+
+  it("stays a color once brightened or darkened", () => {
+    const spread = (hex: string) => {
+      const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      return Math.max(...channels) - Math.min(...channels);
+    };
+    expect(spread(coverAccent("#101a40", NIGHT)!)).toBeGreaterThan(100);
+    expect(spread(coverAccent("#ffff00", PAPER)!)).toBeGreaterThan(100);
   });
 });
 

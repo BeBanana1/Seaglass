@@ -1,8 +1,8 @@
-<!-- Accent color (Settings › Themes): the theme's own, a free color or a suggested one, bright on a dark
-     theme and deep on a light one (#513). Kept for the current theme only (gitea#250), its light and
+<!-- Accent color (Settings › Themes): the theme's own, that of the current cover (#528), a free color or a
+     suggested one, bright on a dark theme and deep on a light one (#513). Kept for the current theme only (gitea#250), its light and
      dark variants apart. -->
 <script lang="ts">
-  import { ACCENT_PRESETS } from "../lib/accent";
+  import { ACCENT_PRESETS, COVER_ACCENT } from "../lib/accent";
   import { currentAccent, setAccent, ui } from "../lib/stores/ui.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { themeInfo } from "../lib/themes";
@@ -12,7 +12,8 @@
   const current = $derived(currentAccent());
   const presets = $derived(ACCENT_PRESETS[themeInfo(ui.settings.theme).scheme]);
   // A color of the other set, chosen before there were two, is a free one: it stays.
-  const custom = $derived(current !== null && !presets.includes(current));
+  const color = $derived(current === COVER_ACCENT ? null : current);
+  const custom = $derived(color !== null && !presets.includes(color));
 
   async function choose(accent: string | null) {
     if (accent === current) return;
@@ -39,27 +40,37 @@
   >
     {t.settings.accentTheme}
   </button>
+  <button
+    class="accent-theme"
+    class:selected={current === COVER_ACCENT}
+    role="radio"
+    aria-checked={current === COVER_ACCENT}
+    title={t.settings.accentCoverHint}
+    onclick={() => choose(COVER_ACCENT)}
+  >
+    {t.settings.accentCover}
+  </button>
   <label class="accent-custom" class:selected={custom} title={t.settings.accentOther}>
     <input
       type="color"
-      value={current ?? presets[0]}
+      value={color ?? presets[0]}
       onchange={onPick}
       aria-label={t.settings.accentOther}
     />
-    <span>{custom ? current : t.settings.accentOtherShort}</span>
+    <span>{custom ? color : t.settings.accentOtherShort}</span>
   </label>
   <!-- On a line of their own, the eight together. -->
   <span class="break"></span>
-  {#each presets as color, i (color)}
+  {#each presets as preset, i (preset)}
     <button
       class="accent-swatch"
-      class:selected={current === color}
-      style:--swatch={color}
+      class:selected={current === preset}
+      style:--swatch={preset}
       role="radio"
-      aria-checked={current === color}
-      aria-label={t.settings.accentNames[i] ?? color}
-      title={t.settings.accentNames[i] ?? color}
-      onclick={() => choose(color)}
+      aria-checked={current === preset}
+      aria-label={t.settings.accentNames[i] ?? preset}
+      title={t.settings.accentNames[i] ?? preset}
+      onclick={() => choose(preset)}
     ></button>
   {/each}
 </div>

@@ -16,7 +16,8 @@ import {
   type TrackSort,
   type UiSettings,
 } from "../ipc";
-import { ACCENT_TOKENS, accentTokens } from "../accent";
+import { ACCENT_TOKENS, accentTokens, COVER_ACCENT, coverAccent } from "../accent";
+import { setAlbumColor } from "../albumColor";
 import type { IconFamily } from "../icons";
 import { motionReduced } from "../motion";
 import { platform } from "../platform.svelte";
@@ -88,6 +89,32 @@ function applyMotion() {
   document.documentElement.dataset.motion = reduced ? "reduced" : "full";
 }
 
+/** Color of the current cover, `null` without a track or a color. */
+let coverColor: string | null = null;
+
+/** The inline style of <html> wins over the theme's tokens; with no accent chosen, or no color in the
+ *  cover it follows (#528), it is removed to fall back to the theme's. */
+function applyAccent() {
+  const { style } = document.documentElement;
+  const backgrounds = accentBackgrounds(ui.settings.theme);
+  const chosen = currentAccent();
+  const accent =
+    chosen === COVER_ACCENT ? coverColor && coverAccent(coverColor, backgrounds) : chosen;
+  const tokens = accent ? accentTokens(accent, backgrounds) : null;
+  for (const name of ACCENT_TOKENS) {
+    if (tokens) style.setProperty(name, tokens[name]);
+    else style.removeProperty(name);
+  }
+}
+
+/** The cover of the current track changed: its color goes to the themes (`--album`), and to the accent
+ *  that follows it (#528). */
+export function followCover(color: string | null | undefined) {
+  coverColor = color ?? null;
+  setAlbumColor(color);
+  if (currentAccent() === COVER_ACCENT) applyAccent();
+}
+
 function apply() {
   const root = document.documentElement;
   // The family and its variant apart: what both share is written once, for `data-theme` alone (#513).
@@ -99,14 +126,7 @@ function apply() {
   if (controls === "theme") delete root.dataset.controls;
   else root.dataset.controls = controls;
   applyMotion();
-  // The inline style of <html> wins over the theme's tokens; with no accent chosen, it is
-  // removed to fall back to the theme's.
-  const accent = currentAccent();
-  const tokens = accent && accentTokens(accent, accentBackgrounds(ui.settings.theme));
-  for (const name of ACCENT_TOKENS) {
-    if (tokens) root.style.setProperty(name, tokens[name]);
-    else root.style.removeProperty(name);
-  }
+  applyAccent();
 }
 
 /** `ui.settings.theme` is always the theme that shows (#513): with the device's mode, its variant is found
@@ -332,7 +352,7 @@ export async function applyOptionsToAll(): Promise<() => Promise<void>> {
   return () => updateUiSettings(before, apply);
 }
 
-/** Color chosen for the current theme (gitea#250), `null`: the theme's own. */
+/** Color chosen for the current theme (gitea#250), or `COVER_ACCENT`; `null`: the theme's own. */
 export function currentAccent(): string | null {
   return ui.settings.accents[ui.settings.theme] ?? null;
 }

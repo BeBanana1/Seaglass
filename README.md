@@ -72,7 +72,7 @@ Guests add tracks to the queue from their phone, with no app or account: they sc
 
 - 23 themes, 17 of them in light and dark (40 variants), each with its own look: **Seaglass** (frosted glass over the cover art, colors matched to the album), **Studio**, **Atelier**, **Midnight** (pure black, for OLED screens), **Acidwave**, **Surrealism**, **Solarpunk**, **Cyberpunk**, **Neumorphism**, **Terminal**, **Risograph**, **Bauhaus**, **Aero**, **Alloy**, **Estampe**, **Art Deco**, **Cassette**, **Showing**, **Ship Computer**, **Film Noir**, **Grand Hotel**, **Desert** and **Title Sequence**.
 - Light, dark or system mode, which every theme follows when it has both variants.
-- Per theme: accent color, style of the play button, progress bar and volume, weight of the icons.
+- Per theme: accent color (fixed, or following the cover), style of the play button, progress bar and volume, weight of the icons.
 - Interface size (80 to 150 %, desktop), reduced or full animations, next track and detailed signal path in the player bar, cover in the sidebar and current line of the lyrics on every page (optional, desktop).
 - Android: swipe the cover or the mini player to change track, a track to the right to add it to the queue, and "Now playing" down to close it.
 - French and English, following the system language or chosen.

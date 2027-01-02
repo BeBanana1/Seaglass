@@ -37,7 +37,7 @@ home: HomeLayout,
  */
 pins: Array<Pin>, 
 /**
- * Accent color chosen for each theme (`#rrggbb`, gitea#23, gitea#250); a theme not there: the accent
+ * Accent color chosen for each theme (`#rrggbb` or `cover`, gitea#23, gitea#250, #528); a theme not there: the accent
  * of its CSS.
  */
 accents: { [key in Theme]?: string }, 
