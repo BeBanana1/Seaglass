@@ -175,19 +175,19 @@
     transform: none;
   }
 
-  /* Light variant (#513): the same blurred cover, washed out under dark text. */
-  :global([data-theme="studio"][data-scheme="light"]) .hero {
+  /* Light variants of Studio and Seaglass (#513): the same blurred cover, washed out under dark text. */
+  :global([data-scheme="light"]:is([data-theme="studio"], [data-theme="seaglass"])) .hero {
     color: var(--text);
     background: var(--dialog-bg);
   }
 
-  :global([data-theme="studio"][data-scheme="light"]) .bg {
+  :global([data-scheme="light"]:is([data-theme="studio"], [data-theme="seaglass"])) .bg {
     filter: blur(60px) saturate(1.4);
     opacity: 0.2;
   }
 
-  :global([data-theme="studio"][data-scheme="light"]) .label,
-  :global([data-theme="studio"][data-scheme="light"]) .meta {
+  :global([data-scheme="light"]:is([data-theme="studio"], [data-theme="seaglass"])) .label,
+  :global([data-scheme="light"]:is([data-theme="studio"], [data-theme="seaglass"])) .meta {
     color: var(--text-muted);
   }
 

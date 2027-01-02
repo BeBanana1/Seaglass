@@ -167,8 +167,9 @@ export function updateUiSettings(change: Partial<UiSettings>, reapply?: () => vo
   ui.settings = { ...before, ...change };
   reapply?.();
   return serializeUiSave(async () => {
+    let read: UiSettings | null = null;
     try {
-      await readAgain();
+      read = await readAgain();
       const sent = { ...ui.settings };
       await commands.setUiSettings(sent);
       for (const key of Object.keys(pendingBase) as (keyof UiSettings)[]) {
@@ -181,6 +182,11 @@ export function updateUiSettings(change: Partial<UiSettings>, reapply?: () => vo
     } catch (e) {
       const undone = { ...ui.settings };
       let changed = false;
+      // The mode alone was sent, and the settings just read took its variant: back to the theme read,
+      // unless another one was picked meanwhile.
+      if (read && latestGen.themeMode === gen && (latestGen.theme ?? 0) < gen) {
+        undone.theme = read.theme;
+      }
       for (const key of keys) {
         if (latestGen[key] === gen) {
           Object.assign(undone, { [key]: pendingBase[key] });
@@ -213,9 +219,10 @@ function rebase(base: unknown, mine: unknown, saved: unknown): unknown {
 }
 
 /** Before a save that sends what the UI holds, the settings that could not be read at launch, under
- *  the changes made since. Fails if they still cannot. */
-async function readAgain() {
-  if (!unread) return;
+ *  the changes made since. Returns what was read, `null` if there was no need; fails if they still
+ *  cannot be read. */
+async function readAgain(): Promise<UiSettings | null> {
+  if (!unread) return null;
   const read = await commands.uiSettings();
   unread = false;
   const changed = Object.keys(pendingBase) as (keyof UiSettings)[];
@@ -226,6 +233,7 @@ async function readAgain() {
   for (const key of changed) Object.assign(pendingBase, { [key]: read[key] });
   ui.settings = inMode({ ...read, ...kept });
   apply();
+  return read;
 }
 
 /** After a sign-in: another account's pins, sorts and open folders were cleared by the backend (#408).
@@ -262,8 +270,9 @@ export function setTheme(theme: Theme) {
 export async function setThemeMode(themeMode: ThemeMode) {
   if (themeMode === ui.settings.themeMode) return;
   const theme = themeInMode({ theme: ui.settings.theme, themeMode }, ui.systemDark);
-  // A theme that stays is not a change: it would replace the saved one, not read at launch (#350).
-  const change = theme === ui.settings.theme ? { themeMode } : { theme, themeMode };
+  // Settings not read at launch (#350): the variant would be that of the default theme and replace the
+  // saved one. The mode alone, and `readAgain` finds the variant. A theme that stays is no change either.
+  const change = unread || theme === ui.settings.theme ? { themeMode } : { theme, themeMode };
   await updateUiSettings(change, apply);
 }
 

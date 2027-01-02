@@ -323,6 +323,11 @@
     );
   }
 
+  /* Light variant (#513): dark text, so it is a dark cover that needs a dense veil. */
+  :global([data-theme="seaglass"][data-scheme="light"]) .now-playing {
+    --ambient-veil: linear-gradient(180deg, rgb(246 251 250 / 0.76), rgb(246 251 250 / 0.86));
+  }
+
   .now-playing.scope {
     --np-scope: 1;
   }
@@ -419,7 +424,11 @@
      usual white wash, since no accent color can be read over every cover. */
   :global([data-theme="seaglass"]) .top-actions {
     --bg-raised: color-mix(in srgb, var(--dialog-bg) 82%, transparent);
-    --bg-hover: color-mix(in srgb, white 8%, var(--bg-raised));
+    --bg-hover: color-mix(in srgb, var(--top-hover, white) 8%, var(--bg-raised));
+  }
+
+  :global([data-theme="seaglass"][data-scheme="light"]) .top-actions {
+    --top-hover: var(--text);
   }
 
   /* Scrolling: the whole view, or each column when the queue is on the right. Inset between

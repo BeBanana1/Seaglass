@@ -5,6 +5,10 @@ export const fr = {
     name: "Verre de mer",
     description: "Verre dépoli sur la pochette en cours ; les couleurs suivent l'album.",
   },
+  "seaglass-light": {
+    name: "Verre de mer clair",
+    description: "Le même verre, blanc et givré, sur la pochette en cours, pour la journée.",
+  },
   studio: {
     name: "Studio",
     description: "Console sombre et dense, la chaîne audio au premier plan.",
@@ -29,9 +33,17 @@ export const fr = {
     name: "Surréalisme",
     description: "Paysage vectoriel onirique teinté par l'album, objets qui flottent.",
   },
+  "surreal-dark": {
+    name: "Surréalisme sombre",
+    description: "Le même rêve au clair de lune : collines violettes, étoiles, objets pâles.",
+  },
   solarpunk: {
     name: "Solarpunk",
     description: "Futur végétal et lumineux : feuillages, or solaire, formes Art nouveau.",
+  },
+  "solarpunk-dark": {
+    name: "Solarpunk sombre",
+    description: "Le même jardin la nuit : fenêtres allumées, lucioles, or de la lune.",
   },
   cyberpunk: {
     name: "Cyberpunk",
@@ -109,10 +121,18 @@ export const fr = {
     description:
       "Affiche des années 1920 : bleu nuit, filets dorés, éventails, capitales géométriques.",
   },
+  "artdeco-light": {
+    name: "Art déco clair",
+    description: "La même affiche sur papier ivoire : encre bleu nuit, filets dorés.",
+  },
   cassette: {
     name: "Cassette",
     description:
       "Chaîne hi-fi des années 70 : noyer, orange brûlé, façades d'ampli, bobines et vumètres.",
+  },
+  "cassette-light": {
+    name: "Cassette clair",
+    description: "La même chaîne en bois blond, façades crème, pour la journée.",
   },
   seance: {
     name: "Séance",
@@ -147,6 +167,10 @@ export const fr = {
     description:
       "Space opera des sables : ocres, sable et ciel pâle, horizon bas, typographie fine et très espacée.",
   },
+  "desert-dark": {
+    name: "Désert sombre",
+    description: "Les mêmes dunes la nuit : ciel indigo, lune basse, sable froid.",
+  },
   generique: {
     name: "Générique",
     description:
@@ -158,6 +182,10 @@ export const en: typeof fr = {
   seaglass: {
     name: "Seaglass",
     description: "Frosted glass over the current cover; colors follow the album.",
+  },
+  "seaglass-light": {
+    name: "Seaglass light",
+    description: "The same glass, white and frosted, over the current cover, for the daytime.",
   },
   studio: { name: "Studio", description: "Dark, dense console with the signal path up front." },
   "studio-light": {
@@ -177,9 +205,17 @@ export const en: typeof fr = {
     name: "Surrealism",
     description: "Dreamlike vector landscape tinted by the album, with floating objects.",
   },
+  "surreal-dark": {
+    name: "Surrealism dark",
+    description: "The same dream by moonlight: violet hills, stars, pale objects.",
+  },
   solarpunk: {
     name: "Solarpunk",
     description: "A green, sunlit future: foliage, solar gold, Art Nouveau curves.",
+  },
+  "solarpunk-dark": {
+    name: "Solarpunk dark",
+    description: "The same garden at night: lit windows, fireflies, a golden moon.",
   },
   cyberpunk: {
     name: "Cyberpunk",
@@ -252,10 +288,18 @@ export const en: typeof fr = {
     name: "Art Deco",
     description: "A 1920s poster: midnight blue, gold rules, fans, geometric capitals.",
   },
+  "artdeco-light": {
+    name: "Art Deco light",
+    description: "The same poster on ivory paper: midnight blue ink, gold rules.",
+  },
   cassette: {
     name: "Cassette",
     description:
       "A 1970s hi-fi system: walnut, burnt orange, amplifier faceplates, tape reels and VU meters.",
+  },
+  "cassette-light": {
+    name: "Cassette light",
+    description: "The same system in blond wood, with cream faceplates, for the daytime.",
   },
   seance: {
     name: "Showing",
@@ -289,6 +333,10 @@ export const en: typeof fr = {
     name: "Desert",
     description:
       "A space opera of sand: ochres, dunes and pale sky, a low horizon, thin and widely spaced type.",
+  },
+  "desert-dark": {
+    name: "Desert dark",
+    description: "The same dunes at night: indigo sky, a pale moon, cold sand.",
   },
   generique: {
     name: "Title Sequence",

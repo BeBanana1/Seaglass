@@ -19,6 +19,7 @@ export interface ThemeInfo {
 
 /** Themes in gallery order; names and descriptions in `i18n/settings/themes.ts`. */
 export const THEME_INFO: ThemeInfo[] = [
+  { id: "seaglass-light", scheme: "light", family: "seaglass", icons: "regular" },
   { id: "seaglass", scheme: "dark", family: "seaglass", icons: "regular" },
   { id: "studio-light", scheme: "light", family: "studio", icons: "light" },
   { id: "studio", scheme: "dark", family: "studio", icons: "light" },
@@ -26,7 +27,9 @@ export const THEME_INFO: ThemeInfo[] = [
   { id: "atelier-dark", scheme: "dark", family: "atelier", icons: "light" },
   { id: "acidwave", scheme: "dark", family: "acidwave", icons: "bold" },
   { id: "surreal", scheme: "light", family: "surreal", icons: "regular" },
+  { id: "surreal-dark", scheme: "dark", family: "surreal", icons: "regular" },
   { id: "solarpunk", scheme: "light", family: "solarpunk", icons: "regular" },
+  { id: "solarpunk-dark", scheme: "dark", family: "solarpunk", icons: "regular" },
   { id: "cyberpunk", scheme: "dark", family: "cyberpunk", icons: "bold" },
   { id: "neumorph", scheme: "light", family: "neumorph", icons: "regular" },
   { id: "neumorph-dark", scheme: "dark", family: "neumorph", icons: "regular" },
@@ -43,7 +46,9 @@ export const THEME_INFO: ThemeInfo[] = [
   { id: "midnight", scheme: "dark", family: "midnight", icons: "light" },
   { id: "estampe", scheme: "light", family: "estampe", icons: "light" },
   { id: "estampe-dark", scheme: "dark", family: "estampe", icons: "light" },
+  { id: "artdeco-light", scheme: "light", family: "artdeco", icons: "light" },
   { id: "artdeco", scheme: "dark", family: "artdeco", icons: "light" },
+  { id: "cassette-light", scheme: "light", family: "cassette", icons: "bold" },
   { id: "cassette", scheme: "dark", family: "cassette", icons: "bold" },
   { id: "seance", scheme: "dark", family: "seance", icons: "light" },
   { id: "onboard-light", scheme: "light", family: "onboard", icons: "bold" },
@@ -52,12 +57,14 @@ export const THEME_INFO: ThemeInfo[] = [
   { id: "hotel", scheme: "light", family: "hotel", icons: "light" },
   { id: "hotel-dark", scheme: "dark", family: "hotel", icons: "light" },
   { id: "desert", scheme: "light", family: "desert", icons: "light" },
+  { id: "desert-dark", scheme: "dark", family: "desert", icons: "light" },
   { id: "generique", scheme: "dark", family: "generique", icons: "bold" },
 ];
 
 /** What a chosen accent color must be read on as text, in each theme (#520): taken from its tokens in
  *  `app.css`, a wallpaper or a cover included when text goes over it. */
 const ACCENT_ON: Record<Theme, AccentBackgrounds> = {
+  "seaglass-light": { page: "#bfcdcd", row: "#dfe8e8" },
   seaglass: { page: "#1f3d43", row: "#1b2e2d", art: "#616656" },
   "studio-light": { page: "#dadae0", row: "#f5f5f7" },
   studio: { page: "#1d1d21", row: "#0f0f11", art: "#636353" },
@@ -65,7 +72,9 @@ const ACCENT_ON: Record<Theme, AccentBackgrounds> = {
   "atelier-dark": { page: "#312c26", row: "#211e1a" },
   acidwave: { page: "#131315", row: "#070709" },
   surreal: { page: "#c1b8bd", row: "#e8dfd7" },
+  "surreal-dark": { page: "#40355a", row: "#30284a" },
   solarpunk: { page: "#cfcab2", row: "#f3f2e2" },
+  "solarpunk-dark": { page: "#2f4f39", row: "#1d3526" },
   cyberpunk: { page: "#071f2a", row: "#080a12" },
   neumorph: { page: "#d8d2d6", row: "#dfd6d9" },
   "neumorph-dark": { page: "#352d2f", row: "#352d2f" },
@@ -82,7 +91,9 @@ const ACCENT_ON: Record<Theme, AccentBackgrounds> = {
   midnight: { page: "#171717", row: "#000000" },
   estampe: { page: "#e6e3da", row: "#f8f2e6", art: "#8e959b" },
   "estampe-dark": { page: "#273343", row: "#1c2738" },
+  "artdeco-light": { page: "#d6caa9", row: "#f8f1df" },
   artdeco: { page: "#1e2227", row: "#0e1727" },
+  "cassette-light": { page: "#d2b588", row: "#f2e7ce" },
   cassette: { page: "#423325", row: "#34251a" },
   seance: { page: "#2b2424", row: "#1a1214" },
   "onboard-light": { page: "#d6d2c2", row: "#f0ede1" },
@@ -91,6 +102,7 @@ const ACCENT_ON: Record<Theme, AccentBackgrounds> = {
   hotel: { page: "#e3c8cd", row: "#fbf1ef" },
   "hotel-dark": { page: "#48272e", row: "#3b1820" },
   desert: { page: "#e4d7c0", row: "#f2e6cf", art: "#c69864" },
+  "desert-dark": { page: "#2f2c3a", row: "#232539" },
   generique: { page: "#343029", row: "#231f1b" },
 };
 

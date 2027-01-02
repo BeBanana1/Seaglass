@@ -69,13 +69,13 @@
 
 :root[data-theme="artdeco"] .badge {
   border-radius: 0;
-  color: var(--bg);
+  color: var(--ad-on-gold);
   background: var(--ad-gold);
 }
 
 /* Rows: gold rule on hover, current track in gold. */
 :root[data-theme="artdeco"] .row:hover {
-  background: linear-gradient(90deg, rgb(201 162 74 / 0.1), transparent 75%);
+  background: linear-gradient(90deg, rgb(var(--ad-tone) / 0.1), transparent 75%);
 }
 
 :root[data-theme="artdeco"] .row.active .title {
@@ -84,7 +84,7 @@
 
 :root[data-theme="artdeco"] .sidebar-nav .nav-row.active {
   color: var(--accent-text);
-  background: linear-gradient(90deg, rgb(201 162 74 / 0.14), transparent);
+  background: linear-gradient(90deg, rgb(var(--ad-tone) / 0.14), transparent);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
@@ -124,7 +124,7 @@
 
 :root[data-theme="artdeco"] :is(.progress .track, .volume .track) {
   border-radius: 0;
-  background: rgb(201 162 74 / 0.18);
+  background: rgb(var(--ad-tone) / 0.18);
 }
 
 :root[data-theme="artdeco"] :is(.progress .fill, .volume .fill) {

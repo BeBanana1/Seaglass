@@ -7,6 +7,7 @@
 /* VU meter dial (cream, scale, red zone, "VU"); the needle is a pseudo-element. */
 :root[data-theme="cassette"] {
   --cs-reel-tape: #8a5a34;
+  --cs-hub: #f1e3c4;
   --cs-meter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 50'%3E%3Crect width='100' height='50' rx='3' fill='%23efe2bf'/%3E%3Cpath d='M22.4 24.9 A36 36 0 0 1 65.2 15.4' fill='none' stroke='%233a2a1c' stroke-width='1.2'/%3E%3Cpath d='M65.2 15.4 A36 36 0 0 1 77.6 24.9' fill='none' stroke='%23c2381e' stroke-width='3'/%3E%3Cg stroke='%233a2a1c' stroke-width='1'%3E%3Cpath d='M22.4 24.9 L18.6 21.6 M34.8 15.4 L32.7 10.8 M50 12 L50 7 M65.2 15.4 L67.3 10.8'/%3E%3C/g%3E%3Cpath d='M77.6 24.9 L81.4 21.6' stroke='%23c2381e' stroke-width='1'/%3E%3Ctext x='50' y='38' font-family='Georgia,serif' font-size='9' font-weight='700' text-anchor='middle' fill='%233a2a1c'%3EVU%3C/text%3E%3C/svg%3E");
 }
 
@@ -62,7 +63,7 @@
 :root[data-theme="cassette"] .transport .play {
   border-radius: 4px;
   color: var(--accent-contrast);
-  background: linear-gradient(var(--accent-strong), var(--accent) 40%);
+  background: linear-gradient(var(--cs-key-lit), var(--accent) 40%);
   box-shadow:
     0 3px 0 color-mix(in srgb, var(--accent) 45%, black),
     inset 0 1px 0 rgb(255 255 255 / 0.35);
@@ -95,7 +96,7 @@
   inset: calc(50% - 1px) auto auto 0;
   height: 2px;
   border-radius: 0;
-  background: var(--accent);
+  background: var(--cs-played);
   box-shadow: none;
 }
 
@@ -113,7 +114,7 @@
   background:
     radial-gradient(
       closest-side,
-      var(--text) 0 20%,
+      var(--cs-hub) 0 20%,
       var(--cs-window) 20% 30%,
       var(--cs-reel-tape) 30% calc(30% + var(--cs-reel) * 62%),
       transparent calc(30% + var(--cs-reel) * 62%)
@@ -138,7 +139,7 @@
 
 :root[data-theme="cassette"] .volume .track {
   border-radius: 2px;
-  background: var(--cs-window);
+  background: var(--cs-groove);
 }
 
 :root[data-theme="cassette"] .volume .fill {
@@ -148,13 +149,13 @@
 
 /* Signal path in "Now playing": each stage becomes a needle VU meter. */
 :root[data-theme="cassette"] .signal {
-  border: 1px solid rgb(0 0 0 / 0.55);
+  border: 1px solid var(--cs-edge);
   border-radius: 6px;
   background:
     var(--cs-stripes) top / 100% 6px no-repeat,
-    linear-gradient(#3d2c20, #2e2117);
+    var(--cs-front);
   backdrop-filter: none;
-  box-shadow: inset 0 1px 0 rgb(241 227 196 / 0.1);
+  box-shadow: inset 0 1px 0 var(--cs-shine);
 }
 
 :root[data-theme="cassette"] .signal .path:not(.dense) .node {
@@ -267,9 +268,9 @@
   color: var(--text);
   background:
     var(--cs-stripes) bottom / 100% 6px no-repeat,
-    linear-gradient(#3d2c20, #2e2117);
-  border: 1px solid rgb(0 0 0 / 0.55);
-  box-shadow: inset 0 1px 0 rgb(241 227 196 / 0.1);
+    var(--cs-front);
+  border: 1px solid var(--cs-edge);
+  box-shadow: inset 0 1px 0 var(--cs-shine);
 }
 
 :root[data-theme="cassette"] .hero .bg {
