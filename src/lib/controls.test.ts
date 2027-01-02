@@ -129,6 +129,8 @@ describe("play button and sliders of the themes (#527)", () => {
       "--accent",
       "--accent-contrast",
       "--accent-text",
+      "--cached",
+      "--ratio",
       "--text",
       "--track-cached",
       "--track-rest",
@@ -138,5 +140,48 @@ describe("play button and sliders of the themes (#527)", () => {
       "--control-accent",
       "--control-accent-contrast",
     ]);
+  });
+});
+
+/** Cover of "Now playing" as themes and NowPlayingTrack target it (#571). */
+const COVER_PART = /\.art\b/;
+const COVER_GUARD = /\.art:where\(:not\(\[data-cover-shape\]\)\)/;
+
+function unguardedCover(css: string): string[] {
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g);
+  return [...rules]
+    .flatMap(([, selectors]) => alternatives(selectors).flatMap(expanded))
+    .filter((s) => s.includes("[data-theme=") && COVER_PART.test(s) && !COVER_GUARD.test(s));
+}
+
+describe("cover of Now playing in the themes (#571)", () => {
+  const forgotten = (rule: string) =>
+    unguardedCover(`:root[data-theme="noir"]${rule} { box-shadow: none }`).length;
+
+  it("sees a rule that forgets the cover shape chosen in the settings", () => {
+    expect(forgotten(" .now-playing .art")).toBe(1);
+    expect(forgotten(" .now-playing .art img")).toBe(1);
+    expect(forgotten(" .now-playing:has(.progress.ending) .art::after")).toBe(1);
+    expect(forgotten(" :is(.now-playing .art, .now-playing .art::after)")).toBe(2);
+  });
+
+  it("leaves alone the rules that guard the cover shape", () => {
+    expect(forgotten(" .now-playing .art:where(:not([data-cover-shape]))")).toBe(0);
+    expect(forgotten(" .now-playing .art:where(:not([data-cover-shape])) img")).toBe(0);
+    expect(forgotten(" .now-playing .art:where(:not([data-cover-shape]))::after")).toBe(0);
+    expect(forgotten(" .now-playing .info")).toBe(0);
+  });
+
+  it("only apply when no other cover shape is chosen", () => {
+    const themes = Object.entries(sources).filter(([file]) => file.startsWith("/src/themes/"));
+    expect(themes.length).toBeGreaterThan(15);
+    const npFile = "/src/views/nowPlaying/NowPlayingTrack.svelte";
+    const npStyle = /<style>([\s\S]*)<\/style>/.exec(sources[npFile])?.[1] ?? "";
+    expect(npStyle).toContain("[data-cover-shape]");
+    const found = [
+      ...themes.flatMap(([file, css]) => unguardedCover(css).map((s) => `${file}: ${s}`)),
+      ...unguardedCover(npStyle).map((s) => `${npFile}: ${s}`),
+    ];
+    expect(found).toEqual([]);
   });
 });

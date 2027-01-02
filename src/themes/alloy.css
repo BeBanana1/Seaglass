@@ -288,7 +288,7 @@
 }
 
 /* "Now playing": large chamfered cover. */
-:root[data-theme="alloy"] .now-playing .art {
+:root[data-theme="alloy"] .now-playing .art:where(:not([data-cover-shape])) {
   clip-path: polygon(
     0 0,
     calc(100% - 24px) 0,

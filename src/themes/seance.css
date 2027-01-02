@@ -221,11 +221,13 @@
 
 /* Reel change cue: small dot at the top right of the picture during the last 30 seconds,
    when the next track is preloaded (`.progress.ending`). It appears once, then stays still. */
-:root[data-theme="seance"] .now-playing .art {
+:root[data-theme="seance"] .now-playing .art:where(:not([data-cover-shape])) {
   position: relative;
 }
 
-:root[data-theme="seance"] .now-playing:has(.progress.ending) .art::after {
+:root[data-theme="seance"]
+  .now-playing:has(.progress.ending)
+  .art:where(:not([data-cover-shape]))::after {
   content: "";
   position: absolute;
   top: 6%;

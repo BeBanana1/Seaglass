@@ -174,11 +174,11 @@
 }
 
 /* "Now playing": the cover framed like a poster, double rule and margin. */
-:root[data-theme="artdeco"] .now-playing .art {
+:root[data-theme="artdeco"] .now-playing .art:where(:not([data-cover-shape])) {
   overflow: visible;
 }
 
-:root[data-theme="artdeco"] .now-playing .art img {
+:root[data-theme="artdeco"] .now-playing .art:where(:not([data-cover-shape])) img {
   box-shadow:
     0 0 0 1px var(--ad-gold),
     0 0 0 10px var(--bg),

@@ -125,6 +125,7 @@ export type { AlbumPage } from "./bindings/AlbumPage";
 export type { AlbumRef } from "./bindings/AlbumRef";
 export type { AlbumRelated } from "./bindings/AlbumRelated";
 export type { ControlStyle } from "./bindings/ControlStyle";
+export type { CoverShape } from "./bindings/CoverShape";
 export type { CoverSizes } from "./bindings/CoverSizes";
 export type { AlbumSummary } from "./bindings/AlbumSummary";
 export type { ArtistExtra } from "./bindings/ArtistExtra";

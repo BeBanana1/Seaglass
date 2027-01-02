@@ -249,7 +249,7 @@
   box-shadow: 8px 8px 0 var(--bh-ink);
 }
 
-:root[data-theme="bauhaus"] .now-playing .art {
+:root[data-theme="bauhaus"] .now-playing .art:where(:not([data-cover-shape])) {
   box-shadow: 14px 14px 0 var(--bh-yellow);
 }
 

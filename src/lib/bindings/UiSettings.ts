@@ -4,6 +4,7 @@ import type { BarSignalPath } from "./BarSignalPath";
 import type { CloseAction } from "./CloseAction";
 import type { ContentFilter } from "./ContentFilter";
 import type { ControlStyle } from "./ControlStyle";
+import type { CoverShape } from "./CoverShape";
 import type { DefaultOn } from "./DefaultOn";
 import type { EasterEggs } from "./EasterEggs";
 import type { GlobalShortcuts } from "./GlobalShortcuts";
@@ -132,6 +133,10 @@ icons: IconStyle,
  * Behind "Now playing" (#530), in every theme. The theme's own by default.
  */
 nowPlayingBackground: NowPlayingBackground, 
+/**
+ * Shape of the large cover in "Now playing" (#571), in every theme. The theme's own by default.
+ */
+coverShape: CoverShape, 
 /**
  * Desktop (#473): panels open in "Now playing", as they were left. None by default.
  */

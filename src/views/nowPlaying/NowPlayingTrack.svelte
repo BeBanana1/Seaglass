@@ -11,6 +11,7 @@
   import { platform } from "../../lib/platform.svelte";
   import { queue } from "../../lib/stores/queue.svelte";
   import { remoteControl, skipNext, skipPrevious } from "../../lib/stores/remoteControl.svelte";
+  import { themeOptions } from "../../lib/stores/ui.svelte";
   import { swipe } from "../../lib/swipe";
   import CoverButton from "../../components/CoverButton.svelte";
   import Icon from "../../components/Icon.svelte";
@@ -46,6 +47,7 @@
   /** List it was suggested in (#476): why this track plays. */
   const suggestedFrom = $derived(suggested ? playedFrom(queue.view.suggestedFrom) : null);
   const hasNext = $derived(isRemote ? !!remoteControl.view?.hasNext : player.state.hasNext);
+  const coverShape = $derived(themeOptions().coverShape);
   let deviceBadge = $state<HTMLButtonElement>();
 </script>
 
@@ -53,6 +55,7 @@
   <!-- Android (#439): the cover swiped to the left or right changes track, like the buttons. -->
   <div
     class="art"
+    data-cover-shape={coverShape === "theme" ? undefined : coverShape}
     use:swipe={{
       enabled: platform.mobile,
       left: hasNext ? skipNext : undefined,
@@ -190,6 +193,82 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  /* Cover shapes chosen in Settings › Themes › Customize (#571). */
+  .art[data-cover-shape="square"] {
+    border-radius: 0;
+    box-shadow: none;
+    outline: none;
+  }
+
+  .art[data-cover-shape="round"] {
+    border-radius: 50%;
+    overflow: hidden;
+    box-shadow:
+      0 20px 56px rgb(0 0 0 / 0.35),
+      0 0 0 1px color-mix(in oklab, var(--text) 14%, transparent);
+  }
+
+  .art[data-cover-shape="vinyl"] {
+    position: relative;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    overflow: hidden;
+    background:
+      conic-gradient(
+        from -35deg,
+        rgb(255 255 255 / 0.14) 0deg,
+        rgb(255 255 255 / 0.02) 32deg,
+        transparent 70deg,
+        rgb(255 255 255 / 0.09) 145deg,
+        rgb(255 255 255 / 0.16) 175deg,
+        rgb(255 255 255 / 0.02) 212deg,
+        transparent 255deg,
+        rgb(255 255 255 / 0.08) 325deg,
+        rgb(255 255 255 / 0.14) 360deg
+      ),
+      repeating-radial-gradient(circle, rgb(255 255 255 / 0.055) 0 1px, transparent 1px 4px),
+      radial-gradient(
+        circle,
+        #18181b 0 46%,
+        #111114 48% 66%,
+        #1a1a1f 68% 95%,
+        #2a2a30 98%,
+        #121215 100%
+      );
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.18),
+      inset 0 0 0 2.5px rgb(0 0 0 / 0.55),
+      0 0 0 1px color-mix(in oklab, var(--text) 24%, transparent),
+      0 22px 54px rgb(0 0 0 / 0.45);
+  }
+
+  .art[data-cover-shape="vinyl"] :global(.cover-button) {
+    place-items: center;
+  }
+
+  .art[data-cover-shape="vinyl"] img {
+    width: 50%;
+    height: 50%;
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 2px rgb(0 0 0 / 0.6),
+      0 0 0 3px rgb(255 255 255 / 0.12);
+  }
+
+  .art[data-cover-shape="vinyl"]::after {
+    content: "";
+    position: absolute;
+    width: 7%;
+    height: 7%;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--bg) 0 68%, rgb(0 0 0 / 0.55) 100%);
+    box-shadow:
+      0 0 0 1.5px rgb(0 0 0 / 0.55),
+      0 0 0 2.5px rgb(255 255 255 / 0.25);
+    pointer-events: none;
   }
 
   /* The cover follows the finger (`--swipe-x`, set by `swipe`); `translate`, because themes use
@@ -344,7 +423,7 @@
   }
 
   /* Studio: no blur, sharp grid, cover without a colored shadow. */
-  :global([data-theme="studio"]) .art {
+  :global([data-theme="studio"]) .art:where(:not([data-cover-shape])) {
     box-shadow: none;
     outline: 1px solid var(--border);
   }
@@ -360,7 +439,7 @@
   }
 
   /* Atelier: magazine page, no blurred background. */
-  :global([data-theme="atelier"]) .art {
+  :global([data-theme="atelier"]) .art:where(:not([data-cover-shape])) {
     box-shadow: 18px 18px 0 color-mix(in oklab, var(--album) 35%, var(--bg));
   }
 

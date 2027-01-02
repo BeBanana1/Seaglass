@@ -1,4 +1,4 @@
-//! Light or dark mode, and the settings each theme keeps for itself (#513, #527, #530). Plain data: the UI
+//! Light or dark mode, and the settings each theme keeps for itself (#513, #527, #530, #571). Plain data: the UI
 //! knows which themes form a pair, and which one the system's mode gives.
 //!
 //! `UiSettings::theme_options` maps a family to its choices, shared by its light and dark variants (the
@@ -29,7 +29,7 @@ pub enum ThemeMode {
     System,
 }
 
-/// Drawing of the play button, the progress bar and the volume (#527). `Theme`: its own; the others are
+/// Drawing of the play button, the progress bar and the volume (#527, #572). `Theme`: its own; the others are
 /// the same in every theme, in its colors (`src/controls.css`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -46,6 +46,12 @@ pub enum ControlStyle {
     Segments,
     /// A round handle that always shows, where the others only have one on hover.
     Handle,
+    /// A wavy played line and a thin straight rest line (#572).
+    Wave,
+    /// Mixing desk fader: tall rectangular handle over a thin line with tick marks (#572).
+    Console,
+    /// Row of round dots filled up to the position (#572).
+    Dots,
 }
 
 /// Weight of the icons (#527). `Theme`: the one it was drawn with.
@@ -82,8 +88,25 @@ pub enum NowPlayingBackground {
     Plain,
 }
 
+/// Shape of the large cover in "Now playing" (#571). `Theme`: its own (frame, radius and
+/// theme-specific effects included); the others replace it in every theme.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub enum CoverShape {
+    #[default]
+    Theme,
+    Square,
+    Round,
+    Vinyl,
+}
+
 /// What the theme's drawing decides: the room in its player bar and its sidebar (desktop), its controls,
-/// its icons and the background of "Now playing" (everywhere).
+/// its icons, the background of "Now playing" and the shape of its cover (everywhere).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 #[cfg_attr(
@@ -104,6 +127,8 @@ pub struct ThemeOptions {
     pub icons: IconStyle,
     /// `UiSettings::now_playing_background` for this theme.
     pub now_playing_background: NowPlayingBackground,
+    /// `UiSettings::cover_shape` for this theme.
+    pub cover_shape: CoverShape,
 }
 
 impl UiSettings {
@@ -116,11 +141,12 @@ impl UiSettings {
             controls: self.controls,
             icons: self.icons,
             now_playing_background: self.now_playing_background,
+            cover_shape: self.cover_shape,
         }
     }
 
-    /// Gives the common player bar and sidebar to every theme. The controls, the icons and the background
-    /// of "Now playing" a theme has of its own stay.
+    /// Gives the common player bar and sidebar to every theme. The controls, the icons, the background
+    /// of "Now playing" and the shape of its cover a theme has of its own stay.
     pub(super) fn share_bar_options(&mut self) {
         let common = self.common_options();
         self.theme_options.retain(|_, own| {
@@ -128,6 +154,7 @@ impl UiSettings {
                 controls: own.controls,
                 icons: own.icons,
                 now_playing_background: own.now_playing_background,
+                cover_shape: own.cover_shape,
                 ..common
             };
             *own != common
@@ -208,12 +235,48 @@ mod tests {
     }
 
     #[test]
+    fn the_cover_shape_and_new_control_styles_round_trip() {
+        for (name, expected) in [
+            ("theme", CoverShape::Theme),
+            ("square", CoverShape::Square),
+            ("round", CoverShape::Round),
+            ("vinyl", CoverShape::Vinyl),
+        ] {
+            let s: UiSettings = serde_json::from_str(&format!(
+                r#"{{"coverShape":"{name}","themeOptions":{{"studio":{{"coverShape":"{name}"}}}}}}"#
+            ))
+            .unwrap();
+            assert_eq!(s.cover_shape, expected);
+            assert_eq!(s.theme_options[&Theme::Studio].cover_shape, expected);
+            let again: UiSettings =
+                serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+            assert_eq!(again, s);
+        }
+        for (name, expected) in [
+            ("wave", ControlStyle::Wave),
+            ("console", ControlStyle::Console),
+            ("dots", ControlStyle::Dots),
+        ] {
+            let s: UiSettings = serde_json::from_str(&format!(
+                r#"{{"controls":"{name}","themeOptions":{{"riso":{{"controls":"{name}"}}}}}}"#
+            ))
+            .unwrap();
+            assert_eq!(s.controls, expected);
+            assert_eq!(s.theme_options[&Theme::Riso].controls, expected);
+            let again: UiSettings =
+                serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+            assert_eq!(again, s);
+        }
+    }
+
+    #[test]
     fn sharing_the_bar_keeps_the_controls_of_each_theme() {
         let mut s: UiSettings = serde_json::from_str(
             r#"{"showNextTrack":true,"icons":"bold","themeOptions":{
                 "studio":{"sidebarCover":true,"icons":"bold"},
                 "riso":{"barSignalPath":"compact","controls":"thin","icons":"bold"},
                 "noir":{"sidebarCover":true,"icons":"bold","nowPlayingBackground":"plain"},
+                "hotel":{"sidebarCover":true,"icons":"bold","coverShape":"vinyl"},
                 "aero":{}}}"#,
         )
         .unwrap();
@@ -232,6 +295,13 @@ mod tests {
             s.theme_options[&Theme::Noir],
             ThemeOptions {
                 now_playing_background: NowPlayingBackground::Plain,
+                ..common
+            }
+        );
+        assert_eq!(
+            s.theme_options[&Theme::Hotel],
+            ThemeOptions {
+                cover_shape: CoverShape::Vinyl,
                 ..common
             }
         );
@@ -254,9 +324,57 @@ mod tests {
             r#"{"themeOptions":{"studio":{"controls":"huge"}}}"#,
             r#"{"icons":"fill"}"#,
             r#"{"nowPlayingBackground":"video"}"#,
+            r#"{"coverShape":"hex"}"#,
+            r#"{"themeOptions":{"studio":{"coverShape":"hex"}}}"#,
         ] {
             assert!(serde_json::from_str::<UiSettings>(bad).is_err(), "{bad}");
         }
+    }
+
+    /// Going back to an older version that does not know a new control style or `coverShape`:
+    /// only the unknown field falls back to its default, and every other choice of the theme stays.
+    #[test]
+    fn an_unknown_control_style_keeps_the_other_choices_of_the_theme() {
+        let store = Store::in_memory().unwrap();
+        let saved = serde_json::json!({
+            "themeOptions": {
+                "studio": {
+                    "barSignalPath": "compact",
+                    "showNextTrack": true,
+                    "controls": "future-style",
+                    "icons": "bold",
+                    "nowPlayingBackground": "plain",
+                    "coverShape": "vinyl",
+                    "fromLaterVersion": "ignored",
+                },
+                "riso": {
+                    "sidebarCover": true,
+                    "controls": "segments",
+                },
+            },
+        });
+        store.set_setting(super::super::KEY_UI, &saved).unwrap();
+        let s = super::super::load_from(Some(&store));
+        assert_eq!(
+            s.theme_options[&Theme::Studio],
+            ThemeOptions {
+                bar_signal_path: BarSignalPath::Compact,
+                show_next_track: true,
+                sidebar_cover: false,
+                controls: ControlStyle::Theme,
+                icons: IconStyle::Bold,
+                now_playing_background: NowPlayingBackground::Plain,
+                cover_shape: CoverShape::Vinyl,
+            }
+        );
+        assert_eq!(
+            s.theme_options[&Theme::Riso],
+            ThemeOptions {
+                sidebar_cover: true,
+                controls: ControlStyle::Segments,
+                ..ThemeOptions::default()
+            }
+        );
     }
 
     /// Read back from the database, a theme of a later version only costs its own entry.

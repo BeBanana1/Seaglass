@@ -1,0 +1,1 @@
+- Settings › Themes › Customize adds three styles for the play button, the progress bar and the volume: wave, console fader, and dots (#572).
