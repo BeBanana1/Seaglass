@@ -98,6 +98,7 @@ async fn session(socket: WebSocket, relay: Arc<Relay>, ip: IpAddr, peer: Peer, p
             let message = match e {
                 AttachError::Taken => "identifier already in use",
                 AttachError::Full => "relay full",
+                // Known word for word by the app (`TOO_MANY_DEVICES`), which then tries again soon.
                 AttachError::TooManyForAddress => "too many devices from this address",
             };
             let _ = send(&mut sink, refuse(message)).await;
@@ -164,6 +165,12 @@ impl<'a> Kept<'a> {
         self.ending = true;
         self.until = None;
         self.close_at = Some(Instant::now() + relay.config.device_timeout);
+    }
+
+    /// What the connection keeps in memory is not counted by a slot: it holds on to its other shares
+    /// until it closes.
+    fn uncounted(&self) -> bool {
+        self.ending && self.slot.is_none()
     }
 
     /// When to close, if that does not cut a call in progress. While ending, it may.
@@ -241,7 +248,7 @@ async fn run(
     let mut reading_since = opened;
     let mut control_frames = 0u64;
     let mut kept = Kept::default();
-    // Memory of the last call written, which an ending connection keeps until it closes.
+    // Memory of the last call written, for a connection that ends without a `KEPT_SLOTS`.
     let mut _last_call = Vec::new();
     loop {
         // Before the check: a waiter leaving in between still wakes this turn. No `enable()`: tokio
@@ -261,8 +268,9 @@ async fn run(
         let close_at = kept.deadline(waiting);
         tokio::select! {
             acquired = read_slot(relay, device), if slot.is_none() && device.may_answer() => {
-                // Nothing read yet: if the last waiter has just left, nothing to give back.
-                if device.awaits_answer() {
+                // Nothing read yet: if the phones of the calls it has received have just left, nothing
+                // to give back. Those still in the queue do not count.
+                if device.may_answer() {
                     slot = acquired;
                     reading_since = Instant::now();
                 }
@@ -281,8 +289,8 @@ async fn run(
                 match message {
                     Message::Text(text) => {
                         kept.carried(relay, text.len());
-                        // An ending connection keeps its slot, like the memory of its messages.
-                        if kept.ending {
+                        // Without a `KEPT_SLOTS`, the memory of its messages counts here until the end.
+                        if kept.uncounted() {
                             reading_since = Instant::now();
                         } else {
                             slot = None;
@@ -325,7 +333,7 @@ async fn run(
                 if let Some(Call { rid, length, held }) = call {
                     device.sent(rid);
                     kept.carried(relay, length);
-                    if kept.ending {
+                    if kept.uncounted() {
                         _last_call = held;
                     }
                 }
@@ -388,7 +396,9 @@ pub async fn call(
     if !Relay::allow(&relay.device_calls, ip) {
         return error(StatusCode::TOO_MANY_REQUESTS, "slow");
     }
-    let Some(device) = relay.devices.get(&id) else {
+    // One that takes no more calls is as good as gone: told before its packet is read.
+    let device = relay.devices.get(&id).filter(|d| !d.is_closed());
+    let Some(device) = device else {
         return error(StatusCode::NOT_FOUND, "offline");
     };
     let Some(length) = content_length(&headers) else {
@@ -481,7 +491,7 @@ mod tests {
             assert_eq!(kept.deadline(false), Some(Instant::now() + KEPT_IDLE));
         }
         // Without one: closed with the answer, or when it is too late for one.
-        assert!(last.ending);
+        assert!(last.ending && last.uncounted());
         assert_eq!(last.deadline(true), Some(Instant::now() + timeout));
         // Calls without a pause do not keep it for ever: the connection ends, with its slot.
         let mut busy = kept.pop().unwrap();
@@ -492,6 +502,7 @@ mod tests {
         assert_eq!(busy.deadline(true), Some(Instant::now() + timeout));
         busy.carried(&relay, KEPT_MESSAGE + 1);
         assert!(busy.ending && relay.device_kept.try_acquire().is_err());
+        assert!(!busy.uncounted(), "its slot counts its memory");
         kept.push(busy);
         // A closed connection gives its slot back.
         kept.pop();

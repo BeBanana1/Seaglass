@@ -105,6 +105,11 @@ impl Device {
             .any(|p| matches!(p.stage, Stage::Sent))
     }
 
+    /// True once its connection takes no more calls: it is ending (`device::run`) or gone.
+    pub fn is_closed(&self) -> bool {
+        self.lock().host.is_closed()
+    }
+
     /// Request `rid`, to write to the PC now; `None` if its phone has given up.
     pub fn start_sending(&self, rid: u64) -> Option<(ToDevice, Vec<Taken>)> {
         let mut inner = self.lock();

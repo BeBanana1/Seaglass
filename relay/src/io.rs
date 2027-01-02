@@ -28,10 +28,23 @@ const UNLIMITED: usize = usize::MAX;
 
 /// Listens on `bind`, with bounded buffers (accepted connections inherit them on Linux).
 pub async fn listen(bind: &str) -> io::Result<TcpListener> {
-    let addr = lookup_host(bind)
-        .await?
-        .next()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no address to listen on"))?;
+    listen_on(lookup_host(bind).await?)
+}
+
+/// The first of `addrs` that can be listened on, as `TcpListener::bind` does: `localhost` may give an
+/// IPv6 address first where there is no IPv6.
+fn listen_on(addrs: impl Iterator<Item = SocketAddr>) -> io::Result<TcpListener> {
+    let mut failed = io::Error::new(io::ErrorKind::InvalidInput, "no address to listen on");
+    for addr in addrs {
+        match listen_at(addr) {
+            Ok(listener) => return Ok(listener),
+            Err(e) => failed = e,
+        }
+    }
+    Err(failed)
+}
+
+fn listen_at(addr: SocketAddr) -> io::Result<TcpListener> {
     let socket = if addr.is_ipv4() {
         TcpSocket::new_v4()?
     } else {
@@ -62,7 +75,7 @@ impl Peer {
         }
     }
 
-    /// The connection breaks once about `bytes` more have been read from it.
+    /// The connection breaks if more than `bytes` come from it.
     pub fn limit(&self, bytes: usize) {
         self.allowance.store(bytes, Ordering::Relaxed);
     }
@@ -139,16 +152,15 @@ impl AsyncRead for Connection {
         cx: &mut Context<'_>,
         buf: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
-        if self.allowance.load(Ordering::Relaxed) == 0 {
-            return Poll::Ready(Err(io::ErrorKind::InvalidData.into()));
-        }
         let before = buf.filled().len();
         ready!(Pin::new(&mut self.tcp).poll_read(cx, buf))?;
         let read = buf.filled().len() - before;
         // Only this connection's task reads and sets it: no update is lost in between.
         let left = self.allowance.load(Ordering::Relaxed);
         if left != UNLIMITED {
-            let left = left.saturating_sub(read);
+            let Some(left) = left.checked_sub(read) else {
+                return Poll::Ready(Err(io::ErrorKind::InvalidData.into()));
+            };
             self.allowance.store(left, Ordering::Relaxed);
         }
         Poll::Ready(Ok(()))
@@ -188,11 +200,49 @@ impl AsyncWrite for Connection {
     }
 }
 
-/// Only Linux, where the relay runs, hands the buffers down to accepted connections.
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
     use super::*;
 
+    #[tokio::test]
+    async fn a_limited_connection_breaks_past_its_limit() {
+        for (sent, read) in [(10, true), (11, false)] {
+            let mut listener = Listener {
+                inner: listen("127.0.0.1:0").await.unwrap(),
+                stall: Duration::from_secs(5),
+            };
+            let addr = listener.inner.local_addr().unwrap();
+            let mut client = TcpStream::connect(addr).await.unwrap();
+            let (mut connection, peer) = axum::serve::Listener::accept(&mut listener).await;
+            peer.limit(10);
+            client.write_all(&vec![b'a'; sent]).await.unwrap();
+            let mut first = vec![0; sent];
+            let result = connection.read_exact(&mut first).await;
+            assert_eq!(result.is_ok(), read, "{sent} bytes");
+            if read {
+                // The limit is gone with `unlimit`, all of it used or not.
+                peer.unlimit();
+                client.write_all(b"more").await.unwrap();
+                connection.read_exact(&mut first[..4]).await.unwrap();
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn the_next_address_is_tried() {
+        // Of no machine (RFC 5737).
+        let elsewhere = SocketAddr::from(([192, 0, 2, 1], 0));
+        let here = SocketAddr::from(([127, 0, 0, 1], 0));
+        let listener = listen_on([elsewhere, here].into_iter()).unwrap();
+        assert_eq!(listener.local_addr().unwrap().ip(), here.ip());
+        assert!(listen_on([elsewhere].into_iter()).is_err());
+        assert!(listen_on(std::iter::empty()).is_err());
+    }
+
+    /// Only Linux, where the relay runs, hands the buffers down to accepted connections.
+    #[cfg(target_os = "linux")]
     #[tokio::test]
     async fn accepted_connections_have_bounded_buffers() {
         let listener = listen("127.0.0.1:0").await.unwrap();

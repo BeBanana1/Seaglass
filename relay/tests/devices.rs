@@ -646,6 +646,9 @@ async fn a_large_answer_does_not_cut_the_other_calls() {
     // Came too late: not for this connection, and told without waiting for its end.
     let late = tokio::time::timeout(Duration::from_secs(2), call(2, "late")).await;
     assert_eq!(late.expect("left waiting").unwrap().0, 404);
+    // Nor is its packet read.
+    let unread = head_only(addr, &format!("/d/{}", id(2)), MAX_PACKET).await;
+    assert_eq!(unread, 404);
     answer(&mut socket, rids[1], "ok").await;
     for phone in phones {
         assert_eq!(phone.await.unwrap().0, 200);
