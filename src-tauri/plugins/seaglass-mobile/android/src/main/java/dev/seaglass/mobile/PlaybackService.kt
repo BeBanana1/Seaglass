@@ -120,7 +120,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Tells connected car browsers to reload `parentId` (#204, #549). */
     fun notifyLibraryChanged(parentId: String) {
-        CarLibrary.clearKnown()
+        CarLibrary.clearParent(parentId)
         val s = session ?: return
         if (parentId == CarLibrary.ROOT) {
             s.notifyChildrenChanged(CarLibrary.ROOT, 3, null)
@@ -305,9 +305,13 @@ class PlaybackService : MediaLibraryService() {
             }
             val chosen = mediaItems.getOrNull(startIndex.coerceAtLeast(0))
                 ?: return Futures.immediateFailedFuture(UnsupportedOperationException("nothing to play"))
-            val searchQuery = chosen.requestMetadata.searchQuery
-            return if (chosen.mediaId.isEmpty() && !searchQuery.isNullOrBlank()) {
-                CarLibrary.playSearch(this@PlaybackService, searchQuery, mediaItems, startIndex)
+            return if (chosen.mediaId.isEmpty()) {
+                CarLibrary.playSearch(
+                    this@PlaybackService,
+                    chosen.requestMetadata.searchQuery.orEmpty(),
+                    mediaItems,
+                    startIndex,
+                )
             } else {
                 CarLibrary.play(this@PlaybackService, chosen.mediaId, mediaItems, startIndex)
             }

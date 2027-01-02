@@ -64,6 +64,8 @@ internal object CarLibrary {
         val pageSize: Int,
         /** `generation` when it was asked for. */
         val generation: Int,
+        /** Per-parent generation when it was asked for (#549). */
+        val parentGeneration: Int,
     )
 
     private class PendingPlay(
@@ -89,6 +91,8 @@ internal object CarLibrary {
 
     /** Raised by `clearKnown`: an answer asked for before it is not kept (#537). */
     private var generation = 0
+    /** Raised per parent by `clearParent` so targeted updates do not wipe search or other lists. */
+    private val parentGenerations = HashMap<String, Int>()
     private val pendingBrowse = HashMap<String, PendingBrowse>()
     private val pendingPlay = HashMap<String, PendingPlay>()
     private val pendingSearch = HashMap<String, PendingSearch>()
@@ -177,7 +181,15 @@ internal object CarLibrary {
         synchronized(this) {
             next += 1
             request = next.toString()
-            pendingBrowse[request] = PendingBrowse(future, timeout, parent, page, pageSize, generation)
+            pendingBrowse[request] = PendingBrowse(
+                future,
+                timeout,
+                parent,
+                page,
+                pageSize,
+                generation,
+                parentGenerations[parent] ?: 0,
+            )
         }
         val action = JSObject()
         action.put("command", "browse")
@@ -205,7 +217,9 @@ internal object CarLibrary {
             synchronized(this) {
                 if (entry.generation == generation) {
                     items.forEach { known[it.mediaId] = it }
-                    lists[entry.parent] = items
+                    if (entry.parentGeneration == (parentGenerations[entry.parent] ?: 0)) {
+                        lists[entry.parent] = items
+                    }
                 }
             }
             LibraryResult.ofItemList(slice(items, entry.page, entry.pageSize), null)
@@ -395,9 +409,22 @@ internal object CarLibrary {
         }
     }
 
+    /** Drops cached pages for a single parent, keeping search and unrelated lists intact (#549). */
+    fun clearParent(parentId: String) {
+        if (parentId == ROOT) {
+            clearKnown()
+            return
+        }
+        synchronized(this) {
+            lists.remove(parentId)
+            parentGenerations[parentId] = (parentGenerations[parentId] ?: 0) + 1
+        }
+    }
+
     fun clearKnown() {
         synchronized(this) {
             generation += 1
+            parentGenerations.clear()
             known.clear()
             lists.clear()
             searchResults.clear()

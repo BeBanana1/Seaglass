@@ -10,7 +10,6 @@ import android.media.AudioMixerAttributes
 import android.media.AudioTrack
 import android.os.Build
 import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
@@ -26,7 +25,6 @@ import androidx.media3.exoplayer.audio.AudioOutputProvider.FormatSupport
 import androidx.media3.exoplayer.audio.AudioOutputProvider.OutputConfig
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -45,6 +43,7 @@ import kotlin.math.roundToLong
 internal class UsbBitPerfect(
     context: Context,
     private val mainHandler: Handler,
+    private val onReopenRequested: () -> Unit,
     private val onStateChanged: (
         active: Boolean,
         deviceName: String?,
@@ -54,38 +53,34 @@ internal class UsbBitPerfect(
     ) -> Unit,
 ) {
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-    private val listeners = CopyOnWriteArrayList<AudioOutputProvider.Listener>()
 
     @Volatile
     private var enabled = false
 
-    @Volatile
-    private var playbackLooper: Looper? = null
-
-    private var activeLock = Any()
+    private val activeLock = Any()
     private var activeAttrs: PlatformAudioAttributes? = null
     private var activeDevice: AudioDeviceInfo? = null
-    private var lastReported: ReportedState? = null
+    private var lastReportedActive: Boolean? = null
     private var deviceCallbackRegistered = false
-
-    private data class ReportedState(
-        val active: Boolean,
-        val deviceName: String?,
-        val format: String?,
-        val sampleRate: Int?,
-        val channelCount: Int?,
-    )
 
     private val deviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
-            if (addedDevices.any(::isUsbAudio) && (enabled || hasActivePreferred())) {
-                notifyFormatSupportChanged()
+            if (enabled && addedDevices.any(::isUsbAudio)) {
+                requestReopen()
             }
         }
 
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
-            if (removedDevices.any(::isUsbAudio) && (enabled || hasActivePreferred())) {
-                notifyFormatSupportChanged()
+            val activeId = synchronized(activeLock) { activeDevice?.id }
+            val activeRemoved = activeId != null && removedDevices.any { it.id == activeId }
+            if (activeRemoved) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    clearPreferred()
+                }
+                report(false, null, null, null, null)
+                requestReopen()
+            } else if (enabled && removedDevices.any(::isUsbAudio)) {
+                requestReopen()
             }
         }
     }
@@ -99,7 +94,7 @@ internal class UsbBitPerfect(
             inner
         }
 
-    /** Turns the user preference on or off, reconfiguring the active track live. */
+    /** Turns the user preference on or off, reopening the active audio output live. */
     fun setEnabled(on: Boolean) {
         if (enabled == on) return
         enabled = on
@@ -108,7 +103,11 @@ internal class UsbBitPerfect(
             clearPreferred()
             report(false, null, null, null, null)
         }
-        notifyFormatSupportChanged()
+        requestReopen()
+    }
+
+    private fun requestReopen() {
+        mainHandler.post(onReopenRequested)
     }
 
     private fun registerDeviceCallback() {
@@ -125,8 +124,6 @@ internal class UsbBitPerfect(
         deviceCallbackRegistered = false
     }
 
-    private fun hasActivePreferred(): Boolean = synchronized(activeLock) { activeDevice != null }
-
     private fun report(
         active: Boolean,
         deviceName: String?,
@@ -134,10 +131,11 @@ internal class UsbBitPerfect(
         sampleRate: Int?,
         channelCount: Int?,
     ) {
-        val next = ReportedState(active, deviceName, format, sampleRate, channelCount)
         synchronized(activeLock) {
-            if (next == lastReported) return
-            lastReported = next
+            // Always report when an output opens in bit-perfect mode so Rust restores
+            // `device_format` after `set_idle(true)`. Deduplicate only repeated `false` reports.
+            if (!active && lastReportedActive == false) return
+            lastReportedActive = active
         }
         onStateChanged(active, deviceName, format, sampleRate, channelCount)
     }
@@ -167,42 +165,17 @@ internal class UsbBitPerfect(
         }.getOrNull()
     }
 
-    private fun notifyFormatSupportChanged() {
-        if (listeners.isEmpty()) return
-        val dispatch = Runnable {
-            for (listener in listeners) {
-                listener.onFormatSupportChanged()
-            }
-        }
-        val looper = playbackLooper
-        if (looper != null && Looper.myLooper() != looper) {
-            Handler(looper).post(dispatch)
-        } else {
-            dispatch.run()
-        }
-    }
-
-    private fun captureLooper() {
-        val current = Looper.myLooper()
-        if (current != null) playbackLooper = current
-    }
-
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private inner class BitPerfectAudioOutputProvider(
         private val inner: AudioOutputProvider,
     ) : AudioOutputProvider {
-        override fun getFormatSupport(formatConfig: FormatConfig): FormatSupport {
-            captureLooper()
-            return inner.getFormatSupport(formatConfig)
-        }
+        override fun getFormatSupport(formatConfig: FormatConfig): FormatSupport =
+            inner.getFormatSupport(formatConfig)
 
-        override fun getOutputConfig(formatConfig: FormatConfig): OutputConfig {
-            captureLooper()
-            return inner.getOutputConfig(formatConfig)
-        }
+        override fun getOutputConfig(formatConfig: FormatConfig): OutputConfig =
+            inner.getOutputConfig(formatConfig)
 
         override fun getAudioOutput(outputConfig: OutputConfig): AudioOutput {
-            captureLooper()
             val manager = audioManager
             val attrs = outputConfig.audioAttributes.platformAudioAttributes
             if (manager != null && shouldTryBitPerfect(outputConfig)) {
@@ -215,7 +188,10 @@ internal class UsbBitPerfect(
             clearPreferred()
             report(false, null, null, null, null)
             val fallback = inner.getAudioOutput(outputConfig)
-            return SharedAudioOutput(fallback) { shouldTryBitPerfect(it) && routedUsbDevice(it.audioAttributes.platformAudioAttributes) != null }
+            return SharedAudioOutput(fallback) {
+                shouldTryBitPerfect(it) &&
+                    routedUsbDevice(it.audioAttributes.platformAudioAttributes) != null
+            }
         }
 
         private fun openBitPerfect(
@@ -312,16 +288,11 @@ internal class UsbBitPerfect(
                 !config.isTunneling &&
                 (config.encoding == C.ENCODING_PCM_FLOAT || config.encoding == C.ENCODING_PCM_16BIT)
 
-        override fun addListener(listener: AudioOutputProvider.Listener) {
-            captureLooper()
-            listeners.addIfAbsent(listener)
+        override fun addListener(listener: AudioOutputProvider.Listener) =
             inner.addListener(listener)
-        }
 
-        override fun removeListener(listener: AudioOutputProvider.Listener) {
-            listeners.remove(listener)
+        override fun removeListener(listener: AudioOutputProvider.Listener) =
             inner.removeListener(listener)
-        }
 
         override fun setClock(clock: Clock) = inner.setClock(clock)
 
@@ -330,7 +301,6 @@ internal class UsbBitPerfect(
         override fun release() {
             unregisterDeviceCallback()
             clearPreferred()
-            listeners.clear()
             inner.release()
         }
     }

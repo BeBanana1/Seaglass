@@ -563,6 +563,92 @@ pub(super) fn search_items(results: &SearchResults) -> Vec<Item> {
     out
 }
 
+/// Candidate action for voice playback (`playFromSearch`, #549), in priority order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+pub(super) enum VoicePick {
+    Tracks { ids: Vec<u64>, start: usize },
+    Album { id: u64, title: String },
+    Artist { id: u64, name: String },
+}
+
+fn normalized_key(text: &str) -> String {
+    crate::text::words(&crate::text::fold(text))
+}
+
+/// Orders voice-search playback candidates (#549): exact artist or album name first (ignoring
+/// case, accents and punctuation), then tracks (starting at an exact title match when present),
+/// then first album and first artist as fallbacks.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+pub(super) fn voice_candidates(query: &str, results: &SearchResults) -> Vec<VoicePick> {
+    let needle = normalized_key(query);
+    let mut out = Vec::new();
+    let exact_artist = (!needle.is_empty())
+        .then(|| {
+            results
+                .artists
+                .iter()
+                .find(|a| normalized_key(&a.name) == needle)
+        })
+        .flatten();
+    if let Some(artist) = exact_artist {
+        out.push(VoicePick::Artist {
+            id: artist.id,
+            name: artist.name.clone(),
+        });
+    }
+    let exact_album = (!needle.is_empty())
+        .then(|| {
+            results
+                .albums
+                .iter()
+                .find(|a| normalized_key(&a.title) == needle)
+        })
+        .flatten();
+    if let Some(album) = exact_album {
+        out.push(VoicePick::Album {
+            id: album.id,
+            title: album.title.clone(),
+        });
+    }
+    if !results.tracks.is_empty() {
+        let start = if needle.is_empty() {
+            0
+        } else {
+            results
+                .tracks
+                .iter()
+                .position(|t| normalized_key(&t.title) == needle)
+                .unwrap_or(0)
+        };
+        out.push(VoicePick::Tracks {
+            ids: results.tracks.iter().map(|t| t.id.0).collect(),
+            start,
+        });
+    }
+    if let Some(album) = results
+        .albums
+        .first()
+        .filter(|a| exact_album.is_none_or(|e| e.id != a.id))
+    {
+        out.push(VoicePick::Album {
+            id: album.id,
+            title: album.title.clone(),
+        });
+    }
+    if let Some(artist) = results
+        .artists
+        .first()
+        .filter(|a| exact_artist.is_none_or(|e| e.id != a.id))
+    {
+        out.push(VoicePick::Artist {
+            id: artist.id,
+            name: artist.name.clone(),
+        });
+    }
+    out
+}
+
 /// "Played from" of a pin, as `pinSource` in `src/lib/pins.ts`.
 pub(super) fn source(pin: &Pin) -> PlaySource {
     let label = || crate::commands::shortcuts::label(pin);
@@ -1014,6 +1100,92 @@ mod tests {
             Some(Node::Playlist(UUID.into()))
         );
         assert!(search_list.iter().all(|i| i.group.is_some()));
+    }
+
+    #[test]
+    fn voice_candidates_prefer_exact_artist_and_album_matches() {
+        let results = SearchResults {
+            tracks: vec![track(1, "Something", None), track(2, "Discovery", None)],
+            albums: vec![album(40, "Other"), album(42, "Discovery")],
+            artists: vec![
+                ArtistSummary {
+                    id: 7,
+                    name: "Other Artist".into(),
+                    picture_url: None,
+                },
+                ArtistSummary {
+                    id: 9,
+                    name: "Café Tacvba".into(),
+                    picture_url: None,
+                },
+            ],
+            playlists: Vec::new(),
+        };
+
+        // Exact artist match ignores case and accents.
+        assert_eq!(
+            voice_candidates("cafe tacvba", &results),
+            vec![
+                VoicePick::Artist {
+                    id: 9,
+                    name: "Café Tacvba".into()
+                },
+                VoicePick::Tracks {
+                    ids: vec![1, 2],
+                    start: 0
+                },
+                VoicePick::Album {
+                    id: 40,
+                    title: "Other".into()
+                },
+                VoicePick::Artist {
+                    id: 7,
+                    name: "Other Artist".into()
+                },
+            ]
+        );
+
+        // Exact album match beats tracks, and tracks start on the exact title match.
+        assert_eq!(
+            voice_candidates("discovery", &results),
+            vec![
+                VoicePick::Album {
+                    id: 42,
+                    title: "Discovery".into()
+                },
+                VoicePick::Tracks {
+                    ids: vec![1, 2],
+                    start: 1
+                },
+                VoicePick::Album {
+                    id: 40,
+                    title: "Other".into()
+                },
+                VoicePick::Artist {
+                    id: 7,
+                    name: "Other Artist".into()
+                },
+            ]
+        );
+
+        // No exact match: tracks from 0, then first album, then first artist.
+        assert_eq!(
+            voice_candidates("random query", &results),
+            vec![
+                VoicePick::Tracks {
+                    ids: vec![1, 2],
+                    start: 0
+                },
+                VoicePick::Album {
+                    id: 40,
+                    title: "Other".into()
+                },
+                VoicePick::Artist {
+                    id: 7,
+                    name: "Other Artist".into()
+                },
+            ]
+        );
     }
 
     #[test]

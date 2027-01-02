@@ -302,7 +302,11 @@ internal object Playback {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
-        val usb = UsbBitPerfect(appContext, main) { active, device, format, rate, channels ->
+        val usb = UsbBitPerfect(
+            appContext,
+            main,
+            onReopenRequested = { reopenAudioOutput() },
+        ) { active, device, format, rate, channels ->
             onMain {
                 send("usbBitPerfect") {
                     put("active", active)
@@ -384,6 +388,16 @@ internal object Playback {
         exo = player
         remote = RemotePlayer(player)
         return player
+    }
+
+    /** Forces `DefaultAudioSink` to release and reopen its `AudioTrack` at the current position
+     *  (used when USB DAC bit-perfect is toggled or a USB DAC is plugged/unplugged, #549). */
+    private fun reopenAudioOutput() {
+        val p = exo ?: return
+        if (p.mediaItemCount == 0) return
+        val state = p.playbackState
+        if (state == Player.STATE_IDLE || state == Player.STATE_ENDED) return
+        p.seekTo(p.currentPosition)
     }
 
     private fun startService() {

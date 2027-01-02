@@ -111,7 +111,8 @@ impl Player {
         if changed {
             tracing::info!("USB DAC bit-perfect: {active}");
             self.normalizer.bypass = active;
-            self.refresh_current_filters().await;
+            // Invalidate the preloaded track too so it is re-preloaded with the updated gain.
+            self.refresh_filters().await;
             self.state_changed = true;
         }
     }

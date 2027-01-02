@@ -7,10 +7,10 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use super::tree::{
-    CachedList, CarError, ErrorCode, Item, MIXES, Node, RECENT, Target, album_track_items,
-    artist_items, cache_get, cache_put, mix_items, mix_track_items, pin_items, play_args,
-    play_args_ids, play_result_args, playlist_track_items, recent_items, result_args, root_items,
-    search_items, search_result_args, source, track_items,
+    CachedList, CarError, ErrorCode, Item, MIXES, Node, RECENT, Target, VoicePick,
+    album_track_items, artist_items, cache_get, cache_put, mix_items, mix_track_items, pin_items,
+    play_args, play_args_ids, play_result_args, playlist_track_items, recent_items, result_args,
+    root_items, search_items, search_result_args, source, track_items, voice_candidates,
 };
 use crate::commands::settings::pins::Pin;
 use crate::content::filtered;
@@ -514,65 +514,63 @@ async fn run_search(app: &tauri::AppHandle, query: String) -> Result<Vec<Item>, 
 
 async fn play_query(app: &tauri::AppHandle, query: String) -> Result<(), CarError> {
     use crate::commands::catalog;
+    use crate::player::Cmd;
     use tauri::Manager;
 
     ensure_signed_in(app).await?;
     let trimmed = query.trim().to_owned();
-    if trimmed.is_empty() {
-        return Err(CarError::bad_value(tr("Aucun résultat", "No results")));
-    }
     let state = app
         .try_state::<crate::AppState>()
         .ok_or_else(|| CarError::unknown(tr("Seaglass démarre…", "Seaglass is starting…")))?;
+    if trimmed.is_empty() {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        if state.player.send(Cmd::GetState(tx)).await.is_ok()
+            && let Ok(player_state) = rx.await
+            && player_state.track.is_some()
+        {
+            let _ = state.player.send(Cmd::SetPaused(false)).await;
+            return Ok(());
+        }
+        let recent = load_recent_tracks(app).await?;
+        if !recent.is_empty() {
+            let ids = recent.into_iter().map(|t| t.id.0).collect();
+            return play_resolved(app, ids, 0, Some(true), None).await;
+        }
+        return Err(CarError::unknown(tr("Rien à lire", "Nothing to play")));
+    }
     let results = catalog::search(state.clone(), trimmed.clone())
         .await
         .map_err(CarError::io)?;
-    if !results.tracks.is_empty() {
-        let ids: Vec<u64> = results.tracks.iter().map(|t| t.id.0).collect();
-        return play_resolved(
-            app,
-            ids,
-            0,
-            None,
-            Some(PlaySource::Search { query: trimmed }),
-        )
-        .await;
-    }
-    if let Some(album) = results.albums.first() {
-        let page = catalog::album(state, album.id)
-            .await
-            .map_err(CarError::io)?;
-        if !page.tracks.is_empty() {
-            let ids = page.tracks.into_iter().map(|t| t.id.0).collect();
-            return play_resolved(
-                app,
-                ids,
-                0,
-                None,
-                Some(PlaySource::Album {
-                    id: album.id,
-                    title: album.title.clone(),
-                }),
-            )
-            .await;
-        }
-    } else if let Some(artist) = results.artists.first() {
-        let page = catalog::artist(state, artist.id)
-            .await
-            .map_err(CarError::io)?;
-        if !page.top_tracks.is_empty() {
-            let ids = page.top_tracks.into_iter().map(|t| t.id.0).collect();
-            return play_resolved(
-                app,
-                ids,
-                0,
-                None,
-                Some(PlaySource::Artist {
-                    id: artist.id,
-                    name: artist.name.clone(),
-                }),
-            )
-            .await;
+    for candidate in voice_candidates(&trimmed, &results) {
+        match candidate {
+            VoicePick::Tracks { ids, start } => {
+                return play_resolved(
+                    app,
+                    ids,
+                    start,
+                    None,
+                    Some(PlaySource::Search { query: trimmed }),
+                )
+                .await;
+            }
+            VoicePick::Album { id, title } => {
+                if let Ok(page) = catalog::album(state.clone(), id).await
+                    && !page.tracks.is_empty()
+                {
+                    let ids = page.tracks.into_iter().map(|t| t.id.0).collect();
+                    return play_resolved(app, ids, 0, None, Some(PlaySource::Album { id, title }))
+                        .await;
+                }
+            }
+            VoicePick::Artist { id, name } => {
+                if let Ok(page) = catalog::artist(state.clone(), id).await
+                    && !page.top_tracks.is_empty()
+                {
+                    let ids = page.top_tracks.into_iter().map(|t| t.id.0).collect();
+                    return play_resolved(app, ids, 0, None, Some(PlaySource::Artist { id, name }))
+                        .await;
+                }
+            }
         }
     }
     Err(CarError::bad_value(tr("Aucun résultat", "No results")))

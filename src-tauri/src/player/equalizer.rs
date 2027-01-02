@@ -109,7 +109,7 @@ impl Player {
         self.invalidate_next().await;
     }
 
-    pub(super) async fn refresh_current_filters(&mut self) {
+    async fn refresh_current_filters(&mut self) {
         let gain = self.normalizer.current_gain();
         if self.loaded {
             let filters = self.current_filters(gain);
