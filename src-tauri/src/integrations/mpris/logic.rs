@@ -183,6 +183,15 @@ impl State {
         changes
     }
 
+    /// A change asked for on the bus and handed to the player, exposed without waiting for its
+    /// answer (#538): `zbus` signals the property as soon as its setter returns, and would read the
+    /// former value. The player's next state has the last word.
+    pub fn expect(&mut self, change: impl FnOnce(&mut NowPlaying)) {
+        if let Some(np) = &mut self.np {
+            change(np);
+        }
+    }
+
     pub fn status(&self) -> &'static str {
         self.status
     }
@@ -356,6 +365,30 @@ mod tests {
         let changes = state.update(np(1, PlaybackStatus::Changing, 0.0), Instant::now());
         assert!(!changes.status);
         assert_eq!(state.status(), "Paused");
+    }
+
+    #[test]
+    fn a_change_asked_for_is_signaled_once() {
+        let t0 = Instant::now();
+        let mut state = State::default();
+        state.expect(|np| np.shuffle = true);
+        assert!(state.now_playing().is_none());
+        state.update(np(1, PlaybackStatus::Paused, 0.0), t0);
+        state.expect(|np| np.shuffle = true);
+        assert!(state.now_playing().is_some_and(|np| np.shuffle));
+        // The player did it: nothing left to signal.
+        let done = NowPlaying {
+            shuffle: true,
+            ..np(1, PlaybackStatus::Paused, 0.0)
+        };
+        assert_eq!(state.update(done, t0), Changes::default());
+        // It did not: the real value is signaled.
+        state.expect(|np| np.shuffle = false);
+        let kept = NowPlaying {
+            shuffle: true,
+            ..np(1, PlaybackStatus::Paused, 0.0)
+        };
+        assert!(state.update(kept, t0).shuffle);
     }
 
     #[test]

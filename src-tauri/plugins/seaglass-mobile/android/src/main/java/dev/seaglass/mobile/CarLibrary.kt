@@ -57,6 +57,8 @@ internal object CarLibrary {
         val parent: String,
         val page: Int,
         val pageSize: Int,
+        /** `generation` when it was asked for. */
+        val generation: Int,
     )
 
     private class PendingPlay(
@@ -69,6 +71,9 @@ internal object CarLibrary {
     private val main = Handler(Looper.getMainLooper())
 
     private var next = 0L
+
+    /** Raised by `clearKnown`: an answer asked for before it is not kept (#537). */
+    private var generation = 0
     private val pendingBrowse = HashMap<String, PendingBrowse>()
     private val pendingPlay = HashMap<String, PendingPlay>()
     private val known = object : LinkedHashMap<String, MediaItem>(64, 0.75f, true) {
@@ -148,7 +153,7 @@ internal object CarLibrary {
         synchronized(this) {
             next += 1
             request = next.toString()
-            pendingBrowse[request] = PendingBrowse(future, timeout, parent, page, pageSize)
+            pendingBrowse[request] = PendingBrowse(future, timeout, parent, page, pageSize, generation)
         }
         val action = JSObject()
         action.put("command", "browse")
@@ -181,8 +186,11 @@ internal object CarLibrary {
                 val list = args.getJSONArray("items")
                 val items = (0 until list.length()).map { item(appContext, list.getJSONObject(it)) }
                 synchronized(this) {
-                    items.forEach { known[it.mediaId] = it }
-                    lists[entry.parent] = items
+                    // Shown once all the same: the car was told of the change and asks again.
+                    if (entry.generation == generation) {
+                        items.forEach { known[it.mediaId] = it }
+                        lists[entry.parent] = items
+                    }
                 }
                 LibraryResult.ofItemList(slice(items, entry.page, entry.pageSize), null)
             }
@@ -264,6 +272,7 @@ internal object CarLibrary {
 
     fun clearKnown() {
         synchronized(this) {
+            generation += 1
             known.clear()
             lists.clear()
         }

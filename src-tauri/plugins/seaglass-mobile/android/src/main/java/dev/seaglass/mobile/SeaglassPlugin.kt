@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Dialog
 import android.graphics.Bitmap
 import android.net.Uri
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
@@ -254,7 +255,11 @@ class SeaglassPlugin(private val first: Activity) : Plugin(first) {
                 if (dialog.isShowing) {
                     runCatching { dialog.dismiss() }
                 }
-                webView.destroy()
+                // Not now (#537): `finish` may run inside one of this WebView's own callbacks, and
+                // Chromium still uses it when they return. Detached first, whatever became of the
+                // dialog: an attached WebView must not be destroyed.
+                (webView.parent as? ViewGroup)?.removeView(webView)
+                Playback.onMain { webView.destroy() }
                 clearLoginData()
                 val result = JSObject()
                 if (url != null) result.put("url", url)

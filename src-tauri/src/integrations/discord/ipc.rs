@@ -99,6 +99,16 @@ pub fn addresses() -> Vec<PathBuf> {
     existing(&sockets(&dir))
 }
 
+/// Same as `addresses`, off the async workers: it asks the file system about every socket (#548).
+pub async fn look() -> Vec<PathBuf> {
+    tokio::task::spawn_blocking(addresses)
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!("Discord clients not looked for: {e}");
+            Vec::new()
+        })
+}
+
 /// The sockets that exist, each once: the usual place is often made a link to the one of the
 /// Flatpak sandbox, and the same Discord would get the presence twice (#493).
 #[cfg(unix)]
@@ -114,8 +124,15 @@ fn existing(sockets: &[String]) -> Vec<PathBuf> {
     found
 }
 
-/// Directories of their own that Flatpak and Snap give Discord, in the usual one (#459).
-const SANDBOXES: [&str; 2] = ["app/com.discordapp.Discord/", "snap.discord/"];
+/// Directories of their own that Flatpak and Snap give Discord, in the usual one (#459). The Flatpak
+/// of Vesktop does not move its socket to `app/`: it stays in the directory that Flatpak shows the
+/// sandbox as the usual one (#548, README of `flathub/dev.vencord.Vesktop`).
+const SANDBOXES: [&str; 4] = [
+    "app/com.discordapp.Discord/",
+    "app/com.discordapp.DiscordCanary/",
+    ".flatpak/dev.vencord.Vesktop/xdg-run/",
+    "snap.discord/",
+];
 
 /// Sockets of a Discord installed as usual, then from Flatpak and Snap.
 #[cfg(any(unix, test))]
@@ -309,22 +326,27 @@ mod tests {
     #[test]
     fn looks_into_the_sandboxes_after_the_usual_place() {
         let sockets = sockets("/run/user/1000");
-        assert_eq!(sockets.len(), 30);
+        assert_eq!(sockets.len(), 50);
         assert_eq!(sockets[0], "/run/user/1000/discord-ipc-0");
         assert_eq!(
             sockets[10],
             "/run/user/1000/app/com.discordapp.Discord/discord-ipc-0"
         );
-        assert_eq!(sockets[29], "/run/user/1000/snap.discord/discord-ipc-9");
+        assert_eq!(
+            sockets[30],
+            "/run/user/1000/.flatpak/dev.vencord.Vesktop/xdg-run/discord-ipc-0"
+        );
+        assert_eq!(sockets[49], "/run/user/1000/snap.discord/discord-ipc-9");
     }
 
     #[test]
     fn the_log_tells_the_clients_apart() {
         let sockets = sockets("/home/someone/run");
-        let names = [0, 10, 21].map(|i| name(Path::new(&sockets[i])));
+        let names = [0, 10, 20, 41].map(|i| name(Path::new(&sockets[i])));
         assert_eq!(names[0], "discord-ipc-0");
         assert_eq!(names[1], "app/com.discordapp.Discord/discord-ipc-0");
-        assert_eq!(names[2], "snap.discord/discord-ipc-1");
+        assert_eq!(names[2], "app/com.discordapp.DiscordCanary/discord-ipc-0");
+        assert_eq!(names[3], "snap.discord/discord-ipc-1");
         #[cfg(windows)]
         assert_eq!(name(&addresses()[3]), "discord-ipc-3");
     }

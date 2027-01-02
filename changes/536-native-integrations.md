@@ -1,0 +1,6 @@
+- macOS: the system can say why Seaglass asks for the local network (Jam, remote control, playback on your other devices), and the cover in Control Center is safe to draw from several places at once (#536).
+- Android: closing the TIDAL sign-in page can no longer crash on older versions of WebView, an update that Android never answers gives up after 2 minutes instead of staying on "installing", the widget scales its cover without holding up the interface, and Android Auto no longer shows a list from before a change (#537).
+- Linux: shuffle, repeat and volume no longer flicker in the media controls of the desktop when they are changed there (#538).
+- Windows: the buttons under the taskbar thumbnail stay sharp when the window moves to a screen with another scale (#538).
+- Desktop: a global shortcut given to another action no longer runs the former one while it changes, and the list of Discord accounts stops at 32 (#538).
+- Linux: the Discord presence also reaches the Flatpak versions of Discord Canary and Vesktop (#548).

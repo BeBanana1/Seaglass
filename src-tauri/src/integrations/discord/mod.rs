@@ -62,16 +62,16 @@ impl DiscordHandle {
 pub fn start(client_id: String, accounts: Arc<Accounts>) -> DiscordHandle {
     let (tx, rx) = watch::channel(None);
     let enabled = ENABLED.subscribe();
-    tauri::async_runtime::spawn(run(client_id, rx, accounts, enabled, ipc::addresses));
+    tauri::async_runtime::spawn(run(client_id, rx, accounts, enabled, ipc::look));
     DiscordHandle { tx }
 }
 
-async fn run(
+async fn run<F: Future<Output = Vec<PathBuf>> + Send>(
     client_id: String,
     playing: watch::Receiver<Option<NowPlaying>>,
     accounts: Arc<Accounts>,
     mut enabled: watch::Receiver<bool>,
-    addresses: impl Fn() -> Vec<PathBuf> + Sync,
+    addresses: impl Fn() -> F + Sync,
 ) {
     loop {
         if enabled.wait_for(|on| *on).await.is_err() {
@@ -89,11 +89,11 @@ async fn run(
 /// answers left the presence to chance: with another client or a tool that also opens a Discord
 /// pipe, the one the user looks at could get nothing, and it changed with the order they started
 /// in (#493). Each has its own task, so that a silent one does not hold up the others.
-async fn every_client(
+async fn every_client<F: Future<Output = Vec<PathBuf>> + Send>(
     client_id: &str,
     playing: &watch::Receiver<Option<NowPlaying>>,
     accounts: &Arc<Accounts>,
-    addresses: &(impl Fn() -> Vec<PathBuf> + Sync),
+    addresses: &(impl Fn() -> F + Sync),
     retry: Duration,
 ) {
     let mut tasks = JoinSet::new();
@@ -101,7 +101,7 @@ async fn every_client(
     while playing.has_changed().is_ok() {
         while tasks.try_join_next().is_some() {}
         clients.retain(|_, task| !task.is_finished());
-        for address in addresses() {
+        for address in addresses().await {
             clients.entry(address).or_insert_with_key(|address| {
                 tasks.spawn(client(
                     address.clone(),
@@ -211,6 +211,7 @@ fn now_ms() -> i64 {
 
 #[cfg(test)]
 mod tests {
+    use std::future::ready;
     use std::pin::{Pin, pin};
 
     use super::*;
@@ -294,7 +295,7 @@ mod tests {
         let one = fake::Listener::new(&addresses[1]);
         let two = fake::Listener::new(&addresses[2]);
         let (_tx, state) = watch::channel(Some(playing(PlaybackStatus::Playing)));
-        let addresses = || addresses.to_vec();
+        let addresses = || ready(addresses.to_vec());
         let received = async {
             let (mut one, mut two) = tokio::join!(one.discord(), two.discord());
             assert_eq!(one.activity().await["details"], "Billie Jean");
@@ -313,7 +314,7 @@ mod tests {
         let [early, late] = ["early", "late"].map(|n| fake::address(&format!("start-{n}")));
         let listener = fake::Listener::new(&early);
         let (_tx, state) = watch::channel(Some(playing(PlaybackStatus::Playing)));
-        let addresses = || vec![early.clone(), late.clone()];
+        let addresses = || ready(vec![early.clone(), late.clone()]);
         let received = async {
             let mut first = listener.discord().await;
             assert_eq!(first.activity().await["details"], "Billie Jean");
@@ -345,7 +346,7 @@ mod tests {
             tokio::join!(one.closed(), two.closed());
         };
         tokio::select! {
-            () = run("1".into(), state, Arc::default(), enabled, || addresses.to_vec()) => {
+            () = run("1".into(), state, Arc::default(), enabled, || ready(addresses.to_vec())) => {
                 panic!("still running")
             }
             () = soon(closed) => {}
@@ -360,7 +361,7 @@ mod tests {
         let store = Arc::new(crate::store::Store::in_memory().unwrap());
         let accounts = Arc::new(Accounts::load(Some(store)));
         let (_tx, state) = watch::channel(Some(playing(PlaybackStatus::Playing)));
-        let addresses = || addresses.to_vec();
+        let addresses = || ready(addresses.to_vec());
         let received = async {
             let mut me = me.signed_in("1").await;
             assert_eq!(me.activity().await["details"], "Billie Jean");

@@ -16,7 +16,9 @@ import android.widget.RemoteViews
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSourceBitmapLoader
-import java.util.concurrent.Executor
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** What the widget shows; `live`: Rust is attached and the service runs, the buttons respond. */
 internal data class WidgetState(
@@ -73,6 +75,11 @@ class NowPlayingWidget : AppWidgetProvider() {
 
         /** Last artwork that did not load: not asked of the session's loader again. */
         private var failedUri: Uri? = null
+
+        /** Scales the artwork: one at a time, its thread ends when idle. */
+        private val scaler by lazy {
+            ThreadPoolExecutor(0, 1, 5, TimeUnit.SECONDS, LinkedBlockingQueue())
+        }
 
         /** Main thread. `force`: widget added or system asking for the display again. */
         internal fun refresh(context: Context, force: Boolean = false) {
@@ -173,15 +180,16 @@ class NowPlayingWidget : AppWidgetProvider() {
                 } catch (e: Exception) {
                     return@addListener coverFailed(uri)
                 }
-                // Scaled on the loader's thread, not the main one (#276): the artwork is the
-                // 640 px cover of the notification.
+                // Not on the main thread (#276): the artwork is the 640 px cover of the
+                // notification. Nor on "the loader's": with an image it already has, the listener
+                // runs at once on the calling thread, this one (#537).
                 val small = scaled(bitmap)
                 Playback.onMain {
                     if (uri != coverUri) return@onMain
                     cover = small
                     refresh(context, force = true)
                 }
-            }, Executor(Runnable::run))
+            }, scaler)
         }
 
         /** Not loaded (offline...): the next redraw tries again (#458), nothing is drawn now. */

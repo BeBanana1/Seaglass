@@ -1,0 +1,3 @@
+/* English text of the keys of Info.plist that macOS shows, the same as there (#536). Without this
+   file, a Mac set to English then French would show the French one. */
+"NSLocalNetworkUsageDescription" = "Seaglass uses the local network for Jam, the remote control and to continue playback on your other devices.";

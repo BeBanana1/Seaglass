@@ -19,6 +19,9 @@ use crate::store::Store;
 const KEY: &str = "discord.accounts";
 /// Names come from outside; Discord's have 32 characters at most.
 const MAX_NAME: usize = 64;
+/// Far more than anyone signs in to on one computer (#538): any program can open a Discord pipe and
+/// announce an account of its own.
+const MAX_ACCOUNTS: usize = 32;
 
 /// The account a client is signed in to, as it says when Seaglass connects. Empty if it does not
 /// say: these clients count as one account.
@@ -72,7 +75,9 @@ pub fn is_on(accounts: &[DiscordAccount], id: &str) -> bool {
     accounts.iter().any(|a| a.on && a.id == id)
 }
 
-/// Adds the account, or takes its new name. True if the list changed.
+/// Adds the account, or takes its new name. True if the list changed. In a full list, it takes the
+/// place of the oldest one turned off, which comes back turned off if it is seen again; with all of
+/// them on, it is left out.
 fn note(accounts: &mut Vec<DiscordAccount>, user: &User) -> bool {
     let User { id, username, name } = user;
     if let Some(known) = accounts.iter_mut().find(|a| a.id == *id) {
@@ -80,6 +85,14 @@ fn note(accounts: &mut Vec<DiscordAccount>, user: &User) -> bool {
         known.name.clone_from(name);
         known.username.clone_from(username);
         return changed;
+    }
+    let before = accounts.len();
+    // More than one to remove if the list was saved before this limit.
+    while accounts.len() >= MAX_ACCOUNTS {
+        let Some(oldest) = accounts.iter().position(|a| !a.on) else {
+            return accounts.len() != before;
+        };
+        accounts.remove(oldest);
     }
     accounts.push(DiscordAccount {
         id: id.clone(),
@@ -219,6 +232,44 @@ mod tests {
         // A second client signed in to an account already there.
         assert!(!note(&mut list, &user("2", "work")));
         assert_eq!(list.len(), 2);
+    }
+
+    #[test]
+    fn a_full_list_lets_go_of_accounts_turned_off_only() {
+        let mut list = Vec::new();
+        for id in 0..MAX_ACCOUNTS + 5 {
+            assert!(note(&mut list, &user(&id.to_string(), "someone")));
+        }
+        assert_eq!(list.len(), MAX_ACCOUNTS);
+        // The first one, turned on, stays; those after it went.
+        assert!(is_on(&list, "0"));
+        assert_eq!(list[1].id, "6");
+        assert!(note(&mut list, &user("1", "back")));
+        assert!(!is_on(&list, "1"));
+
+        list.iter_mut().for_each(|a| a.on = true);
+        let before = list.clone();
+        assert!(!note(&mut list, &user("new", "someone")));
+        assert_eq!(list, before);
+
+        // Saved before the limit: brought back to it, and said to have changed even without room.
+        let account = |id: usize, on| DiscordAccount {
+            id: id.to_string(),
+            on,
+            ..DiscordAccount::default()
+        };
+        let mut long: Vec<_> = (0..MAX_ACCOUNTS + 5)
+            .map(|id| account(id, id == 0))
+            .collect();
+        assert!(note(&mut long, &user("new", "someone")));
+        assert_eq!(long.len(), MAX_ACCOUNTS);
+        assert!(is_on(&long, "0") && long.iter().any(|a| a.id == "new"));
+        let mut long: Vec<_> = (0..MAX_ACCOUNTS + 5)
+            .map(|id| account(id, id != 0))
+            .collect();
+        assert!(note(&mut long, &user("new", "someone")));
+        assert_eq!(long.len(), MAX_ACCOUNTS + 4);
+        assert!(long.iter().all(|a| a.on && a.id != "new"));
     }
 
     #[test]
