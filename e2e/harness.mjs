@@ -54,12 +54,21 @@ export async function startHarness() {
   const server = await startServer();
   // `SEAGLASS_E2E_DRIVER_LOG=<file>`: verbose driver log, for a session that will not start.
   const log = process.env.SEAGLASS_E2E_DRIVER_LOG;
-  const driver = spawn(
-    await edgeDriver(),
-    [`--port=${DRIVER_PORT}`, ...(log ? ["--verbose", `--log-path=${log}`] : [])],
-    { stdio: ["ignore", "inherit", "inherit"] },
-  );
-  await waitForHttp(`http://127.0.0.1:${DRIVER_PORT}/status`, 15_000);
+  let driver = null;
+  try {
+    driver = spawn(
+      await edgeDriver(),
+      [`--port=${DRIVER_PORT}`, ...(log ? ["--verbose", `--log-path=${log}`] : [])],
+      { stdio: ["ignore", "inherit", "inherit"] },
+    );
+    await waitForHttp(`http://127.0.0.1:${DRIVER_PORT}/status`, 15_000);
+  } catch (err) {
+    // The caller has nothing to stop yet: a server left listening would keep Node running, a driver
+    // would hold its port.
+    driver?.kill();
+    await server.close();
+    throw err;
+  }
 
   /** The running app's process, killed before the next launch and at the end. */
   let app = null;

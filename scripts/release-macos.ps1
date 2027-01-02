@@ -373,10 +373,13 @@ if ($dest) {
         if ($LASTEXITCODE -ne 0) { Fail "could not create the version folder" }
         scp $dmgOut $archiveOut $sigOut "$dest/$version/"
         if ($LASTEXITCODE -ne 0) { Fail "scp failed (disk image and update)" }
+        # Readable before the manifest announces them.
+        ssh -n $sshHost "chmod 644 '$remotePath/$version/$dmgName' '$remotePath/$version/$archiveName' '$remotePath/$version/$archiveName.sig'"
+        if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
         scp $manifestPath "$dest/macos.json"
         if ($LASTEXITCODE -ne 0) { Fail "scp failed (manifest)" }
-        ssh -n $sshHost "chmod 644 '$remotePath/$version/$dmgName' '$remotePath/$version/$archiveName' '$remotePath/$version/$archiveName.sig' '$remotePath/macos.json'"
-        if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
+        ssh -n $sshHost "chmod 644 '$remotePath/macos.json'"
+        if ($LASTEXITCODE -ne 0) { Fail "could not set manifest permissions on the server" }
     } else {
         New-Item -ItemType Directory -Force (Join-Path $dest $version) | Out-Null
         Copy-Item $dmgOut, $archiveOut, $sigOut (Join-Path $dest $version) -Force

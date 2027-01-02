@@ -32,6 +32,10 @@ on:
       - "src-tauri/tauri.conf.json"
       - "src-tauri/tauri.macos.conf.json"
       - "src-tauri/mpv/**"
+      # Not Cargo.toml nor Cargo.lock: every release changes them, and GitHub is short of Macs
+      # (docs/macos.md). The `macos` job of ci.yml compiles a dependency change there.
+      - "src-tauri/src/lib.rs"
+      - "src-tauri/src/mpv/device.rs"
       - "src-tauri/src/mpv/exclusive.rs"
       - "src-tauri/src/mpv/ipc.rs"
       - "src-tauri/src/mpv/process.rs"

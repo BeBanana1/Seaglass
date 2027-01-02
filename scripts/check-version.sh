@@ -86,7 +86,11 @@ fi
 # separately on the server), project website (gitea#517, published by scripts/publish-site.ps1),
 # end-to-end tests (#111, their own package; the `e2e` feature they build is in `src-tauri/` and
 # does count), highlights waiting for the next version (#515: about a change that has its own note).
-changed=$(git diff --name-only "$since" HEAD -- . \
+# A prepared version that waits for its publication can still take highlights
+# (prepare-release.ps1): they move into the app's file, with no note of their own.
+pending=()
+[[ "$version" == "$released" ]] || pending=(':(exclude)src-tauri/highlights.json')
+changed=$(git diff --name-only "$since" HEAD -- . ${pending[@]+"${pending[@]}"} \
   ':(exclude,glob)**/*.md' \
   ':(exclude)docs/' \
   ':(exclude)changes/highlights/' \

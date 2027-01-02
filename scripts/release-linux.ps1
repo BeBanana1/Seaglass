@@ -77,11 +77,13 @@ if ($dirty -and ($Publish -or -not $AllowDirty)) {
 }
 $tagExists = [bool](git tag --list $tag)
 if ($Publish) {
-    Assert-ReleaseBranch
-    Assert-ReleasePrepared $version
+    # First: `main` that has moved on also fails the two others, which would not say what to do.
     if ($tagExists -and (git rev-parse "$tag^{commit}") -ne (git rev-parse HEAD)) {
-        Fail "tag $tag exists on another commit: run 'pnpm release:prepare' first"
+        Fail ("tag $tag is on another commit. To finish that release, run this again after`n" +
+            "    git switch --detach $tag`n(then 'git switch main'). For a new version: 'pnpm release:prepare'.")
     }
+    Assert-ReleaseBranch $tag
+    Assert-ReleasePrepared $version
 }
 
 # Same address compiled into the app (gitea#452, read by build.rs, passed to WSL) and written into
@@ -168,7 +170,8 @@ if (-not $PublishOnly) {
     Step "manifest"
     # From CHANGELOG.md (#49): linux.json gets Linux's entries, latest.json (shared with
     # Windows) the desktop ones.
-    $desktopNotes = if ($Notes) { $Notes } else { Get-ReleaseNotes $version 'desktop' }
+    # macOS's only if latest.json announces its app (updater-manifest.ps1).
+    $desktopNotes = if ($Notes) { $Notes } else { Get-ReleaseNotes $version 'desktop' -WithMacos (Test-FreshBuild 'macos' $version) }
     if (-not $Notes) { $Notes = Get-ReleaseNotes $version 'linux' }
     $item = Get-Item $imageOut
     $manifest = [ordered]@{
@@ -213,10 +216,13 @@ if ($dest) {
         if ($LASTEXITCODE -ne 0) { Fail "could not create the version folder" }
         scp $imageOut $sigOut "$dest/$version/"
         if ($LASTEXITCODE -ne 0) { Fail "scp failed (AppImage)" }
+        # Readable before the manifest announces it.
+        ssh -n $sshHost "chmod 644 '$remotePath/$version/$imageName' '$remotePath/$version/$imageName.sig'"
+        if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
         scp $manifestPath "$dest/linux.json"
         if ($LASTEXITCODE -ne 0) { Fail "scp failed (manifest)" }
-        ssh -n $sshHost "chmod 644 '$remotePath/$version/$imageName' '$remotePath/$version/$imageName.sig' '$remotePath/linux.json'"
-        if ($LASTEXITCODE -ne 0) { Fail "could not set the permissions on the server" }
+        ssh -n $sshHost "chmod 644 '$remotePath/linux.json'"
+        if ($LASTEXITCODE -ne 0) { Fail "could not set manifest permissions on the server" }
     } else {
         New-Item -ItemType Directory -Force (Join-Path $dest $version) | Out-Null
         Copy-Item $imageOut, $sigOut (Join-Path $dest $version) -Force

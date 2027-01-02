@@ -9,6 +9,9 @@ on:
     types: [opened, synchronize, reopened, labeled, unlabeled]
     paths:
       - "src/**"
+      # "What's new" shows them.
+      - "changes/highlights/**"
+      - "src-tauri/highlights.json"
       - "index.html"
       - "package.json"
       - "pnpm-lock.yaml"

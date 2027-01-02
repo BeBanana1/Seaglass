@@ -51,7 +51,7 @@ function recommend(id) {
   document.getElementById("downloads").prepend(card);
 }
 
-// "What's new": notes of the Windows manifest (one "- …" line per change).
+// "What's new": notes of one platform's manifest (one "- …" line per change).
 function showNotes(m) {
   if (typeof m.notes !== "string") return;
   const list = document.getElementById("notes");
@@ -73,14 +73,17 @@ fetch("/downloads.json", { cache: "no-cache" })
   .then((data) => {
     const shown = platforms.map((id) => {
       const m = data && typeof data === "object" ? data[id] : null;
-      if (!m || typeof m !== "object" || !show(id, m)) return false;
-      if (id === "windows") showNotes(m);
-      return true;
+      return Boolean(m) && typeof m === "object" && show(id, m);
     });
     if (!shown.some(Boolean)) {
       document.getElementById("none").hidden = false;
       return;
     }
-    const mine = detect();
-    if (mine && shown[platforms.indexOf(mine)]) recommend(mine);
+    const system = detect();
+    const mine = system && shown[platforms.indexOf(system)] ? system : null;
+    if (mine) recommend(mine);
+    // Each manifest only holds the changes of its platform: the visitor's (none: no card), or the
+    // first that has some.
+    const noted = mine ?? platforms.find((id, i) => shown[i] && data[id].notes);
+    if (noted) showNotes(data[noted]);
   });

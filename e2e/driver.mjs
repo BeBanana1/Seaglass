@@ -4,7 +4,10 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
+/** Longest download of the driver (about 10 MB), body included. */
+const DOWNLOAD_TIMEOUT_MS = 120_000;
 /** Microsoft's WebView2 runtime client id in EdgeUpdate. */
 const RUNTIME = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
 const KEYS = [
@@ -50,7 +53,7 @@ export async function edgeDriver() {
   mkdirSync(dir, { recursive: true });
   const url = `https://msedgedriver.microsoft.com/${version}/edgedriver_win64.zip`;
   console.log(`fetching msedgedriver ${version}`);
-  const resp = await fetch(url);
+  const resp = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
   if (!resp.ok) throw new Error(`msedgedriver ${version}: HTTP ${resp.status}`);
   const zip = join(dir, "edgedriver.zip");
   writeFileSync(zip, Buffer.from(await resp.arrayBuffer()));
@@ -67,6 +70,6 @@ export async function edgeDriver() {
   return exe;
 }
 
-if (import.meta.url === `file:///${process.argv[1].replaceAll("\\", "/")}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.log(await edgeDriver());
 }

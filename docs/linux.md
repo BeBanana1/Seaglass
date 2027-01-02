@@ -131,8 +131,9 @@ Debian 12, Mint 21, Fedora 36 and newer (stated on the download page).
   `release/linux.json` (version, URL, SHA-256, size, glibc, notes) and the marker
   `release/.build/linux.json`. `-PublishOnly`, publishing (AppImage then manifest), tag
   and GitHub release as for Android.
-- **Download page**: Linux card filled from `linux.json` (same code as the
-  Android card), with the note "mpv required".
+- **Download page**: Linux card filled from `/downloads.json`, which `publish-site.ps1`
+  builds from the `linux.json` of the release (same code as the other cards), with the note
+  "Needs mpv and a desktop keyring".
 - First build (2026-11-11, 0.5.7): full build in 2 min, 94 MB AppImage,
   glibc 2.35 required, 106 GStreamer plugins bundled. Launched on Ubuntu 24.04: queue
   resumed and HiRes 24/96 playback, MPRIS published. Launched on 22.04: the app and mpv

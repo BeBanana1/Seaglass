@@ -5,6 +5,7 @@
 // noticed. Bodies are never logged.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import {
   json,
@@ -76,7 +77,7 @@ const ROUTES = [
 export const startServer = () => serve(ROUTES);
 
 // `node server.mjs`: run alone, to try the e2e build by hand.
-if (import.meta.url === `file:///${process.argv[1].replaceAll("\\", "/")}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const server = await startServer();
   console.log(`SEAGLASS_E2E_SERVER=${server.url}`);
   printUnknown(server);

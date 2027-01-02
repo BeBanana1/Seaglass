@@ -10,8 +10,7 @@
 # applies, and removed when it is the platform's own.
 #   windows, linux, macos, android: the manifests of one platform
 #   desktop: latest.json, shared by Windows, Linux and macOS (keeps their prefixes visible);
-#     "macOS:" entries only when the release includes it (-WithMacos, by default the setting
-#     SEAGLASS_MACOS_RELEASE, #371)
+#     "macOS:" entries only with -WithMacos, when latest.json announces its app (#371, #541)
 #   all: the GitHub release, which holds every platform (keeps every prefix)
 
 # Platforms that keep an entry with this prefix.
@@ -130,7 +129,7 @@ function Assert-ReleasePrepared([string]$version) {
 function Get-ReleaseNotes(
     [string]$version,
     [ValidateSet('windows', 'linux', 'macos', 'android', 'desktop', 'all')][string]$platform,
-    [bool]$WithMacos = (Test-MacosRelease)
+    [bool]$WithMacos = $false
 ) {
     $target = [version]$version
     $previous = Get-PreviousReleaseVersion $target

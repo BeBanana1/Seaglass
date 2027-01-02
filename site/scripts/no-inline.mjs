@@ -72,7 +72,7 @@ for (const file of files) {
 
 const css = [...styles].map(([decls, h]) => `[data-sgs="${h}"]{${decls}}`).join("\n");
 const sheet = `inline-styles.${hash(css)}.css`;
-writeFileSync(join(assets, sheet), css + "\n");
+if (styles.size) writeFileSync(join(assets, sheet), css + "\n");
 
 for (const [file, text] of html) {
   let out = text;
@@ -90,6 +90,7 @@ for (const [file, text] of html) {
 }
 
 console.log(
-  `no-inline: ${files.length} pages, ${styles.size} style attributes moved to ${sheet}, ` +
+  `no-inline: ${files.length} pages, ${styles.size} style attributes moved` +
+    `${styles.size ? ` to ${sheet}` : ""}, ` +
     `${images} data: images moved to files`,
 );
