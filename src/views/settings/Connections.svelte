@@ -13,6 +13,7 @@
   import RemotePanel from "../../components/RemotePanel.svelte";
   import LinkedComputerPanel from "../../components/LinkedComputerPanel.svelte";
   import { fail, type SettingsState } from "./state.svelte";
+  import SettingSwitch from "../../components/SettingSwitch.svelte";
 
   let { s }: { s: SettingsState } = $props();
 
@@ -33,22 +34,12 @@
 {#if desktop && discordAvailable}
   <div class="group">
     <h2>{t.settings.discord}</h2>
-    <label class="setting-row">
-      <span class="text">
-        <span class="setting-label">{t.settings.discordPresence}</span>
-        <span class="hint">{t.settings.discordHint}</span>
-      </span>
-      <button
-        class="setting-switch"
-        class:on={ui.settings.discord}
-        role="switch"
-        aria-checked={ui.settings.discord}
-        aria-label={t.settings.discordPresence}
-        onclick={toggleDiscord}
-      >
-        <span class="knob"></span>
-      </button>
-    </label>
+    <SettingSwitch
+      label={t.settings.discordPresence}
+      hint={t.settings.discordHint}
+      on={ui.settings.discord}
+      onclick={toggleDiscord}
+    />
     {#if ui.settings.discord}
       <DiscordAccounts />
     {/if}
@@ -76,22 +67,12 @@
 <div class="group jam">
   <h2>{t.jam.title}</h2>
   <p class="hint">{t.jam.hint}</p>
-  <label class="setting-row jam-enable">
-    <span class="text">
-      <span class="setting-label">{t.jam.enable}</span>
-      <span class="hint">{t.jam.enableHint}</span>
-    </span>
-    <button
-      class="setting-switch"
-      class:on={ui.settings.jam}
-      role="switch"
-      aria-checked={ui.settings.jam}
-      aria-label={t.jam.enable}
-      onclick={() => setJamEnabled(!ui.settings.jam).catch(fail)}
-    >
-      <span class="knob"></span>
-    </button>
-  </label>
+  <SettingSwitch
+    label={t.jam.enable}
+    hint={t.jam.enableHint}
+    on={ui.settings.jam}
+    onclick={() => setJamEnabled(!ui.settings.jam).catch(fail)}
+  />
   {#if ui.settings.jam}
     {#if desktop || jam.onlineAvailable}
       <JamPanel />
@@ -147,77 +128,5 @@
     max-width: 640px;
     font-size: 13px;
     color: var(--text-muted);
-  }
-
-  .setting-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    max-width: 640px;
-    padding: 12px 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg-raised);
-  }
-
-  .setting-row .text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .setting-row .setting-label {
-    font-weight: 500;
-  }
-
-  .setting-row .hint {
-    margin: 0;
-    font-size: 12px;
-  }
-
-  .setting-switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 40px;
-    height: 22px;
-    border-radius: 999px;
-    background: var(--bg-hover);
-    box-shadow: inset 0 0 0 1px var(--border);
-    transition: background var(--motion-fast);
-  }
-
-  .setting-switch .knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--text-muted);
-    transition:
-      transform var(--motion-fast),
-      background var(--motion-fast);
-  }
-
-  .setting-switch.on {
-    background: var(--accent);
-  }
-
-  .setting-switch.on .knob {
-    transform: translateX(18px);
-    background: var(--accent-contrast);
-  }
-
-  /* Studio: sharp corners. Atelier: barely rounded corners, no background. */
-  :global([data-theme="studio"]) .setting-row,
-  :global([data-theme="studio"]) .setting-switch,
-  :global([data-theme="studio"]) .setting-switch .knob {
-    border-radius: 0;
-  }
-
-  :global([data-theme="atelier"]) .setting-row {
-    border-radius: 2px;
-    background: transparent;
   }
 </style>

@@ -32,11 +32,33 @@ function noFixtures(): Plugin {
   };
 }
 
+/** The styles of every component in one file, then the themes': at equal specificity the last one
+ *  wins, and it has to be the theme (docs/themes.md, "Cascade"). A build that no longer does it
+ *  fails, rather than shipping themes half applied. */
+function styleOrder(): Plugin {
+  return {
+    name: "seaglass-style-order",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(html) {
+        const sheets = [
+          ...html.matchAll(/<link rel="stylesheet"[^>]*href="[^"]*\/([a-z]+)-[^"]*"/g),
+        ];
+        const order = sheets.map((m) => m[1]).join(", ");
+        if (order !== "components, themes") {
+          throw new Error(`Stylesheets of index.html: "${order}", not "components, themes"`);
+        }
+      },
+    },
+  };
+}
+
 // Options suited to `tauri dev`: fixed port, no console clearing, src-tauri ignored.
 export default defineConfig(({ mode }) => {
   const demo = mode === "demo";
   return {
-    plugins: [svelte(), ...(demo ? [noFixtures()] : [])],
+    plugins: [svelte(), styleOrder(), ...(demo ? [noFixtures()] : [])],
     define: { __APP_VERSION__: JSON.stringify(version), __DEMO__: JSON.stringify(demo) },
     clearScreen: false,
     server: {
@@ -50,12 +72,19 @@ export default defineConfig(({ mode }) => {
       target: "es2022",
       // The demo is served under `img-src 'self'`: the covers stay files, never `data:`.
       ...(demo ? { assetsInlineLimit: 0 } : {}),
-      // Svelte runtime and Tauri API in their own file (gitea#443): the app alone went past Vite's
-      // 500 kB warning. No lazy loading of the views: their CSS would come after
-      // `themes/*.css` and break the theme cascade (docs/themes.md).
       rolldownOptions: {
         output: {
-          codeSplitting: { groups: [{ name: "vendor", test: /node_modules/ }] },
+          codeSplitting: {
+            groups: [
+              // Svelte runtime and Tauri API in their own file (gitea#443).
+              { name: "vendor", test: /node_modules/ },
+              // Views loaded on demand (#544, `app/lazyViews.svelte.ts`): their code only. The styles
+              // of every component stay together in a file loaded at startup, before the one of the
+              // themes: after it, they would win over the themes (docs/themes.md, "Cascade").
+              { name: "components", test: /\.svelte\?.*type=style/ },
+              { name: "themes", test: /\/src\/(app|controls|themes\/[^/]+)\.css$/ },
+            ],
+          },
         },
       },
     },

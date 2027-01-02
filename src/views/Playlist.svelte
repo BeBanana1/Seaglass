@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, untrack } from "svelte";
+  import { untrack } from "svelte";
   import { commands, type ListPlan, type PlaylistPage, type TrackId } from "../lib/ipc";
   import { formatLongDuration, fullTitle, playlistSubtitle } from "../lib/format";
   import { undoListChanges } from "../lib/listChanges";
@@ -33,6 +33,7 @@
   import { t } from "../lib/i18n.svelte";
   import { platform } from "../lib/platform.svelte";
   import { ui } from "../lib/stores/ui.svelte";
+  import { latestRequest, pageLeft } from "../lib/requests";
 
   /** Easter egg (gitea#399): one empty playlist in ten announces a missing track. Drawn once
    *  per opened page. */
@@ -57,9 +58,7 @@
   let moving = false;
 
   /** Page closed: `uuid` keeps its last value, and nothing more may come out of it (#348). */
-  let closed = false;
-  onDestroy(() => (closed = true));
-  const left = (target: string) => closed || target !== uuid;
+  const left = pageLeft(() => uuid);
 
   $effect(() => {
     const target = uuid;
@@ -101,11 +100,11 @@
   }
 
   /** The last reading asked for: an earlier one that answers after it holds former positions (#540). */
-  let lastLoad = 0;
+  const loads = latestRequest();
 
   async function load(target: string) {
-    const asked = ++lastLoad;
-    const stale = () => left(target) || asked !== lastLoad;
+    const outdated = loads.start();
+    const stale = () => left(target) || outdated();
     try {
       const fresh = await commands.playlist(
         target,

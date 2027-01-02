@@ -12,6 +12,7 @@
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
   import ThemePreview from "./ThemePreview.svelte";
+  import RadioGroup from "./RadioGroup.svelte";
 
   const MODE_ICONS: Record<ThemeMode, IconName> = { light: "sun", dark: "moon", system: "monitor" };
 
@@ -87,21 +88,18 @@
 </script>
 
 <div class="theme-filters">
-  <div class="cache-sizes" role="radiogroup" aria-label={t.settings.themeMode}>
-    {#each THEME_MODES as m (m)}
-      <button
-        class="cache-size"
-        class:selected={mode === m}
-        role="radio"
-        aria-checked={mode === m}
-        title={m === "system" ? t.settings.themeModeSystemHint : undefined}
-        onclick={() => chooseMode(m)}
-      >
-        <Icon name={MODE_ICONS[m]} size={16} />
-        {t.settings.themeModes[m]}
-      </button>
-    {/each}
-  </div>
+  <RadioGroup
+    options={THEME_MODES}
+    value={mode}
+    label={t.settings.themeMode}
+    look="words"
+    wrap
+    text={(m) => t.settings.themeModes[m]}
+    hint={(m) => (m === "system" ? t.settings.themeModeSystemHint : undefined)}
+    onchange={(m) => chooseMode(m)}
+  >
+    {#snippet icon(m)}<Icon name={MODE_ICONS[m]} size={16} />{/snippet}
+  </RadioGroup>
   <button
     class="theme-favorites-only"
     class:on={favoritesOnly}
@@ -263,38 +261,8 @@
     color: var(--text-muted);
   }
 
-  /* Same selectors as the settings' (theme styles included). */
-  .cache-sizes {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 4px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-pill);
-  }
-
-  .cache-size {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 14px;
-    border-radius: var(--radius-pill);
-    font-size: 13px;
-    color: var(--text-muted);
-  }
-
-  .cache-size:hover:not(.selected) {
-    color: var(--text);
-    background: var(--bg-hover);
-  }
-
-  .cache-size.selected {
-    color: var(--accent-contrast);
-    background: var(--accent);
-  }
-
   /* Phone: modes and favorites on one line, three thumbnails per row. */
-  :global(:root[data-platform="android"]) .cache-size {
+  :global(:root[data-platform="android"]) .theme-filters :global(.cache-size) {
     padding: 8px 10px;
   }
 

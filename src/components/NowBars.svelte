@@ -1,9 +1,9 @@
 <script lang="ts">
   // Equalizer bars of the current track (gitea#241), mounted only on the active row.
-  import { player } from "../lib/stores/player.svelte";
+  import { pageShown, player } from "../lib/stores/player.svelte";
 </script>
 
-<span class="now-bars" class:paused={!player.playing} aria-hidden="true">
+<span class="now-bars" class:paused={!player.playing || !pageShown()} aria-hidden="true">
   <i></i><i></i><i></i>
 </span>
 

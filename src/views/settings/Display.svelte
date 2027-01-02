@@ -16,6 +16,8 @@
   import { platform } from "../../lib/platform.svelte";
   import { translateWhatsNew } from "../../lib/stores/whatsNew.svelte";
   import { fail } from "./state.svelte";
+  import SettingSwitch from "../../components/SettingSwitch.svelte";
+  import RadioGroup from "../../components/RadioGroup.svelte";
 
   const desktop = $derived(!platform.mobile);
 
@@ -39,95 +41,57 @@
 <div class="group">
   <h2>{t.settings.language}</h2>
   <p class="hint">{t.settings.languageHint}</p>
-  <div class="cache-sizes languages" role="radiogroup" aria-label={t.settings.language}>
-    {#each LANGUAGES as lang (lang)}
-      <button
-        class="cache-size language"
-        class:selected={ui.settings.language === lang}
-        role="radio"
-        aria-checked={ui.settings.language === lang}
-        lang={lang === "system" ? undefined : lang}
-        onclick={() => chooseLanguage(lang)}
-      >
-        {t.settings.languages[lang]}
-      </button>
-    {/each}
-  </div>
+  <RadioGroup
+    options={LANGUAGES}
+    value={ui.settings.language}
+    label={t.settings.language}
+    text={(lang) => t.settings.languages[lang]}
+    lang={(lang) => (lang === "system" ? undefined : lang)}
+    onchange={(lang) => chooseLanguage(lang)}
+  />
 </div>
 {#if desktop}
   <div class="group">
     <h2>{t.settings.zoom}</h2>
     <p class="hint">{t.settings.zoomHint}</p>
-    <div class="cache-sizes" role="radiogroup" aria-label={t.settings.zoom}>
-      {#each ZOOM_LEVELS as level (level)}
-        <button
-          class="cache-size"
-          class:selected={ui.settings.zoom === level}
-          role="radio"
-          aria-checked={ui.settings.zoom === level}
-          onclick={() => setZoom(level).catch(fail)}
-        >
-          {t.format.percent(level)}
-        </button>
-      {/each}
-    </div>
+    <RadioGroup
+      options={ZOOM_LEVELS}
+      value={ui.settings.zoom}
+      label={t.settings.zoom}
+      text={(level) => t.format.percent(level)}
+      onchange={(level) => setZoom(level).catch(fail)}
+    />
   </div>
 {/if}
 <div class="group">
   <h2>{t.settings.motion}</h2>
   <p class="hint">{t.settings.motionHint}</p>
-  <div class="cache-sizes motions" role="radiogroup" aria-label={t.settings.motion}>
-    {#each MOTIONS as motion (motion)}
-      <button
-        class="cache-size motion"
-        class:selected={ui.settings.motion === motion}
-        role="radio"
-        aria-checked={ui.settings.motion === motion}
-        onclick={() => setMotion(motion).catch(fail)}
-      >
-        {t.settings.motions[motion]}
-      </button>
-    {/each}
-  </div>
+  <RadioGroup
+    options={MOTIONS}
+    value={ui.settings.motion}
+    label={t.settings.motion}
+    text={(motion) => t.settings.motions[motion]}
+    onchange={(motion) => setMotion(motion).catch(fail)}
+  />
 </div>
 {#if desktop}
   <div class="group">
-    <label class="setting-row">
-      <span class="text">
-        <span class="setting-label">{t.settings.lyricsCaption}</span>
-        <span class="hint">{t.settings.lyricsCaptionHint}</span>
-      </span>
-      <button
-        class="setting-switch"
-        class:on={ui.settings.lyricsCaption}
-        role="switch"
-        aria-checked={ui.settings.lyricsCaption}
-        aria-label={t.settings.lyricsCaption}
-        onclick={() => setLyricsCaption(!ui.settings.lyricsCaption).catch(fail)}
-      >
-        <span class="knob"></span>
-      </button>
-    </label>
+    <SettingSwitch
+      label={t.settings.lyricsCaption}
+      hint={t.settings.lyricsCaptionHint}
+      on={ui.settings.lyricsCaption}
+      onclick={() => setLyricsCaption(!ui.settings.lyricsCaption).catch(fail)}
+    />
   </div>
 {/if}
 <!-- gitea#399: easter eggs (dates, searches), on by default. -->
 <div class="group">
-  <label class="setting-row">
-    <span class="text">
-      <span class="setting-label">{t.settings.eggs}</span>
-      <span class="hint">{t.settings.eggsHint}</span>
-    </span>
-    <button
-      class="setting-switch"
-      class:on={ui.settings.easterEggs}
-      role="switch"
-      aria-checked={ui.settings.easterEggs}
-      aria-label={t.settings.eggs}
-      onclick={() => setEasterEggs(!ui.settings.easterEggs).catch(fail)}
-    >
-      <span class="knob"></span>
-    </button>
-  </label>
+  <SettingSwitch
+    label={t.settings.eggs}
+    hint={t.settings.eggsHint}
+    on={ui.settings.easterEggs}
+    onclick={() => setEasterEggs(!ui.settings.easterEggs).catch(fail)}
+  />
 </div>
 
 <style>
@@ -151,117 +115,5 @@
     max-width: 640px;
     font-size: 13px;
     color: var(--text-muted);
-  }
-
-  .cache-sizes {
-    display: inline-flex;
-    gap: 4px;
-    padding: 4px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-pill);
-  }
-
-  .cache-size {
-    min-width: 76px;
-    padding: 6px 14px;
-    border-radius: var(--radius-pill);
-    font-family: var(--font-mono);
-    font-size: 13px;
-    color: var(--text-muted);
-  }
-
-  .cache-size:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--bg-hover);
-  }
-
-  .cache-size.selected {
-    color: var(--accent-contrast);
-    background: var(--accent);
-  }
-
-  .cache-size.selected:hover:not(:disabled) {
-    color: var(--accent-contrast);
-    background: var(--accent-strong);
-  }
-
-  .setting-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    max-width: 640px;
-    padding: 12px 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg-raised);
-  }
-
-  .setting-row .text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .setting-row .setting-label {
-    font-weight: 500;
-  }
-
-  .setting-row .hint {
-    margin: 0;
-    font-size: 12px;
-  }
-
-  .setting-switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 40px;
-    height: 22px;
-    border-radius: 999px;
-    background: var(--bg-hover);
-    box-shadow: inset 0 0 0 1px var(--border);
-    transition: background var(--motion-fast);
-  }
-
-  .setting-switch .knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--text-muted);
-    transition:
-      transform var(--motion-fast),
-      background var(--motion-fast);
-  }
-
-  .setting-switch.on {
-    background: var(--accent);
-  }
-
-  .setting-switch.on .knob {
-    transform: translateX(18px);
-    background: var(--accent-contrast);
-  }
-
-  .setting-switch:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  /* Studio: sharp corners. Atelier: barely rounded corners, no background. */
-  :global([data-theme="studio"]) .setting-row,
-  :global([data-theme="studio"]) .setting-switch,
-  :global([data-theme="studio"]) .setting-switch .knob {
-    border-radius: 0;
-  }
-
-  :global([data-theme="atelier"]) .setting-row {
-    border-radius: 2px;
-  }
-
-  :global([data-theme="atelier"]) .setting-row {
-    background: transparent;
   }
 </style>

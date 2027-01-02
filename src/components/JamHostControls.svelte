@@ -8,6 +8,8 @@
   import { setJamAddsOpen, setJamGuestBanned, setJamRules } from "../lib/stores/jam.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
+  import RadioGroup from "./RadioGroup.svelte";
+  import SettingSwitch from "./SettingSwitch.svelte";
 
   let { status }: { status: JamStatus } = $props();
 
@@ -56,22 +58,7 @@
   {#if open}
     <div id="{uid}-body" class="jam-host-body">
       {#snippet toggle(label: string, hint: string, on: boolean, flip: () => void)}
-        <div class="setting-row jam-toggle">
-          <span class="text">
-            <span class="setting-label">{label}</span>
-            <span class="hint">{hint}</span>
-          </span>
-          <button
-            class="setting-switch"
-            class:on
-            role="switch"
-            aria-checked={on}
-            aria-label={label}
-            onclick={flip}
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
+        <SettingSwitch {label} {hint} {on} onclick={flip} />
       {/snippet}
 
       {@render toggle(t.jam.host.addsOpen, t.jam.host.addsOpenHint, status.addsOpen, () =>
@@ -99,19 +86,15 @@
             <span class="setting-label" id="{uid}-volume">{t.jam.host.guestVolumeMax}</span>
             <span class="hint">{t.jam.host.guestVolumeMaxHint}</span>
           </span>
-          <div class="cache-sizes jam-limits" role="radiogroup" aria-labelledby="{uid}-volume">
-            {#each VOLUME_CAPS as cap (cap)}
-              <button
-                class="cache-size jam-limit-choice"
-                class:selected={status.rules.guestVolumeMax === cap}
-                role="radio"
-                aria-checked={status.rules.guestVolumeMax === cap}
-                onclick={() => setRule({ guestVolumeMax: cap })}
-              >
-                {cap}
-              </button>
-            {/each}
-          </div>
+          <RadioGroup
+            options={VOLUME_CAPS}
+            value={status.rules.guestVolumeMax}
+            labelledby="{uid}-volume"
+            tight
+            wrap
+            text={String}
+            onchange={(cap) => setRule({ guestVolumeMax: cap })}
+          />
         </div>
       {/if}
 
@@ -125,19 +108,15 @@
             <span class="setting-label" id="{uid}-skip">{t.jam.host.skipVotes}</span>
             <span class="hint">{t.jam.host.skipVotesHint}</span>
           </span>
-          <div class="cache-sizes jam-limits" role="radiogroup" aria-labelledby="{uid}-skip">
-            {#each SKIP_THRESHOLDS as n (n)}
-              <button
-                class="cache-size jam-limit-choice"
-                class:selected={status.rules.skipVotes === n}
-                role="radio"
-                aria-checked={status.rules.skipVotes === n}
-                onclick={() => setRule({ skipVotes: n })}
-              >
-                {n}
-              </button>
-            {/each}
-          </div>
+          <RadioGroup
+            options={SKIP_THRESHOLDS}
+            value={status.rules.skipVotes}
+            labelledby="{uid}-skip"
+            tight
+            wrap
+            text={String}
+            onchange={(n) => setRule({ skipVotes: n })}
+          />
         </div>
       {/if}
 
@@ -146,22 +125,18 @@
           <span class="setting-label" id="{uid}-limit">{t.jam.host.maxPending}</span>
           <span class="hint">{t.jam.host.maxPendingHint}</span>
         </span>
-        <div class="cache-sizes jam-limits" role="radiogroup" aria-labelledby="{uid}-limit">
-          {#each LIMITS as limit (limit)}
-            <button
-              class="cache-size jam-limit-choice"
-              class:selected={status.rules.maxPending === limit}
-              role="radio"
-              aria-checked={status.rules.maxPending === limit}
-              aria-label={limit === null ? t.jam.host.unlimited : undefined}
-              title={limit === null ? t.jam.host.unlimited : undefined}
-              onclick={() => setRule({ maxPending: limit })}
-            >
-              <!-- "∞": the six choices fit on one phone row. -->
-              {limit ?? "∞"}
-            </button>
-          {/each}
-        </div>
+        <!-- "∞": the six choices fit on one phone row. -->
+        <RadioGroup
+          options={LIMITS}
+          value={status.rules.maxPending}
+          labelledby="{uid}-limit"
+          tight
+          wrap
+          text={(limit) => (limit === null ? "∞" : String(limit))}
+          name={(limit) => (limit === null ? t.jam.host.unlimited : undefined)}
+          hint={(limit) => (limit === null ? t.jam.host.unlimited : undefined)}
+          onchange={(limit) => setRule({ maxPending: limit })}
+        />
       </div>
 
       <div class="setting-row jam-guests">
@@ -240,10 +215,6 @@
     background: var(--bg-raised);
   }
 
-  .setting-row.jam-toggle {
-    flex-wrap: nowrap;
-  }
-
   .setting-row.jam-guests {
     flex-direction: column;
     align-items: stretch;
@@ -259,75 +230,6 @@
 
   .setting-label {
     font-weight: 500;
-  }
-
-  /* Switch reused from Settings: the themes already style it by its class name. */
-  .setting-switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 40px;
-    height: 22px;
-    border-radius: 999px;
-    background: var(--bg-hover);
-    box-shadow: inset 0 0 0 1px var(--border);
-    transition: background var(--motion-fast);
-  }
-
-  .setting-switch .knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--text-muted);
-    transition:
-      transform var(--motion-fast),
-      background var(--motion-fast);
-  }
-
-  .setting-switch.on {
-    background: var(--accent);
-  }
-
-  .setting-switch.on .knob {
-    transform: translateX(18px);
-    background: var(--accent-contrast);
-  }
-
-  /* Picker reused from the cache size in Settings, which wraps on a phone. */
-  .cache-sizes {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 4px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-pill);
-  }
-
-  /* Tighter than in Settings: the six choices fit on one phone row. */
-  .cache-size {
-    min-width: 32px;
-    padding: 6px 10px;
-    border-radius: var(--radius-pill);
-    font-family: var(--font-mono);
-    font-size: 13px;
-    color: var(--text-muted);
-  }
-
-  .cache-size:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--bg-hover);
-  }
-
-  .cache-size.selected {
-    color: var(--accent-contrast);
-    background: var(--accent);
-  }
-
-  .cache-size.selected:hover:not(:disabled) {
-    color: var(--accent-contrast);
-    background: var(--accent-strong);
   }
 
   .update-check {

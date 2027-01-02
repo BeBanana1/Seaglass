@@ -5,6 +5,7 @@
   import { commands, events, type DiscordAccount } from "../lib/ipc";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
+  import Switch from "./Switch.svelte";
 
   let accounts = $state<DiscordAccount[]>([]);
 
@@ -56,16 +57,11 @@
               <span class="hint">{username}</span>
             {/if}
           </span>
-          <button
-            class="setting-switch"
-            class:on={account.on}
-            role="switch"
-            aria-checked={account.on}
-            aria-label={t.settings.discordAccount(username ? `${name} (${username})` : name)}
+          <Switch
+            on={account.on}
+            label={t.settings.discordAccount(username ? `${name} (${username})` : name)}
             onclick={() => commands.setDiscordAccount(account.id, !account.on).catch(fail)}
-          >
-            <span class="knob"></span>
-          </button>
+          />
         </label>
       </li>
     {/each}
@@ -128,43 +124,8 @@
     font-size: 12px;
   }
 
-  .setting-switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 40px;
-    height: 22px;
-    border-radius: 999px;
-    background: var(--bg-hover);
-    box-shadow: inset 0 0 0 1px var(--border);
-    transition: background var(--motion-fast);
-  }
-
-  .setting-switch .knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--text-muted);
-    transition:
-      transform var(--motion-fast),
-      background var(--motion-fast);
-  }
-
-  .setting-switch.on {
-    background: var(--accent);
-  }
-
-  .setting-switch.on .knob {
-    transform: translateX(18px);
-    background: var(--accent-contrast);
-  }
-
   /* Studio: sharp corners. Atelier: barely rounded corners, no background. */
-  :global([data-theme="studio"]) .setting-row,
-  :global([data-theme="studio"]) .setting-switch,
-  :global([data-theme="studio"]) .setting-switch .knob {
+  :global([data-theme="studio"]) .setting-row {
     border-radius: 0;
   }
 

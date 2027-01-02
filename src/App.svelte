@@ -2,7 +2,7 @@
   import { onMount, tick, untrack } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { events } from "./lib/ipc";
-  import { initPlayer, player } from "./lib/stores/player.svelte";
+  import { initPlayer, pageShown, player } from "./lib/stores/player.svelte";
   import { initQueue } from "./lib/stores/queue.svelte";
   import { initToasts, noticeCrash } from "./lib/stores/toasts.svelte";
   import { initLikes, loadLikes } from "./lib/stores/likes.svelte";
@@ -36,6 +36,7 @@
   import { canClose, closeTop } from "./app/back";
   import { listenOutside, openShared } from "./app/outside";
   import { ScrollMemory } from "./app/scrollMemory";
+  import { lazyViews, loadLazyViews, loadLazyViewsWhenIdle } from "./app/lazyViews.svelte";
   import { initKeyboard } from "./app/typing.svelte";
   import {
     onContextmenu,
@@ -51,14 +52,11 @@
   import Search from "./views/Search.svelte";
   import Library from "./views/Library.svelte";
   import Stats from "./views/Stats.svelte";
-  import Recap from "./views/Recap.svelte";
   import SmartList from "./views/SmartList.svelte";
   import CustomSmartList from "./views/CustomSmartList.svelte";
-  import BlindTest from "./views/BlindTest.svelte";
   import { initBlindTest } from "./lib/stores/blindTest.svelte";
   import { loadLinkedComputer } from "./lib/stores/handoff.svelte";
   import { initRemoteControl } from "./lib/stores/remoteControl.svelte";
-  import Import from "./views/Import.svelte";
   import Folder from "./views/Folder.svelte";
   import Album from "./views/Album.svelte";
   import Artist from "./views/Artist.svelte";
@@ -67,8 +65,6 @@
   import Mix from "./views/Mix.svelte";
   import Queue from "./views/Queue.svelte";
   import NowPlaying from "./views/NowPlaying.svelte";
-  import Drive from "./views/Drive.svelte";
-  import Settings from "./views/Settings.svelte";
   import Backdrop from "./components/backdrops/Backdrop.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import PlayerBar from "./components/PlayerBar.svelte";
@@ -133,6 +129,7 @@
     initEggs();
     void events.onSessionLost(shell.loseSession);
     await shell.start(await homeCopy);
+    loadLazyViewsWhenIdle();
     void noticeCrash();
     // Global "Like" shortcut (gitea#413): run here, through the action registry.
     if (!platform.mobile) {
@@ -154,6 +151,7 @@
       shell.driveOpen = view.drive;
       if (view.palette) togglePalette();
       // The view the URL asks for is on screen: the accessibility audit waits for it (#221).
+      await loadLazyViews();
       await tick();
       document.documentElement.dataset.preview = "ready";
     }
@@ -214,9 +212,10 @@
     untrack(openWhatsNew);
   });
 
-  // Animated backgrounds (Acidwave) only move during playback.
+  // Animated backgrounds (Acidwave) only move during playback, and while someone can see them: a
+  // minimized or covered window keeps playing (#544).
   $effect(() => {
-    document.documentElement.dataset.playing = String(player.playing);
+    document.documentElement.dataset.playing = String(player.playing && pageShown());
   });
 
   // Every page opens at the top; Back and Forward return to where it was left. Read before the
@@ -376,6 +375,7 @@
         <!-- `.boot`: startup screen, which some themes decorate (Ship Computer, gitea#339). -->
         <p class="muted boot">{t.common.loading}</p>
       {:else if route.name === "settings"}
+        {@const Settings = lazyViews.settings.component}
         <Settings section={route.section} onLogout={shell.signedIn ? shell.logout : undefined} />
       {:else if !shell.signedIn}
         <Login
@@ -396,14 +396,17 @@
       {:else if route.name === "stats"}
         <Stats />
       {:else if route.name === "recap"}
+        {@const Recap = lazyViews.recap.component}
         <Recap />
       {:else if route.name === "smart"}
         <SmartList list={route.list} />
       {:else if route.name === "customSmart"}
         <CustomSmartList id={route.id} />
       {:else if route.name === "blindTest"}
+        {@const BlindTest = lazyViews.blindTest.component}
         <BlindTest />
       {:else if route.name === "import"}
+        {@const Import = lazyViews.import.component}
         {#key route.link}<Import link={route.link} />{/key}
       {:else if route.name === "folder"}
         <Folder id={route.id} />
@@ -458,6 +461,7 @@
   <NowPlaying onClose={shell.closeNowPlaying} onNavigate={() => (shell.nowPlayingOpen = false)} />
 {/if}
 {#if shell.driveOpen && shell.signedIn && platform.mobile}
+  {@const Drive = lazyViews.drive.component}
   <Drive
     onClose={() => (shell.driveOpen = false)}
     onOpen={(target) => {
