@@ -1,0 +1,121 @@
+/* Styles of the play button, the progress bar and the volume chosen in Settings › Themes (#527), the same
+   in every theme. `data-controls` on <html> names the one in use (`stores/ui.svelte.ts`); without it, the
+   theme draws its own, and its rules for these parts carry `:where(:not([data-controls]))`, which weighs
+   nothing (checked by `lib/controls.test.ts`).
+
+   Only tokens that every theme has, never a color of one theme. They are read on each part rather than
+   on <html>: the black player bar of the light Alloy has its own text, and two more, set there alone:
+     --control-accent             the accent of these parts, where that of the page cannot be seen
+     --control-accent-contrast    the icon on it */
+
+/* --- Play button ----------------------------------------------------------------- */
+/* `.mini`: the mini player window, whose button is its own. */
+:root[data-controls] :is(.transport, .mini .controls) .play {
+  border-radius: 50%;
+  color: var(--text);
+  background: none;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+:root[data-controls] :is(.transport, .mini .controls) .play:hover:not(:disabled) {
+  color: var(--control-accent, var(--accent-text));
+  background: none;
+}
+
+:root[data-controls="thin"] :is(.transport, .mini .controls) .play {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+:root[data-controls="thick"] :is(.transport, .mini .controls) .play {
+  color: var(--control-accent-contrast, var(--accent-contrast));
+  background: var(--control-accent, var(--accent));
+  box-shadow: none;
+}
+
+:root[data-controls="thick"] :is(.transport, .mini .controls) .play:hover:not(:disabled) {
+  color: var(--control-accent-contrast, var(--accent-contrast));
+  background: color-mix(in oklab, var(--control-accent, var(--accent)) 75%, var(--text));
+}
+
+:root[data-controls="segments"] :is(.transport, .mini .controls) .play {
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px var(--control-accent, var(--accent-text));
+}
+
+/* --- Progress bar and volume ------------------------------------------------------ */
+:root[data-controls] :is(.progress, .volume) .track {
+  --track-rest: color-mix(in oklab, var(--text) 22%, transparent);
+  /* Over the rest, and far from the fill: in some themes only the hue told them apart. */
+  --track-cached: color-mix(in oklab, var(--text) 12%, transparent);
+  height: 4px;
+  border-radius: 999px;
+  background: var(--track-rest);
+  box-shadow: none;
+}
+
+:root[data-controls] .progress.large .track {
+  height: 6px;
+}
+
+:root[data-controls] :is(.progress, .volume) .fill {
+  background: var(--control-accent, var(--accent));
+  box-shadow: none;
+}
+
+:root[data-controls] .progress .cached {
+  background: var(--track-cached);
+}
+
+:root[data-controls="thin"] :is(.progress, .volume) .track {
+  height: 2px;
+}
+
+:root[data-controls="thin"] .progress.large .track {
+  height: 3px;
+}
+
+:root[data-controls="thin"] :is(.progress, .volume) .fill {
+  background: var(--text);
+}
+
+:root[data-controls="thick"] :is(.progress, .volume) .track {
+  height: 10px;
+}
+
+:root[data-controls="thick"] .progress.large .track {
+  height: 14px;
+}
+
+/* A tile repeated by its size, not a repeating gradient (docs/themes.md, "Other engines"). */
+:root[data-controls="segments"] :is(.progress, .volume) .track {
+  height: 10px;
+  border-radius: 0;
+  background: linear-gradient(90deg, var(--track-rest) 3px, transparent 0) 0 0 / 5px 100%;
+}
+
+:root[data-controls="segments"] .progress.large .track {
+  height: 14px;
+}
+
+:root[data-controls="segments"] .progress .cached {
+  background: linear-gradient(90deg, var(--track-cached) 3px, transparent 0) 0 0 / 5px 100%;
+}
+
+:root[data-controls="segments"] :is(.progress, .volume) .fill {
+  background: linear-gradient(90deg, var(--control-accent, var(--accent)) 3px, transparent 0) 0 0 /
+    5px 100%;
+}
+
+/* The handle covers the end of the fill: the browser keeps it inside the track, so it is up to half
+   its width away from there. */
+:root[data-controls="handle"] :is(.progress, .volume) input:enabled::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  background: var(--control-accent, var(--accent));
+  opacity: 1;
+}
+
+:root[data-controls="handle"] .progress.large input:enabled::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+}

@@ -85,7 +85,7 @@
 }
 
 /* Playback: burgundy circle with a double rule. */
-:root[data-theme="hotel"] .transport .play {
+:root[data-theme="hotel"]:where(:not([data-controls])) .transport .play {
   color: var(--accent-contrast);
   background: var(--accent);
   box-shadow:
@@ -93,11 +93,11 @@
     0 0 0 3px var(--accent);
 }
 
-:root[data-theme="hotel"] .progress .track {
+:root[data-theme="hotel"]:where(:not([data-controls])) .progress .track {
   background: var(--gh-rose);
 }
 
-:root[data-theme="hotel"] .progress .fill {
+:root[data-theme="hotel"]:where(:not([data-controls])) .progress .fill {
   box-shadow: none;
 }
 

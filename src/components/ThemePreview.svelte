@@ -1,9 +1,10 @@
 <!-- Thumbnail of a theme (gitea#390), drawn in CSS with the theme's original colors, whatever
-     the current theme. `large` in the current theme block, `small` in the gallery. -->
+     the current theme. `large` in the current theme block, `small` in the gallery, `tiny` among the
+     styles of the controls. -->
 <script lang="ts">
   import type { Theme } from "../lib/ipc";
 
-  let { theme, size = "small" }: { theme: Theme; size?: "small" | "large" } = $props();
+  let { theme, size = "small" }: { theme: Theme; size?: "tiny" | "small" | "large" } = $props();
 </script>
 
 <span class="preview {theme} {size}" aria-hidden="true">
@@ -33,6 +34,25 @@
 
   .preview.large {
     height: 132px;
+  }
+
+  .preview.tiny {
+    gap: 2px;
+    height: 38px;
+    padding: 3px;
+  }
+
+  .tiny .main {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .tiny .h {
+    height: 4px;
+  }
+
+  .tiny .l {
+    height: 2px;
   }
 
   .small .main {

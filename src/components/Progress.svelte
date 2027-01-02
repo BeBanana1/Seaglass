@@ -230,12 +230,12 @@
     cursor: default;
   }
 
-  :global([data-theme="studio"]) .track {
+  :global([data-theme="studio"]:where(:not([data-controls]))) .track {
     border-radius: 0;
     background: linear-gradient(90deg, var(--border) 2px, transparent 0) 0 0 / 4px 100%;
   }
 
-  :global([data-theme="studio"]) .cached {
+  :global([data-theme="studio"]:where(:not([data-controls]))) .cached {
     border-radius: 0;
     background: linear-gradient(
         90deg,
@@ -245,17 +245,17 @@
       0 0 / 4px 100%;
   }
 
-  :global([data-theme="studio"]) .fill {
+  :global([data-theme="studio"]:where(:not([data-controls]))) .fill {
     border-radius: 0;
     box-shadow: none;
     background: linear-gradient(90deg, var(--accent) 2px, transparent 0) 0 0 / 4px 100%;
   }
 
-  :global([data-theme="atelier"]) .track {
+  :global([data-theme="atelier"]:where(:not([data-controls]))) .track {
     height: 2px;
   }
 
-  :global([data-theme="atelier"]) .fill {
+  :global([data-theme="atelier"]:where(:not([data-controls]))) .fill {
     box-shadow: none;
     background: var(--text);
   }

@@ -39,22 +39,22 @@
 }
 
 /* Controls: the play button becomes the seal. */
-:root[data-theme="estampe"] .transport .play {
+:root[data-theme="estampe"]:where(:not([data-controls])) .transport .play {
   border-radius: 4px;
   color: var(--accent-contrast);
   background: var(--accent);
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent-contrast) 45%, transparent);
 }
 
-:root[data-theme="estampe"] .transport .play:hover:not(:disabled) {
+:root[data-theme="estampe"]:where(:not([data-controls])) .transport .play:hover:not(:disabled) {
   background: var(--accent-strong);
 }
 
-:root[data-theme="estampe"] :is(.progress .fill, .volume .fill) {
+:root[data-theme="estampe"]:where(:not([data-controls])) :is(.progress .fill, .volume .fill) {
   background: var(--es-ink);
 }
 
-:root[data-theme="estampe"] :is(.progress .track, .volume .track) {
+:root[data-theme="estampe"]:where(:not([data-controls])) :is(.progress .track, .volume .track) {
   background: color-mix(in srgb, var(--es-ink) 14%, transparent);
 }
 

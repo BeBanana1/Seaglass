@@ -7,7 +7,7 @@
 /* Controls in relief, pressed in when active. */
 :root[data-theme="neumorph"]
   :is(
-    .transport .play,
+    .transport .play:where(:root:not([data-controls]) *),
     .info .actions button,
     .now-playing .close,
     .now-playing .fullscreen-toggle,
@@ -30,7 +30,7 @@
 
 :root[data-theme="neumorph"]
   :is(
-    .transport .play:active,
+    .transport .play:active:where(:root:not([data-controls]) *),
     .info .actions button:active,
     .tabs button.active,
     .theme-card.selected,
@@ -42,11 +42,11 @@
 }
 
 /* Playback: big round button in relief, icon in the accent color. */
-:root[data-theme="neumorph"] .transport .play {
+:root[data-theme="neumorph"]:where(:not([data-controls])) .transport .play {
   color: var(--accent-text);
 }
 
-:root[data-theme="neumorph"] .transport .play:hover:not(:disabled) {
+:root[data-theme="neumorph"]:where(:not([data-controls])) .transport .play:hover:not(:disabled) {
   color: var(--accent-contrast);
   background-color: var(--accent);
 }
@@ -68,13 +68,13 @@
 }
 
 /* Grooves: tracks, switches, fields and selectors sunken in. */
-:root[data-theme="neumorph"] :is(.progress .track, .volume .track) {
+:root[data-theme="neumorph"]:where(:not([data-controls])) :is(.progress .track, .volume .track) {
   height: 8px;
   border-radius: 4px;
   background: var(--bg);
 }
 
-:root[data-theme="neumorph"] :is(.progress .fill, .volume .fill) {
+:root[data-theme="neumorph"]:where(:not([data-controls])) :is(.progress .fill, .volume .fill) {
   border-radius: 4px;
   background: var(--accent);
   box-shadow: none;

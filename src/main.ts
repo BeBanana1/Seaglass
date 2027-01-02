@@ -23,6 +23,7 @@ import "./themes/noir.css";
 import "./themes/hotel.css";
 import "./themes/desert.css";
 import "./themes/generique.css";
+import "./controls.css";
 
 const target = document.getElementById("app");
 if (!target) throw new Error("#app not found");

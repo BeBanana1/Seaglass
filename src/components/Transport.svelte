@@ -214,12 +214,12 @@
     }
   }
 
-  :global([data-theme="studio"]) .play {
+  :global([data-theme="studio"]:where(:not([data-controls]))) .play {
     border-radius: 0;
     background: var(--accent);
   }
 
-  :global([data-theme="studio"]) .play:hover:not(:disabled) {
+  :global([data-theme="studio"]:where(:not([data-controls]))) .play:hover:not(:disabled) {
     background: var(--accent-strong);
   }
 
@@ -231,7 +231,7 @@
     color: var(--accent-text);
   }
 
-  :global([data-theme="atelier"]) .play {
+  :global([data-theme="atelier"]:where(:not([data-controls]))) .play {
     color: var(--surface);
     background: var(--text);
   }

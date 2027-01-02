@@ -87,6 +87,10 @@ export let ui: UiSettings = {
   lyricsCaption: params.has("lyricscaption"),
   // `?barsignal=detailed|compact`: signal path of the player bar, in any theme (#512).
   barSignalPath: (params.get("barsignal") as UiSettings["barSignalPath"]) ?? "theme",
+  // `?controls=thin|thick|segments|handle`: play button, progress bar and volume, in any theme;
+  // `?icons=light|regular|bold`: weight of the icons (#527).
+  controls: (params.get("controls") as UiSettings["controls"]) ?? "theme",
+  icons: (params.get("icons") as UiSettings["icons"]) ?? "theme",
   // `?tree=1`: library tree of the sidebar open, down to the folder of `?folders=1` (#469).
   libraryTree: {
     open: params.has("tree"),
@@ -103,7 +107,7 @@ const DEMO_UI_FIELDS: [keyof UiSettings, ...string[]][] = [
   // A mode kept would show the other variant of the theme asked for.
   ["themeMode", "mode", "theme"],
   // The choices of a theme hide the common ones, which these parameters set.
-  ["themeOptions", "nexttrack", "sidebarcover", "barsignal"],
+  ["themeOptions", "nexttrack", "sidebarcover", "barsignal", "controls", "icons"],
   ["accents", "accent"],
   ["favoriteThemes", "favorites"],
   ["language", "lang"],
@@ -113,6 +117,8 @@ const DEMO_UI_FIELDS: [keyof UiSettings, ...string[]][] = [
   ["sidebarCover", "sidebarcover"],
   ["lyricsCaption", "lyricscaption"],
   ["barSignalPath", "barsignal"],
+  ["controls", "controls"],
+  ["icons", "icons"],
   ["libraryTree", "tree"],
 ];
 if (__DEMO__) {

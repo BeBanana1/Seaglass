@@ -66,8 +66,27 @@ export const fr = {
   themeNoFavorites: "Aucun favori pour l'instant : l'étoile du thème actuel l'ajoute ici.",
   themeApplyAll: "Appliquer à tous les thèmes",
   themeApplyAllHint:
-    "La chaîne audio, le titre suivant et la pochette. La couleur d'accent reste celle de chaque thème.",
-  themeAppliedToAll: "Barre et pochette réglées pareil dans tous les thèmes",
+    "Le style des commandes, les icônes, la chaîne audio, le titre suivant et la pochette. La couleur " +
+    "d'accent reste celle de chaque thème.",
+  themeApplyAllHintMobile:
+    "Le style des commandes et les icônes. La couleur d'accent reste celle de chaque thème.",
+  themeAppliedToAll: "Choix de ce thème appliqués à tous les autres",
+
+  customize: "Personnaliser",
+  customizeReset: "Réinitialiser",
+  customizeResetHint: "Revenir aux commandes et aux icônes du thème.",
+  controls: "Lecture et barres",
+  controlsHint:
+    "Le bouton lecture, la progression et le volume, dans la barre et dans « En lecture ».",
+  controlStyles: {
+    theme: "Thème",
+    thin: "Fin",
+    thick: "Épais",
+    segments: "Tirets",
+    handle: "Curseur",
+  },
+  icons: "Icônes",
+  iconStyles: { theme: "Thème", light: "Fines", regular: "Normales", bold: "Grasses" },
 
   themes: themes.fr,
 
@@ -155,8 +174,27 @@ export const en: typeof fr = {
   themeNoFavorites: "No favorites yet: the star on the current theme adds it here.",
   themeApplyAll: "Apply to all themes",
   themeApplyAllHint:
-    "The signal path, the next track and the cover. Each theme keeps its own accent color.",
-  themeAppliedToAll: "Bar and cover set the same way in every theme",
+    "The style of the controls, the icons, the signal path, the next track and the cover. Each theme " +
+    "keeps its own accent color.",
+  themeApplyAllHintMobile:
+    "The style of the controls and the icons. Each theme keeps its own accent color.",
+  themeAppliedToAll: "This theme's choices applied to all the others",
+
+  customize: "Customize",
+  customizeReset: "Reset",
+  customizeResetHint: "Back to the theme's own controls and icons.",
+  controls: "Play button and sliders",
+  controlsHint:
+    'The play button, the progress bar and the volume, in the player bar and in "Now playing".',
+  controlStyles: {
+    theme: "Theme",
+    thin: "Thin",
+    thick: "Thick",
+    segments: "Dashes",
+    handle: "Handle",
+  },
+  icons: "Icons",
+  iconStyles: { theme: "Theme", light: "Light", regular: "Regular", bold: "Bold" },
 
   themes: themes.en,
 

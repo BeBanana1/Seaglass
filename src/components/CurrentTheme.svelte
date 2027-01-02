@@ -1,5 +1,6 @@
 <!-- Current theme (Settings › Themes, gitea#390): thumbnail, description, favorite, and what the theme
-     keeps for itself (#513): accent color, and on desktop the signal path, the next track and the cover.
+     keeps for itself (#513): accent color, controls and icons (#527), and on desktop the signal path, the
+     next track and the cover.
      `side`: column beside the gallery; otherwise above it. `low`: little height, smaller thumbnail. -->
 <script lang="ts">
   import {
@@ -16,6 +17,7 @@
   import { t } from "../lib/i18n.svelte";
   import AccentPicker from "./AccentPicker.svelte";
   import Icon from "./Icon.svelte";
+  import ThemeCustomize from "./ThemeCustomize.svelte";
   import ThemePreview from "./ThemePreview.svelte";
 
   let { side = false, low = false }: { side?: boolean; low?: boolean } = $props();
@@ -71,6 +73,7 @@
       <h3 class="label" title={t.settings.accentHint}>{t.settings.accent}</h3>
       <AccentPicker />
     </div>
+    <ThemeCustomize />
     <!-- No player bar nor sidebar of this kind on a phone. -->
     {#if !platform.mobile}
       <div class="option">
@@ -107,10 +110,14 @@
           </label>
         {/each}
       </div>
-      <button class="theme-apply-all" title={t.settings.themeApplyAllHint} onclick={applyToAll}>
-        {t.settings.themeApplyAll}
-      </button>
     {/if}
+    <button
+      class="theme-apply-all"
+      title={platform.mobile ? t.settings.themeApplyAllHintMobile : t.settings.themeApplyAllHint}
+      onclick={applyToAll}
+    >
+      {t.settings.themeApplyAll}
+    </button>
   </div>
 </section>
 

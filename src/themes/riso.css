@@ -88,22 +88,22 @@
 }
 
 /* Controls: fills with a thick border, offset ink shadow. */
-:root[data-theme="riso"] .transport .play {
+:root[data-theme="riso"]:where(:not([data-controls])) .transport .play {
   color: var(--accent-contrast);
   background: var(--accent);
   box-shadow: 3px 3px 0 var(--riso-blue);
 }
 
-:root[data-theme="riso"] .transport .play:hover:not(:disabled) {
+:root[data-theme="riso"]:where(:not([data-controls])) .transport .play:hover:not(:disabled) {
   background: var(--accent-strong);
 }
 
-:root[data-theme="riso"] :is(.progress .fill, .volume .fill) {
+:root[data-theme="riso"]:where(:not([data-controls])) :is(.progress .fill, .volume .fill) {
   background: var(--accent);
   box-shadow: 2px 2px 0 color-mix(in srgb, var(--riso-blue) 60%, transparent);
 }
 
-:root[data-theme="riso"] :is(.progress .track, .volume .track) {
+:root[data-theme="riso"]:where(:not([data-controls])) :is(.progress .track, .volume .track) {
   background: color-mix(in srgb, var(--text) 14%, transparent);
 }
 

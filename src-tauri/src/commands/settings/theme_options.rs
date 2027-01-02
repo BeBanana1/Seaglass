@@ -1,16 +1,16 @@
-//! Light or dark mode, and the settings each theme keeps for itself (#513). Plain data: the UI knows
-//! which themes form a pair, and which one the system's mode gives.
+//! Light or dark mode, and the settings each theme keeps for itself (#513, #527). Plain data: the UI
+//! knows which themes form a pair, and which one the system's mode gives.
 //!
 //! `UiSettings::theme_options` maps a family to its choices, shared by its light and dark variants (the
 //! accent color is not: what can be read on black cannot always on white). A family not listed follows
-//! the three settings of the same name in `UiSettings`, where "apply to all themes" writes, and
-//! where a single choice was kept for every theme before.
+//! the settings of the same name in `UiSettings`, where "apply to all themes" writes, and where a single
+//! choice was kept for every theme before.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{BarSignalPath, Theme};
+use super::{BarSignalPath, Theme, UiSettings};
 
 pub type ThemeOptionsByFamily = BTreeMap<Theme, ThemeOptions>;
 
@@ -29,7 +29,43 @@ pub enum ThemeMode {
     System,
 }
 
-/// What the theme's drawing decides on desktop: the room in its player bar and its sidebar.
+/// Drawing of the play button, the progress bar and the volume (#527). `Theme`: its own; the others are
+/// the same in every theme, in its colors (`src/controls.css`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub enum ControlStyle {
+    #[default]
+    Theme,
+    Thin,
+    Thick,
+    Segments,
+    /// A round handle that always shows, where the others only have one on hover.
+    Handle,
+}
+
+/// Weight of the icons (#527). `Theme`: the one it was drawn with.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub enum IconStyle {
+    #[default]
+    Theme,
+    Light,
+    Regular,
+    Bold,
+}
+
+/// What the theme's drawing decides: the room in its player bar and its sidebar (desktop), its controls
+/// and its icons (everywhere).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 #[cfg_attr(
@@ -44,11 +80,41 @@ pub struct ThemeOptions {
     pub show_next_track: bool,
     /// `UiSettings::sidebar_cover` for this theme.
     pub sidebar_cover: bool,
+    /// `UiSettings::controls` for this theme.
+    pub controls: ControlStyle,
+    /// `UiSettings::icons` for this theme.
+    pub icons: IconStyle,
+}
+
+impl UiSettings {
+    /// The choices of the themes that are not in `theme_options`.
+    fn common_options(&self) -> ThemeOptions {
+        ThemeOptions {
+            bar_signal_path: self.bar_signal_path,
+            show_next_track: self.show_next_track,
+            sidebar_cover: self.sidebar_cover,
+            controls: self.controls,
+            icons: self.icons,
+        }
+    }
+
+    /// Gives the common player bar and sidebar to every theme. The controls and the icons a theme has of
+    /// its own stay.
+    pub(super) fn share_bar_options(&mut self) {
+        let common = self.common_options();
+        self.theme_options.retain(|_, own| {
+            *own = ThemeOptions {
+                controls: own.controls,
+                icons: own.icons,
+                ..common
+            };
+            *own != common
+        });
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::UiSettings;
     use super::*;
     use crate::store::Store;
 
@@ -86,12 +152,64 @@ mod tests {
         assert_eq!(s.bar_signal_path, BarSignalPath::Detailed);
     }
 
+    /// Choices of a theme saved before #527, without the controls and the icons: the theme's own.
+    #[test]
+    fn controls_and_icons_are_the_themes_until_chosen() {
+        let s: UiSettings = serde_json::from_str(
+            r#"{"themeOptions":{"studio":{"showNextTrack":true},
+                "riso":{"controls":"segments","icons":"light"}}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            (s.controls, s.icons),
+            <(ControlStyle, IconStyle)>::default()
+        );
+        let studio = s.theme_options[&Theme::Studio];
+        assert_eq!(studio.controls, ControlStyle::Theme);
+        assert_eq!(studio.icons, IconStyle::Theme);
+        let riso = s.theme_options[&Theme::Riso];
+        assert_eq!(riso.controls, ControlStyle::Segments);
+        assert_eq!(riso.icons, IconStyle::Light);
+    }
+
+    #[test]
+    fn sharing_the_bar_keeps_the_controls_of_each_theme() {
+        let mut s: UiSettings = serde_json::from_str(
+            r#"{"showNextTrack":true,"icons":"bold","themeOptions":{
+                "studio":{"sidebarCover":true,"icons":"bold"},
+                "riso":{"barSignalPath":"compact","controls":"thin","icons":"bold"},
+                "aero":{}}}"#,
+        )
+        .unwrap();
+        s.share_bar_options();
+        // Studio only had its bar apart: it follows the common choices again.
+        assert!(!s.theme_options.contains_key(&Theme::Studio));
+        let common = s.common_options();
+        assert_eq!(
+            s.theme_options[&Theme::Riso],
+            ThemeOptions {
+                controls: ControlStyle::Thin,
+                ..common
+            }
+        );
+        // Aero had the icons of the theme, where the common ones are bold.
+        assert_eq!(
+            s.theme_options[&Theme::Aero],
+            ThemeOptions {
+                icons: IconStyle::Theme,
+                ..common
+            }
+        );
+    }
+
     #[test]
     fn unknown_values_are_refused() {
         for bad in [
             r#"{"themeMode":"dusk"}"#,
             r#"{"themeOptions":{"nope":{}}}"#,
             r#"{"themeOptions":{"studio":{"barSignalPath":"huge"}}}"#,
+            r#"{"themeOptions":{"studio":{"controls":"huge"}}}"#,
+            r#"{"icons":"fill"}"#,
         ] {
             assert!(serde_json::from_str::<UiSettings>(bad).is_err(), "{bad}");
         }
