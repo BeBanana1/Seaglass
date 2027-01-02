@@ -219,7 +219,10 @@ impl Player {
     /// it is the one in use (#547).
     pub(super) async fn on_default_device(&mut self) {
         if self.output.set_system_default(system_default().await) {
-            self.emit_devices();
+            // Before mpv's first list, an empty one would be shown as "no device".
+            if self.output.list.is_some() {
+                self.emit_devices();
+            }
             self.apply_output_device(false).await;
         }
     }

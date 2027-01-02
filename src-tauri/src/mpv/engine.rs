@@ -112,6 +112,22 @@ impl MpvEngine {
     }
 }
 
+/// Waits for a change, then for `quiet` without another one: counted from the last, not the first.
+/// `false` once there is no sender left.
+#[cfg(any(target_os = "macos", test))]
+async fn settled(changes: &mut tokio::sync::watch::Receiver<()>, quiet: Duration) -> bool {
+    if changes.changed().await.is_err() {
+        return false;
+    }
+    loop {
+        match tokio::time::timeout(quiet, changes.changed()).await {
+            Ok(Ok(())) => {}
+            Ok(Err(_)) => return false,
+            Err(_) => return true,
+        }
+    }
+}
+
 /// Tells the actor that macOS has another default output (#547). mpv hears of it too, but only
 /// sends `audio-device-list` when its value changes, and the same devices are still listed.
 #[cfg(target_os = "macos")]
@@ -121,9 +137,7 @@ async fn follow_default_device(events: mpsc::Sender<Event>) {
     const SETTLE: Duration = Duration::from_millis(500);
 
     let mut changes = super::coreaudio::default_output_changes();
-    while changes.changed().await.is_ok() {
-        tokio::time::sleep(SETTLE).await;
-        changes.mark_unchanged();
+    while settled(&mut changes, SETTLE).await {
         if events.send(Event::DefaultDevice).await.is_err() {
             break;
         }
@@ -360,6 +374,30 @@ mod tests {
 
     fn gain(g: Option<f64>) -> Filters {
         Filters { gain: g, eq: None }
+    }
+
+    /// A second change restarts the wait (#547): the headphones unplugged just after another
+    /// change still let mpv's list come first.
+    #[tokio::test]
+    async fn changes_settle_after_the_last_one() {
+        const QUIET: Duration = Duration::from_millis(500);
+        let (tx, mut rx) = tokio::sync::watch::channel(());
+        tx.send_replace(());
+        let sender = async {
+            tokio::time::sleep(QUIET / 5).await;
+            tx.send_replace(());
+            std::time::Instant::now()
+        };
+        let waiter = async {
+            assert!(settled(&mut rx, QUIET).await);
+            std::time::Instant::now()
+        };
+        let (last, done) = tokio::join!(sender, waiter);
+        assert!(done.saturating_duration_since(last) >= QUIET);
+        assert!(!rx.has_changed().unwrap(), "both changes are one");
+
+        drop(tx);
+        assert!(!settled(&mut rx, QUIET).await);
     }
 
     #[test]

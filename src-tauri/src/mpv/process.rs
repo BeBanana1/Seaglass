@@ -73,6 +73,8 @@ pub fn new_pipe_name() -> String {
 }
 
 /// `name` in `dir`, or in `/tmp` if the path would be too long (#547): a custom `TMPDIR`.
+/// Everyone can list `/tmp`, unlike the usual folders: there, the file's permissions alone keep
+/// other accounts out (mpv's `fchmod` on Linux, the `umask` on macOS, 022 by default).
 #[cfg(not(windows))]
 fn socket_path(dir: &Path, name: &str) -> PathBuf {
     let path = dir.join(name);
