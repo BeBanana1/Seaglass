@@ -9,6 +9,7 @@
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
   import ThemePreview from "./ThemePreview.svelte";
+  import { radioKeys } from "../lib/radioKeys";
 
   const CONTROLS: ControlStyle[] = ["theme", "thin", "thick", "segments", "handle"];
   const ICONS: IconStyle[] = ["theme", "light", "regular", "bold"];
@@ -41,7 +42,7 @@
   </div>
 
   <p class="sub" title={t.settings.controlsHint}>{t.settings.controls}</p>
-  <div class="tiles" role="radiogroup" aria-label={t.settings.controls}>
+  <div class="tiles" role="radiogroup" aria-label={t.settings.controls} {@attach radioKeys}>
     {#each CONTROLS as style (style)}
       <button
         class="theme-card"
@@ -64,7 +65,7 @@
   </div>
 
   <p class="sub">{t.settings.icons}</p>
-  <div class="tiles" role="radiogroup" aria-label={t.settings.icons}>
+  <div class="tiles" role="radiogroup" aria-label={t.settings.icons} {@attach radioKeys}>
     {#each ICONS as style (style)}
       {@const family = style === "theme" ? iconFamilyOf(theme) : style}
       <button

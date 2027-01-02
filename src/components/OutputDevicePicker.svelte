@@ -4,6 +4,7 @@
   import { commands, events, type AudioDevice, type AudioDevices } from "../lib/ipc";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
+  import { radioKeys } from "../lib/radioKeys";
 
   let {
     value,
@@ -64,7 +65,12 @@
   }
 </script>
 
-<div class="cache-sizes audio-devices" role="radiogroup" aria-label={t.settings.outputDevice}>
+<div
+  class="cache-sizes audio-devices"
+  role="radiogroup"
+  aria-label={t.settings.outputDevice}
+  {@attach radioKeys}
+>
   <button
     class="cache-size audio-device"
     class:selected={isSelected(null)}

@@ -1,0 +1,2 @@
+- The app starts with less code to read: Settings, the recap, the blind test, the import of playlists and driving mode are loaded just after (#544).
+- Backdrops and the bars of the current track stop moving while the window is minimized or covered, even during playback: less graphics work for what nobody sees (#544).

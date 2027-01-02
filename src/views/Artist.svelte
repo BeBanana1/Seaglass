@@ -5,6 +5,7 @@
   import TrackList from "../components/TrackList.svelte";
   import CardGrid from "../components/CardGrid.svelte";
   import { t } from "../lib/i18n.svelte";
+  import { latestRequest } from "../lib/requests";
 
   let { id }: { id: number } = $props();
 
@@ -15,24 +16,25 @@
   let extra = $state<ArtistExtra | null>(null);
   let bioOpen = $state(false);
 
+  const requests = latestRequest();
   $effect(() => {
     const target = id;
-    let left = false;
+    const stale = requests.start();
     page = null;
     error = null;
     extra = null;
     bioOpen = false;
     commands
       .artist(target)
-      .then((p) => !left && (page = p))
+      .then((p) => !stale() && (page = p))
       .catch((e) => {
-        if (!left) error = String(e);
+        if (!stale()) error = String(e);
       });
     commands
       .artistExtra(target)
-      .then((x) => !left && (extra = x))
+      .then((x) => !stale() && (extra = x))
       .catch(() => {});
-    return () => (left = true);
+    return requests.cancel;
   });
 
   const asItems = (albums: ArtistPage["albums"]): MediaItem[] =>

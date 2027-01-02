@@ -6,6 +6,8 @@
   import { platform } from "../../lib/platform.svelte";
   import OutputDevicePicker from "../../components/OutputDevicePicker.svelte";
   import type { SettingsState } from "./state.svelte";
+  import SettingSwitch from "../../components/SettingSwitch.svelte";
+  import RadioGroup from "../../components/RadioGroup.svelte";
 
   let { s }: { s: SettingsState } = $props();
 
@@ -68,100 +70,57 @@
       value={playback ? playback.audioDevice : undefined}
       onchange={setAudioDevice}
     />
-    <label class="setting-row">
-      <span class="text">
-        <span class="setting-label">{t.settings.pauseOnUnplug}</span>
-        <span class="hint">{t.settings.pauseOnUnplugHint}</span>
-      </span>
-      <button
-        class="setting-switch"
-        class:on={playback?.pauseOnUnplug === true}
-        role="switch"
-        aria-checked={playback?.pauseOnUnplug === true}
-        aria-label={t.settings.pauseOnUnplug}
-        disabled={playback === null}
-        onclick={togglePauseOnUnplug}
-      >
-        <span class="knob"></span>
-      </button>
-    </label>
-    <label class="setting-row">
-      <span class="text">
-        <span class="setting-label">{t.settings.deviceProfiles}</span>
-        <span class="hint">{t.settings.deviceProfilesHint}</span>
-      </span>
-      <button
-        class="setting-switch"
-        class:on={playback?.deviceProfiles === true}
-        role="switch"
-        aria-checked={playback?.deviceProfiles === true}
-        aria-label={t.settings.deviceProfiles}
-        disabled={playback === null}
-        onclick={toggleDeviceProfiles}
-      >
-        <span class="knob"></span>
-      </button>
-    </label>
+    <SettingSwitch
+      label={t.settings.pauseOnUnplug}
+      hint={t.settings.pauseOnUnplugHint}
+      on={playback?.pauseOnUnplug === true}
+      disabled={playback === null}
+      onclick={togglePauseOnUnplug}
+    />
+    <SettingSwitch
+      label={t.settings.deviceProfiles}
+      hint={t.settings.deviceProfilesHint}
+      on={playback?.deviceProfiles === true}
+      disabled={playback === null}
+      onclick={toggleDeviceProfiles}
+    />
   </div>
   {#if s.exclusiveSupport !== "unavailable"}
     <div class="group">
-      <label class="setting-row">
-        <span class="text">
-          <span class="setting-label">{t.settings.exclusive}</span>
-          <span class="hint">
-            {s.exclusiveNeedsDevice ? t.settings.exclusiveNeedsDevice : t.settings.exclusiveHint}
-          </span>
-        </span>
-        <button
-          class="setting-switch"
-          class:on={s.exclusive}
-          role="switch"
-          aria-checked={s.exclusive}
-          aria-label={t.settings.exclusive}
-          disabled={playback === null || s.exclusiveNeedsDevice}
-          onclick={toggleExclusive}
-        >
-          <span class="knob"></span>
-        </button>
-      </label>
+      <SettingSwitch
+        label={t.settings.exclusive}
+        hint={s.exclusiveNeedsDevice ? t.settings.exclusiveNeedsDevice : t.settings.exclusiveHint}
+        on={s.exclusive}
+        disabled={playback === null || s.exclusiveNeedsDevice}
+        onclick={toggleExclusive}
+      />
     </div>
   {/if}
   <div class="group">
     <h2>{t.settings.cache}</h2>
     <p class="hint">{t.settings.cacheHint}</p>
-    <div class="cache-sizes" role="radiogroup" aria-label={t.settings.cacheSize}>
-      {#each CACHE_SIZES as size (size)}
-        <button
-          class="cache-size"
-          class:selected={cacheSize === size}
-          role="radio"
-          aria-checked={cacheSize === size}
-          disabled={cacheSize === null}
-          onclick={() => setCacheSize(size)}
-        >
-          {t.settings.megabytes(size)}
-        </button>
-      {/each}
-    </div>
+    <RadioGroup
+      options={CACHE_SIZES}
+      value={cacheSize}
+      label={t.settings.cacheSize}
+      disabled={cacheSize === null}
+      text={(size) => t.settings.megabytes(size)}
+      onchange={(size) => setCacheSize(size)}
+    />
     <p class="note">{t.settings.cacheNote}</p>
   </div>
   <div class="group">
     <h2>{t.settings.quality}</h2>
     <p class="hint">{t.settings.qualityHint}</p>
-    <div class="cache-sizes hires-modes" role="radiogroup" aria-label={t.settings.hiresEdition}>
-      {#each HIRES_MODES as mode (mode)}
-        <button
-          class="cache-size hires-mode"
-          class:selected={hiresUpgrade === mode}
-          role="radio"
-          aria-checked={hiresUpgrade === mode}
-          disabled={hiresUpgrade === null}
-          onclick={() => setHiresUpgrade(mode)}
-        >
-          {t.settings.hiresModes[mode].label}
-        </button>
-      {/each}
-    </div>
+    <RadioGroup
+      options={HIRES_MODES}
+      value={hiresUpgrade}
+      label={t.settings.hiresEdition}
+      disabled={hiresUpgrade === null}
+      look="words"
+      text={(mode) => t.settings.hiresModes[mode].label}
+      onchange={(mode) => setHiresUpgrade(mode)}
+    />
     <p class="note">{hiresUpgrade ? t.settings.hiresModes[hiresUpgrade].note : ""}</p>
   </div>
 {:else}
@@ -170,43 +129,26 @@
     <p class="hint">{t.settings.mobileQualityHint}</p>
     {#each NETWORKS as network (network)}
       <h3 class="network-quality">{t.settings.networks[network]}</h3>
-      <div
-        class="cache-sizes mobile-qualities"
-        role="radiogroup"
-        aria-label={t.settings.networks[network]}
-      >
-        {#each MOBILE_QUALITIES as quality (quality)}
-          <button
-            class="cache-size hires-mode"
-            class:selected={playback?.[network] === quality}
-            role="radio"
-            aria-checked={playback?.[network] === quality}
-            disabled={playback === null}
-            onclick={() => setNetworkQuality(network, quality)}
-          >
-            {t.settings.mobileQualities[quality].label}
-          </button>
-        {/each}
-      </div>
+      <RadioGroup
+        options={MOBILE_QUALITIES}
+        value={playback?.[network]}
+        label={t.settings.networks[network]}
+        disabled={playback === null}
+        look="words"
+        text={(quality) => t.settings.mobileQualities[quality].label}
+        onchange={(quality) => setNetworkQuality(network, quality)}
+      />
       <p class="note">{playback ? t.settings.mobileQualities[playback[network]].note : ""}</p>
     {/each}
-    <label class="setting-row low-battery-quality">
-      <span class="text">
-        <span class="setting-label">{t.settings.lowBatteryQuality}</span>
-        <span class="hint">{t.settings.lowBatteryQualityHint}</span>
-      </span>
-      <button
-        class="setting-switch"
-        class:on={playback?.lowBatteryQuality === true}
-        role="switch"
-        aria-checked={playback?.lowBatteryQuality === true}
-        aria-label={t.settings.lowBatteryQuality}
+    <div class="low-battery-quality">
+      <SettingSwitch
+        label={t.settings.lowBatteryQuality}
+        hint={t.settings.lowBatteryQualityHint}
+        on={playback?.lowBatteryQuality === true}
         disabled={playback === null}
         onclick={toggleLowBatteryQuality}
-      >
-        <span class="knob"></span>
-      </button>
-    </label>
+      />
+    </div>
     {#if qualityCap}
       <p class="note quality-cap">
         {t.settings.qualityCap(
@@ -262,123 +204,5 @@
   /* Battery cap right now (gitea#492): more visible than an ordinary note. */
   .quality-cap {
     color: var(--warn);
-  }
-
-  .cache-sizes {
-    display: inline-flex;
-    gap: 4px;
-    padding: 4px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-pill);
-  }
-
-  .cache-size {
-    min-width: 76px;
-    padding: 6px 14px;
-    border-radius: var(--radius-pill);
-    font-family: var(--font-mono);
-    font-size: 13px;
-    color: var(--text-muted);
-  }
-
-  .cache-size:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--bg-hover);
-  }
-
-  .cache-size.selected {
-    color: var(--accent-contrast);
-    background: var(--accent);
-  }
-
-  .cache-size.selected:hover:not(:disabled) {
-    color: var(--accent-contrast);
-    background: var(--accent-strong);
-  }
-
-  /* Same selectors as the cache (theme styles included), in running text. */
-  .hires-mode {
-    min-width: 0;
-    font-family: inherit;
-  }
-
-  .setting-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    max-width: 640px;
-    padding: 12px 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg-raised);
-  }
-
-  .setting-row .text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .setting-row .setting-label {
-    font-weight: 500;
-  }
-
-  .setting-row .hint {
-    margin: 0;
-    font-size: 12px;
-  }
-
-  .setting-switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 40px;
-    height: 22px;
-    border-radius: 999px;
-    background: var(--bg-hover);
-    box-shadow: inset 0 0 0 1px var(--border);
-    transition: background var(--motion-fast);
-  }
-
-  .setting-switch .knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--text-muted);
-    transition:
-      transform var(--motion-fast),
-      background var(--motion-fast);
-  }
-
-  .setting-switch.on {
-    background: var(--accent);
-  }
-
-  .setting-switch.on .knob {
-    transform: translateX(18px);
-    background: var(--accent-contrast);
-  }
-
-  .setting-switch:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  /* Studio: sharp corners. Atelier: barely rounded corners, no background. */
-  :global([data-theme="studio"]) .setting-row,
-  :global([data-theme="studio"]) .setting-switch,
-  :global([data-theme="studio"]) .setting-switch .knob {
-    border-radius: 0;
-  }
-
-  :global([data-theme="atelier"]) .setting-row {
-    border-radius: 2px;
-  }
-
-  :global([data-theme="atelier"]) .setting-row {
-    background: transparent;
   }
 </style>

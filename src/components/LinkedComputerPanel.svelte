@@ -27,6 +27,7 @@
     joinLinkInput,
     splitPastedLink,
   } from "../lib/handoffForm";
+  import SettingSwitch from "./SettingSwitch.svelte";
 
   const syncedAt = $derived(
     handoff.linked?.syncedAt
@@ -222,26 +223,15 @@
         {t.handoff.control}
       </button>
     </div>
-    <label class="setting-row handoff-volume-keys">
-      <span class="text">
-        <span class="setting-label">{t.handoff.volumeKeys}</span>
-        <span class="hint">{t.handoff.volumeKeysHint}</span>
-      </span>
-      <button
-        type="button"
-        class="setting-switch"
-        class:on={ui.settings.remoteVolumeKeys}
-        role="switch"
-        aria-checked={ui.settings.remoteVolumeKeys}
-        aria-label={t.handoff.volumeKeys}
-        onclick={() =>
-          setUiToggle("remoteVolumeKeys", !ui.settings.remoteVolumeKeys).catch((e) =>
-            pushToast({ level: "error", message: String(e) }),
-          )}
-      >
-        <span class="knob"></span>
-      </button>
-    </label>
+    <SettingSwitch
+      label={t.handoff.volumeKeys}
+      hint={t.handoff.volumeKeysHint}
+      on={ui.settings.remoteVolumeKeys}
+      onclick={() =>
+        setUiToggle("remoteVolumeKeys", !ui.settings.remoteVolumeKeys).catch((e) =>
+          pushToast({ level: "error", message: String(e) }),
+        )}
+    />
     <div class="setting-row handoff-actions">
       <span class="text">
         <span class="setting-label">{t.handoff.pull}</span>
@@ -372,15 +362,6 @@
     color: var(--text-muted);
   }
 
-  /* Toggle switch row: always stays side by side (40 px switch fits on phone width). */
-  .handoff-volume-keys {
-    flex-wrap: nowrap;
-  }
-
-  .handoff-volume-keys .text {
-    flex: 1;
-  }
-
   /* Field over the full width, "Link" below: side by side, the field overflowed onto the
      button at phone width. Reset flex-basis so column flex does not force a vertical height. */
   form.handoff-link {
@@ -443,43 +424,8 @@
     opacity: 0.6;
   }
 
-  .setting-switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 40px;
-    height: 22px;
-    border-radius: 999px;
-    background: var(--bg-hover);
-    box-shadow: inset 0 0 0 1px var(--border);
-    transition: background var(--motion-fast);
-  }
-
-  .setting-switch .knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--text-muted);
-    transition:
-      transform var(--motion-fast),
-      background var(--motion-fast);
-  }
-
-  .setting-switch.on {
-    background: var(--accent);
-  }
-
-  .setting-switch.on .knob {
-    transform: translateX(18px);
-    background: var(--accent-contrast);
-  }
-
   /* Studio: sharp corners. Atelier: barely rounded corners, no background. */
   :global([data-theme="studio"]) .setting-row,
-  :global([data-theme="studio"]) .setting-switch,
-  :global([data-theme="studio"]) .setting-switch .knob,
   :global([data-theme="studio"]) .update-check,
   :global([data-theme="studio"]) .handoff-input {
     border-radius: 0;

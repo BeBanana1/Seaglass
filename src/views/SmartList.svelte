@@ -7,26 +7,28 @@
   import PageHeader from "../components/PageHeader.svelte";
   import TrackList from "../components/TrackList.svelte";
   import { platform } from "../lib/platform.svelte";
+  import { latestRequest } from "../lib/requests";
 
   let { list }: { list: SmartList } = $props();
 
   let tracks = $state.raw<Track[] | null>(null);
   let error = $state<string | null>(null);
 
+  const requests = latestRequest();
   $effect(() => {
     const asked = list;
-    let stale = false;
+    const stale = requests.start();
     tracks = null;
     error = null;
     commands
       .smartList(asked)
       .then((found) => {
-        if (!stale) tracks = found;
+        if (!stale()) tracks = found;
       })
       .catch((e) => {
-        if (!stale) error = String(e);
+        if (!stale()) error = String(e);
       });
-    return () => (stale = true);
+    return requests.cancel;
   });
 
   const title = $derived(t.views.smart.names[list]);
