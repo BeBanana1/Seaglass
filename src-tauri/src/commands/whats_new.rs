@@ -188,10 +188,19 @@ fn mark_seen(store: &Store, version: &str) -> crate::store::Result<()> {
     store.set_setting(KEY_SEEN, &version)
 }
 
+/// The embedded ones, or those the demo app was started with.
+fn releases() -> serde_json::Result<Vec<Release>> {
+    #[cfg(all(desktop, feature = "e2e"))]
+    if let Some(given) = crate::e2e::highlights() {
+        return serde_json::from_str(&given);
+    }
+    serde_json::from_str(HIGHLIGHTS)
+}
+
 /// Highlights of this platform, in the current language.
 #[tauri::command]
 pub async fn whats_new(state: State<'_, AppState>) -> CmdResult<WhatsNew> {
-    let releases: Vec<Release> = serde_json::from_str(HIGHLIGHTS).map_err(super::err)?;
+    let releases = releases().map_err(super::err)?;
     let seen = match &state.store {
         Some(store) => blocking(store, |s| s.get_setting::<String>(KEY_SEEN)).await?,
         None => None,

@@ -85,12 +85,15 @@ export async function startHarness() {
   return {
     server,
     /** Launches the app (a new process each time, same data folders) and attaches to it. */
-    async launch() {
+    async launch(env = {}) {
       await quit();
       app = spawn(APP, [], {
         env: {
           ...process.env,
           SEAGLASS_E2E_SERVER: server.url,
+          // None unless the test gives some: not the terminal's own.
+          SEAGLASS_E2E_HIGHLIGHTS: "",
+          ...env,
         },
         stdio: ["ignore", "inherit", "inherit"],
       });

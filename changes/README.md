@@ -42,7 +42,8 @@ note:
   required in both languages. The button is hidden where the action is not available.
 - A title of 60 characters at most, a text of 240 at most, in both languages.
 - Several pull requests about one feature share one file: edit it rather than adding another.
-- `cargo test whats_new` and `pnpm test` check the files; `pnpm dev` with `?whatsnew` shows them.
+- `cargo test whats_new` and `pnpm test` check the files; `pnpm dev` with `?whatsnew` shows them,
+  and `pnpm demo:app --whats-new` in the real app.
 
 **At release time**: `pnpm release:prepare` moves every note into a new `CHANGELOG.md` section and every
 highlight into `src-tauri/highlights.json`, sets the version number and the publication date, deletes the

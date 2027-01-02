@@ -31,6 +31,14 @@ pub fn init() {
     keyring::set_default_credential_builder(Box::new(Builder(store)));
 }
 
+/// Highlights of "What's new" (#515) to show instead of the embedded ones, as the text of a
+/// `highlights.json`: `pnpm demo:app --whats-new`, and the smoke tests. Empty: none given.
+pub fn highlights() -> Option<String> {
+    std::env::var("SEAGLASS_E2E_HIGHLIGHTS")
+        .ok()
+        .filter(|text| !text.is_empty())
+}
+
 type Key = (String, String);
 
 /// Secrets of the process, by (service, user).
