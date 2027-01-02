@@ -1,9 +1,9 @@
 // Copies into the site the files it shares with the rest of the repository, so they are never
-// duplicated in git: the README screenshots (docs/images/*.webp, into src/assets/screenshots/ so
-// that astro:assets builds their responsive sizes), the app icon (favicon and logo), and the
+// duplicated in git: the README screenshots that Screenshots.astro shows (docs/images/, into
+// src/assets/screenshots/ so that astro:assets builds their responsive sizes), the app icon (favicon and logo), and the
 // link preview image (og.jpg, cropped from a screenshot, #48). The copies are gitignored;
 // `pnpm dev` and `pnpm build` run this first.
-import { copyFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -17,8 +17,8 @@ function copy(from, to) {
 }
 
 const images = join(root, "docs", "images");
-for (const name of readdirSync(images).filter((n) => n.endsWith(".webp"))) {
-  copy(join(images, name), join(site, "src", "assets", "screenshots", name));
+for (const name of ["playlist-seaglass", "album-estampe", "now-playing-cassette"]) {
+  copy(join(images, `${name}.webp`), join(site, "src", "assets", "screenshots", `${name}.webp`));
 }
 // Served from public/images/ before #48: an old copy left there would still be published.
 rmSync(join(site, "public", "images"), { recursive: true, force: true });

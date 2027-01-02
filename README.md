@@ -52,7 +52,8 @@ Current version: see [`VERSION`](VERSION); what's new in [`CHANGELOG.md`](CHANGE
 - Optional notifications for new releases from followed artists.
 - Hide explicit content or AI-generated music ("AI" badge otherwise).
 - Pasted or tapped `tidal.com` links open directly in the app.
-- Pins in the sidebar.
+- Desktop sidebar: the library as a tree (tabs, playlist folders, playlists), and pins for albums, playlists and mixes, added and sorted by drag and drop.
+- Click a cover (album page, "Now playing" on desktop) to see it large, and again to zoom in.
 - Library and listening history export to JSON and CSV; the history can be imported back (desktop).
 
 ### Stats and discovery
@@ -70,11 +71,14 @@ Guests add tracks to the queue from their phone, with no app or account: they sc
 ### Interface
 
 - 23 themes, 17 of them in light and dark (40 variants), each with its own look: **Seaglass** (frosted glass over the cover art, colors matched to the album), **Studio**, **Atelier**, **Midnight** (pure black, for OLED screens), **Acidwave**, **Surrealism**, **Solarpunk**, **Cyberpunk**, **Neumorphism**, **Terminal**, **Risograph**, **Bauhaus**, **Aero**, **Alloy**, **Estampe**, **Art Deco**, **Cassette**, **Showing**, **Ship Computer**, **Film Noir**, **Grand Hotel**, **Desert** and **Title Sequence**.
-- Per-theme accent color, interface size (80 to 150 %, desktop), reduced or full animations, next track and detailed signal path in the player bar, cover in the sidebar and current line of the lyrics on every page (optional, desktop).
+- Light, dark or system mode, which every theme follows when it has both variants.
+- Per theme: accent color, style of the play button, progress bar and volume, weight of the icons.
+- Interface size (80 to 150 %, desktop), reduced or full animations, next track and detailed signal path in the player bar, cover in the sidebar and current line of the lyrics on every page (optional, desktop).
 - Android: swipe the cover or the mini player to change track, a track to the right to add it to the queue, and "Now playing" down to close it.
 - French and English, following the system language or chosen.
 - Keyboard and screen reader support (focus kept in dialogs, track changes announced), and WCAG AA text contrast in every theme.
-- Desktop: command palette (Ctrl+K) to go to a page, run an action or search, and shortcuts Space, `/`, Ctrl+M (mini player), Ctrl+A, Ctrl+↑ / Ctrl+↓ (volume), Ctrl+,, Esc, Alt+← / Alt+→ (also the mouse side buttons), F11, Ctrl+"+" / "-" / 0.
+- Desktop: command palette (Ctrl+K) to go to a page, run an action or search, and shortcuts Space, `/`, ← / → (seek), Ctrl+M (mini player), Ctrl+A, Ctrl+↑ / Ctrl+↓ (volume), Ctrl+,, Esc, Alt+← / Alt+→ (also the mouse side buttons), F11, Ctrl+"+" / "-" / 0; Alt+↑ / Alt+↓ move a track of the queue or a pin. On macOS, ⌘ replaces Ctrl, with ⇧⌘M (mini player), ⌘← / ⌘→ (back, forward) and ⌃⌘F (full screen).
+- "What's new" dialog after an update, with the main new features.
 - Settings backup as text, to paste into Seaglass on another device.
 - A few easter eggs on certain days, which can be turned off.
 
@@ -148,7 +152,7 @@ Same playlist, in FLAC 16-bit / 44.1 kHz in both apps: Seaglass streamed it, the
 
 ## Installation
 
-Versions published by the author can be downloaded from **https://seaglass.bebanana.ch/download**. The step-by-step guide for each system, sign-in and updates is on the website: **https://seaglass.bebanana.ch/install/**. To build and distribute your own, without that server, see "Building and self-hosting".
+Versions published by the author can be downloaded from **https://seaglass.bebanana.ch/download/**. The step-by-step guide for each system, sign-in and updates is on the website: **https://seaglass.bebanana.ch/install/**. To build and distribute your own, without that server, see "Building and self-hosting".
 
 In short: Windows 10 / 11 (64-bit, AVX2) per-user installer with mpv included; macOS 15.8.1+ (Apple silicon) disk image with mpv included; Android 7+ (arm64) APK; Linux (x86_64) AppImage, with mpv and a desktop keyring from the system. The app then updates itself.
 

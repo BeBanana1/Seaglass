@@ -12,7 +12,7 @@ This file holds the instructions for any coding agent. It only keeps what matter
 1. **Streaming only.** No downloading, exporting or caching of audio streams on disk. No DRM circumvention: if a stream is protected by Widevine, it is not played, and a clear error is raised.
 2. **Rust is the source of truth.** The UI has no business logic: it displays the state received from the backend and sends commands. It never talks to TIDAL or mpv directly.
 3. **Everything TIDAL-related lives in `src-tauri/src/tidal/`.** It is an undocumented private API that can change at any time: the rest of the code only depends on the types in `tidal::models`, never on raw JSON formats.
-4. **No secrets in the repository.** Client ID / secret in `.env` (gitignored) or environment variables. User tokens in the system credential store (`keyring` on Windows Credential Manager / Linux Secret Service, Android Keystore). Never log a token, even truncated.
+4. **No secrets in the repository.** Client ID / secret in `.env` (gitignored) or environment variables. User tokens in the system credential store (`keyring` on Windows Credential Manager / macOS Keychain / Linux Secret Service, Android Keystore). Never log a token, even truncated.
 5. **No TIDAL name or logo** in the app name, icon or window title. The notice "Unofficial client, not affiliated with TIDAL" appears in Settings › About and in the README.
 
 ## Stack
@@ -22,7 +22,7 @@ This file holds the instructions for any coding agent. It only keeps what matter
 | App | Tauri 2 |
 | Backend | Rust stable, `tokio`, `serde`, `reqwest` (rustls), `thiserror` + `anyhow`, `tracing`, `base64`, `rand` (codes, nonces, shuffle), `sha2` (PKCE, APK checksums), `icu_normalizer` (titles compared without accents, already compiled by `url`, #293) |
 | Frontend | Svelte 5 + TypeScript + Vite, `pnpm`, `vitest` tests, Prettier (+ `prettier-plugin-svelte`), `@phosphor-icons/core` (dev only: SVG icon assets bundled at build time, #181), `axe-core` (dev only: accessibility audit, #113), `pixelmatch` + `pngjs` (dev only: visual comparison), `@noble/hashes` + `@noble/ciphers` (dev only: built into the remote page's committed `sealed.js`, `pnpm build:remote-crypto`, #227) |
-| Audio | mpv driven over JSON IPC (named pipe on Windows, Unix socket on Linux and macOS; Tauri sidecar in Windows release builds); Media3 on Android |
+| Audio | mpv driven over JSON IPC (named pipe on Windows, Unix socket on Linux and macOS; shipped with the app on Windows, next to it, and on macOS, in `Contents/Helpers/mpv/`; the system's on Linux); Media3 on Android |
 | Storage | SQLite (`rusqlite`) for the queue, settings and metadata cache |
 | Secrets | `keyring` (Windows Credential Manager, Linux Secret Service via `sync-secret-service`, macOS Keychain via `apple-native`) and Android Keystore |
 | Integrations | Windows SMTC (`windows` crate), MPRIS on Linux (`zbus` 5, already pulled in by the plugins, gitea#312), Now Playing and notifications on macOS (`objc2-media-player` and `objc2-user-notifications`, with `objc2`, `objc2-foundation` and `block2`, already pulled in by Tauri, #371), notification area icon (`tauri`, `tray-icon` feature), Discord presence (hand-written IPC, gitea#215), ListenBrainz (gitea#431) and Last.fm (`md-5`, #154) scrobbling |
@@ -54,13 +54,15 @@ seaglass/
 │  ├─ app/                   # App.svelte's logic: shell state, Android Back, outside requests, window events
 │  ├─ lib/ipc.ts             # typed wrappers for Tauri commands and events
 │  ├─ lib/bindings/          # `ts-rs` generated TypeScript types from Rust
+│  ├─ controls.css           # styles of the play button, progress bar and volume chosen per theme (#527)
+│  ├─ lib/eggs/              # easter eggs (dates, soundtracks)
 │  ├─ lib/icons/             # bundled Phosphor SVG icon assets (#181)
 │  ├─ lib/transport.ts       # real invoke/listen, or a mock backend outside Tauri (dev)
 │  ├─ lib/mock/              # mock backend + fixtures.json (gitignored) to preview the UI
 │  ├─ lib/stores/            # mirror of the backend state (player, queue, library, ui, nav, remoteControl…)
 │  ├─ lib/i18n.svelte.ts     # current language and `t` dictionary; state + strings per area in lib/i18n/
 │  ├─ components/            # including backdrops/ (per-theme backgrounds) and equalizer/
-│  ├─ themes/                # 20 theme stylesheets (e.g. acidwave.css, surreal.css; overrides per class)
+│  ├─ themes/                # 20 theme stylesheets (overrides per class); 3 more families only in app.css: 23 families, 40 variants
 │  └─ views/                 # Home, Search, Album, Artist, Playlist, Library, Folder, NowPlaying, Queue, Settings, CustomSmartList…
 └─ src-tauri/
    ├─ mpv/seaglass.conf        # mpv config dedicated to the app
@@ -72,7 +74,8 @@ seaglass/
       ├─ media3.rs           # Android Media3 engine (plugin `plugins/seaglass-mobile`)
       ├─ updater.rs          # Desktop self-updates (`latest.json` manifest)
       ├─ apk_update.rs       # Android app updates (`android.json` manifest, APK, GitHub releases #141)
-      ├─ export.rs           # library export (JSON and CSV) + history.rs (listening history, read back too, #346)
+      ├─ export.rs           # library export (JSON and CSV) + export/history.rs (listening history, read back too, #346)
+      ├─ batch.rs            # size of the batches a send queue posts (scrobblers, play log, #269)
       ├─ servers.rs          # built-in addresses of the online services (updates, relay), from the build
       ├─ text.rs             # text compared without case or accents (search, import, blind test)
       ├─ version.rs          # version numbers compared (APK updates, "What's new")
@@ -83,11 +86,11 @@ seaglass/
       ├─ commands/           # auth.rs, player.rs, catalog.rs, collection.rs, custom_smart_lists/, settings/ (playback.rs, system.rs…)…: validate input then delegate
       ├─ tidal/              # auth.rs, api.rs, session.rs (sign-in state, token refresh) + restoring.rs (stored session at launch, #310), request.rs (authenticated calls), catalog.rs, home.rs (paged home), playlist.rs (cached pages), mix.rs (mixes, radios), hires.rs + twin.rs (hi-res editions), credits.rs, raw.rs (raw JSON), paging.rs (paged lists), models/, cache.rs, manifest.rs (DRM), soundtracks.rs (curated soundtracks, gitea#399), folders.rs (playlist folders, gitea#331), playlog.rs (play log reported to TIDAL, #34), pushkin.rs + pushkin/lifecycle.rs (one stream per account, #35)
       ├─ player/             # actor.rs, command.rs (`Cmd`), dispatch.rs, emit.rs (what goes out), playback.rs (engine window), controls.rs, queue.rs, state.rs, eq.rs, exclusive.rs, blind/…
-      ├─ mpv/                # engine.rs (mpv engine), process.rs, ipc.rs, events.rs, serve.rs (MPDs served over local HTTP)
+      ├─ mpv/                # engine.rs (mpv engine), process.rs, ipc.rs, events.rs, device.rs (outputs), exclusive.rs, filters.rs + chains.rs (`af`), job.rs / lifeline.rs (mpv stops with the app: Windows / macOS), appimage_env.rs, serve.rs (MPDs served over local HTTP)
       ├─ store/              # SQLite (including snapshots.rs, smart_rules/, scrobbles.rs…)
       ├─ e2e/                # `e2e` feature only (#111): in-memory keyring, fake engine; tidal/e2e.rs routes TIDAL to the fake server
       ├─ tls.rs              # TLS config of the app's WebSockets (Jam relay, tunnel, Pushkin)
-      ├─ handoff/            # playback handoff and in-app remote control with the linked computer (gitea#414, #176, #192): transport.rs, credentials.rs, sealed.rs, lan.rs (sealed calls on the local network), find.rs (the computer at a new address, #388), history.rs, remote/
+      ├─ handoff/            # playback handoff and in-app remote control with the linked computer (gitea#414, #176, #192): transport.rs, credentials.rs, sealed.rs, lan.rs (sealed calls on the local network), find.rs (the computer at a new address, #388), local_network.rs (Android's permission, #385), history.rs, remote/
       ├─ foreign/            # links from other services: Jam (gitea#229, links.rs, meta.rs, matching.rs), playlist import (gitea#328, playlists.rs, import.rs)
       └─ integrations/       # mod.rs (NowPlaying, Observers), smtc.rs, mpris/ (Linux), tray.rs, menu_bar.rs and media_center/ (macOS, #371), thumbbar/, notify/, hotkeys.rs, media_session.rs, car/ (Android Auto, #204), page_visibility.rs, discord/ (Discord presence), scrobble/ (ListenBrainz gitea#431, Last.fm #154)
 ```
@@ -187,7 +190,7 @@ pnpm release:all -Publish                         # Windows + Android + Linux (W
 ## Issues and pull requests
 
 - **Repository**: [`BeBanana1/Seaglass`](https://github.com/BeBanana1/Seaglass) on GitHub (issues, PRs, CI, releases). The former Gitea repository is a private archive (`docs/maintainer.md`). In code and docs, a Gitea issue or PR is written `gitea#n` and a bare `#n` is always a GitHub one (#247). Two places keep the old form: commit messages older than 2026-11-22 and `CHANGELOG.md` entries up to 0.5.106, whose `#n` (up to 528) are Gitea's.
-- **Labels**: `platform/android` | `platform/windows` | `platform/linux` (one at most; none = all), `type/bug` | `feature` | `improvement` | `perf` | `security` | `chore` | `docs` (one), `area/player` | `tidal` | `ui` | `theme` | `library` | `release` | `ci` (several allowed), `status/needs-info` | `blocked` | `wontdo` | `duplicate` (one at most; GitHub does not enforce it). Every issue created or handled gets at least one `type/` and one `area/`; `status/needs-info` when it waits for an answer from the maintainer or the reporter, removed once they answered; `status/wontdo` on a rejected proposal.
+- **Labels**: `platform/android` | `platform/windows` | `platform/linux` | `platform/macos` (one at most; none = all), `type/bug` | `feature` | `improvement` | `perf` | `security` | `chore` | `docs` (one), `area/player` | `tidal` | `ui` | `theme` | `library` | `release` | `ci` (several allowed), `status/needs-info` | `blocked` | `wontdo` | `duplicate` (one at most; GitHub does not enforce it). On a pull request, `visual-ok` accepts the changes that the `Visual` check found (the maintainer's call). Every issue created or handled gets at least one `type/` and one `area/`; `status/needs-info` when it waits for an answer from the maintainer or the reporter, removed once they answered; `status/wontdo` on a rejected proposal.
 - To handle an issue: read it with its comments, **set its status to In progress right away, before working on the plan** (next point), post a comment with the plan before coding, work on an `issue-<n>-<topic>` branch, reference the issue in the commit (`fix(ui): … (#8)`) and open a PR to `main` with `Closes #<n>`. Answer in the issue when a question comes up rather than guessing.
 - **Issue status**: GitHub's native **Status** field of the issue (Draft, Backlog, Todo, In progress, In review, Done…), neither a label (do not create a `status/in-progress` one) nor a Project board. `gh issue edit` has no option for it (gh 2.108): use the GraphQL mutation `setIssueStatus`, which takes the id of a status, found by its name in `planningStatuses`. Needs write access to the repository. Only In progress is set by hand: GitHub moves the issue to In review when a ready pull request is linked to it (`Closes #<n>`), and to Done when it is closed. The feature is in public preview: if the call fails, look at the current schema and fix this point.
 

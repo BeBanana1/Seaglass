@@ -1,6 +1,6 @@
 # macOS (#371)
 
-Status: released from the version after 0.6.0 on, for Apple silicon, as a disk image that updates itself (see "Releases"). GitHub builds the app with mpv inside and starts it on its runner (see "The app built by the CI"). Nobody on the project owns a Mac: what was tried by hand comes from a tester, who signed in and played music (December 2026). What is left to try is in the table below, the plan in #371, the reasons behind it in #362.
+Status: released since 0.7.0, for Apple silicon, as a disk image that updates itself (see "Releases"). GitHub builds the app with mpv inside and starts it on its runner (see "The app built by the CI"). Nobody on the project owns a Mac: what was tried by hand comes from a tester, who signed in and played music (December 2026). What is left to try is in the table below, the plan in #371, the reasons behind it in #362.
 
 ## What differs from the other desktops
 
@@ -95,7 +95,7 @@ Only a Mac can build the app, and the updater's key does not leave the maintaine
 
 **Files**: `Seaglass_<version>_aarch64.dmg` for people, `Seaglass_<version>_aarch64.app.tar.gz` and its `.sig` for the updater (`darwin-aarch64` in `latest.json`), `macos.json` for the download page, whose macOS card shows only once a release has it.
 
-Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key: build, no Mac then one, GitHub still describing the previous attempt after a rerun, run cancelled by someone, build that fails while the PC builds the rest, refusals (secret missing, other address, key that does not match: nothing left in `release/<version>/`), files of another commit, publication, `release:all` with macOS, without it and with `-SkipMacos`. On 2026-12-28, the same way, a Mac that comes after the others are published (with and without a server copy, `main` moving meanwhile), never, or whose build fails, then macOS added from the tag. With GitHub itself on 2026-12-28, without `-Publish`: a Mac at once, 7 min of build, every secret found, update signed. Not yet: publishing for real.
+Rehearsed on 2026-12-27 with a fake `gh`, a local repository and a throwaway key: build, no Mac then one, GitHub still describing the previous attempt after a rerun, run cancelled by someone, build that fails while the PC builds the rest, refusals (secret missing, other address, key that does not match: nothing left in `release/<version>/`), files of another commit, publication, `release:all` with macOS, without it and with `-SkipMacos`. On 2026-12-28, the same way, a Mac that comes after the others are published (with and without a server copy, `main` moving meanwhile), never, or whose build fails, then macOS added from the tag. With GitHub itself on 2026-12-28, without `-Publish`: a Mac at once, 7 min of build, every secret found, update signed. Published for real since 0.7.0, the same day.
 
 **To rehearse it again**: `powershell -File scripts/release-macos.ps1` publishes nothing, but writes `release/latest.json` and the files of the version in `VERSION`: from a worktree, on a branch pushed to GitHub, rather than in the folder the releases are made from. Its disk image is also the one to give a tester who should get the next version by itself: unlike the one of "Run workflow", it has the update address and key.
 
