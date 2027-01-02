@@ -391,12 +391,21 @@ export async function applyOptionsToAll(): Promise<() => Promise<void>> {
   return () => updateUiSettings(before, apply);
 }
 
+/** What a reset goes back to. A phone keeps the choices that only count on desktop, which it does not
+ *  show: a settings backup may have brought them (#527). */
+function resetOptions(): Partial<ThemeOptions> {
+  if (!platform.mobile) return DEFAULT_OPTIONS;
+  const { controls, icons, nowPlayingBackground } = DEFAULT_OPTIONS;
+  return { controls, icons, nowPlayingBackground };
+}
+
 /** The theme in use has nothing to reset. Judged on the background that shows (#530): one it does not
  *  offer is out of sight. */
 export function themeOptionsUntouched(): boolean {
   const shown = { ...themeOptions(), nowPlayingBackground: nowPlayingBackground() };
-  return (Object.keys(DEFAULT_OPTIONS) as (keyof ThemeOptions)[]).every(
-    (key) => shown[key] === DEFAULT_OPTIONS[key],
+  const defaults = resetOptions();
+  return (Object.keys(defaults) as (keyof ThemeOptions)[]).every(
+    (key) => shown[key] === defaults[key],
   );
 }
 
@@ -404,9 +413,12 @@ export function themeOptionsUntouched(): boolean {
  *  are saved as its own choices: without an entry, it would follow the common ones, which "apply to all
  *  themes" may have changed. */
 export async function resetThemeOptions(): Promise<() => Promise<void>> {
+  // Settings not read at launch (#350), as in `applyOptionsToAll`. Otherwise no wait: the button must
+  // turn inactive at once.
+  if (unread) await serializeUiSave(readAgain);
   const family = familyOf(ui.settings.theme);
   const before = ui.settings.themeOptions[family];
-  await setThemeOptions(DEFAULT_OPTIONS);
+  await setThemeOptions(resetOptions());
   return () => {
     // Another theme may have been chosen or changed meanwhile: only this one goes back.
     const themeOptions = { ...ui.settings.themeOptions };

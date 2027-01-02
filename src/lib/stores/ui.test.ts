@@ -257,6 +257,32 @@ describe("settings that could not be read at launch (#350)", () => {
     await undo();
     expect(sent(1)).toEqual(saved);
   });
+
+  it("are what a reset changes, and what comes back (#569)", async () => {
+    ui.settings = {
+      ...ui.settings,
+      ...DEFAULTS,
+      theme: "seaglass",
+      themeMode: null,
+      themeOptions: {},
+    };
+    const studio = { ...DEFAULTS, showNextTrack: true };
+    const riso = { ...DEFAULTS, sidebarCover: true };
+    const saved: UiSettings = { ...ui.settings, theme: "studio", themeOptions: { studio, riso } };
+    mocks.uiSettings.mockRejectedValueOnce("locked");
+    await initUi();
+
+    // Still unreadable: nothing is saved.
+    mocks.uiSettings.mockRejectedValueOnce("locked");
+    await expect(resetThemeOptions()).rejects.toBe("locked");
+    expect(mocks.setUiSettings).not.toHaveBeenCalled();
+
+    mocks.uiSettings.mockResolvedValueOnce(saved);
+    const undo = await resetThemeOptions();
+    expect(sent(0)).toEqual({ ...saved, themeOptions: { studio: DEFAULTS, riso } });
+    await undo();
+    expect(sent(1)).toEqual(saved);
+  });
 });
 
 describe("choices a theme keeps for itself (#513)", () => {
@@ -269,6 +295,7 @@ describe("choices a theme keeps for itself (#513)", () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    platform.mobile = false;
     ui.settings = { ...ui.settings, ...common, themeOptions: {} };
   });
 
@@ -339,6 +366,21 @@ describe("choices a theme keeps for itself (#513)", () => {
     expect(ui.settings.themeOptions).toEqual({ studio: common });
     await undo();
     expect(ui.settings.themeOptions).toEqual({ studio });
+  });
+
+  it("keep on a phone those that only count on desktop, when reset (#569)", async () => {
+    const desktop = { barSignalPath: "compact", showNextTrack: true, sidebarCover: true } as const;
+    const studio = { ...common, ...desktop };
+    ui.settings = { ...ui.settings, themeOptions: { studio } };
+    expect(themeOptionsUntouched()).toBe(false);
+    platform.mobile = true;
+    expect(themeOptionsUntouched()).toBe(true);
+
+    await setThemeOptions({ controls: "thin", icons: "bold" });
+    expect(themeOptionsUntouched()).toBe(false);
+    await resetThemeOptions();
+    expect(themeOptions()).toEqual(studio);
+    expect(themeOptionsUntouched()).toBe(true);
   });
 
   it("have nothing to reset when only a background out of sight is left (#569)", () => {
