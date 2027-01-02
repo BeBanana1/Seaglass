@@ -94,6 +94,9 @@ export const fr = {
   accentHint:
     "Boutons, éléments actifs et titres mis en avant. Chaque thème garde la sienne, en clair comme en sombre.",
   accentTheme: "Celle du thème",
+  accentCover: "Pochette",
+  accentCoverHint:
+    "Suit la pochette du titre en cours. Sans titre, ou si elle est noire, blanche ou grise : celle du thème.",
   accentOther: "Autre couleur",
   accentOtherShort: "Autre…",
   /** Names of `ACCENT_PRESETS`, in the same order: read by a screen reader instead of the hex
@@ -202,6 +205,9 @@ export const en: typeof fr = {
   accentHint:
     "Buttons, active items and highlighted titles. Each theme keeps its own, in light and in dark.",
   accentTheme: "Theme default",
+  accentCover: "Cover",
+  accentCoverHint:
+    "Follows the cover of the current track. Without a track, or if it is black, white or gray: the theme default.",
   accentOther: "Other color",
   accentOtherShort: "Other…",
   accentNames: ["Lime", "Mint", "Sky blue", "Periwinkle", "Lavender", "Pink", "Orange", "Amber"],

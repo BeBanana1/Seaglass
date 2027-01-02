@@ -8,7 +8,7 @@
 // Options:
 //   --themes=a,b       themes to audit (default: all of src/lib/bindings/Theme.ts)
 //   --routes=a,b       views to audit, names of VIEWS below (default: all)
-//   --accent=c8ff00    with this accent color chosen, in every theme (#520)
+//   --accent=c8ff00    with this accent color chosen, in every theme (#520); `cover`: that of the cover (#528)
 //   --contrast-only    only the `color-contrast` rule (fast pass over every theme)
 //   --keyboard         instead of axe: Tab through each view and report focus stops without a
 //                      visible indicator, focus on invisible elements, and traps

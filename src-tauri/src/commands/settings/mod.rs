@@ -59,7 +59,7 @@ pub struct UiSettings {
     pub home: HomeLayout,
     /// Sidebar shortcuts, in display order (gitea#10).
     pub pins: Vec<Pin>,
-    /// Accent color chosen for each theme (`#rrggbb`, gitea#23, gitea#250); a theme not there: the accent
+    /// Accent color chosen for each theme (`#rrggbb` or `cover`, gitea#23, gitea#250, #528); a theme not there: the accent
     /// of its CSS.
     #[serde(deserialize_with = "accent::accents")]
     pub accents: Accents,

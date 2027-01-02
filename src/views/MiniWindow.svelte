@@ -3,13 +3,12 @@
   // It shows the player state and sends its commands, nothing else; Rust opens and
   // closes the window, and shows the main window again when it closes. The lyrics (#477) are on the
   // side Rust chose when it made the window taller.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { commands, events, type LyricsSide } from "../lib/ipc";
-  import { setAlbumColor } from "../lib/albumColor";
   import { followPosition, initPlayer, player } from "../lib/stores/player.svelte";
   import { initLikes, loadLikes } from "../lib/stores/likes.svelte";
   import { initQueue } from "../lib/stores/queue.svelte";
-  import { initUi } from "../lib/stores/ui.svelte";
+  import { followCover, initUi } from "../lib/stores/ui.svelte";
   import { initLanguage, t } from "../lib/i18n.svelte";
   import { coverSmall, fullTitle } from "../lib/format";
   import { pressed } from "../lib/shortcuts";
@@ -61,7 +60,8 @@
   // Color of the current cover, picked up by the themes (`--album`), as in the app.
   $effect(() => {
     const color = player.currentTrack?.album.color;
-    setAlbumColor(color);
+    // Not run again when a setting changes: `ui` applies those itself.
+    untrack(() => followCover(color));
   });
 
   // Frame loop only while playing (gitea#88).

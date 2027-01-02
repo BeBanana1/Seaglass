@@ -20,6 +20,13 @@ export const ACCENT_PRESETS = {
   light: ["#4f6b00", "#0a7049", "#00688f", "#3a53c9", "#6d3fc4", "#b81d55", "#a83a0c", "#845200"],
 };
 
+/** Choice saved instead of a color: the accent follows the cover of the current track (#528). Same
+ *  word as `COVER` in `commands/settings/accent.rs`. */
+export const COVER_ACCENT = "cover";
+
+/** OKLab chroma under which a cover is black, white or gray to the eye: no color to take from it. */
+const MIN_CHROMA = 0.04;
+
 /** WCAG AA for text. Icons share the color of the text next to them, so they have it too. */
 export const TEXT_CONTRAST = 4.5;
 /** WCAG AA for an icon, where no text goes (`AccentBackgrounds.art`). */
@@ -41,6 +48,32 @@ function luminance(rgb: Rgb): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+/** OKLab chroma of a color in linear light: 0 for a gray, about 0.3 for the most vivid ones. */
+function chroma([r, g, b]: Rgb): number {
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return Math.hypot(
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  );
+}
+
+/** Luminance of a color that gives exactly `ratio` on `back`, darker or lighter than it. */
+const limit = (back: Rgb, ratio: number, darker: boolean) =>
+  darker ? (luminance(back) + 0.05) / ratio - 0.05 : (luminance(back) + 0.05) * ratio - 0.05;
+
+/** Mixes a color in linear light with white until its luminance goes from `own` to `wanted`. */
+const whiten = (linear: number[], own: number, wanted: number) =>
+  linear.map((c) => c + ((1 - c) * (wanted - own)) / (1 - own));
+
+/** Linear light to `#rrggbb`, rounded away from the background: never back under the contrast. */
+function toHex(linear: number[], darker: boolean): string {
+  const round = darker ? Math.floor : Math.ceil;
+  const channel = (c: number) => Math.min(255, Math.max(0, round(fromLinear(c) * 255)));
+  return `#${linear.map((c) => channel(c).toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** `color-mix(in srgb, over share, transparent)` laid on `under`. */
 const tint = (under: Rgb, over: Rgb, share: number) =>
   under.map((c, i) => c * (1 - share) + over[i] * share) as Rgb;
@@ -51,10 +84,16 @@ export function contrast(a: string, b: string): number {
   return (high + 0.05) / (low + 0.05);
 }
 
+/** Luminance that one step of every channel is worth, at most, around the middle grays. */
+const ROUNDING = 0.004;
+
+/** Text on the accent: nearly black, or white. */
+const INK = "#0a0a0b";
+
 /** Text on the accent (Play button…): black on a light color, otherwise white. */
 export function contrastOn(accent: string): string {
-  // Threshold where the contrast with black and with white are equal.
-  return luminance(parse(accent)) > 0.179 ? "#0a0a0b" : "#ffffff";
+  // Threshold where the contrast with that black and with white are equal (4.45:1).
+  return luminance(parse(accent)) > 0.186 ? INK : "#ffffff";
 }
 
 /**
@@ -65,28 +104,53 @@ export function accentText(accent: string, { page, row, art }: AccentBackgrounds
   const color = parse(accent);
   const own = luminance(color);
   const light = luminance(parse(page)) > 0.179;
-  // Luminance of the text that gives exactly `ratio` on `back`, then the one that suits them all.
-  const limit = (back: Rgb, ratio: number) =>
-    light ? (luminance(back) + 0.05) / ratio - 0.05 : (luminance(back) + 0.05) * ratio - 0.05;
+  // The luminance each background asks for, then the one that suits them all.
   const limits = [parse(page), parse(row), tint(parse(row), color, ROW_TINT)].map((back) =>
-    limit(back, TEXT_CONTRAST),
+    limit(back, TEXT_CONTRAST, light),
   );
-  if (art) limits.push(limit(parse(art), ICON_CONTRAST));
+  if (art) limits.push(limit(parse(art), ICON_CONTRAST, light));
   // Within what a color can give: on a background too far from the others, black or white at most.
   const wanted = Math.min(1, Math.max(0, light ? Math.min(...limits) : Math.max(...limits)));
   if (light ? own <= wanted : own >= wanted) return accent;
 
   // In linear light, the luminance follows the mix: no search, and a darkened color keeps its hue.
-  const mixed = color.map(toLinear).map(
-    (c) =>
-      light
-        ? (c * wanted) / own // with black
-        : c + ((1 - c) * (wanted - own)) / (1 - own), // with white
-  );
-  // Rounded away from the background, never back under the contrast.
-  const round = light ? Math.floor : Math.ceil;
-  const channel = (c: number) => Math.min(255, Math.max(0, round(fromLinear(c) * 255)));
-  return `#${mixed.map((c) => channel(c).toString(16).padStart(2, "0")).join("")}`;
+  const linear = color.map(toLinear);
+  const mixed = light
+    ? linear.map((c) => (c * wanted) / own) // with black
+    : whiten(linear, own, wanted);
+  return toHex(mixed, light);
+}
+
+/**
+ * The accent taken from the color of a cover (#528), `null` when it has none to give (black, white,
+ * gray). Nobody picked this color: where it would melt into the page or the panels, it is darkened
+ * (light theme) or brightened (dark theme) until what it fills (Play button, sliders) is at 3:1, and
+ * the text on it at 4.5:1.
+ */
+export function coverAccent(cover: string, { page, row }: AccentBackgrounds): string | null {
+  const color = parse(cover);
+  const linear = color.map(toLinear) as Rgb;
+  if (chroma(linear) < MIN_CHROMA) return null;
+  const own = luminance(color);
+  const light = luminance(parse(page)) > 0.179;
+  const limits = [page, row].map((back) => limit(parse(back), ICON_CONTRAST, light));
+  let wanted = light
+    ? Math.max(0, Math.min(own, ...limits))
+    : Math.min(1, Math.max(own, ...limits));
+  // Between these two, neither white nor black text is at 4.5:1 on it: out on the side it goes to.
+  const white = limit([1, 1, 1], TEXT_CONTRAST, true);
+  const black = limit(parse(INK), TEXT_CONTRAST, false);
+  // The margin is what rounding to 8 bits can move, in the same direction: none for a cover kept as is.
+  const margin = wanted === own ? 0 : ROUNDING;
+  const [from, to] = light ? [white, black + margin] : [white - margin, black];
+  if (wanted > from && wanted < to) wanted = light ? white : black;
+  if (wanted === own) return cover;
+
+  // More or less light of the same color first: a navy blue becomes a bright blue, not a gray one.
+  const scale = Math.min(wanted / own, 1 / Math.max(...linear));
+  const scaled = linear.map((c) => c * scale);
+  // Already as bright as it gets: white for the rest.
+  return toHex(light ? scaled : whiten(scaled, own * scale, wanted), light);
 }
 
 /** Tokens that an accent replaces in the theme. Names: `app.css`. */
