@@ -7,6 +7,7 @@
   import { refreshJamOnline } from "../lib/stores/jam.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { t } from "../lib/i18n.svelte";
+  import SettingSwitch from "./SettingSwitch.svelte";
 
   let relay = $state<RelayView | null>(null);
   let address = $state("");
@@ -79,23 +80,13 @@
 
 {#if relay}
   <div class="relay-settings">
-    <label class="setting-row">
-      <span class="text">
-        <span class="setting-label">{t.jam.relay.enable}</span>
-        <span class="hint">{t.jam.relay.enableHint}</span>
-      </span>
-      <button
-        class="setting-switch"
-        class:on={relay.enabled}
-        role="switch"
-        aria-checked={relay.enabled}
-        aria-label={t.jam.relay.enable}
-        disabled={busy}
-        onclick={toggle}
-      >
-        <span class="knob"></span>
-      </button>
-    </label>
+    <SettingSwitch
+      label={t.jam.relay.enable}
+      hint={t.jam.relay.enableHint}
+      on={relay.enabled}
+      disabled={busy}
+      onclick={toggle}
+    />
     {#if relay.enabled}
       <div class="setting-row relay-form">
         <label class="field">
@@ -165,7 +156,6 @@
     gap: 12px;
   }
 
-  .text,
   .field {
     display: flex;
     flex-direction: column;
@@ -209,44 +199,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-  }
-
-  /* Switch taken from Settings: the themes already style it through its class name. */
-  .setting-switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 40px;
-    height: 22px;
-    border-radius: 999px;
-    background: var(--bg-hover);
-    box-shadow: inset 0 0 0 1px var(--border);
-    transition: background var(--motion-fast);
-  }
-
-  .setting-switch .knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--text-muted);
-    transition:
-      transform var(--motion-fast),
-      background var(--motion-fast);
-  }
-
-  .setting-switch.on {
-    background: var(--accent);
-  }
-
-  .setting-switch.on .knob {
-    transform: translateX(18px);
-    background: var(--accent-contrast);
-  }
-
-  .setting-switch:disabled {
-    opacity: 0.6;
   }
 
   .update-check {

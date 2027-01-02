@@ -6,6 +6,8 @@
   import { platform } from "../../lib/platform.svelte";
   import GlobalShortcutsList from "../../components/GlobalShortcutsList.svelte";
   import { fail, type SettingsState } from "./state.svelte";
+  import SettingSwitch from "../../components/SettingSwitch.svelte";
+  import RadioGroup from "../../components/RadioGroup.svelte";
 
   let { s }: { s: SettingsState } = $props();
 
@@ -46,88 +48,50 @@
   <div class="group">
     <h2>{t.settings.window}</h2>
     <p class="hint">{t.settings.closeActionHint}</p>
-    <div class="cache-sizes close-actions" role="radiogroup" aria-label={t.settings.closeAction}>
-      {#each CLOSE_ACTIONS as action (action)}
-        <button
-          class="cache-size close-action"
-          class:selected={ui.settings.closeAction === action}
-          role="radio"
-          aria-checked={ui.settings.closeAction === action}
-          onclick={() => chooseCloseAction(action)}
-        >
-          {t.settings.closeActions[action]}
-        </button>
-      {/each}
-    </div>
+    <RadioGroup
+      options={CLOSE_ACTIONS}
+      value={ui.settings.closeAction}
+      label={t.settings.closeAction}
+      text={(action) => t.settings.closeActions[action]}
+      onchange={(action) => chooseCloseAction(action)}
+    />
     <p class="note">{t.settings.closeActionNotes[ui.settings.closeAction]}</p>
   </div>
 
   <div class="group">
     <h2>{t.settings.startup}</h2>
-    <label class="setting-row">
-      <span class="text">
-        <span class="setting-label">{t.settings.autostart}</span>
-        <span class="hint">{t.settings.autostartHint}</span>
-      </span>
-      <button
-        class="setting-switch"
-        class:on={autostart === true}
-        role="switch"
-        aria-checked={autostart === true}
-        aria-label={t.settings.autostart}
-        disabled={autostart === null || autostartBusy}
-        onclick={s.toggleAutostart}
-      >
-        <span class="knob"></span>
-      </button>
-    </label>
+    <SettingSwitch
+      label={t.settings.autostart}
+      hint={t.settings.autostartHint}
+      on={autostart === true}
+      disabled={autostart === null || autostartBusy}
+      onclick={s.toggleAutostart}
+    />
   </div>
 {/if}
 
 <!-- gitea#435: notification of new releases from followed artists, off by default. -->
 <div class="group">
   <h2>{t.settings.notifications}</h2>
-  <label class="setting-row">
-    <span class="text">
-      <span class="setting-label">{t.settings.releaseNotifications}</span>
-      <span class="hint">
-        {desktop ? t.settings.releaseNotificationsHint : t.settings.releaseNotificationsHintMobile}
-      </span>
-    </span>
-    <button
-      class="setting-switch"
-      class:on={ui.settings.releaseNotifications}
-      role="switch"
-      aria-checked={ui.settings.releaseNotifications}
-      aria-label={t.settings.releaseNotifications}
-      onclick={() =>
-        setUiToggle("releaseNotifications", !ui.settings.releaseNotifications).catch(fail)}
-    >
-      <span class="knob"></span>
-    </button>
-  </label>
+  <SettingSwitch
+    label={t.settings.releaseNotifications}
+    hint={desktop ? t.settings.releaseNotificationsHint : t.settings.releaseNotificationsHintMobile}
+    on={ui.settings.releaseNotifications}
+    onclick={() =>
+      setUiToggle("releaseNotifications", !ui.settings.releaseNotifications).catch(fail)}
+  />
 </div>
 
 <!-- gitea#413: global shortcuts, active outside the window (desktop only). -->
 {#if desktop && globalShortcutsAvailable}
   <div class="group global-shortcuts-group">
     <h2>{t.settings.globalShortcuts}</h2>
-    <label class="setting-row">
-      <span class="text">
-        <span class="setting-label">{t.settings.globalShortcutsEnable}</span>
-        <span class="hint">{t.settings.globalShortcutsHint}</span>
-      </span>
-      <button
-        class="setting-switch"
-        class:on={ui.settings.globalShortcuts.enabled}
-        role="switch"
-        aria-checked={ui.settings.globalShortcuts.enabled}
-        aria-label={t.settings.globalShortcutsEnable}
-        onclick={toggleGlobalShortcuts}
-      >
-        <span class="knob"></span>
-      </button>
-    </label>
+    <SettingSwitch
+      label={t.settings.globalShortcutsEnable}
+      hint={t.settings.globalShortcutsHint}
+      on={ui.settings.globalShortcuts.enabled}
+      onclick={toggleGlobalShortcuts}
+    />
     {#if ui.settings.globalShortcuts.enabled}
       <GlobalShortcutsList />
     {/if}
@@ -175,38 +139,6 @@
     color: var(--text-muted);
   }
 
-  .cache-sizes {
-    display: inline-flex;
-    gap: 4px;
-    padding: 4px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-pill);
-  }
-
-  .cache-size {
-    min-width: 76px;
-    padding: 6px 14px;
-    border-radius: var(--radius-pill);
-    font-family: var(--font-mono);
-    font-size: 13px;
-    color: var(--text-muted);
-  }
-
-  .cache-size:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--bg-hover);
-  }
-
-  .cache-size.selected {
-    color: var(--accent-contrast);
-    background: var(--accent);
-  }
-
-  .cache-size.selected:hover:not(:disabled) {
-    color: var(--accent-contrast);
-    background: var(--accent-strong);
-  }
-
   .setting-row {
     display: flex;
     align-items: center;
@@ -234,44 +166,6 @@
     font-size: 12px;
   }
 
-  .setting-switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 40px;
-    height: 22px;
-    border-radius: 999px;
-    background: var(--bg-hover);
-    box-shadow: inset 0 0 0 1px var(--border);
-    transition: background var(--motion-fast);
-  }
-
-  .setting-switch .knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--text-muted);
-    transition:
-      transform var(--motion-fast),
-      background var(--motion-fast);
-  }
-
-  .setting-switch.on {
-    background: var(--accent);
-  }
-
-  .setting-switch.on .knob {
-    transform: translateX(18px);
-    background: var(--accent-contrast);
-  }
-
-  .setting-switch:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
   .update-check {
     flex-shrink: 0;
     padding: 6px 14px;
@@ -287,8 +181,6 @@
 
   /* Studio: sharp corners. Atelier: barely rounded corners, no background. */
   :global([data-theme="studio"]) .setting-row,
-  :global([data-theme="studio"]) .setting-switch,
-  :global([data-theme="studio"]) .setting-switch .knob,
   :global([data-theme="studio"]) .update-check {
     border-radius: 0;
   }

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Playlist folder (gitea#331): its playlists as cards, Rename and Delete.
   // The playlists come from the library (Playlists tab), filtered by the folder.
-  import { onDestroy, onMount, tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import type { MediaItem } from "../lib/ipc";
   import { library, loadLibrary } from "../lib/stores/library.svelte";
   import {
@@ -16,6 +16,7 @@
   import { t } from "../lib/i18n.svelte";
   import CardGrid from "../components/CardGrid.svelte";
   import Icon from "../components/Icon.svelte";
+  import { pageLeft } from "../lib/requests";
 
   let { id }: { id: string } = $props();
 
@@ -37,9 +38,7 @@
 
   /** The page shows another folder, or is closed: an answer about `target` no longer concerns it
    *  (#415). */
-  let closed = false;
-  onDestroy(() => (closed = true));
-  const left = (target: string) => closed || target !== id;
+  const left = pageLeft(() => id);
 
   $effect(() => {
     void id;

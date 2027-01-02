@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
   import { commands, type ArtistSummary, type Contribution, type PlaySource } from "../lib/ipc";
   import { creditRole } from "../lib/format";
   import { t } from "../lib/i18n.svelte";
@@ -7,6 +6,7 @@
   import { pushToast } from "../lib/stores/toasts.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import TrackList from "../components/TrackList.svelte";
+  import { latestRequest } from "../lib/requests";
 
   // Tracks where a person is credited (gitea#429), in batches of 200: the service counts
   // thousands for a prolific composer. Playing a track sets the loaded tracks as the context.
@@ -19,13 +19,12 @@
   let error = $state<string | null>(null);
   let loadingMore = $state(false);
 
-  /** Page closed: `id` keeps its last value, and no message may come out of it. */
-  let closed = false;
-  onDestroy(() => (closed = true));
-  const left = (target: number) => closed || target !== id;
+  /** The first batch and the next ones: only for the person shown, and nothing once closed. */
+  const requests = latestRequest();
 
   $effect(() => {
     const target = id;
+    const stale = requests.start();
     artist = null;
     contributions = [];
     nextOffset = null;
@@ -34,30 +33,31 @@
     commands
       .contributor(target, 0)
       .then((p) => {
-        if (left(target)) return;
+        if (stale()) return;
         artist = p.artist;
         total = p.total;
         contributions = p.tracks;
         nextOffset = p.nextOffset;
       })
       .catch((e) => {
-        if (!left(target)) error = String(e);
+        if (!stale()) error = String(e);
       });
+    return requests.cancel;
   });
 
   async function more() {
     if (nextOffset === null || loadingMore) return;
-    const target = id;
+    const stale = requests.start();
     loadingMore = true;
     try {
-      const p = await commands.contributor(target, nextOffset);
-      if (left(target)) return;
+      const p = await commands.contributor(id, nextOffset);
+      if (stale()) return;
       contributions = [...contributions, ...p.tracks];
       nextOffset = p.nextOffset;
     } catch (e) {
-      if (!left(target)) pushToast({ level: "error", message: String(e) });
+      if (!stale()) pushToast({ level: "error", message: String(e) });
     } finally {
-      if (!left(target)) loadingMore = false;
+      if (!stale()) loadingMore = false;
     }
   }
 

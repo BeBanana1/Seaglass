@@ -9,6 +9,7 @@
   import { pushToast } from "../lib/stores/toasts.svelte";
   import EqualizerImport from "./equalizer/EqualizerImport.svelte";
   import EqualizerProfile from "./equalizer/EqualizerProfile.svelte";
+  import SettingSwitch from "./SettingSwitch.svelte";
 
   let {
     settings,
@@ -90,23 +91,13 @@
 </script>
 
 <div class="eq-settings">
-  <label class="setting-row">
-    <span class="text">
-      <span class="setting-label">{t.equalizer.enable}</span>
-      <span class="hint">{t.equalizer.enableHint}</span>
-    </span>
-    <button
-      class="setting-switch"
-      class:on={settings.enabled}
-      role="switch"
-      aria-checked={settings.enabled}
-      aria-label={t.equalizer.enable}
-      {disabled}
-      onclick={toggle}
-    >
-      <span class="knob"></span>
-    </button>
-  </label>
+  <SettingSwitch
+    label={t.equalizer.enable}
+    hint={t.equalizer.enableHint}
+    on={settings.enabled}
+    {disabled}
+    onclick={toggle}
+  />
 
   <div class="eq-toolbar">
     {#if settings.profiles.length}
@@ -159,29 +150,11 @@
     gap: 10px;
   }
 
-  .setting-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px 24px;
-    max-width: 640px;
-    padding: 12px 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg-raised);
-  }
-
-  .text,
   .field {
     display: flex;
     flex-direction: column;
     gap: 4px;
     min-width: 0;
-  }
-
-  .setting-label {
-    font-weight: 500;
   }
 
   .hint {
@@ -228,43 +201,5 @@
   .eq-button:disabled {
     opacity: 0.5;
     cursor: default;
-  }
-
-  /* Switch reused from Settings: the themes already style it by its class name. */
-  .setting-switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 40px;
-    height: 22px;
-    border-radius: 999px;
-    background: var(--bg-hover);
-    box-shadow: inset 0 0 0 1px var(--border);
-    transition: background var(--motion-fast);
-  }
-
-  .setting-switch .knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--text-muted);
-    transition:
-      transform var(--motion-fast),
-      background var(--motion-fast);
-  }
-
-  .setting-switch.on {
-    background: var(--accent);
-  }
-
-  .setting-switch.on .knob {
-    transform: translateX(18px);
-    background: var(--accent-contrast);
-  }
-
-  .setting-switch:disabled {
-    opacity: 0.6;
   }
 </style>

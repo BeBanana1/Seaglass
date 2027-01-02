@@ -32,11 +32,41 @@ function noFixtures(): Plugin {
   };
 }
 
+/** The styles of every component in one file, then the themes': at equal specificity the last one
+ *  wins, and it has to be the theme (docs/themes.md, "Cascade"). A build that no longer does it
+ *  fails, rather than shipping themes half applied. Any other stylesheet fails it too: that of a
+ *  view loaded on demand would be added after the themes. */
+function styleOrder(): Plugin {
+  const expected = "components, themes";
+  // `name-hash.css`, with a hash of 8 characters that may itself hold a dash.
+  const nameOf = (path: string) => path.replace(/^.*\//, "").replace(/-.{8}\.css$/, "");
+  return {
+    name: "seaglass-style-order",
+    apply: "build",
+    enforce: "post",
+    writeBundle(_, bundle) {
+      const files = Object.keys(bundle).filter((file) => file.endsWith(".css"));
+      const emitted = files.map(nameOf).sort().join(", ");
+      const page = bundle["index.html"];
+      const html = page?.type === "asset" ? String(page.source) : "";
+      const links = [...html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*>/g)].map(
+        ([link]) => /href="([^"]+)"/.exec(link)?.[1] ?? link,
+      );
+      const linked = links.map(nameOf).join(", ");
+      if (emitted !== expected || linked !== expected || files.length !== links.length) {
+        throw new Error(
+          `Stylesheets: expected "${expected}", built ${files.join(", ")}, in index.html ${links.join(", ")}`,
+        );
+      }
+    },
+  };
+}
+
 // Options suited to `tauri dev`: fixed port, no console clearing, src-tauri ignored.
 export default defineConfig(({ mode }) => {
   const demo = mode === "demo";
   return {
-    plugins: [svelte(), ...(demo ? [noFixtures()] : [])],
+    plugins: [svelte(), styleOrder(), ...(demo ? [noFixtures()] : [])],
     define: { __APP_VERSION__: JSON.stringify(version), __DEMO__: JSON.stringify(demo) },
     clearScreen: false,
     server: {
@@ -50,12 +80,19 @@ export default defineConfig(({ mode }) => {
       target: "es2022",
       // The demo is served under `img-src 'self'`: the covers stay files, never `data:`.
       ...(demo ? { assetsInlineLimit: 0 } : {}),
-      // Svelte runtime and Tauri API in their own file (gitea#443): the app alone went past Vite's
-      // 500 kB warning. No lazy loading of the views: their CSS would come after
-      // `themes/*.css` and break the theme cascade (docs/themes.md).
       rolldownOptions: {
         output: {
-          codeSplitting: { groups: [{ name: "vendor", test: /node_modules/ }] },
+          codeSplitting: {
+            groups: [
+              // Svelte runtime and Tauri API in their own file (gitea#443).
+              { name: "vendor", test: /node_modules/ },
+              // Views loaded on demand (#544, `app/lazyViews.svelte.ts`): their code only. The styles
+              // of every component stay together in a file loaded at startup, before the one of the
+              // themes: after it, they would win over the themes (docs/themes.md, "Cascade").
+              { name: "components", test: /\.svelte\?.*type=style/ },
+              { name: "themes", test: /\/src\/(app|controls|themes\/[^/]+)\.css$/ },
+            ],
+          },
         },
       },
     },

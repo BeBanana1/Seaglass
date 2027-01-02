@@ -6,6 +6,7 @@
   import TrackList from "../components/TrackList.svelte";
   import { platform } from "../lib/platform.svelte";
   import { openRewind, YEARLY_MIX } from "../lib/rewind";
+  import { latestRequest } from "../lib/requests";
 
   /** A mix from the service, or the radio of a track or an artist: same presentation. */
   type Source = { mix: string } | { seed: RadioSeed; id: number };
@@ -51,16 +52,17 @@
     };
   }
 
+  const requests = latestRequest();
   $effect(() => {
-    let left = false;
+    const stale = requests.start();
     view = null;
     error = null;
     load(source)
-      .then((v) => !left && (view = v))
+      .then((v) => !stale() && (view = v))
       .catch((e) => {
-        if (!left) error = String(e);
+        if (!stale()) error = String(e);
       });
-    return () => (left = true);
+    return requests.cancel;
   });
 
   const playSource = $derived<PlaySource | undefined>(

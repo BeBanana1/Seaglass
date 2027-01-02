@@ -13,6 +13,7 @@
   import TrackList from "../components/TrackList.svelte";
   import AlbumCredits from "../components/AlbumCredits.svelte";
   import CardGrid from "../components/CardGrid.svelte";
+  import { latestRequest } from "../lib/requests";
 
   /** `track`: title to highlight (pasted link, gitea#203). */
   let { id, track }: { id: number; track?: number } = $props();
@@ -24,10 +25,11 @@
   /** Other versions and other albums by the artist (gitea#350), requested after the page is shown. */
   let related = $state<AlbumRelated | null>(null);
 
+  const requests = latestRequest();
   $effect(() => {
     const target = id;
     // Another album, or the page left: nothing more is asked for this one.
-    let left = false;
+    const stale = requests.start();
     page = null;
     error = null;
     twin = null;
@@ -35,29 +37,29 @@
     commands
       .album(target)
       .then((p) => {
-        if (left) return;
+        if (stale()) return;
         page = p;
         commands
           .albumRelated(target)
-          .then((r) => !left && (related = r))
+          .then((r) => !stale() && (related = r))
           // Optional rows: absent on error (logged on the Rust side).
           .catch((e) => {
-            if (!left) console.warn("other versions:", e);
+            if (!stale()) console.warn("other versions:", e);
           });
         if (!p.album.hires) {
           commands
             .hiresTwinAlbum(target)
-            .then((found) => !left && (twin = found))
+            .then((found) => !stale() && (twin = found))
             // Just a suggestion: an error blocks nothing, it stays in the logs.
             .catch((e) => {
-              if (!left) console.warn("hi-res album:", e);
+              if (!stale()) console.warn("hi-res album:", e);
             });
         }
       })
       .catch((e) => {
-        if (!left) error = String(e);
+        if (!stale()) error = String(e);
       });
-    return () => (left = true);
+    return requests.cancel;
   });
 
   const asItems = (albums: AlbumSummary[]): MediaItem[] =>

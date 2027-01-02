@@ -9,6 +9,7 @@
   import ChangelogList from "../../components/ChangelogList.svelte";
   import CreditsRoll from "../../components/CreditsRoll.svelte";
   import { fail, type SettingsState } from "./state.svelte";
+  import SettingSwitch from "../../components/SettingSwitch.svelte";
 
   let { s, onLogout }: { s: SettingsState; onLogout?: () => void } = $props();
 
@@ -103,22 +104,12 @@
   <!-- gitea#452: nothing to check without a built-in server; periodic check can be turned off. -->
   {#if updateServer !== null}
     {#if !desktop || updatesAvailable}
-      <label class="setting-row">
-        <span class="text">
-          <span class="setting-label">{t.settings.autoUpdates}</span>
-          <span class="hint">{t.settings.autoUpdatesHint(updateServer)}</span>
-        </span>
-        <button
-          class="setting-switch"
-          class:on={ui.settings.autoUpdates}
-          role="switch"
-          aria-checked={ui.settings.autoUpdates}
-          aria-label={t.settings.autoUpdates}
-          onclick={() => setUiToggle("autoUpdates", !ui.settings.autoUpdates).catch(fail)}
-        >
-          <span class="knob"></span>
-        </button>
-      </label>
+      <SettingSwitch
+        label={t.settings.autoUpdates}
+        hint={t.settings.autoUpdatesHint(updateServer)}
+        on={ui.settings.autoUpdates}
+        onclick={() => setUiToggle("autoUpdates", !ui.settings.autoUpdates).catch(fail)}
+      />
     {/if}
     <div class="setting-row">
       <span class="text">
@@ -206,39 +197,6 @@
     overflow-wrap: anywhere;
   }
 
-  .setting-switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 40px;
-    height: 22px;
-    border-radius: 999px;
-    background: var(--bg-hover);
-    box-shadow: inset 0 0 0 1px var(--border);
-    transition: background var(--motion-fast);
-  }
-
-  .setting-switch .knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--text-muted);
-    transition:
-      transform var(--motion-fast),
-      background var(--motion-fast);
-  }
-
-  .setting-switch.on {
-    background: var(--accent);
-  }
-
-  .setting-switch.on .knob {
-    transform: translateX(18px);
-    background: var(--accent-contrast);
-  }
-
   .update-check {
     flex-shrink: 0;
     padding: 6px 14px;
@@ -293,8 +251,6 @@
 
   /* Studio: sharp corners. Atelier: barely rounded corners, no background. */
   :global([data-theme="studio"]) .setting-row,
-  :global([data-theme="studio"]) .setting-switch,
-  :global([data-theme="studio"]) .setting-switch .knob,
   :global([data-theme="studio"]) .update-check {
     border-radius: 0;
   }
