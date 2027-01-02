@@ -1,1 +1,92 @@
-[]
+[
+  {
+    "version": "0.10.0",
+    "highlights": [
+      {
+        "platforms": ["desktop"],
+        "icon": "eye",
+        "action": "go.settings.display",
+        "en": {
+          "title": "Compact lists and display comfort",
+          "text": "Fit more tracks on screen with compact rows, choose the size of the lyrics in “Now playing”, and hide player bar buttons you do not use, all in Settings › Display.",
+          "button": "Open Display settings"
+        },
+        "fr": {
+          "title": "Listes compactes et confort d'affichage",
+          "text": "Affichez plus de titres à l'écran avec les lignes compactes, ajustez la taille des paroles dans « En lecture » et masquez les boutons inutiles de la barre, dans Réglages › Affichage.",
+          "button": "Réglages d'affichage"
+        }
+      },
+      {
+        "platforms": ["android"],
+        "icon": "car",
+        "en": {
+          "title": "Richer Android Auto browsing",
+          "text": "Android Auto now adds Mixes and Recent tabs, lets you browse inside your albums, artists and playlists, and supports search and voice playback from the car."
+        },
+        "fr": {
+          "title": "Android Auto plus complet",
+          "text": "Android Auto ajoute les onglets Mixes et Récents, permet de parcourir vos albums, artistes et playlists, et prend en charge la recherche et la lecture vocale en voiture."
+        }
+      },
+      {
+        "platforms": ["android"],
+        "icon": "volume",
+        "action": "go.settings.playback",
+        "en": {
+          "title": "Bit-perfect USB DAC output",
+          "text": "On Android 14 and later, send the stream straight to a compatible USB DAC without mixing or resampling. Turn it on in Settings › Playback; speakers and Bluetooth stay untouched.",
+          "button": "Open Playback settings"
+        },
+        "fr": {
+          "title": "Sortie bit-perfect sur DAC USB",
+          "text": "Sur Android 14 et plus, envoyez le flux sans mixage ni rééchantillonnage vers un DAC USB compatible. Activez-la dans Réglages › Lecture ; les haut-parleurs et le Bluetooth ne changent pas.",
+          "button": "Réglages de lecture"
+        }
+      },
+      {
+        "icon": "edit",
+        "action": "go.settings.themes",
+        "en": {
+          "title": "Make each theme yours",
+          "text": "Pick each theme's play button and sliders (wave, console, dots…), icon weight, cover accent, and “Now playing” background or cover shape (square, round, vinyl). It is all in Settings › Themes.",
+          "button": "Customize a theme"
+        },
+        "fr": {
+          "title": "Personnalisez chaque thème",
+          "text": "Choisissez par thème les commandes (onde, console, points…), les icônes, l'accent issu de la pochette, et le fond ou la forme de la pochette (carré, rond, vinyle) dans « En lecture ». Tout est dans Réglages › Thèmes.",
+          "button": "Personnaliser un thème"
+        }
+      },
+      {
+        "theme": "estampe-dark",
+        "action": "go.settings.themes",
+        "en": {
+          "title": "Themes by day and by night",
+          "text": "Fifteen more themes now come in both light and dark, and Seaglass can switch from one to the other with your device. Each theme also keeps its own settings. It is all in the new tab, Settings › Themes.",
+          "button": "Choose a theme"
+        },
+        "fr": {
+          "title": "Des thèmes de jour comme de nuit",
+          "text": "Quinze thèmes de plus existent en clair et en sombre, et Seaglass peut passer de l'un à l'autre avec votre appareil. Chaque thème garde aussi ses propres réglages. Tout est dans le nouvel onglet Réglages › Thèmes.",
+          "button": "Choisir un thème"
+        }
+      },
+      {
+        "platforms": ["desktop"],
+        "icon": "pin",
+        "action": "go.library",
+        "en": {
+          "title": "Pin by drag and drop",
+          "text": "Drag an album, a playlist or a mix onto “Pinned” in the sidebar, and drop it where you want it. Your pins can be reordered the same way.",
+          "button": "Open your library"
+        },
+        "fr": {
+          "title": "Épinglez par glisser-déposer",
+          "text": "Glissez un album, une playlist ou un mix sur « Épinglés » dans la barre latérale, et déposez-le où vous voulez. Vos épingles se réordonnent de la même façon.",
+          "button": "Ouvrir la bibliothèque"
+        }
+      }
+    ]
+  }
+]

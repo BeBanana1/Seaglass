@@ -1,1 +1,0 @@
-- An accent color you choose can now be read in every theme: where it is text or an icon (title of the current track, liked heart, badges), it is darkened in light themes, or lightened in dark ones, just enough. Buttons, progress bars and switches keep the exact color (#520).

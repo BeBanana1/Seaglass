@@ -1,1 +1,0 @@
-- Desktop: “New code” also changes the address of this computer on the relay: a phone linked before can no longer send it anything from away. Away from home, that phone now says that the computer is unreachable until it is linked again.

@@ -1,2 +1,0 @@
-- Android: add optional bit-perfect USB DAC output on Android 14+ using `AudioMixerAttributes` (toggled in Settings › Playback; ReplayGain is suspended only while a compatible USB DAC is active) (#549).
-- Android: extend Android Auto with Mixes and Recent tabs, browsable albums/artists/playlists, and search / voice playback (`onSearch`) (#549).

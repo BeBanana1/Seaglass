@@ -1,1 +1,0 @@
-- Six more themes have both a light and a dark variant: Seaglass, Art Deco and Cassette in light, Surrealism, Solarpunk and Desert in dark. Choose Light or Dark in Settings › Themes (#513).

@@ -1,1 +1,0 @@
-- The icon of the play button stays readable whatever the accent color, chosen or taken from the cover, in Midnight, Showing and Seaglass (#565).

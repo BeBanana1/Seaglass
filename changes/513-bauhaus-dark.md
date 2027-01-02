@@ -1,1 +1,0 @@
-- Bauhaus has a dark variant, on black paper with cream rules: choose Light or Dark in Settings › Themes (#513).

@@ -1,2 +1,0 @@
-- macOS: with "System default" as the audio output, the signal path shows the name of the device in use and follows it when you choose another one in macOS. Pausing when a device is unplugged and separate settings for each device now work there too (#547).
-- macOS: music also plays when the system's temporary folder has a very long path (#547).

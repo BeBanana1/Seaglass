@@ -1,1 +1,0 @@
-- chore: Linux: `field-offset` 0.3.8 (the version in use was withdrawn by its author); the credential backend of Windows is only asked for on Windows; the Gradle archive is checked against its SHA-256, and the Android plugin is compiled against Android 17 like the app (#541).
