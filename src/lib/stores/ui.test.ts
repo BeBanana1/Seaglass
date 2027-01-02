@@ -187,6 +187,47 @@ describe("settings that could not be read at launch (#350)", () => {
     expect(mocks.setUiSettings).toHaveBeenLastCalledWith(all);
     expect(ui.settings).toEqual(all);
   });
+
+  it("keep the saved theme when only the mode is chosen (#513)", async () => {
+    ui.settings = { ...ui.settings, theme: "seaglass", themeMode: null };
+    const saved: UiSettings = { ...ui.settings, theme: "studio" };
+    mocks.uiSettings.mockRejectedValueOnce("locked");
+    await initUi();
+    mocks.uiSettings.mockResolvedValueOnce(saved);
+    await setThemeMode("light");
+    expect(sent(0)).toMatchObject({ theme: "studio-light", themeMode: "light" });
+    expect(ui.settings.theme).toBe("studio-light");
+  });
+
+  it("are what goes to every theme, and what comes back (#513)", async () => {
+    const common = { barSignalPath: "theme", showNextTrack: false, sidebarCover: false } as const;
+    ui.settings = {
+      ...ui.settings,
+      ...common,
+      theme: "seaglass",
+      themeMode: null,
+      themeOptions: {},
+    };
+    const saved: UiSettings = {
+      ...ui.settings,
+      theme: "studio",
+      sidebarCover: true,
+      themeOptions: { studio: { ...common, showNextTrack: true }, riso: { ...common } },
+    };
+    mocks.uiSettings.mockRejectedValueOnce("locked");
+    await initUi();
+
+    // Still unreadable: nothing is saved.
+    mocks.uiSettings.mockRejectedValueOnce("locked");
+    await expect(applyOptionsToAll()).rejects.toBe("locked");
+    expect(mocks.setUiSettings).not.toHaveBeenCalled();
+
+    mocks.uiSettings.mockResolvedValueOnce(saved);
+    const undo = await applyOptionsToAll();
+    expect(sent(0)).toEqual({ ...saved, ...common, showNextTrack: true, themeOptions: {} });
+    await undo();
+    expect(sent(1)).toEqual(saved);
+  });
 });
 
 describe("choices a theme keeps for itself (#513)", () => {

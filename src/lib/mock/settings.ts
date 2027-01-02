@@ -97,12 +97,13 @@ export let ui: UiSettings = {
 
 /** Website demo (#28): the appearance choices are kept between visits, in the browser. */
 const DEMO_UI_KEY = "seaglass-demo-ui";
-/** Each with its URL parameter, which wins over the choice kept. */
-const DEMO_UI_FIELDS = [
+/** Each with its URL parameters, which win over the choice kept. */
+const DEMO_UI_FIELDS: [keyof UiSettings, ...string[]][] = [
   ["theme", "theme"],
-  // With the theme: a mode kept would show another one than the address asks for.
-  ["themeMode", "theme"],
-  ["themeOptions", "theme"],
+  // A mode kept would show the other variant of the theme asked for.
+  ["themeMode", "mode", "theme"],
+  // The choices of a theme hide the common ones, which these parameters set.
+  ["themeOptions", "nexttrack", "sidebarcover", "barsignal"],
   ["accents", "accent"],
   ["favoriteThemes", "favorites"],
   ["language", "lang"],
@@ -113,12 +114,13 @@ const DEMO_UI_FIELDS = [
   ["lyricsCaption", "lyricscaption"],
   ["barSignalPath", "barsignal"],
   ["libraryTree", "tree"],
-] as const;
+];
 if (__DEMO__) {
   try {
     const saved = JSON.parse(localStorage.getItem(DEMO_UI_KEY) ?? "{}") as Partial<UiSettings>;
-    for (const [field, param] of DEMO_UI_FIELDS) {
-      if (saved[field] !== undefined && !params.has(param)) ui = { ...ui, [field]: saved[field] };
+    for (const [field, ...names] of DEMO_UI_FIELDS) {
+      const asked = names.some((name) => params.has(name));
+      if (saved[field] !== undefined && !asked) ui = { ...ui, [field]: saved[field] };
     }
   } catch {
     // Storage blocked or unreadable: the defaults stay.

@@ -6,7 +6,8 @@
 
   let page = $state<HTMLElement>();
   let width = $state(0);
-  /** Height of the page's scroll area: the panel that stays on screen must fit in it. */
+  /** Height of the page's scroll area: the panel that stays on screen must fit in it. 0: not
+   *  measured yet. */
   let room = $state(0);
 
   /** Measured rather than left to CSS: the order of the page is also that of the Tab key. */
@@ -15,7 +16,9 @@
   $effect(() => {
     const main = page?.closest("main");
     if (!main) return;
-    const observer = new ResizeObserver(() => (room = main.clientHeight));
+    const measure = () => (room = main.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(main);
     return () => observer.disconnect();
   });
@@ -24,7 +27,9 @@
 <div class="themes-page" class:side bind:this={page} bind:clientWidth={width}>
   {#if side}
     <div><ThemePicker /></div>
-    <div class="panel-column" style:--room="{room}px"><CurrentTheme side low={room < 600} /></div>
+    <div class="panel-column" style:--room={room > 0 ? `${room}px` : undefined}>
+      <CurrentTheme side low={room > 0 && room < 600} />
+    </div>
   {:else}
     <CurrentTheme />
     <div><ThemePicker /></div>
@@ -47,7 +52,7 @@
   .panel-column {
     position: sticky;
     top: 16px;
-    max-height: calc(var(--room) - 32px);
+    max-height: calc(var(--room, 100vh) - 32px);
     overflow-y: auto;
   }
 </style>

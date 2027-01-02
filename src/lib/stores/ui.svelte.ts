@@ -262,7 +262,9 @@ export function setTheme(theme: Theme) {
 export async function setThemeMode(themeMode: ThemeMode) {
   if (themeMode === ui.settings.themeMode) return;
   const theme = themeInMode({ theme: ui.settings.theme, themeMode }, ui.systemDark);
-  await updateUiSettings({ theme, themeMode }, apply);
+  // A theme that stays is not a change: it would replace the saved one, not read at launch (#350).
+  const change = theme === ui.settings.theme ? { themeMode } : { theme, themeMode };
+  await updateUiSettings(change, apply);
 }
 
 /** What the gallery is showing: light or dark, the device's mode included. */
@@ -289,6 +291,8 @@ export async function setThemeOptions(change: Partial<ThemeOptions>) {
 
 /** Gives the choices of the theme in use to every theme, and returns what undoes it. */
 export async function applyOptionsToAll(): Promise<() => Promise<void>> {
+  // Settings not read at launch (#350): the defaults are neither what to copy nor what to go back to.
+  await serializeUiSave(readAgain);
   const { themeOptions: own, barSignalPath, showNextTrack, sidebarCover } = ui.settings;
   await updateUiSettings({ ...themeOptions(), themeOptions: {} });
   return () => updateUiSettings({ themeOptions: own, barSignalPath, showNextTrack, sidebarCover });
