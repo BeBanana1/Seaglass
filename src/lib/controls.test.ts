@@ -58,6 +58,32 @@ function unguarded(css: string, part: RegExp): string[] {
     .filter((s) => s.includes("[data-theme=") && part.test(s) && !GUARD.test(s));
 }
 
+/** Rules that lay the color of what goes on the accent on `--text` instead. */
+const mismatched = (css: string) =>
+  [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(
+      ([, , body]) =>
+        /(?:^|[\s;])color:\s*var\(--accent-contrast\)/.test(body) &&
+        /(?:^|[\s;])background(?:-color)?:\s*var\(--text\)/.test(body),
+    )
+    .map(([, selector]) => selector.trim());
+
+describe("color of the icon on a button (#565)", () => {
+  it("sees the color made for the accent on the color of the text", () => {
+    const rule = (color: string, background: string) =>
+      `.play { color: var(${color}); background: var(${background}); }`;
+    expect(mismatched(rule("--accent-contrast", "--text"))).toEqual([".play"]);
+    expect(mismatched(rule("--accent-contrast", "--accent"))).toEqual([]);
+    expect(mismatched(rule("--bg", "--text"))).toEqual([]);
+  });
+
+  it("goes with its background everywhere", () => {
+    expect(
+      Object.entries(sources).flatMap(([file, css]) => mismatched(css).map((s) => `${file}: ${s}`)),
+    ).toEqual([]);
+  });
+});
+
 describe("play button and sliders of the themes (#527)", () => {
   const forgotten = (rule: string) =>
     unguarded(`:root[data-theme="noir"]${rule} { color: red }`, THEMED).length;
