@@ -212,10 +212,11 @@
     padding: 2px 8px;
     font-size: calc(16px * var(--lyrics-scale, 1));
     line-height: 1.5;
+    overflow-wrap: break-word;
   }
 
   .lyrics-plain.gap {
-    height: 14px;
+    height: calc(14px * var(--lyrics-scale, 1));
   }
 
   .lyrics-empty {

@@ -104,7 +104,8 @@ export let ui: UiSettings = {
   // `?hidebuttons=suggestions,sleepTimer,miniPlayer`: taken out of the player bar (#529).
   trackRows: (params.get("rows") as UiSettings["trackRows"]) ?? "normal",
   lyricsSize: (params.get("lyricssize") as UiSettings["lyricsSize"]) ?? "normal",
-  hiddenBarButtons: (params.get("hidebuttons")?.split(",") ?? []) as UiSettings["hiddenBarButtons"],
+  hiddenBarButtons: (params.get("hidebuttons")?.split(",").filter(Boolean) ??
+    []) as UiSettings["hiddenBarButtons"],
 };
 
 /** Website demo (#28): the appearance choices are kept between visits, in the browser. */

@@ -238,8 +238,10 @@
               </button>{:else}<span>{artist.name}</span>{/if}{/each}{/if}
       </span>{/if}
     {#if addedBy}<span class="added-by">{t.jam.addedBy(addedBy)}</span>{/if}
-    {#if note}<span class="note">
-        {#if noteIcon}<Icon name={noteIcon} size={12} filled />{/if}{note}
+    {#if note}<span class="note" title={note}>
+        {#if noteIcon}<Icon name={noteIcon} size={12} filled />{/if}<span class="note-text">
+          {note}
+        </span>
       </span>{/if}
   </div>
   {#if !compact && !platform.mobile}
@@ -584,14 +586,55 @@
     gap: 10px;
   }
 
-  /* Too long together, the artists give way first. */
-  :global(:root[data-track-rows="compact"]) .row:is(:not(.compact), .no-cover) .main > .sub {
-    flex-shrink: 3;
+  /* Too long together: the title keeps the larger share, and the artists always have some. Shares
+     rather than `flex-shrink`, which took the whole width of a short name next to a long title. */
+  :global(:root[data-track-rows="compact"])
+    .row:is(:not(.compact), .no-cover)
+    .main
+    > .title:has(+ .sub) {
+    flex: none;
+    max-width: 70%;
+  }
+
+  :global(:root[data-track-rows="compact"])
+    .row:is(:not(.compact), .no-cover)
+    .main:has(> .note)
+    > .title:has(+ .sub) {
+    max-width: 50%;
+  }
+
+  :global(:root[data-track-rows="compact"])
+    .row:is(:not(.compact), .no-cover)
+    .main:has(> .note)
+    > .sub {
+    flex: none;
+    max-width: 30%;
+  }
+
+  /* No room for three texts (narrow window, queue open): the note is what its page is about, the
+     artists are still in the menu. */
+  :global(:root[data-track-rows="compact"]) .row:is(:not(.compact), .no-cover) .main:has(> .note) {
+    container: noted / inline-size;
+  }
+
+  @container noted (max-width: 260px) {
+    :global(:root[data-track-rows="compact"])
+      .row:is(:not(.compact), .no-cover)
+      .main:has(> .note)
+      > .sub {
+      display: none;
+    }
+  }
+
+  /* The roles of a credit can be long: one line, whole in the tooltip. */
+  :global(:root[data-track-rows="compact"]) .row:is(:not(.compact), .no-cover) .main > .note {
     min-width: 0;
   }
 
-  :global(:root[data-track-rows="compact"]) .row:is(:not(.compact), .no-cover) .main > .note {
-    flex: none;
+  :global(:root[data-track-rows="compact"]) .row:is(:not(.compact), .no-cover) .main .note-text {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   :global(:root[data-track-rows="compact"]) .row:not(.compact) .cover :global(.now-bars) {
