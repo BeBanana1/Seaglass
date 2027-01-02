@@ -199,6 +199,17 @@ describe("settings that could not be read at launch (#350)", () => {
     expect(ui.settings.theme).toBe("studio-light");
   });
 
+  it("go back to the saved theme when the mode is then refused (#513)", async () => {
+    ui.settings = { ...ui.settings, theme: "seaglass", themeMode: null };
+    const saved: UiSettings = { ...ui.settings, theme: "studio" };
+    mocks.uiSettings.mockRejectedValueOnce("locked");
+    await initUi();
+    mocks.uiSettings.mockResolvedValueOnce(saved);
+    mocks.setUiSettings.mockRejectedValueOnce("full");
+    await expect(setThemeMode("light")).rejects.toBe("full");
+    expect(ui.settings).toMatchObject({ theme: "studio", themeMode: null });
+  });
+
   it("are what goes to every theme, and what comes back (#513)", async () => {
     const common = { barSignalPath: "theme", showNextTrack: false, sidebarCover: false } as const;
     ui.settings = {

@@ -374,7 +374,7 @@
   --su-shade: 6 3 16;
   --su-wash: 70 58 102;
   --su-paper: #2c2344;
-  --su-page: oklch(0.3 0.045 var(--no-hue));
+  --su-page: oklch(0.3 0.045 295);
   --su-ink: #eadff8;
   --su-groove: rgb(234 223 248 / 0.18);
   --su-heart: #ffa3c0;
@@ -467,7 +467,7 @@
   --sol-shoot: rgb(58 92 64 / 0.6);
   --sol-glass: rgb(32 56 40 / 0.94);
   --sol-glass-low: #1a3022;
-  --sol-hero: oklch(0.34 0.04 var(--no-hue));
+  --sol-hero: oklch(0.34 0.04 154);
   --sol-hero-low: #1f3a29;
   --sol-hero-tint: 12%;
   --sol-flower: #ff9f7a;
@@ -1302,6 +1302,8 @@
   --cs-shine: rgb(241 227 196 / 0.1);
   --cs-front: linear-gradient(#3d2c20, #2e2117);
   --cs-played: var(--accent);
+  /* Lit top edge of the play key. */
+  --cs-key-lit: var(--accent-strong);
   --cs-grain: 0.7;
   --cs-groove: var(--cs-window);
 }
@@ -1314,6 +1316,7 @@
   --cs-front: linear-gradient(#f8f0dc, #ecdfc2);
   /* On the tape window, dark in both variants. */
   --cs-played: color-mix(in oklab, var(--accent) 45%, #ffd3a0);
+  --cs-key-lit: color-mix(in oklab, var(--accent) 82%, white);
   --cs-grain: 0.14;
   --cs-groove: rgb(84 54 26 / 0.28);
   --bg: #dfc59d;

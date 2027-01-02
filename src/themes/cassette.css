@@ -63,7 +63,7 @@
 :root[data-theme="cassette"] .transport .play {
   border-radius: 4px;
   color: var(--accent-contrast);
-  background: linear-gradient(var(--accent-strong), var(--accent) 40%);
+  background: linear-gradient(var(--cs-key-lit), var(--accent) 40%);
   box-shadow:
     0 3px 0 color-mix(in srgb, var(--accent) 45%, black),
     inset 0 1px 0 rgb(255 255 255 / 0.35);

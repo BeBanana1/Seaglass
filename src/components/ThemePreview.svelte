@@ -855,7 +855,7 @@
   }
 
   .cassette-light .l {
-    background: #85330a;
+    background: #7a2d07;
   }
 
   /* Velvet curtains on the edges, dark room. */
