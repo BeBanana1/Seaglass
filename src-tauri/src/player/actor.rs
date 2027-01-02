@@ -1,6 +1,6 @@
 //! Player actor: the only task that owns the queue, `PlayerState` and the playback engine.
 //! Commands are in `command.rs` and routed by `dispatch.rs`; the engine window (gapless,
-//! errors) is handled in `playback.rs`.
+//! errors) is handled in `playback.rs` and `resolve.rs`.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -13,7 +13,7 @@ use tokio::sync::mpsc;
 
 use super::blind::BlindTest;
 use super::emit::Outlet;
-use super::eq::Equalizer;
+use super::equalizer::Equalizer;
 use super::exclusive::ExclusiveSupport;
 use super::listen::ListenTracker;
 use super::network::NetworkRetry;

@@ -9,9 +9,8 @@ use super::super::api::API_V1;
 use super::super::cleanup::ops;
 use super::super::models::{ListOp, TrackId};
 use super::super::{TidalClient, TidalError};
+use super::etag::STALE_DELAY;
 use super::lost::{Answer, Failed, Left, Stopped, answer};
-// `retry_stale!` uses the last three.
-use super::{STALE_ATTEMPTS, STALE_DELAY, stale_to_conflict};
 
 /// A replacement, and the changes it is made of.
 #[derive(Debug, Clone, Copy)]

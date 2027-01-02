@@ -1,0 +1,2 @@
+- chore: the largest Rust modules are split by responsibility (command list, themes, stream resolution, equalizer, playlist ETags, Pushkin messages, "Save for later" list), without a change of behavior (#546).
+- chore: Android: the update check and the APK download share one HTTP client (#546).

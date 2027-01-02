@@ -184,7 +184,7 @@ pub use android::*;
 
 #[cfg(target_os = "android")]
 mod android {
-    use std::sync::Mutex;
+    use std::sync::{Mutex, OnceLock};
     use std::time::Duration;
 
     use sha2::{Digest, Sha256};
@@ -223,13 +223,20 @@ mod android {
         app.package_info().version.to_string()
     }
 
-    fn http() -> Result<reqwest::Client, String> {
-        reqwest::Client::builder()
+    /// One client for the checks and the download (#546). A failed construction is not kept: the
+    /// next check tries again.
+    fn http() -> Result<&'static reqwest::Client, String> {
+        static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+        if let Some(client) = CLIENT.get() {
+            return Ok(client);
+        }
+        let client = reqwest::Client::builder()
             .https_only(true)
             .connect_timeout(Duration::from_secs(15))
             .read_timeout(Duration::from_secs(30))
             .build()
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?;
+        Ok(CLIENT.get_or_init(|| client))
     }
 
     pub fn spawn(app: AppHandle) {

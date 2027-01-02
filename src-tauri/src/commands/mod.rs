@@ -15,6 +15,7 @@ pub mod export;
 pub mod feed;
 pub mod feed_alerts;
 pub mod folders;
+pub(crate) mod handler;
 pub mod handoff;
 pub mod import;
 pub mod jam;

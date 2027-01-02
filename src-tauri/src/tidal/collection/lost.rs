@@ -10,8 +10,10 @@ use reqwest::Response;
 
 use super::super::cleanup::ops;
 use super::super::models::{ListOp, ListOpsResult, ListPlan, ListVersion, TrackId, Unsure};
-use super::super::{Result, TidalClient, TidalError, versions};
-use super::{STALE_DELAY, VERSION_ATTEMPTS, VERSION_DELAY, playlist_changed};
+use super::super::versions::{self, ATTEMPTS as VERSION_ATTEMPTS, DELAY as VERSION_DELAY};
+use super::super::{Result, TidalClient, TidalError};
+use super::etag::STALE_DELAY;
+use super::playlist_changed;
 
 /// Why a playlist change did not go through, as far as is known.
 #[derive(Debug)]
