@@ -211,6 +211,11 @@
   content: "> ";
 }
 
+/* Over the cover (#530): both come from the accent, and a bright one leaves no room between them. */
+:root[data-theme="terminal"][data-scheme="light"] .now-playing[data-background="cover"] {
+  --text-muted: var(--text);
+}
+
 :root[data-theme="terminal"] .feed-new {
   border-radius: 0;
 }
