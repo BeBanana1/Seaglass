@@ -186,7 +186,8 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    color: var(--accent-contrast);
+    /* Not `--accent-contrast`: it follows the chosen accent, not this background (#565). */
+    color: var(--bg);
     background: var(--text);
   }
 
@@ -217,6 +218,7 @@
 
   :global([data-theme="studio"]:where(:not([data-controls]))) .play {
     border-radius: 0;
+    color: var(--accent-contrast);
     background: var(--accent);
   }
 
