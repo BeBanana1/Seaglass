@@ -262,6 +262,6 @@
 }
 
 /* Secondary text over the shapes of the backdrop: a little lighter than on the panels. */
-:root[data-theme="bauhaus"][data-scheme="dark"] .now-playing {
+:root[data-theme="bauhaus"][data-scheme="dark"] .now-playing:not([data-background]) {
   --text-muted: #cfc8b9;
 }

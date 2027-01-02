@@ -172,6 +172,13 @@
   background: var(--bg-hover);
 }
 
+/* No black bar behind them on Android: over the cover, the plate of `NowPlaying.svelte` (#530). */
+:root[data-platform="android"][data-theme="seance"]
+  .now-playing[data-background="cover"]
+  :is(.close, .queue-toggle, .lyrics-toggle):not(:hover) {
+  background: var(--bg-raised);
+}
+
 :root[data-theme="seance"] .now-playing :is(.queue-toggle, .lyrics-toggle).on {
   color: var(--accent-text);
 }

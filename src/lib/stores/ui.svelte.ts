@@ -375,7 +375,9 @@ export async function applyOptionsToAll(): Promise<() => Promise<void>> {
   // Settings not read at launch (#350): the defaults are neither what to copy nor what to go back to.
   await serializeUiSave(readAgain);
   const before = { ...commonOptions(), themeOptions: ui.settings.themeOptions };
-  await updateUiSettings({ ...themeOptions(), themeOptions: {} }, apply);
+  // The background that shows (#530): one this theme does not offer stays out of sight.
+  const shown = { ...themeOptions(), nowPlayingBackground: nowPlayingBackground() };
+  await updateUiSettings({ ...shown, themeOptions: {} }, apply);
   return () => updateUiSettings(before, apply);
 }
 

@@ -344,6 +344,14 @@ describe("choices a theme keeps for itself (#513)", () => {
     await setTheme("riso-dark");
     expect(nowPlayingBackground()).toBe("plain");
   });
+
+  it("give every theme the background that shows, not one kept out of sight (#530)", async () => {
+    ui.settings = { ...ui.settings, nowPlayingBackground: "cover" };
+    const undo = await applyOptionsToAll();
+    expect(sent(0).nowPlayingBackground).toBe("theme");
+    await undo();
+    expect(sent(1).nowPlayingBackground).toBe("cover");
+  });
 });
 
 describe("comfort options (#529)", () => {

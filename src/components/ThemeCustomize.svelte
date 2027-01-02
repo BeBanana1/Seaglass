@@ -39,7 +39,10 @@
       class="customize-reset"
       aria-disabled={untouched}
       title={t.settings.customizeResetHint}
-      onclick={() => choose({ controls: "theme", icons: "theme", nowPlayingBackground: "theme" })}
+      onclick={() => {
+        if (untouched) return;
+        void choose({ controls: "theme", icons: "theme", nowPlayingBackground: "theme" });
+      }}
     >
       {t.settings.customizeReset}
     </button>

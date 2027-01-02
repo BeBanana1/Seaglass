@@ -148,10 +148,11 @@
   animation: surreal-shadow 9s steps(90) infinite alternate;
 }
 
-:root[data-theme="surreal"] .now-playing .close,
-:root[data-theme="surreal"] .now-playing .fullscreen-toggle,
-:root[data-theme="surreal"] .now-playing .queue-toggle,
-:root[data-theme="surreal"] .now-playing .lyrics-toggle {
+/* Over the cover, the plate of `NowPlaying.svelte` (#530). */
+:root[data-theme="surreal"] .now-playing:not([data-background="cover"]) .close,
+:root[data-theme="surreal"] .now-playing:not([data-background="cover"]) .fullscreen-toggle,
+:root[data-theme="surreal"] .now-playing:not([data-background="cover"]) .queue-toggle,
+:root[data-theme="surreal"] .now-playing:not([data-background="cover"]) .lyrics-toggle {
   background: var(--control-bg);
 }
 
