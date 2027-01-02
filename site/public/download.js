@@ -4,6 +4,7 @@
 // make no request to GitHub: { windows, android, linux, macos }, each the platform's manifest
 // (version, url, size, notes). A card only appears if its platform is there with an HTTPS address.
 const platforms = ["windows", "android", "linux", "macos"];
+const isFr = (document.documentElement.lang || "").toLowerCase().startsWith("fr");
 
 // The visitor's system (#48), whose card goes first. Android before Linux: its user agent says
 // "Linux" too. An iPad says it is a Mac, but has a touchscreen. ChromeOS and iOS get no card of
@@ -38,8 +39,9 @@ function show(id, m) {
   if (!href || !linkEl || !metaEl || !cardEl) return false;
   linkEl.href = href;
   const mb = Number.isFinite(m.size) && m.size > 0 ? m.size / 1048576 : 0;
-  const size = mb.toLocaleString("en", { maximumFractionDigits: 1 });
-  metaEl.textContent = `Version ${String(m.version ?? "")} · ${size} MB`;
+  const size = mb.toLocaleString(isFr ? "fr" : "en", { maximumFractionDigits: 1 });
+  const unit = isFr ? "Mo" : "MB";
+  metaEl.textContent = `Version ${String(m.version ?? "")} · ${size} ${unit}`;
   cardEl.hidden = false;
   return true;
 }
@@ -63,7 +65,9 @@ function showNotes(m) {
     list.append(item);
   }
   if (!list.childElementCount) return;
-  document.getElementById("notes-title").textContent = `What's new in ${m.version}`;
+  document.getElementById("notes-title").textContent = isFr
+    ? `Nouveautés de la version ${m.version}`
+    : `What's new in ${m.version}`;
   document.getElementById("notes-card").hidden = false;
 }
 

@@ -1,0 +1,132 @@
+---
+title: Features
+description: Overview of Seaglass features for lossless listening, library management, discovery, Jam sessions and platform integrations.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+Seaglass combines lossless playback via **mpv** (desktop) or **Media3** (Android) with a custom,
+themeable interface.
+
+## Listening and audio
+
+- **Lossless and hi-res FLAC** up to 24-bit / 192 kHz, automatically finding an album's hi-res
+  edition when available.
+- **Gapless playback**: the next track is preloaded 30 seconds before the current one ends.
+- **Connection recovery**: if the network drops, Seaglass reloads the track where it stopped
+  (retrying for about 30 seconds before pausing) instead of skipping ahead.
+- **Exclusive mode** on Windows (WASAPI) and macOS (CoreAudio): reserves the output device with no
+  system mixing or resampling. On macOS, select the output device in Settings.
+- **Live signal path**: shows the received stream format, decoding stage, output format sent to
+  your device, and how much of the track is buffered in memory.
+- **Parametric equalizer**: slider view per band or detailed filter editor (peaks, shelves, preamp),
+  named profiles, AutoEQ profile import, response curve, and per-output profiles on desktop.
+- **Audio controls**: output device selection, volume normalization, pause on headphone unplug, and
+  a sleep timer (by duration, end of track, or end of album/playlist/queue).
+- **Queue management**: original context, *Play next*, *Add to queue*, shuffle, repeat (all / one),
+  previous history, save queue as a playlist, and undo after removing tracks.
+- **State restoration**: queue, playback position and volume are restored at launch, with optional
+  automatic resume.
+- **Discovery while listening**: track radio, mixes, automatic radio at the end of the queue, and
+  optional track suggestions mixed into lists.
+- **Android quality controls**: separate quality tiers for Wi-Fi and mobile data (Low, High AAC,
+  Lossless, Max), optional downgrade on low battery, and hardware AAC offload when Dolby Atmos is
+  turned off.
+
+## Catalog and library
+
+- **Customizable home page**: reorderable sections, search-as-you-type across tracks, albums,
+  artists and playlists with search history.
+- **Full library**: playlists with folders, albums, artists, liked tracks, mixes, *Save for later*,
+  and *Played in Seaglass*.
+- **Playlist management**: create, rename, reorder, delete, and clean up duplicates or tracks
+  removed from the catalog.
+- **Playlist import**: paste a Spotify, Deezer or Apple Music playlist link to preview and import
+  matching tracks inside the app.
+- **Multi-select**: select multiple tracks to play, queue or add them to a playlist together.
+- **Lyrics and credits**: synchronized or plain lyrics, clickable credits showing other tracks a
+  person worked on, and a full-screen *Now playing* view with zoomable cover art.
+- **Content filters & releases**: optional notifications for new releases from followed artists,
+  and toggles to hide explicit content or AI-generated music (marked with an *AI* badge otherwise).
+- **Links & desktop sidebar**: open `tidal.com` links directly in the app; browse the library tree
+  and pin albums, playlists and mixes via drag and drop on desktop.
+- **Export & backup**: export your library and listening history to JSON and CSV (desktop), and
+  re-import listening history later.
+
+## Stats and discovery
+
+- **Listening stats & recap**: view activity over 7 days, 30 days, 12 months or all time, plus
+  monthly and yearly recaps.
+- **Smart playlists**: computed locally on your device — four built-in lists (*My top 50 this
+  month*, *On repeat*, *Forgotten favorites*, *Liked, never played*) plus custom smart playlists
+  built from rules (play count, not played for, liked period, followed artists, hi-res, explicit,
+  sort order and limit).
+- **Scrobbling**: optional **ListenBrainz** and **Last.fm** integration, queued offline and sent
+  once back online.
+- **Synced history**: listening history stays synchronized between your computer and linked Android
+  device.
+- **Blind test**: guess the track title or artist from 15-second clips taken from a playlist, mix,
+  album or liked tracks — solo or together with Jam guests.
+
+## Jam, handoff and remote control
+
+- **Jam sessions**: let guests add tracks from their phone browser with no app or account needed —
+  just scan a QR code. Works on your local network or online through a relay. Supports Spotify,
+  Deezer, Apple Music and YouTube Music links, skip voting, lyrics, optional volume/pause control,
+  and full host moderation (per-guest limits, album toggle, pause additions, kick).
+- **Playback handoff & remote control**: move playback between your computer and linked Android app
+  (*Resume here*, *Continue on the computer*), or control the computer's playback, queue and volume
+  (including hardware volume keys) directly from Android with end-to-end encryption.
+- **Desktop browser remote**: control desktop playback from any phone browser on the same Wi-Fi.
+
+## Interface and accessibility
+
+- **23 theme families (40 variants)**: browse them in the [theme gallery](/themes/). Each theme
+  supports its own accent color (fixed or extracted from the cover art), 4 control styles, 3 icon
+  weights, and *Now playing* background modes.
+- **Desktop comfort**: interface scaling (80 to 150 %), reduced or full animations, optional next
+  track and detailed signal path in the player bar, sidebar cover art, and live lyrics caption.
+- **Bilingual & accessible**: English and French interface, keyboard navigation, screen-reader
+  announcements, focus trapping in dialogs, and WCAG AA text contrast in every theme.
+- **Productivity**: command palette, full [keyboard shortcuts and Android gestures](/shortcuts/),
+  *What's new* summary after updates, text-based settings backup, and optional seasonal easter eggs.
+
+## Platform integrations
+
+<Tabs syncKey="platform">
+<TabItem label="Windows" icon="seti:windows">
+
+- Media keys and Windows media flyout (SMTC).
+- Taskbar thumbnail playback buttons.
+- Notification area (tray) icon and optional launch at sign-in.
+- Discord presence and optional global keyboard shortcuts.
+- Always-on-top mini player (with optional lyrics) and signed automatic updates.
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+- Media keys and Now Playing integration (Apple silicon).
+- Native menus and `⌘` keyboard shortcuts.
+- Playback continues when the window is closed.
+- Optional global keyboard shortcuts, always-on-top mini player, and signed automatic updates.
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+- Media controls through MPRIS (media keys, desktop applets, `playerctl`, KDE Connect).
+- Desktop notifications and Discord presence.
+- Optional global keyboard shortcuts, always-on-top mini player, and signed AppImage auto-updates.
+
+</TabItem>
+<TabItem label="Android" icon="mobile-android">
+
+- Media notification and session controls (headphones, car stereo, watch).
+- Android Auto support with browsable pins (requires *Unknown sources* in Android Auto developer
+  settings).
+- Home screen widget, pins as app icon shortcuts, and full-screen driving mode with large tiles.
+- Remote control of your linked computer, hardware volume key forwarding, and in-app updates.
+
+</TabItem>
+</Tabs>
+
+Local logs and crash reports stay on your device and can be copied from **Settings › Data**.

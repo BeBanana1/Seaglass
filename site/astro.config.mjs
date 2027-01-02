@@ -24,7 +24,10 @@ export default defineConfig({
       description:
         "Lossless music streaming client for Windows, macOS, Linux and Android, with bit-perfect playback.",
       defaultLocale: "root",
-      locales: { root: { label: "English", lang: "en" } },
+      locales: {
+        root: { label: "English", lang: "en" },
+        fr: { label: "Français", lang: "fr" },
+      },
       logo: { src: "./src/assets/seaglass.svg", alt: "Seaglass" },
       favicon: "/favicon.png",
       customCss: ["./src/styles/custom.css"],
@@ -39,14 +42,27 @@ export default defineConfig({
       // Pagefind needs 'wasm-unsafe-eval', which the CSP does not allow; a handful of pages
       // need no search anyway.
       pagefind: false,
+      routeMiddleware: "./src/routeData.ts",
       social: [{ icon: "github", label: "Source code", href: REPO }],
       editLink: { baseUrl: `${REPO}/edit/main/site/` },
       lastUpdated: false,
       sidebar: [
-        { label: "Download", slug: "download" },
-        { label: "Installation", slug: "install" },
+        { label: "Download", translations: { fr: "Télécharger" }, slug: "download" },
+        { label: "Installation", translations: { fr: "Installation" }, slug: "install" },
+        { label: "Features", translations: { fr: "Fonctionnalités" }, slug: "features" },
+        { label: "Themes", translations: { fr: "Thèmes" }, slug: "themes" },
+        {
+          label: "Keyboard shortcuts",
+          translations: { fr: "Raccourcis clavier" },
+          slug: "shortcuts",
+        },
+        { label: "FAQ", translations: { fr: "FAQ" }, slug: "faq" },
         // The app demo (#28): built from the app by scripts/publish-site.ps1, not a Starlight page.
-        { label: "Try it in your browser", link: "/try/" },
+        {
+          label: "Try it in your browser",
+          translations: { fr: "Essayer dans le navigateur" },
+          link: "/try/",
+        },
       ],
     }),
   ],

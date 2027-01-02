@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Builds and publishes the project website (site/, gitea#517, Astro + Starlight since #18).
 .DESCRIPTION
@@ -170,7 +170,7 @@ $all = Get-ChildItem $dist -Recurse -File | ForEach-Object {
 }
 $assets = @($all | Where-Object { $_ -notlike '*.html' })
 $pages = @($all | Where-Object { $_ -like '*.html' })
-foreach ($page in 'index.html', 'download/index.html', 'try/index.html') {
+foreach ($page in 'index.html', 'fr/index.html', 'download/index.html', 'fr/download/index.html', 'try/index.html') {
     if (-not ($pages -contains $page)) { Fail "the build has no $page" }
 }
 # An asset: copied before the pages, so the download page never goes online without it.

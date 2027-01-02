@@ -54,8 +54,9 @@
   background-color: color-mix(in srgb, var(--sl-color-bg-nav) 85%, transparent);
 }
 
-/* Keyboard focus in the accent, on the site's own buttons and Starlight's. */
+/* Keyboard focus in the accent, on the site's own buttons, links and Starlight's. */
 .sg-button:focus-visible,
+.sg-theme-link:focus-visible,
 .sl-link-button:focus-visible {
   outline: 2px solid var(--sl-color-accent-high);
   outline-offset: 3px;
@@ -119,15 +120,27 @@
   border-radius: 999px !important;
 }
 
-/* Screenshots: one wide, two below (stacked on a phone). */
+/* Screenshots: desktop + Android on the top row, two desktop shots below (stacked on a phone). */
 .sg-shots {
   display: grid;
-  grid-template-columns: 1fr;
   gap: 1rem;
 }
 
+.sg-shots-hero,
+.sg-shots-pair {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  align-items: stretch;
+}
+
 @media (min-width: 40rem) {
-  .sg-shots {
+  /* Ratios match 2160/1350 (1.6) and 1236/2745 (~0.45) so both images share the same height. */
+  .sg-shots-hero {
+    grid-template-columns: 1.6fr 0.45fr;
+  }
+
+  .sg-shots-pair {
     grid-template-columns: 1fr 1fr;
   }
 }
@@ -140,8 +153,11 @@
   box-shadow: 0 24px 48px -24px rgba(0, 0, 0, 0.55);
 }
 
-.sg-shots img.wide {
-  grid-column: 1 / -1;
+@media (max-width: 39.99rem) {
+  .sg-shots .sg-shot-mobile {
+    max-width: 14rem;
+    justify-self: center;
+  }
 }
 
 .sg-caption,
@@ -158,24 +174,121 @@
 /* Cards: glassy, lift on hover. */
 .card,
 .sg-platform,
-.sg-notes {
+.sg-notes,
+.sg-theme-card {
   background: var(--sg-card-bg);
   border: 1px solid var(--sg-card-border) !important;
   border-radius: 0.9rem;
   backdrop-filter: blur(6px);
 }
 
-.card {
+.card,
+.sg-theme-card {
   transition:
     transform 0.2s ease,
     border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
 
-.card:hover {
+.card:hover,
+.sg-theme-card:hover {
   transform: translateY(-3px);
   border-color: color-mix(in srgb, var(--sl-color-accent) 60%, transparent) !important;
   box-shadow: 0 14px 32px -16px var(--sg-glow);
+}
+
+.card .body a {
+  color: var(--sl-color-text-accent);
+}
+
+/* ---------- Themes gallery ---------- */
+
+.sg-themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.sg-theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem;
+}
+
+.sg-theme-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.6rem;
+}
+
+.sg-theme-head h3 {
+  margin: 0;
+  font-size: var(--sl-text-base);
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+
+.sg-theme-badge {
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-accent-high);
+  font-size: var(--sl-text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sg-theme-thumbs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.sg-theme-thumbs.single {
+  grid-template-columns: 1fr;
+}
+
+.sg-theme-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  text-decoration: none;
+  border-radius: 8px;
+}
+
+.sg-theme-preview {
+  display: block;
+}
+
+.sg-theme-preview .preview,
+.sg-theme-preview .preview * {
+  box-sizing: border-box;
+}
+
+.sg-theme-link:hover .sg-theme-preview .preview {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 2px;
+}
+
+.sg-theme-variant {
+  font-size: var(--sl-text-xs);
+  color: var(--sl-color-gray-3);
+  text-align: center;
+}
+
+.sg-theme-link:hover .sg-theme-variant {
+  color: var(--sl-color-text-accent);
+}
+
+.sg-theme-card p {
+  margin: 0;
+  font-size: var(--sl-text-sm);
+  line-height: 1.45;
+  color: var(--sl-color-gray-2);
 }
 
 /* ---------- Download page ---------- */
@@ -280,11 +393,13 @@
 
 /* No lift or fade for those who asked their system for less motion. */
 @media (prefers-reduced-motion: reduce) {
-  .card {
+  .card,
+  .sg-theme-card {
     transition: none;
   }
 
-  .card:hover {
+  .card:hover,
+  .sg-theme-card:hover {
     transform: none;
   }
 }

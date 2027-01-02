@@ -1,0 +1,89 @@
+---
+title: FAQ
+description: Frequently asked questions about Seaglass, TIDAL subscriptions, streaming-only playback, security warnings and platforms.
+---
+
+## General
+
+### Do I need a TIDAL subscription?
+
+Yes. Seaglass is an unofficial streaming client, not affiliated with TIDAL, and requires a valid
+TIDAL subscription to play music.
+
+### Why are there no offline downloads?
+
+Seaglass is strictly **streaming only** by design: no audio stream is downloaded or written to disk.
+It also never circumvents DRM — Widevine-protected streams, Dolby Atmos and music videos are not
+played.
+
+### Why do Windows or macOS warn me when I open Seaglass?
+
+The Windows installer is not signed with a paid Authenticode certificate yet, so SmartScreen shows
+*"Windows protected your PC"* on first run. On macOS, the app is not notarized with a paid Apple
+Developer account, so Gatekeeper asks you to click **Open Anyway** once in System Settings ›
+Privacy & Security.
+
+Seaglass is free and open-source software (GPL-3.0). All builds publish SHA-256 checksums in
+`SHA256SUMS.txt` on GitHub Releases (see [Verify your download](/download/#verify-your-download)),
+and in-app updates are cryptographically signed with minisign (desktop) or the APK signing key
+(Android).
+
+## Account and sign-in
+
+### Is my TIDAL password safe?
+
+You only ever enter your password on TIDAL's own login page, never inside Seaglass. The resulting
+session token is stored in your operating system's secure credential store (Windows Credential
+Manager, macOS Keychain, Android Keystore, or Linux Secret Service via GNOME Keyring / KWallet).
+
+### Why does Seaglass mention TIDAL's Android app identifier?
+
+TIDAL does not offer a public API for third-party lossless players. Like other unofficial clients,
+Seaglass authenticates using the PKCE client identifier of TIDAL's Android app (provided at build
+time, never committed to the repository). TIDAL has not authorized its use by other apps, so using
+Seaglass is at your own responsibility and TIDAL could change or revoke those identifiers at any
+time.
+
+## Playback and platforms
+
+### How do I get bit-perfect playback?
+
+- **Windows**: turn on **WASAPI exclusive mode** in Settings › Playback.
+- **macOS**: choose a specific output device in Settings › Playback, then turn on **CoreAudio
+  exclusive mode**.
+- **Linux**: mpv plays directly through your audio server (PipeWire / PulseAudio / ALSA); exclusive
+  mode is not available yet.
+- **Android**: audio goes through Android's mixer, which may mix or resample (Max 24-bit can reach
+  a USB DAC; Bluetooth re-encodes).
+
+On every platform, the **Signal path** panel shows whether playback is *Bit-perfect*, *Native rate*,
+*Resampled*, or processed by the equalizer or volume normalization.
+
+### What are the hardware requirements?
+
+- **Windows**: Windows 10 or 11 (64-bit) with an **AVX2-capable CPU** (required by the bundled mpv
+  build).
+- **macOS**: macOS 15.8.1 or newer on an **Apple silicon Mac** (M1 or newer). Intel Macs are not
+  supported.
+- **Linux**: a recent 64-bit (x86-64) distribution with **mpv** and a desktop keyring installed.
+- **Android**: Android 7 or newer on a 64-bit (ARM) device.
+
+### Are iOS, Chromecast or TIDAL Connect supported?
+
+No. There is no iOS app, and neither Chromecast nor TIDAL Connect is supported. You can however
+share playback control with guests through **Jam** (any phone browser, no app needed), use the
+**desktop browser remote**, or hand off and remotely control your computer from the **Android app**.
+
+## Data and troubleshooting
+
+### Can I back up my settings and library?
+
+Yes. In **Settings › Data**, you can copy your settings (themes, colors, pins, layout and playback
+options) as text to paste into another device. On desktop, you can also export your library and
+listening history to JSON and CSV — and import `listening-history.json` back later.
+
+### Where can I report a bug or request a feature?
+
+Open an issue on [GitHub](https://github.com/BeBanana1/Seaglass/issues/new/choose) (a GitHub account
+is required). Mention your operating system and Seaglass version, and attach the local log or crash
+report from **Settings › Data** if relevant.

@@ -21,6 +21,7 @@
     release/<version>/Seaglass_<version>_aarch64.dmg                 (#371)
     release/<version>/Seaglass_<version>_aarch64.app.tar.gz(.sig)    the macOS update
     release/macos.json                        (only if it describes this version)
+    release/github/SHA256SUMS.txt             SHA-256 checksums of the release packages (#550)
 
   The release uses the `v<version>` tag (which must already be on origin), the title
   "Seaglass <version>" and the entries of CHANGELOG.md since the previous tag, every platform
@@ -140,6 +141,16 @@ $notes = @($manifests | ForEach-Object { $_.notes } | Where-Object { $_ })[0]
 # Copies of the manifests pointing to this release's attachments (#141). An address whose
 # file is not attached here stops everything: the manifest would announce a missing file.
 $packageNames = @($packages | ForEach-Object { Split-Path $_ -Leaf })
+# All release package names for this version (excluding .sig), used to build SHA256SUMS.txt (#550).
+$checksumNames = @($platforms | ForEach-Object { $_.files } | Where-Object { $_ -notlike '*.sig' } | ForEach-Object { "Seaglass_$Version$_" })
+$localHashes = @{}
+$checksums = @{}
+foreach ($file in $packages) {
+    $leaf = Split-Path $file -Leaf
+    $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+    $localHashes[$leaf] = $hash
+    if ($leaf -notlike '*.sig') { $checksums[$leaf] = $hash }
+}
 $githubDir = Join-Path $root 'release\github'
 New-Item -ItemType Directory -Force $githubDir | Out-Null
 $expectedUrls = @()
@@ -203,9 +214,18 @@ try {
         $online = gh api "repos/$repo/releases/tags/$tag" --jq '.assets[] | [.name, .state, .digest] | @tsv'
         if ($LASTEXITCODE -ne 0) { Fail "cannot read the attachments of the release" }
         $same = @($online | ForEach-Object { "$_".Trim() })
+        # Keep SHA-256 checksums for packages already on the release (e.g. when macOS joins later).
+        foreach ($row in $same) {
+            $name, $state, $digest = ($row -split "`t")[0, 1, 2]
+            if ($state -eq 'uploaded' -and $checksumNames -contains $name -and -not $checksums.ContainsKey($name) -and
+                $digest -match '^sha256:([0-9a-f]{64})$') {
+                $checksums[$name] = $Matches[1]
+            }
+        }
         $packages = @($packages | Where-Object {
-            $digest = 'sha256:' + (Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant()
-            $same -notcontains (@((Split-Path $_ -Leaf), 'uploaded', $digest) -join "`t")
+            $leaf = Split-Path $_ -Leaf
+            $digest = 'sha256:' + $localHashes[$leaf]
+            $same -notcontains (@($leaf, 'uploaded', $digest) -join "`t")
         })
         # latest.json only knows this folder's last builds. The other platforms the release serves stay
         # in it (their users would get no more updates), from their own signature: the latest.json
@@ -240,7 +260,15 @@ try {
         Write-Host "    release created"
     }
 
-    # Packages first, manifests last (#141); --clobber replaces an attachment with the same name.
+    # Write SHA256SUMS.txt after merging any already-uploaded platform digests (#550).
+    if ($checksums.Count -gt 0) {
+        $checksumPath = Join-Path $githubDir 'SHA256SUMS.txt'
+        $lines = @($checksums.Keys | Sort-Object | ForEach-Object { "$($checksums[$_])  $_" })
+        [System.IO.File]::WriteAllText($checksumPath, ($lines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
+        $manifestFiles += $checksumPath
+    }
+
+    # Packages first, manifests and checksums last (#141, #550); --clobber replaces an attachment with the same name.
     if ($packages) {
         gh release upload $tag -R $repo --clobber @packages
         if ($LASTEXITCODE -ne 0) { Fail "attachment upload failed (packages)" }

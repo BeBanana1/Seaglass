@@ -1,0 +1,220 @@
+---
+title: Installation
+description: Installer Seaglass sur Windows, macOS, Linux ou Android, se connecter et garder l'application à jour.
+---
+
+import { Aside, Steps, Tabs, TabItem } from "@astrojs/starlight/components";
+
+Seaglass est gratuit, mais l'écoute nécessite un **abonnement TIDAL**. Récupérez le fichier adapté
+à votre système sur la [page de téléchargement](/fr/download/), puis suivez les étapes ci-dessous.
+
+<Aside type="note">
+  Seaglass est un client non officiel, non affilié à TIDAL. Streaming uniquement : aucun flux audio
+  n'est téléchargé ni écrit sur disque, et les flux protégés par DRM ne sont pas lus.
+</Aside>
+
+<Tabs syncKey="platform">
+<TabItem label="Windows" icon="seti:windows">
+
+**Configuration requise** : Windows 10 ou 11, 64 bits, avec un processeur compatible AVX2 (requis
+par le lecteur audio intégré, mpv).
+
+<Steps>
+
+1. Téléchargez `Seaglass_<version>_x64-setup.exe` depuis la
+   [page de téléchargement](/fr/download/).
+
+2. Lancez-le. Windows peut afficher **« Windows a protégé votre ordinateur »** : cliquez sur
+   **Informations complémentaires**, puis **Exécuter quand même**. L'installateur est sûr mais ne
+   dispose pas encore de certificat de signature de code Windows, donc SmartScreen ne connaît pas
+   son éditeur.
+
+3. L'installation ne demande aucun droit administrateur : elle se fait uniquement pour votre
+   utilisateur, dans `%LOCALAPPDATA%\Seaglass`, et ajoute un raccourci au menu Démarrer.
+
+4. Ouvrez Seaglass et [connectez-vous](#se-connecter).
+
+</Steps>
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+**Configuration requise** : un Mac à puce Apple (M1 ou plus récent) avec macOS 15.8.1 ou plus
+récent. Les Mac Intel ne sont pas pris en charge.
+
+<Steps>
+
+1. Téléchargez `Seaglass_<version>_aarch64.dmg` depuis la
+   [page de téléchargement](/fr/download/).
+
+2. Ouvrez-le et glissez Seaglass dans **Applications**. Ouvrez ensuite Seaglass depuis ce dossier,
+   et non depuis l'image disque : sinon l'application ne pourra pas se mettre à jour.
+
+3. macOS refuse de l'ouvrir la première fois, car Apple n'a pas vérifié l'application (cela exige
+   un compte développeur payant). Fermez le message, ouvrez **Réglages Système › Confidentialité et
+   sécurité**, descendez jusqu'à **Sécurité** et cliquez sur **Ouvrir quand même**, puis confirmez.
+   Le bouton reste affiché environ une heure après le refus
+   ([instructions d'Apple](https://support.apple.com/fr-fr/102445)). Les mises à jour ne
+   redemanderont pas cette validation.
+
+4. Ouvrez Seaglass et [connectez-vous](#se-connecter).
+
+</Steps>
+
+macOS peut demander le mot de passe de votre Mac afin que Seaglass puisse lire son entrée dans le
+Trousseau, où votre session est conservée. Il peut le redemander après une mise à jour.
+
+</TabItem>
+<TabItem label="Android" icon="mobile-android">
+
+**Configuration requise** : Android 7 ou plus récent, sur un téléphone ou une tablette 64 bits
+(ARM).
+
+<Steps>
+
+1. Ouvrez la [page de téléchargement](/fr/download/) sur le téléphone et téléchargez l'APK.
+
+2. Ouvrez le fichier téléchargé. La première fois, Android demande d'autoriser votre navigateur à
+   **installer des applications inconnues** : activez l'option dans l'écran affiché, revenez en
+   arrière et touchez **Installer**.
+
+3. Ouvrez Seaglass et [connectez-vous](#se-connecter).
+
+</Steps>
+
+Les mises à jour sont proposées directement par l'application : inutile de revenir ici.
+
+Si Android refuse d'installer Seaglass parce que son développeur n'est pas vérifié, consultez
+[Vérification des développeurs Android](#vérification-des-développeurs-android).
+
+<Aside type="tip" title="Android Auto">
+  Seaglass apparaît dans la voiture une fois ouvert sur le téléphone. Comme il est installé hors du
+  Play Store, Android Auto ne l'affiche qu'après avoir activé une fois **Sources inconnues** dans
+  ses paramètres développeur (dans les paramètres d'Android Auto, touchez **Version** 10 fois pour
+  les débloquer).
+</Aside>
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+**Configuration requise** : une distribution 64 bits (x86-64) au moins aussi récente qu'Ubuntu
+22.04, Debian 12, Linux Mint 21 ou Fedora 36, un trousseau de bureau (GNOME Keyring, KWallet) et
+**mpv**.
+
+<Steps>
+
+1. Installez mpv depuis votre distribution :
+
+   ```sh
+   sudo apt install mpv      # Debian, Ubuntu, Mint
+   sudo dnf install mpv      # Fedora
+   ```
+
+2. Téléchargez l'AppImage depuis la [page de téléchargement](/fr/download/) et placez-la dans un
+   dossier personnel, par exemple `~/Applications` : l'application remplace ce fichier lors des mises
+   à jour, le dossier doit donc être accessible en écriture.
+
+3. Rendez-la exécutable et lancez-la :
+
+   ```sh
+   chmod +x ~/Applications/Seaglass_*_amd64.AppImage
+   ~/Applications/Seaglass_*_amd64.AppImage
+   ```
+
+4. [Connectez-vous](#se-connecter) : sous Linux, la connexion passe par votre navigateur web (voir
+   ci-dessous).
+
+</Steps>
+
+<Aside type="caution" title="L'application ne démarre pas ?">
+  Les AppImages nécessitent FUSE 2. Sous Ubuntu 22.04 et versions suivantes, installez-le avec
+  `sudo apt install libfuse2` (`libfuse2t64` sous Ubuntu 24.04), ou lancez le fichier avec l'option
+  `--appimage-extract-and-run`.
+</Aside>
+
+La session est enregistrée dans le trousseau du bureau. Sans trousseau (certains gestionnaires de
+fenêtres minimaux), la connexion échoue plutôt que de perdre la session à chaque démarrage :
+installez GNOME Keyring ou KWallet.
+
+</TabItem>
+</Tabs>
+
+## Se connecter
+
+La première fois, Seaglass vous demande de vous connecter à votre compte TIDAL. Votre mot de passe
+est saisi uniquement sur la page officielle de TIDAL, jamais dans Seaglass ; l'application conserve
+un jeton de session dans le stockage sécurisé du système (Gestionnaire d'identification Windows,
+Trousseau macOS, Keystore Android, trousseau Linux).
+
+- **Windows, macOS et Android** : une fenêtre de connexion s'ouvre dans l'application.
+  Connectez-vous ; elle se ferme d'elle-même.
+- **Linux** : Seaglass ouvre la page de connexion TIDAL dans votre navigateur (si rien ne s'ouvre,
+  copiez l'adresse affichée dans n'importe quel navigateur). Une fois connecté, TIDAL affiche une
+  **page d'erreur** : c'est normal. Copiez l'adresse complète depuis la barre d'adresse (elle
+  commence par `https://tidal.com/android/login/auth?code=`), collez-la dans Seaglass et validez.
+
+## Mises à jour
+
+Seaglass vérifie la disponibilité d'une nouvelle version peu après son démarrage, puis toutes les
+quelques heures.
+
+- **Windows, macOS et Linux** : la mise à jour se télécharge en arrière-plan et sa signature est
+  vérifiée. Lorsqu'elle est prête, choisissez **Installer et redémarrer**, ou **Plus tard** pour
+  l'installer à la fermeture.
+- **Android** : l'application propose la nouvelle version et ouvre l'installateur du système.
+
+Après une mise à jour, une boîte de dialogue **Nouveautés** présente les principaux ajouts. La liste
+complète des changements se trouve dans **Paramètres › À propos**.
+
+## Vérification des développeurs Android
+
+Google déploie la
+[vérification des développeurs](https://developer.android.com/developer-verification) : les
+appareils Android certifiés (la quasi-totalité des téléphones vendus avec le Play Store) sous
+Android 8 ou plus récent refuseront les applications dont le développeur n'est pas enregistré
+auprès de Google. Le déploiement commence par les boutiques d'applications et s'étendra
+progressivement, courant 2027, aux applications installées depuis un site web comme Seaglass.
+Google n'a pas donné de date précise pour celles-ci.
+
+**Tant qu'Android installe Seaglass, vous n'avez rien à faire.** S'il refuse l'application ou l'une
+de ses mises à jour parce que le développeur n'est pas vérifié, Android propose un réglage pour
+l'autoriser ([instructions de Google](https://support.google.com/android/answer/17588095)). Il se
+fait une seule fois pour tout le téléphone, avec un délai d'attente de 24 heures :
+
+<Steps>
+
+1. Activez le **mode développeur** : dans les paramètres du téléphone, ouvrez **À propos du
+   téléphone** et touchez **Numéro de build** 7 fois (sur Samsung : **À propos du téléphone ›
+   Informations sur le logiciel**).
+
+2. Dans **Système › Options pour les développeurs**, activez **Autoriser les applications de
+   développeurs non vérifiés** et suivez les instructions. Android vous demande si quelqu'un vous
+   guide et vous fait redémarrer le téléphone.
+
+3. Attendez **24 heures**, revenez au même réglage et confirmez avec votre empreinte, votre visage
+   ou votre code PIN. Choisissez d'autoriser ces applications pendant 7 jours ou indéfiniment :
+   **les mises à jour seront de nouveau refusées une fois le réglage désactivé**.
+
+4. Relancez l'installation de Seaglass ou de sa mise à jour. Android affiche un avertissement :
+   choisissez **Installer quand même**.
+
+</Steps>
+
+Les options pour les développeurs peuvent être refermées ensuite. Les noms et emplacements exacts
+varient selon le fabricant et la version d'Android.
+
+<Aside type="caution" title="Ce réglage s'applique à toutes les applications">
+  Il autorise toute application issue d'un développeur non vérifié, pas seulement Seaglass. Le
+  délai sert à protéger les personnes pressées par un arnaqueur : si quelqu'un vous demande au
+  téléphone de modifier ce réglage, raccrochez.
+</Aside>
+
+Si Android indique simplement qu'il n'a pas pu vérifier l'application, connectez-vous à internet et
+réessayez.
+
+## Problèmes et questions
+
+Signalez un bug ou posez une question sur
+[GitHub](https://github.com/BeBanana1/Seaglass/issues/new/choose) (également accessible depuis
+**Paramètres › À propos › Signaler un bug ou proposer une idée** ; un compte GitHub est requis).
+Précisez votre système, votre version de Seaglass et ce que vous avez fait juste avant le problème.
