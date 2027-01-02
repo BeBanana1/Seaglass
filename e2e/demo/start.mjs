@@ -47,8 +47,8 @@ async function main() {
   if (values.fresh && process.platform !== "win32") {
     throw new Error("--fresh only knows the folders of Windows");
   }
-  // Nothing to show stops here, before a build.
-  const highlights = values["whats-new"] ? { SEAGLASS_E2E_HIGHLIGHTS: demoHighlights() } : {};
+  // Nothing to show stops here, before a build. Empty without the option: not the terminal's own.
+  const highlights = values["whats-new"] ? demoHighlights() : "";
   // Before anything is touched: a demo app already running holds the port, and must keep its data and its program.
   const server = await startDemoServer().catch((e) => {
     if (e.code !== "EADDRINUSE") throw e;
@@ -69,7 +69,7 @@ async function main() {
 
   console.log(`Fake TIDAL server on ${server.url}. Close the app, or Ctrl+C here, to stop.`);
   printUnknown(server);
-  const env = { SEAGLASS_E2E_SERVER: server.url, ...highlights };
+  const env = { SEAGLASS_E2E_SERVER: server.url, SEAGLASS_E2E_HIGHLIGHTS: highlights };
   return values.build ? run(APP, [], env) : tauri("dev", [], env);
 }
 

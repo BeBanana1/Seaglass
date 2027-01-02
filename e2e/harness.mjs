@@ -91,6 +91,8 @@ export async function startHarness() {
         env: {
           ...process.env,
           SEAGLASS_E2E_SERVER: server.url,
+          // None unless the test gives some: not the terminal's own.
+          SEAGLASS_E2E_HIGHLIGHTS: "",
           ...env,
         },
         stdio: ["ignore", "inherit", "inherit"],
