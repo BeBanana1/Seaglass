@@ -1,12 +1,14 @@
 <!-- Current theme (Settings › Themes, gitea#390): thumbnail, description, favorite, and what the theme
      keeps for itself (#513): accent color, controls and icons (#527), and on desktop the signal path, the
-     next track and the cover.
+     next track and the cover. "Reset this theme" (#569) covers all of it but the accent color.
      `side`: column beside the gallery; otherwise above it. `low`: little height, smaller thumbnail. -->
 <script lang="ts">
   import {
     applyOptionsToAll,
+    resetThemeOptions,
     setThemeOptions,
     themeOptions,
+    themeOptionsUntouched,
     toggleFavoriteTheme,
     ui,
   } from "../lib/stores/ui.svelte";
@@ -27,6 +29,7 @@
   const current = $derived(ui.settings.theme);
   const family = $derived(familyOf(current));
   const options = $derived(themeOptions());
+  const untouched = $derived(themeOptionsUntouched());
   const favorite = $derived(ui.settings.favoriteThemes.includes(family));
   const favoriteLabel = $derived(
     favorite ? t.settings.themeFavoriteRemove : t.settings.themeFavoriteAdd,
@@ -48,6 +51,12 @@
     run(async () => {
       const undo = await applyOptionsToAll();
       pushUndoToast(t.settings.themeAppliedToAll, () => void run(undo));
+    });
+
+  const reset = () =>
+    run(async () => {
+      const undo = await resetThemeOptions();
+      pushUndoToast(t.settings.themeResetDone, () => void run(undo));
     });
 </script>
 
@@ -105,13 +114,26 @@
         {/each}
       </div>
     {/if}
-    <button
-      class="theme-apply-all"
-      title={platform.mobile ? t.settings.themeApplyAllHintMobile : t.settings.themeApplyAllHint}
-      onclick={applyToAll}
-    >
-      {t.settings.themeApplyAll}
-    </button>
+    <div class="actions">
+      <button
+        class="theme-apply-all"
+        title={platform.mobile ? t.settings.themeApplyAllHintMobile : t.settings.themeApplyAllHint}
+        onclick={applyToAll}
+      >
+        {t.settings.themeApplyAll}
+      </button>
+      <!-- Not `disabled`, which would drop the keyboard focus right after the press. -->
+      <button
+        class="theme-reset"
+        aria-disabled={untouched}
+        title={platform.mobile ? t.settings.themeResetHintMobile : t.settings.themeResetHint}
+        onclick={() => {
+          if (!untouched) void reset();
+        }}
+      >
+        {t.settings.themeReset}
+      </button>
+    </div>
   </div>
 </section>
 
@@ -215,7 +237,18 @@
     font-size: 13px;
   }
 
-  .theme-apply-all {
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .side .actions > button {
+    flex: 1 1 auto;
+  }
+
+  .theme-apply-all,
+  .theme-reset {
     min-height: 34px;
     padding: 6px 14px;
     border: 1px solid var(--border);
@@ -224,12 +257,19 @@
     color: var(--text);
   }
 
-  .theme-apply-all:hover {
+  .theme-apply-all:hover,
+  .theme-reset:hover:not([aria-disabled="true"]) {
     background: var(--bg-hover);
   }
 
+  .theme-reset[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: default;
+  }
+
   :global([data-theme="studio"]) .theme-current,
-  :global([data-theme="studio"]) .theme-apply-all {
+  :global([data-theme="studio"]) .theme-apply-all,
+  :global([data-theme="studio"]) .theme-reset {
     border-radius: 0;
   }
 

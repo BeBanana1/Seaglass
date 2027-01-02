@@ -88,10 +88,16 @@ export const fr = {
     "Le style des commandes, les icônes et le fond d'« En lecture ». La couleur d'accent reste celle de " +
     "chaque thème.",
   themeAppliedToAll: "Choix de ce thème appliqués à tous les autres",
+  themeReset: "Réinitialiser ce thème",
+  themeResetHint:
+    "Le style des commandes, les icônes, le fond d'« En lecture », la chaîne audio, le titre suivant et " +
+    "la pochette. La couleur d'accent et les autres thèmes ne changent pas.",
+  themeResetHintMobile:
+    "Le style des commandes, les icônes et le fond d'« En lecture ». La couleur d'accent et les autres " +
+    "thèmes ne changent pas.",
+  themeResetDone: "Thème réinitialisé",
 
   customize: "Personnaliser",
-  customizeReset: "Réinitialiser",
-  customizeResetHint: "Revenir aux commandes, aux icônes et au fond du thème.",
   controls: "Lecture et barres",
   controlsHint:
     "Le bouton lecture, la progression et le volume, dans la barre et dans « En lecture ».",
@@ -218,10 +224,16 @@ export const en: typeof fr = {
     'The style of the controls, the icons and the background of "Now playing". Each theme keeps its ' +
     "own accent color.",
   themeAppliedToAll: "This theme's choices applied to all the others",
+  themeReset: "Reset this theme",
+  themeResetHint:
+    'The style of the controls, the icons, the background of "Now playing", the signal path, the next ' +
+    "track and the cover. The accent color and the other themes do not change.",
+  themeResetHintMobile:
+    'The style of the controls, the icons and the background of "Now playing". The accent color and the ' +
+    "other themes do not change.",
+  themeResetDone: "Theme reset",
 
   customize: "Customize",
-  customizeReset: "Reset",
-  customizeResetHint: "Back to the theme's own controls, icons and background.",
   controls: "Play button and sliders",
   controlsHint:
     'The play button, the progress bar and the volume, in the player bar and in "Now playing".',
