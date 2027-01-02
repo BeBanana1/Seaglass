@@ -1,0 +1,57 @@
+---
+// Gallery of all 23 theme families (40 variants). Thumbnail CSS and catalog data are generated
+// by scripts/assets.mjs from src/components/ThemePreview.svelte, src/lib/themes.ts, and
+// src/lib/i18n/settings/themes.ts so the website stays in sync with the app without duplicating
+// them. Each thumbnail links straight to the browser demo (/try/).
+import "../assets/theme-previews.css";
+import THEMES from "../assets/themes.json";
+
+const isFr = Astro.currentLocale === "fr";
+const variantLabel = (scheme: string) =>
+  isFr ? (scheme === "light" ? "Clair" : "Sombre") : scheme === "light" ? "Light" : "Dark";
+const pairBadge = (count: number) =>
+  count > 1 ? (isFr ? "Clair & sombre" : "Light & dark") : isFr ? "Sombre uniquement" : "Dark only";
+---
+
+<div class="sg-themes not-content">
+  {
+    THEMES.map((theme) => {
+      const text = isFr ? theme.fr : theme.en;
+      const paired = theme.variants.length > 1;
+      return (
+        <article class="sg-theme-card">
+          <div class="sg-theme-head">
+            <h2>{text.name}</h2>
+            <span class="sg-theme-badge">{pairBadge(theme.variants.length)}</span>
+          </div>
+          <div class:list={["sg-theme-thumbs", { single: !paired }]}>
+            {theme.variants.map((v) => {
+              const label = variantLabel(v.scheme);
+              const href = `/try/?theme=${v.id}${isFr ? "&lang=fr" : ""}`;
+              const action = isFr
+                ? `Essayer ${text.name} (${label.toLowerCase()}) dans le navigateur`
+                : `Try ${text.name} (${label.toLowerCase()}) in your browser`;
+              return (
+                <a class="sg-theme-link" href={href} title={action} aria-label={action}>
+                  <span class="sg-theme-preview">
+                    <span class={`preview ${v.id} small`} aria-hidden="true">
+                      <span class="side" />
+                      <span class="main">
+                        <span class="h" />
+                        <span class="l" />
+                        <span class="l short" />
+                      </span>
+                      <span class="bar" />
+                    </span>
+                  </span>
+                  <span class="sg-theme-variant">{label}</span>
+                </a>
+              );
+            })}
+          </div>
+          <p>{text.description}</p>
+        </article>
+      );
+    })
+  }
+</div>

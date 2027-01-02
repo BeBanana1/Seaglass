@@ -80,6 +80,6 @@ notes=$(grep -E '^(CHANGELOG|changes/.+)\.md$' <<<"$files" | grep -vx 'changes/R
 if [[ -n "$notes" ]] || grep -qvE "$not_app" <<<"$files"; then app=true; else app=false; fi
 
 # The site also builds from files it shares with the repository (`site/scripts/assets.mjs`,
-# #271): the README screenshots and the app icon.
-site_files='^(site/|docs/images/[^/]*\.webp$|src-tauri/icons/(64x64\.png|app-icon\.svg)$)'
+# #271, #550): the README screenshots, the app icon, the theme thumbnail styles, and the theme catalog.
+site_files='^(site/|docs/images/[^/]*\.webp$|src-tauri/icons/(64x64\.png|app-icon\.svg)$|src/(components/ThemePreview\.svelte|lib/(themes|i18n/settings/themes)\.ts)$)'
 printf 'app=%s\nsite=%s\nrelay=%s\nmacos=%s\n' "$app" "$(has "$site_files")" "$(has '^(relay/|src-tauri/src/jam/page/)')" "$macos"

@@ -3,6 +3,8 @@ dist/
 .astro/
 # Copied from the repository by scripts/assets.mjs
 src/assets/screenshots/
+src/assets/theme-previews.css
+src/assets/themes.json
 src/assets/seaglass.svg
 public/favicon.png
 public/og.jpg

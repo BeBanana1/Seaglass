@@ -4,76 +4,143 @@
 // macos.json) written by scripts/publish-site.ps1 when the site is built (#232); a platform missing there
 // keeps its card hidden. The script also puts the visitor's system first and marks it (#48). The steps live in the installation guide, not here. External script:
 // the server's CSP forbids inline code.
+const isFr = Astro.currentLocale === "fr";
+const installHref = isFr ? "/fr/install/" : "/install/";
+const badgeText = isFr ? "Votre système" : "Your system";
 ---
 
 <div class="sg-downloads not-content" id="downloads">
   <section class="sg-platform" id="windows" aria-labelledby="windows-title" hidden>
     <div class="sg-platform-head">
       <h2 id="windows-title">Windows</h2>
-      <span class="sg-badge" hidden>Your system</span>
+      <span class="sg-badge" hidden>{badgeText}</span>
     </div>
-    <a class="sg-button" id="windows-link" href="#">Download for Windows</a>
+    <a class="sg-button" id="windows-link" href="#">
+      {isFr ? "Télécharger pour Windows" : "Download for Windows"}
+    </a>
     <p class="sg-meta" id="windows-meta"></p>
-    <p>
-      Windows 10 or 11, 64-bit, AVX2-capable processor. No administrator rights needed. Windows may
-      warn about an unrecognized app the first time: see the{" "}
-      <a href="/install/">installation guide</a>.
-    </p>
+    {
+      isFr ? (
+        <p>
+          Windows 10 ou 11, 64 bits, processeur compatible AVX2. Aucun droit administrateur requis.
+          Windows peut afficher un avertissement la première fois : voir le{" "}
+          <a href={installHref}>guide d'installation</a>.
+        </p>
+      ) : (
+        <p>
+          Windows 10 or 11, 64-bit, AVX2-capable processor. No administrator rights needed. Windows
+          may warn about an unrecognized app the first time: see the{" "}
+          <a href={installHref}>installation guide</a>.
+        </p>
+      )
+    }
   </section>
 
   <section class="sg-platform" id="android" aria-labelledby="android-title" hidden>
     <div class="sg-platform-head">
       <h2 id="android-title">Android</h2>
-      <span class="sg-badge" hidden>Your system</span>
+      <span class="sg-badge" hidden>{badgeText}</span>
     </div>
-    <a class="sg-button" id="android-link" href="#">Download for Android</a>
+    <a class="sg-button" id="android-link" href="#">
+      {isFr ? "Télécharger pour Android" : "Download for Android"}
+    </a>
     <p class="sg-meta" id="android-meta"></p>
-    <p>
-      Android 7 or newer, 64-bit (ARM). The first time, allow your browser to install apps (<a
-        href="/install/">installation guide</a>).
-    </p>
+    {
+      isFr ? (
+        <p>
+          Android 7 ou plus récent, 64 bits (ARM). La première fois, autorisez votre navigateur à
+          installer des applications (<a href={installHref}>guide d'installation</a>).
+        </p>
+      ) : (
+        <p>
+          Android 7 or newer, 64-bit (ARM). The first time, allow your browser to install apps (
+          <a href={installHref}>installation guide</a>).
+        </p>
+      )
+    }
   </section>
 
   <section class="sg-platform" id="linux" aria-labelledby="linux-title" hidden>
     <div class="sg-platform-head">
       <h2 id="linux-title">Linux</h2>
-      <span class="sg-badge" hidden>Your system</span>
+      <span class="sg-badge" hidden>{badgeText}</span>
     </div>
-    <a class="sg-button" id="linux-link" href="#">Download the AppImage</a>
+    <a class="sg-button" id="linux-link" href="#">
+      {isFr ? "Télécharger l'AppImage" : "Download the AppImage"}
+    </a>
     <p class="sg-meta" id="linux-meta"></p>
-    <p>
-      64-bit (x86-64): Ubuntu 22.04, Debian 12, Fedora 36 or newer. Needs <strong>mpv</strong> and
-      a desktop keyring: see the <a href="/install/">installation guide</a>.
-    </p>
+    {
+      isFr ? (
+        <p>
+          64 bits (x86-64) : Ubuntu 22.04, Debian 12, Fedora 36 ou plus récent. Nécessite{" "}
+          <strong>mpv</strong> et un trousseau de bureau : voir le{" "}
+          <a href={installHref}>guide d'installation</a>.
+        </p>
+      ) : (
+        <p>
+          64-bit (x86-64): Ubuntu 22.04, Debian 12, Fedora 36 or newer. Needs <strong>mpv</strong>{" "}
+          and a desktop keyring: see the <a href={installHref}>installation guide</a>.
+        </p>
+      )
+    }
   </section>
 
   <section class="sg-platform" id="macos" aria-labelledby="macos-title" hidden>
     <div class="sg-platform-head">
       <h2 id="macos-title">macOS</h2>
-      <span class="sg-badge" hidden>Your system</span>
+      <span class="sg-badge" hidden>{badgeText}</span>
     </div>
-    <a class="sg-button" id="macos-link" href="#">Download for Mac</a>
+    <a class="sg-button" id="macos-link" href="#">
+      {isFr ? "Télécharger pour Mac" : "Download for Mac"}
+    </a>
     <p class="sg-meta" id="macos-meta"></p>
-    <p>
-      Mac with an Apple chip (M1 or newer), macOS 15.8.1 or newer. Not for Intel Macs. macOS refuses
-      to open it the first time: see the <a href="/install/">installation guide</a>.
-    </p>
+    {
+      isFr ? (
+        <p>
+          Mac à puce Apple (M1 ou plus récent), macOS 15.8.1 ou plus récent. Pas pour les Mac Intel.
+          macOS refuse de l'ouvrir la première fois : voir le{" "}
+          <a href={installHref}>guide d'installation</a>.
+        </p>
+      ) : (
+        <p>
+          Mac with an Apple chip (M1 or newer), macOS 15.8.1 or newer. Not for Intel Macs. macOS
+          refuses to open it the first time: see the <a href={installHref}>installation guide</a>.
+        </p>
+      )
+    }
   </section>
 </div>
 
 <noscript>
-  <p>
-    This page needs JavaScript to list the files. They are also on
-    <a href="https://github.com/BeBanana1/Seaglass/releases/latest">GitHub Releases</a>.
-  </p>
+  {
+    isFr ? (
+      <p>
+        Cette page a besoin de JavaScript pour afficher les fichiers. Ils sont aussi disponibles
+        sur <a href="https://github.com/BeBanana1/Seaglass/releases/latest">GitHub Releases</a>.
+      </p>
+    ) : (
+      <p>
+        This page needs JavaScript to list the files. They are also on{" "}
+        <a href="https://github.com/BeBanana1/Seaglass/releases/latest">GitHub Releases</a>.
+      </p>
+    )
+  }
 </noscript>
 
-<p class="sg-meta" id="none" hidden>No version is available right now.</p>
+<p class="sg-meta" id="none" hidden>
+  {isFr ? "Aucune version n'est disponible pour le moment." : "No version is available right now."}
+</p>
 
-<p class="sg-meta">Once installed, the app checks for new versions on its own.</p>
+<p class="sg-meta">
+  {
+    isFr
+      ? "Une fois installée, l'application vérifie automatiquement les nouvelles versions."
+      : "Once installed, the app checks for new versions on its own."
+  }
+</p>
 
 <section class="sg-notes not-content" id="notes-card" aria-labelledby="notes-title" hidden>
-  <h2 id="notes-title">What's new</h2>
+  <h2 id="notes-title">{isFr ? "Nouveautés" : "What's new"}</h2>
   <ul id="notes"></ul>
 </section>
 

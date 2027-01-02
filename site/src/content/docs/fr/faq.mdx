@@ -1,0 +1,92 @@
+---
+title: FAQ
+description: Questions fréquentes sur Seaglass, l'abonnement TIDAL, le streaming uniquement, les avertissements de sécurité et les plateformes.
+---
+
+## Généralités
+
+### Faut-il un abonnement TIDAL ?
+
+Oui. Seaglass est un client de streaming non officiel, non affilié à TIDAL, et nécessite un
+abonnement TIDAL valide pour écouter de la musique.
+
+### Pourquoi n'y a-t-il pas de téléchargements hors ligne ?
+
+Seaglass fonctionne strictement en **streaming uniquement** par choix de projet : aucun flux audio
+n'est téléchargé ni écrit sur disque. Il ne contourne jamais non plus de DRM — les flux protégés par
+Widevine, Dolby Atmos et les vidéos musicales ne sont pas lus.
+
+### Pourquoi Windows ou macOS affichent-ils un avertissement à l'ouverture ?
+
+L'installateur Windows ne dispose pas encore de certificat de signature de code Authenticode
+payant : SmartScreen affiche donc *« Windows a protégé votre ordinateur »* au premier lancement.
+Sous macOS, l'application n'est pas notarisée auprès d'Apple : Gatekeeper vous demande de cliquer
+une fois sur **Ouvrir quand même** dans Réglages Système › Confidentialité et sécurité.
+
+Seaglass est un logiciel libre et open source (GPL-3.0). Les versions publiées après la 0.9.0
+publient des empreintes SHA-256 dans `SHA256SUMS.txt` sur GitHub Releases (voir
+[Vérifier le téléchargement](/fr/download/#vérifier-le-téléchargement)), et les mises à jour sont
+signées cryptographiquement avec minisign (ordinateur) ou la clé de signature APK (Android).
+
+## Compte et connexion
+
+### Mon mot de passe TIDAL est-il en sécurité ?
+
+Vous ne saisissez jamais votre mot de passe dans Seaglass : uniquement sur la page de connexion
+officielle de TIDAL. Le jeton de session obtenu est stocké dans le coffre-fort sécurisé de votre
+système (Gestionnaire d'identification Windows, Trousseau macOS, Keystore Android, ou Secret Service
+Linux via GNOME Keyring / KWallet).
+
+### Pourquoi Seaglass mentionne-t-il l'identifiant de l'app Android de TIDAL ?
+
+TIDAL ne propose pas d'API publique pour les lecteurs lossless tiers. Comme d'autres clients non
+officiels, Seaglass s'authentifie avec l'identifiant PKCE de l'application Android de TIDAL (fourni
+à la compilation, jamais présent dans le dépôt). TIDAL n'a pas autorisé son usage par d'autres
+applications : vous utilisez Seaglass sous votre responsabilité, et TIDAL peut modifier ou révoquer
+ces identifiants à tout moment.
+
+## Lecture et plateformes
+
+### Comment obtenir une lecture bit-perfect ?
+
+- **Windows** : activez le **mode exclusif WASAPI** dans Paramètres › Lecture.
+- **macOS** : sélectionnez un périphérique de sortie précis dans Paramètres › Lecture, puis activez
+  le **mode exclusif CoreAudio**.
+- **Linux** : mpv joue directement via votre serveur audio (PipeWire / PulseAudio / ALSA) ; le mode
+  exclusif n'est pas encore disponible.
+- **Android** : le son passe par le mixeur d'Android, qui peut mixer ou rééchantillonner (le 24 bits
+  en qualité Max atteint un DAC USB ; le Bluetooth réencode).
+
+Sur toutes les plateformes, le panneau **Chaîne audio** indique si la lecture est *Bit-perfect*,
+*Fréquence native*, *Rééchantillonnée*, ou traitée par l'égaliseur ou la normalisation du volume.
+
+### Quelle est la configuration matérielle requise ?
+
+- **Windows** : Windows 10 ou 11 (64 bits) avec un **processeur compatible AVX2** (requis par le
+  binaire mpv embarqué).
+- **macOS** : macOS 15.8.1 ou plus récent sur un **Mac à puce Apple** (M1 ou plus récent). Les Mac
+  Intel ne sont pas pris en charge.
+- **Linux** : une distribution 64 bits (x86-64) récente avec **mpv** et un trousseau de bureau.
+- **Android** : Android 7 ou plus récent sur un appareil 64 bits (ARM).
+
+### iOS, Chromecast ou TIDAL Connect sont-ils pris en charge ?
+
+Non. Il n'existe pas d'application iOS, et ni Chromecast ni TIDAL Connect ne sont pris en charge.
+Vous pouvez toutefois partager le contrôle de la lecture via **Jam** (navigateur mobile, sans
+application), utiliser la **télécommande web** sur le même Wi-Fi, ou relayer et piloter votre
+ordinateur depuis l'**application Android**.
+
+## Données et dépannage
+
+### Puis-je sauvegarder mes réglages et ma bibliothèque ?
+
+Oui. Dans **Paramètres › Données**, vous pouvez copier vos réglages (thèmes, couleurs, épingles,
+accueil et options de lecture) sous forme de texte à coller sur un autre appareil. Sur ordinateur,
+vous pouvez aussi exporter votre bibliothèque et votre historique d'écoute en JSON et CSV — et
+réimporter `listening-history.json` plus tard.
+
+### Où signaler un bug ou proposer une fonctionnalité ?
+
+Ouvrez une issue sur [GitHub](https://github.com/BeBanana1/Seaglass/issues/new/choose) (un compte
+GitHub est requis). Précisez votre système d'exploitation et la version de Seaglass, et joignez le
+journal local ou le rapport de plantage depuis **Paramètres › Données** si utile.
