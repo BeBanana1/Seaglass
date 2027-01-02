@@ -8,3 +8,4 @@
 - The layout of the home can always be saved, however many sections it has known (#534).
 - Android: the remote control reconnects by itself when the computer went to sleep while it was connecting (#535).
 - Desktop: on the local network, one device can no longer take every place of a Jam or of the remote control, nor keep a phone from finding the computer (#535).
+- The listens reported to TIDAL no longer name Seaglass nor its version (#533).
