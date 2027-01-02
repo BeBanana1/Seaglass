@@ -1,6 +1,5 @@
 //! Connection of the host's app (`GET /host`, WebSocket).
 
-use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -10,10 +9,12 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use futures_util::{SinkExt, StreamExt};
 
+use crate::io::Peer;
 use crate::jams::{CreateError, Jam, Reply};
 use crate::limits::same;
+use crate::pool::Taken;
 use crate::protocol::{FromHost, Resume, ToHost};
-use crate::{MAX_HOST_MESSAGE, READ_BUFFER, Relay};
+use crate::{MAX_HELLO, MAX_HOST_MESSAGE, PRE_HELLO, READ_BUFFER, Relay};
 
 /// The host must say `hello` within this delay.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
@@ -24,7 +25,7 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub async fn connect(
     State(relay): State<Arc<Relay>>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    ConnectInfo(peer): ConnectInfo<Peer>,
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
@@ -36,19 +37,20 @@ pub async fn connect(
     if !same(key, &relay.config.host_key) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
-    let ip = relay.client_ip(peer, &headers);
+    let ip = relay.client_ip(&peer, &headers);
     if !Relay::allow(&relay.handshakes, ip) {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     }
-    let Ok(pre_hello) = Arc::clone(&relay.pre_hello).try_acquire_owned() else {
+    let Some(pre_hello) = relay.pre_hello.take(ip, 1, PRE_HELLO) else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    peer.limit(MAX_HELLO);
     upgrade
         .max_message_size(MAX_HOST_MESSAGE)
         // A frame is never larger than a message (default 16 MiB, #270).
         .max_frame_size(MAX_HOST_MESSAGE)
         .read_buffer_size(READ_BUFFER)
-        .on_upgrade(move |socket| session(socket, relay, ip, pre_hello))
+        .on_upgrade(move |socket| session(socket, relay, ip, peer, pre_hello))
 }
 
 /// Access code of a Jam: 1 to 32 ASCII letters and digits (6 in the app).
@@ -67,7 +69,8 @@ async fn session(
     socket: WebSocket,
     relay: Arc<Relay>,
     ip: std::net::IpAddr,
-    pre_hello: tokio::sync::OwnedSemaphorePermit,
+    peer: Peer,
+    pre_hello: Taken,
 ) {
     let (mut sink, mut stream) = socket.split();
     let hello = match tokio::time::timeout(HELLO_TIMEOUT, stream.next()).await {
@@ -75,6 +78,7 @@ async fn session(
         _ => None,
     };
     drop(pre_hello);
+    peer.unlimit();
     let Some(FromHost::Hello { code, resume }) = hello else {
         return;
     };
@@ -229,7 +233,7 @@ async fn run(
 fn handle(jam: &Jam, message: FromHost) {
     match message {
         FromHost::Response { rid, status, body } => jam.respond(rid, Reply { status, body }),
-        FromHost::State { data } => jam.push_state(data),
+        FromHost::State { data } => jam.push_state(&data),
         // A second `hello` is ignored; `close` ends the connection (`run`).
         FromHost::Hello { .. } | FromHost::Close => {}
     }

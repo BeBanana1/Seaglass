@@ -2,13 +2,14 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::net::IpAddr;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tokio::sync::{mpsc, oneshot, watch};
 
+use crate::MAX_STATE;
 use crate::limits::{code_matches, random_token, same};
+use crate::pool::{Caps, Pool, Taken};
 use crate::protocol::ToHost;
 
 /// Failed code attempts per address over `FAILURE_WINDOW` before it is blocked for
@@ -66,7 +67,7 @@ struct Inner {
     disconnected_at: Option<Instant>,
     pending: HashMap<u64, oneshot::Sender<Reply>>,
     next_rid: u64,
-    /// Latest state; `None` once the Jam is closed (open streams end).
+    /// Latest state, as sent to the pages (`push_state`); `None` once the Jam is closed (open streams end).
     state: Option<watch::Sender<Arc<str>>>,
     failures: HashMap<IpAddr, VecDeque<Instant>>,
 }
@@ -76,36 +77,14 @@ pub struct Jam {
     secret: String,
     created: Instant,
     inner: Mutex<Inner>,
-    streams: AtomicUsize,
-}
-
-/// Slot of an open page (state stream), given back when the stream closes.
-pub struct StreamSlot(Arc<Jam>);
-
-impl Drop for StreamSlot {
-    fn drop(&mut self) {
-        self.0.streams.fetch_sub(1, Ordering::Relaxed);
-    }
+    streams: Arc<Pool>,
 }
 
 impl Jam {
-    /// Reserves the slot of an open page, unless `max` already are.
-    pub fn open_stream(self: &Arc<Self>, max: usize) -> Option<StreamSlot> {
-        let mut current = self.streams.load(Ordering::Relaxed);
-        loop {
-            if current >= max {
-                return None;
-            }
-            match self.streams.compare_exchange_weak(
-                current,
-                current + 1,
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            ) {
-                Ok(_) => return Some(StreamSlot(Arc::clone(self))),
-                Err(actual) => current = actual,
-            }
-        }
+    /// Reserves the slot of a page open from `ip`, given back when its state stream ends, unless
+    /// `caps` are reached.
+    pub fn open_stream(&self, ip: IpAddr, caps: Caps) -> Option<Taken> {
+        self.streams.take(ip, 1, caps)
     }
 
     fn new(code: String, host_ip: IpAddr) -> Self {
@@ -125,7 +104,7 @@ impl Jam {
                 state: Some(state),
                 failures: HashMap::new(),
             }),
-            streams: AtomicUsize::new(0),
+            streams: Arc::default(),
         }
     }
 
@@ -227,7 +206,19 @@ impl Jam {
         }
     }
 
-    pub fn push_state(&self, data: String) {
+    /// New state for the pages, kept in the form of an event: they all send the same copy. One that
+    /// is too long is left out, and so is one with a line break (the app's JSON has none), which
+    /// would need one `data:` per line.
+    pub fn push_state(&self, data: &str) {
+        if data.len() > MAX_STATE || data.contains(['\n', '\r']) {
+            tracing::warn!("Jam state of {} bytes ignored", data.len());
+            return;
+        }
+        let data = if data.is_empty() {
+            String::new()
+        } else {
+            format!("data: {data}\n\n")
+        };
         if let Some(state) = &self.lock().state {
             state.send_if_modified(|current| {
                 if **current == *data {
@@ -529,6 +520,19 @@ mod tests {
         assert_eq!(ended, Ok(Err(ForwardError::Busy)));
         assert_eq!(started.elapsed(), HOST_TIMEOUT);
         assert!(jam.lock().pending.is_empty());
+    }
+
+    #[test]
+    fn a_state_too_long_or_on_several_lines_is_ignored() {
+        let registry = Registry::default();
+        let jam = registry.create("AB23CD".into(), IP, 5, 3).unwrap();
+        let events = jam.subscribe().unwrap();
+        jam.push_state("{}");
+        jam.push_state(&"a".repeat(MAX_STATE + 1));
+        jam.push_state("a\n\nevent: x");
+        assert_eq!(&**events.borrow(), "data: {}\n\n");
+        jam.push_state(&"a".repeat(MAX_STATE));
+        assert_eq!(events.borrow().len(), MAX_STATE + 8);
     }
 
     #[test]

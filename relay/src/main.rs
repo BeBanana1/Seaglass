@@ -9,8 +9,7 @@
 
 use std::process::ExitCode;
 
-use seaglass_relay::{Config, serve};
-use tokio::net::TcpListener;
+use seaglass_relay::{Config, listen, serve};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -38,7 +37,7 @@ async fn main() -> ExitCode {
         config.max_jams_per_address = max;
     }
     let bind = env("RELAY_BIND").unwrap_or_else(|| "0.0.0.0:8080".into());
-    let listener = match TcpListener::bind(&bind).await {
+    let listener = match listen(&bind).await {
         Ok(l) => l,
         Err(e) => {
             tracing::error!("cannot listen on {bind}: {e}");
