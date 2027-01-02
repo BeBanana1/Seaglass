@@ -1,6 +1,6 @@
 <script lang="ts">
   // Backdrop specific to each theme, behind the shell or behind the "Now playing" view.
-  import { ui } from "../../lib/stores/ui.svelte";
+  import { nowPlayingBackground, ui } from "../../lib/stores/ui.svelte";
   import { familyOf } from "../../lib/themes";
   import Ambient from "../Ambient.svelte";
   import AcidField from "./AcidField.svelte";
@@ -26,10 +26,14 @@
   /** Both variants of a family share their backdrop, which takes its colors from the tokens. */
   const family = $derived(familyOf(ui.settings.theme));
   const intense = $derived(context === "nowplaying");
+  /** Chosen for "Now playing" (#530): elsewhere, the panels cover most of the artwork. */
+  const background = $derived(intense ? nowPlayingBackground() : "theme");
 </script>
 
 <div class="backdrop">
-  {#if family === "seaglass" || (family === "studio" && intense)}
+  {#if background === "plain"}
+    <!-- The background color of the view. -->
+  {:else if background === "cover" || family === "seaglass" || (family === "studio" && intense)}
     <Ambient intensity={intense ? 1.4 : 1} />
   {:else if family === "acidwave"}
     <AcidField {intense} />

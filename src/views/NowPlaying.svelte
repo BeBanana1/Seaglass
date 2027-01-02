@@ -14,7 +14,7 @@
   import { pushToast } from "../lib/stores/toasts.svelte";
   import { commands, type Track, type TrackId } from "../lib/ipc";
   import { followLyrics, lyricsGiveWay, lyricsTrack } from "../lib/stores/lyrics.svelte";
-  import { setNowPlayingPanel, ui } from "../lib/stores/ui.svelte";
+  import { nowPlayingBackground, setNowPlayingPanel, ui } from "../lib/stores/ui.svelte";
   import { nav } from "../lib/stores/nav.svelte";
   import Backdrop from "../components/backdrops/Backdrop.svelte";
   import Icon from "../components/Icon.svelte";
@@ -62,6 +62,7 @@
     }
   }
   const panel = $derived(ui.nowPlayingPanel);
+  const background = $derived(nowPlayingBackground());
 
   // Wide window (gitea#119): lyrics and queue side by side, independent buttons. Elsewhere, one
   // panel at a time; "both" (window made narrower) keeps the lyrics, with the "Up next" strip.
@@ -162,6 +163,7 @@
   class:lyrics-open={lyricsOpen && !queueOpen}
   class:both-open={bothOpen}
   class:scope
+  data-background={background === "theme" ? undefined : background}
   role="dialog"
   aria-modal="true"
   aria-label={t.views.nowPlaying.title}
@@ -326,6 +328,50 @@
   /* Light variant (#513): dark text, so it is a dark cover that needs a dense veil. */
   :global([data-theme="seaglass"][data-scheme="light"]) .now-playing {
     --ambient-veil: linear-gradient(180deg, rgb(246 251 250 / 0.76), rgb(246 251 250 / 0.86));
+  }
+
+  /* The blurred cover chosen in a theme that has its own drawing (#530): a veil in the color of its
+     page, pushed away from that of the text, and a denser secondary text, so that a white or a black
+     cover leaves every text readable. */
+  .now-playing[data-background="cover"] {
+    --np-veil-color: color-mix(in srgb, var(--bg) 65%, black);
+    --ambient-veil: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--np-veil-color) var(--np-veil-top, 76%), transparent),
+      color-mix(in srgb, var(--np-veil-color) var(--np-veil, 80%), transparent) 30%
+    );
+    --text-muted: color-mix(in srgb, var(--text) 86%, var(--bg));
+  }
+
+  :global([data-scheme="light"]) .now-playing[data-background="cover"] {
+    --np-veil-color: color-mix(in srgb, var(--bg) 50%, white);
+    --np-veil-top: 82%;
+    --np-veil: 84%;
+  }
+
+  /* As in Seaglass below: no accent color can be read over every cover. */
+  .now-playing[data-background="cover"] .top-actions {
+    --bg-raised: color-mix(in srgb, var(--dialog-bg) 82%, transparent);
+    --bg-hover: color-mix(in srgb, var(--text) 8%, var(--bg-raised));
+  }
+
+  /* Many themes write it in the accent, which a cover of the same tone would hide. */
+  .now-playing[data-background="cover"] :global(.lyrics-line.active) {
+    color: var(--text);
+  }
+
+  /* A few themes have a fixed color for it, chosen for their own drawing. */
+  .now-playing[data-background="cover"] :global(.now-actions .like-button.liked) {
+    color: var(--accent-text);
+  }
+
+  /* State of the signal path: its card lets the cover through. */
+  .now-playing[data-background="cover"] :global(.signal :is(.verdict, .hires-edition-album)) {
+    color: color-mix(in oklab, var(--tone) 55%, var(--text));
+  }
+
+  .now-playing[data-background="cover"] :global(.signal .culprit .value) {
+    color: color-mix(in oklab, var(--stage-tone) 55%, var(--text));
   }
 
   .now-playing.scope {

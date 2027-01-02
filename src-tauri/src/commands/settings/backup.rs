@@ -151,7 +151,7 @@ fn import(
 
 /// A backup made before the mode and the choices per theme (#513): its theme shows in the variant it names,
 /// and its player bar goes to every theme, instead of staying hidden under what was chosen since. It knows
-/// nothing of the controls and the icons (#527), which each theme keeps.
+/// nothing of the controls, the icons (#527) and the background of "Now playing" (#530), which each theme keeps.
 fn forget_later_choices(ui: &mut UiSettings, incoming: Option<&Value>, report: &ImportReport) {
     let applied = |key: &str| report.applied.iter().any(|k| k == &format!("ui.{key}"));
     let absent = |key: &str| incoming.is_some_and(|v| v.get(key).is_none());

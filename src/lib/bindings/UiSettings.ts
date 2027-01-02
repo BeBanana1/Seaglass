@@ -14,6 +14,7 @@ import type { LibraryTree } from "./LibraryTree";
 import type { ListSort } from "./ListSort";
 import type { LyricsSize } from "./LyricsSize";
 import type { Motion } from "./Motion";
+import type { NowPlayingBackground } from "./NowPlayingBackground";
 import type { NowPlayingPanel } from "./NowPlayingPanel";
 import type { Pin } from "./Pin";
 import type { Theme } from "./Theme";
@@ -127,6 +128,10 @@ controls: ControlStyle,
  * Weight of the icons (#527), in every theme. The theme's own by default.
  */
 icons: IconStyle, 
+/**
+ * Behind "Now playing" (#530), in every theme. The theme's own by default.
+ */
+nowPlayingBackground: NowPlayingBackground, 
 /**
  * Desktop (#473): panels open in "Now playing", as they were left. None by default.
  */

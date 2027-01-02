@@ -1,4 +1,4 @@
-//! Light or dark mode, and the settings each theme keeps for itself (#513, #527). Plain data: the UI
+//! Light or dark mode, and the settings each theme keeps for itself (#513, #527, #530). Plain data: the UI
 //! knows which themes form a pair, and which one the system's mode gives.
 //!
 //! `UiSettings::theme_options` maps a family to its choices, shared by its light and dark variants (the
@@ -64,8 +64,26 @@ pub enum IconStyle {
     Bold,
 }
 
-/// What the theme's drawing decides: the room in its player bar and its sidebar (desktop), its controls
-/// and its icons (everywhere).
+/// Behind "Now playing" (#530). `Theme`: its own; a theme without a drawing has nothing to take away,
+/// and some already show the cover (`lib/nowPlayingBackground.ts`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/lib/bindings/")
+)]
+pub enum NowPlayingBackground {
+    #[default]
+    Theme,
+    /// The cover of the current track, blurred.
+    Cover,
+    /// The background color of the theme alone.
+    Plain,
+}
+
+/// What the theme's drawing decides: the room in its player bar and its sidebar (desktop), its controls,
+/// its icons and the background of "Now playing" (everywhere).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 #[cfg_attr(
@@ -84,6 +102,8 @@ pub struct ThemeOptions {
     pub controls: ControlStyle,
     /// `UiSettings::icons` for this theme.
     pub icons: IconStyle,
+    /// `UiSettings::now_playing_background` for this theme.
+    pub now_playing_background: NowPlayingBackground,
 }
 
 impl UiSettings {
@@ -95,17 +115,19 @@ impl UiSettings {
             sidebar_cover: self.sidebar_cover,
             controls: self.controls,
             icons: self.icons,
+            now_playing_background: self.now_playing_background,
         }
     }
 
-    /// Gives the common player bar and sidebar to every theme. The controls and the icons a theme has of
-    /// its own stay.
+    /// Gives the common player bar and sidebar to every theme. The controls, the icons and the background
+    /// of "Now playing" a theme has of its own stay.
     pub(super) fn share_bar_options(&mut self) {
         let common = self.common_options();
         self.theme_options.retain(|_, own| {
             *own = ThemeOptions {
                 controls: own.controls,
                 icons: own.icons,
+                now_playing_background: own.now_playing_background,
                 ..common
             };
             *own != common
@@ -173,11 +195,25 @@ mod tests {
     }
 
     #[test]
+    fn the_background_of_now_playing_is_the_themes_until_chosen() {
+        let s: UiSettings = serde_json::from_str(
+            r#"{"themeOptions":{"studio":{"icons":"bold"},
+                "riso":{"nowPlayingBackground":"cover"}}}"#,
+        )
+        .unwrap();
+        assert_eq!(s.now_playing_background, NowPlayingBackground::Theme);
+        let background = |theme| s.theme_options[&theme].now_playing_background;
+        assert_eq!(background(Theme::Studio), NowPlayingBackground::Theme);
+        assert_eq!(background(Theme::Riso), NowPlayingBackground::Cover);
+    }
+
+    #[test]
     fn sharing_the_bar_keeps_the_controls_of_each_theme() {
         let mut s: UiSettings = serde_json::from_str(
             r#"{"showNextTrack":true,"icons":"bold","themeOptions":{
                 "studio":{"sidebarCover":true,"icons":"bold"},
                 "riso":{"barSignalPath":"compact","controls":"thin","icons":"bold"},
+                "noir":{"sidebarCover":true,"icons":"bold","nowPlayingBackground":"plain"},
                 "aero":{}}}"#,
         )
         .unwrap();
@@ -189,6 +225,13 @@ mod tests {
             s.theme_options[&Theme::Riso],
             ThemeOptions {
                 controls: ControlStyle::Thin,
+                ..common
+            }
+        );
+        assert_eq!(
+            s.theme_options[&Theme::Noir],
+            ThemeOptions {
+                now_playing_background: NowPlayingBackground::Plain,
                 ..common
             }
         );
@@ -210,6 +253,7 @@ mod tests {
             r#"{"themeOptions":{"studio":{"barSignalPath":"huge"}}}"#,
             r#"{"themeOptions":{"studio":{"controls":"huge"}}}"#,
             r#"{"icons":"fill"}"#,
+            r#"{"nowPlayingBackground":"video"}"#,
         ] {
             assert!(serde_json::from_str::<UiSettings>(bad).is_err(), "{bad}");
         }

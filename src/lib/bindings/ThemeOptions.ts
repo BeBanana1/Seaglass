@@ -2,10 +2,11 @@
 import type { BarSignalPath } from "./BarSignalPath";
 import type { ControlStyle } from "./ControlStyle";
 import type { IconStyle } from "./IconStyle";
+import type { NowPlayingBackground } from "./NowPlayingBackground";
 
 /**
- * What the theme's drawing decides: the room in its player bar and its sidebar (desktop), its controls
- * and its icons (everywhere).
+ * What the theme's drawing decides: the room in its player bar and its sidebar (desktop), its controls,
+ * its icons and the background of "Now playing" (everywhere).
  */
 export type ThemeOptions = { 
 /**
@@ -27,4 +28,8 @@ controls: ControlStyle,
 /**
  * `UiSettings::icons` for this theme.
  */
-icons: IconStyle, };
+icons: IconStyle, 
+/**
+ * `UiSettings::now_playing_background` for this theme.
+ */
+nowPlayingBackground: NowPlayingBackground, };
