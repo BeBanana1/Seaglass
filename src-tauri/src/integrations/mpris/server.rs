@@ -137,9 +137,16 @@ impl Player {
     }
 
     async fn send(&self, cmd: Cmd) {
-        if self.player.try_send(cmd).is_err() {
+        // Logged, nothing to answer: a method of the specification has no error for this.
+        let _ = self.hand_over(cmd);
+    }
+
+    /// For a property: refused, the client gets an error and nothing is signaled.
+    fn hand_over(&self, cmd: Cmd) -> fdo::Result<()> {
+        self.player.try_send(cmd).map_err(|_| {
             tracing::warn!("MPRIS: player unavailable or busy");
-        }
+            fdo::Error::Failed("player unavailable or busy".into())
+        })
     }
 
     async fn emit(&self, c: &logic::Changes, e: &SignalEmitter<'_>) -> zbus::Result<()> {
@@ -231,11 +238,13 @@ impl Player {
     async fn set_loop_status(&mut self, value: String) -> fdo::Result<()> {
         let repeat = logic::parse_loop_status(&value)
             .ok_or_else(|| fdo::Error::InvalidArgs(format!("unknown LoopStatus: {value}")))?;
-        self.send(Cmd::SetRepeat(repeat)).await;
+        self.hand_over(Cmd::SetRepeat(repeat))?;
+        self.state.expect(|np| np.repeat = repeat);
         Ok(())
     }
 
-    #[zbus(property)]
+    /// `const`: it never changes, and setting it must not signal it.
+    #[zbus(property(emits_changed_signal = "const"))]
     fn rate(&self) -> f64 {
         1.0
     }
@@ -250,8 +259,10 @@ impl Player {
     }
 
     #[zbus(property)]
-    async fn set_shuffle(&mut self, value: bool) {
-        self.send(Cmd::SetShuffle(value)).await;
+    async fn set_shuffle(&mut self, value: bool) -> fdo::Result<()> {
+        self.hand_over(Cmd::SetShuffle(value))?;
+        self.state.expect(|np| np.shuffle = value);
+        Ok(())
     }
 
     #[zbus(property)]
@@ -282,8 +293,12 @@ impl Player {
     }
 
     #[zbus(property)]
-    async fn set_volume(&mut self, value: f64) {
-        self.send(Cmd::SetVolume(logic::volume_level(value))).await;
+    async fn set_volume(&mut self, value: f64) -> fdo::Result<()> {
+        let level = logic::volume_level(value);
+        self.hand_over(Cmd::SetVolume(level))?;
+        // As the player will give it (`NowPlaying::from_player`).
+        self.state.expect(|np| np.volume = f64::from(level) / 100.0);
+        Ok(())
     }
 
     /// Read on demand and never signaled (specification): `Seeked` covers the jumps.
@@ -336,5 +351,70 @@ impl Player {
 fn insert<'a>(map: &mut HashMap<String, OwnedValue>, key: &str, value: impl Into<Value<'a>>) {
     if let Ok(value) = OwnedValue::try_from(value.into()) {
         map.insert(key.to_owned(), value);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use futures_util::StreamExt;
+    use zbus::fdo::PropertiesProxy;
+    use zbus::names::InterfaceName;
+
+    use super::*;
+    use crate::integrations::PlaybackStatus;
+    use crate::player::Repeat;
+
+    const PLAYER: &str = "org.mpris.MediaPlayer2.Player";
+
+    /// Needs a session bus: `dbus-run-session -- cargo test live_mpris -- --ignored`.
+    #[tokio::test]
+    #[ignore]
+    async fn live_mpris_setters_signal_the_new_value_once() {
+        let (player, mut commands) = mpsc::channel(1);
+        let mut state = State::default();
+        let np = NowPlaying {
+            media: None,
+            status: PlaybackStatus::Stopped,
+            position: 0.0,
+            has_next: false,
+            has_previous: false,
+            shuffle: false,
+            repeat: Repeat::Off,
+            volume: 1.0,
+        };
+        state.update(np, Instant::now());
+        let server = connection::Builder::session()
+            .unwrap()
+            .serve_at(OBJECT_PATH, Player { player, state })
+            .unwrap()
+            .build()
+            .await
+            .unwrap();
+        let client = zbus::Connection::session().await.unwrap();
+        let name = server.unique_name().unwrap().clone();
+        let properties = PropertiesProxy::new(&client, name, OBJECT_PATH)
+            .await
+            .unwrap();
+        let mut signals = properties.receive_properties_changed().await.unwrap();
+        let iface = InterfaceName::try_from(PLAYER).unwrap();
+        let set =
+            async |name: &str, value: Value<'_>| properties.set(iface.clone(), name, value).await;
+
+        // Without a signal, the next one received is the volume's.
+        set("Rate", 2.0.into()).await.unwrap();
+        set("Volume", 0.5.into()).await.unwrap();
+        let signal = tokio::time::timeout(Duration::from_secs(3), signals.next());
+        let signal = signal.await.unwrap().unwrap();
+        let changed = signal.args().unwrap().changed_properties;
+        assert_eq!(changed.keys().collect::<Vec<_>>(), [&"Volume"]);
+        assert_eq!(f64::try_from(&changed["Volume"]).unwrap(), 0.5);
+
+        // The command of the volume still fills the channel: refused, and nothing is signaled.
+        assert!(set("Shuffle", true.into()).await.is_err());
+        let silence = tokio::time::timeout(Duration::from_millis(300), signals.next());
+        assert!(silence.await.is_err(), "signaled without a change");
+        assert!(matches!(commands.try_recv(), Ok(Cmd::SetVolume(50))));
     }
 }

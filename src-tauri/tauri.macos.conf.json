@@ -6,7 +6,8 @@
     "category": "Music",
     "macOS": {
       "files": {
-        "Helpers/mpv": "binaries/macos/mpv"
+        "Helpers/mpv": "binaries/macos/mpv",
+        "Resources/fr.lproj/InfoPlist.strings": "macos/fr.lproj/InfoPlist.strings"
       },
       "minimumSystemVersion": "15.8.1",
       "signingIdentity": "-",

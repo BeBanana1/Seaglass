@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
@@ -37,6 +39,11 @@ object ApkInstaller {
     private const val VERIFICATION_REASON = "android.content.pm.extra.DEVELOPER_VERIFICATION_FAILURE_REASON"
     private const val REASON_NETWORK_UNAVAILABLE = 1
     private const val REASON_DEVELOPER_BLOCKED = 2
+
+    /** How long Android may take to answer a session handed to it, its verification included. */
+    private const val ANSWER_TIMEOUT_MS = 120_000L
+
+    private val main = Handler(Looper.getMainLooper())
 
     @Volatile
     private var activeSessionId: Int = PackageInstaller.SessionInfo.INVALID_ID
@@ -120,6 +127,7 @@ object ApkInstaller {
                         (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
                     session.commit(PendingIntent.getBroadcast(context, sessionId, intent, flags).intentSender)
                 }
+                main.postDelayed({ giveUp(installer, sessionId) }, ANSWER_TIMEOUT_MS)
             } catch (e: Exception) {
                 Log.w(TAG, "cannot create the install session", e)
                 if (sessionId != PackageInstaller.SessionInfo.INVALID_ID) {
@@ -134,6 +142,19 @@ object ApkInstaller {
                 file.delete()
             }
         }.start()
+    }
+
+    /**
+     * Android never answered (#537): without this, the update would stay "installing" and every
+     * other try be refused until the app restarts. A confirmation that waits for the app to come back
+     * on screen is an answer.
+     */
+    private fun giveUp(installer: PackageInstaller, sessionId: Int) {
+        if (activeSessionId != sessionId || pending == null || waiting != null) return
+        Log.w(TAG, "no answer from the package installer")
+        endSession()
+        runCatching { installer.abandonSession(sessionId) }
+        answer("install timed out")
     }
 
     private fun answer(message: String?) {

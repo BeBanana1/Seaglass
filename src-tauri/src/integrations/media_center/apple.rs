@@ -278,24 +278,37 @@ impl Session {
     }
 }
 
+fn decode(data: &NSData) -> Option<Retained<AnyObject>> {
+    // `NSImage` by name: `objc2-app-kit` would be one more dependency for a single class.
+    // SAFETY: documented signatures.
+    unsafe {
+        let image: Allocated<AnyObject> = msg_send![class!(NSImage), alloc];
+        msg_send![image, initWithData: data]
+    }
+}
+
+/// Said this way round, a size that is not a number is refused too.
+fn drawable(size: NSSize) -> bool {
+    let side = |side: f64| side > 0.0 && side.is_finite();
+    side(size.width) && side(size.height)
+}
+
 /// `None` if the bytes are not an image, or if macOS does not want it.
 fn artwork(image: &[u8]) -> Option<Retained<MPMediaItemArtwork>> {
     let data = NSData::with_bytes(image);
-    // `NSImage` by name: `objc2-app-kit` would be one more dependency for a single class.
-    // SAFETY: documented signatures. `NSImage` can be read from any thread, and each call of the block
-    // hands out a reference of its own (autoreleased, as Objective-C expects): macOS may still be
-    // reading the image when the next cover replaces this one.
+    let image = decode(&data)?;
+    // SAFETY: documented signatures. macOS may call the block from any thread, several at once, and
+    // an `NSImage` must not be drawn by two of them: each call decodes its own from the bytes, which
+    // never change (#536). Autoreleased, as Objective-C expects.
     unsafe {
-        let image: Allocated<AnyObject> = msg_send![class!(NSImage), alloc];
-        let image: Option<Retained<AnyObject>> = msg_send![image, initWithData: &*data];
-        let image = image?;
         let size: NSSize = msg_send![&*image, size];
-        // Said this way round, a size that is not a number is refused too.
-        let drawable = size.width > 0.0 && size.height > 0.0;
-        if !drawable {
+        if !drawable(size) {
             return None;
         }
-        let handler = RcBlock::new(move |_: NSSize| Retained::autorelease_return(image.clone()));
+        let handler = RcBlock::new(move |_: NSSize| {
+            // Decoded once above: the same bytes decode again.
+            decode(&data).map_or(std::ptr::null_mut(), Retained::autorelease_return)
+        });
         msg_send![
             MPMediaItemArtwork::alloc(),
             initWithBoundsSize: size,
@@ -337,6 +350,15 @@ mod tests {
         let image: Option<Retained<AnyObject>> =
             unsafe { msg_send![&*cover, imageWithSize: NSSize::new(64.0, 64.0)] };
         assert!(image.is_some());
+    }
+
+    #[test]
+    fn a_size_that_cannot_be_drawn_is_refused() {
+        assert!(drawable(NSSize::new(640.0, 640.0)));
+        for side in [0.0, f64::NAN, f64::INFINITY] {
+            assert!(!drawable(NSSize::new(side, 640.0)));
+            assert!(!drawable(NSSize::new(640.0, side)));
+        }
     }
 
     #[test]

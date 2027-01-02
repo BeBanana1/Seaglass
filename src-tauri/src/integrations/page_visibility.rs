@@ -43,18 +43,21 @@ fn apply(window: &WebviewWindow, visible: bool) {
     static LAST: AtomicU8 = AtomicU8::new(0);
 
     let state = if visible { 2 } else { 1 };
-    if LAST.swap(state, Ordering::Relaxed) == state {
-        return;
-    }
+    // Compared on the WebView's thread, where the calls come one after the other (#538): compared
+    // here, two callers could leave `LAST` on one state and the WebView on the other.
     let sent = window.with_webview(move |webview| {
+        if LAST.load(Ordering::Relaxed) == state {
+            return;
+        }
         // SAFETY: COM call on the controller wry created, run by `with_webview` on the thread
         // that owns it.
-        if let Err(e) = unsafe { webview.controller().SetIsVisible(visible) } {
-            tracing::warn!("WebView visibility not changed: {e}");
+        match unsafe { webview.controller().SetIsVisible(visible) } {
+            Ok(()) => LAST.store(state, Ordering::Relaxed),
+            // `LAST` stays as it was: the next call tries again.
+            Err(e) => tracing::warn!("WebView visibility not changed: {e}"),
         }
     });
     if let Err(e) = sent {
-        LAST.store(0, Ordering::Relaxed);
         tracing::warn!("WebView visibility not changed: {e}");
     }
 }

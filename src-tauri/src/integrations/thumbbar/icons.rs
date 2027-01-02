@@ -1,20 +1,22 @@
 //! Icons of the thumbnail buttons as Win32 resources: one set per taskbar theme, made
 //! from the pixels of `glyphs::render`.
 
+use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateBitmap, CreateDIBSection, DIB_RGB_COLORS,
     DeleteObject,
 };
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateIconIndirect, DestroyIcon, GetSystemMetrics, HICON, ICONINFO, SM_CXSMICON,
+    CreateIconIndirect, DestroyIcon, HICON, ICONINFO, SM_CXSMICON, USER_DEFAULT_SCREEN_DPI,
 };
 use windows::core::w;
 
 use super::glyphs::{self, Glyph};
 
 /// Taskbar in the light theme (`SystemUsesLightTheme`); dark by default.
-pub(super) fn taskbar_is_light() -> bool {
+fn taskbar_is_light() -> bool {
     let mut value = 0u32;
     let mut size = std::mem::size_of::<u32>() as u32;
     // SAFETY: reads `DWORD` value from `HKEY_CURRENT_USER` into `value` with exact size.
@@ -32,9 +34,34 @@ pub(super) fn taskbar_is_light() -> bool {
     status.is_ok() && value == 1
 }
 
-/// The four icons for one theme.
+/// What the icons are drawn for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Look {
+    light: bool,
+    /// Side in pixels, at the scale of the window's screen (#538): `GetSystemMetrics` keeps the one
+    /// the session started with.
+    size: i32,
+}
+
+impl Look {
+    pub(super) fn current(hwnd: HWND) -> Self {
+        // SAFETY: an invalid window only makes it answer 0.
+        let dpi = match unsafe { GetDpiForWindow(hwnd) } {
+            0 => USER_DEFAULT_SCREEN_DPI,
+            dpi => dpi,
+        };
+        // SAFETY: no preconditions or pointer arguments.
+        let size = unsafe { GetSystemMetricsForDpi(SM_CXSMICON, dpi) }.max(16);
+        Self {
+            light: taskbar_is_light(),
+            size,
+        }
+    }
+}
+
+/// The four icons for one theme and one scale.
 pub(super) struct Icons {
-    pub(super) light: bool,
+    pub(super) look: Look,
     previous: HICON,
     play: HICON,
     pause: HICON,
@@ -42,13 +69,12 @@ pub(super) struct Icons {
 }
 
 impl Icons {
-    pub(super) fn new(light: bool) -> windows::core::Result<Self> {
+    pub(super) fn new(look: Look) -> windows::core::Result<Self> {
+        let Look { light, size } = look;
         // Dark on a light taskbar, white on a dark one.
         let rgb = if light { [0x1F; 3] } else { [0xFF; 3] };
-        // SAFETY: `GetSystemMetrics` has no preconditions or pointer arguments.
-        let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
         let mut icons = Self {
-            light,
+            look,
             previous: HICON::default(),
             play: HICON::default(),
             pause: HICON::default(),

@@ -24,13 +24,13 @@ use windows::Win32::UI::Shell::{
     THB_TOOLTIP, THBF_DISABLED, THBF_ENABLED, THBN_CLICKED, THUMBBUTTON, TaskbarList,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    ChangeWindowMessageFilterEx, MSGFLT_ALLOW, RegisterWindowMessageW, WM_COMMAND, WM_NCDESTROY,
-    WM_SETTINGCHANGE,
+    ChangeWindowMessageFilterEx, MSGFLT_ALLOW, RegisterWindowMessageW, WM_COMMAND, WM_DPICHANGED,
+    WM_NCDESTROY, WM_SETTINGCHANGE,
 };
 use windows::core::w;
 
 use self::glyphs::Glyph;
-use self::icons::{Icons, taskbar_is_light};
+use self::icons::{Icons, Look};
 use self::slot::Slot;
 use super::{NowPlaying, PlaybackStatus};
 use crate::i18n::{self, Lang, tr};
@@ -252,10 +252,14 @@ unsafe extern "system" fn subclass_proc(
                 bar.added = false;
                 bar.refresh();
             });
-        } else if msg == WM_SETTINGCHANGE {
-            // Light or dark theme changed (`ImmersiveColorSet`): `refresh` only redraws the
-            // icons if the taskbar theme really changed.
-            with_bar(Bar::refresh);
+        } else if msg == WM_SETTINGCHANGE || msg == WM_DPICHANGED {
+            // Light or dark theme (`ImmersiveColorSet`), or a screen with another scale. Windows
+            // sends the first for many other settings: nothing to do then (#538).
+            with_bar(|bar| {
+                if bar.outdated() {
+                    bar.refresh();
+                }
+            });
         } else if msg == WM_NCDESTROY {
             BAR.with(Slot::clear);
             // SAFETY: unsubclasses this same `subclass_proc` on window destruction.
@@ -304,10 +308,15 @@ struct Bar {
 }
 
 impl Bar {
+    /// Icons drawn for another theme or scale. Without icons, drawing them failed: try again.
+    fn outdated(&self) -> bool {
+        let look = Look::current(self.hwnd);
+        self.icons.as_ref().is_none_or(|i| i.look != look)
+    }
+
     fn refresh(&mut self) {
-        let light = taskbar_is_light();
-        if self.icons.as_ref().is_none_or(|i| i.light != light) {
-            match Icons::new(light) {
+        if self.outdated() {
+            match Icons::new(Look::current(self.hwnd)) {
                 Ok(icons) => self.retired = self.icons.replace(icons),
                 Err(e) => {
                     tracing::warn!("thumbbar: icons: {e}");

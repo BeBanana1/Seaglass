@@ -6,7 +6,7 @@
 //! The player's actions go straight to the actor; "Like" is announced to the UI
 //! (`global-shortcut`), which runs it through its action registry.
 
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use tauri::{AppHandle, Emitter, Manager, Wry};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
@@ -26,6 +26,11 @@ static BOUND: Mutex<Vec<(u32, GlobalAction)>> = Mutex::new(Vec::new());
 static FAILED: Mutex<Vec<GlobalAction>> = Mutex::new(Vec::new());
 /// Setting the system follows now; held while it is being changed.
 static APPLIED: Mutex<Option<GlobalShortcuts>> = Mutex::new(None);
+
+/// Never held during a call to the plugin: it waits for the main thread, where `on_shortcut` runs.
+fn bound() -> MutexGuard<'static, Vec<(u32, GlobalAction)>> {
+    BOUND.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 /// Adds the plugin; `false` if the system offers no global shortcuts.
 pub fn init(app: &AppHandle) -> bool {
@@ -67,7 +72,9 @@ pub fn apply(app: &AppHandle, settings: &GlobalShortcuts) {
     if !needed(applied.as_ref(), settings, !failed().is_empty()) {
         return;
     }
-    let mut bound = Vec::new();
+    // Emptied first, then filled as they are registered (#538): meanwhile, a combination that
+    // changes action does nothing rather than the former one.
+    bound().clear();
     let mut failed = Vec::new();
     if available(app) {
         let manager = app.global_shortcut();
@@ -86,7 +93,7 @@ pub fn apply(app: &AppHandle, settings: &GlobalShortcuts) {
                             .map_err(|e| e.to_string())
                     });
                 match registered {
-                    Ok(shortcut) => bound.push((shortcut.id(), action)),
+                    Ok(shortcut) => bound().push((shortcut.id(), action)),
                     Err(e) => {
                         tracing::info!("global shortcut {keys} not registered: {e}");
                         failed.push(action);
@@ -96,9 +103,6 @@ pub fn apply(app: &AppHandle, settings: &GlobalShortcuts) {
         }
     } else if settings.enabled {
         failed.extend(settings.bindings.keys().copied());
-    }
-    if let Ok(mut b) = BOUND.lock() {
-        *b = bound;
     }
     if let Ok(mut f) = FAILED.lock() {
         *f = failed;
@@ -110,11 +114,10 @@ fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
     if event.state != ShortcutState::Pressed {
         return;
     }
-    let action = BOUND.lock().ok().and_then(|b| {
-        b.iter()
-            .find(|(id, _)| *id == shortcut.id())
-            .map(|(_, a)| *a)
-    });
+    let action = bound()
+        .iter()
+        .find(|(id, _)| *id == shortcut.id())
+        .map(|(_, a)| *a);
     if let Some(action) = action {
         run(app, action);
     }

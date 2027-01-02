@@ -1,0 +1,2 @@
+/* French text of the keys of Info.plist that macOS shows (#536). */
+"NSLocalNetworkUsageDescription" = "Seaglass utilise le réseau local pour les Jams, la télécommande et pour continuer la lecture sur vos autres appareils.";

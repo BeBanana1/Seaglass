@@ -11,5 +11,9 @@
     <string>en</string>
     <string>fr</string>
   </array>
+  <!-- Shown when macOS 15 or later asks for the local network (#536): Jam, remote control and
+       playback handoff. In French: `macos/fr.lproj/InfoPlist.strings`. -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Seaglass uses the local network for Jam, the remote control and to continue playback on your other devices.</string>
 </dict>
 </plist>
