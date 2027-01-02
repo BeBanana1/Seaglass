@@ -18,9 +18,6 @@
   const theme = $derived(ui.settings.theme);
   const options = $derived(themeOptions());
   const background = $derived(nowPlayingBackground());
-  const untouched = $derived(
-    options.controls === "theme" && options.icons === "theme" && background === "theme",
-  );
 
   async function choose(change: Partial<ThemeOptions>) {
     try {
@@ -32,21 +29,7 @@
 </script>
 
 <div class="customize" role="group" aria-label={t.settings.customize}>
-  <div class="head">
-    <h3 class="label">{t.settings.customize}</h3>
-    <!-- Not `disabled`, which would drop the keyboard focus right after the press. -->
-    <button
-      class="customize-reset"
-      aria-disabled={untouched}
-      title={t.settings.customizeResetHint}
-      onclick={() => {
-        if (untouched) return;
-        void choose({ controls: "theme", icons: "theme", nowPlayingBackground: "theme" });
-      }}
-    >
-      {t.settings.customizeReset}
-    </button>
-  </div>
+  <h3 class="label">{t.settings.customize}</h3>
 
   <p class="sub" title={t.settings.controlsHint}>{t.settings.controls}</p>
   <div class="tiles" role="radiogroup" aria-label={t.settings.controls} {@attach radioKeys}>
@@ -121,13 +104,6 @@
     max-width: 380px;
   }
 
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
   .label {
     margin: 0;
     font-size: 13px;
@@ -138,24 +114,6 @@
     margin: 2px 0 0;
     font-size: 13px;
     color: var(--text-muted);
-  }
-
-  .customize-reset {
-    min-height: 28px;
-    padding: 3px 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-pill);
-    font-size: 12px;
-    color: var(--text);
-  }
-
-  .customize-reset:hover:not([aria-disabled="true"]) {
-    background: var(--bg-hover);
-  }
-
-  .customize-reset[aria-disabled="true"] {
-    opacity: 0.45;
-    cursor: default;
   }
 
   .tiles {
@@ -313,8 +271,7 @@
     transform: translateY(-50%);
   }
 
-  :global([data-theme="studio"]) .theme-card,
-  :global([data-theme="studio"]) .customize-reset {
+  :global([data-theme="studio"]) .theme-card {
     border-radius: 0;
   }
 

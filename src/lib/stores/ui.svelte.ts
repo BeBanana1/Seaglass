@@ -337,6 +337,16 @@ export function shownScheme(): Scheme {
   return schemeIn(modeOf(ui.settings), ui.systemDark);
 }
 
+/** What a theme shows when nothing was chosen, for it or for all of them. */
+const DEFAULT_OPTIONS: ThemeOptions = {
+  barSignalPath: "theme",
+  showNextTrack: false,
+  sidebarCover: false,
+  controls: "theme",
+  icons: "theme",
+  nowPlayingBackground: "theme",
+};
+
 /** The choices a theme follows until one of its own is made; before #513, every theme had them. */
 function commonOptions(): ThemeOptions {
   const { barSignalPath, showNextTrack, sidebarCover, controls, icons, nowPlayingBackground } =
@@ -379,6 +389,31 @@ export async function applyOptionsToAll(): Promise<() => Promise<void>> {
   const shown = { ...themeOptions(), nowPlayingBackground: nowPlayingBackground() };
   await updateUiSettings({ ...shown, themeOptions: {} }, apply);
   return () => updateUiSettings(before, apply);
+}
+
+/** The theme in use has nothing to reset. Judged on the background that shows (#530): one it does not
+ *  offer is out of sight. */
+export function themeOptionsUntouched(): boolean {
+  const shown = { ...themeOptions(), nowPlayingBackground: nowPlayingBackground() };
+  return (Object.keys(DEFAULT_OPTIONS) as (keyof ThemeOptions)[]).every(
+    (key) => shown[key] === DEFAULT_OPTIONS[key],
+  );
+}
+
+/** Puts the theme in use, and no other, back to its defaults (#569), and returns what undoes it. They
+ *  are saved as its own choices: without an entry, it would follow the common ones, which "apply to all
+ *  themes" may have changed. */
+export async function resetThemeOptions(): Promise<() => Promise<void>> {
+  const family = familyOf(ui.settings.theme);
+  const before = ui.settings.themeOptions[family];
+  await setThemeOptions(DEFAULT_OPTIONS);
+  return () => {
+    // Another theme may have been chosen or changed meanwhile: only this one goes back.
+    const themeOptions = { ...ui.settings.themeOptions };
+    if (before) themeOptions[family] = before;
+    else delete themeOptions[family];
+    return updateUiSettings({ themeOptions }, apply);
+  };
 }
 
 /** Color chosen for the current theme (gitea#250), or `COVER_ACCENT`; `null`: the theme's own. */

@@ -1,1 +1,1 @@
-- Settings › Themes has a "Customize" section: choose the style of the play button, the progress bar and the volume (thin, thick, dashes or with a handle), and light, regular or bold icons, for each theme. "Reset" brings the theme's own look back (#527).
+- Settings › Themes has a "Customize" section: choose the style of the play button, the progress bar and the volume (thin, thick, dashes or with a handle), and light, regular or bold icons, for each theme (#527).

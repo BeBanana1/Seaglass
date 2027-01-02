@@ -53,6 +53,8 @@ const {
   setAccent,
   followCover,
   applyOptionsToAll,
+  resetThemeOptions,
+  themeOptionsUntouched,
   iconFamily,
   barButtonShown,
   setBarButtonShown,
@@ -303,6 +305,47 @@ describe("choices a theme keeps for itself (#513)", () => {
     expect(themeOptions()).toEqual({ ...common, showNextTrack: true });
     await undo();
     expect(sent(1)).toMatchObject({ ...common, themeOptions: before });
+  });
+
+  it("go back to the defaults for the theme in use only, whatever the common ones (#569)", async () => {
+    const riso = { ...common, sidebarCover: true };
+    const accents = { studio: "#3ddc97" };
+    ui.settings = {
+      ...ui.settings,
+      barSignalPath: "compact",
+      showNextTrack: true,
+      themeOptions: { riso },
+      accents,
+    };
+    expect(themeOptionsUntouched()).toBe(false);
+    const undo = await resetThemeOptions();
+    expect(themeOptions()).toEqual(common);
+    expect(themeOptionsUntouched()).toBe(true);
+    expect(sent(0)).toMatchObject({ barSignalPath: "compact", showNextTrack: true, accents });
+    expect(sent(0).themeOptions).toEqual({ riso, studio: common });
+
+    // Undone from another theme, changed meanwhile: that one keeps its choices.
+    await setTheme("atelier");
+    await setThemeOptions({ icons: "bold" });
+    const atelier = themeOptions();
+    await undo();
+    expect(ui.settings.themeOptions).toEqual({ riso, atelier });
+  });
+
+  it("get back those the theme had when its reset is undone (#569)", async () => {
+    const studio = { ...common, controls: "thin", showNextTrack: true } as const;
+    ui.settings = { ...ui.settings, themeOptions: { studio } };
+    const undo = await resetThemeOptions();
+    expect(ui.settings.themeOptions).toEqual({ studio: common });
+    await undo();
+    expect(ui.settings.themeOptions).toEqual({ studio });
+  });
+
+  it("have nothing to reset when only a background out of sight is left (#569)", () => {
+    ui.settings = { ...ui.settings, nowPlayingBackground: "cover" };
+    expect(themeOptionsUntouched()).toBe(true);
+    ui.settings = { ...ui.settings, theme: "riso" };
+    expect(themeOptionsUntouched()).toBe(false);
   });
 
   it("mark the page with the style of the controls, when it is not the theme's (#527)", async () => {
