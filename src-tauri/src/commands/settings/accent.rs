@@ -31,6 +31,13 @@ fn invalid<E: serde::de::Error>() -> E {
     ))
 }
 
+fn invalid_legacy<E: serde::de::Error>() -> E {
+    E::custom(tr(
+        "couleur d'accent invalide (attendu #rrggbb)",
+        "invalid accent color (expected #rrggbb)",
+    ))
+}
+
 /// Deserializes `accents`, refusing anything but `#rrggbb` and `cover`.
 pub fn accents<'de, D: Deserializer<'de>>(d: D) -> Result<Accents, D::Error> {
     Accents::deserialize(d)?
@@ -48,7 +55,7 @@ pub fn accents<'de, D: Deserializer<'de>>(d: D) -> Result<Accents, D::Error> {
 pub fn legacy<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
     match Option::<String>::deserialize(d)? {
         None => Ok(None),
-        Some(color) => normalize(&color).map(Some).ok_or_else(invalid),
+        Some(color) => normalize(&color).map(Some).ok_or_else(invalid_legacy),
     }
 }
 

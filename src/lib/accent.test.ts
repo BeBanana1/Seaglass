@@ -186,6 +186,18 @@ describe("accent taken from the cover (#528)", () => {
     expect(coverAccent("#c8ff00", NIGHT)).toBe("#c8ff00");
   });
 
+  it("keeps a color next to those on which no text can be read", () => {
+    // Luminance just past 0.189 on paper, just under 0.183 at night: 4.5:1 already.
+    for (const [cover, on] of [
+      ["#438383", PAPER],
+      ["#428080", NIGHT],
+    ] as const) {
+      expect(contrast(cover, contrastOn(cover)), cover).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+      expect(contrast(cover, contrastOn(cover)), cover).toBeLessThan(TEXT_CONTRAST + 0.08);
+      expect(coverAccent(cover, on)).toBe(cover);
+    }
+  });
+
   it("has nothing to take from a black, white or gray cover", () => {
     for (const gray of ["#000000", "#ffffff", "#808080", "#0a0a0c", "#f4f2ef", "#7d8288"]) {
       expect(coverAccent(gray, PAPER), gray).toBeNull();

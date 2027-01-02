@@ -140,8 +140,9 @@ export function coverAccent(cover: string, { page, row }: AccentBackgrounds): st
   // Between these two, neither white nor black text is at 4.5:1 on it: out on the side it goes to.
   const white = limit([1, 1, 1], TEXT_CONTRAST, true);
   const black = limit(parse(INK), TEXT_CONTRAST, false);
-  // The margin is what rounding to 8 bits can move, in the same direction.
-  const [from, to] = light ? [white, black + ROUNDING] : [white - ROUNDING, black];
+  // The margin is what rounding to 8 bits can move, in the same direction: none for a cover kept as is.
+  const margin = wanted === own ? 0 : ROUNDING;
+  const [from, to] = light ? [white, black + margin] : [white - margin, black];
   if (wanted > from && wanted < to) wanted = light ? white : black;
   if (wanted === own) return cover;
 
