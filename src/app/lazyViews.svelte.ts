@@ -3,14 +3,15 @@
 // Their styles are not split: they have to stay before the themes' (docs/themes.md, "Cascade").
 
 import type { Component } from "svelte";
-import { pushToast } from "../lib/stores/toasts.svelte";
+import { platform } from "../lib/platform.svelte";
 
 // Any props: each view keeps its own type, checked where `App.svelte` mounts it.
 type AnyView = Component<any>;
 
-class LazyView<V extends AnyView> {
+export class LazyView<V extends AnyView = AnyView> {
   #component = $state.raw<V | null>(null);
-  #loading: Promise<void> | null = null;
+  #error = $state<string | null>(null);
+  #loading: Promise<boolean> | null = null;
   #fetch: () => Promise<{ default: V }>;
 
   constructor(fetch: () => Promise<{ default: V }>) {
@@ -23,19 +24,30 @@ class LazyView<V extends AnyView> {
     return this.#component;
   }
 
-  load(): Promise<void> {
-    this.#loading ??= this.#fetch().then(
-      (module) => {
-        if (import.meta.env.DEV) keepThemesLast();
-        this.#component = module.default;
-      },
-      (e) => {
-        // Asked for again the next time it is opened.
-        this.#loading = null;
-        pushToast({ level: "error", message: String(e) });
-      },
-    );
-    return this.#loading;
+  /** Why the last attempt failed, until the next one. */
+  get error(): string | null {
+    return this.#error;
+  }
+
+  /** `false`: it failed, and the next call tries again. */
+  load(): Promise<boolean> {
+    return (this.#loading ??= this.#load());
+  }
+
+  async #load(): Promise<boolean> {
+    // `component` is read while the page renders, where no state may change.
+    await Promise.resolve();
+    this.#error = null;
+    try {
+      const module = await this.#fetch();
+      if (import.meta.env.DEV && typeof document !== "undefined") keepThemesLast();
+      this.#component = module.default;
+      return true;
+    } catch (e) {
+      this.#loading = null;
+      this.#error = String(e);
+      return false;
+    }
   }
 }
 
@@ -57,8 +69,11 @@ export const lazyViews = {
   drive: new LazyView(() => import("../views/Drive.svelte")),
 };
 
+/** All those this platform can open: driving mode is for phones only. */
 export async function loadLazyViews() {
-  await Promise.all(Object.values(lazyViews).map((view) => view.load()));
+  const { drive, ...everywhere } = lazyViews;
+  const views = [...Object.values(everywhere), ...(platform.mobile ? [drive] : [])];
+  await Promise.all(views.map((view) => view.load()));
 }
 
 /** Once nothing else is going on. WebKit (macOS, Linux) has no `requestIdleCallback`. */

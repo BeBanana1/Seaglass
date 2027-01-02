@@ -60,6 +60,11 @@
   /** Page closed: `uuid` keeps its last value, and nothing more may come out of it (#348). */
   const left = pageLeft(() => uuid);
 
+  /** The page opened on a playlist, until another one: back on the same playlist is another visit. */
+  const visits = latestRequest();
+  /** The last reading asked for: an earlier one that answers after it holds former positions (#540). */
+  const loads = latestRequest();
+
   $effect(() => {
     const target = uuid;
     page = null;
@@ -72,7 +77,11 @@
     sort = untrack(() => listSort(target, DEFAULT_SORT));
     const timer = setTimeout(() => (slow = true), LOADING_DELAY_MS);
     open(target);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      visits.cancel();
+      loads.cancel();
+    };
   });
 
   // Tracks added or removed: reload in place (filter and sort kept). Not for a change made before
@@ -93,18 +102,15 @@
   // Copy kept by the backend shown at once (gitea#152), then checked: it is only
   // replaced if the playlist changed since.
   async function open(target: string) {
+    const ended = visits.start();
     const cached = await commands.cachedPlaylist(target).catch(() => null);
-    if (left(target)) return;
+    if (ended()) return;
     if (cached && !page) page = cached;
     await load(target);
   }
 
-  /** The last reading asked for: an earlier one that answers after it holds former positions (#540). */
-  const loads = latestRequest();
-
   async function load(target: string) {
-    const outdated = loads.start();
-    const stale = () => left(target) || outdated();
+    const stale = loads.start();
     try {
       const fresh = await commands.playlist(
         target,

@@ -4,7 +4,7 @@
   import { events } from "./lib/ipc";
   import { initPlayer, pageShown, player } from "./lib/stores/player.svelte";
   import { initQueue } from "./lib/stores/queue.svelte";
-  import { initToasts, noticeCrash } from "./lib/stores/toasts.svelte";
+  import { initToasts, noticeCrash, pushToast } from "./lib/stores/toasts.svelte";
   import { initLikes, loadLikes } from "./lib/stores/likes.svelte";
   import { initJam } from "./lib/stores/jam.svelte";
   import JamDialog from "./components/JamDialog.svelte";
@@ -84,6 +84,7 @@
   import TrackInfo from "./components/TrackInfo.svelte";
   import CoverView from "./components/CoverView.svelte";
   import Icon from "./components/Icon.svelte";
+  import LazyPending from "./components/LazyPending.svelte";
   import EggMark from "./components/EggMark.svelte";
   import EggLayer from "./components/EggLayer.svelte";
   import EndCard from "./components/EndCard.svelte";
@@ -228,6 +229,16 @@
   $effect(() => {
     const entry = current();
     if (main) scroll.enter(entry, main);
+  });
+
+  // Driving mode covers the screen: without its code, back to the page and its button.
+  $effect(() => {
+    if (!shell.driveOpen || !platform.mobile) return;
+    void lazyViews.drive.load().then((loaded) => {
+      if (loaded) return;
+      shell.driveOpen = false;
+      pushToast({ level: "error", message: lazyViews.drive.error ?? "" });
+    });
   });
 
   // Closed another way (Esc, shortcut, shared link): the mark must not outlive it.
@@ -376,7 +387,9 @@
         <p class="muted boot">{t.common.loading}</p>
       {:else if route.name === "settings"}
         {@const Settings = lazyViews.settings.component}
-        <Settings section={route.section} onLogout={shell.signedIn ? shell.logout : undefined} />
+        {#if Settings}
+          <Settings section={route.section} onLogout={shell.signedIn ? shell.logout : undefined} />
+        {:else}<LazyPending view={lazyViews.settings} />{/if}
       {:else if !shell.signedIn}
         <Login
           restoreError={shell.restoreError}
@@ -397,17 +410,23 @@
         <Stats />
       {:else if route.name === "recap"}
         {@const Recap = lazyViews.recap.component}
-        <Recap />
+        {#if Recap}
+          <Recap />
+        {:else}<LazyPending view={lazyViews.recap} />{/if}
       {:else if route.name === "smart"}
         <SmartList list={route.list} />
       {:else if route.name === "customSmart"}
         <CustomSmartList id={route.id} />
       {:else if route.name === "blindTest"}
         {@const BlindTest = lazyViews.blindTest.component}
-        <BlindTest />
+        {#if BlindTest}
+          <BlindTest />
+        {:else}<LazyPending view={lazyViews.blindTest} />{/if}
       {:else if route.name === "import"}
         {@const Import = lazyViews.import.component}
-        {#key route.link}<Import link={route.link} />{/key}
+        {#if Import}
+          {#key route.link}<Import link={route.link} />{/key}
+        {:else}<LazyPending view={lazyViews.import} />{/if}
       {:else if route.name === "folder"}
         <Folder id={route.id} />
       {:else if route.name === "album"}

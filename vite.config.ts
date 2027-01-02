@@ -34,22 +34,30 @@ function noFixtures(): Plugin {
 
 /** The styles of every component in one file, then the themes': at equal specificity the last one
  *  wins, and it has to be the theme (docs/themes.md, "Cascade"). A build that no longer does it
- *  fails, rather than shipping themes half applied. */
+ *  fails, rather than shipping themes half applied. Any other stylesheet fails it too: that of a
+ *  view loaded on demand would be added after the themes. */
 function styleOrder(): Plugin {
+  const expected = "components, themes";
+  // `name-hash.css`, with a hash of 8 characters that may itself hold a dash.
+  const nameOf = (path: string) => path.replace(/^.*\//, "").replace(/-.{8}\.css$/, "");
   return {
     name: "seaglass-style-order",
     apply: "build",
-    transformIndexHtml: {
-      order: "post",
-      handler(html) {
-        const sheets = [
-          ...html.matchAll(/<link rel="stylesheet"[^>]*href="[^"]*\/([a-z]+)-[^"]*"/g),
-        ];
-        const order = sheets.map((m) => m[1]).join(", ");
-        if (order !== "components, themes") {
-          throw new Error(`Stylesheets of index.html: "${order}", not "components, themes"`);
-        }
-      },
+    enforce: "post",
+    writeBundle(_, bundle) {
+      const files = Object.keys(bundle).filter((file) => file.endsWith(".css"));
+      const emitted = files.map(nameOf).sort().join(", ");
+      const page = bundle["index.html"];
+      const html = page?.type === "asset" ? String(page.source) : "";
+      const links = [...html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*>/g)].map(
+        ([link]) => /href="([^"]+)"/.exec(link)?.[1] ?? link,
+      );
+      const linked = links.map(nameOf).join(", ");
+      if (emitted !== expected || linked !== expected || files.length !== links.length) {
+        throw new Error(
+          `Stylesheets: expected "${expected}", built ${files.join(", ")}, in index.html ${links.join(", ")}`,
+        );
+      }
     },
   };
 }

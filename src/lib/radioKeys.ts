@@ -74,8 +74,8 @@ export function radioKeys(group: HTMLElement): () => void {
   });
   group.addEventListener("keydown", onKeydown);
   group.addEventListener("focusin", refresh);
-  // `activeElement` is not the next one yet.
-  const onFocusout = () => queueMicrotask(refresh);
+  // `activeElement` is not the next one yet; the group itself may be gone by then.
+  const onFocusout = () => queueMicrotask(() => group.isConnected && refresh());
   group.addEventListener("focusout", onFocusout);
   refresh();
 

@@ -30,6 +30,7 @@ export const fr = {
   versionHint: "À propos de Seaglass",
   logout: "Se déconnecter",
   loading: "Chargement…",
+  retry: "Réessayer",
   /** Opened without its session (#310). */
   offline: "TIDAL est injoignable : pages enregistrées. Nouvel essai automatique.",
   close: "Fermer",
@@ -80,6 +81,7 @@ export const en: typeof fr = {
   versionHint: "About Seaglass",
   logout: "Sign out",
   loading: "Loading…",
+  retry: "Retry",
   offline: "TIDAL cannot be reached: showing saved pages. Retrying automatically.",
   close: "Close",
   demo: {

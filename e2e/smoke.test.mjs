@@ -77,7 +77,7 @@ test("a setting changes from the Settings page", async () => {
   const display = await app.$('.settings [role="tab"]:nth-child(2)');
   await display.waitForClickable();
   await display.click();
-  const english = await app.$('button.language[lang="en"]');
+  const english = await app.$('.settings [role="radio"][lang="en"]');
   await english.waitForClickable();
   await english.click();
   await until(async () => (await texts("nav button"))[0] === "Home", "language not applied");
