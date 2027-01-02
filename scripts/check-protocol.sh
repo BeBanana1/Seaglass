@@ -20,15 +20,21 @@ code() {
     sed -E 's/^ +//; s/ +$//; /^$/d'
 }
 
-for file in "$relay" "$app"; do
-  # An empty extraction on both sides would pass for an agreement.
-  if ! code "$file" | grep -q 'enum FromHost'; then
-    echo "::error file=$file::the messages were not found: fix scripts/check-protocol.sh"
+relay_code=$(code "$relay")
+app_code=$(code "$app")
+
+# The first and the last message: a comparison of files read in part, or not at all, would pass for an
+# agreement. Here-strings, not pipes: `grep -q` stops reading early, which `pipefail` takes for a failure.
+complete() {
+  if ! grep -q 'enum FromHost' <<<"$2" || ! grep -q 'enum ToDevice' <<<"$2"; then
+    echo "::error file=$1::the messages were not found: fix scripts/check-protocol.sh"
     exit 1
   fi
-done
+}
+complete "$relay" "$relay_code"
+complete "$app" "$app_code"
 
-if ! diff -u --label "$relay" --label "$app" <(code "$relay") <(code "$app"); then
+if ! diff -u --label "$relay" --label "$app" <(echo "$relay_code") <(echo "$app_code"); then
   echo "::error::$relay and $app differ: the app and the relay would no longer understand each other"
   exit 1
 fi
