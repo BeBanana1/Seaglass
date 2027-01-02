@@ -19,6 +19,10 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Metered network or not, for quality (gitea#365): granted without a prompt. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- USB DAC bit-perfect output on Android 14+ (#549): required by
+         AudioManager.setPreferredMixerAttributes / clearPreferredMixerAttributes.
+         Normal permission, granted without a prompt. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Updates (gitea#24): APK installed through PackageInstaller, with confirmation. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- New releases from followed artists (gitea#435): requested when the setting is turned on

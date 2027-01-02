@@ -304,6 +304,11 @@ impl Player {
             Event::Advanced => self.on_advanced().await,
             Event::Devices(list) => self.on_device_list(list).await,
             Event::DefaultDevice => self.on_default_device().await,
+            Event::UsbBitPerfect {
+                active,
+                device,
+                format,
+            } => self.on_usb_bit_perfect(active, device, format).await,
             Event::Started(got) => {
                 if let Opening::Waiting(expected) = self.opening
                     && (expected.is_none() || got == expected)

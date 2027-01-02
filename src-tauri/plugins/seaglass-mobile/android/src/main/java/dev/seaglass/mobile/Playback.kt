@@ -74,6 +74,8 @@ internal object Playback {
     private val equalizer = Equalizer()
     /** Audio offload (gitea#474): what the chip decodes, and whether it is allowed now. */
     private val offload = AudioOffload()
+    /** USB DAC bit-perfect output on Android 14+ (#549). */
+    private var bitPerfect: UsbBitPerfect? = null
     private var metadata: MediaMetadata = MediaMetadata.EMPTY
     private var idle: Boolean? = null
     private var buffering: Boolean? = null
@@ -83,9 +85,10 @@ internal object Playback {
     fun onMain(block: () -> Unit) = main.post(block)
 
     /** Creates the player if it does not exist yet, then plugs the events into `channel`. */
-    fun start(appContext: Context, channel: Channel) {
+    fun start(appContext: Context, channel: Channel, exclusive: Boolean = false) {
         context = appContext
         val player = exo ?: build(appContext)
+        bitPerfect?.setEnabled(exclusive)
         events = channel
         idle = null
         buffering = null
@@ -249,6 +252,7 @@ internal object Playback {
                     remote?.modesChanged()
                 }
             }
+            "exclusive" -> bitPerfect?.setEnabled(args.on == true)
             "volume" -> {
                 level = (args.level ?: 100).coerceIn(0, 100)
                 muted = args.muted == true
@@ -298,6 +302,22 @@ internal object Playback {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
+        val usb = UsbBitPerfect(
+            appContext,
+            main,
+            onReopenRequested = { reopenAudioOutput() },
+        ) { active, device, format, rate, channels ->
+            onMain {
+                send("usbBitPerfect") {
+                    put("active", active)
+                    if (device != null) put("device", device)
+                    if (format != null) put("format", format)
+                    if (rate != null) put("samplerate", rate)
+                    if (channels != null) put("channelCount", channels)
+                }
+            }
+        }
+        bitPerfect = usb
         // Media3's default sink, behind the equalizer (`EqAudioSink`). Float output (#208):
         // hi-res tracks keep their 24 bits instead of being decoded to 16. The sink then skips
         // its custom audio processors for high-resolution PCM, hence the equalizer in front of
@@ -306,6 +326,7 @@ internal object Playback {
         // 16-bit default for the other formats). Offload is decided before any decoder and
         // does not change. The output provider is the one the sink would build itself, with our
         // offload support (`AudioOffload.support`, #259): since Media3 1.11 it carries it.
+        // On Android 14+, `UsbBitPerfect` wraps it to request bit-perfect USB DAC output (#549).
         val renderers = object : DefaultRenderersFactory(appContext) {
             override fun buildAudioSink(
                 context: Context,
@@ -316,9 +337,11 @@ internal object Playback {
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
                     .setAudioOutputProvider(
-                        AudioTrackAudioOutputProvider.Builder(context)
-                            .setAudioOffloadSupportProvider(offload.support(context))
-                            .build(),
+                        usb.wrap(
+                            AudioTrackAudioOutputProvider.Builder(context)
+                                .setAudioOffloadSupportProvider(offload.support(context))
+                                .build(),
+                        ),
                     )
                     .build(),
                 equalizer,
@@ -365,6 +388,16 @@ internal object Playback {
         exo = player
         remote = RemotePlayer(player)
         return player
+    }
+
+    /** Forces `DefaultAudioSink` to release and reopen its `AudioTrack` at the current position
+     *  (used when USB DAC bit-perfect is toggled or a USB DAC is plugged/unplugged, #549). */
+    private fun reopenAudioOutput() {
+        val p = exo ?: return
+        if (p.mediaItemCount == 0) return
+        val state = p.playbackState
+        if (state == Player.STATE_IDLE || state == Player.STATE_ENDED) return
+        p.seekTo(p.currentPosition)
     }
 
     private fun startService() {

@@ -118,13 +118,15 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** Tells connected car browsers to reload `parentId` (#204). */
+    /** Tells connected car browsers to reload `parentId` (#204, #549). */
     fun notifyLibraryChanged(parentId: String) {
-        CarLibrary.clearKnown()
+        CarLibrary.clearParent(parentId)
         val s = session ?: return
         if (parentId == CarLibrary.ROOT) {
-            s.notifyChildrenChanged(CarLibrary.ROOT, 1, null)
+            s.notifyChildrenChanged(CarLibrary.ROOT, 3, null)
             s.notifyChildrenChanged(CarLibrary.PINS, Int.MAX_VALUE, null)
+            s.notifyChildrenChanged(CarLibrary.MIXES, Int.MAX_VALUE, null)
+            s.notifyChildrenChanged(CarLibrary.RECENT, Int.MAX_VALUE, null)
         } else {
             s.notifyChildrenChanged(parentId, Int.MAX_VALUE, null)
         }
@@ -259,10 +261,37 @@ class PlaybackService : MediaLibraryService() {
             },
         )
 
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> =
+            if (CarCallers.allowed(this@PlaybackService, browser)) {
+                CarLibrary.search(this@PlaybackService, session, browser, query, params)
+            } else {
+                Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+            }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            if (CarCallers.allowed(this@PlaybackService, browser)) {
+                CarLibrary.searchResult(query, page, pageSize)
+            } else {
+                Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+            }
+
         /**
-         * An entry chosen in the car (`playFromMediaId`, #204): Rust plays it through the
-         * engine. The items handed back to the session are ignored by `RemotePlayer`, and the
-         * `play` that follows is swallowed (`carSelected`): it would first resume the old track.
+         * An entry chosen in the car (`playFromMediaId`, #204) or a voice search query
+         * (`playFromSearch`, #549): Rust plays it through the engine. The items handed back to
+         * the session are ignored by `RemotePlayer`, and the `play` that follows is swallowed
+         * (`carSelected`): it would first resume the old track.
          */
         override fun onSetMediaItems(
             mediaSession: MediaSession,
@@ -276,7 +305,16 @@ class PlaybackService : MediaLibraryService() {
             }
             val chosen = mediaItems.getOrNull(startIndex.coerceAtLeast(0))
                 ?: return Futures.immediateFailedFuture(UnsupportedOperationException("nothing to play"))
-            return CarLibrary.play(this@PlaybackService, chosen.mediaId, mediaItems, startIndex)
+            return if (chosen.mediaId.isEmpty()) {
+                CarLibrary.playSearch(
+                    this@PlaybackService,
+                    chosen.requestMetadata.searchQuery.orEmpty(),
+                    mediaItems,
+                    startIndex,
+                )
+            } else {
+                CarLibrary.play(this@PlaybackService, chosen.mediaId, mediaItems, startIndex)
+            }
         }
 
         /**

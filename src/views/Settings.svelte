@@ -76,7 +76,7 @@
   });
 
   $effect(() => {
-    if (section === "playback" && desktop) {
+    if (section === "playback") {
       read(commands.exclusiveSupport(), (v) => (s.exclusiveSupport = v));
     }
   });

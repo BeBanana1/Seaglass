@@ -43,6 +43,7 @@ export const fr = {
       "Media3 transmet sans conversion ; Android peut encore mixer ou réencoder (Bluetooth)",
     bitPerfectLabel: "Bit-perfect",
     bitPerfectDetail: "mpv transmet sans conversion, en mode exclusif sur le périphérique",
+    bitPerfectDetailAndroid: "Media3 transmet sans conversion, en mode bit-perfect sur le DAC USB",
     deviceRefused: (from: string, to: string) =>
       `${from} → ${to} kHz : fréquence refusée par le périphérique en exclusif`,
   },
@@ -101,6 +102,7 @@ export const en: typeof fr = {
       "Media3 passes it through unchanged; Android may still mix or re-encode (Bluetooth)",
     bitPerfectLabel: "Bit-perfect",
     bitPerfectDetail: "mpv passes it through unchanged, in exclusive mode on the device",
+    bitPerfectDetailAndroid: "Media3 passes it through unchanged, bit-perfect on the USB DAC",
     deviceRefused: (from: string, to: string) =>
       `${from} → ${to} kHz: rate refused by the device in exclusive mode`,
   },

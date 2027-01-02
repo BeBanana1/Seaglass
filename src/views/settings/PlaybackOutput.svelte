@@ -161,6 +161,17 @@
     {/if}
     <p class="note">{t.settings.mobileQualityNext}</p>
   </div>
+  {#if s.exclusiveSupport === "usbDac"}
+    <div class="group">
+      <SettingSwitch
+        label={t.settings.usbBitPerfect}
+        hint={t.settings.usbBitPerfectHint}
+        on={playback?.exclusive === true}
+        disabled={playback === null}
+        onclick={toggleExclusive}
+      />
+    </div>
+  {/if}
 {/if}
 
 <style>

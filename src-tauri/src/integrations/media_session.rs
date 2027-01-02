@@ -29,11 +29,12 @@ struct Raw {
     /// Linked computer host and code, for `linkComputer` (#202).
     host: Option<String>,
     code: Option<String>,
-    /// Android Auto (#204): request number and parent node, for `browse`; media id, for
-    /// `carPlay`.
+    /// Android Auto (#204, #549): request number and parent node for `browse`, media id for
+    /// `carPlay`, query for `carSearch` / `carPlaySearch`.
     request: Option<String>,
     parent: Option<String>,
     id: Option<String>,
+    query: Option<String>,
 }
 
 /// Recognized action. Not a `Cmd` directly: dropping one in a test would pull in the notification
@@ -77,6 +78,16 @@ enum Action {
         request: String,
         id: String,
     },
+    /// Android Auto searches TIDAL (#549): answered through `carSearchResult`.
+    CarSearch {
+        request: String,
+        query: String,
+    },
+    /// Android Auto voice search playback (#549): answered through `carPlayResult`.
+    CarPlaySearch {
+        request: String,
+        query: String,
+    },
 }
 
 impl Action {
@@ -117,6 +128,14 @@ impl Action {
                 request: raw.request?,
                 id: raw.id?,
             },
+            "carSearch" => Self::CarSearch {
+                request: raw.request?,
+                query: raw.query?,
+            },
+            "carPlaySearch" => Self::CarPlaySearch {
+                request: raw.request?,
+                query: raw.query?,
+            },
             other => {
                 tracing::warn!("unknown session action: {other}");
                 return None;
@@ -144,7 +163,9 @@ impl Action {
             | Self::RemoteVolumeStep(_)
             | Self::LinkComputer { .. }
             | Self::Browse { .. }
-            | Self::CarPlay { .. } => {
+            | Self::CarPlay { .. }
+            | Self::CarSearch { .. }
+            | Self::CarPlaySearch { .. } => {
                 return None;
             }
         })
@@ -287,6 +308,14 @@ mod android {
             }
             if let Action::CarPlay { request, id } = action {
                 super::super::car::play(&ui, request, id);
+                return Ok(());
+            }
+            if let Action::CarSearch { request, query } = action {
+                super::super::car::search(&ui, request, query);
+                return Ok(());
+            }
+            if let Action::CarPlaySearch { request, query } = action {
+                super::super::car::play_search(&ui, request, query);
                 return Ok(());
             }
             let current = shared.lock().ok().and_then(|m| *m).unwrap_or_default();
@@ -463,6 +492,28 @@ mod tests {
         );
         assert_eq!(
             Action::parse(r#"{"command":"carPlay","request":"9"}"#),
+            None
+        );
+        assert_eq!(
+            Action::parse(r#"{"command":"carSearch","request":"10","query":"daft punk"}"#),
+            Some(Action::CarSearch {
+                request: "10".into(),
+                query: "daft punk".into(),
+            })
+        );
+        assert_eq!(
+            Action::parse(r#"{"command":"carSearch","request":"10"}"#),
+            None
+        );
+        assert_eq!(
+            Action::parse(r#"{"command":"carPlaySearch","request":"11","query":"discovery"}"#),
+            Some(Action::CarPlaySearch {
+                request: "11".into(),
+                query: "discovery".into(),
+            })
+        );
+        assert_eq!(
+            Action::parse(r#"{"command":"carPlaySearch","query":"discovery"}"#),
             None
         );
         assert_eq!(Action::parse(r#"{"command":"openLink"}"#), None);

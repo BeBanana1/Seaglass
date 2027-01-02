@@ -31,6 +31,9 @@ pub async fn set_liked(
 ) -> CmdResult<()> {
     validate_target(&target)?;
     state.tidal.set_liked(&target, liked).await.map_err(err)?;
+    if matches!(target, LikeTarget::Mix { .. }) {
+        crate::integrations::notify_car_library_changed("mixes");
+    }
     emit_likes(&app, &state).await;
     Ok(())
 }

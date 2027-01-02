@@ -304,7 +304,7 @@ function streamVerdict(
     return {
       label: v.bitPerfectLabel,
       tone: "ok",
-      detail: v.bitPerfectDetail,
+      detail: platform.mobile ? v.bitPerfectDetailAndroid : v.bitPerfectDetail,
       stage: null,
       reason: null,
       reasonMono: false,

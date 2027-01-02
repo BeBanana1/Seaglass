@@ -78,7 +78,9 @@ pub async fn clear_play_history(state: State<'_, AppState>) -> CmdResult<()> {
     tauri::async_runtime::spawn_blocking(move || store.clear_plays())
         .await
         .map_err(err)?
-        .map_err(err)
+        .map_err(err)?;
+    crate::integrations::notify_car_library_changed("recent");
+    Ok(())
 }
 
 /// Home row of the played albums, at the top of the feed (before the layout), or nothing

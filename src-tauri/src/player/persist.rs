@@ -283,8 +283,9 @@ impl Player {
                 played_at,
                 format: format.as_ref(),
             };
-            if let Err(e) = store.add_play(&play) {
-                tracing::warn!("listen not recorded: {e}");
+            match store.add_play(&play) {
+                Ok(()) => crate::integrations::notify_car_library_changed("recent"),
+                Err(e) => tracing::warn!("listen not recorded: {e}"),
             }
             outlet.listened(&store, &track, started_at);
         });

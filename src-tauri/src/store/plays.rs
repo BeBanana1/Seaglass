@@ -197,6 +197,27 @@ impl Store {
             .collect())
     }
 
+    /// Played tracks, most recent first, without duplicates (#549).
+    #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+    pub fn recent_tracks(&self, limit: usize) -> Result<Vec<Track>> {
+        let db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
+        let mut stmt = db.conn.prepare(
+            "SELECT t.json, MAX(p.played_at) AS last FROM plays p
+             JOIN played_tracks t ON t.id = p.track_id
+             GROUP BY p.track_id ORDER BY last DESC, MAX(p.id) DESC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map(params![limit as i64], |r| r.get::<_, String>(0))?;
+        let mut out = Vec::new();
+        for row in rows {
+            let json = row?;
+            match serde_json::from_str(&json) {
+                Ok(track) => out.push(track),
+                Err(e) => tracing::debug!("history track unreadable: {e}"),
+            }
+        }
+        Ok(out)
+    }
+
     /// Most played albums over `span`, with at least `min_plays` plays, and their number
     /// of plays.
     pub fn top_albums(
@@ -365,6 +386,18 @@ pub(super) mod tests {
         play(&store, 5, 30, 5);
         assert_eq!(ids(store.recent_albums(10).unwrap()), [30, 10, 20]);
         assert_eq!(ids(store.recent_albums(2).unwrap()), [30, 10]);
+    }
+
+    #[test]
+    fn recent_tracks_are_distinct_and_ordered() {
+        let store = Store::in_memory().unwrap();
+        play(&store, 1, 10, 1);
+        play(&store, 2, 20, 2);
+        play(&store, 1, 10, 4);
+        play(&store, 3, 30, 5);
+        let track_ids = |list: Vec<Track>| list.into_iter().map(|t| t.id.0).collect::<Vec<_>>();
+        assert_eq!(track_ids(store.recent_tracks(10).unwrap()), [3, 1, 2]);
+        assert_eq!(track_ids(store.recent_tracks(2).unwrap()), [3, 1]);
     }
 
     #[test]

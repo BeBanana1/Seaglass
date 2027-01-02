@@ -27,10 +27,10 @@ import com.google.common.util.concurrent.SettableFuture
 import org.json.JSONObject
 
 /**
- * Android Auto's library (#204), as Rust serves it (`integrations/car/`). Kotlin only
- * translates: a request goes to Rust through the session's actions (`browse`, `carPlay`)
- * and the answer comes back through `Bridge` (`browseResult`, `carPlayResult`), which
- * completes the future kept here.
+ * Android Auto's library (#204, #549), as Rust serves it (`integrations/car/`). Kotlin only
+ * translates: a request goes to Rust through the session's actions (`browse`, `carPlay`,
+ * `carSearch`, `carPlaySearch`) and the answer comes back through `Bridge` (`browseResult`,
+ * `carPlayResult`, `carSearchResult`), which completes the future kept here.
  *
  * Rust only runs once the activity has started it (`Rust.onCreate`): without the session's
  * channel, every request answers "Open Seaglass on your phone".
@@ -39,17 +39,22 @@ import org.json.JSONObject
 internal object CarLibrary {
     const val ROOT = "root"
     const val PINS = "pins"
+    const val MIXES = "mixes"
+    const val RECENT = "recent"
 
     private const val TAG = "SeaglassPlayback"
 
-    /** A pin's list is read from TIDAL: a slow network must not leave the car waiting. */
+    /** A list or search is read from TIDAL: a slow network must not leave the car waiting. */
     private const val TIMEOUT_MS = 20_000L
 
     /** Items already sent, for `onGetItem`: the car asks again by id. */
     private const val KNOWN_MAX = 1_000
 
-    /** Lists kept for their next pages: the tabs and the last pins opened. */
-    private const val LISTS_MAX = 4
+    /** Lists kept for their next pages: the tabs and the last containers opened. */
+    private const val LISTS_MAX = 6
+
+    /** Recent search results kept for `onGetSearchResult` paging. */
+    private const val SEARCH_MAX = 4
 
     private class PendingBrowse(
         val future: SettableFuture<LibraryResult<ImmutableList<MediaItem>>>,
@@ -59,6 +64,8 @@ internal object CarLibrary {
         val pageSize: Int,
         /** `generation` when it was asked for. */
         val generation: Int,
+        /** Per-parent generation when it was asked for (#549). */
+        val parentGeneration: Int,
     )
 
     private class PendingPlay(
@@ -68,14 +75,27 @@ internal object CarLibrary {
         val startIndex: Int,
     )
 
+    private class PendingSearch(
+        val future: SettableFuture<LibraryResult<Void>>,
+        val timeout: Runnable,
+        val session: MediaLibraryService.MediaLibrarySession,
+        val browser: MediaSession.ControllerInfo,
+        val query: String,
+        val params: MediaLibraryService.LibraryParams?,
+        val generation: Int,
+    )
+
     private val main = Handler(Looper.getMainLooper())
 
     private var next = 0L
 
     /** Raised by `clearKnown`: an answer asked for before it is not kept (#537). */
     private var generation = 0
+    /** Raised per parent by `clearParent` so targeted updates do not wipe search or other lists. */
+    private val parentGenerations = HashMap<String, Int>()
     private val pendingBrowse = HashMap<String, PendingBrowse>()
     private val pendingPlay = HashMap<String, PendingPlay>()
+    private val pendingSearch = HashMap<String, PendingSearch>()
     private val known = object : LinkedHashMap<String, MediaItem>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MediaItem>?) =
             size > KNOWN_MAX
@@ -87,10 +107,20 @@ internal object CarLibrary {
             size > LISTS_MAX
     }
 
-    /** Content-style hints so Android Auto renders pins and tracks as lists (no empty cover grid). */
+    /** Last search results by normalized query, for `onGetSearchResult`. */
+    private val searchResults = object : LinkedHashMap<String, List<MediaItem>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<MediaItem>>?) =
+            size > SEARCH_MAX
+    }
+
+    /**
+     * Content-style and search hints so Android Auto renders tabs and items as lists and
+     * enables the search bar / voice search.
+     */
     fun rootParams(): MediaLibraryService.LibraryParams {
         val extras = Bundle().apply {
             putBoolean("android.media.browse.CONTENT_STYLE_SUPPORTED", true)
+            putBoolean("android.media.browse.SEARCH_SUPPORTED", true)
             putInt(
                 MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE,
                 MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM,
@@ -118,7 +148,7 @@ internal object CarLibrary {
 
     /**
      * Children of `parent`, sliced to the requested page. The first page asks Rust, the next
-     * ones are cut from the same list (#458): asking again would read a pin from TIDAL once
+     * ones are cut from the same list (#458): asking again would read a list from TIDAL once
      * per page, and a list changed meanwhile would skip or repeat tracks.
      */
     fun children(
@@ -128,8 +158,6 @@ internal object CarLibrary {
         pageSize: Int,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         val appContext = context.applicationContext
-        // Forgotten as soon as it is asked for again: a page asked for meanwhile, or after a
-        // failure, does not come from the former one.
         val list = synchronized(this) {
             if (page > 0) {
                 lists[parent]
@@ -153,13 +181,20 @@ internal object CarLibrary {
         synchronized(this) {
             next += 1
             request = next.toString()
-            pendingBrowse[request] = PendingBrowse(future, timeout, parent, page, pageSize, generation)
+            pendingBrowse[request] = PendingBrowse(
+                future,
+                timeout,
+                parent,
+                page,
+                pageSize,
+                generation,
+                parentGenerations[parent] ?: 0,
+            )
         }
         val action = JSObject()
         action.put("command", "browse")
         action.put("request", request)
         action.put("parent", parent)
-        // Before the request (#458): the answer, on another thread, cancels it.
         main.postDelayed(timeout, TIMEOUT_MS)
         if (!Playback.sendAction(action)) {
             main.removeCallbacks(timeout)
@@ -178,28 +213,109 @@ internal object CarLibrary {
         val request = args.optString("request")
         val entry = synchronized(this) { pendingBrowse.remove(request) } ?: return
         main.removeCallbacks(entry.timeout)
-        val result = try {
+        val result = parseItemsResult(appContext, args) { items ->
+            synchronized(this) {
+                if (entry.generation == generation) {
+                    items.forEach { known[it.mediaId] = it }
+                    if (entry.parentGeneration == (parentGenerations[entry.parent] ?: 0)) {
+                        lists[entry.parent] = items
+                    }
+                }
+            }
+            LibraryResult.ofItemList(slice(items, entry.page, entry.pageSize), null)
+        }
+        entry.future.set(result)
+    }
+
+    /**
+     * Starts a search for `query` (#549). Rust answers via `Bridge.carSearchResult`, which
+     * stores the items and notifies the car via `notifySearchResultChanged`.
+     */
+    fun search(
+        context: Context,
+        session: MediaLibraryService.MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        query: String,
+        params: MediaLibraryService.LibraryParams?,
+    ): ListenableFuture<LibraryResult<Void>> {
+        val appContext = context.applicationContext
+        val key = query.trim().lowercase()
+        if (key.isEmpty()) {
+            synchronized(this) { searchResults[key] = emptyList() }
+            Playback.onMain { session.notifySearchResultChanged(browser, query, 0, params) }
+            return Futures.immediateFuture(LibraryResult.ofVoid(params))
+        }
+        val future = SettableFuture.create<LibraryResult<Void>>()
+        lateinit var request: String
+        val timeout = Runnable {
+            val entry = synchronized(this) { pendingSearch.remove(request) } ?: return@Runnable
+            entry.session.notifySearchResultChanged(entry.browser, entry.query, 0, entry.params)
+            entry.future.set(
+                LibraryResult.ofError(
+                    SessionError(SessionError.ERROR_IO, appContext.getString(R.string.car_unavailable)),
+                ),
+            )
+        }
+        synchronized(this) {
+            next += 1
+            request = next.toString()
+            pendingSearch[request] = PendingSearch(future, timeout, session, browser, query, params, generation)
+        }
+        val action = JSObject()
+        action.put("command", "carSearch")
+        action.put("request", request)
+        action.put("query", query)
+        main.postDelayed(timeout, TIMEOUT_MS)
+        if (!Playback.sendAction(action)) {
+            main.removeCallbacks(timeout)
+            synchronized(this) { pendingSearch.remove(request) }
+            Playback.onMain { session.notifySearchResultChanged(browser, query, 0, params) }
+            return Futures.immediateFuture(LibraryResult.ofError(openPhone(appContext)))
+        }
+        return future
+    }
+
+    /** Answer of Rust (`carSearchResult`). */
+    fun completeSearch(appContext: Context, args: JSONObject) {
+        val request = args.optString("request")
+        val entry = synchronized(this) { pendingSearch.remove(request) } ?: return
+        main.removeCallbacks(entry.timeout)
+        val key = entry.query.trim().lowercase()
+        var count = 0
+        val result: LibraryResult<Void> = try {
             if (!args.isNull("error")) {
                 val code = errorCode(args.optString("code", ""))
                 LibraryResult.ofError(SessionError(code, args.getString("error")))
             } else {
                 val list = args.getJSONArray("items")
                 val items = (0 until list.length()).map { item(appContext, list.getJSONObject(it)) }
+                count = items.size
                 synchronized(this) {
-                    // Shown once all the same: the car was told of the change and asks again.
                     if (entry.generation == generation) {
                         items.forEach { known[it.mediaId] = it }
-                        lists[entry.parent] = items
+                        searchResults[key] = items
                     }
                 }
-                LibraryResult.ofItemList(slice(items, entry.page, entry.pageSize), null)
+                LibraryResult.ofVoid(entry.params)
             }
         } catch (e: Exception) {
-            // Any failure answers the car (#268): its timeout was cancelled above.
-            Log.w(TAG, "malformed car library answer", e)
-            LibraryResult.ofError<ImmutableList<MediaItem>>(SessionError.ERROR_UNKNOWN)
+            Log.w(TAG, "malformed car search answer", e)
+            LibraryResult.ofError(SessionError.ERROR_UNKNOWN)
         }
-        entry.future.set(result)
+        Playback.onMain {
+            entry.session.notifySearchResultChanged(entry.browser, entry.query, count, entry.params)
+            entry.future.set(result)
+        }
+    }
+
+    /** Returns the cached search results for `query`, sliced to the requested page. */
+    fun searchResult(
+        query: String,
+        page: Int,
+        pageSize: Int,
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+        val items = synchronized(this) { searchResults[query.trim().lowercase()] } ?: emptyList()
+        return Futures.immediateFuture(LibraryResult.ofItemList(slice(items, page, pageSize), null))
     }
 
     /** An item the car already received (`onGetItem`). */
@@ -215,6 +331,31 @@ internal object CarLibrary {
         id: String,
         mediaItems: List<MediaItem>,
         startIndex: Int,
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+        sendPlayAction(context, mediaItems, startIndex) { request ->
+            put("command", "carPlay")
+            put("request", request)
+            put("id", id)
+        }
+
+    /** Voice search playback ("Play X on Seaglass", #549). */
+    fun playSearch(
+        context: Context,
+        query: String,
+        mediaItems: List<MediaItem>,
+        startIndex: Int,
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+        sendPlayAction(context, mediaItems, startIndex) { request ->
+            put("command", "carPlaySearch")
+            put("request", request)
+            put("query", query)
+        }
+
+    private fun sendPlayAction(
+        context: Context,
+        mediaItems: List<MediaItem>,
+        startIndex: Int,
+        fill: JSObject.(String) -> Unit,
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
         val appContext = context.applicationContext
         val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
@@ -230,9 +371,7 @@ internal object CarLibrary {
             pendingPlay[request] = PendingPlay(future, timeout, mediaItems, startIndex.coerceAtLeast(0))
         }
         val action = JSObject()
-        action.put("command", "carPlay")
-        action.put("request", request)
-        action.put("id", id)
+        action.fill(request)
         main.postDelayed(timeout, TIMEOUT_MS)
         if (!Playback.sendAction(action)) {
             main.removeCallbacks(timeout)
@@ -270,26 +409,48 @@ internal object CarLibrary {
         }
     }
 
-    fun clearKnown() {
+    /** Drops cached pages for a single parent, keeping search and unrelated lists intact (#549). */
+    fun clearParent(parentId: String) {
+        if (parentId == ROOT) {
+            clearKnown()
+            return
+        }
         synchronized(this) {
-            generation += 1
-            known.clear()
-            lists.clear()
+            lists.remove(parentId)
+            parentGenerations[parentId] = (parentGenerations[parentId] ?: 0) + 1
         }
     }
 
-    /** Cancels pending browse/play requests when the service is destroyed. */
+    fun clearKnown() {
+        synchronized(this) {
+            generation += 1
+            parentGenerations.clear()
+            known.clear()
+            lists.clear()
+            searchResults.clear()
+        }
+    }
+
+    /** Cancels pending browse/search/play requests when the service is destroyed. */
     fun cancelAll() {
         val browses: List<PendingBrowse>
+        val searches: List<PendingSearch>
         val plays: List<PendingPlay>
         synchronized(this) {
             browses = pendingBrowse.values.toList()
             pendingBrowse.clear()
+            searches = pendingSearch.values.toList()
+            pendingSearch.clear()
             plays = pendingPlay.values.toList()
             pendingPlay.clear()
             lists.clear()
+            searchResults.clear()
         }
         for (entry in browses) {
+            main.removeCallbacks(entry.timeout)
+            entry.future.set(LibraryResult.ofError(SessionError.ERROR_SESSION_DISCONNECTED))
+        }
+        for (entry in searches) {
             main.removeCallbacks(entry.timeout)
             entry.future.set(LibraryResult.ofError(SessionError.ERROR_SESSION_DISCONNECTED))
         }
@@ -301,6 +462,25 @@ internal object CarLibrary {
 
     fun openPhone(context: Context) =
         SessionError(SessionError.ERROR_SESSION_SETUP_REQUIRED, context.getString(R.string.car_open_phone))
+
+    private fun parseItemsResult(
+        appContext: Context,
+        args: JSONObject,
+        onItems: (List<MediaItem>) -> LibraryResult<ImmutableList<MediaItem>>,
+    ): LibraryResult<ImmutableList<MediaItem>> = try {
+        if (!args.isNull("error")) {
+            val code = errorCode(args.optString("code", ""))
+            LibraryResult.ofError(SessionError(code, args.getString("error")))
+        } else {
+            val list = args.getJSONArray("items")
+            val items = (0 until list.length()).map { item(appContext, list.getJSONObject(it)) }
+            onItems(items)
+        }
+    } catch (e: Exception) {
+        // Any failure answers the car (#268): its timeout was cancelled above.
+        Log.w(TAG, "malformed car library answer", e)
+        LibraryResult.ofError(SessionError.ERROR_UNKNOWN)
+    }
 
     private fun slice(items: List<MediaItem>, page: Int, pageSize: Int): List<MediaItem> {
         if (page < 0 || pageSize <= 0 || items.isEmpty()) return emptyList()
@@ -321,8 +501,12 @@ internal object CarLibrary {
         val browsable = o.optBoolean("browsable", false)
         val kind = o.optString("kind", "")
         val mediaType = when (kind) {
-            "tab" -> MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS
-            "pin" -> MediaMetadata.MEDIA_TYPE_PLAYLIST
+            "tabPins", "tab" -> MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS
+            "tabMixes" -> MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
+            "tabRecent" -> MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS
+            "pin", "playlist", "mix" -> MediaMetadata.MEDIA_TYPE_PLAYLIST
+            "album" -> MediaMetadata.MEDIA_TYPE_ALBUM
+            "artist" -> MediaMetadata.MEDIA_TYPE_ARTIST
             "shuffle", "track" -> MediaMetadata.MEDIA_TYPE_MUSIC
             else -> if (browsable) MediaMetadata.MEDIA_TYPE_PLAYLIST else MediaMetadata.MEDIA_TYPE_MUSIC
         }
@@ -331,11 +515,22 @@ internal object CarLibrary {
             .setIsBrowsable(browsable)
             .setIsPlayable(o.optBoolean("playable", false))
             .setMediaType(mediaType)
-        if (!o.isNull("subtitle")) meta.setArtist(o.getString("subtitle")).setSubtitle(o.getString("subtitle"))
+        if (!o.isNull("subtitle")) {
+            val subtitle = o.getString("subtitle")
+            meta.setArtist(subtitle).setSubtitle(subtitle)
+        }
         if (!o.isNull("album")) meta.setAlbumTitle(o.getString("album"))
+        if (!o.isNull("group")) {
+            val extras = Bundle().apply {
+                putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, o.getString("group"))
+            }
+            meta.setExtras(extras)
+        }
         val artwork = when {
             !o.isNull("artworkUrl") -> Uri.parse(o.getString("artworkUrl"))
-            kind == "tab" -> resourceUri(appContext, R.drawable.car_tab_pins)
+            kind == "tabPins" || kind == "tab" -> resourceUri(appContext, R.drawable.car_tab_pins)
+            kind == "tabMixes" -> resourceUri(appContext, R.drawable.car_tab_mixes)
+            kind == "tabRecent" -> resourceUri(appContext, R.drawable.car_tab_recent)
             kind == "shuffle" -> resourceUri(appContext, R.drawable.car_shuffle)
             else -> null
         }

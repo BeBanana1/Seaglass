@@ -39,6 +39,15 @@ describe("exclusive mode on macOS (#371)", () => {
     expect(s.exclusiveNeedsDevice).toBe(false);
     expect(s.exclusive).toBe(true);
   });
+
+  it("keeps normalization enabled in settings for Android usbDac mode (#549)", async () => {
+    const s = new SettingsState();
+    s.exclusiveSupport = "usbDac";
+    mocks.playbackSettings.mockResolvedValue({ ...loaded, exclusive: true });
+    await s.loadPlayback();
+    expect(s.exclusiveNeedsDevice).toBe(false);
+    expect(s.exclusive).toBe(false);
+  });
 });
 
 describe("playback settings (#428)", () => {

@@ -299,3 +299,95 @@ async fn where_it_is_not_offered_the_setting_changes_nothing() {
     });
     assert!(!rig.player.state.exclusive);
 }
+
+#[tokio::test]
+async fn usb_dac_bit_perfect_follows_engine_events_and_suspends_normalization() {
+    let mut settings = PlaybackSettings {
+        exclusive: true,
+        normalization: Normalization::Track,
+        ..PlaybackSettings::default()
+    };
+    let mut rig = Rig::supporting(ExclusiveSupport::UsbDac, |s| *s = settings.clone())
+        .play(&[1, 2])
+        .await;
+    // Not assumed active until the engine actually opens a USB DAC.
+    assert!(!rig.player.state.exclusive);
+    assert_eq!(rig.player.state.normalization, Some(-6.0));
+    assert_eq!(rig.player.state.device_format, None);
+    assert_eq!(rig.player.state.output_device, None);
+
+    // Preload track 2 with normalization active.
+    rig.at(NEAR_END).await;
+    assert_eq!(rig.resolve_next().await, 2);
+    assert!(rig.player.next.is_loaded());
+    rig.ops();
+
+    let format = crate::engine::AudioParams {
+        format: "s24".into(),
+        samplerate: 96_000,
+        channel_count: 2,
+    };
+    rig.event(Event::UsbBitPerfect {
+        active: true,
+        device: Some("USB DAC".into()),
+        format: Some(format.clone()),
+    })
+    .await;
+    assert!(rig.player.state.exclusive);
+    assert_eq!(rig.player.state.device_format, Some(format));
+    assert_eq!(
+        rig.player
+            .state
+            .output_device
+            .as_ref()
+            .and_then(|d| d.name.as_deref()),
+        Some("USB DAC")
+    );
+    assert_eq!(rig.player.state.normalization, None);
+    assert!(!rig.player.next.is_loaded());
+    let ops = rig.ops();
+    assert!(ops.contains(&Op::CurrentFilters(Filters::default())));
+    assert!(ops.contains(&Op::RemoveNext));
+
+    // Re-preloading track 2 must drop ReplayGain while bit-perfect is active.
+    rig.at(NEAR_END).await;
+    assert_eq!(rig.resolve_next().await, 2);
+    let preload_ops = rig.ops();
+    assert!(
+        preload_ops.iter().any(|op| matches!(
+            op,
+            Op::Preload {
+                filters: Filters { gain: None, .. },
+                ..
+            }
+        )),
+        "expected preload without gain, got {preload_ops:?}"
+    );
+
+    // Unplugged / moved back to speaker or Bluetooth: restores normalization and invalidates next.
+    rig.event(Event::UsbBitPerfect {
+        active: false,
+        device: None,
+        format: None,
+    })
+    .await;
+    assert!(!rig.player.state.exclusive);
+    assert_eq!(rig.player.state.device_format, None);
+    assert_eq!(rig.player.state.output_device, None);
+    assert_eq!(rig.player.state.normalization, Some(-6.0));
+    assert!(!rig.player.next.is_loaded());
+    assert!(rig.ops().contains(&Op::RemoveNext));
+
+    // Re-engaging from Settings only forwards Op::Exclusive when the preference changes.
+    settings.exclusive = false;
+    rig.cmd(Cmd::SetPlaybackSettings(settings.clone())).await;
+    assert!(rig.ops().contains(&Op::Exclusive(false)));
+
+    settings.normalization = Normalization::Album;
+    rig.cmd(Cmd::SetPlaybackSettings(settings.clone())).await;
+    assert!(!rig.ops().contains(&Op::Exclusive(false)));
+
+    settings.exclusive = true;
+    rig.cmd(Cmd::SetPlaybackSettings(settings)).await;
+    assert!(rig.ops().contains(&Op::Exclusive(true)));
+}

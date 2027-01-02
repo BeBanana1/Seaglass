@@ -54,8 +54,11 @@ export class SettingsState {
     return this.exclusiveSupport === "chosenDevice" && !this.playback.audioDevice;
   }
 
-  /** Exclusive mode (gitea#245) on, for the output chosen. */
+  /** Exclusive mode (gitea#245) on, for the output chosen. On Android 14+ (`usbDac`),
+   *  normalization is suspended dynamically only while a USB DAC is in bit-perfect mode,
+   *  so Settings leaves the normalization controls available. */
   get exclusive(): boolean {
+    if (this.exclusiveSupport === "usbDac") return false;
     return this.playback?.exclusive === true && !this.exclusiveNeedsDevice;
   }
 

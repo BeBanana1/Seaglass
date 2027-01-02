@@ -334,7 +334,7 @@ pub async fn hires_twin_album(
 }
 
 /// UUID in the `8-4-4-4-12` format (hexadecimal), the only playlist format accepted in the URL.
-pub(super) fn is_uuid(s: &str) -> bool {
+pub(crate) fn is_uuid(s: &str) -> bool {
     let groups: Vec<&str> = s.split('-').collect();
     groups.len() == 5
         && groups
@@ -344,7 +344,7 @@ pub(super) fn is_uuid(s: &str) -> bool {
 }
 
 /// Mix identifier: alphanumeric (30 hexadecimal characters observed), it goes in the URL.
-pub(super) fn is_mix_id(s: &str) -> bool {
+pub(crate) fn is_mix_id(s: &str) -> bool {
     (1..=64).contains(&s.len()) && s.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
