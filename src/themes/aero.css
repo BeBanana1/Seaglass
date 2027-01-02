@@ -238,6 +238,13 @@
     6px 6px 0 var(--aero-block);
 }
 
+/* Small tiles of "Customize" (#527), 6px apart: the shadow stops before the next one. */
+:root[data-theme="aero"] .customize .theme-card.selected {
+  box-shadow:
+    inset 0 0 0 1px var(--aero-ink),
+    3px 3px 0 var(--aero-block);
+}
+
 :root[data-theme="aero"] .setting-switch.on {
   background: var(--aero-ink);
 }

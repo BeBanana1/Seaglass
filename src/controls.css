@@ -2,6 +2,8 @@
    in every theme. `data-controls` on <html> names the one in use (`stores/ui.svelte.ts`); without it, the
    theme draws its own, and its rules for these parts carry `:where(:not([data-controls]))`, which weighs
    nothing (checked by `lib/controls.test.ts`).
+   Imported last in `main.ts`: some rules of the components, like the volume under the pointer, weigh as
+   much as these and only lose by coming first.
 
    Only tokens that every theme has, never a color of one theme. They are read on each part rather than
    on <html>: the black player bar of the light Alloy has its own text, and two more, set there alone:

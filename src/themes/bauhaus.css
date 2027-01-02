@@ -184,6 +184,11 @@
   box-shadow: 6px 6px 0 var(--bh-yellow);
 }
 
+/* Small tiles of "Customize" (#527), 6px apart: the shadow stops before the next one. */
+:root[data-theme="bauhaus"] .customize .theme-card.selected {
+  box-shadow: 3px 3px 0 var(--bh-yellow);
+}
+
 :root[data-theme="bauhaus"] .setting-switch.on {
   background: var(--bh-blue);
 }

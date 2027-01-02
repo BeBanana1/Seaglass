@@ -7,9 +7,9 @@ const sources = import.meta.glob<string>("/src/**/*.{svelte,css}", {
   eager: true,
 });
 
-/** Play button and sliders, as the themes name them. */
+/** Play button (that of the mini player too) and sliders, as the themes name them. */
 const THEMED =
-  /\.transport \.play\b|\.(?:progress|volume)[\w.:-]* \.(?:track|fill|cached)\b|\.(?:progress|volume)\b[^,]*slider-thumb/;
+  /\.(?:transport|controls)\b.* \.play\b|\.(?:progress|volume)\b.*(?: \.(?:track|fill|cached)\b|slider-thumb)/;
 /** The same parts in the components that hold them, where the class of the component goes unsaid. */
 const SCOPED = /\.(?:play|track|fill|cached)\b|slider-thumb/;
 const HOLDERS = ["Transport", "Progress", "Volume"].map((n) => `/src/components/${n}.svelte`);
@@ -33,30 +33,51 @@ function alternatives(text: string): string[] {
   );
 }
 
-/** Selectors of a theme that reach one of these parts whatever style is chosen. */
-function unguarded(css: string, part: RegExp): string[] {
-  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g);
-  return [...rules].flatMap(([, selectors]) =>
-    alternatives(selectors).filter((selector) => {
-      if (!selector.includes("[data-theme=") || !part.test(selector)) return false;
-      if (/\[data-theme="\w+"\](?:\[[^\]]+\])*:where\(:not\(\[data-controls\]\)\)/.test(selector))
-        return false;
-      // A rule shared with other buttons: the guard is on the part itself.
-      const list = /:is\((.*)\)/.exec(selector)?.[1];
-      return !list || alternatives(list).some((a) => part.test(a) && !a.includes("[data-controls"));
-    }),
+/** `selector` with each of its `:is()` replaced by what it holds, one at a time. */
+function expanded(selector: string): string[] {
+  const start = selector.indexOf(":is(");
+  if (start < 0) return [selector];
+  let end = start + 4;
+  for (let depth = 1; depth > 0 && end < selector.length; end++) {
+    if (selector[end] === "(") depth++;
+    if (selector[end] === ")") depth--;
+  }
+  return alternatives(selector.slice(start + 4, end - 1)).flatMap((one) =>
+    expanded(selector.slice(0, start) + one + selector.slice(end)),
   );
 }
 
+/** On the theme, or on the part itself in a rule shared with other buttons. */
+const GUARD = /:where\((?::root)?:not\(\[data-controls\]\)(?: \*)?\)/;
+
+/** Selectors of a theme that reach one of these parts whatever style is chosen. */
+function unguarded(css: string, part: RegExp): string[] {
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g);
+  return [...rules]
+    .flatMap(([, selectors]) => alternatives(selectors).flatMap(expanded))
+    .filter((s) => s.includes("[data-theme=") && part.test(s) && !GUARD.test(s));
+}
+
 describe("play button and sliders of the themes (#527)", () => {
+  const forgotten = (rule: string) =>
+    unguarded(`:root[data-theme="noir"]${rule} { color: red }`, THEMED).length;
+
   it("sees a rule that forgets the styles chosen in the settings", () => {
-    const play = ':root[data-theme="noir"] .transport .play { color: red }';
-    expect(unguarded(play, THEMED)).toHaveLength(1);
-    const bars = ':root[data-theme="noir"] :is(.progress .fill, .volume .fill) { color: red }';
-    expect(unguarded(bars, THEMED)).toHaveLength(1);
-    expect(unguarded(':root[data-theme="noir"] .progress .time { color: red }', THEMED)).toEqual(
-      [],
-    );
+    expect(forgotten(" .transport .play")).toBe(1);
+    expect(forgotten(" .mini .controls .play:hover")).toBe(1);
+    expect(forgotten(" .volume input::-webkit-slider-thumb")).toBe(1);
+    expect(forgotten(" :is(.progress .fill, .volume .fill)")).toBe(2);
+    expect(forgotten(" :is(.progress, .volume) .track")).toBe(2);
+    expect(forgotten(" :is(.a, .b:is(.c, .d)) .transport .play")).toBe(3);
+  });
+
+  it("leaves alone the rules that have it, and the other parts", () => {
+    const guard = ":where(:not([data-controls]))";
+    expect(forgotten(`${guard} :is(.progress, .volume) .track`)).toBe(0);
+    expect(forgotten(" :is(.transport .play:where(:root:not([data-controls]) *), .close)")).toBe(0);
+    // Said of another button, it does not count for this one.
+    expect(forgotten(" :is(.close:where(:root:not([data-controls]) *), .transport .play)")).toBe(1);
+    expect(forgotten(" .progress .time")).toBe(0);
   });
 
   it("only apply when no other style is chosen", () => {

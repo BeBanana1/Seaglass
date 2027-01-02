@@ -27,32 +27,13 @@
     overflow: hidden;
   }
 
-  /* Sizes before the theme rules, which may change margins and gaps. */
+  /* Sizes before the theme rules, which may change margins and gaps; `tiny` is at the end. */
   .preview.small {
     height: 72px;
   }
 
   .preview.large {
     height: 132px;
-  }
-
-  .preview.tiny {
-    gap: 2px;
-    height: 38px;
-    padding: 3px;
-  }
-
-  .tiny .main {
-    gap: 2px;
-    padding: 3px;
-  }
-
-  .tiny .h {
-    height: 4px;
-  }
-
-  .tiny .l {
-    height: 2px;
   }
 
   .small .main {
@@ -939,5 +920,29 @@
   /* The cover, the only touch of color. */
   .midnight .bar {
     background: linear-gradient(90deg, #4f95b0 0 14%, #000 14%);
+  }
+
+  /* After the theme rules, whose margins are too wide for this size. Studio and Atelier, edge to edge,
+     keep theirs. */
+  .preview.tiny {
+    height: 38px;
+  }
+
+  .preview.tiny:not(.studio, .studio-light, .atelier, .atelier-dark) {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .tiny .main {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .tiny .h {
+    height: 4px;
+  }
+
+  .tiny .l {
+    height: 2px;
   }
 </style>

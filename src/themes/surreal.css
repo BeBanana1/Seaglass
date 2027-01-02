@@ -251,6 +251,11 @@
     0 18px 28px -18px rgb(61 42 77 / 0.5);
 }
 
+/* Small tiles of "Customize" (#527): 22px is almost half their width. */
+:root[data-theme="surreal"] .customize .theme-card {
+  border-radius: 14px;
+}
+
 :root[data-theme="surreal"] .cache-sizes {
   border: none;
   background: rgb(255 255 255 / 0.65);
