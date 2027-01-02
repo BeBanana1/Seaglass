@@ -132,6 +132,11 @@ impl HomeLayout {
         Ok(())
     }
 
+    /// Brings a layout saved before the cap back under it.
+    pub(super) fn shorten(&mut self) {
+        self.prune(&BTreeSet::new());
+    }
+
     /// Forgets absent sections past `MAX_KEPT` (#534), or the settings would be refused as a whole.
     /// When each was last seen is not known: from the end of the order, the hidden ones last, since
     /// forgetting one shows it again.
@@ -322,6 +327,11 @@ mod tests {
         }
         assert!(!layout.order.contains(&format!("old{}", MAX_KEPT - 2)));
         assert_eq!(layout.hidden, ["B".to_owned(), last].into());
+
+        // Saved by a version without the cap.
+        layout.order.push("Z".into());
+        layout.shorten();
+        assert_eq!(layout.order.len(), MAX_KEPT);
 
         // All hidden: the cap still holds.
         layout.hidden = layout.order.iter().cloned().collect();

@@ -129,6 +129,17 @@ mod tests {
         assert_eq!(store.get_setting::<String>("ui").unwrap().unwrap(), "new");
         assert_eq!(store.get_setting::<String>("device").unwrap().unwrap(), "b");
         assert!(store.played_track_ids().unwrap().is_empty());
+        // A track of the former history, asked for before.
+        let late = crate::jam::testing::track(1);
+        store.save_played_tracks(&[late]).unwrap();
+        let tracks = "SELECT COUNT(*) FROM played_tracks";
+        let kept = store
+            .db
+            .lock()
+            .unwrap()
+            .conn
+            .query_row(tracks, [], |r| r.get(0));
+        assert_eq!(kept, Ok(0));
         // The computer sends the listens of the new account from the first one.
         assert_eq!(store.sync_state().unwrap(), SyncState::default());
         assert!(store.custom_smart_lists().unwrap().is_empty());

@@ -12,16 +12,19 @@ use super::{Result, TidalError};
 const MPD_MIME: &str = "application/dash+xml";
 const BTS_MIME: &str = "application/vnd.tidal.bts";
 
-/// Looked for in the lowercase manifest, next to the `ContentProtection` element.
-const MPD_DRM_MARKERS: [&str; 3] = [
+/// Elements of an encrypted MPD, in lowercase.
+const MPD_DRM_ELEMENTS: [&str; 2] = ["contentprotection", "pssh"];
+
+/// Looked for anywhere in the lowercase manifest.
+const MPD_DRM_MARKERS: [&str; 2] = [
     "default_kid",
-    "cenc:pssh",
     "edef8ba9-79d6-4ace-a3c8-27dcd51d21ed", // Widevine system UUID
 ];
 
-/// Other ways than `SegmentTemplate` to give the segments of a stream. TIDAL uses none of them:
-/// refused, since what they point to would be played without being inspected (#533).
-const MPD_UNINSPECTED: [&str; 3] = ["baseurl", "segmentlist", "segmentbase"];
+/// Other ways than `SegmentTemplate` to give the segments of a stream, or the manifest itself. TIDAL
+/// uses none of them: refused, since what they point to would be played without being inspected
+/// (#533). So is `xlink:href`, which loads a part of the manifest from elsewhere.
+const MPD_UNINSPECTED: [&str; 4] = ["baseurl", "segmentlist", "segmentbase", "location"];
 
 /// MP4 boxes found in an encrypted (CENC) initialization segment.
 const INIT_DRM_BOXES: [&str; 4] = ["pssh", "tenc", "sinf", "enca"];
@@ -55,19 +58,25 @@ pub fn decode(mime: &str, manifest_b64: &str) -> Result<Decoded> {
 
     if mime.starts_with(MPD_MIME) {
         let lower = text.to_ascii_lowercase();
-        if has_element(&lower, "contentprotection") {
-            return Err(TidalError::Drm("ContentProtection".to_owned()));
-        }
-        if let Some(marker) = MPD_DRM_MARKERS.iter().find(|m| lower.contains(**m)) {
-            return Err(TidalError::Drm((*marker).to_owned()));
+        let element = MPD_DRM_ELEMENTS.iter().find(|n| has_element(&lower, n));
+        let marker = || MPD_DRM_MARKERS.iter().find(|m| lower.contains(**m));
+        if let Some(found) = element.or_else(marker) {
+            return Err(TidalError::Drm((*found).to_owned()));
         }
         if let Some(name) = MPD_UNINSPECTED.iter().find(|n| has_element(&lower, n)) {
             return Err(TidalError::Decode(format!("MPD manifest with a {name}")));
         }
+        if lower.contains(":href") {
+            return Err(TidalError::Decode(
+                "MPD manifest with an external part".into(),
+            ));
+        }
         let codec = xml_attr(&text, "codecs").unwrap_or_else(|| "?".to_owned());
         let init_urls: Vec<String> = xml_attrs(&text, "initialization").collect();
-        // Without one, nothing could be inspected for encryption (#533).
-        if init_urls.is_empty() {
+        // Without one for each template, some segments could not be inspected for encryption (#533).
+        let complete = elements(&lower, "segmenttemplate")
+            .all(|tag| xml_attr(tag, "initialization").is_some());
+        if init_urls.is_empty() || !complete {
             return Err(TidalError::Decode(
                 "MPD manifest without an initialization segment".into(),
             ));
@@ -126,9 +135,24 @@ pub fn find_init_drm_box(init: &[u8]) -> Option<&'static str> {
 
 /// Whether `lower`, in lowercase, has an element `name`, whatever its namespace prefix.
 fn has_element(lower: &str, name: &str) -> bool {
-    lower
-        .match_indices(name)
-        .any(|(at, _)| lower[..at].ends_with(['<', ':']))
+    elements(lower, name).next().is_some()
+}
+
+/// Opening tags of the elements `name` of `lower`, in lowercase, whatever their namespace prefix:
+/// from the name to the end of the tag. The name must be whole, and its prefix follow a `<`: signed
+/// URLs hold about anything.
+fn elements<'a>(lower: &'a str, name: &'a str) -> impl Iterator<Item = &'a str> + 'a {
+    lower.match_indices(name).filter_map(move |(at, _)| {
+        let start = lower[..at].rfind('<')? + 1;
+        let prefix = &lower[start..at];
+        let prefixed = prefix.strip_suffix(':').is_some_and(|p| {
+            !p.is_empty() && !p.contains(|c: char| c.is_whitespace() || "/:\"'=".contains(c))
+        });
+        let tag = &lower[at..];
+        let whole = tag[name.len()..].starts_with([' ', '\t', '\r', '\n', '/', '>']);
+        ((prefix.is_empty() || prefixed) && whole)
+            .then(|| &tag[..tag.find('>').unwrap_or(tag.len())])
+    })
 }
 
 /// First value of an XML attribute.
@@ -228,7 +252,14 @@ mod tests {
         let without = CLEAR_MPD.replace(" initialization=", " other=");
         let base = CLEAR_MPD.replace("<Period>", "<BaseURL>https://x/</BaseURL><Period>");
         let list = CLEAR_MPD.replace("<Representation", "<d:SegmentList/><Representation");
-        for mpd in [without, base, list] {
+        let location = CLEAR_MPD.replace("<Period>", "<Location>https://x/</Location><Period>");
+        let linked = CLEAR_MPD.replace("<Period>", r#"<Period xlink:href="https://x/p">"#);
+        // A second stream, whose own initialization segment is missing.
+        let partly = CLEAR_MPD.replace(
+            "</AdaptationSet>",
+            r#"<Representation><SegmentTemplate media="https://x/b$Number$.mp4"/></Representation></AdaptationSet>"#,
+        );
+        for mpd in [without, base, list, location, linked, partly] {
             assert!(
                 matches!(decode(MPD_MIME, &b64(&mpd)), Err(TidalError::Decode(_))),
                 "{mpd}"
@@ -236,9 +267,19 @@ mod tests {
         }
     }
 
+    /// Only elements count, not the same letters in a signed URL.
+    #[test]
+    fn a_url_is_not_taken_for_an_element() {
+        let url = "https://x/0.mp4?a=:pssh/:baseurl/x:contentprotection/";
+        let mpd = CLEAR_MPD.replace("https://x/0.mp4?a=1", url);
+        assert!(decode(MPD_MIME, &b64(&mpd)).is_ok());
+    }
+
     #[test]
     fn content_protection_is_drm_however_it_is_written() {
         for element in [
+            "<c:pssh>AAAA</c:pssh>",
+            "<pssh\n>AAAA</pssh>",
             "<mpd:ContentProtection/>",
             r#"<Other id="EDEF8BA9-79D6-4ACE-A3C8-27DCD51D21ED"/>"#,
             r#"<Other c:default_KID="0"/>"#,

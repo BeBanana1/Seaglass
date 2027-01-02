@@ -280,9 +280,10 @@ async fn accept_loop<S: Site>(listener: TcpListener, shared: Arc<Shared<S>>) {
                             .await;
                     return;
                 }
-                let place = StreamPlace::take(&by_address, ip);
-                let (Some(_place), Ok(_stream_permit)) = (place, streams.try_acquire_owned())
-                else {
+                // The address first: one that has its share does not touch the others' places.
+                let place = StreamPlace::take(&by_address, ip)
+                    .and_then(|place| Some((place, streams.try_acquire_owned().ok()?)));
+                let Some(_place) = place else {
                     let response = Response::error(429, "slow");
                     let _ =
                         tokio::time::timeout(IO_TIMEOUT, write_response(&mut stream, &response))

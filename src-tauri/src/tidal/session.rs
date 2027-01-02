@@ -114,6 +114,8 @@ impl TidalClient {
             // Refresh token revoked or expired: it is forgotten, the UI will offer to sign in.
             Err(TidalError::Auth(reason)) => {
                 tracing::warn!("refresh token refused ({reason}), sign-in needed");
+                // No sign-in stores its token between the comparison and the clearing.
+                let _auth = self.auth.write().await;
                 auth::blocking(move || auth::clear_refused_token(&refresh)).await
             }
             Err(e) => Err(e),
@@ -179,18 +181,22 @@ impl TidalClient {
     }
 
     pub async fn logout(&self) -> Result<()> {
-        let closed = self.close_session().await;
+        // Held until the token is cleared, as in `open_session`: the one a sign-in stores meanwhile
+        // must not be cleared in its place (#534).
+        let mut auth = self.auth.write().await;
+        self.restored.store(true, Ordering::SeqCst);
+        self.leave_account(&mut auth);
         let cleared = auth::blocking(auth::clear_refresh_token).await;
         if cleared.is_err() {
             // Still signed in, as the UI says: the next request restores the session.
-            self.allow_restores(closed).await;
+            self.restored.store(false, Ordering::SeqCst);
         }
         cleared
     }
 
     /// No session anymore, and none from a restore, whether it is still running or asked for later
     /// (#310): the token stays stored for a moment, and the launch may have been without a network.
-    /// Returns what `allow_restores` takes if the sign-in or sign-out fails.
+    /// Returns what `allow_restores` takes if the sign-in fails.
     async fn close_session(&self) -> u64 {
         let mut auth = self.auth.write().await;
         self.restored.store(true, Ordering::SeqCst);
