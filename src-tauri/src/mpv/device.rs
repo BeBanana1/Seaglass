@@ -223,7 +223,13 @@ pub fn system_default_id() -> Option<String> {
     }
 }
 
-#[cfg(not(windows))]
+/// The same on macOS (#547): mpv names a device by its CoreAudio UID.
+#[cfg(target_os = "macos")]
+pub fn system_default_id() -> Option<String> {
+    super::coreaudio::default_output_uid().map(|uid| format!("coreaudio/{uid}"))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn system_default_id() -> Option<String> {
     None
 }

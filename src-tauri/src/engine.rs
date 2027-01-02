@@ -161,6 +161,10 @@ pub enum Event {
     ExclusiveRefused,
     /// Known output devices, sent again on plugging (gitea#79).
     Devices(Vec<AudioDevice>),
+    /// macOS (#547): another default output device, which `Devices` does not tell when the list
+    /// stays the same.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    DefaultDevice,
     /// The engine stopped (process ended or crashed).
     Stopped,
 }

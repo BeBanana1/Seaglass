@@ -9,6 +9,8 @@
 mod appimage_env;
 pub mod cache;
 pub mod chains;
+#[cfg(target_os = "macos")]
+mod coreaudio;
 pub mod cpu;
 pub mod device;
 pub mod engine;
