@@ -1,30 +1,42 @@
-<!-- Theme gallery (Appearance section of the settings, gitea#390): compact thumbnails, one per
-     family (the light / dark variants are chosen in `CurrentTheme`), filters and
-     favorites first. The description goes in a tooltip and in the current theme block. -->
+<!-- Theme gallery (Settings › Themes, gitea#390): compact thumbnails, one per family, in the mode chosen
+     above them (light, dark or the device's, #513); the families that only exist in the other mode come
+     after. Favorites first. The description goes in a tooltip and in `CurrentTheme`. -->
 <script lang="ts">
-  import { setTheme, ui } from "../lib/stores/ui.svelte";
+  import { setTheme, setThemeMode, shownScheme, ui } from "../lib/stores/ui.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
-  import {
-    familyOf,
-    GALLERY_FILTERS,
-    galleryFamilies,
-    variantFor,
-    type GalleryFilter,
-  } from "../lib/themes";
-  import type { Theme } from "../lib/ipc";
+  import { modeOf, THEME_MODES } from "../lib/themeMode";
+  import { familyOf, galleryOf } from "../lib/themes";
+  import type { IconName } from "../lib/icons";
+  import type { Theme, ThemeMode } from "../lib/ipc";
+  import { platform } from "../lib/platform.svelte";
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
   import ThemePreview from "./ThemePreview.svelte";
 
-  let filter = $state<GalleryFilter>("all");
-  let grid = $state<HTMLDivElement>();
+  const MODE_ICONS: Record<ThemeMode, IconName> = { light: "sun", dark: "moon", system: "monitor" };
+
+  let favoritesOnly = $state(false);
+  let gallery = $state<HTMLDivElement>();
 
   const current = $derived(ui.settings.theme);
-  const currentFamily = $derived(familyOf(current));
+  const mode = $derived(modeOf(ui.settings));
+  const scheme = $derived(shownScheme());
   const favorites = $derived(ui.settings.favoriteThemes);
-  const families = $derived(galleryFamilies(filter, favorites));
+  const shown = $derived(galleryOf(scheme, favorites, favoritesOnly));
+  const groups = $derived(
+    [
+      { id: "matching", title: t.settings.themeGroups[scheme], themes: shown.matching },
+      {
+        id: "others",
+        title: t.settings.themeOnly[scheme === "light" ? "dark" : "light"],
+        themes: shown.others,
+      },
+    ].filter((g) => g.themes.length > 0),
+  );
   // Tab key: the thumbnail of the current theme, otherwise the first one displayed.
-  const tabStop = $derived(families.includes(currentFamily) ? currentFamily : families[0]);
+  const tabStop = $derived(
+    groups.some((g) => g.themes.includes(current)) ? current : groups[0]?.themes[0],
+  );
 
   async function choose(theme: Theme) {
     if (theme === current) return;
@@ -35,87 +47,167 @@
     }
   }
 
-  /** Number of columns actually displayed, for Up / Down. */
-  function columns(): number {
-    if (!grid) return 1;
-    return getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length || 1;
+  async function chooseMode(next: ThemeMode) {
+    try {
+      await setThemeMode(next);
+    } catch (e) {
+      pushToast({ level: "error", message: String(e) });
+    }
+  }
+
+  /** The card above or below, the closest on the next row: the two groups do not share their rows. */
+  function neighbor(cards: HTMLElement[], from: number, down: boolean): number {
+    const boxes = cards.map((c) => c.getBoundingClientRect());
+    const { left, top } = boxes[from];
+    const beyond = boxes.filter((b) => (down ? b.top > top + 1 : b.top < top - 1));
+    if (beyond.length === 0) return from;
+    const row = (down ? Math.min : Math.max)(...beyond.map((b) => b.top));
+    const off = (b: DOMRect) => (Math.abs(b.top - row) > 1 ? Infinity : Math.abs(b.left - left));
+    return boxes.reduce((best, b, i) => (off(b) < off(boxes[best]) ? i : best), 0);
   }
 
   // The arrows move the focus without applying the theme (Space or Enter does):
   // applying a theme rebuilds its decorative background, too costly on every key press.
   function onKeydown(e: KeyboardEvent) {
-    const cards = [...(grid?.querySelectorAll<HTMLButtonElement>(".theme-card") ?? [])];
+    const cards = [...(gallery?.querySelectorAll<HTMLButtonElement>(".theme-card") ?? [])];
     const from = cards.indexOf(document.activeElement as HTMLButtonElement);
     if (from < 0) return;
-    const step: Record<string, number> = {
-      ArrowLeft: -1,
-      ArrowRight: 1,
-      ArrowUp: -columns(),
-      ArrowDown: columns(),
-      Home: -from,
-      End: cards.length - 1 - from,
+    const to: Record<string, () => number> = {
+      ArrowLeft: () => Math.max(0, from - 1),
+      ArrowRight: () => Math.min(cards.length - 1, from + 1),
+      ArrowUp: () => neighbor(cards, from, false),
+      ArrowDown: () => neighbor(cards, from, true),
+      Home: () => 0,
+      End: () => cards.length - 1,
     };
-    if (!(e.key in step)) return;
+    if (!(e.key in to)) return;
     e.preventDefault();
-    const to = Math.min(cards.length - 1, Math.max(0, from + step[e.key]));
-    cards[to].focus();
+    cards[to[e.key]()].focus();
   }
 </script>
 
-<div class="cache-sizes theme-filters" role="radiogroup" aria-label={t.settings.themeFilter}>
-  {#each GALLERY_FILTERS as f (f)}
-    <button
-      class="cache-size"
-      class:selected={filter === f}
-      role="radio"
-      aria-checked={filter === f}
-      onclick={() => (filter = f)}
-    >
-      {t.settings.themeFilters[f]}
-    </button>
-  {/each}
+<div class="theme-filters">
+  <div class="cache-sizes" role="radiogroup" aria-label={t.settings.themeMode}>
+    {#each THEME_MODES as m (m)}
+      <button
+        class="cache-size"
+        class:selected={mode === m}
+        role="radio"
+        aria-checked={mode === m}
+        title={m === "system" ? t.settings.themeModeSystemHint : undefined}
+        onclick={() => chooseMode(m)}
+      >
+        <Icon name={MODE_ICONS[m]} size={16} />
+        {t.settings.themeModes[m]}
+      </button>
+    {/each}
+  </div>
+  <button
+    class="theme-favorites-only"
+    class:on={favoritesOnly}
+    aria-pressed={favoritesOnly}
+    title={t.settings.themeFavorites}
+    onclick={() => (favoritesOnly = !favoritesOnly)}
+  >
+    <Icon name="star" size={16} filled={favoritesOnly} />
+    <!-- The star alone on a phone, to stay on the line of the modes. -->
+    <span class:sr-only={platform.mobile}>{t.settings.themeFavorites}</span>
+  </button>
 </div>
 
-{#if families.length === 0}
+{#if groups.length === 0}
   <p class="empty">{t.settings.themeNoFavorites}</p>
 {:else}
   <!-- svelte-ignore a11y_interactive_supports_focus -->
   <div
-    class="themes"
     role="radiogroup"
     aria-label={t.settings.themeGallery}
-    bind:this={grid}
+    bind:this={gallery}
     onkeydown={onKeydown}
   >
-    {#each families as family (family)}
-      {@const theme = variantFor(family, current, filter)}
-      <!-- The thumbnail itself, not its family: under "Dark", the dark variant of the light theme
-           in use is not the one applied (#513). -->
-      {@const selected = theme === current}
-      <button
-        class="theme-card"
-        class:selected
-        role="radio"
-        aria-checked={selected}
-        tabindex={family === tabStop ? 0 : -1}
-        title={t.settings.themes[theme].description}
-        onclick={() => choose(theme)}
-      >
-        <ThemePreview {theme} />
-        <span class="name">
-          <span class="label">{t.settings.themes[family].name}</span>
-          {#if favorites.includes(family)}
-            <Icon name="star" size={13} filled />
-          {/if}
-        </span>
-      </button>
+    {#each groups as group (group.id)}
+      <div class="theme-group">
+        <h2 class="group-title">{group.title} · {group.themes.length}</h2>
+        <div class="themes">
+          {#each group.themes as theme (familyOf(theme))}
+            {@const family = familyOf(theme)}
+            {@const selected = theme === current}
+            <button
+              class="theme-card"
+              class:selected
+              role="radio"
+              aria-checked={selected}
+              tabindex={theme === tabStop ? 0 : -1}
+              title={t.settings.themes[theme].description}
+              onclick={() => choose(theme)}
+            >
+              <ThemePreview {theme} />
+              <span class="name">
+                <span class="text">{t.settings.themes[family].name}</span>
+                {#if favorites.includes(family)}
+                  <Icon name="star" size={13} filled />
+                {/if}
+              </span>
+            </button>
+          {/each}
+        </div>
+      </div>
     {/each}
   </div>
 {/if}
 
 <style>
   .theme-filters {
-    margin-bottom: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .theme-favorites-only {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .theme-favorites-only:hover {
+    color: var(--text);
+    background: var(--bg-hover);
+  }
+
+  .theme-favorites-only.on {
+    color: var(--text);
+    border-color: var(--accent-text);
+  }
+
+  .theme-favorites-only.on :global(svg) {
+    color: var(--accent-text);
+  }
+
+  /* Not margins of the title: some themes set their own on every `h2`. */
+  .theme-group {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    margin-top: 20px;
+  }
+
+  .theme-group .themes {
+    width: 100%;
+  }
+
+  .group-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
   }
 
   .themes {
@@ -159,19 +251,19 @@
     color: var(--accent-text);
   }
 
-  .label {
+  .text {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
 
   .empty {
-    margin: 0;
+    margin: 20px 0 0;
     font-size: 13px;
     color: var(--text-muted);
   }
 
-  /* Same selectors as those of the settings (theme styles included). */
+  /* Same selectors as the settings' (theme styles included). */
   .cache-sizes {
     display: inline-flex;
     flex-wrap: wrap;
@@ -182,6 +274,9 @@
   }
 
   .cache-size {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     padding: 6px 14px;
     border-radius: var(--radius-pill);
     font-size: 13px;
@@ -198,13 +293,23 @@
     background: var(--accent);
   }
 
-  /* Phone: three thumbnails per row. */
+  /* Phone: modes and favorites on one line, three thumbnails per row. */
+  :global(:root[data-platform="android"]) .cache-size {
+    padding: 8px 10px;
+  }
+
+  :global(:root[data-platform="android"]) .theme-favorites-only {
+    min-height: 42px;
+    padding: 6px 12px;
+  }
+
   :global(:root[data-platform="android"]) .themes {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
 
-  :global([data-theme="studio"]) .theme-card {
+  :global([data-theme="studio"]) .theme-card,
+  :global([data-theme="studio"]) .theme-favorites-only {
     border-radius: 0;
   }
 

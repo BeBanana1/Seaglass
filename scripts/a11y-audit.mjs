@@ -39,7 +39,8 @@ const VIEWS = {
   // Past 500 tracks, only the rows around the screen exist (#345).
   "liked-long": "route=library&tab=tracks&long=1500",
   search: "route=search",
-  "settings-appearance": "route=settings&tab=appearance",
+  "settings-themes": "route=settings&tab=themes",
+  "settings-display": "route=settings&tab=display",
   "settings-playback": "route=settings&tab=playback",
   // With the accounts of the Discord presence (#498).
   "settings-connections": "route=settings&tab=connections&discord=accounts",

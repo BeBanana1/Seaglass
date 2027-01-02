@@ -27,6 +27,9 @@ let discordAccounts: DiscordAccount[] =
 
 export let ui: UiSettings = {
   theme: (params.get("theme") as Theme) ?? "seaglass",
+  // `?mode=light|dark|system`: mode chosen in Settings › Themes (#513).
+  themeMode: params.get("mode") as UiSettings["themeMode"],
+  themeOptions: {},
   home: { order: [], hidden: [], featuredHidden: false },
   // The fixtures' playlist and the liked tracks, to show the "Pinned" section; `?pins=none`: no pin.
   pins:
@@ -97,6 +100,9 @@ const DEMO_UI_KEY = "seaglass-demo-ui";
 /** Each with its URL parameter, which wins over the choice kept. */
 const DEMO_UI_FIELDS = [
   ["theme", "theme"],
+  // With the theme: a mode kept would show another one than the address asks for.
+  ["themeMode", "theme"],
+  ["themeOptions", "theme"],
   ["accents", "accent"],
   ["favoriteThemes", "favorites"],
   ["language", "lang"],

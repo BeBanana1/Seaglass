@@ -1,1 +1,0 @@
-- In the theme gallery, "Light" and "Dark" now show the matching variant of the theme in use too (#513).

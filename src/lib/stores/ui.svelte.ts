@@ -2,7 +2,6 @@
 
 import {
   commands,
-  type BarSignalPath,
   type CloseAction,
   type ContentFilter,
   type GlobalShortcuts,
@@ -12,22 +11,37 @@ import {
   type NowPlayingPanel,
   type Pin,
   type Theme,
+  type ThemeMode,
+  type ThemeOptions,
   type TrackSort,
   type UiSettings,
 } from "../ipc";
 import { ACCENT_TOKENS, accentTokens } from "../accent";
 import { motionReduced } from "../motion";
 import { platform } from "../platform.svelte";
-import { accentBackgrounds, themeInfo, toggleFavorite } from "../themes";
+import { modeOf, modeWith, schemeIn, themeInMode } from "../themeMode";
+import { accentBackgrounds, familyOf, themeInfo, toggleFavorite, type Scheme } from "../themes";
+
+/** Media query of the device, followed live (none outside a browser, #271). */
+const media = (query: string) => (typeof matchMedia === "function" ? matchMedia(query) : null);
+
+/** The system's "reduce motion" setting. */
+const reducedMotion = media("(prefers-reduced-motion: reduce)");
+/** The system's dark mode (#513). */
+const systemDark = media("(prefers-color-scheme: dark)");
 
 export const ui = $state<{
   settings: UiSettings;
   /** Panel open in the "Now playing" view, `null` for none: the saved one on desktop (#473), for
    *  as long as the view is open on Android. */
   nowPlayingPanel: NowPlayingPanel | null;
+  /** The device is in dark mode (#513). */
+  systemDark: boolean;
 }>({
   settings: {
     theme: "seaglass",
+    themeMode: null,
+    themeOptions: {},
     home: { order: [], hidden: [], featuredHidden: false },
     pins: [],
     accents: {},
@@ -53,14 +67,11 @@ export const ui = $state<{
     libraryTree: { open: false, playlists: false, folders: [] },
   },
   nowPlayingPanel: null,
+  systemDark: systemDark?.matches ?? false,
 });
 
 /** Choices offered for animations (gitea#351). */
 export const MOTIONS: Motion[] = ["system", "reduced", "full"];
-
-/** The system's "reduce motion" setting, followed live (none outside a browser, #271). */
-const reducedMotion =
-  typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
 
 function applyMotion() {
   const reduced = motionReduced(ui.settings.motion, reducedMotion?.matches ?? false);
@@ -84,13 +95,29 @@ function apply() {
   }
 }
 
+/** `ui.settings.theme` is always the theme that shows (#513): with the device's mode, its variant is found
+ *  again here, at launch and when the device changes. The next save takes it along, none is made
+ *  for it. */
+function inMode(settings: UiSettings): UiSettings {
+  const theme = themeInMode(settings, ui.systemDark);
+  return theme === settings.theme ? settings : { ...settings, theme };
+}
+
+function followSystemMode() {
+  ui.systemDark = systemDark?.matches ?? false;
+  if (ui.settings.themeMode !== "system") return;
+  ui.settings = inMode(ui.settings);
+  apply();
+}
+
 /** `ui.settings` could not be read and holds the defaults: saving them would replace every setting
  *  (#350). */
 let unread = false;
 
 export async function initUi() {
   try {
-    ui.settings = await commands.uiSettings();
+    const settings = await commands.uiSettings();
+    ui.settings = inMode(settings);
   } catch (e) {
     // Default values, until the first save reads them again.
     unread = true;
@@ -100,6 +127,7 @@ export async function initUi() {
   if (!platform.mobile) ui.nowPlayingPanel = ui.settings.nowPlayingPanel;
   apply();
   reducedMotion?.addEventListener("change", applyMotion);
+  systemDark?.addEventListener("change", followSystemMode);
 }
 
 /** The saves, one at a time and in order (#271): each sends the whole settings, so two quick
@@ -196,7 +224,7 @@ async function readAgain() {
   );
   // What a refused save goes back to.
   for (const key of changed) Object.assign(pendingBase, { [key]: read[key] });
-  ui.settings = { ...read, ...kept };
+  ui.settings = inMode({ ...read, ...kept });
   apply();
 }
 
@@ -224,8 +252,46 @@ export async function setMotion(motion: Motion) {
   await updateUiSettings({ motion }, applyMotion);
 }
 
+/** The mode stays, unless the other variant of a pair was asked for by its name (#513). */
 export function setTheme(theme: Theme) {
-  return updateUiSettings({ theme }, apply);
+  const themeMode = modeWith(theme, modeOf(ui.settings), ui.systemDark);
+  return updateUiSettings({ theme, themeMode }, apply);
+}
+
+/** Light, dark or the device's mode (#513): the theme takes the variant of that mode, if it has one. */
+export async function setThemeMode(themeMode: ThemeMode) {
+  if (themeMode === ui.settings.themeMode) return;
+  const theme = themeInMode({ theme: ui.settings.theme, themeMode }, ui.systemDark);
+  await updateUiSettings({ theme, themeMode }, apply);
+}
+
+/** What the gallery is showing: light or dark, the device's mode included. */
+export function shownScheme(): Scheme {
+  return schemeIn(modeOf(ui.settings), ui.systemDark);
+}
+
+/** Choices of the theme in use (#513, desktop), shared by its light and dark variants. A theme never
+ *  changed follows the common ones, which every theme had before. */
+export function themeOptions(): ThemeOptions {
+  const { theme, themeOptions, barSignalPath, showNextTrack, sidebarCover } = ui.settings;
+  return themeOptions[familyOf(theme)] ?? { barSignalPath, showNextTrack, sidebarCover };
+}
+
+/** For the theme in use only: signal path and next track (#512, #444) of the player bar, cover in the
+ *  sidebar (#470). */
+export async function setThemeOptions(change: Partial<ThemeOptions>) {
+  const before = themeOptions();
+  const own = { ...before, ...change };
+  if ((Object.keys(own) as (keyof ThemeOptions)[]).every((key) => own[key] === before[key])) return;
+  const family = familyOf(ui.settings.theme);
+  await updateUiSettings({ themeOptions: { ...ui.settings.themeOptions, [family]: own } });
+}
+
+/** Gives the choices of the theme in use to every theme, and returns what undoes it. */
+export async function applyOptionsToAll(): Promise<() => Promise<void>> {
+  const { themeOptions: own, barSignalPath, showNextTrack, sidebarCover } = ui.settings;
+  await updateUiSettings({ ...themeOptions(), themeOptions: {} });
+  return () => updateUiSettings({ themeOptions: own, barSignalPath, showNextTrack, sidebarCover });
 }
 
 /** Color chosen for the current theme (gitea#250), `null`: the theme's own. */
@@ -267,25 +333,9 @@ export function setEasterEggs(easterEggs: boolean) {
   return updateUiSettings({ easterEggs });
 }
 
-/** The next track in the player bar (#444, desktop). */
-export function setShowNextTrack(showNextTrack: boolean) {
-  return updateUiSettings({ showNextTrack });
-}
-
-/** The cover of the current track in the sidebar rather than in the player bar (#470, desktop). */
-export function setSidebarCover(sidebarCover: boolean) {
-  return updateUiSettings({ sidebarCover });
-}
-
 /** The current line of the lyrics above the player bar (#474, desktop). */
 export function setLyricsCaption(lyricsCaption: boolean) {
   return updateUiSettings({ lyricsCaption });
-}
-
-/** The signal path in the player bar: detailed, compact, or as the theme has it (#512, desktop). */
-export async function setBarSignalPath(barSignalPath: BarSignalPath) {
-  if (barSignalPath === ui.settings.barSignalPath) return;
-  await updateUiSettings({ barSignalPath });
 }
 
 /** Opens or closes the panels of "Now playing", which come back at the next launch (#473, desktop).

@@ -1,24 +1,19 @@
-<!-- Settings › Appearance: language, theme, motion, signal path of the bar, next track, sidebar cover, lyrics, easter eggs, zoom, theme gallery. -->
+<!-- Settings › Display (#513): what goes for the whole app, whatever the theme: language, size, animations,
+     lyrics above the bar, easter eggs. -->
 <script lang="ts">
   import type { LanguagePref } from "../../lib/ipc";
   import {
     MOTIONS,
     serializeUiSave,
-    setBarSignalPath,
     setEasterEggs,
     setMotion,
-    setShowNextTrack,
     setLyricsCaption,
-    setSidebarCover,
     setZoom,
     ui,
     ZOOM_LEVELS,
   } from "../../lib/stores/ui.svelte";
   import { setLanguage, t } from "../../lib/i18n.svelte";
   import { platform } from "../../lib/platform.svelte";
-  import { BAR_SIGNAL_PATHS } from "../../lib/barSignalPath";
-  import ThemePicker from "../../components/ThemePicker.svelte";
-  import CurrentTheme from "../../components/CurrentTheme.svelte";
   import { translateWhatsNew } from "../../lib/stores/whatsNew.svelte";
   import { fail } from "./state.svelte";
 
@@ -40,6 +35,7 @@
   }
 </script>
 
+<p class="intro">{t.settings.displayHint}</p>
 <div class="group">
   <h2>{t.settings.language}</h2>
   <p class="hint">{t.settings.languageHint}</p>
@@ -58,11 +54,25 @@
     {/each}
   </div>
 </div>
-<div class="group">
-  <h2>{t.settings.theme}</h2>
-  <p class="hint">{t.settings.themeHint}</p>
-  <CurrentTheme />
-</div>
+{#if desktop}
+  <div class="group">
+    <h2>{t.settings.zoom}</h2>
+    <p class="hint">{t.settings.zoomHint}</p>
+    <div class="cache-sizes" role="radiogroup" aria-label={t.settings.zoom}>
+      {#each ZOOM_LEVELS as level (level)}
+        <button
+          class="cache-size"
+          class:selected={ui.settings.zoom === level}
+          role="radio"
+          aria-checked={ui.settings.zoom === level}
+          onclick={() => setZoom(level).catch(fail)}
+        >
+          {level} %
+        </button>
+      {/each}
+    </div>
+  </div>
+{/if}
 <div class="group">
   <h2>{t.settings.motion}</h2>
   <p class="hint">{t.settings.motionHint}</p>
@@ -81,59 +91,6 @@
   </div>
 </div>
 {#if desktop}
-  <div class="group">
-    <h2>{t.settings.barSignalPath}</h2>
-    <p class="hint">{t.settings.barSignalPathHint}</p>
-    <div class="cache-sizes signal-paths" role="radiogroup" aria-label={t.settings.barSignalPath}>
-      {#each BAR_SIGNAL_PATHS as choice (choice)}
-        <button
-          class="cache-size signal-path"
-          class:selected={ui.settings.barSignalPath === choice}
-          role="radio"
-          aria-checked={ui.settings.barSignalPath === choice}
-          onclick={() => setBarSignalPath(choice).catch(fail)}
-        >
-          {t.settings.barSignalPaths[choice]}
-        </button>
-      {/each}
-    </div>
-  </div>
-  <div class="group">
-    <label class="setting-row">
-      <span class="text">
-        <span class="setting-label">{t.settings.nextTrack}</span>
-        <span class="hint">{t.settings.nextTrackHint}</span>
-      </span>
-      <button
-        class="setting-switch"
-        class:on={ui.settings.showNextTrack}
-        role="switch"
-        aria-checked={ui.settings.showNextTrack}
-        aria-label={t.settings.nextTrack}
-        onclick={() => setShowNextTrack(!ui.settings.showNextTrack).catch(fail)}
-      >
-        <span class="knob"></span>
-      </button>
-    </label>
-  </div>
-  <div class="group">
-    <label class="setting-row">
-      <span class="text">
-        <span class="setting-label">{t.settings.sidebarCover}</span>
-        <span class="hint">{t.settings.sidebarCoverHint}</span>
-      </span>
-      <button
-        class="setting-switch"
-        class:on={ui.settings.sidebarCover}
-        role="switch"
-        aria-checked={ui.settings.sidebarCover}
-        aria-label={t.settings.sidebarCover}
-        onclick={() => setSidebarCover(!ui.settings.sidebarCover).catch(fail)}
-      >
-        <span class="knob"></span>
-      </button>
-    </label>
-  </div>
   <div class="group">
     <label class="setting-row">
       <span class="text">
@@ -172,34 +129,16 @@
     </button>
   </label>
 </div>
-{#if desktop}
-  <div class="group">
-    <h2>{t.settings.zoom}</h2>
-    <p class="hint">{t.settings.zoomHint}</p>
-    <div class="cache-sizes" role="radiogroup" aria-label={t.settings.zoom}>
-      {#each ZOOM_LEVELS as level (level)}
-        <button
-          class="cache-size"
-          class:selected={ui.settings.zoom === level}
-          role="radio"
-          aria-checked={ui.settings.zoom === level}
-          onclick={() => setZoom(level).catch(fail)}
-        >
-          {level} %
-        </button>
-      {/each}
-    </div>
-  </div>
-{/if}
-<!-- Gallery last (gitea#390): no setting hidden below it anymore. -->
-<div class="group">
-  <h2>{t.settings.themeGallery}</h2>
-  <ThemePicker />
-</div>
 
 <style>
   .group {
     margin: 0 10px 28px;
+  }
+
+  .intro {
+    margin: 0 10px 20px;
+    font-size: 13px;
+    color: var(--text-muted);
   }
 
   h2 {

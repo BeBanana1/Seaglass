@@ -9,7 +9,8 @@ export type LibraryTab = (typeof LIBRARY_TABS)[number];
 
 /** Settings tabs, in the order of the page. */
 export const SETTINGS_SECTIONS = [
-  "appearance",
+  "themes",
+  "display",
   "playback",
   "connections",
   "system",
@@ -76,7 +77,7 @@ export function replace(route: Route) {
 }
 
 /** Opens a settings section: switches section if the page is already open. */
-export function openSettings(section: SettingsSection = "appearance") {
+export function openSettings(section: SettingsSection = "themes") {
   const route: Route = { name: "settings", section };
   if (current().name === "settings") replace(route);
   else go(route);

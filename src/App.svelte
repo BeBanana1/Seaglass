@@ -17,7 +17,7 @@
   import { loadFolders } from "./lib/stores/folders.svelte";
   import { loadLibrary } from "./lib/stores/library.svelte";
   import { loadLibraryTree } from "./lib/stores/libraryTree.svelte";
-  import { initUi, openLyricsPanel, ui } from "./lib/stores/ui.svelte";
+  import { initUi, openLyricsPanel, themeOptions, ui } from "./lib/stores/ui.svelte";
   import { initActions, runAction, setActionContext } from "./lib/actions";
   import { togglePalette } from "./lib/stores/palette.svelte";
   import CommandPalette from "./components/CommandPalette.svelte";
@@ -192,7 +192,7 @@
   const blindTest = $derived(player.state.blindTest);
   const sidebarAlbum = $derived.by(() => {
     // First: with the setting off (the default), nothing else is followed.
-    if (!ui.settings.sidebarCover) return null;
+    if (!themeOptions().sidebarCover) return null;
     const album = player.currentTrack?.album;
     if (!album) return null;
     const inSidebar = coverInSidebar({

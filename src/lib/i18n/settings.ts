@@ -1,4 +1,4 @@
-// Settings: page, language, appearance and accent color. The theme catalog and the other
+// Settings: page, language, display, theme page and accent color. The theme catalog and the other
 // tabs' strings are in `settings/`, spread here so that `t.settings.*` stays flat.
 
 import * as app from "./settings/app";
@@ -8,7 +8,8 @@ import * as themes from "./settings/themes";
 export const fr = {
   title: "Réglages",
   sections: {
-    appearance: "Apparence",
+    themes: "Thèmes",
+    display: "Affichage",
     playback: "Lecture",
     connections: "Connexions",
     system: "Système",
@@ -20,6 +21,8 @@ export const fr = {
   languageHint: "Langue de l'interface et des contenus proposés par le service (accueil, mixes).",
   languages: { system: "Système", fr: "Français", en: "English" },
 
+  displayHint: "Ces réglages valent pour toute l'app, quel que soit le thème.",
+
   zoom: "Taille de l'interface",
   zoomHint:
     "Agrandit ou réduit tout l'affichage. Raccourcis : Ctrl + « + », Ctrl + « - », Ctrl + 0.",
@@ -28,7 +31,7 @@ export const fr = {
     "Fonds animés, fondus et transitions. « Système » suit le réglage « réduire les " +
     "animations » de l'appareil.",
   motions: { system: "Système", reduced: "Réduites", full: "Complètes" },
-  nextTrack: "Titre suivant dans la barre de lecture",
+  nextTrack: "Titre suivant dans la barre",
   nextTrackHint:
     "Sous le titre en cours, ou à côté avec sa pochette dans une grande fenêtre. Masqué si la " +
     "fenêtre est trop étroite. Un clic dessus ouvre la file d'attente.",
@@ -40,32 +43,37 @@ export const fr = {
   lyricsCaptionHint:
     "La ligne en cours, comme un sous-titre, sur toutes les pages. Seulement pour les titres dont " +
     "les paroles sont synchronisées. Un clic dessus ouvre les paroles en entier.",
-  barSignalPath: "Chaîne audio dans la barre de lecture",
-  barSignalPathHint:
-    "« Détaillée » montre la source, le décodage et la sortie. « Compacte » ne montre que le " +
-    "format. « Celle du thème » : détaillée dans Studio, compacte dans les autres. Toujours " +
-    "compacte si la fenêtre est trop étroite.",
-  barSignalPaths: { theme: "Celle du thème", detailed: "Détaillée", compact: "Compacte" },
+  barSignalPath: "Chaîne audio dans la barre",
+  barSignalPaths: { theme: "Du thème", detailed: "Détaillée", compact: "Compacte" },
+  barSignalPathHints: {
+    theme: "Détaillée dans Studio, compacte dans les autres thèmes.",
+    detailed:
+      "La source, le décodage et la sortie. Reste compacte tant que la fenêtre est trop étroite.",
+    compact: "Le format seulement.",
+  },
   eggs: "Clins d'œil",
   eggsHint: "Petites surprises discrètes selon la date ou certaines recherches. Jamais de son.",
-  theme: "Thème",
-  themeHint: "Le thème s'applique tout de suite et reste enregistré.",
-  themeVariant: "Variante",
-  themeSchemes: { light: "Clair", dark: "Sombre" },
+  themeMode: "Mode",
+  themeModes: { light: "Clair", dark: "Sombre", system: "Système" },
+  themeModeSystemHint: "Passe du clair au sombre avec l'appareil, si le thème a les deux.",
+  themeFavorites: "Favoris",
+  themeGroups: { light: "En clair", dark: "En sombre" },
+  themeOnly: { light: "Clairs seulement", dark: "Sombres seulement" },
+  themeCurrent: "Thème actuel",
   themeFavoriteAdd: "Ajouter aux favoris",
   themeFavoriteRemove: "Retirer des favoris",
   themeGallery: "Tous les thèmes",
-  themeFilter: "Afficher",
-  themeFilters: { all: "Tous", favorites: "Favoris", light: "Clairs", dark: "Sombres" },
   themeNoFavorites: "Aucun favori pour l'instant : l'étoile du thème actuel l'ajoute ici.",
+  themeApplyAll: "Appliquer à tous les thèmes",
+  themeApplyAllHint:
+    "La chaîne audio, le titre suivant et la pochette. La couleur d'accent reste celle de chaque thème.",
+  themeAppliedToAll: "Barre et pochette réglées pareil dans tous les thèmes",
 
   themes: themes.fr,
 
   accent: "Couleur d'accent",
   accentHint:
-    "Boutons, éléments actifs et titres mis en avant. Par défaut, chaque thème a la sienne " +
-    "(accordée à l'album pour Verre de mer, Atelier et Surréalisme). Le choix vaut pour le thème actuel : " +
-    "chaque thème garde sa couleur.",
+    "Boutons, éléments actifs et titres mis en avant. Chaque thème garde la sienne, en clair comme en sombre.",
   accentTheme: "Celle du thème",
   accentOther: "Autre couleur",
   accentOtherShort: "Autre…",
@@ -89,7 +97,8 @@ export const fr = {
 export const en: typeof fr = {
   title: "Settings",
   sections: {
-    appearance: "Appearance",
+    themes: "Themes",
+    display: "Display",
     playback: "Playback",
     connections: "Connections",
     system: "System",
@@ -102,6 +111,8 @@ export const en: typeof fr = {
     "Language of the interface and of the content suggested by the service (home, mixes).",
   languages: { system: "System", fr: "Français", en: "English" },
 
+  displayHint: "These settings apply to the whole app, whatever the theme.",
+
   zoom: "Interface size",
   zoomHint: 'Enlarges or shrinks the whole display. Shortcuts: Ctrl + "+", Ctrl + "-", Ctrl + 0.',
   motion: "Animations",
@@ -109,7 +120,7 @@ export const en: typeof fr = {
     'Animated backdrops, fades and transitions. "System" follows the device\'s ' +
     '"reduce motion" setting.',
   motions: { system: "System", reduced: "Reduced", full: "Full" },
-  nextTrack: "Next track in the player bar",
+  nextTrack: "Next track in the bar",
   nextTrackHint:
     "Under the current track, or next to it with its cover in a large window. Hidden when the " +
     "window is too narrow. A click on it opens the queue.",
@@ -121,32 +132,37 @@ export const en: typeof fr = {
   lyricsCaptionHint:
     "The current line, like a subtitle, on every page. Only for tracks with synced lyrics. A click " +
     "on it opens the full lyrics.",
-  barSignalPath: "Signal path in the player bar",
-  barSignalPathHint:
-    '"Detailed" shows the source, the decoding and the output. "Compact" only shows the format. ' +
-    '"Theme default": detailed in Studio, compact in the others. Always compact when the window ' +
-    "is too narrow.",
-  barSignalPaths: { theme: "Theme default", detailed: "Detailed", compact: "Compact" },
+  barSignalPath: "Signal path in the bar",
+  barSignalPaths: { theme: "Default", detailed: "Detailed", compact: "Compact" },
+  barSignalPathHints: {
+    theme: "Detailed in Studio, compact in the other themes.",
+    detailed:
+      "The source, the decoding and the output. Stays compact while the window is too narrow.",
+    compact: "Only the format.",
+  },
   eggs: "Easter eggs",
   eggsHint: "Small, discreet surprises on certain dates or searches. Never any sound.",
-  theme: "Theme",
-  themeHint: "The theme applies right away and is saved.",
-  themeVariant: "Variant",
-  themeSchemes: { light: "Light", dark: "Dark" },
+  themeMode: "Mode",
+  themeModes: { light: "Light", dark: "Dark", system: "System" },
+  themeModeSystemHint: "Switches between light and dark with the device, if the theme has both.",
+  themeFavorites: "Favorites",
+  themeGroups: { light: "In light", dark: "In dark" },
+  themeOnly: { light: "Light only", dark: "Dark only" },
+  themeCurrent: "Current theme",
   themeFavoriteAdd: "Add to favorites",
   themeFavoriteRemove: "Remove from favorites",
   themeGallery: "All themes",
-  themeFilter: "Show",
-  themeFilters: { all: "All", favorites: "Favorites", light: "Light", dark: "Dark" },
   themeNoFavorites: "No favorites yet: the star on the current theme adds it here.",
+  themeApplyAll: "Apply to all themes",
+  themeApplyAllHint:
+    "The signal path, the next track and the cover. Each theme keeps its own accent color.",
+  themeAppliedToAll: "Bar and cover set the same way in every theme",
 
   themes: themes.en,
 
   accent: "Accent color",
   accentHint:
-    "Buttons, active items and highlighted titles. By default, each theme has its own " +
-    "(matched to the album for Seaglass, Atelier and Surrealism). The choice applies to the current theme: " +
-    "each theme keeps its own color.",
+    "Buttons, active items and highlighted titles. Each theme keeps its own, in light and in dark.",
   accentTheme: "Theme default",
   accentOther: "Other color",
   accentOtherShort: "Other…",

@@ -4,7 +4,7 @@
 import type { BarSignalPath, Theme } from "./ipc";
 import { familyOf } from "./themes";
 
-/** Choices offered in Settings › Appearance. */
+/** Choices offered in Settings › Themes. */
 export const BAR_SIGNAL_PATHS: BarSignalPath[] = ["theme", "detailed", "compact"];
 
 /** The media query of a window with the room for the full chain: narrower, it would take it from the

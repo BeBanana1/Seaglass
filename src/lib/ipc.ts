@@ -273,6 +273,8 @@ export type { StatsPeriod } from "./bindings/StatsPeriod";
 export type { StreamFormat } from "./bindings/StreamFormat";
 export type { TabCount } from "./bindings/TabCount";
 export type { Theme } from "./bindings/Theme";
+export type { ThemeMode } from "./bindings/ThemeMode";
+export type { ThemeOptions } from "./bindings/ThemeOptions";
 export type { Track } from "./bindings/Track";
 export type { TrackEntry } from "./bindings/TrackEntry";
 export type { TrackId } from "./bindings/TrackId";

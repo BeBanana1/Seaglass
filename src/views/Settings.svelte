@@ -6,7 +6,8 @@
   import { platform } from "../lib/platform.svelte";
   import { playbackSettingsChanged } from "../lib/stores/palette.svelte";
   import { fail, SettingsState } from "./settings/state.svelte";
-  import Appearance from "./settings/Appearance.svelte";
+  import Themes from "./settings/Themes.svelte";
+  import Display from "./settings/Display.svelte";
   import PlaybackOutput from "./settings/PlaybackOutput.svelte";
   import PlaybackListening from "./settings/PlaybackListening.svelte";
   import Connections from "./settings/Connections.svelte";
@@ -132,8 +133,10 @@
     {/each}
   </div>
 
-  {#if section === "appearance"}
-    <Appearance />
+  {#if section === "themes"}
+    <Themes />
+  {:else if section === "display"}
+    <Display />
   {:else if section === "playback"}
     <PlaybackOutput {s} />
     <PlaybackListening {s} />

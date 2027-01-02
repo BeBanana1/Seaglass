@@ -32,6 +32,7 @@ import library from "@phosphor-icons/core/assets/bold/books-bold.svg?raw";
 import link from "@phosphor-icons/core/assets/bold/link-bold.svg?raw";
 import lyrics from "@phosphor-icons/core/assets/bold/chat-centered-text-bold.svg?raw";
 import miniPlayer from "@phosphor-icons/core/assets/bold/picture-in-picture-bold.svg?raw";
+import monitor from "@phosphor-icons/core/assets/bold/monitor-bold.svg?raw";
 import moon from "@phosphor-icons/core/assets/bold/moon-bold.svg?raw";
 import more from "@phosphor-icons/core/assets/bold/dots-three-bold.svg?raw";
 import pin from "@phosphor-icons/core/assets/bold/push-pin-bold.svg?raw";
@@ -48,6 +49,7 @@ import shuffle from "@phosphor-icons/core/assets/bold/shuffle-bold.svg?raw";
 import sort from "@phosphor-icons/core/assets/bold/sort-ascending-bold.svg?raw";
 import sparkle from "@phosphor-icons/core/assets/bold/sparkle-bold.svg?raw";
 import star from "@phosphor-icons/core/assets/bold/star-bold.svg?raw";
+import sun from "@phosphor-icons/core/assets/bold/sun-bold.svg?raw";
 import up from "@phosphor-icons/core/assets/bold/caret-up-bold.svg?raw";
 import volume from "@phosphor-icons/core/assets/bold/speaker-high-bold.svg?raw";
 import volumeLow from "@phosphor-icons/core/assets/bold/speaker-low-bold.svg?raw";
@@ -86,6 +88,7 @@ export const boldIcons: RawIconMap = {
   link,
   lyrics,
   miniPlayer,
+  monitor,
   moon,
   more,
   pin,
@@ -102,6 +105,7 @@ export const boldIcons: RawIconMap = {
   sort,
   sparkle,
   star,
+  sun,
   up,
   volume,
   volumeLow,

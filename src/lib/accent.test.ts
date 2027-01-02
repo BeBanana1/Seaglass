@@ -18,6 +18,8 @@ const sources = import.meta.glob<string>("/src/**/*.{svelte,css}", {
   eager: true,
 });
 
+const PRESETS = [...ACCENT_PRESETS.light, ...ACCENT_PRESETS.dark];
+
 /** What the free picker can give, besides the colors offered. */
 const PICKED = ["#000000", "#ffffff", "#808080", "#0000ff", "#00ff00", "#ffff00", "#1a0033"];
 
@@ -43,8 +45,35 @@ describe("contrast", () => {
   it("puts black or white on the accent, whichever is read best", () => {
     expect(contrastOn("#c8ff00")).toBe("#0a0a0b");
     expect(contrastOn("#1f3a6b")).toBe("#ffffff");
-    for (const accent of [...ACCENT_PRESETS, ...PICKED]) {
+    for (const accent of [...PRESETS, ...PICKED]) {
       expect(contrast(accent, contrastOn(accent)), accent).toBeGreaterThanOrEqual(4.4);
+    }
+  });
+});
+
+describe("colors offered (#513)", () => {
+  it("are the same hues for light and dark themes", () => {
+    const hue = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      return (Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180) / Math.PI;
+    };
+    expect(ACCENT_PRESETS.light).toHaveLength(ACCENT_PRESETS.dark.length);
+    ACCENT_PRESETS.light.forEach((color, i) => {
+      const apart = Math.abs(hue(color) - hue(ACCENT_PRESETS.dark[i])) % 360;
+      expect(Math.min(apart, 360 - apart), color).toBeLessThan(25);
+    });
+  });
+
+  it("can be seen filled on the page and the panels of their themes", () => {
+    for (const { id, scheme } of THEME_INFO) {
+      const { page, row } = accentBackgrounds(id);
+      for (const color of ACCENT_PRESETS[scheme]) {
+        for (const back of [page, row]) {
+          // Dark Alloy, lit metal: its page takes the accent as text, not as a fill.
+          const wanted = id === "alloy-dark" && back === page ? 2.5 : ICON_CONTRAST;
+          expect(contrast(color, back), `${color} in ${id}`).toBeGreaterThanOrEqual(wanted);
+        }
+      }
     }
   });
 });
@@ -53,7 +82,7 @@ describe("accent as text (#520)", () => {
   for (const { id, scheme } of THEME_INFO) {
     const accentOn = accentBackgrounds(id);
     it(`can be read in ${id}`, () => {
-      for (const accent of [...ACCENT_PRESETS, ...PICKED]) {
+      for (const accent of [...PRESETS, ...PICKED]) {
         const text = accentText(accent, accentOn);
         expect(text).toMatch(/^#[0-9a-f]{6}$/);
         for (const back of [accentOn.page, accentOn.row, currentRow(accentOn.row, accent)]) {
@@ -84,7 +113,7 @@ describe("accent as text (#520)", () => {
   });
 
   it("changes no more than the contrast needs", () => {
-    for (const accent of ACCENT_PRESETS) {
+    for (const accent of PRESETS) {
       for (const on of [PAPER, NIGHT]) {
         const text = accentText(accent, on);
         if (text === accent) continue;
@@ -105,7 +134,7 @@ describe("accent as text (#520)", () => {
   it("stops at black and white when no color can be read", () => {
     const light = { page: "#d0d0d0", row: "#303030" };
     const dark = { page: "#202020", row: "#909090" };
-    for (const accent of [...ACCENT_PRESETS, ...PICKED]) {
+    for (const accent of [...PRESETS, ...PICKED]) {
       expect(accentText(accent, light), accent).toBe("#000000");
       expect(accentText(accent, dark), accent).toBe("#ffffff");
     }

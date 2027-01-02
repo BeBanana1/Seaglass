@@ -1,5 +1,5 @@
 // Easter eggs (gitea#399): current state and triggering. Pure presentation, no backend:
-// the `easterEggs` setting (Settings › Appearance) turns them all off.
+// the `easterEggs` setting (Settings › Display) turns them all off.
 //
 // `<html>` carries `data-eggs` (setting on), `data-date-egg` (all day long),
 // `data-egg` (search effect, one to two seconds), `data-egg-pixels` (keyboard sequence)

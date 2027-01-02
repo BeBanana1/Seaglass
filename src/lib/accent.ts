@@ -12,17 +12,13 @@ export interface AccentBackgrounds {
   art?: string;
 }
 
-/** Colors offered for the accent, besides the free picker. */
-export const ACCENT_PRESETS = [
-  "#c8ff00",
-  "#3ddc97",
-  "#4cc9f0",
-  "#7c9cff",
-  "#b388ff",
-  "#ff5c8a",
-  "#ff7a45",
-  "#ffb547",
-];
+/** Colors offered for the accent, besides the free picker: the same eight hues, in the same order,
+ *  bright on a dark theme and deep on a light one (#513). On paper the bright ones left the Play
+ *  button and the switches at 1.0:1 to 2.5:1; the deep ones are at 3:1 at least in every light theme. */
+export const ACCENT_PRESETS = {
+  dark: ["#c8ff00", "#3ddc97", "#4cc9f0", "#7c9cff", "#b388ff", "#ff5c8a", "#ff7a45", "#ffb547"],
+  light: ["#4f6b00", "#0a7049", "#00688f", "#3a53c9", "#6d3fc4", "#b81d55", "#a83a0c", "#845200"],
+};
 
 /** WCAG AA for text. Icons share the color of the text next to them, so they have it too. */
 export const TEXT_CONTRAST = 4.5;

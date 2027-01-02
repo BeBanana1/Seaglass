@@ -13,6 +13,21 @@ const mocks = vi.hoisted(() => ({
   setListSort: vi.fn(),
 }));
 vi.mock("../ipc", () => ({ commands: mocks }));
+/** The device's dark mode (#513), as `matchMedia` gives it. */
+const device = vi.hoisted(() => {
+  const dark = { matches: false, change: () => {} };
+  const query = (q: string) =>
+    q.includes("color-scheme")
+      ? {
+          get matches() {
+            return dark.matches;
+          },
+          addEventListener: (_: string, run: () => void) => (dark.change = run),
+        }
+      : { matches: false, addEventListener: () => {} };
+  Object.assign(globalThis, { matchMedia: query });
+  return dark;
+});
 
 const {
   initUi,
@@ -27,7 +42,12 @@ const {
   resetHomeLayout,
   saveListSort,
   setAccent,
-  setBarSignalPath,
+  applyOptionsToAll,
+  setTheme,
+  setThemeMode,
+  setThemeOptions,
+  shownScheme,
+  themeOptions,
   setContentFilter,
   toggleFavoriteTheme,
   openLyricsPanel,
@@ -169,12 +189,106 @@ describe("settings that could not be read at launch (#350)", () => {
   });
 });
 
-describe("signal path of the player bar (#512)", () => {
-  it("is saved once, and not again by a click on the same choice", async () => {
-    await setBarSignalPath("detailed");
-    expect(sent(0).barSignalPath).toBe("detailed");
-    await setBarSignalPath("detailed");
+describe("choices a theme keeps for itself (#513)", () => {
+  const common = { barSignalPath: "theme", showNextTrack: false, sidebarCover: false } as const;
+  beforeEach(() => {
+    ui.settings = { ...ui.settings, ...common, theme: "studio", themeMode: null, themeOptions: {} };
+  });
+
+  it("follow the common ones until they are changed", () => {
+    ui.settings = { ...ui.settings, showNextTrack: true };
+    expect(themeOptions()).toEqual({ ...common, showNextTrack: true });
+  });
+
+  it("are saved for the theme in use and its other variant, and not again when unchanged", async () => {
+    ui.settings = { ...ui.settings, sidebarCover: true };
+    await setThemeOptions({ barSignalPath: "compact" });
+    await setThemeOptions({ barSignalPath: "compact" });
     expect(mocks.setUiSettings).toHaveBeenCalledTimes(1);
+    const own = { barSignalPath: "compact", showNextTrack: false, sidebarCover: true };
+    expect(sent(0).themeOptions).toEqual({ studio: own });
+    expect(sent(0).barSignalPath).toBe("theme");
+
+    ui.settings = { ...ui.settings, theme: "studio-light" };
+    expect(themeOptions()).toEqual(own);
+    ui.settings = { ...ui.settings, theme: "atelier" };
+    expect(themeOptions()).toEqual({ ...common, sidebarCover: true });
+  });
+
+  it("go to every theme at once, and come back", async () => {
+    const before = {
+      atelier: { ...common, sidebarCover: true },
+      studio: { ...common, showNextTrack: true },
+    };
+    ui.settings = { ...ui.settings, themeOptions: before, accents: { riso: "#3ddc97" } };
+    const undo = await applyOptionsToAll();
+    expect(sent(0)).toMatchObject({ ...common, showNextTrack: true, themeOptions: {} });
+    expect(sent(0).accents).toEqual({ riso: "#3ddc97" });
+    ui.settings = { ...ui.settings, theme: "atelier" };
+    expect(themeOptions()).toEqual({ ...common, showNextTrack: true });
+    await undo();
+    expect(sent(1)).toMatchObject({ ...common, themeOptions: before });
+  });
+});
+
+describe("light, dark or the device's mode (#513)", () => {
+  const root = { dataset: {} as DOMStringMap, style: { setProperty() {}, removeProperty() {} } };
+  beforeEach(() => {
+    vi.stubGlobal("document", { documentElement: root });
+    ui.settings = { ...ui.settings, theme: "studio", themeMode: null };
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    device.matches = false;
+    ui.systemDark = false;
+    ui.settings = { ...ui.settings, theme: "seaglass", themeMode: null };
+  });
+
+  it("takes the variant of the mode, and saves both", async () => {
+    await setThemeMode("light");
+    expect(sent(0)).toMatchObject({ theme: "studio-light", themeMode: "light" });
+    expect(root.dataset).toMatchObject({ theme: "studio", scheme: "light" });
+  });
+
+  it("stays when a theme without that variant is picked", async () => {
+    await setThemeMode("light");
+    await setTheme("cyberpunk");
+    expect(sent(1)).toMatchObject({ theme: "cyberpunk", themeMode: "light" });
+    expect(shownScheme()).toBe("light");
+  });
+
+  it("is remembered with the first theme picked: the gallery does not turn over", async () => {
+    await setTheme("desert");
+    expect(sent(0)).toMatchObject({ theme: "desert", themeMode: "dark" });
+  });
+
+  it("gives the variant of the device at launch, then follows it without a save", async () => {
+    device.matches = ui.systemDark = true;
+    mocks.uiSettings.mockResolvedValueOnce({
+      ...ui.settings,
+      theme: "studio-light",
+      themeMode: "system",
+    });
+    await initUi();
+    expect(ui.settings.theme).toBe("studio");
+    expect(root.dataset.scheme).toBe("dark");
+
+    device.matches = false;
+    device.change();
+    expect(ui.settings.theme).toBe("studio-light");
+    expect(root.dataset.scheme).toBe("light");
+    expect(shownScheme()).toBe("light");
+    expect(mocks.setUiSettings).not.toHaveBeenCalled();
+  });
+
+  it("does not follow the device once light or dark is chosen", async () => {
+    mocks.uiSettings.mockResolvedValueOnce({ ...ui.settings, themeMode: "dark" });
+    await initUi();
+    device.matches = true;
+    device.change();
+    device.matches = false;
+    device.change();
+    expect(ui.settings.theme).toBe("studio");
   });
 });
 
