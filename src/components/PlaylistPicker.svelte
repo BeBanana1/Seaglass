@@ -251,6 +251,9 @@
     inset: 0;
     z-index: 90;
     display: grid;
+    /* The height of the window, not of the content: the dialog's `max-height` is a share
+       of it (#576). */
+    grid-template-rows: minmax(0, 1fr);
     place-items: center;
     padding: 24px;
     background: rgb(0 0 0 / 0.45);
