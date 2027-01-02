@@ -28,7 +28,7 @@ const MAX_LEN: usize = 256 * 1024;
 /// Playback keys tied to the machine: never exported nor imported.
 const PLAYBACK_LOCAL: [&str; 2] = ["audioDevice", "exclusive"];
 /// Desktop-only settings (Android: ignored on import).
-const UI_DESKTOP: [&str; 10] = [
+const UI_DESKTOP: [&str; 12] = [
     "closeAction",
     "discord",
     "zoom",
@@ -39,6 +39,8 @@ const UI_DESKTOP: [&str; 10] = [
     "barSignalPath",
     "nowPlayingPanel",
     "libraryTree",
+    "trackRows",
+    "hiddenBarButtons",
 ];
 /// Android-only settings (desktop: ignored on import).
 const UI_ANDROID: [&str; 1] = ["remoteVolumeKeys"];
@@ -474,6 +476,37 @@ mod tests {
         let (android_ui, _, report) = import(&text, &d.0, &d.1, false).unwrap();
         assert!(!android_ui.lyrics_caption);
         assert!(report.ignored.contains(&"ui.lyricsCaption".into()));
+    }
+
+    /// #529: the size of the lyrics goes everywhere, the rows and the buttons of the bar only to a
+    /// desktop.
+    #[test]
+    fn a_phone_only_takes_the_size_of_the_lyrics_from_the_comfort_options() {
+        use super::super::comfort::{BarButton, LyricsSize, TrackRows};
+        let d = (UiSettings::default(), PlaybackSettings::default());
+        let text = backup(
+            serde_json::json!({
+                "trackRows": "compact",
+                "lyricsSize": "large",
+                "hiddenBarButtons": ["sleepTimer"],
+            }),
+            serde_json::json!({}),
+        );
+        let (desktop_ui, _, report) = import(&text, &d.0, &d.1, true).unwrap();
+        assert_eq!(desktop_ui.track_rows, TrackRows::Compact);
+        assert_eq!(desktop_ui.lyrics_size, LyricsSize::Large);
+        assert!(
+            desktop_ui
+                .hidden_bar_buttons
+                .contains(&BarButton::SleepTimer)
+        );
+        assert!(report.ignored.is_empty());
+
+        let (android_ui, _, report) = import(&text, &d.0, &d.1, false).unwrap();
+        assert_eq!(android_ui.lyrics_size, LyricsSize::Large);
+        assert_eq!(android_ui.track_rows, TrackRows::Normal);
+        assert!(android_ui.hidden_bar_buttons.is_empty());
+        assert_eq!(report.ignored.len(), 2);
     }
 
     /// #512: the theme's own in settings saved before it, and only imported where there is a player

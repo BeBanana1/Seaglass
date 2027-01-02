@@ -3,6 +3,7 @@
 
 pub mod accent;
 pub mod backup;
+pub mod comfort;
 #[cfg(desktop)]
 pub mod discord;
 pub mod eggs;
@@ -28,6 +29,7 @@ use crate::content::ContentFilter;
 use crate::i18n::{self, Lang, LanguagePref, tr};
 use crate::store::Store;
 use accent::Accents;
+use comfort::{HiddenBarButtons, LyricsSize, TrackRows};
 use eggs::EasterEggs;
 use home_layout::{HomeLayout, SectionPref};
 use library_tree::LibraryTree;
@@ -116,6 +118,12 @@ pub struct UiSettings {
     pub now_playing_panel: Option<NowPlayingPanel>,
     /// Desktop (#469): what is open in the library tree of the sidebar. Closed by default.
     pub library_tree: LibraryTree,
+    /// Desktop (#529): height of the rows of the track lists.
+    pub track_rows: TrackRows,
+    /// Size of the lyrics in "Now playing" (#529).
+    pub lyrics_size: LyricsSize,
+    /// Desktop (#529): buttons taken out of the player bar. None by default.
+    pub hidden_bar_buttons: HiddenBarButtons,
 }
 
 /// Side panels of "Now playing"; `Both` side by side in a wide window only (gitea#119), elsewhere it

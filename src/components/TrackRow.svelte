@@ -238,8 +238,10 @@
               </button>{:else}<span>{artist.name}</span>{/if}{/each}{/if}
       </span>{/if}
     {#if addedBy}<span class="added-by">{t.jam.addedBy(addedBy)}</span>{/if}
-    {#if note}<span class="note">
-        {#if noteIcon}<Icon name={noteIcon} size={12} filled />{/if}{note}
+    {#if note}<span class="note" title={note}>
+        {#if noteIcon}<Icon name={noteIcon} size={12} filled />{/if}<span class="note-text">
+          {note}
+        </span>
       </span>{/if}
   </div>
   {#if !compact && !platform.mobile}
@@ -311,25 +313,26 @@
 
 <style>
   .row {
+    --row-cover: 40px;
     display: grid;
-    grid-template-columns: 40px minmax(0, 2fr) minmax(0, 1fr) auto 48px;
+    grid-template-columns: var(--row-cover) minmax(0, 2fr) minmax(0, 1fr) auto 48px;
     align-items: center;
     gap: 12px;
     padding: 6px 10px;
     border-radius: var(--radius);
     /* Off-screen rows neither laid out nor painted (lists of thousands of tracks, gitea#88). The
-       reserved height is that of one row's content (40 px cover; the margins come on top), `auto`
+       reserved height is that of one row's content (the cover; the margins come on top), `auto`
        then keeps the measured height. Contains the paint: nothing in a row must overflow its frame. */
     content-visibility: auto;
-    contain-intrinsic-size: auto 40px;
+    contain-intrinsic-size: auto var(--row-cover);
   }
 
   .row.numbered {
-    grid-template-columns: 24px 40px minmax(0, 2fr) minmax(0, 1fr) auto 48px;
+    grid-template-columns: 24px var(--row-cover) minmax(0, 2fr) minmax(0, 1fr) auto 48px;
   }
 
   .row.compact.numbered {
-    grid-template-columns: 24px 40px minmax(0, 1fr) auto 48px;
+    grid-template-columns: 24px var(--row-cover) minmax(0, 1fr) auto 48px;
   }
 
   /* Album page: no cover, and no empty column in its place. The number and the play button share
@@ -379,7 +382,7 @@
   }
 
   .row.compact {
-    grid-template-columns: 40px minmax(0, 1fr) auto 40px;
+    grid-template-columns: var(--row-cover) minmax(0, 1fr) auto 40px;
   }
 
   .row:hover,
@@ -471,8 +474,8 @@
 
   .cover {
     position: relative;
-    width: 40px;
-    height: 40px;
+    width: var(--row-cover);
+    height: var(--row-cover);
     border-radius: 4px;
     overflow: hidden;
     background: var(--bg-raised);
@@ -568,6 +571,74 @@
   .duration {
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Compact rows (#529, Settings › Display, desktop): title and artists on one line, smaller cover.
+     Not in the queue nor in "Up next" (`.compact` with a cover): too narrow for both on one line. */
+  :global(:root[data-track-rows="compact"]) .row:is(:not(.compact), .no-cover) {
+    --row-cover: 28px;
+    padding-block: 2px;
+  }
+
+  :global(:root[data-track-rows="compact"]) .row:is(:not(.compact), .no-cover) .main {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  /* Too long together: the title keeps the larger share, and the artists always have some. Shares
+     rather than `flex-shrink`, which took the whole width of a short name next to a long title. */
+  :global(:root[data-track-rows="compact"])
+    .row:is(:not(.compact), .no-cover)
+    .main
+    > .title:has(+ .sub) {
+    flex: none;
+    max-width: 70%;
+  }
+
+  :global(:root[data-track-rows="compact"])
+    .row:is(:not(.compact), .no-cover)
+    .main:has(> .note)
+    > .title:has(+ .sub) {
+    max-width: 50%;
+  }
+
+  :global(:root[data-track-rows="compact"])
+    .row:is(:not(.compact), .no-cover)
+    .main:has(> .note)
+    > .sub {
+    flex: none;
+    max-width: 30%;
+  }
+
+  /* No room for three texts (narrow window, queue open): the note is what its page is about, the
+     artists are still in the menu. */
+  :global(:root[data-track-rows="compact"]) .row:is(:not(.compact), .no-cover) .main:has(> .note) {
+    container: noted / inline-size;
+  }
+
+  @container noted (max-width: 260px) {
+    :global(:root[data-track-rows="compact"])
+      .row:is(:not(.compact), .no-cover)
+      .main:has(> .note)
+      > .sub {
+      display: none;
+    }
+  }
+
+  /* The roles of a credit can be long: one line, whole in the tooltip. */
+  :global(:root[data-track-rows="compact"]) .row:is(:not(.compact), .no-cover) .main > .note {
+    min-width: 0;
+  }
+
+  :global(:root[data-track-rows="compact"]) .row:is(:not(.compact), .no-cover) .main .note-text {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  :global(:root[data-track-rows="compact"]) .row:not(.compact) .cover :global(.now-bars) {
+    padding: 8px 7px;
   }
 
   /* Android (gitea#24): no hover. "…" and the heart stay shown; the queue buttons

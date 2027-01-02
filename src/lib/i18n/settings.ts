@@ -26,6 +26,22 @@ export const fr = {
   zoom: "Taille de l'interface",
   zoomHint:
     "Agrandit ou réduit tout l'affichage. Raccourcis : Ctrl + « + », Ctrl + « - », Ctrl + 0.",
+  comfort: "Confort",
+  comfortHint: "Selon votre vue et votre écran. Le thème ne change pas.",
+  comfortHintMobile: "Selon votre vue. Le thème ne change pas.",
+  trackRows: "Lignes des listes de titres",
+  trackRowsChoices: { normal: "Normales", compact: "Compactes" },
+  lyricsSize: "Taille des paroles dans « En lecture »",
+  lyricsSizes: { small: "Petite", normal: "Normale", large: "Grande" },
+  barButtons: "Boutons de la barre de lecture",
+  barButtonsHint:
+    "Un bouton masqué reste accessible par la palette de commandes. Un minuteur en cours " +
+    "s'affiche toujours.",
+  barButtonNames: {
+    suggestions: "Suggestions",
+    sleepTimer: "Minuteur de mise en veille",
+    miniPlayer: "Mini-lecteur",
+  },
   motion: "Animations",
   motionHint:
     "Fonds animés, fondus et transitions. « Système » suit le réglage « réduire les " +
@@ -137,6 +153,22 @@ export const en: typeof fr = {
 
   zoom: "Interface size",
   zoomHint: 'Enlarges or shrinks the whole display. Shortcuts: Ctrl + "+", Ctrl + "-", Ctrl + 0.',
+  comfort: "Comfort",
+  comfortHint: "To suit your eyes and your screen. The theme does not change.",
+  comfortHintMobile: "To suit your eyes. The theme does not change.",
+  trackRows: "Rows of the track lists",
+  trackRowsChoices: { normal: "Normal", compact: "Compact" },
+  lyricsSize: 'Size of the lyrics in "Now playing"',
+  lyricsSizes: { small: "Small", normal: "Normal", large: "Large" },
+  barButtons: "Buttons of the player bar",
+  barButtonsHint:
+    "A hidden button can still be reached from the command palette. A running sleep " +
+    "timer always shows.",
+  barButtonNames: {
+    suggestions: "Suggestions",
+    sleepTimer: "Sleep timer",
+    miniPlayer: "Mini player",
+  },
   motion: "Animations",
   motionHint:
     'Animated backdrops, fades and transitions. "System" follows the device\'s ' +

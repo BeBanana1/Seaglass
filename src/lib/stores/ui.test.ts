@@ -53,6 +53,10 @@ const {
   followCover,
   applyOptionsToAll,
   iconFamily,
+  barButtonShown,
+  setBarButtonShown,
+  setLyricsSize,
+  setTrackRows,
   setTheme,
   setThemeMode,
   setThemeOptions,
@@ -327,6 +331,56 @@ describe("choices a theme keeps for itself (#513)", () => {
     expect(iconFamily()).toBe("bold");
     await setTheme("aero");
     expect(iconFamily()).toBe("regular");
+  });
+});
+
+describe("comfort options (#529)", () => {
+  const root = { dataset: {} as DOMStringMap, style: { setProperty() {}, removeProperty() {} } };
+  const defaults = { trackRows: "normal", lyricsSize: "normal", hiddenBarButtons: [] } as const;
+  beforeEach(() => {
+    root.dataset = {};
+    vi.stubGlobal("document", { documentElement: root });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    platform.mobile = false;
+    ui.settings = { ...ui.settings, ...defaults, hiddenBarButtons: [] };
+  });
+
+  it("go to the page as soon as they are chosen, and leave it with the default", async () => {
+    await setTrackRows("compact");
+    await setLyricsSize("large");
+    expect(root.dataset).toMatchObject({ trackRows: "compact", lyricsSize: "large" });
+    expect(sent(1)).toMatchObject({ trackRows: "compact", lyricsSize: "large" });
+    await setTrackRows("normal");
+    await setLyricsSize("normal");
+    expect(root.dataset).toEqual({});
+  });
+
+  it("come back when the save is refused", async () => {
+    mocks.setUiSettings.mockRejectedValueOnce("locked");
+    await expect(setLyricsSize("small")).rejects.toBe("locked");
+    expect(root.dataset).toEqual({});
+  });
+
+  it("never lower the rows on a phone", async () => {
+    platform.mobile = true;
+    ui.settings = { ...ui.settings, trackRows: "compact" };
+    await setLyricsSize("large");
+    expect(root.dataset).toEqual({ lyricsSize: "large" });
+  });
+
+  it("hide and show the buttons of the bar one by one", async () => {
+    // Two quick clicks: the second one keeps what the first one did.
+    await Promise.all([
+      setBarButtonShown("sleepTimer", false),
+      setBarButtonShown("miniPlayer", false),
+    ]);
+    expect(sent(1).hiddenBarButtons).toEqual(["sleepTimer", "miniPlayer"]);
+    expect(barButtonShown("suggestions")).toBe(true);
+    expect(barButtonShown("sleepTimer")).toBe(false);
+    await setBarButtonShown("sleepTimer", true);
+    expect(ui.settings.hiddenBarButtons).toEqual(["miniPlayer"]);
   });
 });
 

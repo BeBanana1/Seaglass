@@ -100,6 +100,12 @@ export let ui: UiSettings = {
     playlists: params.has("tree"),
     folders: params.has("tree") ? ["f0000000-0000-4000-8000-000000000001"] : [],
   },
+  // `?rows=compact`: lower rows in the track lists; `?lyricssize=small|large`: lyrics of "Now playing";
+  // `?hidebuttons=suggestions,sleepTimer,miniPlayer`: taken out of the player bar (#529).
+  trackRows: (params.get("rows") as UiSettings["trackRows"]) ?? "normal",
+  lyricsSize: (params.get("lyricssize") as UiSettings["lyricsSize"]) ?? "normal",
+  hiddenBarButtons: (params.get("hidebuttons")?.split(",").filter(Boolean) ??
+    []) as UiSettings["hiddenBarButtons"],
 };
 
 /** Website demo (#28): the appearance choices are kept between visits, in the browser. */
@@ -123,6 +129,9 @@ const DEMO_UI_FIELDS: [keyof UiSettings, ...string[]][] = [
   ["controls", "controls"],
   ["icons", "icons"],
   ["libraryTree", "tree"],
+  ["trackRows", "rows"],
+  ["lyricsSize", "lyricssize"],
+  ["hiddenBarButtons", "hidebuttons"],
 ];
 if (__DEMO__) {
   try {

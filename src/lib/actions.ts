@@ -98,7 +98,21 @@ const LIBRARY_TABS: LibraryTab[] = ["mixes", "albums", "artists", "tracks", "lat
 /** What each settings tab holds, for a search by the name of a setting. */
 const SETTINGS_KEYWORDS: Record<SettingsSection, string[]> = {
   themes: ["theme", "thème", "accent", "light", "clair", "dark", "sombre"],
-  display: ["language", "langue", "zoom", "animations", "lyrics", "paroles"],
+  display: [
+    "language",
+    "langue",
+    "zoom",
+    "animations",
+    "lyrics",
+    "paroles",
+    "comfort",
+    "confort",
+    "compact",
+    "rows",
+    "lignes",
+    "buttons",
+    "boutons",
+  ],
   playback: ["quality", "qualité", "equalizer", "égaliseur"],
   connections: ["discord", "last.fm", "listenbrainz", "jam", "remote", "télécommande"],
   system: ["shortcuts", "raccourcis", "startup", "démarrage", "notifications"],
