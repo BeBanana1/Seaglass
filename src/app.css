@@ -112,6 +112,30 @@
   --label-transform: none;
 }
 
+/* White frosted glass over the same cover (#513). The dark variant stays the default of `:root`. */
+:root[data-theme="seaglass"][data-scheme="light"] {
+  color-scheme: light;
+  --bg: #e6efed;
+  --surface: rgb(252 255 254 / 0.66);
+  --dialog-bg: color-mix(in oklab, var(--album) 6%, #f7fbfa);
+  --bg-raised: rgb(8 40 46 / 0.06);
+  --bg-hover: rgb(8 40 46 / 0.1);
+  --border: rgb(8 40 46 / 0.14);
+  --text: #0c2024;
+  --text-muted: #2a3f42;
+  --accent: color-mix(in oklab, var(--album) 34%, #04242b);
+  --accent-strong: color-mix(in oklab, var(--album) 18%, #04242b);
+  --accent-contrast: #ffffff;
+  --danger: #9c2418;
+  --ok: #12603c;
+  --warn: #6f4a00;
+  --panel-border: 1px solid rgb(255 255 255 / 0.65);
+  --panel-shadow: 0 10px 40px rgb(8 40 46 / 0.14);
+  --dialog-shadow: 0 24px 60px rgb(8 40 46 / 0.26);
+  --popover-shadow: 0 12px 32px rgb(8 40 46 / 0.2);
+  --ambient-veil: linear-gradient(180deg, rgb(246 251 250 / 0.72), rgb(246 251 250 / 0.84));
+}
+
 /* --- Studio: dense console with sharp corners, dark (`studio`) or light (`studio-light`) - */
 :root[data-theme="studio"] {
   --radius: 2px;
@@ -286,6 +310,25 @@
 
 /* --- Surrealism: dreamlike vector landscape (see themes/surreal.css) --------------- */
 :root[data-theme="surreal"] {
+  --radius: 14px;
+  --radius-card: 18px;
+  --radius-cover: 28px;
+  --panel-radius: 26px;
+  --popover-radius: 22px;
+  --panel-blur: blur(6px) saturate(1.1);
+  --dialog-border: none;
+  --dialog-blur: blur(10px);
+  /* Covers sit above their shadow, like paper pebbles. */
+  --shadow-cover: var(--float-shadow);
+  --shell-gap: 14px;
+  --display-weight: 400;
+  --display-tracking: -0.01em;
+  --display-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  --display-style: italic;
+  --label-transform: none;
+}
+
+:root[data-theme="surreal"][data-scheme="light"] {
   color-scheme: light;
   --bg: color-mix(in oklch, var(--album) 16%, oklch(0.9556 0.0159 var(--no-hue)));
   --surface: rgb(255 250 244 / 0.62);
@@ -302,33 +345,88 @@
   --ok: #3f8a66;
   --warn: #8a5800;
   --float-shadow: 0 26px 30px -18px rgb(61 42 77 / 0.45);
-  --radius: 14px;
-  --radius-card: 18px;
-  --radius-cover: 28px;
-  --panel-radius: 26px;
-  --popover-radius: 22px;
-  --panel-blur: blur(6px) saturate(1.1);
   --panel-border: 1px solid rgb(255 255 255 / 0.6);
   --panel-shadow: 0 24px 50px -28px rgb(61 42 77 / 0.45);
-  --dialog-border: none;
   --dialog-surface: rgb(255 250 244 / 0.94);
-  --dialog-blur: blur(10px);
   --dialog-shadow: 0 30px 60px -30px rgb(61 42 77 / 0.6);
   --popover-shadow: 0 24px 40px -22px rgb(61 42 77 / 0.55);
-  /* Covers sit above their shadow, like paper pebbles. */
-  --shadow-cover: var(--float-shadow);
   --shadow-raised: 0 8px 16px -10px rgb(61 42 77 / 0.35);
   --control-bg: rgb(255 255 255 / 0.7);
-  --shell-gap: 14px;
-  --display-weight: 400;
-  --display-tracking: -0.01em;
-  --display-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
-  --display-style: italic;
-  --label-transform: none;
+  --su-shade: 61 42 77;
+  --su-wash: 255 255 255;
+  --su-paper: #fffaf4;
+  --su-page: oklch(0.9873 0.0096 var(--no-hue));
+  --su-ink: #3d2a4d;
+  --su-groove: rgb(61 42 77 / 0.1);
+  --su-heart: #c2416b;
+  --su-hero-top: #fff6ec;
+  --su-hero-low: #fbe4d6;
+  --su-hero-tint: 30%;
+  --su-hero-tint-low: 12%;
+  /* Share of the album in the texts it tints. */
+  --su-tint: 55%;
+  --su-tint-heading: 60%;
+}
+
+/* By moonlight (#513): violet night, pale paper objects. */
+:root[data-theme="surreal"][data-scheme="dark"] {
+  color-scheme: dark;
+  --su-shade: 6 3 16;
+  --su-wash: 70 58 102;
+  --su-paper: #2c2344;
+  --su-page: oklch(0.3 0.045 var(--no-hue));
+  --su-ink: #eadff8;
+  --su-groove: rgb(234 223 248 / 0.18);
+  --su-heart: #ffa3c0;
+  --su-hero-top: #382c56;
+  --su-hero-low: #281f42;
+  --su-hero-tint: 15%;
+  --su-hero-tint-low: 8%;
+  --su-tint: 25%;
+  --su-tint-heading: 25%;
+  --bg: color-mix(in oklch, var(--album) 10%, oklch(0.215 0.045 295));
+  --surface: rgb(38 30 60 / 0.82);
+  --dialog-bg: color-mix(in oklch, var(--album) 8%, oklch(0.275 0.05 295));
+  --bg-raised: rgb(234 223 248 / 0.08);
+  --bg-hover: color-mix(in oklch, var(--album) 10%, oklch(0.34 0.055 295));
+  --border: rgb(234 223 248 / 0.16);
+  --text: #f1e9f7;
+  --text-muted: #d3c8e0;
+  --accent: color-mix(in oklch, var(--album) 18%, #f4d9f2);
+  --accent-strong: color-mix(in oklch, var(--album) 8%, #fbeafa);
+  --accent-contrast: #1d1530;
+  --danger: #ff9d8c;
+  --ok: #8fd6b0;
+  --warn: #f0c474;
+  --float-shadow: 0 26px 30px -18px rgb(6 3 16 / 0.75);
+  --panel-border: 1px solid rgb(234 223 248 / 0.14);
+  --panel-shadow: 0 24px 50px -28px rgb(6 3 16 / 0.8);
+  --dialog-surface: rgb(40 31 62 / 0.97);
+  --dialog-shadow: 0 30px 60px -30px rgb(6 3 16 / 0.9);
+  --popover-shadow: 0 24px 40px -22px rgb(6 3 16 / 0.85);
+  --shadow-raised: 0 8px 16px -10px rgb(6 3 16 / 0.7);
+  --control-bg: rgb(84 70 120 / 0.5);
 }
 
 /* --- Solarpunk: a lush, luminous future (see themes/solarpunk.css) ----------------- */
 :root[data-theme="solarpunk"] {
+  --radius: 12px;
+  /* Arch-shaped covers: rounded top, almost straight base. */
+  --radius-card: 46% 46% 10px 10px / 30% 30% 10px 10px;
+  --radius-cover: 46% 46% 14px 14px / 30% 30% 14px 14px;
+  --panel-radius: 24px;
+  --popover-radius: 18px;
+  --panel-blur: blur(14px) saturate(1.15);
+  --dialog-border: 1px solid var(--border);
+  --dialog-blur: blur(10px);
+  --shell-gap: 12px;
+  --display-weight: 600;
+  --display-tracking: -0.01em;
+  --display-family: Constantia, "Palatino Linotype", Georgia, serif;
+  --label-transform: none;
+}
+
+:root[data-theme="solarpunk"][data-scheme="light"] {
   color-scheme: light;
   --sol-gold: #d99a1e;
   --bg: color-mix(in oklch, var(--album) 8%, #f2eed8);
@@ -345,28 +443,56 @@
   --danger: #b0442f;
   --ok: #2c7a41;
   --warn: #93650f;
-  --radius: 12px;
-  /* Arch-shaped covers: rounded top, almost straight base. */
-  --radius-card: 46% 46% 10px 10px / 30% 30% 10px 10px;
-  --radius-cover: 46% 46% 14px 14px / 30% 30% 14px 14px;
-  --panel-radius: 24px;
-  --popover-radius: 18px;
-  --panel-blur: blur(14px) saturate(1.15);
   --panel-border: 1px solid rgb(255 255 240 / 0.75);
   --panel-shadow: 0 18px 40px -26px rgb(24 64 36 / 0.5);
-  --dialog-border: 1px solid var(--border);
   --dialog-surface: rgb(251 248 234 / 0.95);
-  --dialog-blur: blur(10px);
   --dialog-shadow: 0 30px 60px -28px rgb(24 64 36 / 0.5);
   --popover-shadow: 0 20px 40px -20px rgb(24 64 36 / 0.45);
   --shadow-cover: 0 22px 34px -20px rgb(24 64 36 / 0.55);
   --shadow-raised: 0 8px 16px -10px rgb(24 64 36 / 0.35);
   --control-bg: rgb(255 255 246 / 0.7);
-  --shell-gap: 12px;
-  --display-weight: 600;
-  --display-tracking: -0.01em;
-  --display-family: Constantia, "Palatino Linotype", Georgia, serif;
-  --label-transform: none;
+  --sol-shoot: rgb(255 255 246 / 0.8);
+  --sol-glass: rgb(255 255 246 / 0.84);
+  --sol-glass-low: #eef3dd;
+  --sol-hero: oklch(0.9777 0.0187 var(--no-hue));
+  --sol-hero-low: #e9f0d6;
+  --sol-hero-tint: 22%;
+  --sol-flower: #c2552f;
+}
+
+/* The garden at night (#513): lit windows, a golden moon. */
+:root[data-theme="solarpunk"][data-scheme="dark"] {
+  color-scheme: dark;
+  --sol-gold: #e9b44c;
+  --sol-shoot: rgb(58 92 64 / 0.6);
+  --sol-glass: rgb(32 56 40 / 0.94);
+  --sol-glass-low: #1a3022;
+  --sol-hero: oklch(0.34 0.04 var(--no-hue));
+  --sol-hero-low: #1f3a29;
+  --sol-hero-tint: 12%;
+  --sol-flower: #ff9f7a;
+  --bg: color-mix(in oklch, var(--album) 6%, #101f17);
+  --surface: rgb(22 41 29 / 0.88);
+  --dialog-bg: color-mix(in oklch, var(--album) 5%, #1a3022);
+  --bg-raised: rgb(226 240 205 / 0.07);
+  --bg-hover: color-mix(in oklch, var(--accent) 12%, #1f3a29);
+  --border: rgb(214 232 190 / 0.18);
+  --text: #edf3dc;
+  --text-muted: #b9c9ab;
+  --accent: #a3d97f;
+  --accent-strong: #bde8a0;
+  --accent-contrast: #101f17;
+  --danger: #ff9b82;
+  --ok: #8fd99a;
+  --warn: #f0c063;
+  --panel-border: 1px solid rgb(214 232 190 / 0.14);
+  --panel-shadow: 0 18px 40px -26px rgb(0 0 0 / 0.8);
+  --dialog-surface: rgb(25 46 33 / 0.98);
+  --dialog-shadow: 0 30px 60px -28px rgb(0 0 0 / 0.8);
+  --popover-shadow: 0 20px 40px -20px rgb(0 0 0 / 0.75);
+  --shadow-cover: 0 22px 34px -20px rgb(0 0 0 / 0.75);
+  --shadow-raised: 0 8px 16px -10px rgb(0 0 0 / 0.6);
+  --control-bg: rgb(58 92 64 / 0.5);
 }
 
 /* --- Cyberpunk: neon city, targeting interface (see themes/cyberpunk.css) ----------- */
@@ -1021,9 +1147,6 @@
    decoration (rules, fans), which never carries text. Neither neon nor brushed metal: thin
    rules, cut corners and symmetry. */
 :root[data-theme="artdeco"] {
-  color-scheme: dark;
-  --ad-gold: #c9a24a;
-  --ad-line: rgb(201 162 74 / 0.45);
   --ad-cut: polygon(
     8px 0,
     calc(100% - 8px) 0,
@@ -1034,6 +1157,34 @@
     0 calc(100% - 8px),
     0 8px
   );
+  --radius: 0;
+  --radius-pill: 0;
+  --radius-card: 0;
+  --radius-cover: 0;
+  --panel-radius: 0;
+  --dialog-radius: 0;
+  --popover-radius: 0;
+  --control-clip: var(--ad-cut);
+  --panel-blur: none;
+  /* Double gold rule: the frame, then a paler inner line. */
+  --panel-border: 1px solid var(--ad-line);
+  --dialog-border: 1px solid var(--ad-gold);
+  --dialog-surface: var(--dialog-bg);
+  --shadow-cover: 0 0 0 1px var(--ad-gold), 0 0 0 5px var(--bg), 0 0 0 6px var(--ad-line);
+  --control-bg: transparent;
+  --focus-ring: 2px solid var(--accent-text-strong);
+  --shell-gap: 10px;
+  --display-weight: 400;
+  --display-tracking: 0.08em;
+  --display-family: "Century Gothic", Futura, Bahnschrift, "Segoe UI Variable Display", sans-serif;
+  --label-transform: uppercase;
+  --label-tracking: 0.2em;
+}
+
+:root[data-theme="artdeco"][data-scheme="dark"] {
+  color-scheme: dark;
+  --ad-gold: #c9a24a;
+  --ad-line: rgb(201 162 74 / 0.45);
   --bg: #0a111e;
   --surface: rgb(12 20 35 / 0.9);
   --dialog-bg: #0e1727;
@@ -1048,33 +1199,43 @@
   --danger: #f08470;
   --ok: #8fd0a6;
   --warn: #f0c66a;
-  --radius: 0;
-  --radius-pill: 0;
-  --radius-card: 0;
-  --radius-cover: 0;
-  --panel-radius: 0;
-  --dialog-radius: 0;
-  --popover-radius: 0;
-  --control-clip: var(--ad-cut);
-  --panel-blur: none;
-  /* Double gold rule: the frame, then a paler inner line. */
-  --panel-border: 1px solid var(--ad-line);
   --panel-shadow: inset 0 0 0 4px rgb(12 20 35 / 0.9), inset 0 0 0 5px rgb(201 162 74 / 0.16);
-  --dialog-border: 1px solid var(--ad-gold);
-  --dialog-surface: var(--dialog-bg);
   --dialog-shadow:
     inset 0 0 0 5px var(--dialog-bg), inset 0 0 0 6px rgb(201 162 74 / 0.3),
     0 24px 60px rgb(0 0 0 / 0.55);
   --popover-shadow: 0 14px 34px rgb(0 0 0 / 0.5);
-  --shadow-cover: 0 0 0 1px var(--ad-gold), 0 0 0 5px var(--bg), 0 0 0 6px var(--ad-line);
-  --control-bg: transparent;
-  --focus-ring: 2px solid var(--accent-text-strong);
-  --shell-gap: 10px;
-  --display-weight: 400;
-  --display-tracking: 0.08em;
-  --display-family: "Century Gothic", Futura, Bahnschrift, "Segoe UI Variable Display", sans-serif;
-  --label-transform: uppercase;
-  --label-tracking: 0.2em;
+  --ad-tone: 201 162 74;
+  --ad-on-gold: var(--bg);
+  --ad-glow: #1c2a44;
+}
+
+/* The poster on ivory paper (#513): navy ink, the gold darkened where it is read. */
+:root[data-theme="artdeco"][data-scheme="light"] {
+  color-scheme: light;
+  --ad-gold: #b08a35;
+  --ad-line: rgb(150 112 34 / 0.6);
+  --ad-tone: 150 112 34;
+  --ad-on-gold: #14213a;
+  --ad-glow: #fbf2d6;
+  --bg: #efe6d0;
+  --surface: rgb(250 244 228 / 0.94);
+  --dialog-bg: #faf4e4;
+  --bg-raised: rgb(150 112 34 / 0.08);
+  --bg-hover: rgb(150 112 34 / 0.14);
+  --border: rgb(150 112 34 / 0.34);
+  --text: #14213a;
+  --text-muted: #3f465b;
+  --accent: #704e06;
+  --accent-strong: #543a02;
+  --accent-contrast: #ffffff;
+  --danger: #a02a18;
+  --ok: #2b6a44;
+  --warn: #664300;
+  --panel-shadow: inset 0 0 0 4px rgb(250 244 228 / 0.94), inset 0 0 0 5px rgb(150 112 34 / 0.26);
+  --dialog-shadow:
+    inset 0 0 0 5px var(--dialog-bg), inset 0 0 0 6px rgb(150 112 34 / 0.4),
+    0 24px 60px rgb(20 33 58 / 0.28);
+  --popover-shadow: 0 14px 34px rgb(20 33 58 / 0.22);
 }
 
 /* --- Cassette: 70s-80s hi-fi (see themes/cassette.css) ------------------------------ */
@@ -1082,7 +1243,6 @@
    (replaceable). Mustard and olive (`--cs-mustard`, `--cs-olive`) stay fixed, for the
    sleeve stripes; they never carry text. */
 :root[data-theme="cassette"] {
-  color-scheme: dark;
   --cs-mustard: #d9a336;
   --cs-olive: #7d7f35;
   --cs-orange: #d8692a;
@@ -1093,6 +1253,26 @@
     var(--cs-mustard) 2px 4px,
     var(--cs-olive) 4px 6px
   );
+  --radius: 4px;
+  --radius-pill: 4px;
+  --radius-card: 3px;
+  --radius-cover: 3px;
+  --panel-radius: 6px;
+  --dialog-radius: 6px;
+  --popover-radius: 4px;
+  --panel-blur: none;
+  --dialog-surface: var(--dialog-bg);
+  --shell-gap: 10px;
+  --display-weight: 700;
+  --display-tracking: -0.01em;
+  --display-family: "Cooper Black", "Rockwell Extra Bold", Rockwell, Georgia, serif;
+  --label-transform: uppercase;
+  --label-tracking: 0.14em;
+  --meta-family: var(--font-mono);
+}
+
+:root[data-theme="cassette"][data-scheme="dark"] {
+  color-scheme: dark;
   --bg: #24180f;
   --surface: rgb(52 37 26 / 0.94);
   --dialog-bg: #34251a;
@@ -1107,19 +1287,10 @@
   --danger: #ff8a70;
   --ok: #b9c46a;
   --warn: var(--cs-mustard);
-  --radius: 4px;
-  --radius-pill: 4px;
-  --radius-card: 3px;
-  --radius-cover: 3px;
-  --panel-radius: 6px;
-  --dialog-radius: 6px;
-  --popover-radius: 4px;
-  --panel-blur: none;
   /* Front panel: light edge on top, hard shadow below, like a screwed-on metal plate. */
   --panel-border: 1px solid rgb(0 0 0 / 0.55);
   --panel-shadow: inset 0 1px 0 rgb(241 227 196 / 0.1), 0 6px 18px rgb(0 0 0 / 0.35);
   --dialog-border: 1px solid rgb(0 0 0 / 0.6);
-  --dialog-surface: var(--dialog-bg);
   --dialog-shadow: inset 0 1px 0 rgb(241 227 196 / 0.12), 0 24px 60px rgb(0 0 0 / 0.55);
   --popover-shadow: 0 12px 30px rgb(0 0 0 / 0.5);
   --shadow-cover: 0 6px 16px rgb(0 0 0 / 0.45);
@@ -1127,13 +1298,48 @@
   --shadow-inset: inset 0 1px 3px rgb(0 0 0 / 0.6);
   --control-bg: linear-gradient(#45332a, #34251a);
   --focus-ring: 2px solid var(--cs-mustard);
-  --shell-gap: 10px;
-  --display-weight: 700;
-  --display-tracking: -0.01em;
-  --display-family: "Cooper Black", "Rockwell Extra Bold", Rockwell, Georgia, serif;
-  --label-transform: uppercase;
-  --label-tracking: 0.14em;
-  --meta-family: var(--font-mono);
+  --cs-edge: rgb(0 0 0 / 0.55);
+  --cs-shine: rgb(241 227 196 / 0.1);
+  --cs-front: linear-gradient(#3d2c20, #2e2117);
+  --cs-played: var(--accent);
+  --cs-grain: 0.7;
+  --cs-groove: var(--cs-window);
+}
+
+/* Blond wood and cream front panels (#513); the tape window stays dark. */
+:root[data-theme="cassette"][data-scheme="light"] {
+  color-scheme: light;
+  --cs-edge: rgb(84 54 26 / 0.5);
+  --cs-shine: rgb(255 255 255 / 0.7);
+  --cs-front: linear-gradient(#f8f0dc, #ecdfc2);
+  /* On the tape window, dark in both variants. */
+  --cs-played: color-mix(in oklab, var(--accent) 45%, #ffd3a0);
+  --cs-grain: 0.14;
+  --cs-groove: rgb(84 54 26 / 0.28);
+  --bg: #dfc59d;
+  --surface: rgb(246 237 216 / 0.96);
+  --dialog-bg: #f6edd8;
+  --bg-raised: rgb(84 54 26 / 0.07);
+  --bg-hover: rgb(84 54 26 / 0.12);
+  --border: rgb(84 54 26 / 0.24);
+  --text: #2f1d0e;
+  --text-muted: #4f3620;
+  --accent: #7a2d07;
+  --accent-strong: #5c2003;
+  --accent-contrast: #fff6e6;
+  --danger: #9c2413;
+  --ok: #4b5c14;
+  --warn: #7a5000;
+  --panel-border: 1px solid var(--cs-edge);
+  --panel-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 6px 18px rgb(84 54 26 / 0.25);
+  --dialog-border: 1px solid var(--cs-edge);
+  --dialog-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 24px 60px rgb(84 54 26 / 0.35);
+  --popover-shadow: 0 12px 30px rgb(84 54 26 / 0.3);
+  --shadow-cover: 0 6px 16px rgb(84 54 26 / 0.35);
+  --shadow-raised: 0 2px 0 rgb(84 54 26 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.7);
+  --shadow-inset: inset 0 1px 3px rgb(84 54 26 / 0.4);
+  --control-bg: linear-gradient(#fbf4e3, #eadcbd);
+  --focus-ring: 2px solid var(--accent-text);
 }
 
 /* --- Seance: the movie theater (see themes/seance.css) ----------------------------- */
@@ -1424,6 +1630,27 @@
    theme uses accent in few places. `--ds-ochre`, `--ds-burnt`, `--ds-sky` stay fixed
    for decoration. Calm and monumental: large surfaces, thin, widely spaced type. */
 :root[data-theme="desert"] {
+  --radius: 2px;
+  --radius-pill: 999px;
+  --radius-card: 2px;
+  --radius-cover: 2px;
+  --panel-radius: 2px;
+  --dialog-radius: 2px;
+  --popover-radius: 2px;
+  --panel-blur: none;
+  --panel-border: none;
+  --dialog-surface: var(--dialog-bg);
+  --focus-ring: 2px solid var(--accent-text);
+  --shell-gap: 14px;
+  --display-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --display-weight: 300;
+  --display-tracking: 0.32em;
+  --label-transform: uppercase;
+  --label-tracking: 0.3em;
+  --meta-family: var(--font-ui);
+}
+
+:root[data-theme="desert"][data-scheme="light"] {
   color-scheme: light;
   --ds-ochre: #c98d4a;
   --ds-burnt: #7a3f1d;
@@ -1443,30 +1670,48 @@
   --danger: #9b2c14;
   --ok: #4d6a2c;
   --warn: #8a5800;
-  --radius: 2px;
-  --radius-pill: 999px;
-  --radius-card: 2px;
-  --radius-cover: 2px;
-  --panel-radius: 2px;
-  --dialog-radius: 2px;
-  --popover-radius: 2px;
-  --panel-blur: none;
-  --panel-border: none;
   --panel-shadow: 0 1px 0 rgb(58 36 22 / 0.08);
   --dialog-border: 1px solid rgb(58 36 22 / 0.18);
-  --dialog-surface: var(--dialog-bg);
   --dialog-shadow: 0 24px 60px rgb(58 36 22 / 0.22);
   --popover-shadow: 0 12px 30px rgb(58 36 22 / 0.2);
   /* Long, low shadow, raking sun. */
   --shadow-cover: 18px 14px 30px rgb(122 63 29 / 0.25);
-  --focus-ring: 2px solid var(--accent-text);
-  --shell-gap: 14px;
-  --display-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --display-weight: 300;
-  --display-tracking: 0.32em;
-  --label-transform: uppercase;
-  --label-tracking: 0.3em;
-  --meta-family: var(--font-ui);
+  --ds-haze: #f1e2c6;
+  --ds-sun: #fbf3e2;
+  --ds-trail: 122 63 29;
+  --ds-hero: rgb(243 232 210 / 0.7);
+}
+
+/* Night over the dunes (#513): the rare blue is now that of the moonlight. */
+:root[data-theme="desert"][data-scheme="dark"] {
+  color-scheme: dark;
+  --ds-ochre: #6e5147;
+  --ds-burnt: #dfa873;
+  --ds-sky: #0d1424;
+  --ds-dune: #3d3546;
+  --ds-haze: #2b2a3f;
+  --ds-sun: #efe3cb;
+  --ds-trail: 223 168 115;
+  --ds-hero: rgb(30 32 49 / 0.88);
+  --bg: #171a2a;
+  --surface: rgb(30 32 49 / 0.94);
+  --dialog-bg: #232539;
+  --bg-raised: rgb(242 228 202 / 0.06);
+  --bg-hover: rgb(242 228 202 / 0.1);
+  --border: rgb(242 228 202 / 0.16);
+  --text: #f2e4ca;
+  --text-muted: #d4c4a6;
+  --accent: #a4c3f5;
+  --accent-strong: #c4d8fa;
+  --accent-contrast: #111627;
+  --danger: #ff9a80;
+  --ok: #b0cf8a;
+  --warn: #eebd6a;
+  --panel-shadow: 0 1px 0 rgb(0 0 0 / 0.3);
+  --dialog-border: 1px solid rgb(242 228 202 / 0.2);
+  --dialog-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+  --popover-shadow: 0 12px 30px rgb(0 0 0 / 0.5);
+  --shadow-cover: 18px 14px 30px rgb(0 0 0 / 0.4);
 }
 
 /* --- Generique: 50s-60s cut-paper (see themes/generique.css) ------------------------ */

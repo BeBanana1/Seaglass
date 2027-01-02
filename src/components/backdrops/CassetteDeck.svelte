@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Cassette backdrop (gitea#338): dark walnut (stretched `feTurbulence` grain), crossed by the
-  // wide bands of a cassette sleeve (orange, mustard, olive) and a cream hairline.
+  // Cassette backdrop (gitea#338): walnut, or blond wood in the light variant (#513), its grain a
+  // stretched `feTurbulence`, crossed by the wide bands of a cassette sleeve (orange, mustard, olive)
+  // and a hairline in the text color.
   // Nothing is animated.
   let { intense = false }: { intense?: boolean } = $props();
 </script>
@@ -15,7 +16,7 @@
     </defs>
 
     <rect class="wood" width="1600" height="1000" />
-    <rect width="1600" height="1000" filter="url(#cs-grain)" opacity="0.7" />
+    <rect width="1600" height="1000" filter="url(#cs-grain)" style="opacity: var(--cs-grain)" />
 
     <g class="band">
       <rect y="640" width="1600" height="34" style="fill: var(--cs-orange)" />

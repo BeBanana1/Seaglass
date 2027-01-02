@@ -299,8 +299,9 @@ describe("light, dark or the device's mode (#513)", () => {
   });
 
   it("is remembered with the first theme picked: the gallery does not turn over", async () => {
-    await setTheme("desert");
-    expect(sent(0)).toMatchObject({ theme: "desert", themeMode: "dark" });
+    ui.settings = { ...ui.settings, theme: "atelier" };
+    await setTheme("cyberpunk");
+    expect(sent(0)).toMatchObject({ theme: "cyberpunk", themeMode: "light" });
   });
 
   it("gives the variant of the device at launch, then follows it without a save", async () => {

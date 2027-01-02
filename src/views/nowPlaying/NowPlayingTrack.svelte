@@ -339,6 +339,10 @@
     background: color-mix(in oklab, var(--album) 14%, rgb(12 24 27 / 0.58));
   }
 
+  :global([data-theme="seaglass"][data-scheme="light"]) .signal {
+    background: color-mix(in oklab, var(--album) 8%, rgb(252 255 254 / 0.62));
+  }
+
   /* Studio: no blur, sharp grid, cover without a colored shadow. */
   :global([data-theme="studio"]) .art {
     box-shadow: none;

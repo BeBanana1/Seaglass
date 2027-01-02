@@ -9,6 +9,7 @@ import { untrack } from "svelte";
 import { player } from "../stores/player.svelte";
 import { queue } from "../stores/queue.svelte";
 import { ui } from "../stores/ui.svelte";
+import { familyOf } from "../themes";
 import { countLoops, LOOPS_FOR_INFINITY, NO_LOOPS, SEQUENCE, sequenceStep } from "./playback";
 import {
   eggForDate,
@@ -127,7 +128,7 @@ export function initEggs() {
         lastAlbum = s.track.album.id;
       }
       const walk =
-        ui.settings.theme === "desert" &&
+        familyOf(ui.settings.theme) === "desert" &&
         albumStart &&
         queue.view.source?.kind === "album" &&
         !s.idle &&

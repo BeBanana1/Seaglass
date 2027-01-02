@@ -28,7 +28,7 @@ describe("light, dark or the device's mode (#513)", () => {
   it("leaves a theme without the other variant as it is", () => {
     for (const mode of ["light", "dark", "system"] as const) {
       expect(shown("cyberpunk", mode)).toBe("cyberpunk");
-      expect(shown("desert", mode, true)).toBe("desert");
+      expect(shown("midnight", mode, false)).toBe("midnight");
     }
   });
 });
@@ -38,7 +38,7 @@ describe("modeWith", () => {
     expect(modeWith("studio", "dark", false)).toBe("dark");
     expect(modeWith("studio", "system", true)).toBe("system");
     expect(modeWith("cyberpunk", "light", false)).toBe("light");
-    expect(modeWith("desert", "system", true)).toBe("system");
+    expect(modeWith("midnight", "system", false)).toBe("system");
   });
 
   it("is that of a variant picked by name against the mode", () => {

@@ -104,6 +104,25 @@
     background: #b8d8d0;
   }
 
+  .preview.seaglass-light {
+    background:
+      radial-gradient(circle at 20% 20%, #a9d0df, transparent 60%),
+      radial-gradient(circle at 80% 90%, #bcd9dc, transparent 60%), #e6efed;
+  }
+
+  .seaglass-light :is(.side, .main, .bar) {
+    background: rgb(255 255 255 / 0.6);
+    border: 1px solid rgb(255 255 255 / 0.8);
+  }
+
+  .seaglass-light .h {
+    background: #0c2024;
+  }
+
+  .seaglass-light .l {
+    background: #2b5b69;
+  }
+
   .preview.studio,
   .preview.studio-light {
     gap: 1px;
@@ -245,6 +264,30 @@
     background: #b49cbf;
   }
 
+  .preview.surreal-dark {
+    gap: 5px;
+    padding: 8px;
+    border-radius: 12px;
+    background:
+      radial-gradient(circle at 72% 62%, #e2d5f0 0 16%, transparent 17%),
+      linear-gradient(180deg, #17122c, #4a3462 70%);
+  }
+
+  .surreal-dark :is(.side, .main, .bar) {
+    border-radius: 10px;
+    background: rgb(38 30 60 / 0.86);
+    box-shadow: 0 6px 10px -6px rgb(6 3 16 / 0.8);
+  }
+
+  .surreal-dark .h {
+    background: #f1e9f7;
+    border-radius: 6px;
+  }
+
+  .surreal-dark .l {
+    background: #cdb0dc;
+  }
+
   .preview.solarpunk {
     gap: 5px;
     padding: 8px;
@@ -275,6 +318,36 @@
 
   .solarpunk .l {
     background: #2c7a41;
+  }
+
+  .preview.solarpunk-dark {
+    gap: 5px;
+    padding: 8px;
+    border-radius: 12px;
+    background:
+      radial-gradient(circle at 82% 18%, #f0d58a 0 14%, transparent 15%),
+      radial-gradient(ellipse at 0% 100%, #2a5a37 0 26%, transparent 27%),
+      radial-gradient(ellipse at 100% 100%, #356a42 0 22%, transparent 23%),
+      linear-gradient(180deg, #0c1a22, #1f4037 75%);
+  }
+
+  .solarpunk-dark :is(.side, .main, .bar) {
+    border-radius: 9px;
+    background: rgb(22 41 29 / 0.9);
+    box-shadow: 0 6px 10px -6px rgb(0 0 0 / 0.7);
+  }
+
+  .solarpunk-dark .main {
+    border-radius: 18px 18px 9px 9px;
+  }
+
+  .solarpunk-dark .h {
+    background: #edf3dc;
+    border-radius: 6px;
+  }
+
+  .solarpunk-dark .l {
+    background: #a3d97f;
   }
 
   .preview.cyberpunk {
@@ -702,6 +775,35 @@
     background: #c9a24a;
   }
 
+  .preview.artdeco-light {
+    border-radius: 0;
+    background:
+      repeating-conic-gradient(
+          from -60deg at 50% 120%,
+          rgb(150 112 34 / 0.24) 0 2deg,
+          transparent 2deg 8deg
+        )
+        0 0 / 100% 100%,
+      #efe6d0;
+  }
+
+  .artdeco-light :is(.side, .main, .bar) {
+    border-radius: 0;
+    background: #faf4e4;
+    border: 1px solid #b08a35;
+    box-shadow:
+      inset 0 0 0 2px #faf4e4,
+      inset 0 0 0 3px rgb(150 112 34 / 0.3);
+  }
+
+  .artdeco-light .h {
+    background: #14213a;
+  }
+
+  .artdeco-light .l {
+    background: #b08a35;
+  }
+
   .preview.cassette {
     border-radius: 3px;
     background:
@@ -727,6 +829,33 @@
 
   .cassette .l {
     background: #ef8a3c;
+  }
+
+  .preview.cassette-light {
+    border-radius: 3px;
+    background:
+      linear-gradient(
+        transparent 70%,
+        #d8692a 70% 76%,
+        #d9a336 76% 82%,
+        #7d7f35 82% 88%,
+        transparent 88%
+      ),
+      #dfc59d;
+  }
+
+  .cassette-light :is(.side, .main, .bar) {
+    border-radius: 3px;
+    background: linear-gradient(#d8692a 0 2px, #d9a336 2px 4px, #7d7f35 4px 6px, #f6edd8 6px);
+    border: 1px solid rgb(84 54 26 / 0.5);
+  }
+
+  .cassette-light .h {
+    background: #2f1d0e;
+  }
+
+  .cassette-light .l {
+    background: #85330a;
   }
 
   /* Velvet curtains on the edges, dark room. */
@@ -893,6 +1022,27 @@
 
   .desert .l {
     background: #1f3a6b;
+  }
+
+  .preview.desert-dark {
+    border-radius: 2px;
+    background:
+      radial-gradient(circle at 78% 18%, #efe3cb 0 7%, transparent 8%),
+      radial-gradient(ellipse 80% 30% at 30% 100%, #6e5147 60%, transparent 61%),
+      linear-gradient(#0d1424, #2b2a3f 70%, #3d3546 70%);
+  }
+
+  .desert-dark :is(.side, .main, .bar) {
+    border-radius: 2px;
+    background: rgb(30 32 49 / 0.92);
+  }
+
+  .desert-dark .h {
+    background: #f2e4ca;
+  }
+
+  .desert-dark .l {
+    background: #a4c3f5;
   }
 
   /* Orange and red cut-outs slanted on black paper. */

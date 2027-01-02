@@ -29,8 +29,8 @@
   <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
     <defs>
       <radialGradient id="deco-glow" cx="0.5" cy="1.06" r="0.7">
-        <stop offset="0" stop-color="#1c2a44" />
-        <stop offset="1" stop-color="#0a111e" />
+        <stop offset="0" style="stop-color: var(--ad-glow)" />
+        <stop offset="1" style="stop-color: var(--bg)" />
       </radialGradient>
     </defs>
 
@@ -106,6 +106,15 @@
     stroke: var(--ad-gold);
     stroke-width: 1.2;
     opacity: 0.4;
+  }
+
+  /* On paper (#513), gold is closer to the background than on midnight blue. */
+  :global(:root[data-scheme="light"]) .sun line {
+    opacity: 0.22;
+  }
+
+  :global(:root[data-scheme="light"]) :is(.steps path, .sun .arc, .frieze line, .frieze path) {
+    opacity: 0.34;
   }
 
   /* "Now playing": the sun passes behind the controls, more discreet. */

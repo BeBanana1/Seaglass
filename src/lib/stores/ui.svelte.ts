@@ -262,8 +262,9 @@ export function setTheme(theme: Theme) {
 export async function setThemeMode(themeMode: ThemeMode) {
   if (themeMode === ui.settings.themeMode) return;
   const theme = themeInMode({ theme: ui.settings.theme, themeMode }, ui.systemDark);
-  // A theme that stays is not a change: it would replace the saved one, not read at launch (#350).
-  const change = theme === ui.settings.theme ? { themeMode } : { theme, themeMode };
+  // Settings not read at launch (#350): the variant would be that of the default theme and replace the
+  // saved one. The mode alone, and `readAgain` finds the variant. A theme that stays is no change either.
+  const change = unread || theme === ui.settings.theme ? { themeMode } : { theme, themeMode };
   await updateUiSettings(change, apply);
 }
 
