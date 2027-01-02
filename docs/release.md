@@ -53,9 +53,10 @@ Seaglass implementation notes, read on demand (index in [`AGENTS.md`](../AGENTS.
     - fails the build if anything inline is left.
   - Pagefind search is off: it needs `wasm-unsafe-eval`.
 - **Website: assets and look**:
-  - `site/scripts/assets.mjs` copies the screenshots, the theme preview styles, and the icon from the repository (gitignored copies):
+  - `site/scripts/assets.mjs` copies the screenshots, the theme preview styles, the theme catalog, and the icon from the repository (gitignored copies):
     - `docs/images/*.webp` (`playlist-seaglass`, `album-estampe`, `now-playing-cassette`, `android-midnight`) → `site/src/assets/screenshots/`, served by `astro:assets` in several widths, so that a phone does not download the 2160 px files (#48);
     - the `<style>` block of `src/components/ThemePreview.svelte` → `site/src/assets/theme-previews.css` (scoped under `.sg-theme-preview`), so the `/themes/` gallery reuses the app's exact thumbnails;
+    - `src/lib/themes.ts` + `src/lib/i18n/settings/themes.ts` → `site/src/assets/themes.json`, so the gallery never drifts from the app (`publish-site.ps1` fails if the demo ref lacks any theme linked by the gallery);
     - `src-tauri/icons/64x64.png` → `/favicon.png`, and `app-icon.svg` → the logo.
   - It also crops the link preview `/og.jpg` (1200×630, `og:image` in `astro.config.mjs`) from the playlist screenshot, with `sharp`.
   - After a UI change, regenerate the screenshots (`scripts/screenshots.mjs`): they show the version in the header.

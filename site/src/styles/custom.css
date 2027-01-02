@@ -225,7 +225,7 @@
   gap: 0.4rem 0.6rem;
 }
 
-.sg-theme-head h3 {
+.sg-theme-head h2 {
   margin: 0;
   font-size: var(--sl-text-base);
   font-weight: 600;

@@ -148,6 +148,18 @@ if ($demoRef -eq 'HEAD') {
     Write-Host "WARNING: $DemoRef has no demo mode yet (#28): the demo is built from the working tree" -ForegroundColor Yellow
     $demoRef = ''
 }
+if ($demoRef) {
+    $catalogPath = Join-Path $site 'src\assets\themes.json'
+    $catalog = Get-Content $catalogPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $galleryIds = @($catalog | ForEach-Object { $_.variants } | ForEach-Object { $_.id })
+    $demoThemes = Invoke-Native { git show "${demoRef}:src/lib/themes.ts" }
+    if ($LASTEXITCODE -ne 0) { Fail "could not read src/lib/themes.ts from $demoRef" }
+    $demoIds = @([regex]::Matches(($demoThemes -join "`n"), '\bid:\s*"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+    $missing = @($galleryIds | Where-Object { $demoIds -notcontains $_ })
+    if ($missing.Count -gt 0) {
+        Fail "the demo ref $demoRef lacks $($missing.Count) theme(s) linked from the website gallery ($($missing -join ', ')): publish after tagging the next release, or pass -DemoRef HEAD"
+    }
+}
 Step "demo from $(if ($demoRef) { $demoRef } else { 'the working tree' })"
 $try = Join-Path $dist 'try'
 Build-Demo $demoRef $try

@@ -1,12 +1,13 @@
 ---
-// Gallery of all 23 theme families (40 variants). Thumbnail CSS is extracted from
-// src/components/ThemePreview.svelte by scripts/assets.mjs so the website stays in sync with the
-// app without duplicating styles. Each thumbnail links straight to the browser demo (/try/).
+// Gallery of all 23 theme families (40 variants). Thumbnail CSS and catalog data are generated
+// by scripts/assets.mjs from src/components/ThemePreview.svelte, src/lib/themes.ts, and
+// src/lib/i18n/settings/themes.ts so the website stays in sync with the app without duplicating
+// them. Each thumbnail links straight to the browser demo (/try/).
 import "../assets/theme-previews.css";
-import { THEMES } from "../data/themes";
+import THEMES from "../assets/themes.json";
 
 const isFr = Astro.currentLocale === "fr";
-const variantLabel = (scheme: "light" | "dark") =>
+const variantLabel = (scheme: string) =>
   isFr ? (scheme === "light" ? "Clair" : "Sombre") : scheme === "light" ? "Light" : "Dark";
 const pairBadge = (count: number) =>
   count > 1 ? (isFr ? "Clair & sombre" : "Light & dark") : isFr ? "Sombre uniquement" : "Dark only";
@@ -20,7 +21,7 @@ const pairBadge = (count: number) =>
       return (
         <article class="sg-theme-card">
           <div class="sg-theme-head">
-            <h3>{text.name}</h3>
+            <h2>{text.name}</h2>
             <span class="sg-theme-badge">{pairBadge(theme.variants.length)}</span>
           </div>
           <div class:list={["sg-theme-thumbs", { single: !paired }]}>
