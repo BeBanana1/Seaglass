@@ -164,6 +164,8 @@
   border-radius: 0;
   background: var(--track-cached);
   transform: translateY(-50%);
+  /* `left` follows `--ratio` at once: inheriting `transition: width` made it overshoot on seek. */
+  transition: none;
 }
 
 :root[data-controls="wave"] .progress.large .cached {
@@ -194,7 +196,7 @@
   height: 4px;
 }
 
-:root[data-controls="console"] :is(.progress, .volume) .track::after {
+:root[data-controls="console"] :is(.progress, .volume) .track::before {
   content: "";
   position: absolute;
   top: calc(100% + 3px);
@@ -210,13 +212,9 @@
   pointer-events: none;
 }
 
-:root[data-controls="console"] .progress.large .track::after {
+:root[data-controls="console"] .progress.large .track::before {
   top: calc(100% + 4px);
   height: 5px;
-}
-
-:root[data-controls="console"] :is(.progress, .volume) input {
-  z-index: 1;
 }
 
 :root[data-controls="console"] :is(.progress, .volume) input:enabled::-webkit-slider-thumb {
