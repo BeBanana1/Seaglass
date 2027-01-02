@@ -93,7 +93,7 @@ export const fr = {
     copied: "Copié",
   },
   album: {
-    hiresTwin: "Cet album existe en Hi-Res",
+    hiresTwin: "Cet album existe en Hi-Res :",
     versions: "Autres versions",
     byArtist: (name: string) => `Plus de ${name}`,
     seeArtist: "Voir l'artiste",
@@ -141,7 +141,7 @@ export const fr = {
     position: (n: number) => `n° ${num(n)}`,
     sameTrack: "Déjà présent",
     edition: (title: string) => `Autre édition de « ${title} »`,
-    replaceWith: "Remplacé par",
+    replaceWith: (track: string) => `Remplacé par : ${track}`,
     noReplacement: "Aucune autre version trouvée : il sera retiré",
     notSearched:
       "Autre version pas encore cherchée : relancez le nettoyage après celui-ci. Coché, il sera retiré",
@@ -174,7 +174,7 @@ export const fr = {
     found: "Trouvés",
     toCheck: "À vérifier",
     toCheckHint: "Correspondance incertaine : cochez les titres à garder.",
-    originally: "À l'origine",
+    originally: (track: string) => `À l'origine : ${track}`,
     missing: "Introuvables sur TIDAL",
     failed: "Non recherchés",
     failedHint: "TIDAL n'a pas répondu pour ces titres : relancez l'import pour les chercher.",
@@ -437,7 +437,7 @@ export const en: typeof fr = {
     copied: "Copied",
   },
   album: {
-    hiresTwin: "This album is available in Hi-Res",
+    hiresTwin: "This album is available in Hi-Res:",
     versions: "Other versions",
     byArtist: (name: string) => `More by ${name}`,
     seeArtist: "View artist",
@@ -484,7 +484,7 @@ export const en: typeof fr = {
     position: (n: number) => `#${num(n)}`,
     sameTrack: "Already there",
     edition: (title: string) => `Another edition of “${title}”`,
-    replaceWith: "Replaced with",
+    replaceWith: (track: string) => `Replaced with: ${track}`,
     noReplacement: "No other version found: it will be removed",
     notSearched:
       "Another version was not looked for yet: clean up again after this. If ticked, it will be removed",
@@ -516,7 +516,7 @@ export const en: typeof fr = {
     found: "Found",
     toCheck: "To check",
     toCheckHint: "Uncertain match: tick the tracks to keep.",
-    originally: "Originally",
+    originally: (track: string) => `Originally: ${track}`,
     missing: "Not found on TIDAL",
     failed: "Not looked up",
     failedHint: "TIDAL did not answer for these tracks: import again to look for them.",

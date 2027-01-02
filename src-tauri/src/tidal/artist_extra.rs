@@ -1,4 +1,4 @@
-//! Extras of the artist page (gitea#205): biography, similar artists, « Appears on ».
+//! Extras of the artist page (gitea#205): biography, similar artists, "Appears on".
 //!
 //! Endpoints checked on 2026-11-05 (`cargo test live_artist_extra -- --ignored --nocapture`):
 //! - `artists/{id}/bio` → `{source, lastUpdated, text}`, 404 if the artist has none. The text
@@ -6,7 +6,7 @@
 //!   (also `albumId`).
 //! - `artists/{id}/similar` → artist page.
 //! - `artists/{id}/albums?filter=COMPILATIONS` → albums where the artist appears, mostly
-//!   compilations of other artists (664 for Hans Zimmer, 642 in the « Appears on » of
+//!   compilations of other artists (664 for Hans Zimmer, 642 in the "Appears on" of
 //!   `pages/artist`, which groups everything but weighs ~196 kB).
 //!
 //! Each part is independent: a missing bio or an error does not stop the others.

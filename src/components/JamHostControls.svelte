@@ -18,6 +18,9 @@
   /** Votes that skip a track (gitea#433), between 2 and 10 on the Rust side. */
   const SKIP_THRESHOLDS = [2, 3, 4, 5, 7, 10];
 
+  /** Mounted twice at once: Settings › Connections under the Jam window (#540). */
+  const uid = $props.id();
+
   let open = $state(false);
 
   async function run(action: () => Promise<void>) {
@@ -43,7 +46,7 @@
   <button
     class="update-check jam-host-toggle"
     aria-expanded={open}
-    aria-controls="jam-host-body"
+    aria-controls="{uid}-body"
     onclick={() => (open = !open)}
   >
     <span class="chevron" class:open aria-hidden="true">›</span>
@@ -51,7 +54,7 @@
   </button>
 
   {#if open}
-    <div id="jam-host-body" class="jam-host-body">
+    <div id="{uid}-body" class="jam-host-body">
       {#snippet toggle(label: string, hint: string, on: boolean, flip: () => void)}
         <div class="setting-row jam-toggle">
           <span class="text">
@@ -93,10 +96,10 @@
       {#if status.rules.guestVolume}
         <div class="setting-row jam-limit">
           <span class="text">
-            <span class="setting-label" id="jam-volume-label">{t.jam.host.guestVolumeMax}</span>
+            <span class="setting-label" id="{uid}-volume">{t.jam.host.guestVolumeMax}</span>
             <span class="hint">{t.jam.host.guestVolumeMaxHint}</span>
           </span>
-          <div class="cache-sizes jam-limits" role="radiogroup" aria-labelledby="jam-volume-label">
+          <div class="cache-sizes jam-limits" role="radiogroup" aria-labelledby="{uid}-volume">
             {#each VOLUME_CAPS as cap (cap)}
               <button
                 class="cache-size jam-limit-choice"
@@ -119,10 +122,10 @@
       {#if status.rules.skipVote}
         <div class="setting-row jam-limit">
           <span class="text">
-            <span class="setting-label" id="jam-skip-label">{t.jam.host.skipVotes}</span>
+            <span class="setting-label" id="{uid}-skip">{t.jam.host.skipVotes}</span>
             <span class="hint">{t.jam.host.skipVotesHint}</span>
           </span>
-          <div class="cache-sizes jam-limits" role="radiogroup" aria-labelledby="jam-skip-label">
+          <div class="cache-sizes jam-limits" role="radiogroup" aria-labelledby="{uid}-skip">
             {#each SKIP_THRESHOLDS as n (n)}
               <button
                 class="cache-size jam-limit-choice"
@@ -140,10 +143,10 @@
 
       <div class="setting-row jam-limit">
         <span class="text">
-          <span class="setting-label" id="jam-limit-label">{t.jam.host.maxPending}</span>
+          <span class="setting-label" id="{uid}-limit">{t.jam.host.maxPending}</span>
           <span class="hint">{t.jam.host.maxPendingHint}</span>
         </span>
-        <div class="cache-sizes jam-limits" role="radiogroup" aria-labelledby="jam-limit-label">
+        <div class="cache-sizes jam-limits" role="radiogroup" aria-labelledby="{uid}-limit">
           {#each LIMITS as limit (limit)}
             <button
               class="cache-size jam-limit-choice"

@@ -29,6 +29,7 @@ use super::models::{
 use super::paging::try_join_bounded;
 use super::raw::{RawAlbumFull, RawArtistFull, RawPlaylist};
 use super::{Result, TidalClient, TidalError};
+use crate::i18n::tr;
 
 const ITEMS_PATH: &str = "userCollectionSaveForLaters/me/relationships/items";
 /// Pages read at most (20 items each): beyond that, the list is reported as truncated.
@@ -109,7 +110,11 @@ impl TidalClient {
             LikeTarget::Playlist { uuid } => ("playlists", uuid.clone()),
             LikeTarget::Mix { .. } => {
                 return Err(TidalError::Decode(
-                    "mix: not allowed in \"Save for later\"".into(),
+                    tr(
+                        "un mix ne peut pas être enregistré pour plus tard",
+                        "a mix cannot be saved for later",
+                    )
+                    .into(),
                 ));
             }
         };

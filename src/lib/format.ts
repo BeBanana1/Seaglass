@@ -289,7 +289,7 @@ function streamVerdict(
   }
   if (output.format === "s16" && (stream.bitDepth ?? 16) > 16) {
     const bits = stream.bitDepth ?? 24;
-    const reason = `${bits} → 16 bits`;
+    const reason = `${bits} → ${t.format.bits(16)}`;
     const stage: SignalStage = decoded && decoded.format !== "s16" ? "output" : "decoding";
     return {
       label: v.reducedLabel,

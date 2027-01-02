@@ -199,7 +199,8 @@ export function updateUiSettings(change: Partial<UiSettings>, reapply?: () => vo
       // The mode alone was sent, and the settings just read took its variant: back to the theme read,
       // unless another one was picked meanwhile.
       if (read && latestGen.themeMode === gen && (latestGen.theme ?? 0) < gen) {
-        undone.theme = read.theme;
+        // In the mode saved with it, as shown before (#540).
+        undone.theme = inMode(read).theme;
       }
       for (const key of keys) {
         if (latestGen[key] === gen) {

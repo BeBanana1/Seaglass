@@ -1,5 +1,6 @@
 <!-- Settings page: one section per tab, in `settings/`. Every value comes from the backend. -->
 <script lang="ts">
+  import { onDestroy, untrack } from "svelte";
   import { commands, events } from "../lib/ipc";
   import { replace, SETTINGS_SECTIONS, type SettingsSection } from "../lib/stores/nav.svelte";
   import { t } from "../lib/i18n.svelte";
@@ -32,10 +33,26 @@
   // Shared by the tabs, for as long as this page is mounted.
   const s = new SettingsState();
 
+  /** What a tab shows, read from the backend. Page closed: neither the value nor the error
+   *  concerns anyone (#540). */
+  let closed = false;
+  onDestroy(() => (closed = true));
+  function read<T>(request: Promise<T>, show: (value: T) => void) {
+    request.then(
+      (value) => !closed && show(value),
+      (e) => !closed && fail(e),
+    );
+  }
+
+  /** Nothing to reread before the Playback tab is opened: it reads the settings itself. */
+  const rereadPlayback = () => {
+    if (section === "playback" || s.playback !== null) void s.loadPlayback();
+  };
+
   // Exclusive mode changed from the palette (gitea#412): reread, otherwise the next setting
   // saved here would put the old value back.
   $effect(() => {
-    if (playbackSettingsChanged.count > 0) void s.loadPlayback();
+    if (playbackSettingsChanged.count > 0) untrack(rereadPlayback);
   });
 
   // Output device profile applied by the backend (gitea#416): normalization and exclusive mode
@@ -43,12 +60,10 @@
   $effect(() => {
     let unlisten: (() => void) | undefined;
     let alive = true;
-    void events
-      .onPlaybackSettings(() => void s.loadPlayback())
-      .then((u) => {
-        if (alive) unlisten = u;
-        else u();
-      });
+    void events.onPlaybackSettings(rereadPlayback).then((u) => {
+      if (alive) unlisten = u;
+      else u();
+    });
     return () => {
       alive = false;
       unlisten?.();
@@ -62,27 +77,25 @@
 
   $effect(() => {
     if (section === "playback" && desktop) {
-      commands.exclusiveSupport().then((v) => (s.exclusiveSupport = v), fail);
+      read(commands.exclusiveSupport(), (v) => (s.exclusiveSupport = v));
     }
   });
 
   $effect(() => {
     if (section === "connections") {
-      if (desktop) commands.discordAvailable().then((v) => (s.discordAvailable = v), fail);
-      commands.lastfmAvailable().then((v) => (s.lastfmAvailable = v), fail);
+      if (desktop) read(commands.discordAvailable(), (v) => (s.discordAvailable = v));
+      read(commands.lastfmAvailable(), (v) => (s.lastfmAvailable = v));
     } else if (section === "system" && desktop) {
-      commands
-        .globalShortcutsStatus()
-        .then((st) => (s.globalShortcutsAvailable = st.available), fail);
+      read(commands.globalShortcutsStatus(), (st) => (s.globalShortcutsAvailable = st.available));
     } else if (section === "about") {
-      if (desktop) commands.updatesAvailable().then((v) => (s.updatesAvailable = v), fail);
-      commands.updateServer().then((v) => (s.updateServer = v), fail);
+      if (desktop) read(commands.updatesAvailable(), (v) => (s.updatesAvailable = v));
+      read(commands.updateServer(), (v) => (s.updateServer = v));
     }
   });
 
   $effect(() => {
     if (section !== "system" || desktop) return;
-    const load = () => commands.linkHandling().then((v) => (s.links = v), fail);
+    const load = () => read(commands.linkHandling(), (v) => (s.links = v));
     load();
     // Back from the system setting: the state may have changed.
     const onVisible = () => document.visibilityState === "visible" && load();
@@ -94,7 +107,7 @@
   // change (`playback` replaced) and on return to the foreground (battery, power saver).
   $effect(() => {
     if (section !== "playback" || desktop || s.playback === null) return;
-    const load = () => commands.qualityCap().then((v) => (s.qualityCap = v), fail);
+    const load = () => read(commands.qualityCap(), (v) => (s.qualityCap = v));
     load();
     const onVisible = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onVisible);

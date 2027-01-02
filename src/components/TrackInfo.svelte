@@ -2,7 +2,7 @@
   // "Track info" (gitea#3): actual format served by TIDAL (depth, frequency, bitrate),
   // possible hi-res edition, ReplayGain and metadata. Requested from the backend on
   // opening (a read request), never for a whole list.
-  // Ouvert par `openTrackInfo` (lib/stores/trackInfo.svelte.ts).
+  // Opened by `openTrackInfo` (lib/stores/trackInfo.svelte.ts).
   import { commands, type StreamFormat, type TrackInfo } from "../lib/ipc";
   import {
     artistNames,
@@ -109,7 +109,8 @@
       tabindex="-1"
       bind:this={dialog}
     >
-      <header>
+      <!-- Not a `header`: a second banner for screen readers (#540). -->
+      <div class="head">
         <span class="cover">
           {#if track.album.coverUrl}<img src={coverSmall(track.album)} alt="" />{/if}
         </span>
@@ -121,7 +122,7 @@
         <button class="close" onclick={closeTrackInfo} aria-label={t.common.close}>
           <Icon name="close" />
         </button>
-      </header>
+      </div>
 
       <div class="body" aria-busy={!info && !error}>
         {#if error}
@@ -267,7 +268,7 @@
     outline: none;
   }
 
-  header {
+  .head {
     display: flex;
     align-items: flex-start;
     gap: 12px;

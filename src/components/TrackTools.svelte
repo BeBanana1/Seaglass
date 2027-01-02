@@ -97,6 +97,10 @@
     bind:value={query}
     bind:this={input}
     onfocus={enter}
+    onkeydown={(e) => {
+      // Esc empties the field; it closes nothing behind it (#540).
+      if (e.key === "Escape" && e.currentTarget.value) e.stopPropagation();
+    }}
     autocomplete="off"
     spellcheck="false"
   />

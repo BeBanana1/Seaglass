@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Deserializer, Serialize};
 
+use crate::i18n::tr;
+
 /// Levels offered, as a percentage; the shortcuts go from one to the next.
 pub const LEVELS: [u16; 6] = [80, 90, 100, 110, 125, 150];
 
@@ -38,7 +40,8 @@ impl Zoom {
 impl<'de> Deserialize<'de> for Zoom {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let percent = u16::deserialize(d)?;
-        Self::new(percent).ok_or_else(|| serde::de::Error::custom("unknown zoom"))
+        Self::new(percent)
+            .ok_or_else(|| serde::de::Error::custom(tr("zoom inconnu", "unknown zoom")))
     }
 }
 

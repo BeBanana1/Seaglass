@@ -114,8 +114,9 @@
       <p class="hires-twin">
         <span class="badge">HI-RES</span>
         <span class="hires-twin-text">
-          {t.views.album.hiresTwin}<span class="hires-twin-title">
-            &nbsp;: {target.title}{target.releaseDate ? ` (${year(target.releaseDate)})` : ""}
+          {t.views.album.hiresTwin}
+          <span class="hires-twin-title">
+            {target.title}{target.releaseDate ? ` (${year(target.releaseDate)})` : ""}
           </span>
         </span>
         <button class="hires-twin-open" onclick={() => go({ name: "album", id: target.id })}>

@@ -425,6 +425,11 @@
     animation: flow 2.4s steps(24) infinite;
   }
 
+  /* The signal only flows during playback (#539): each step repaints the panel's blur. */
+  :global(:root:not([data-playing="true"])) :is(.wire, .stages .wire) {
+    animation-play-state: paused;
+  }
+
   :global([data-theme="seaglass"]) .stages .wire {
     --wire-edge: color-mix(in oklab, var(--album) 40%, var(--border));
   }

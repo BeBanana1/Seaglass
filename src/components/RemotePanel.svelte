@@ -37,12 +37,13 @@
       : null,
   );
 
-  onMount(async () => {
-    try {
-      status = await commands.remoteStatus();
-    } catch (e) {
-      fail(e);
-    }
+  onMount(() => {
+    let closed = false;
+    commands.remoteStatus().then(
+      (s) => !closed && (status = s),
+      (e) => !closed && fail(e),
+    );
+    return () => (closed = true);
   });
 
   function fail(e: unknown) {
@@ -90,7 +91,7 @@
 </script>
 
 <div class="remote-panel">
-  <div class="setting-row remote-toggle">
+  <label class="setting-row remote-toggle">
     <span class="text">
       <span class="setting-label">{t.remote.enable}</span>
       <span class="hint">{t.remote.enableHint}</span>
@@ -106,9 +107,9 @@
     >
       <span class="knob"></span>
     </button>
-  </div>
+  </label>
 
-  <div class="setting-row remote-toggle handoff-toggle">
+  <label class="setting-row remote-toggle handoff-toggle">
     <span class="text">
       <span class="setting-label">{t.remote.handoff}</span>
       <span class="hint">{t.remote.handoffHint}</span>
@@ -124,7 +125,7 @@
     >
       <span class="knob"></span>
     </button>
-  </div>
+  </label>
 
   {#if status}
     <div class="setting-row remote-info">

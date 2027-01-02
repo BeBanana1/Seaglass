@@ -270,7 +270,7 @@ export const en: typeof fr = {
     connect: "Check and connect",
     connecting: "Checking…",
     connected: (user: string) => `Connected: ${user}`,
-    pending: (n: number) => `${num(n)} listen${n > 1 ? "s" : ""} waiting to be sent`,
+    pending: (n: number) => `${num(n)} ${n === 1 ? "listen" : "listens"} waiting to be sent`,
     refused: "ListenBrainz refuses this token: paste a new one to resume sending.",
     disconnect: "Remove",
     disconnectHint: "Listens not sent yet are dropped.",
@@ -290,7 +290,7 @@ export const en: typeof fr = {
     linkCopied: "Link copied",
     cancel: "Cancel",
     connected: (user: string) => `Connected: ${user}`,
-    pending: (n: number) => `${num(n)} listen${n > 1 ? "s" : ""} waiting to be sent`,
+    pending: (n: number) => `${num(n)} ${n === 1 ? "listen" : "listens"} waiting to be sent`,
     refused: "Last.fm refuses this session: reconnect to resume sending.",
     stopped: "Last.fm refuses this build's API credentials: sending is paused.",
     disconnect: "Remove",
@@ -395,20 +395,20 @@ export const en: typeof fr = {
   exportLibrary: "Export",
   exportProgress: (done: number, total: number) => `Playlists: ${done} / ${total}`,
   exportDone: (playlists: number, tracks: number, plays: number) =>
-    `Library exported: ${num(tracks)} liked track${tracks > 1 ? "s" : ""}, ${num(playlists)} playlist${playlists > 1 ? "s" : ""}, ${num(plays)} play${plays > 1 ? "s" : ""}`,
+    `Library exported: ${num(tracks)} liked ${tracks === 1 ? "track" : "tracks"}, ${num(playlists)} ${playlists === 1 ? "playlist" : "playlists"}, ${num(plays)} ${plays === 1 ? "play" : "plays"}`,
   exportFailed: (titles: string[]) => `Unreadable playlists, skipped: ${titles.join(", ")}`,
   exportTruncated: "A list or a playlist has more than 10,000 items: the rest is not exported.",
 
   backup: "Settings backup",
   backupHint:
-    "Theme, colours, pins, home, sorting and playback settings, as text to paste into Seaglass on another device. No account, queue or history.",
+    "Theme, colors, pins, home, sorting and playback settings, as text to paste into Seaglass on another device. No account, queue or history.",
   copySettings: "Copy my settings",
   settingsCopied: "Settings copied",
   importSettings: "Import…",
   importPlaceholder: "Paste settings copied from Seaglass here",
   applyImport: "Apply",
   settingsImported: (applied: number, ignored: string[]) =>
-    `${applied} setting${applied > 1 ? "s" : ""} restored` +
+    `${applied} ${applied === 1 ? "setting" : "settings"} restored` +
     (ignored.length ? `; ignored: ${ignored.join(", ")}` : ""),
 
   about: "About",

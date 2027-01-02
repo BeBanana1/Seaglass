@@ -484,7 +484,7 @@
 {#if platform.mobile}<RemoteVolumeHud />{/if}
 <TrackAnnouncer />
 {#if __DEMO__}<DemoBanner />{/if}
-<UpdatePrompt />
+<UpdatePrompt covered={shell.nowPlayingOpen || shell.driveOpen} />
 <ContextMenu />
 <PlaylistPicker />
 <FolderPicker />

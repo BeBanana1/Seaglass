@@ -16,7 +16,12 @@
   }
 
   $effect(() => {
-    commands.listenbrainzStatus().then((s) => (status = s), fail);
+    let closed = false;
+    commands.listenbrainzStatus().then(
+      (s) => !closed && (status = s),
+      (e) => !closed && fail(e),
+    );
+    return () => (closed = true);
   });
 
   async function run(action: () => Promise<ListenBrainzStatus>, done?: string) {

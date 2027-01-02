@@ -63,6 +63,7 @@
     <button
       onclick={likeSelection}
       class:liked
+      aria-pressed={liked}
       title={liked ? m.selection.unlikeAll : m.selection.likeAll}
       aria-label={liked ? m.selection.unlikeAll : m.selection.likeAll}
     >

@@ -89,7 +89,8 @@
       tabindex="-1"
       bind:this={dialog}
     >
-      <header>
+      <!-- Not a `header`: a second banner for screen readers (#540). -->
+      <div class="head">
         <div>
           <h3 id="folder-picker-title" class="display">{t.library.folders.pickerTitle}</h3>
           <p class="sub">{folderPicker.request.label}</p>
@@ -97,7 +98,7 @@
         <button class="close" onclick={closeFolderPicker} aria-label={t.common.close}>
           <Icon name="close" />
         </button>
-      </header>
+      </div>
 
       {#if creating}
         <form class="picker-new-form" onsubmit={create}>
@@ -180,7 +181,7 @@
     outline: none;
   }
 
-  header {
+  .head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;

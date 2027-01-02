@@ -7,7 +7,7 @@
 //! the same from one album to the next, present in `id` (base64 JSON, field `m`) and in
 //! `showMore.apiPath`. An album missing in the country answers 404.
 //!
-//! « Other versions » does not always include the hi-res twin under the same title (`twin.rs`):
+//! "Other versions" does not always include the hi-res twin under the same title (`twin.rs`):
 //! the search of gitea#55 / gitea#59 is still needed, the UI only removes that twin from the row.
 
 use base64::Engine as _;

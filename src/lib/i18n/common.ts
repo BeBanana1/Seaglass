@@ -92,7 +92,7 @@ export const en: typeof fr = {
   increase: "Increase",
   undo: "Undo",
   goOn: "Continue",
-  unliked: "Removed from favourites",
+  unliked: "Removed from favorites",
   play: "Play",
   shuffle: "Shuffle",
   linkCopied: "Link copied",

@@ -39,6 +39,14 @@ describe("selection", () => {
     expect(selection.owner).toBeNull();
   });
 
+  it("starts from the next track clicked after the last uncheck (#539)", () => {
+    const a = list([1, 2, 3, 4]);
+    selection.toggle(a, 1);
+    selection.toggle(a, 1);
+    selection.extend(a, 3);
+    expect(selection.tracks().map((t) => t.id)).toEqual([3]);
+  });
+
   it("Shift+click extends from the last clicked track", () => {
     const a = list([1, 2, 3, 4, 5]);
     selection.toggle(a, 4);

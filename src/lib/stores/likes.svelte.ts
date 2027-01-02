@@ -114,12 +114,14 @@ async function sendFavorite(target: LikeTarget, key: string, liked: boolean): Pr
   likes.pending = new Set(likes.pending).add(key);
   try {
     await commands.setLiked(target, liked);
+    // Signed out meanwhile (#540): nothing to say or to read again for another account.
+    if (asked !== account) return liked;
     // Removal (gitea#349): undoable in one click; the restored favorite gets a new date.
     if (!liked) pushUndoToast(t.common.unliked, () => void restoreFavorite(target, asked));
     if (target.kind !== "track") refreshLibrary(TABS[target.kind]);
     return liked;
   } catch (e) {
-    pushToast({ level: "error", message: String(e) });
+    if (asked === account) pushToast({ level: "error", message: String(e) });
     return !liked;
   } finally {
     const pending = new Set(likes.pending);

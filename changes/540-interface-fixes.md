@@ -1,0 +1,5 @@
+- A playlist changed twice in a row no longer shows an older order of its tracks (#540).
+- The update prompt waits for "Now playing" to close instead of showing over it, out of the keyboard's reach (#540).
+- Accessibility: reduced animations also apply to the lyrics' scrolling, Esc in a search field only empties it, the focus is kept when deleting a folder, and screen readers get the labels and states that were missing (#540).
+- English: plurals, spacing, hours and units corrected; the filter of "Add to playlist" ignores accents (#540).
+- Android: in driving mode, the pins are disabled while the phone controls the computer, instead of playing on the phone; a link shared to the app closes driving mode (#540).

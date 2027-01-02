@@ -49,8 +49,11 @@ async function playPinFromOutside(shell: Shell) {
 // Link shared from another app (gitea#203): only when signed in, otherwise it waits.
 export async function openShared(shell: Shell) {
   if (!shell.signedIn) return;
-  shell.nowPlayingOpen = false;
-  await openSharedLink();
+  // Only for a link (#540): this also runs at each start and sign-in, with nothing to open.
+  await openSharedLink(() => {
+    shell.driveOpen = false;
+    shell.nowPlayingOpen = false;
+  });
 }
 
 // `seaglass://link?host=…&code=…` from the PC's web remote (#202): opens Settings › Connections
