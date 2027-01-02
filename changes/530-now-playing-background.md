@@ -1,1 +1,0 @@
-- Settings › Themes › Customize has a choice for the background of "Now playing", for each theme: the theme's own, the blurred cover, or a plain color (#530).

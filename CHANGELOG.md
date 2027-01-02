@@ -15,6 +15,77 @@ Linux and macOS) and is only shown there; without a prefix, it applies to all. `
 shown. A published version's title ends with `(published <YYYY-MM-DD>)`; up to 0.5.238, the
 versions without it are intermediate ones, included in the next published version.
 
+## 0.10.0 (published 2027-01-02)
+
+- Settings › Themes › Customize has a choice for the shape of the cover in "Now playing", for each theme: the theme's own, square, round, or vinyl (#571).
+- Settings › Themes › Customize adds three styles for the play button, the progress bar and the volume: wave, console fader, and dots (#572).
+- Settings › Themes: "Reset this theme" brings back the defaults of the theme in use: controls, icons and background of "Now playing", and on desktop the signal path, the next track and the cover. The other themes and the accent color do not change (#569).
+- Android: add optional bit-perfect USB DAC output on Android 14+ using `AudioMixerAttributes` (toggled in Settings › Playback; ReplayGain is suspended only while a compatible USB DAC is active) (#549).
+- Android: extend Android Auto with Mixes and Recent tabs, browsable albums/artists/playlists, and search / voice playback (`onSearch`) (#549).
+- The icon of the play button stays readable whatever the accent color, chosen or taken from the cover, in Midnight, Showing and Seaglass (#565).
+- Dark Studio: "Now playing" stays readable over a white or very light cover (#563).
+- Settings › Themes › Customize has a choice for the background of "Now playing", for each theme: the theme's own, the blurred cover, or a plain color (#530).
+- Settings › Display has a "Comfort" section: small, normal or large lyrics in "Now playing" (#529).
+- Desktop: compact rows for the track lists, about 60 % more tracks on the screen, and the suggestions, sleep timer and mini player buttons can be taken out of the player bar (Settings › Display, "Comfort"). A running sleep timer always shows (#529).
+- The accent color of any theme can follow the cover of the current track: choose "Cover" in Settings › Themes. It is made lighter or darker when it would be hard to see, and a black, white or gray cover keeps the theme's own color (#528).
+- macOS: with "System default" as the audio output, the signal path shows the name of the device in use and follows it when you choose another one in macOS. Pausing when a device is unplugged and separate settings for each device now work there too (#547).
+- macOS: music also plays when the system's temporary folder has a very long path (#547).
+- chore: the largest Rust modules are split by responsibility (command list, themes, stream resolution, equalizer, playlist ETags, Pushkin messages, "Save for later" list), without a change of behavior (#546).
+- chore: Android: the update check and the APK download share one HTTP client (#546).
+- The app starts with less code to read: Settings, the recap, the blind test, the import of playlists and driving mode are loaded just after (#544).
+- Backdrops and the bars of the current track stop moving while the window is minimized or covered, even during playback: less graphics work for what nobody sees (#544).
+- Settings, with the keyboard: Tab goes from one group of choices to the next, the arrows move inside a group, and Space or Enter chooses (#545).
+- chore: switches and groups of choices of Settings share their components, and the pages of an album, a playlist or an artist share the way they ignore late answers (#545).
+- chore: Linux: `field-offset` 0.3.8 (the version in use was withdrawn by its author); the credential backend of Windows is only asked for on Windows; the Gradle archive is checked against its SHA-256, and the Android plugin is compiled against Android 17 like the app (#541).
+- macOS: the system can say why Seaglass asks for the local network (Jam, remote control, playback on your other devices), and the cover in Control Center is safe to draw from several places at once (#536).
+- Android: closing the TIDAL sign-in page can no longer crash on older versions of WebView, an update that Android never answers gives up after 2 minutes instead of staying on "installing", the widget scales its cover without holding up the interface, and Android Auto no longer shows a list from before a change (#537).
+- Linux: shuffle, repeat and volume no longer flicker in the media controls of the desktop when they are changed there (#538).
+- Windows: the buttons under the taskbar thumbnail stay sharp when the window moves to a screen with another scale (#538).
+- Desktop: a global shortcut given to another action no longer runs the former one while it changes, and the list of Discord accounts stops at 32 (#538).
+- Linux: the Discord presence also reaches the Flatpak versions of Discord Canary and Vesktop (#548).
+- After signing in with another account, the home, library and playlists kept from the former one can no longer show up, even if the app was closed in the middle of the sign-in (#533).
+- A stream that cannot be checked for encryption is refused with a clear error instead of being played (#533).
+- The "buffering" state of a track no longer carries over to the next one, where it could look like a lost connection (#534).
+- The same track played twice in a row counts as two listens, even with the screen off (#534).
+- The app no longer waits for TIDAL to renew the session before answering, and signing out or in meanwhile is no longer undone (#534).
+- Library export: a lost connection or session stops the export with its error, instead of writing one without the remaining playlists (#534).
+- The listening time is completed again after importing a history or changing accounts, without restarting the app (#534).
+- The layout of the home can always be saved, however many sections it has known (#534).
+- Android: the remote control reconnects by itself when the computer went to sleep while it was connecting (#535).
+- Desktop: on the local network, one device can no longer take every place of a Jam or of the remote control, nor keep a phone from finding the computer (#535).
+- The listens reported to TIDAL no longer name Seaglass nor its version (#533).
+- The wires of the signal path and the floating covers of Surrealism stop moving while playback is paused: less graphics work with nothing playing (#539).
+- Long queues take less work to display (#539).
+- A playlist changed twice in a row no longer shows an older order of its tracks (#540).
+- The update prompt waits for "Now playing" to close instead of showing over it, out of the keyboard's reach (#540).
+- Accessibility: reduced animations also apply to the lyrics' scrolling, Esc in a search field only empties it, the focus is kept when deleting a folder, and screen readers get the labels and states that were missing (#540).
+- English: plurals, spacing, hours and units corrected; the filter of "Add to playlist" ignores accents (#540).
+- Android: in driving mode, the pins are disabled while the phone controls the computer, instead of playing on the phone; a link shared to the app closes driving mode (#540).
+- Desktop: “New code” also changes the address of this computer on the relay: a phone linked before can no longer send it anything from away. Away from home, that phone now says that the computer is unreachable until it is linked again.
+- Settings › Themes has a "Customize" section: choose the style of the play button, the progress bar and the volume (thin, thick, dashes or with a handle), and light, regular or bold icons, for each theme (#527).
+- Six more themes have both a light and a dark variant: Seaglass, Art Deco and Cassette in light, Surrealism, Solarpunk and Desert in dark. Choose Light or Dark in Settings › Themes (#513).
+- chore: `pnpm demo:app --whats-new` opens the "What's new" dialog on the highlights of the next version (#515).
+- Settings: a Themes tab for the gallery and the theme in use, and a Display tab for what goes for the whole app (language, size, animations, lyrics, easter eggs). They replace Appearance (#513).
+- Choose Light, Dark or System above the themes: each one shows in that mode, the theme in use too, and System follows your device. Themes that only exist in the other mode come after (#513).
+- Desktop: each theme keeps its own choice for the signal path and the next track in the player bar, and for the cover in the sidebar. "Apply to all themes" copies them to the others (#513).
+- The colors suggested for the accent are deeper in light themes, where the bright ones could hardly be seen. A color already chosen does not change (#513).
+- Seaglass and dark Alloy themes: the buttons at the top of "Now playing", and in Alloy the app name, can now be read whatever the cover and the accent color: their background is darker. In Seaglass, so can the liked heart and the icons beside it (#522).
+- An accent color you choose can now be read in every theme: where it is text or an icon (title of the current track, liked heart, badges), it is darkened in light themes, or lightened in dark ones, just enough. Buttons, progress bars and switches keep the exact color (#520).
+- Eight more themes have both a light and a dark variant: Studio, Terminal and Ship Computer in light, Atelier, Risograph, Aero, Estampe and Grand Hotel in dark. Choose Light or Dark in Settings › Themes (#513).
+- Bauhaus, Risograph and Grand Hotel: texts that could not be read over the drawings of the backdrop now can, and the dark Alloy has its own thumbnail (#513).
+- Selected tracks are easier to read in every theme: artist, album, duration, and the title of the current track (#513).
+- Bauhaus has a dark variant, on black paper with cream rules: choose Light or Dark in Settings › Themes (#513).
+- After an update, a "What's new" dialog shows the main new features, with a button to try them. Settings › About shows it again (#515).
+- Desktop: the detailed signal path of Studio's player bar (source, decoding, output) can be shown in any other theme, or only the format in Studio too, in Settings › Themes (#512).
+- Desktop: in the Studio theme, the format of the track shows in the player bar when the window is too narrow for the detailed signal path, instead of nothing (#512).
+- Desktop: the color that says whether the sound is altered is easier to see in the player bar of the light Alloy theme (#512).
+- Desktop: drag an album, a playlist or a mix from any page, or a playlist from the library tree, onto "Pinned" in the sidebar to pin it where you drop it (#505).
+- Desktop: reorder the pins of the sidebar by dragging them, or with Alt+↑ / Alt+↓ (#505).
+- The Suggestions button is outlined when off and solid when on, like the sleep timer: its state is clear whatever the accent color (#509).
+- chore: `zbus` 5.19.3 (RUSTSEC-2026-0752, a D-Bus service that registers objects while it answers a call can lock up; Seaglass only registers its own at startup).
+- Desktop: albums can be pinned to the sidebar, like playlists and mixes, and "Pin to sidebar" is in the right-click menu of albums, playlists and mixes (#505).
+- Android: "Add to driving mode" is in the long-press menu of albums, playlists and mixes, and albums can be added too (#505).
+
 ## 0.9.0 (published 2026-12-31)
 
 - Desktop: with several Discord accounts open on the computer, choose which ones show what you're playing, in Settings › Connections. Only the first account found shows it at first, the others stay off until you turn them on (#498).

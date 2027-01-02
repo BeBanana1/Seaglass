@@ -1,1 +1,0 @@
-- After an update, a "What's new" dialog shows the main new features, with a button to try them. Settings › About shows it again (#515).

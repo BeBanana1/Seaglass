@@ -1,1 +1,0 @@
-- Settings › Themes: "Reset this theme" brings back the defaults of the theme in use: controls, icons and background of "Now playing", and on desktop the signal path, the next track and the cover. The other themes and the accent color do not change (#569).

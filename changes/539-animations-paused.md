@@ -1,2 +1,0 @@
-- The wires of the signal path and the floating covers of Surrealism stop moving while playback is paused: less graphics work with nothing playing (#539).
-- Long queues take less work to display (#539).

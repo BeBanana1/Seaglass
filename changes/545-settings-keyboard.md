@@ -1,2 +1,0 @@
-- Settings, with the keyboard: Tab goes from one group of choices to the next, the arrows move inside a group, and Space or Enter chooses (#545).
-- chore: switches and groups of choices of Settings share their components, and the pages of an album, a playlist or an artist share the way they ignore late answers (#545).

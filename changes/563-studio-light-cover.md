@@ -1,1 +1,0 @@
-- Dark Studio: "Now playing" stays readable over a white or very light cover (#563).
