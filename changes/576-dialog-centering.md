@@ -1,0 +1,1 @@
+- Dialogs with a lot of content ("What's new", Jam, track info, adding to a playlist…) are centered again and stay within the screen, instead of being pushed below it, mostly on phones (#576).
