@@ -5,6 +5,7 @@
 //! PC stays silent for anyone else, and announces itself to nobody. It answers with its own
 //! address on the way to the phone, and the port its remote control is served on.
 
+use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::time::{Duration, Instant};
 
@@ -19,6 +20,8 @@ use crate::handoff::sealed::FIND_LEN;
 const BIND_RETRY: Duration = Duration::from_secs(30);
 /// Questions looked at per second, all senders together: a search sends 6.
 const MAX_PER_SECOND: u32 = 50;
+/// Of these, from one address (#535): a noisy device does not use up the others' share.
+const MAX_PER_ADDRESS: u32 = 10;
 
 /// Answers until the task is cancelled, with the remote control served on `port`.
 pub(super) async fn run(owner: &Owner, port: u16) {
@@ -50,7 +53,7 @@ pub(super) async fn serve(socket: &UdpSocket, owner: &Owner, port: u16) {
                 continue;
             }
         };
-        if len != FIND_LEN || !is_home(*from.ip()) || !budget.take(Instant::now()) {
+        if len != FIND_LEN || !is_home(*from.ip()) || !budget.take(*from.ip(), Instant::now()) {
             continue;
         }
         let Some(ip) = ip_towards(*from.ip()) else {
@@ -64,10 +67,12 @@ pub(super) async fn serve(socket: &UdpSocket, owner: &Owner, port: u16) {
     }
 }
 
-/// At most [`MAX_PER_SECOND`] packets per second.
+/// At most [`MAX_PER_SECOND`] packets per second, [`MAX_PER_ADDRESS`] of them per address.
 struct Budget {
     since: Instant,
     used: u32,
+    /// Only the packets let through are counted, so never more than `MAX_PER_SECOND` addresses.
+    by_address: HashMap<Ipv4Addr, u32>,
 }
 
 impl Budget {
@@ -75,15 +80,21 @@ impl Budget {
         Self {
             since: now,
             used: 0,
+            by_address: HashMap::new(),
         }
     }
 
-    fn take(&mut self, now: Instant) -> bool {
+    fn take(&mut self, from: Ipv4Addr, now: Instant) -> bool {
         if now.duration_since(self.since) >= Duration::from_secs(1) {
             *self = Self::new(now);
         }
+        let sent = self.by_address.get(&from).copied().unwrap_or(0);
+        if self.used >= MAX_PER_SECOND || sent >= MAX_PER_ADDRESS {
+            return false;
+        }
         self.used += 1;
-        self.used <= MAX_PER_SECOND
+        self.by_address.insert(from, sent + 1);
+        true
     }
 }
 
@@ -95,8 +106,14 @@ mod tests {
     fn a_flood_is_cut_then_forgotten() {
         let start = Instant::now();
         let mut budget = Budget::new(start);
-        assert!((0..MAX_PER_SECOND).all(|_| budget.take(start)));
-        assert!(!budget.take(start));
-        assert!(budget.take(start + Duration::from_secs(1)));
+        let address = |n: u32| Ipv4Addr::new(192, 168, 1, n as u8);
+        // One device only uses its own share, even if it goes on.
+        assert!((0..MAX_PER_ADDRESS).all(|_| budget.take(address(1), start)));
+        assert!((0..MAX_PER_SECOND).all(|_| !budget.take(address(1), start)));
+        let others = MAX_PER_SECOND - MAX_PER_ADDRESS;
+        assert!((0..others).all(|n| budget.take(address(2 + n), start)));
+        assert!(!budget.take(address(200), start));
+        assert_eq!(budget.by_address.len(), others as usize + 1);
+        assert!(budget.take(address(1), start + Duration::from_secs(1)));
     }
 }

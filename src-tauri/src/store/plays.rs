@@ -159,7 +159,8 @@ impl Store {
     }
 
     /// Completes the tracks of old plays (recorded without their metadata), and their
-    /// duration.
+    /// duration. Only those still in the history: it may have been cleared, or handed over to another
+    /// account, since they were asked for (#534).
     pub fn save_played_tracks(&self, tracks: &[Track]) -> Result<()> {
         let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
         let tx = db.conn.transaction()?;
@@ -168,8 +169,12 @@ impl Store {
             let mut update = tx.prepare(
                 "UPDATE plays SET duration = ?2 WHERE track_id = ?1 AND duration IS NULL",
             )?;
+            let mut played = tx.prepare("SELECT 1 FROM plays WHERE track_id = ?1")?;
             for track in tracks {
                 let id = track.id.0 as i64;
+                if !played.exists([id])? {
+                    continue;
+                }
                 upsert.execute(params![id, serde_json::to_string(track)?])?;
                 update.execute(params![id, track.duration])?;
             }

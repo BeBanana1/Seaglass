@@ -14,7 +14,7 @@ use serde_json::{Map, Value};
 use tauri::{AppHandle, State};
 
 use super::super::{AppState, CmdResult, err};
-use super::home_layout::{HomeLayout, MAX_KEY_LEN, MAX_SECTIONS};
+use super::home_layout::{HomeLayout, MAX_KEPT, MAX_KEY_LEN};
 use super::{UiSettings, pins, sorts};
 use crate::i18n::tr;
 use crate::player::{Cmd, PlaybackSettings};
@@ -172,12 +172,11 @@ fn ui_valid(ui: &UiSettings, key: &str) -> bool {
     }
 }
 
-/// `HomeLayout::update` keeps the sections absent from the day's feed: the saved order
-/// can exceed `MAX_SECTIONS`, hence a margin.
+/// `HomeLayout::update` keeps the sections absent from the day's feed, up to `MAX_KEPT`.
 pub(super) fn home_valid(home: &HomeLayout) -> bool {
     let key_ok = |k: &String| !k.is_empty() && k.chars().count() <= MAX_KEY_LEN;
-    home.order.len() <= MAX_SECTIONS * 10
-        && home.hidden.len() <= MAX_SECTIONS * 10
+    home.order.len() <= MAX_KEPT
+        && home.hidden.len() <= MAX_KEPT
         && home.order.iter().all(key_ok)
         && home.hidden.iter().all(key_ok)
 }

@@ -37,7 +37,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import play  # noqa: E402 - spike helpers (session, mpv, DRM check)
 
 EVENT_BATCH_URL = "https://ec.tidal.com/api/event-batch"
-VERSION_FILE = Path(__file__).resolve().parent.parent / "VERSION"
 PIPE = r"\\.\pipe\seaglass-playlog-spike"
 
 
@@ -221,8 +220,6 @@ def cmd_send(args: argparse.Namespace) -> None:
     sent_ts = now_ms()
     body = {**event, "ts": sent_ts, "uuid": event_id}
     headers_attr = {
-        "app-name": "Seaglass",
-        "app-version": VERSION_FILE.read_text(encoding="utf-8").strip(),
         "client-id": None,  # filled below
         "consent-category": "NECESSARY",
         "os-name": "Windows",

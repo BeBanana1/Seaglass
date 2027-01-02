@@ -7,8 +7,7 @@
 //! away, the others in the background, once per session, for the listening time.
 
 use std::collections::HashMap;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -17,7 +16,7 @@ use super::play_history::now_ms;
 use super::{AppState, CmdResult, err};
 use crate::store::{CountedTrack, Span, Store, TopArtist};
 use crate::tidal::models::{AlbumSummary, ArtistSummary, Track, TrackId};
-use crate::tidal::{ArtistsRead, TidalClient, TidalError};
+use crate::tidal::{ArtistsRead, TidalClient};
 
 const TRACK_LIMIT: usize = 50;
 const CARD_LIMIT: usize = 24;
@@ -27,7 +26,7 @@ const FETCH_PARALLEL: usize = 6;
 const BACKFILL_LIMIT: usize = 2_000;
 /// Of these, how many are asked for before saving them.
 const BACKFILL_BATCH: usize = 60;
-static BACKFILL_STARTED: AtomicBool = AtomicBool::new(false);
+static BACKFILL: Mutex<Backfill> = Mutex::new(Backfill::Idle);
 const DAY_MS: i64 = 24 * 3600 * 1000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -121,17 +120,70 @@ pub async fn play_stats(state: State<'_, AppState>, period: StatsPeriod) -> CmdR
     Ok(stats)
 }
 
+/// Where the completion of the history is: one at a time (#534).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Backfill {
+    /// To be done, or done again: TIDAL did not answer (#456), or the history changed.
+    Idle,
+    /// `again`: the history changed meanwhile, the run starts over.
+    Running {
+        again: bool,
+    },
+    Done,
+}
+
+impl Backfill {
+    /// Whether to start a run.
+    fn start(&mut self) -> bool {
+        let idle = *self == Self::Idle;
+        if idle {
+            *self = Self::Running { again: false };
+        }
+        idle
+    }
+
+    fn history_changed(&mut self) {
+        *self = match self {
+            Self::Running { .. } => Self::Running { again: true },
+            Self::Idle | Self::Done => Self::Idle,
+        };
+    }
+
+    /// A run ended, `finished` if TIDAL answered for everything. Whether it starts over.
+    fn ended(&mut self, finished: bool) -> bool {
+        let again = *self == Self::Running { again: true };
+        *self = match (again, finished) {
+            (true, _) => Self::Running { again: false },
+            (false, true) => Self::Done,
+            (false, false) => Self::Idle,
+        };
+        again
+    }
+}
+
+fn backfill_state<T>(change: impl FnOnce(&mut Backfill) -> T) -> T {
+    change(&mut BACKFILL.lock().unwrap_or_else(PoisonError::into_inner))
+}
+
 /// Starts `backfill` once per session, or again if TIDAL did not answer (#456).
 pub(super) fn start_backfill(tidal: &Arc<TidalClient>, store: &Arc<Store>) {
-    if BACKFILL_STARTED.swap(true, Ordering::Relaxed) {
+    if !backfill_state(Backfill::start) {
         return;
     }
     let (tidal, store) = (tidal.clone(), store.clone());
     tauri::async_runtime::spawn(async move {
-        if !backfill(&tidal, &store).await {
-            BACKFILL_STARTED.store(false, Ordering::Relaxed);
+        loop {
+            let finished = backfill(&tidal, &store).await;
+            if !backfill_state(|b| b.ended(finished)) {
+                break;
+            }
         }
     });
+}
+
+/// The history has other plays now, imported or of another account: some may be incomplete (#534).
+pub(super) fn allow_backfill() {
+    backfill_state(Backfill::history_changed);
 }
 
 /// Ranking of tracks: those of old plays recorded without metadata are
@@ -180,6 +232,10 @@ async fn backfill(tidal: &Arc<TidalClient>, store: &Arc<Store>) -> bool {
             tracing::warn!("history tracks not completed: {e}");
         }
         finished &= unanswered == 0;
+        // The rest of the list is out of date: the run starts over.
+        if backfill_state(|b| *b == Backfill::Running { again: true }) {
+            break;
+        }
         // Not only when none answered: the tracks already in memory do without TIDAL.
         if unanswered * 2 > batch.len() {
             break;
@@ -291,8 +347,7 @@ async fn fetch_all(tidal: &Arc<TidalClient>, ids: &[TrackId]) -> Fetched {
                 Ok(Ok(track)) => out.tracks.push(track),
                 Ok(Err(e)) => {
                     tracing::debug!("history track not found: {e}");
-                    let unanswered = e.is_for_now() || matches!(e, TidalError::NotLoggedIn);
-                    out.unanswered += usize::from(unanswered);
+                    out.unanswered += usize::from(e.is_unanswered());
                 }
                 Err(e) => tracing::debug!("task interrupted: {e}"),
             }
@@ -311,6 +366,25 @@ mod tests {
         assert_eq!(StatsPeriod::Week.since(now), 993 * DAY_MS);
         assert_eq!(StatsPeriod::Year.since(now), 635 * DAY_MS);
         assert_eq!(StatsPeriod::All.since(now), 0);
+    }
+
+    /// An import or another account during a run: never two at once, and the run starts over (#534).
+    #[test]
+    fn a_change_of_the_history_during_a_run_starts_it_over() {
+        let mut state = Backfill::Idle;
+        assert!(state.start());
+        assert!(!state.start(), "already running");
+        state.history_changed();
+        assert!(!state.start(), "still running");
+        assert!(state.ended(false));
+        assert!(!state.start(), "running again");
+        assert!(!state.ended(true));
+        assert!(!state.start(), "done");
+        state.history_changed();
+        assert!(state.start());
+        // TIDAL did not answer: the next visit tries again.
+        assert!(!state.ended(false));
+        assert!(state.start());
     }
 
     /// Without a session nothing is learnt of the tracks: the completion starts again later instead

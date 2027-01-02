@@ -289,9 +289,13 @@ impl Player {
             Event::Paused(p) if current => self.note_paused(p),
             Event::Paused(p) if opening => self.opening_pause = Some(p),
             Event::Paused(_) => {}
+            // Before the file is open, it may be the replaced one's (#534): only noted, for
+            // `on_opened`.
             Event::Buffering(b) => {
-                s.buffering = b;
-                self.network.note_buffering(b);
+                self.engine_buffering = b;
+                if current {
+                    self.note_buffering(b);
+                }
             }
             Event::Format(a) => s.set_output(a),
             Event::DeviceFormat(a) => s.set_device_format(a),
@@ -341,6 +345,13 @@ impl Player {
         if let Some(paused) = self.opening_pause.take() {
             self.note_paused(paused);
         }
+        self.note_buffering(self.engine_buffering);
+    }
+
+    /// `false` too when the track is left or stopped: the engine's word on it does not count then.
+    pub(super) fn note_buffering(&mut self, buffering: bool) {
+        self.state.buffering = buffering;
+        self.network.note_buffering(buffering);
     }
 
     fn note_paused(&mut self, paused: bool) {

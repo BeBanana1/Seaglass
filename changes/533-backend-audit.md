@@ -1,0 +1,11 @@
+- After signing in with another account, the home, library and playlists kept from the former one can no longer show up, even if the app was closed in the middle of the sign-in (#533).
+- A stream that cannot be checked for encryption is refused with a clear error instead of being played (#533).
+- The "buffering" state of a track no longer carries over to the next one, where it could look like a lost connection (#534).
+- The same track played twice in a row counts as two listens, even with the screen off (#534).
+- The app no longer waits for TIDAL to renew the session before answering, and signing out or in meanwhile is no longer undone (#534).
+- Library export: a lost connection or session stops the export with its error, instead of writing one without the remaining playlists (#534).
+- The listening time is completed again after importing a history or changing accounts, without restarting the app (#534).
+- The layout of the home can always be saved, however many sections it has known (#534).
+- Android: the remote control reconnects by itself when the computer went to sleep while it was connecting (#535).
+- Desktop: on the local network, one device can no longer take every place of a Jam or of the remote control, nor keep a phone from finding the computer (#535).
+- The listens reported to TIDAL no longer name Seaglass nor its version (#533).

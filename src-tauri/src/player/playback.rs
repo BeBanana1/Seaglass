@@ -52,6 +52,7 @@ impl Player {
         self.opening = Opening::Idle;
         self.file_open = false;
         self.network.on_load();
+        self.note_buffering(false);
         self.pending_start = Some(start);
         self.state.loading = true;
         self.state.ended = false;
@@ -297,6 +298,9 @@ impl Player {
                 .map_or(self.state.duration, |t| f64::from(t.duration));
             self.log_advanced(session, track.album.id, previous);
             self.retried = None;
+            // The same track twice in a row is two listens, even if the first position of the
+            // second comes late (#534).
+            self.listen = Default::default();
             self.network.set_engine_duration(0.0);
             self.state.duration = f64::from(track.duration);
             self.state.track = Some(track);
@@ -413,6 +417,7 @@ impl Player {
         self.log_close();
         self.toast_kind("error", Some("unplayable"), message);
         self.failures += 1;
+        self.note_buffering(false);
         self.loaded = false;
         self.opening = Opening::Idle;
         if self.failures >= MAX_FAILURES {
@@ -449,6 +454,7 @@ impl Player {
     /// Play tries it again.
     async fn halt(&mut self) {
         self.stop_engine().await;
+        self.note_buffering(false);
         self.state.paused = true;
         self.state_changed = true;
     }

@@ -482,3 +482,39 @@ async fn player_change_signal_wakes_sse_push_immediately() {
     let second = next_data(Duration::from_millis(250)).await;
     assert_eq!(second["paused"], true);
 }
+
+/// One address cannot hold every stream, and gets its places back (#535).
+#[test]
+fn an_address_only_has_its_share_of_the_streams() {
+    let counts = StreamCounts::default();
+    let (one, other) = (
+        IpAddr::from([192, 168, 1, 2]),
+        IpAddr::from([192, 168, 1, 3]),
+    );
+    let mut places: Vec<_> = (0..MAX_STREAMS_PER_ADDRESS)
+        .map(|_| StreamPlace::take(&counts, one).unwrap())
+        .collect();
+    assert!(StreamPlace::take(&counts, one).is_none());
+    assert!(StreamPlace::take(&counts, other).is_some());
+    places.pop();
+    places.push(StreamPlace::take(&counts, one).unwrap());
+    drop(places);
+    assert!(counts.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn one_stream_too_many_is_refused() {
+    let (addr, _) = start().await;
+    let mut open = Vec::new();
+    let req = format!("GET /api/events?code={CODE} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+    for _ in 0..MAX_STREAMS_PER_ADDRESS {
+        let mut s = TcpStream::connect(addr).await.unwrap();
+        s.write_all(req.as_bytes()).await.unwrap();
+        let mut head = [0u8; 12];
+        s.read_exact(&mut head).await.unwrap();
+        assert_eq!(&head, b"HTTP/1.1 200");
+        open.push(s);
+    }
+    let path = format!("/api/events?code={CODE}");
+    assert_eq!(call(addr, "GET", &path, "", "").await.0, 429);
+}

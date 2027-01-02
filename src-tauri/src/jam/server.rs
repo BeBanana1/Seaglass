@@ -10,9 +10,10 @@
 //! `EventSource` sets no header). While a page listens, the player state is read again
 //! every second and right after an addition; it is only sent when it changes.
 
+use std::collections::HashMap;
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::io::AsyncWriteExt;
@@ -27,6 +28,9 @@ const MAX_CONNECTIONS: usize = 32;
 pub(super) const SEALED_PATH: &str = "/api/sealed";
 /// Open pages following the state, on top of ordinary requests.
 const MAX_STREAMS: usize = 64;
+/// Of these, for one address (#535): one guest cannot take the others' place. Several for the tabs
+/// of a browser, and the streams a phone left behind when it changed networks.
+const MAX_STREAMS_PER_ADDRESS: usize = 8;
 /// Large bodies (`http::MAX_LARGE_BODY` each) read at the same time (#270): a handoff is one
 /// at a time, and 32 connections could otherwise hold 128 MiB.
 const MAX_LARGE_BODIES: usize = 2;
@@ -177,9 +181,46 @@ pub async fn serve_site<S: Site>(listener: TcpListener, site: Arc<S>) {
     }
 }
 
+/// Open streams of each address.
+type StreamCounts = Arc<Mutex<HashMap<IpAddr, usize>>>;
+
+/// Place of one stream among those of its address, given back when dropped.
+struct StreamPlace {
+    counts: StreamCounts,
+    ip: IpAddr,
+}
+
+impl StreamPlace {
+    fn take(counts: &StreamCounts, ip: IpAddr) -> Option<Self> {
+        let mut open = counts.lock().ok()?;
+        let count = open.entry(ip).or_default();
+        if *count >= MAX_STREAMS_PER_ADDRESS {
+            return None;
+        }
+        *count += 1;
+        let counts = Arc::clone(counts);
+        Some(Self { counts, ip })
+    }
+}
+
+impl Drop for StreamPlace {
+    fn drop(&mut self) {
+        let Ok(mut open) = self.counts.lock() else {
+            return;
+        };
+        if let Some(count) = open.get_mut(&self.ip) {
+            *count -= 1;
+            if *count == 0 {
+                open.remove(&self.ip);
+            }
+        }
+    }
+}
+
 async fn accept_loop<S: Site>(listener: TcpListener, shared: Arc<Shared<S>>) {
     let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
     let streams = Arc::new(Semaphore::new(MAX_STREAMS));
+    let by_address = StreamCounts::default();
     let large = Arc::new(Semaphore::new(MAX_LARGE_BODIES));
     loop {
         let (mut stream, addr) = match listener.accept().await {
@@ -196,6 +237,7 @@ async fn accept_loop<S: Site>(listener: TcpListener, shared: Arc<Shared<S>>) {
         };
         let shared = Arc::clone(&shared);
         let streams = Arc::clone(&streams);
+        let by_address = Arc::clone(&by_address);
         let large = Arc::clone(&large);
         tokio::spawn(async move {
             let ip = client_ip(addr);
@@ -238,7 +280,10 @@ async fn accept_loop<S: Site>(listener: TcpListener, shared: Arc<Shared<S>>) {
                             .await;
                     return;
                 }
-                let Ok(_stream_permit) = streams.try_acquire_owned() else {
+                // The address first: one that has its share does not touch the others' places.
+                let place = StreamPlace::take(&by_address, ip)
+                    .and_then(|place| Some((place, streams.try_acquire_owned().ok()?)));
+                let Some(_place) = place else {
                     let response = Response::error(429, "slow");
                     let _ =
                         tokio::time::timeout(IO_TIMEOUT, write_response(&mut stream, &response))

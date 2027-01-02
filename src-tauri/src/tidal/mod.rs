@@ -193,6 +193,16 @@ impl TidalError {
             || matches!(self, Self::Api { status, .. } if *status == 429 || *status >= 500)
     }
 
+    /// Says nothing of the resource asked for: no session, or TIDAL does not answer for now. The
+    /// next requests would most likely fail the same way.
+    pub fn is_unanswered(&self) -> bool {
+        match self {
+            Self::NotLoggedIn => true,
+            Self::Shared(e) => e.is_unanswered(),
+            _ => self.is_for_now(),
+        }
+    }
+
     /// Whether a change that failed with this error may have been made all the same (#450): it
     /// was sent, and its answer never came, or came from a server in trouble.
     pub(super) fn leaves_doubt(&self) -> bool {

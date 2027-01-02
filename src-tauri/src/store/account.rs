@@ -1,6 +1,8 @@
 //! Account the kept data belongs to (#408). What is tied to an account is cleared when another one
 //! signs in, and only then: signing out and in again with the same account loses nothing.
 
+use std::sync::atomic::Ordering;
+
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
@@ -34,8 +36,8 @@ impl Store {
     }
 
     /// `user` takes over from another account: the listening history and how far its sync has got
-    /// (#456), the listens waiting for a scrobbling service, the custom smart playlists and the
-    /// settings `forgotten` go, `(key, value)` is saved. All or nothing: an interrupted clearing
+    /// (#456), the listens waiting for a scrobbling service, the custom smart playlists, the copies
+    /// of the lists (#533) and the settings `forgotten` go, `(key, value)` is saved. All or nothing: an interrupted clearing
     /// starts again at the next launch, since the owner is still the former one.
     pub fn hand_over(
         &self,
@@ -49,9 +51,11 @@ impl Store {
         ];
         let forgotten = || forgotten.iter().chain([&sync::KEY_STATE]);
         let mut db = self.db.lock().map_err(|_| StoreError::Poisoned)?;
+        // Under the lock, as in `clear_snapshots`: no list of the former account is written after.
+        self.snapshot_generation.fetch_add(1, Ordering::SeqCst);
         let tx = db.conn.transaction()?;
         tx.execute_batch(plays::CLEAR)?;
-        tx.execute_batch("DELETE FROM smart_lists; DELETE FROM scrobbles;")?;
+        tx.execute_batch("DELETE FROM smart_lists; DELETE FROM scrobbles; DELETE FROM snapshots;")?;
         for key in forgotten() {
             tx.execute("DELETE FROM kv WHERE key = ?1", [key])?;
         }
@@ -108,12 +112,34 @@ mod tests {
             )
             .unwrap();
 
+        let asked = store.snapshot_generation();
+        store
+            .put_snapshot("home", &"former", 1, None, asked)
+            .unwrap();
+
         store.hand_over(2, &["mine"], ("ui", &"new")).unwrap();
+        // Neither the copies kept nor a list still on its way (#533).
+        assert_eq!(store.get_snapshot::<String>("home").unwrap(), None);
+        store
+            .put_snapshot("home", &"former", 1, None, asked)
+            .unwrap();
+        assert_eq!(store.get_snapshot::<String>("home").unwrap(), None);
         assert_eq!(store.owner().unwrap(), Some(2));
         assert_eq!(store.get_setting::<String>("mine").unwrap(), None);
         assert_eq!(store.get_setting::<String>("ui").unwrap().unwrap(), "new");
         assert_eq!(store.get_setting::<String>("device").unwrap().unwrap(), "b");
         assert!(store.played_track_ids().unwrap().is_empty());
+        // A track of the former history, asked for before.
+        let late = crate::jam::testing::track(1);
+        store.save_played_tracks(&[late]).unwrap();
+        let tracks = "SELECT COUNT(*) FROM played_tracks";
+        let kept = store
+            .db
+            .lock()
+            .unwrap()
+            .conn
+            .query_row(tracks, [], |r| r.get(0));
+        assert_eq!(kept, Ok(0));
         // The computer sends the listens of the new account from the first one.
         assert_eq!(store.sync_state().unwrap(), SyncState::default());
         assert!(store.custom_smart_lists().unwrap().is_empty());

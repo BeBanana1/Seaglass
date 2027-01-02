@@ -123,6 +123,9 @@ pub async fn export_library(app: AppHandle, state: State<'_, AppState>) -> CmdRe
                 cut |= truncated;
                 exported.push(PlaylistExport { summary, tracks });
             }
+            // Not this playlist's fault (#534): the others would fail too, one timeout after the
+            // other, and the export would look complete without them.
+            Err(e) if e.is_unanswered() => return Err(err(e)),
             Err(e) => {
                 tracing::warn!("export: playlist {} unreadable: {e}", summary.uuid);
                 failed.push(summary.title);
@@ -232,9 +235,13 @@ pub async fn import_play_history(
         .into());
     };
     let _guard = REWRITE_LOCK.lock().await;
-    tauri::async_runtime::spawn_blocking(move || import(&store, &text))
+    let imported = tauri::async_runtime::spawn_blocking(move || import(&store, &text))
         .await
-        .map_err(err)?
+        .map_err(err)??;
+    if imported.added > 0 {
+        super::play_stats::allow_backfill();
+    }
+    Ok(imported)
 }
 
 fn import(store: &Store, text: &str) -> CmdResult<HistoryImport> {

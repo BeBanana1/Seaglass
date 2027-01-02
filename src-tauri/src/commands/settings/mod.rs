@@ -324,6 +324,7 @@ pub(crate) fn load_from(store: Option<&Store>) -> UiSettings {
 fn try_load(store: &Store) -> crate::store::Result<UiSettings> {
     let mut settings: UiSettings = store.load_fields(KEY_UI, |_| {})?;
     settings.migrate_accent();
+    settings.home.shorten();
     Ok(settings)
 }
 

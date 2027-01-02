@@ -131,11 +131,11 @@ fn batch_form(events: &[Outgoing<'_>], headers: &str) -> Vec<(String, String)> {
     form
 }
 
-/// `Headers` attribute, as the official clients send it (the token too).
+/// `Headers` attribute, as the official clients send it (the token too), but without `app-name` and
+/// `app-version`: they would single out the accounts that use Seaglass, like a User-Agent of its
+/// own (#36, #533). Left out rather than filled with the name of another app.
 fn headers_attribute(client_id: &str, token: &str, now: i64) -> String {
     json!({
-        "app-name": "Seaglass",
-        "app-version": env!("CARGO_PKG_VERSION"),
         "client-id": client_id,
         "consent-category": "NECESSARY",
         "os-name": OS_NAME,
@@ -318,7 +318,37 @@ mod tests {
         assert_eq!(h["client-id"], "cid");
         assert_eq!(h["authorization"], "tok");
         assert_eq!(h["requested-sent-timestamp"], "42");
-        assert_eq!(h["app-name"], "Seaglass");
+        // Nothing that names this app (#533).
+        assert!(h.get("app-name").is_none() && h.get("app-version").is_none());
+    }
+
+    /// `cargo test live_play_log -- --ignored --nocapture`: the collector takes an event. Sends one
+    /// to the account signed in here, a listen that stopped at 0 s. Its answer only says it was
+    /// received.
+    #[tokio::test]
+    #[ignore = "network and TIDAL session required, reports an empty listen"]
+    async fn live_play_log() {
+        let client = TidalClient::new().unwrap();
+        let signed_in = client.current_session().await.unwrap();
+        assert!(signed_in.is_some(), "no session");
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let mut log = log();
+        log.session.id = new_uuid();
+        log.actions.clear();
+        (log.start_timestamp, log.end_timestamp) = (now, now);
+        (log.start_position, log.end_position) = (0.0, 0.0);
+        let uuid = new_uuid();
+        let body = message_body(&log, &uuid, now);
+        let event = Outgoing {
+            uuid: &uuid,
+            body: &body,
+        };
+        let outcome = client.send_play_logs(&[event], now).await.unwrap();
+        println!("{outcome:?}");
+        assert_eq!(outcome.accepted, [uuid]);
     }
 
     #[test]

@@ -87,6 +87,9 @@ pub(super) struct Player {
     pub(super) opening: Opening,
     /// Last pause reported while opening, applied once the file is open (`on_opened`).
     pub(super) opening_pause: Option<bool>,
+    /// Last thing the engine said of its buffering, which only holds for the track shown once its
+    /// file is open (#534).
+    pub(super) engine_buffering: bool,
     /// The engine can seek in the file of the last `Op::Play` (`Event::Loaded`): later than the
     /// barrier above, which a file that only starts already lifts (#455).
     pub(super) file_open: bool,
@@ -298,6 +301,7 @@ impl Player {
             loaded: false,
             opening: Opening::Idle,
             opening_pause: None,
+            engine_buffering: false,
             file_open: false,
             preloading: false,
             next: NextSlot::default(),

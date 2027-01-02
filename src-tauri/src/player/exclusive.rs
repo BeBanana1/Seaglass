@@ -90,6 +90,7 @@ impl Player {
         self.next.forget();
         self.preloading = false;
         self.state.loading = false;
+        self.note_buffering(false);
         self.pending_start = None;
         self.load_req += 1;
         self.preload_req += 1;

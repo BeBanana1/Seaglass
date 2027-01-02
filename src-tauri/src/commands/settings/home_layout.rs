@@ -15,6 +15,8 @@ use crate::tidal::models::HomeRow;
 
 /// Maximum number of sections sent by the UI (the feed has about fifteen).
 pub const MAX_SECTIONS: usize = 100;
+/// Most sections kept, with those absent from the day's feed.
+pub const MAX_KEPT: usize = MAX_SECTIONS * 10;
 /// Maximum length of a key (`moduleId` or normalized title).
 pub const MAX_KEY_LEN: usize = 200;
 
@@ -126,7 +128,37 @@ impl HomeLayout {
         self.hidden.retain(|k| !seen.contains(k.as_str()));
         self.hidden
             .extend(shown.iter().filter(|s| s.hidden).map(|s| s.key.clone()));
+        self.prune(&seen);
         Ok(())
+    }
+
+    /// Brings a layout saved before the cap back under it.
+    pub(super) fn shorten(&mut self) {
+        self.prune(&BTreeSet::new());
+    }
+
+    /// Forgets absent sections past `MAX_KEPT` (#534), or the settings would be refused as a whole.
+    /// When each was last seen is not known: from the end of the order, the hidden ones last, since
+    /// forgetting one shows it again.
+    fn prune(&mut self, shown: &BTreeSet<&str>) {
+        for hidden_too in [false, true] {
+            let mut excess = self.order.len().saturating_sub(MAX_KEPT);
+            for i in (0..self.order.len()).rev() {
+                if excess == 0 {
+                    break;
+                }
+                let key = self.order[i].as_str();
+                if !shown.contains(key) && (hidden_too || !self.hidden.contains(key)) {
+                    self.hidden.remove(key);
+                    self.order.remove(i);
+                    excess -= 1;
+                }
+            }
+        }
+        if self.hidden.len() > MAX_KEPT {
+            let order: BTreeSet<&str> = self.order.iter().map(String::as_str).collect();
+            self.hidden.retain(|k| order.contains(k.as_str()));
+        }
     }
 }
 
@@ -277,6 +309,38 @@ mod tests {
             .unwrap();
         assert_eq!(layout.order, ["B", "A"]);
         assert!(layout.arrange(feed(&["A", "B"]))[1].hidden);
+    }
+
+    #[test]
+    fn absent_sections_are_forgotten_past_the_cap() {
+        let kept: Vec<String> = (0..MAX_KEPT).map(|i| format!("old{i}")).collect();
+        let last = kept[MAX_KEPT - 1].clone();
+        let mut layout = HomeLayout {
+            hidden: [last.clone()].into(),
+            order: kept,
+            ..HomeLayout::default()
+        };
+        layout.update(&prefs(&[("A", false), ("B", true)])).unwrap();
+        assert_eq!(layout.order.len(), MAX_KEPT);
+        for key in ["A", "B", "old0", last.as_str()] {
+            assert!(layout.order.iter().any(|k| k == key), "{key}");
+        }
+        assert!(!layout.order.contains(&format!("old{}", MAX_KEPT - 2)));
+        assert_eq!(layout.hidden, ["B".to_owned(), last].into());
+
+        // Saved by a version without the cap.
+        layout.order.push("Z".into());
+        layout.shorten();
+        assert_eq!(layout.order.len(), MAX_KEPT);
+
+        // All hidden: the cap still holds.
+        layout.hidden = layout.order.iter().cloned().collect();
+        layout.update(&prefs(&[("C", true)])).unwrap();
+        assert_eq!(
+            (layout.order.len(), layout.hidden.len()),
+            (MAX_KEPT, MAX_KEPT)
+        );
+        assert!(layout.hidden.contains("C"));
     }
 
     #[test]
