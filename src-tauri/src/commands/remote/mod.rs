@@ -115,13 +115,19 @@ pub async fn set_handoff_accepted(
     apply(&app, &state, &remote, |s| s.handoff = enabled).await
 }
 
-/// The same tunnel identity with a new key: phones holding the old one no longer get
-/// through the relay.
+/// The same tunnel identity with a new key ("Link a phone"): phones holding the old one no longer
+/// get through the relay, and are told to link the computer again.
 fn with_new_key(tunnel: Option<TunnelSettings>) -> Option<TunnelSettings> {
     tunnel.map(|t| TunnelSettings {
         key: TunnelSettings::new().key,
         ..t
     })
+}
+
+/// A whole new tunnel ("New code"): the relay itself no longer knows the old address, so a phone
+/// unlinked that way cannot send the computer anything, not even a packet it would refuse.
+fn with_new_identity(tunnel: Option<TunnelSettings>) -> Option<TunnelSettings> {
+    tunnel.map(|_| TunnelSettings::new())
 }
 
 /// New code: paired phones must scan the new QR code.
@@ -133,8 +139,8 @@ pub async fn renew_remote_code(
     let _turn = CHANGING.lock().await;
     let code = remote::new_code();
     let previous = load(&state).await?;
-    // New tunnel key too (gitea#430): an unlinked phone no longer gets through the relay.
-    let tunnel = with_new_key(previous.tunnel.clone());
+    // New tunnel too (gitea#430): an unlinked phone no longer gets through the relay.
+    let tunnel = with_new_identity(previous.tunnel.clone());
     let settings = RemoteSettings {
         code: Some(code.clone()),
         tunnel: tunnel.clone(),
@@ -226,5 +232,16 @@ mod tests {
         assert_ne!(after.key, before.key);
         assert_eq!(after.clone().checked(), Some(after));
         assert_eq!(with_new_key(None), None);
+    }
+
+    #[test]
+    fn a_new_code_changes_the_whole_tunnel() {
+        let before = TunnelSettings::new();
+        let after = with_new_identity(Some(before.clone())).unwrap();
+        assert_ne!(after.id, before.id);
+        assert_ne!(after.secret, before.secret);
+        assert_ne!(after.key, before.key);
+        assert_eq!(after.clone().checked(), Some(after));
+        assert_eq!(with_new_identity(None), None);
     }
 }

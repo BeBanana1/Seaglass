@@ -239,7 +239,8 @@ impl Link {
                 tracing::warn!("Handoff: unreadable answer from the relay");
                 Unreachable
             }),
-            // Key refused by the PC ("New code"): same effect as a refused code.
+            // Key refused by the PC ("Link a phone" since, or "New code" before the tunnel's
+            // address changed with it): same effect as a refused code.
             403 => Ok(sealed::Response {
                 status: 401,
                 body: r#"{"error":"code"}"#.to_owned(),
