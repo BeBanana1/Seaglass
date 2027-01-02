@@ -227,6 +227,7 @@ export type { MobileQuality } from "./bindings/MobileQuality";
 export type { Motion } from "./bindings/Motion";
 export type { MpvIssue } from "./bindings/MpvIssue";
 export type { Normalization } from "./bindings/Normalization";
+export type { NowPlayingBackground } from "./bindings/NowPlayingBackground";
 export type { NowPlayingPanel } from "./bindings/NowPlayingPanel";
 export type { OutputDevice } from "./bindings/OutputDevice";
 export type { Pin } from "./bindings/Pin";

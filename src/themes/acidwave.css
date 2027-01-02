@@ -402,7 +402,7 @@
 /* Hearts and "Add to a playlist" (gitea#4). */
 :root[data-theme="acidwave"] .like-button.liked {
   color: var(--acid-magenta);
-  filter: drop-shadow(0 0 6px var(--acid-magenta));
+  filter: drop-shadow(0 0 6px currentColor);
 }
 
 :root[data-theme="acidwave"] .playlist-picker input {

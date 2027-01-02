@@ -94,6 +94,9 @@ export let ui: UiSettings = {
   // `?icons=light|regular|bold`: weight of the icons (#527).
   controls: (params.get("controls") as UiSettings["controls"]) ?? "theme",
   icons: (params.get("icons") as UiSettings["icons"]) ?? "theme",
+  // `?npbackground=cover|plain`: behind "Now playing", in any theme (#530).
+  nowPlayingBackground:
+    (params.get("npbackground") as UiSettings["nowPlayingBackground"]) ?? "theme",
   // `?tree=1`: library tree of the sidebar open, down to the folder of `?folders=1` (#469).
   libraryTree: {
     open: params.has("tree"),
@@ -116,7 +119,7 @@ const DEMO_UI_FIELDS: [keyof UiSettings, ...string[]][] = [
   // A mode kept would show the other variant of the theme asked for.
   ["themeMode", "mode", "theme"],
   // The choices of a theme hide the common ones, which these parameters set.
-  ["themeOptions", "nexttrack", "sidebarcover", "barsignal", "controls", "icons"],
+  ["themeOptions", "nexttrack", "sidebarcover", "barsignal", "controls", "icons", "npbackground"],
   ["accents", "accent"],
   ["favoriteThemes", "favorites"],
   ["language", "lang"],
@@ -128,6 +131,7 @@ const DEMO_UI_FIELDS: [keyof UiSettings, ...string[]][] = [
   ["barSignalPath", "barsignal"],
   ["controls", "controls"],
   ["icons", "icons"],
+  ["nowPlayingBackground", "npbackground"],
   ["libraryTree", "tree"],
   ["trackRows", "rows"],
   ["lyricsSize", "lyricssize"],

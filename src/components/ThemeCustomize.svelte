@@ -1,10 +1,11 @@
 <!-- "Customize" block of the theme in use (Settings › Themes, #527): style of the play button, the
-     progress bar and the volume, and weight of the icons. Kept per theme like the rest of the panel. The
+     progress bar and the volume, weight of the icons, and background of "Now playing" (#530). Kept per theme like the rest of the panel. The
      samples are drawings at their size: the real thing is in `controls.css`. -->
 <script lang="ts">
   import type { ControlStyle, IconStyle, ThemeOptions } from "../lib/ipc";
-  import { setThemeOptions, themeOptions, ui } from "../lib/stores/ui.svelte";
+  import { nowPlayingBackground, setThemeOptions, themeOptions, ui } from "../lib/stores/ui.svelte";
   import { pushToast } from "../lib/stores/toasts.svelte";
+  import { backgroundsOf } from "../lib/nowPlayingBackground";
   import { iconFamilyOf } from "../lib/themes";
   import { t } from "../lib/i18n.svelte";
   import Icon from "./Icon.svelte";
@@ -16,7 +17,10 @@
 
   const theme = $derived(ui.settings.theme);
   const options = $derived(themeOptions());
-  const untouched = $derived(options.controls === "theme" && options.icons === "theme");
+  const background = $derived(nowPlayingBackground());
+  const untouched = $derived(
+    options.controls === "theme" && options.icons === "theme" && background === "theme",
+  );
 
   async function choose(change: Partial<ThemeOptions>) {
     try {
@@ -35,7 +39,10 @@
       class="customize-reset"
       aria-disabled={untouched}
       title={t.settings.customizeResetHint}
-      onclick={() => choose({ controls: "theme", icons: "theme" })}
+      onclick={() => {
+        if (untouched) return;
+        void choose({ controls: "theme", icons: "theme", nowPlayingBackground: "theme" });
+      }}
     >
       {t.settings.customizeReset}
     </button>
@@ -80,6 +87,26 @@
           <Icon name="heart" {family} />
         </span>
         <span class="text">{t.settings.iconStyles[style]}</span>
+      </button>
+    {/each}
+  </div>
+
+  <p class="sub">{t.settings.npBackground}</p>
+  <div class="tiles" role="radiogroup" aria-label={t.settings.npBackground} {@attach radioKeys}>
+    {#each backgroundsOf(theme) as choice (choice)}
+      <button
+        class="theme-card"
+        class:selected={background === choice}
+        role="radio"
+        aria-checked={background === choice}
+        onclick={() => choose({ nowPlayingBackground: choice })}
+      >
+        {#if choice === "theme"}
+          <ThemePreview {theme} size="tiny" />
+        {:else}
+          <span class="background {choice}" aria-hidden="true"></span>
+        {/if}
+        <span class="text">{t.settings.npBackgrounds[choice]}</span>
       </button>
     {/each}
   </div>
@@ -176,6 +203,24 @@
     gap: 8px;
     height: 28px;
     color: var(--text);
+  }
+
+  .background {
+    height: 38px;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) / 2);
+    background: var(--bg);
+  }
+
+  .background.cover {
+    background:
+      radial-gradient(circle at 25% 20%, var(--album), transparent 65%),
+      radial-gradient(
+        circle at 85% 90%,
+        color-mix(in oklab, var(--album) 60%, var(--accent)),
+        transparent 60%
+      ),
+      var(--bg);
   }
 
   .sample {

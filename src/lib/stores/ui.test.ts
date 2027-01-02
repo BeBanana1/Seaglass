@@ -20,6 +20,7 @@ const DEFAULTS = {
   sidebarCover: false,
   controls: "theme",
   icons: "theme",
+  nowPlayingBackground: "theme",
 } as const;
 /** The device's dark mode (#513), as `matchMedia` gives it. */
 const device = vi.hoisted(() => {
@@ -57,6 +58,7 @@ const {
   setBarButtonShown,
   setLyricsSize,
   setTrackRows,
+  nowPlayingBackground,
   setTheme,
   setThemeMode,
   setThemeOptions,
@@ -331,6 +333,24 @@ describe("choices a theme keeps for itself (#513)", () => {
     expect(iconFamily()).toBe("bold");
     await setTheme("aero");
     expect(iconFamily()).toBe("regular");
+  });
+
+  it("show a background of Now playing the theme offers (#530)", async () => {
+    ui.settings = { ...ui.settings, nowPlayingBackground: "cover" };
+    expect(nowPlayingBackground()).toBe("theme");
+    await setTheme("riso");
+    expect(nowPlayingBackground()).toBe("cover");
+    await setThemeOptions({ nowPlayingBackground: "plain" });
+    await setTheme("riso-dark");
+    expect(nowPlayingBackground()).toBe("plain");
+  });
+
+  it("give every theme the background that shows, not one kept out of sight (#530)", async () => {
+    ui.settings = { ...ui.settings, nowPlayingBackground: "cover" };
+    const undo = await applyOptionsToAll();
+    expect(sent(0).nowPlayingBackground).toBe("theme");
+    await undo();
+    expect(sent(1).nowPlayingBackground).toBe("cover");
   });
 });
 

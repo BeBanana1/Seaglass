@@ -10,6 +10,7 @@ import {
   type LibraryTree,
   type LyricsSize,
   type Motion,
+  type NowPlayingBackground,
   type NowPlayingPanel,
   type Pin,
   type Theme,
@@ -23,6 +24,7 @@ import { ACCENT_TOKENS, accentTokens, COVER_ACCENT, coverAccent } from "../accen
 import { setAlbumColor } from "../albumColor";
 import type { IconFamily } from "../icons";
 import { motionReduced } from "../motion";
+import { backgroundShown } from "../nowPlayingBackground";
 import { platform } from "../platform.svelte";
 import { modeOf, modeWith, schemeIn, themeInMode } from "../themeMode";
 import {
@@ -77,6 +79,7 @@ export const ui = $state<{
     barSignalPath: "theme",
     controls: "theme",
     icons: "theme",
+    nowPlayingBackground: "theme",
     nowPlayingPanel: null,
     libraryTree: { open: false, playlists: false, folders: [] },
     trackRows: "normal",
@@ -336,8 +339,9 @@ export function shownScheme(): Scheme {
 
 /** The choices a theme follows until one of its own is made; before #513, every theme had them. */
 function commonOptions(): ThemeOptions {
-  const { barSignalPath, showNextTrack, sidebarCover, controls, icons } = ui.settings;
-  return { barSignalPath, showNextTrack, sidebarCover, controls, icons };
+  const { barSignalPath, showNextTrack, sidebarCover, controls, icons, nowPlayingBackground } =
+    ui.settings;
+  return { barSignalPath, showNextTrack, sidebarCover, controls, icons, nowPlayingBackground };
 }
 
 /** Choices of the theme in use (#513), shared by its light and dark variants. */
@@ -351,8 +355,13 @@ export function iconFamily(): IconFamily {
   return icons === "theme" ? iconFamilyOf(ui.settings.theme) : icons;
 }
 
+/** Behind "Now playing" (#530), in the theme in use. */
+export function nowPlayingBackground(): NowPlayingBackground {
+  return backgroundShown(themeOptions().nowPlayingBackground, ui.settings.theme);
+}
+
 /** For the theme in use only: signal path and next track (#512, #444) of the player bar, cover in the
- *  sidebar (#470), controls and icons (#527). */
+ *  sidebar (#470), controls and icons (#527), background of "Now playing" (#530). */
 export async function setThemeOptions(change: Partial<ThemeOptions>) {
   const before = themeOptions();
   const own = { ...before, ...change };
@@ -366,7 +375,9 @@ export async function applyOptionsToAll(): Promise<() => Promise<void>> {
   // Settings not read at launch (#350): the defaults are neither what to copy nor what to go back to.
   await serializeUiSave(readAgain);
   const before = { ...commonOptions(), themeOptions: ui.settings.themeOptions };
-  await updateUiSettings({ ...themeOptions(), themeOptions: {} }, apply);
+  // The background that shows (#530): one this theme does not offer stays out of sight.
+  const shown = { ...themeOptions(), nowPlayingBackground: nowPlayingBackground() };
+  await updateUiSettings({ ...shown, themeOptions: {} }, apply);
   return () => updateUiSettings(before, apply);
 }
 

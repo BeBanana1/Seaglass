@@ -82,15 +82,16 @@ export const fr = {
   themeNoFavorites: "Aucun favori pour l'instant : l'étoile du thème actuel l'ajoute ici.",
   themeApplyAll: "Appliquer à tous les thèmes",
   themeApplyAllHint:
-    "Le style des commandes, les icônes, la chaîne audio, le titre suivant et la pochette. La couleur " +
-    "d'accent reste celle de chaque thème.",
+    "Le style des commandes, les icônes, le fond d'« En lecture », la chaîne audio, le titre suivant et " +
+    "la pochette. La couleur d'accent reste celle de chaque thème.",
   themeApplyAllHintMobile:
-    "Le style des commandes et les icônes. La couleur d'accent reste celle de chaque thème.",
+    "Le style des commandes, les icônes et le fond d'« En lecture ». La couleur d'accent reste celle de " +
+    "chaque thème.",
   themeAppliedToAll: "Choix de ce thème appliqués à tous les autres",
 
   customize: "Personnaliser",
   customizeReset: "Réinitialiser",
-  customizeResetHint: "Revenir aux commandes et aux icônes du thème.",
+  customizeResetHint: "Revenir aux commandes, aux icônes et au fond du thème.",
   controls: "Lecture et barres",
   controlsHint:
     "Le bouton lecture, la progression et le volume, dans la barre et dans « En lecture ».",
@@ -103,6 +104,8 @@ export const fr = {
   },
   icons: "Icônes",
   iconStyles: { theme: "Thème", light: "Fines", regular: "Normales", bold: "Grasses" },
+  npBackground: "Fond d'« En lecture »",
+  npBackgrounds: { theme: "Thème", cover: "Pochette floutée", plain: "Uni" },
 
   themes: themes.fr,
 
@@ -209,15 +212,16 @@ export const en: typeof fr = {
   themeNoFavorites: "No favorites yet: the star on the current theme adds it here.",
   themeApplyAll: "Apply to all themes",
   themeApplyAllHint:
-    "The style of the controls, the icons, the signal path, the next track and the cover. Each theme " +
-    "keeps its own accent color.",
+    'The style of the controls, the icons, the background of "Now playing", the signal path, the next ' +
+    "track and the cover. Each theme keeps its own accent color.",
   themeApplyAllHintMobile:
-    "The style of the controls and the icons. Each theme keeps its own accent color.",
+    'The style of the controls, the icons and the background of "Now playing". Each theme keeps its ' +
+    "own accent color.",
   themeAppliedToAll: "This theme's choices applied to all the others",
 
   customize: "Customize",
   customizeReset: "Reset",
-  customizeResetHint: "Back to the theme's own controls and icons.",
+  customizeResetHint: "Back to the theme's own controls, icons and background.",
   controls: "Play button and sliders",
   controlsHint:
     'The play button, the progress bar and the volume, in the player bar and in "Now playing".',
@@ -230,6 +234,8 @@ export const en: typeof fr = {
   },
   icons: "Icons",
   iconStyles: { theme: "Theme", light: "Light", regular: "Regular", bold: "Bold" },
+  npBackground: 'Background of "Now playing"',
+  npBackgrounds: { theme: "Theme", cover: "Blurred cover", plain: "Plain" },
 
   themes: themes.en,
 
